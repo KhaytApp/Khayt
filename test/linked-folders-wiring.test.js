@@ -80,3 +80,12 @@ test('review: only a model from a linked folder is opened, linked bytes come fro
   assert.match(src, /ipcMain\.handle\('hub:linked-forget', \(_e, folder\) => linkedFolders\.forget\(/);
   assert.ok(preload.includes("'hub:linked-forget'"));
 });
+
+test('sort listing: one channel, nothing taken from the renderer, and the look-through\'s busy flag and Stop', () => {
+  assert.ok(preload.includes("linkedSortWalk:     ()                  => ipcRenderer.invoke('hub:linked-sort-walk')"), 'preload: no argument passed');
+  const b = blockOf('hub:linked-sort-walk');
+  assert.match(b, /async \(event\) =>/, 'the handler reads no argument: which folders is main\'s to say');
+  assert.match(b, /if \(linkedScanStop\) return \{ ok: false, reason: 'busy' \}/);
+  assert.match(b, /linkedFolders\.sortWalk\(\{ stop: \(\) => flag\.stopped, progress: send \}\)/);
+  assert.match(b, /finally \{ linkedScanStop = null; \}/);
+});

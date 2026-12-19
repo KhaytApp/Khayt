@@ -157,6 +157,7 @@
     return html`<div class="settings-section-head">${tr('plib.linked_title')}</div>
       <p class="settings-panel-hint lf-hint">${tr('plib.linked_hint')}</p>
       <div class="lf-list">${rowsHtml}</div>
+      ${sortRowHtml()}
       ${scanning ? scanHtml() : ''}
       <div class="lf-link"><button type="button" class="btn primary" data-lf="link" ${scanning ? html`disabled` : ''}>${tr('plib.linked_link')}</button></div>
       <p class="lf-drive">${tr('plib.linked_drive_note')}</p>
@@ -258,13 +259,19 @@
     });
   }
 
-  /** A record for a model found in a linked folder: the Mac's shape (LibraryImport.record). */
+  /**
+   * A record for a model found in a linked folder: the Mac's shape (LibraryImport.record),
+   * with the marker the Mac writes on a model indexed in place: `autoGroup` (the group the APP
+   * gave, here none) and `autoName`, so "Sort linked folders" on either app can tell it from one
+   * the shop filed or renamed (lib/linked-regroup.js).
+   */
   function recordFor(f) {
     const ext = String(f.name || '').split('.').pop().toLowerCase();
     const now = Date.now();
+    const name = String(f.name || 'Untitled').replace(/\.[^.]+$/, '') || 'Untitled';
     return {
       id: (typeof uid === 'function' ? uid('PF') : 'PF' + now.toString(36)),
-      name: String(f.name || 'Untitled').replace(/\.[^.]+$/, '') || 'Untitled',
+      name, autoGroup: '', autoName: name,
       originalName: f.name, createdAt: now, updatedAt: new Date(now).toISOString(),
       sourceFile: { filename: f.name, originalName: f.name, size: f.size || 0, ext, kind: /^(stl|3mf|obj)$/.test(ext) ? 'model' : 'gcode' },
       parsed: {}, externalPath: f.path, colors: [], swapCount: 0,
@@ -318,6 +325,163 @@
 
   async function stop() { try { await hub().linkedScanStop(); } catch (_) { /* nothing running */ } }
 
+  // ── Sort linked folders (D7 step 2, part C) ───────────────────────────────
+  //
+  // The Mac's "Sort linked folders…": main lists the models and pictures in THIS computer's
+  // confirmed folders (names only), lib/linked-regroup.js sorts each folder into prints — the
+  // assistant answers already in the book laid over, never asked here — and the sheet says what
+  // would change before anything moves. Apply refiles through the same rule as the Mac (a group
+  // the shop chose stays), judged again on the book as it is at that moment. Pressed by hand
+  // only: nothing refiles at launch. Pictures come in a later part. Figma CEN1–CEN4 (AR CAR1–4).
+
+  const RG = () => global.KhaytLinkedRegroup || null;
+  let sortBusy = false;
+  let sortedLine = null;    // the after-Apply line on the card
+
+  /** A count in a sentence, in the language's plural form (`key_one`, `_two`, … else `key`). */
+  function counted(key, n) {
+    let form = 'other';
+    try {
+      const tag = typeof localeTag === 'function' ? localeTag()
+        : (typeof i18n !== 'undefined' && i18n && i18n.current) || 'en';
+      form = new Intl.PluralRules(tag).select(n);
+    } catch (_) { /* the plain key */ }
+    const k = key + '_' + form;
+    const v = tr(k, { n: count(n) });
+    return v && v !== k ? v : tr(key, { n: count(n) });
+  }
+
+  // The Mac's help line promises a picture; C1 adds none, so the desktop says less until C2.
+  function sortRowHtml() {
+    if (!RG() || !state.here.length) return html``;
+    return html`<div class="lf-sort">
+      ${sortedLine ? html`<div class="lf-sort-done" role="status">${sortedLine}</div>` : ''}
+      <div class="lf-sort-row">
+        <div class="lf-sort-text"><div class="lf-sort-title">${tr('plib.sort_title')}</div>
+          <div class="lf-sort-help">${tr('plib.sort_help_groups')}</div></div>
+        <button type="button" class="btn" data-lf="sort" ${scanning || sortBusy ? html`disabled` : ''}>${tr('plib.sort_button')}</button>
+      </div></div>`;
+  }
+
+  /**
+   * What the sheet shows, from main's listing and the book as it is now. Pure.
+   * @param {{ platform?: string, folders: Array<{root, models, images, births}> }} walk
+   * @param {{ printFiles: object[], settings: object }} book
+   */
+  function sortPreview(walk, book) {
+    const R = RG();
+    const plat = (walk && walk.platform) || platform();
+    const list = ((walk && walk.folders) || []).map((f) => ({
+      root: f.root, platform: plat,
+      plan: R.sortedPlan({ models: f.models || [], images: f.images || [], births: f.births || {} },
+        (book && book.settings) || {}, { root: f.root, platform: plat }),
+    }));
+    // The records v4.15 indexed before the marker are the app's, as Apply will write them.
+    const recs = R.repair((book && book.printFiles) || [], list.map((w) => w.root), plat).rows;
+    const c = R.counts(recs, list);
+    const loose = { total: 0, grouped: 0, prints: 0 };
+    for (const w of list) {
+      loose.total += w.plan.models.filter((r) => !r.includes('/')).length;
+      for (const k of Object.keys(w.plan.loose)) { loose.grouped += w.plan.loose[k].members.length; loose.prints += 1; }
+    }
+    return Object.assign({ list, rows: R.rows(list), loose, empty: !(c.moved || c.renamed || c.tagged) }, c);
+  }
+
+  function sortWorkingHtml(found) {
+    return html`<div class="lf-sheet">
+      <div class="lf-sheet-working">${tr('plib.linked_scanning')}</div>
+      <div class="lf-bar is-walking"><span style="width:0%"></span></div>
+      <div class="lf-sheet-sub lf-sort-sofar">${tr('plib.sort_so_far', { n: count(found) })}</div>
+    </div>`;
+  }
+
+  function sortSheetHtml(p) {
+    const summary = html`<div class="lf-sheet-summary">${tr('plib.sort_summary', { prints: count(p.rows.length), collections: count(p.collections) })}</div>`;
+    if (p.empty) return html`<div class="lf-sheet">${summary}<p class="lf-sheet-line">${tr('plib.sort_nothing')}</p></div>`;
+    const lines = [html`<div>${tr('plib.sort_moved', { n: count(p.moved) })}</div>`];
+    if (p.loose.total > 0) lines.push(html`<div>${tr('plib.sort_loose', { n: count(p.loose.grouped), total: count(p.loose.total), prints: count(p.loose.prints) })}</div>`);
+    if (p.renamed > 0) lines.push(html`<div>${tr('plib.sort_renamed', { n: count(p.renamed) })}</div>`);
+    if (p.tagged > 0) lines.push(html`<div>${tr('plib.sort_tagged', { n: count(p.tagged) })}</div>`);
+    if (p.kept > 0) lines.push(html`<div class="is-muted">${tr('plib.sort_kept', { n: count(p.kept) })}</div>`);
+    const prints = p.rows.map((r) => html`<li class="lf-sheet-print">
+      <span class="lf-sheet-thumb" aria-hidden="true"></span>
+      <span class="lf-sheet-name"><bdi>${r.name}</bdi>${r.from ? html`<span class="lf-sheet-from">${tr('plib.sort_from', { name: r.from })}</span>` : ''}</span>
+      <span class="lf-sheet-count">${tr('plib.sort_models', { n: count(r.models) })}</span>
+    </li>`);
+    return html`<div class="lf-sheet">${summary}
+      <div class="lf-sheet-lines">${lines}</div>
+      <p class="lf-sheet-note">${tr('plib.sort_here_note')}</p>
+      <ul class="lf-sheet-prints">${prints}</ul>
+    </div>`;
+  }
+
+  /**
+   * Apply: judged again on the book as it is now (a group the shop changed a moment ago is the
+   * shop's), the v4.15 records marked, one save. Returns how many records were refiled.
+   */
+  function applySort(p) {
+    const R = RG();
+    if (!R || !p || typeof printFiles === 'undefined' || !Array.isArray(printFiles)) return 0;
+    const plat = (p.list[0] && p.list[0].platform) || platform();
+    const fixed = R.repair(printFiles, p.list.map((w) => w.root), plat);
+    let changes = [];
+    for (const w of p.list) changes = changes.concat(R.changes(fixed.rows, w.plan, { root: w.root, platform: w.platform }));
+    const book = { printFiles: fixed.rows, settings: typeof settings !== 'undefined' ? settings : {} };
+    R.apply(changes, book);
+    // Edited records carry the time, as every library edit does, so sync carries them.
+    const touched = new Set(changes.map((c) => c.id).concat(fixed.repaired));
+    const now = Date.now();
+    printFiles = book.printFiles.map((o) => (o && touched.has(o.id) ? Object.assign({}, o, { updatedAt: now }) : o));
+    sortedLine = counted('plib.sort_done', changes.length);
+    if (touched.size && typeof saveAll === 'function') saveAll();
+    if (typeof renderPrintFiles === 'function') renderPrintFiles();
+    return changes.length;
+  }
+
+  async function openSort() {
+    const h = hub();
+    if (!h || !RG() || typeof h.linkedSortWalk !== 'function' || sortBusy || scanning) return;
+    if (typeof openFormModal !== 'function') return;
+    sortBusy = true;
+    sortedLine = null;
+    draw();
+    let modal = null, closed = false, preview = null;
+    const applyBtn = () => modal && modal.querySelector('[data-act="save"]');
+    openFormModal({
+      title: tr('plib.sort_title'), sizeLg: false, saveLabel: tr('plib.sort_apply'),
+      bodyHtml: String(sortWorkingHtml(0)),
+      onMount(m) { modal = m; const b = applyBtn(); if (b) b.disabled = true; },
+      // Cancel while it is still looking stops the listing; after, it changes nothing.
+      onClose() { closed = true; if (!preview) stop(); },
+      async onSave() {
+        if (!preview || preview.empty) return false;
+        applySort(preview);
+        await renderCard();
+        return true;
+      },
+    });
+    const off = typeof h.onLinkedScanProgress === 'function' ? h.onLinkedScanProgress((p) => {
+      if (!p || p.phase !== 'list' || !modal) return;
+      const el = modal.querySelector('.lf-sort-sofar');
+      if (el) el.textContent = tr('plib.sort_so_far', { n: count(p.done) });
+    }) : null;
+    let r;
+    try { r = await h.linkedSortWalk(); } catch (_) { r = { ok: false, reason: 'failed' }; }
+    if (off) off();
+    sortBusy = false;
+    draw();
+    if (closed) return;
+    const body = modal && modal.querySelector('.modal-body');
+    if (!r || !r.ok || r.stopped) {
+      if (body) body.innerHTML = html`<div class="lf-sheet"><p class="lf-sheet-line is-bad" role="status">${tr('plib.linked_failed')}</p></div>`;
+      return;
+    }
+    preview = sortPreview(r, { printFiles: Array.isArray(printFiles) ? printFiles : [], settings: typeof settings !== 'undefined' ? settings : {} });
+    if (body) body.innerHTML = html`${sortSheetHtml(preview)}`;
+    const b = applyBtn();
+    if (b) b.disabled = preview.empty;
+  }
+
   function onClick(e) {
     const b = e.target && e.target.closest && e.target.closest('#plibLinkedCard [data-lf]');
     if (!b || b.disabled) return;
@@ -329,12 +493,14 @@
       case 'rescan': note = null; scan([folder]); break;
       case 'unlink': unlink(folder); break;
       case 'stop': stop(); break;
+      case 'sort': openSort(); break;
       default: break;
     }
   }
   if (typeof document !== 'undefined') document.addEventListener('click', onClick);
 
-  const pub = { renderCard, refresh, isHere, pathHere, whereLines, badgeHtml, recordFor, cardHtml, link, confirmEntry, unlink, scan, _setState: (s) => { state = s; }, _setNote: (n) => { note = n; }, _setScanning: (s) => { scanning = s; } };
+  const pub = { renderCard, refresh, isHere, pathHere, whereLines, badgeHtml, recordFor, cardHtml, link, confirmEntry, unlink, scan,
+    openSort, sortPreview, sortSheetHtml, applySort, counted, _setState: (s) => { state = s; }, _setNote: (n) => { note = n; }, _setScanning: (s) => { scanning = s; } };
   global.KhaytLinkedUI = pub;
   if (typeof module !== 'undefined' && module.exports) module.exports = pub;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

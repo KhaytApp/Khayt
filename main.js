@@ -4700,6 +4700,21 @@ ipcMain.handle('hub:linked-scan', async (event, opts = {}) => {
   } finally { linkedScanStop = null; }
 });
 ipcMain.handle('hub:linked-scan-stop', () => { if (linkedScanStop) linkedScanStop.stopped = true; return true; });
+/* "Sort linked folders" (D7 step 2): every model and picture in this computer's own confirmed
+ * folders, by name, relative to its folder. Shares the look-through's busy flag and Stop, so the
+ * two never walk at once. The sort itself (lib/linked-regroup.js) runs in the renderer. */
+ipcMain.handle('hub:linked-sort-walk', async (event) => {
+  if (linkedScanStop) return { ok: false, reason: 'busy' };
+  const flag = { stopped: false };
+  linkedScanStop = flag;
+  const send = (p) => { try { if (!event.sender.isDestroyed()) event.sender.send('hub:linked-scan-progress', p); } catch (_) { /* window gone */ } };
+  try {
+    const r = await linkedFolders.sortWalk({ stop: () => flag.stopped, progress: send });
+    return { ok: true, platform: linkedFolders.platform, ...r };
+  } catch (e) {
+    return { ok: false, reason: 'failed', error: String((e && e.message) || e) };
+  } finally { linkedScanStop = null; }
+});
 /* Another computer's records found here (recordId → this computer's path). Main's file; the
  * renderer reads it and never writes it. */
 ipcMain.handle('hub:linked-located', () => linkedFolders.located());
