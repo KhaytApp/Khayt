@@ -1,0 +1,10 @@
+/* Settings › Khayt Cloud › Team: the owner's "Can watch cameras" switch on viewer rows
+   (lib/member-cameras.js; Figma page 370:151). The switch itself is .iu-switch. */
+.mcam-row { padding: 8px 12px; margin-bottom: 6px; display: flex; flex-direction: column; gap: 8px; }
+.mcam-line { display: flex; align-items: center; gap: 16px; }
+.mcam-who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mcam-cell { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-meta, 12px); white-space: nowrap; }
+.mcam-cell .iu-switch[aria-busy="true"] { opacity: .6; cursor: progress; }
+.mcam-always { font-size: var(--fs-meta, 12px); color: var(--text-muted); white-space: nowrap; }
+.mcam-note { font-size: var(--fs-meta, 12px); line-height: 1.45; color: var(--danger, #c23b42); background: color-mix(in srgb, var(--danger, #c23b42) 9%, transparent); border-radius: 6px; padding: 8px 10px; }
+.mcam-hint { font-size: var(--fs-meta, 11.5px); color: var(--text-muted); margin: 4px 0 0; line-height: 1.45; }

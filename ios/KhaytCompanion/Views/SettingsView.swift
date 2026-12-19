@@ -30,7 +30,7 @@ struct SettingsView: View {
                     .padding(.bottom, 4)
                 if SettingsSearch.fold(query).isEmpty {
                     ForEach(SettingsRoute.Group.allCases, id: \.self) { group in
-                        let rows = SettingsRoute.rows(in: group, showsConnectors: showsConnectors)
+                        let rows = SettingsRoute.rows(in: group, showsConnectors: showsConnectors, showsTeam: api.showsTeam)
                         if !rows.isEmpty {
                             SettingsPieces.eyebrow(L10n.tr(group.titleKey))
                             card(rows)
@@ -135,7 +135,7 @@ struct SettingsView: View {
     }
 
     private var searchResults: some View {
-        let shown = SettingsRoute.allCases.filter { $0 != .connectors || showsConnectors }
+        let shown = SettingsRoute.shown(showsConnectors: showsConnectors, showsTeam: api.showsTeam)
         let found = SettingsSearch.matches(query, in: shown.map { (id: $0, labels: $0.searchLabels(extra: extraLabels($0))) })
         return Group {
             if found.isEmpty {
@@ -178,6 +178,7 @@ struct SettingsView: View {
             return settings.macAddress
         case .internet: return L10n.tr("internet.switch")
         case .payLink: return L10n.tr("paylink.sub")
+        case .team: return L10n.tr("cloud.team.sub")
         case .cloud: return L10n.tr("settings.cloud.sub")
         case .connectors:
             let names = connectors.map(\.name)
@@ -231,6 +232,7 @@ struct SettingsView: View {
         case .shop: SettingsShopPage()
         case .internet: SettingsInternetUsePage()
         case .payLink: SettingsPayLinkPage()
+        case .team: SettingsTeamPage()
         case .mac: SettingsMacPage()
         case .cloud: SettingsCloudPage()
         case .connectors:

@@ -8229,6 +8229,20 @@ ipcMain.handle('hub:cloud-set-slug', async (_e, { url, shopId, token, slug } = {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// Team › "Can watch cameras" (khayt-cloud #295/#296): `{ ok: true, status, body }` for
+// any answer the server gave, read by lib/member-cameras.js `answer`; `{ ok: false }` when
+// none came back (offline, or the internet-use switch refused it: `blocked`).
+ipcMain.handle('hub:cloud-member-cameras', async (_e, { url, shopId, token, email, allowed } = {}) => {
+  try {
+    if (typeof email !== 'string' || !email || typeof allowed !== 'boolean') return { ok: false, error: 'bad-input' };
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.setMemberCameras(url, shopId, token, email, allowed)) };
+  } catch (e) {
+    if (e && e.code === 'outbound.blocked') return { ok: false, error: 'outbound.blocked', blocked: { purpose: e.purpose, reason: e.reason } };
+    return { ok: false, error: String(e && e.message || e) };
+  }
+});
+
 ipcMain.handle('hub:cloud-member-remove', async (_e, { url, shopId, token, email } = {}) => {
   try {
     token = cloudToken(token, url);

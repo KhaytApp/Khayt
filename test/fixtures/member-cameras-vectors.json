@@ -1,0 +1,864 @@
+{
+  "note": "lib/member-cameras.js, Team › \"Can watch cameras\" (khayt-cloud PUT /v1/shops/{id}/members/{email}/cameras). cell(member, myRole), body(allowed), answer(status, body, sentEmail), apply(members, answer). status null in an input means no number reached the app. Written by scripts/write-member-cameras-vectors.js.",
+  "codes": [
+    "signed_out",
+    "owner_only",
+    "bad_value",
+    "is_owner",
+    "no_member",
+    "offline",
+    "server",
+    "unexpected"
+  ],
+  "cell": [
+    {
+      "name": "a viewer, switch off, the owner looking",
+      "input": {
+        "member": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": false
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "switch",
+        "on": false,
+        "editable": true
+      }
+    },
+    {
+      "name": "a viewer, switch on, the owner looking",
+      "input": {
+        "member": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "switch",
+        "on": true,
+        "editable": true
+      }
+    },
+    {
+      "name": "a viewer, no role given: not editable (a host passes its own default, the desktop c.role || owner)",
+      "input": {
+        "member": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        "myRole": null
+      },
+      "expected": {
+        "kind": "switch",
+        "on": true,
+        "editable": false
+      }
+    },
+    {
+      "name": "a viewer, a manager looking: shown, not editable",
+      "input": {
+        "member": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        "myRole": "manager"
+      },
+      "expected": {
+        "kind": "switch",
+        "on": true,
+        "editable": false
+      }
+    },
+    {
+      "name": "a viewer, an operator looking",
+      "input": {
+        "member": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": false
+        },
+        "myRole": "operator"
+      },
+      "expected": {
+        "kind": "switch",
+        "on": false,
+        "editable": false
+      }
+    },
+    {
+      "name": "a viewer, a viewer looking",
+      "input": {
+        "member": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": false
+        },
+        "myRole": "viewer"
+      },
+      "expected": {
+        "kind": "switch",
+        "on": false,
+        "editable": false
+      }
+    },
+    {
+      "name": "the owner: always",
+      "input": {
+        "member": {
+          "email": "o@example.test",
+          "role": "owner",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "always"
+      }
+    },
+    {
+      "name": "a manager: always",
+      "input": {
+        "member": {
+          "email": "m@example.test",
+          "role": "manager",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "always"
+      }
+    },
+    {
+      "name": "an operator: always, even if the stored switch is off",
+      "input": {
+        "member": {
+          "email": "p@example.test",
+          "role": "operator",
+          "verified": true,
+          "canWatchCameras": false
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "always"
+      }
+    },
+    {
+      "name": "an older server: no canWatchCameras, nothing shown",
+      "input": {
+        "member": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "an older server, the owner row",
+      "input": {
+        "member": {
+          "email": "o@example.test",
+          "role": "owner",
+          "verified": true
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "canWatchCameras not a boolean",
+      "input": {
+        "member": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "canWatchCameras": "true"
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "a role the app does not know",
+      "input": {
+        "member": {
+          "email": "x@example.test",
+          "role": "auditor",
+          "canWatchCameras": true
+        },
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "none"
+      }
+    },
+    {
+      "name": "not a row",
+      "input": {
+        "member": null,
+        "myRole": "owner"
+      },
+      "expected": {
+        "kind": "none"
+      }
+    }
+  ],
+  "body": [
+    {
+      "name": "true",
+      "input": {
+        "allowed": true,
+        "absent": false
+      },
+      "expected": {
+        "allowed": true
+      }
+    },
+    {
+      "name": "false",
+      "input": {
+        "allowed": false,
+        "absent": false
+      },
+      "expected": {
+        "allowed": false
+      }
+    },
+    {
+      "name": "the string \"true\" is not sent",
+      "input": {
+        "allowed": "true",
+        "absent": false
+      },
+      "expected": null
+    },
+    {
+      "name": "1 is not sent",
+      "input": {
+        "allowed": 1,
+        "absent": false
+      },
+      "expected": null
+    },
+    {
+      "name": "null is not sent",
+      "input": {
+        "allowed": null,
+        "absent": false
+      },
+      "expected": null
+    },
+    {
+      "name": "nothing is not sent",
+      "input": {
+        "allowed": null,
+        "absent": true
+      },
+      "expected": null
+    }
+  ],
+  "answer": [
+    {
+      "name": "200 on, a viewer",
+      "input": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "email": "store@example.test",
+          "role": "viewer",
+          "allowed": true
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": true,
+        "email": "store@example.test",
+        "role": "viewer",
+        "canWatchCameras": true
+      }
+    },
+    {
+      "name": "200 off, a viewer",
+      "input": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "email": "store@example.test",
+          "role": "viewer",
+          "allowed": false
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": true,
+        "email": "store@example.test",
+        "role": "viewer",
+        "canWatchCameras": false
+      }
+    },
+    {
+      "name": "200 off for an operator: stored, holds nothing, still always",
+      "input": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "email": "p@example.test",
+          "role": "operator",
+          "allowed": false
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": true,
+        "email": "p@example.test",
+        "role": "operator",
+        "canWatchCameras": true
+      }
+    },
+    {
+      "name": "200 without an email: the address sent",
+      "input": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "role": "viewer",
+          "allowed": true
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": true,
+        "email": "Store@Example.test",
+        "role": "viewer",
+        "canWatchCameras": true
+      }
+    },
+    {
+      "name": "200 without ok",
+      "input": {
+        "status": 200,
+        "body": {
+          "email": "store@example.test",
+          "role": "viewer",
+          "allowed": true
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "unexpected",
+        "say": "mcam.err_unexpected",
+        "reread": false
+      }
+    },
+    {
+      "name": "200 with allowed not a boolean",
+      "input": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "email": "store@example.test",
+          "role": "viewer",
+          "allowed": "true"
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "unexpected",
+        "say": "mcam.err_unexpected",
+        "reread": false
+      }
+    },
+    {
+      "name": "200 with no body",
+      "input": {
+        "status": 200,
+        "body": null,
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "unexpected",
+        "say": "mcam.err_unexpected",
+        "reread": false
+      }
+    },
+    {
+      "name": "401 signed out",
+      "input": {
+        "status": 401,
+        "body": {
+          "error": "Unauthorized"
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "signed_out",
+        "say": "mcam.err_signed_out",
+        "reread": false
+      }
+    },
+    {
+      "name": "403 owner-only",
+      "input": {
+        "status": 403,
+        "body": {
+          "error": "Only the owner can change this",
+          "reason": "owner-only"
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "owner_only",
+        "say": "mcam.err_owner_only",
+        "reread": false
+      }
+    },
+    {
+      "name": "403 with any other reason is still owner-only",
+      "input": {
+        "status": 403,
+        "body": {},
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "owner_only",
+        "say": "mcam.err_owner_only",
+        "reread": false
+      }
+    },
+    {
+      "name": "400 allowed not a boolean",
+      "input": {
+        "status": 400,
+        "body": {
+          "error": "allowed must be true or false"
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "bad_value",
+        "say": "mcam.err_bad_value",
+        "reread": false
+      }
+    },
+    {
+      "name": "400 the owner's own address",
+      "input": {
+        "status": 400,
+        "body": {
+          "error": "The owner always may",
+          "reason": "owner"
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "is_owner",
+        "say": "mcam.err_is_owner",
+        "reread": false
+      }
+    },
+    {
+      "name": "404 no-member: read the list again",
+      "input": {
+        "status": 404,
+        "body": {
+          "reason": "no-member"
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "no_member",
+        "say": "mcam.err_no_member",
+        "reread": true
+      }
+    },
+    {
+      "name": "405",
+      "input": {
+        "status": 405,
+        "body": {},
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "unexpected",
+        "say": "mcam.err_unexpected",
+        "reread": false
+      }
+    },
+    {
+      "name": "429",
+      "input": {
+        "status": 429,
+        "body": {
+          "reason": "rate"
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "unexpected",
+        "say": "mcam.err_unexpected",
+        "reread": false
+      }
+    },
+    {
+      "name": "500",
+      "input": {
+        "status": 500,
+        "body": null,
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "server",
+        "say": "mcam.err_server",
+        "reread": false
+      }
+    },
+    {
+      "name": "503",
+      "input": {
+        "status": 503,
+        "body": {
+          "error": "busy"
+        },
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "server",
+        "say": "mcam.err_server",
+        "reread": false
+      }
+    },
+    {
+      "name": "no answer (0)",
+      "input": {
+        "status": 0,
+        "body": null,
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "offline",
+        "say": "mcam.err_offline",
+        "reread": false
+      }
+    },
+    {
+      "name": "no answer (not a number)",
+      "input": {
+        "status": null,
+        "body": null,
+        "sentEmail": "Store@Example.test"
+      },
+      "expected": {
+        "ok": false,
+        "code": "offline",
+        "say": "mcam.err_offline",
+        "reread": false
+      }
+    }
+  ],
+  "apply": [
+    {
+      "name": "on: the matching row takes it, matched in any case",
+      "input": {
+        "members": [
+          {
+            "email": "owner@example.test",
+            "role": "owner",
+            "verified": true,
+            "canWatchCameras": true
+          },
+          {
+            "email": "store@example.test",
+            "role": "viewer",
+            "verified": true,
+            "canWatchCameras": false
+          },
+          {
+            "email": "noura@example.test",
+            "role": "viewer",
+            "verified": false,
+            "canWatchCameras": true
+          }
+        ],
+        "answer": {
+          "ok": true,
+          "email": "STORE@example.test",
+          "role": "viewer",
+          "canWatchCameras": true
+        }
+      },
+      "expected": [
+        {
+          "email": "owner@example.test",
+          "role": "owner",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        {
+          "email": "noura@example.test",
+          "role": "viewer",
+          "verified": false,
+          "canWatchCameras": true
+        }
+      ]
+    },
+    {
+      "name": "off: the matching row takes it, the others are kept",
+      "input": {
+        "members": [
+          {
+            "email": "owner@example.test",
+            "role": "owner",
+            "verified": true,
+            "canWatchCameras": true
+          },
+          {
+            "email": "store@example.test",
+            "role": "viewer",
+            "verified": true,
+            "canWatchCameras": false
+          },
+          {
+            "email": "noura@example.test",
+            "role": "viewer",
+            "verified": false,
+            "canWatchCameras": true
+          }
+        ],
+        "answer": {
+          "ok": true,
+          "email": "noura@example.test",
+          "role": "viewer",
+          "canWatchCameras": false
+        }
+      },
+      "expected": [
+        {
+          "email": "owner@example.test",
+          "role": "owner",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": false
+        },
+        {
+          "email": "noura@example.test",
+          "role": "viewer",
+          "verified": false,
+          "canWatchCameras": false
+        }
+      ]
+    },
+    {
+      "name": "a refusal changes nothing",
+      "input": {
+        "members": [
+          {
+            "email": "owner@example.test",
+            "role": "owner",
+            "verified": true,
+            "canWatchCameras": true
+          },
+          {
+            "email": "store@example.test",
+            "role": "viewer",
+            "verified": true,
+            "canWatchCameras": false
+          },
+          {
+            "email": "noura@example.test",
+            "role": "viewer",
+            "verified": false,
+            "canWatchCameras": true
+          }
+        ],
+        "answer": {
+          "ok": false,
+          "code": "owner_only",
+          "say": "mcam.err_owner_only",
+          "reread": false
+        }
+      },
+      "expected": [
+        {
+          "email": "owner@example.test",
+          "role": "owner",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": false
+        },
+        {
+          "email": "noura@example.test",
+          "role": "viewer",
+          "verified": false,
+          "canWatchCameras": true
+        }
+      ]
+    },
+    {
+      "name": "no-member changes nothing (the list is read again)",
+      "input": {
+        "members": [
+          {
+            "email": "owner@example.test",
+            "role": "owner",
+            "verified": true,
+            "canWatchCameras": true
+          },
+          {
+            "email": "store@example.test",
+            "role": "viewer",
+            "verified": true,
+            "canWatchCameras": false
+          },
+          {
+            "email": "noura@example.test",
+            "role": "viewer",
+            "verified": false,
+            "canWatchCameras": true
+          }
+        ],
+        "answer": {
+          "ok": false,
+          "code": "no_member",
+          "say": "mcam.err_no_member",
+          "reread": true
+        }
+      },
+      "expected": [
+        {
+          "email": "owner@example.test",
+          "role": "owner",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": false
+        },
+        {
+          "email": "noura@example.test",
+          "role": "viewer",
+          "verified": false,
+          "canWatchCameras": true
+        }
+      ]
+    },
+    {
+      "name": "an address not in the list changes nothing",
+      "input": {
+        "members": [
+          {
+            "email": "owner@example.test",
+            "role": "owner",
+            "verified": true,
+            "canWatchCameras": true
+          },
+          {
+            "email": "store@example.test",
+            "role": "viewer",
+            "verified": true,
+            "canWatchCameras": false
+          },
+          {
+            "email": "noura@example.test",
+            "role": "viewer",
+            "verified": false,
+            "canWatchCameras": true
+          }
+        ],
+        "answer": {
+          "ok": true,
+          "email": "gone@example.test",
+          "role": "viewer",
+          "canWatchCameras": true
+        }
+      },
+      "expected": [
+        {
+          "email": "owner@example.test",
+          "role": "owner",
+          "verified": true,
+          "canWatchCameras": true
+        },
+        {
+          "email": "store@example.test",
+          "role": "viewer",
+          "verified": true,
+          "canWatchCameras": false
+        },
+        {
+          "email": "noura@example.test",
+          "role": "viewer",
+          "verified": false,
+          "canWatchCameras": true
+        }
+      ]
+    },
+    {
+      "name": "no list",
+      "input": {
+        "members": null,
+        "answer": {
+          "ok": true,
+          "email": "store@example.test",
+          "role": "viewer",
+          "canWatchCameras": true
+        }
+      },
+      "expected": []
+    }
+  ]
+}

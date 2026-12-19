@@ -135,12 +135,33 @@ extension Shop {
                     beforeMove = Self.rows(root, "printLog").first { Self.recordId($0) == id }
                     moved = try await Self.applyMove(to: &root, id: id, stage: .pending, engine: engine,
                                                      words: words, actor: actor)
+                    // The history says why it went back, as the desktop's does
+                    // (`lib/lan-rest.js orderQcFail`): beta.47 review. Undo seals
+                    // the job after this whole write, so it takes this back too.
+                    Self.noteQcFailedMove(&root, id: id)
                 })
         } catch let refused as QcFailureBook.Refusal {
             throw MoveRefused(sentence: words.callIt(Self.qcFailRefusalKey(refused)))
         }
         return QcFailWrite(recorded: made, undo: Self.undoRecords(made.changes, in: root, then: moved?.undo ?? []),
                            moved: moved, beforeMove: beforeMove)
+    }
+
+    /// The move back to Pending's history line, noted `QC failed` (the
+    /// desktop's literal note, `lib/lan-rest.js orderQcFail`). Only when the
+    /// last line IS that move: anything else is left as it is.
+    nonisolated static func noteQcFailedMove(_ root: inout [String: JSONValue], id: String) {
+        guard case .array(var orders)? = root["printLog"],
+              let i = orders.firstIndex(where: { recordId($0) == id }),
+              case .object(var o) = orders[i],
+              case .array(var history)? = o["statusHistory"], let lastIndex = history.indices.last,
+              case .object(var last) = history[lastIndex],
+              last["status"] == .string("pending") else { return }
+        last["note"] = .string("QC failed")
+        history[lastIndex] = .object(last)
+        o["statusHistory"] = .array(history)
+        orders[i] = .object(o)
+        root["printLog"] = .array(orders)
     }
 
     /// The sentence for a QC failure the gate refused: a scrapped job still
