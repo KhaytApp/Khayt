@@ -52,6 +52,8 @@ struct LanServerTests {
         let photoCalls = PrinterCalls()
         /// What `/api/printer/{id}/bed-clear` handed the stubbed hook, in order.
         let bedCalls = PrinterCalls()
+        /// What `/api/machines/{id}/camera/awake` handed the stubbed hook, in order.
+        let awakeCalls = PrinterCalls()
         let outside = OutsideReads()
         let lapseCalls = PrinterCalls()
         /// What reached the "Duplicate job" hook ("<id> <body>"), and the
@@ -219,6 +221,11 @@ struct LanServerTests {
                 outside.calls.append(id)
                 if outside.fails { throw URLError(.cannotConnectToHost) }
                 return outside.prints
+            }
+            let awakeCalls = self.awakeCalls
+            host.cameraAwake = { id in
+                awakeCalls.calls.append(id)
+                return (200, #"{"ok":true,"until":"2026-12-19T10:01:30Z"}"#)
             }
             let bedCalls = self.bedCalls
             host.bedClear = { id in
