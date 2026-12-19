@@ -405,10 +405,11 @@ struct MachineCard: View {
                     ChamberLightButton(machine: machine, camera: camera, shop: shop)
                         .padding(6)
                 }
-                    // A Snapmaker camera stays awake while this is on screen
-                    // (U1Camera.swift); any other camera ignores it.
-                    .onAppear { camera.watch(machine, shop: shop) }
-                    .onDisappear { camera.unwatch(machine.id) }
+                    // A Snapmaker camera stays awake while this is SEEN
+                    // (U1Camera.swift; WhileSeen.swift: not while the window is
+                    // minimised, hidden or covered); any other camera ignores it.
+                    .whileSeen(on: { camera.watch(machine, shop: shop) },
+                               off: { camera.unwatch(machine.id) })
                     .task(id: machine.id) { await camera.readLight(machine, shop: shop) }
                     // The larger live view (Figma 46 C): the whole frame, bigger.
                     .contentShape(Rectangle())

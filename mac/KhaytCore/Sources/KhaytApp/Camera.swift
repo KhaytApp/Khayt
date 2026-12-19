@@ -497,8 +497,8 @@ struct CameraLiveView: View {
             }
             .frame(width: 720)
             // Asked every second while this is open (Camera.liveEvery).
-            .onAppear { shop.cameras.openLive(machine.id) }
-            .onDisappear { shop.cameras.closeLive(machine.id) }
+            .whileSeen(on: { shop.cameras.openLive(machine.id) },
+                       off: { shop.cameras.closeLive(machine.id) })
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.close"), action: close)

@@ -56,8 +56,8 @@ struct CameraAndLight: View {
             if machine.hasCamera, machine.inService {
                 CameraTile(frame: camera.frames[machine.id] ?? .none, webcam: machine.webcam,
                            height: 360, words: words)
-                    .onAppear { camera.watch(machine, shop: shop) }
-                    .onDisappear { camera.unwatch(machine.id) }
+                    .whileSeen(on: { camera.watch(machine, shop: shop) },
+                               off: { camera.unwatch(machine.id) })
                 if keptAwake {
                     Text(words.callIt("mac.cam_awake_note"))
                         .font(TypeScale.body()).foregroundStyle(.secondary)
