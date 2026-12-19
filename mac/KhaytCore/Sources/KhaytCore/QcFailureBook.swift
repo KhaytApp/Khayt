@@ -273,6 +273,10 @@ public enum QcFailureBook {
         /// True when the costing took the meter's kept attempt, which the
         /// caller then spends.
         public var usedAttempt: Bool
+        /// The waste row this failure wrote, and the grams it took off the
+        /// shelf: what the LAN route's answer carries (`lib/lan-rest.js orderQcFail`).
+        public var waste: JSONValue? = nil
+        public var deducted: Double = 0
     }
 
     /// May this job fail QC now? Only a job AT the QC stage that has not
@@ -347,7 +351,8 @@ public enum QcFailureBook {
         }
         return Recorded(changes: changes, reprintId: reprintId,
                         failed: rows(root, "printLog").first { recordId($0) == jobId },
-                        usedAttempt: usesAttempt(order: o, attempt: attempt, inspected: true))
+                        usedAttempt: usesAttempt(order: o, attempt: attempt, inspected: true),
+                        waste: out.waste, deducted: out.deducted)
     }
 
     // MARK: - Reading the book (as the Mac's `Shop` helpers read it)
