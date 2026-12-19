@@ -862,6 +862,7 @@
   "menu.copy": "コピー",
   "menu.paste": "貼り付け",
   "menu.select_all": "すべて選択",
+  "menu.join_community": "Khayt コミュニティに参加…",
   "pe.photo_add": "写真を追加",
   "pe.no_real_photo": "レンダーのみ",
   "pe.no_real_photo_hint": "これらの画像には実際の造形品の写真として指定されたものがありません。",

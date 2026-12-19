@@ -7381,7 +7381,11 @@ ipcMain.handle('hub:printer-control', async (_e, { machine, control, value } = {
 let menuStrings = {};
 
 ipcMain.handle('hub:set-app-language', (_e, lang, strings) => {
-  if (strings && typeof strings === 'object') menuStrings = strings;
+  if (strings && typeof strings === 'object') {
+    menuStrings = strings;
+    // The menu bar carries one translated label (Help ▸ Join the Khayt community…).
+    try { buildMenu(); } catch (e) { console.error('menu rebuild failed:', e); }
+  }
   const win = BrowserWindow.getAllWindows()[0];
   const ses = win && win.webContents && win.webContents.session;
   return contextMenu.applyLanguage(ses, lang);
@@ -9637,6 +9641,7 @@ const appMenu = require('./lib/main/app-menu');
 const KHAYT_SITE = 'https://khaytapp.com';
 const BEDREADY_SITE = 'https://bedready.io';
 const KHAYT_SUBREDDIT = 'https://www.reddit.com/r/khayt';
+const KHAYT_DISCORD = 'https://discord.gg/A8nQYwUMqq';
 const KHAYT_REPO = 'https://github.com/KhaytApp/Khayt';
 
 /**
@@ -9675,9 +9680,10 @@ function buildMenu() {
     isPackaged: app.isPackaged,
     isBedReady,
     flavorName: FLAVOR_NAME,
-    links: { site: isBedReady ? BEDREADY_SITE : KHAYT_SITE, subreddit: KHAYT_SUBREDDIT, repo: KHAYT_REPO },
+    links: { site: isBedReady ? BEDREADY_SITE : KHAYT_SITE, subreddit: KHAYT_SUBREDDIT, discord: KHAYT_DISCORD, repo: KHAYT_REPO },
     openHelpLink,
     sendMenuCommand,
+    t: (key, fallback) => menuStrings[key] || fallback,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
