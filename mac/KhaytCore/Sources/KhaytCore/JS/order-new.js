@@ -311,14 +311,31 @@
    *
    * Owed when the job is not a quote still waiting for its answer
    * (`awaitingApproval`), was not cancelled, has neither spelling of the
-   * number, and `beganAsQuote`. A job that was never a quote is left alone —
-   * its id IS its invoice number.
+   * number, and `beganAsQuote` — or carries `numberOwed` (a job a phone made
+   * offline, Dev Hub Dec 18: its number comes from the computer that owns the
+   * counter, `numberOnArrival`). Any other job that was never a quote is left
+   * alone — its id IS its invoice number, and an older phone job, whose
+   * invoice may already have gone out under that id, is never renumbered.
    */
   function invoiceNumberOwed(order, settings) {
     if (!order || typeof order !== 'object') return false;
     if (order.status === 'cancelled' || awaitingApproval(order)) return false;
     if (hasInvoiceNumber(order)) return false;
-    return beganAsQuote(order, settings);
+    return owedTo(order) != null || beganAsQuote(order, settings);
+  }
+
+  /** A computer's own id (lib/main/linked-folders.js computerId, the Mac's linkedComputerId). */
+  const COMPUTER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+  /**
+   * The computer a phone job's number is owed BY: `numberOwed` names it (Dev Hub, Dec 18), the one the
+   * phone is paired with, whose counter the number comes from. Only that computer numbers the job
+   * (`ensureInvoiceNumber`'s `opts.computer`); every other one keeps the number once it arrives. Null
+   * for a job with no such mark.
+   */
+  function owedTo(order) {
+    const v = order && typeof order === 'object' ? order.numberOwed : undefined;
+    return typeof v === 'string' && COMPUTER_ID_RE.test(v) ? v : null;
   }
 
   /**
@@ -334,7 +351,17 @@
    * `invNumNext` would print one number on two invoices. `orders`, the book,
    * moves the counter past numbers already in it (`allocateInvoiceNumber`).
    */
-  function ensureInvoiceNumber(order, settings, year, orders, clients) {
+  function ensureInvoiceNumber(order, settings, year, orders, clients, opts) {
+    // A PHONE JOB IS NUMBERED ONLY BY THE COMPUTER IT NAMES (`owedTo`): `opts.computer` is the caller's
+    // own id. A caller that names none (an approval, a quote moved on, an invoice drawn) never numbers
+    // one, nor does any other computer, whose counter would give a second sequence's number. A computer
+    // the shop chose to number it instead (the named one retired) says so with `opts.adopt`.
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const owner = owedTo(order);
+    // A quote's yes does not lift this (Fable, #3446 re-review): a marked job, quote or not, is the
+    // owner's to number, or an explicit adopt's.
+    if (owner != null && o.adopt !== true && o.computer !== owner
+      && invoiceNumberOwed(order, settings)) return null;
     if (!invoiceNumberOwed(order, settings)) {
       // Numbered while the settings were LOST (lib/invoice-document.js stampInvoiceTax held it): stamp
       // it now, when its number is next asked for — with real settings; still lost, it stays held.
@@ -345,8 +372,87 @@
     const n = allocateInvoiceNumber(settings, year, orders);
     order.invoiceNum = n;
     order.invoiceNumber = n;
+    delete order.numberOwed;
     stampNewlyIssued(order, settings, clients);
     return n;
+  }
+
+  /**
+   * PHONE JOBS NUMBERED ON ARRIVAL (Dev Hub, Dec 18). A job a phone made offline carries
+   * `numberOwed` (newOrder `ctx.numberOwed`); the first computer that sees it — a phone's changes
+   * folded, or the cloud's book merged — gives it the next number here, by the one rule
+   * (`ensureInvoiceNumber`). Run INSIDE that computer's write, on the newest book, by the computer
+   * that owns the counter: `book.settings` is advanced in place and `book.printLog` gets the numbered
+   * jobs as new objects. Oldest first (the log is newest first), so the numbers follow the order the
+   * jobs were made in. Returns the ids numbered, in that order.
+   */
+  function numberOnArrival(book, year, computer) {
+    if (typeof computer !== 'string' || !COMPUTER_ID_RE.test(computer)) return [];
+    if (!book || typeof book !== 'object' || !Array.isArray(book.printLog)) return [];
+    if (!book.settings || typeof book.settings !== 'object') return [];
+    const log = book.printLog;
+    const given = [];
+    for (let i = log.length - 1; i >= 0; i--) {
+      const o = log[i];
+      if (!o || typeof o !== 'object' || owedTo(o) !== computer || !invoiceNumberOwed(o, book.settings)) continue;
+      const next = Object.assign({}, o);
+      if (ensureInvoiceNumber(next, book.settings, year, log, book.clients, { computer }) == null) continue;
+      log[i] = next;
+      given.push(next.id);
+    }
+    return given;
+  }
+
+  /**
+   * A MARKER IS HONOURED ONLY ON A JOB NEW TO THE BOOK, OR ONE ALREADY MARKED (Fable, #3446 re-review).
+   * An edit that adds `numberOwed` to a job the book held unmarked (an older job, whose invoice may
+   * have gone out under its id) would have it numbered again. `held` is the log BEFORE the edit was
+   * taken in (only `id` and `numberOwed` are read); `log` the log after, changed in place: such a
+   * job's marker is dropped. Returns the ids unmarked.
+   */
+  function dropAddedMarkers(log, held) {
+    if (!Array.isArray(log) || !Array.isArray(held)) return [];
+    const was = new Map();
+    for (const o of held) if (o && typeof o === 'object' && o.id != null && !was.has(String(o.id))) was.set(String(o.id), o);
+    const dropped = [];
+    for (let i = 0; i < log.length; i++) {
+      const o = log[i];
+      if (!o || typeof o !== 'object' || o.id == null || !Object.prototype.hasOwnProperty.call(o, 'numberOwed')) continue;
+      const w = was.get(String(o.id));
+      if (!w || owedTo(w) != null) continue;
+      const next = Object.assign({}, o);
+      delete next.numberOwed;
+      log[i] = next;
+      dropped.push(o.id);
+    }
+    return dropped;
+  }
+
+  /**
+   * THE NUMBER IS WRITE-ONCE ACROSS SYNC (Dev Hub, Dec 18). A device that edits a job before it has
+   * pulled the number a computer gave it sends the whole job back without one; whichever host takes
+   * that edit in (a fold, a merge) keeps the number and issue stamp the book held
+   * (`keepIssuedFromDisk`, the window-save rule). `held` is the log BEFORE the edit was taken in;
+   * `log` the log after, changed in place. ANY copy without a number is kept from, marked or not
+   * (Dev Hub for Turki, #3446 re-review: write-once): a stale unmarked copy dropped INV-0008 and left
+   * a gap. A number another computer CHANGED (the renumber tool) arrives as a number and is taken as
+   * it comes. Returns the ids kept.
+   */
+  function keepNumbers(log, held) {
+    if (!Array.isArray(log) || !Array.isArray(held)) return [];
+    const was = new Map();
+    for (const o of held) if (o && typeof o === 'object' && o.id != null && hasInvoiceNumber(o) && !was.has(String(o.id))) was.set(String(o.id), o);
+    if (!was.size) return [];
+    const kept = [];
+    for (let i = 0; i < log.length; i++) {
+      const o = log[i];
+      if (!o || typeof o !== 'object' || o.id == null || hasInvoiceNumber(o)) continue;
+      const w = was.get(String(o.id));
+      if (!w) continue;
+      log[i] = keepIssuedFromDisk(o, w);
+      kept.push(o.id);
+    }
+    return kept;
   }
 
   /**
@@ -424,6 +530,7 @@
     const next = Object.assign({}, job);
     next.invoiceNumber = diskJob.invoiceNumber || diskJob.invoiceNum;
     next.invoiceNum = diskJob.invoiceNum || diskJob.invoiceNumber;
+    delete next.numberOwed;   // numbered: owed nothing now (a phone job, numberOnArrival)
     return takeIssueStamp(next, diskJob);
   }
 
@@ -1036,6 +1143,11 @@
     // (`issuedWithoutNumber`, #3255). It is stamped when it is first numbered or invoiced.
     if (invoice) stampIssued(created, settings, c.clients, { newlyIssued: true });
     if (offline) delete created.jobNumber;
+    // OWED A NUMBER (Dev Hub, Dec 18): made offline by a phone whose book has a computer that owns
+    // the counter (`ctx.numberOwed`, the phone's say). That computer numbers it on arrival
+    // (`numberOnArrival`); until then its invoice is not issued (`invoiceNumberOwed`). Without the
+    // flag, an offline job is numbered by its id, as before.
+    if (offline && !asQuote && typeof c.numberOwed === 'string' && COMPUTER_ID_RE.test(c.numberOwed)) created.numberOwed = c.numberOwed;
     return created;
   }
 
@@ -1096,6 +1208,8 @@
       given = order.jobNumber = `${s.invPrefix || 'INV'}-${year}-${inv.seq4}`;
     }
     if (order.status !== 'quote') (hadNumber ? stampIssued : stampNewlyIssued)(order, s, clients);
+    // Numbered: owed nothing now, on any computer (Fable, #3446 re-review). The undo puts it back.
+    if (order.status !== 'quote') delete order.numberOwed;
     if (before && before !== given) order.renumberedFrom = before;
     return given;
   }
@@ -1109,7 +1223,7 @@
   // The buyer and the kind too (#3251 review): a first number drops and restamps them, and the undo
   // puts them back as they were.
   const RENUMBER_FIELDS = ['jobNumber', 'invoiceNumber', 'invoiceNum', 'renumberedFrom', 'invoiceTax', 'invoiceTaxHeld',
-    'invoiceBuyer', 'invoiceType'];
+    'invoiceBuyer', 'invoiceType', 'numberOwed'];
   const COUNTER_FIELDS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear'];
   function renumberSnapshot(order, settings) {
     const pick = (src, keys) => {
@@ -1122,21 +1236,19 @@
 
   /**
    * Put a renumbered job back as it was. `before` is the snapshot taken
-   * before `renumber`, `after` the one taken after it. The job's fields come
-   * back; a counter comes back only if nothing has moved it since — another
-   * job given a number in between keeps its number, and the counter stays
-   * past it. Mutates `order` and `settings`; the caller writes both.
+   * before `renumber`. The job's fields come back; THE COUNTER NEVER DOES
+   * (Dev Hub for Turki, #3446): the number the renumber gave stays used, and
+   * leaves a gap. A duplicate invoice number is never acceptable and a gap is:
+   * the withdrawn number may already be on another device's copy of the job
+   * (keepNumbers keeps it there, write-once), so giving it back to the counter
+   * could print it on a second job. Mutates `order` only; `settings` and
+   * `after` are taken for the callers' sake and left alone.
    */
-  function undoRenumber(order, settings, before, after) {
+  function undoRenumber(order, settings, before, after) {   // eslint-disable-line no-unused-vars
     if (!order || !before) return false;
     for (const k of RENUMBER_FIELDS) {
       const v = before.order ? before.order[k] : null;
       if (v === null || v === undefined) delete order[k]; else order[k] = v;
-    }
-    if (settings && before.settings && after && after.settings) {
-      for (const k of COUNTER_FIELDS) {
-        if (settings[k] === after.settings[k] && before.settings[k] !== null) settings[k] = before.settings[k];
-      }
     }
     return true;
   }
@@ -1150,7 +1262,7 @@
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, inShopCurrency, overheadHours, isAgreed,
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
-    awaitingApproval, RENUMBER_FIELDS,
+    awaitingApproval, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderNew = api;

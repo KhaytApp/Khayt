@@ -8830,7 +8830,8 @@ public actor KhaytEngine {
     }
 
     /// `lib/order-new.js`'s `undoRenumber`: the job's number fields back as
-    /// they were, and a counter back only if nothing has used it since.
+    /// they were. The counter is never given back: the withdrawn number stays
+    /// used and leaves a gap, never a duplicate (#3446).
     public func undoRenumber(order: JSONValue, settings: [String: JSONValue],
                              before: JSONValue, after: JSONValue) throws -> InvoiceNumbered {
         try runtime.call2("""

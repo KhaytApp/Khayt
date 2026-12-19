@@ -388,6 +388,14 @@
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
     try { if (global.KhaytSync.seedIndex) global.KhaytSync.seedIndex(deps.buildSnapshot()); } catch (e) { /* non-fatal */ }
+    // A number the merge KEPT from a copy that came without it (lib/cloud-inbox.js keptNumbers) is this
+    // book's own change: stamped so the save below gives it a new rev and pushes it, or the cloud keeps
+    // the unnumbered copy and every pull fights the same tie (Fable, #3446).
+    try {
+      if (Array.isArray(merged.keptNumbers) && merged.keptNumbers.length && global.KhaytSync.markChanged) {
+        global.KhaytSync.markChanged('printLog', merged.keptNumbers);
+      }
+    } catch (e) { /* non-fatal: pushed with the job's next edit */ }
     // A price cut that came in and left a job paid above its bill (#120): settled AFTER the baseline is
     // seeded, so the settle is this device's own change, saved and pushed (deps.afterMerge).
     if (typeof deps.afterMerge === 'function') { try { deps.afterMerge(merged); } catch (e) { /* never blocks the merge */ } }

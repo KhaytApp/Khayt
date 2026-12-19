@@ -122,9 +122,23 @@
       payload.deltas = door.deltas;
       ledgerRefused = door.ledgerRefused;
     }
+    // THE INVOICE NUMBER IS WRITE-ONCE (Dev Hub, Dec 18; lib/order-new.js keepNumbers): a copy of a
+    // job that left a device before the number reached it never takes away the number this book holds.
+    const N = global.KhaytOrderNew
+      || (typeof require === 'function' ? (() => { try { return require('./order-new.js'); } catch (e) { return null; } })() : null);
+    const numbered = N && typeof N.keepNumbers === 'function' && local && Array.isArray(local.printLog)
+      ? JSON.parse(JSON.stringify(local.printLog.filter((o) => N.hasInvoiceNumber(o)))) : null;
+    // Which jobs the book held, and whether marked: a marker an edit ADDS to one held unmarked is
+    // not honoured (lib/order-new.js dropAddedMarkers; Fable, #3446 re-review).
+    const marks = N && typeof N.dropAddedMarkers === 'function' && local && Array.isArray(local.printLog)
+      ? local.printLog.filter((o) => o && typeof o === 'object' && o.id != null).map((o) => ({ id: o.id, numberOwed: o.numberOwed })) : null;
     const report = sync.applyDeltas(local || {}, payload, applyOpts) || {};
+    if (marks && Array.isArray(local.printLog)) N.dropAddedMarkers(local.printLog, marks);
+    const keptNumbers = numbered && numbered.length && Array.isArray(local.printLog) ? N.keepNumbers(local.printLog, numbered) : [];
     return {
       store: local,
+      // Jobs whose invoice number the merge would have dropped, kept (ids).
+      keptNumbers,
       // Stock rows refused at the door: [{ collection, id, reason }] (id null when the row has none).
       ledgerRefused,
       applied: report.applied || 0,
