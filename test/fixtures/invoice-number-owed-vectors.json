@@ -265,7 +265,35 @@
       }
     },
     {
-      "name": "a number the renumber tool's undo withdrew is not brought back (the copy carries no mark)",
+      "name": "write-once: a stale unmarked copy keeps INV-2026-0008, so no gap (Fable, #3446 re-review)",
+      "held": [
+        {
+          "id": "J1",
+          "status": "pending",
+          "invoiceNumber": "INV-2026-0008",
+          "invoiceNum": "INV-2026-0008"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "status": "printing"
+        }
+      ],
+      "kept": [
+        "J1"
+      ],
+      "expect": {
+        "J1": {
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0008",
+          "invoiceNum": "INV-2026-0008",
+          "numberOwed": null
+        }
+      }
+    },
+    {
+      "name": "write-once: a copy without the number keeps it even unmarked, an undo's copy from elsewhere included (Dev Hub for Turki, #3446 re-review)",
       "held": [
         {
           "id": "J1",
@@ -280,10 +308,14 @@
           "jobNumber": "INV-2026-0007"
         }
       ],
-      "kept": [],
+      "kept": [
+        "J1"
+      ],
       "expect": {
         "J1": {
-          "invoiceNumber": null
+          "invoiceNumber": "INV-2026-0020",
+          "invoiceNum": "INV-2026-0020",
+          "jobNumber": "INV-2026-0007"
         }
       }
     },
@@ -349,6 +381,28 @@
         "id": "P1",
         "status": "pending",
         "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": "INV-2026-0003"
+    },
+    {
+      "name": "an accepted quote that a phone marked is still the owner's to number (Fable, #3446 re-review)",
+      "computer": null,
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+        "quoteAcceptedAt": "2026-12-18"
+      },
+      "number": null
+    },
+    {
+      "name": "the same accepted quote on its owner is numbered",
+      "computer": "pc-0a1b2c3d4e5f6a7b",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+        "quoteAcceptedAt": "2026-12-18"
       },
       "number": "INV-2026-0003"
     }

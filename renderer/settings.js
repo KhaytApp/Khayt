@@ -2311,6 +2311,7 @@ function openDuplicateNumbers() {
       // Main's issue stamp WHOLE (#3255 review): a field main's job lacks (no customer found, ZATCA
       // off) goes, or this window's early one is saved back over the fresh stamp.
       KhaytOrderNew.takeIssueStamp(order, r.fields);
+      if (r.owedCleared) delete order.numberOwed;   // numbered: owed nothing now (#3446 re-review)
     } else {
       before = KhaytOrderNew.renumberSnapshot(order, settings);
       given = KhaytOrderNew.renumber(order, settings, printLog, year, typeof clients !== 'undefined' ? clients : []);

@@ -174,3 +174,69 @@ test('the fold on another computer numbers nothing, and still keeps a number tha
   assert.equal(r.store.settings.invNumNext, 8);
   assert.deepEqual(r.numbered, []);
 });
+
+// ── #3446 re-review (Fable, Dec 19): exp.js / exp2.js as tests ────────────────────────────────
+
+test('MED 1: a stale marked copy with older parts and payments is a loss, not a retried push', () => {
+  const held = { id: 'J1', status: 'pending', rev: 5, invoiceNumber: 'INV-2026-0008', invoiceNum: 'INV-2026-0008',
+    parts: [{ name: 'a', qty: 5, baseCost: 900, material: 'PETG' }], payments: [{ amount: 500, method: 'cash' }] };
+  const stale = { id: 'J1', status: 'pending', rev: 6, numberOwed: OWN,
+    parts: [{ name: 'a', qty: 1, baseCost: 100, material: 'PLA' }], payments: [{ amount: 0, method: 'cash' }] };
+  const r = Deltas.fold({ settings: { invNumNext: 9, invNumYear: 2026 }, printLog: [copy(held)] },
+    { deltas: [{ collection: 'printLog', record: stale, baseRev: 1 }], tombstones: [] }, { now: '2026-12-18T09:00:00Z', computer: OWN });
+  assert.deepEqual(r.losses.map((l) => [l.kind, l.recordId]), [['replaced', 'J1']], 'the shop\'s qty 5 and payment of 500 were replaced');
+  assert.equal(byId(r.store.printLog, 'J1').invoiceNumber, 'INV-2026-0008', 'the number is kept all the same');
+  // The control: the same edit with no number involved reports the same loss.
+  const held2 = copy(held); delete held2.invoiceNumber; delete held2.invoiceNum;
+  const stale2 = copy(stale); delete stale2.numberOwed;
+  const r2 = Deltas.fold({ settings: {}, printLog: [held2] }, { deltas: [{ collection: 'printLog', record: stale2, baseRev: 1 }], tombstones: [] },
+    { now: '2026-12-18T09:00:00Z', computer: OWN });
+  assert.deepEqual(r2.losses.map((l) => [l.kind, l.recordId]), [['replaced', 'J1']]);
+});
+
+test('MED 2: a stale UNMARKED copy never drops an issued number (LAN fold and cloud merge)', () => {
+  const book = { settings: { invNumNext: 9, invNumYear: 2026 }, printLog: [{ id: 'J1', status: 'pending', rev: 2, invoiceNumber: 'INV-2026-0008', invoiceNum: 'INV-2026-0008' }] };
+  for (const mark of [undefined, true, 'bad id!']) {
+    const stale = { id: 'J1', status: 'printing', rev: 3 };
+    if (mark !== undefined) stale.numberOwed = mark;
+    const r = Deltas.fold(copy(book), { deltas: [{ collection: 'printLog', record: stale }], tombstones: [] }, { now: '2026-12-18T09:00:00Z', computer: OWN });
+    const o = byId(r.store.printLog, 'J1');
+    assert.equal(o.invoiceNumber, 'INV-2026-0008', `LAN, marker ${JSON.stringify(mark)}`);
+    assert.equal(o.status, 'printing');
+    assert.equal(r.store.settings.invNumNext, 9, 'no second number');
+    const m = Inbox.merge(copy({ printLog: book.printLog }), { printLog: [copy(stale)] });
+    assert.equal(byId(m.store.printLog, 'J1').invoiceNumber, 'INV-2026-0008', `cloud, marker ${JSON.stringify(mark)}`);
+    assert.deepEqual(m.keptNumbers, ['J1']);
+  }
+});
+
+test('LOW 1: a marker an edit adds to a legacy job the book held is not honoured', () => {
+  const legacy = { id: 'INV-2026-1766000000001-aaaa', status: 'done', rev: 2, invoiceNumber: null };
+  const edit = Object.assign({}, legacy, { rev: 3, numberOwed: OWN });
+  const r = Deltas.fold({ settings: { invNumNext: 9, invNumYear: 2026 }, printLog: [copy(legacy)] },
+    { deltas: [{ collection: 'printLog', record: edit, baseRev: 2 }], tombstones: [] }, { now: '2026-12-18T09:00:00Z', computer: OWN });
+  const o = byId(r.store.printLog, legacy.id);
+  assert.equal(o.invoiceNumber, null, 'its id stays its number');
+  assert.equal(o.numberOwed, undefined, 'and the marker is dropped');
+  assert.equal(r.store.settings.invNumNext, 9);
+  const m = Inbox.merge({ printLog: [copy(legacy)] }, { printLog: [copy(edit)] });
+  assert.equal(byId(m.store.printLog, legacy.id).numberOwed, undefined, 'the cloud merge drops it too');
+  // A job new to the book, or one already marked, keeps its marker.
+  assert.deepEqual(N.dropAddedMarkers([{ id: 'N1', numberOwed: OWN }], []), []);
+  assert.deepEqual(N.dropAddedMarkers([{ id: 'M1', numberOwed: OWN, rev: 2 }], [{ id: 'M1', numberOwed: OWN }]), []);
+});
+
+test('LOW 3: the renumber tool on a non-owner clears the marker, and its undo puts it back', () => {
+  const job = { id: 'P1', status: 'pending', numberOwed: OWN };
+  const book = { settings: { invNumNext: 3, invNumYear: 2026 }, printLog: [job] };
+  const out = numbersOp(book, { op: 'renumber', order: copy(job) }, new Date('2026-12-18T09:00:00Z'), { computer: 'pc-ffffffffffffffff' });
+  assert.equal(out.result.ok, true);
+  assert.equal(out.result.owedCleared, true, 'the window is told to drop the marker');
+  assert.equal(out.result.fields.numberOwed, undefined);
+  const local = copy(job);
+  assert.ok(N.renumber(local, { invNumNext: 3, invNumYear: 2026 }, [local], 2026, []));
+  assert.equal(local.numberOwed, undefined, 'the window\'s own renumber clears it too');
+  const back = copy(local);
+  N.undoRenumber(back, {}, out.result.before, out.result.after);
+  assert.equal(back.numberOwed, OWN, 'undone: owed again, as it was');
+});
