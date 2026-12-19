@@ -266,7 +266,9 @@ final class LocalizationCompletenessTests: XCTestCase {
         ]
         // The home-screen name is localised too (ar InfoPlist.strings), so
         // "Settings → خيط" matches what iOS lists; nothing keeps the Latin name.
-        let latinAllowed: Set<String> = []
+        // Except a repository's name, which is typed as it is on GitHub: the
+        // helper posts the proof code in KhaytApp/Khayt (Report a problem or idea).
+        let latinAllowed: Set<String> = ["beta.proof.body"]
         let ios = Self.appDir.deletingLastPathComponent()
         let tables = ["KhaytCompanion/Resources/%@.lproj/Localizable.strings", "KhaytCompanion/Resources/%@.lproj/InfoPlist.strings",
                       "KhaytWidget/%@.lproj/Localizable.strings", "KhaytAlerts/%@.lproj/Localizable.strings"]

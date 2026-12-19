@@ -154,6 +154,10 @@ struct KhaytCompanionApp: App {
             KhaytAPIClient.debugGrants = Set(grants.split(separator: ",").map { String($0) }.filter { !$0.isEmpty })
         }
         KhaytAPIClient.debugDuplicateShot = defaults.string(forKey: "KhaytDuplicateShot")
+        if let mode = defaults.string(forKey: "KhaytQcFailShot") {
+            KhaytAPIClient.debugQcFailShot = mode
+            api.seedQcFailShot(mode)
+        }
         // Both take the sample shop off (its own banner would cover theirs)
         // and give it an address, so the phone still has a shop to show.
         if defaults.bool(forKey: "KhaytReadOnly") {

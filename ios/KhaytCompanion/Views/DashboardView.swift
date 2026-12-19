@@ -372,7 +372,7 @@ struct DashboardView: View {
                     NavigationLink { OwedView() } label: {
                         TodayFigureCard(
                             title: L10n.tr("tile.owed"),
-                            figure: [amount(pulse.owed), pulse.currency ?? ""].filter { !$0.isEmpty }.joined(separator: " "),
+                            figure: [amount(pulse.owed), currencyNote].filter { !$0.isEmpty }.joined(separator: " "),
                             sub: L10n.format("pulse.unpaid", pulse.unpaid),
                             alert: pastPayment > 0 ? L10n.format("today.past_payment", pastPayment) : nil)
                     }

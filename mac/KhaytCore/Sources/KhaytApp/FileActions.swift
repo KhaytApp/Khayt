@@ -85,7 +85,34 @@ enum FileActions {
         if v?.isDirectory == true, v?.isSymbolicLink != true {
             return v?.isPackage == true || v?.isApplication == true
         }
-        return !openableKind(url) || !LibraryImport.isRegularFile(url)
+        return !openableKind(url) || !LibraryImport.isRegularFile(url) || launcherInside(url)
+    }
+
+    /// What the file's first bytes or its FinderInfo say it is, when that is
+    /// something that runs or points elsewhere (`LaunchGuard`, the desktop's
+    /// `lib/launch-guard.js`): a script, a program, a shortcut or a Finder
+    /// bookmark named like a document. Read only when a file is about to be
+    /// opened, never on a library walk. Asked after `isRegularFile`, so it is
+    /// never a link it reads through. A file that cannot be read is refused:
+    /// it is shown in Finder, where the shop decides.
+    nonisolated static func launcherInside(_ url: URL) -> Bool {
+        if finderInfoIsAlias(url) { return true }
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return true }
+        defer { try? handle.close() }
+        let head: Data?
+        do { head = try handle.read(upToCount: LaunchGuard.headBytes) } catch { return true }
+        return LaunchGuard.launcherKind([UInt8](head ?? Data())) != nil
+    }
+
+    /// The file's own FinderInfo (`com.apple.FinderInfo`, 32 bytes) has the
+    /// alias flag. None at all is not an alias.
+    nonisolated static func finderInfoIsAlias(_ url: URL) -> Bool {
+        url.withUnsafeFileSystemRepresentation { path in
+            guard let path else { return true }   // unreadable path: fail closed
+            var info = [UInt8](repeating: 0, count: 32)
+            let n = getxattr(path, "com.apple.FinderInfo", &info, info.count, 0, XATTR_NOFOLLOW)
+            return n > 0 && LaunchGuard.finderInfoIsAlias(Array(info.prefix(n)))
+        }
     }
 
     /// Open a file in what usually opens its kind, or show it in Finder when

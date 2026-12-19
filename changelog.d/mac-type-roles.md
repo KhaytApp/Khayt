@@ -1,2 +1,0 @@
-- Mac: text now uses five type roles (hero 22, title 15, body 13, caption 11, label 10) in place of 196 hand-set sizes. Body text is macOS's standard 13 pt, up from 11.5.
-- Mac: the system font (SF Pro, and SF Arabic for Arabic) everywhere. The unused Space Grotesk substitution is gone.

@@ -176,6 +176,7 @@ struct WaitingEditsSection: View {
         case .expense: return "expense"
         case .spoolRemaining, .addSpools, .deleteSpool: return "spool"
         case .logWaste: return "waste"
+        case .qcFailure: return "qc"
         case .careDone, .careDeferred: return "care"
         case .supplier: return "supplier"
         case .customerNote: return "customer"

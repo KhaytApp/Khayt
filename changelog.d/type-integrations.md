@@ -1,1 +1,0 @@
-- The integration windows (order comments, customer portal and QR, reviews, referrals, sources) are on the type scale: every text size is one of the six sizes, and their corners use the four radii. The pages customers open (order tracking, the review form) keep their own sizes.

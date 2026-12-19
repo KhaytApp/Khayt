@@ -1,0 +1,2306 @@
+{
+  "note": "lib/qc-failure.js plan, the rule of POST /api/orders/:id/qc-fail. Input: order, body, settings, gate (the status rule's answer for the move back to Pending, used only when QC is off), and roster when given (the shop's active operator ids; absent, any inspector name is taken). Written by scripts/write-qc-fail-route-vectors.js.",
+  "cases": [
+    {
+      "name": "QC on: scrapped, the defaults filled in",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "QC off: back to Pending",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "requeue",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "no qc settings at all: QC is off, back to Pending",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {},
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "requeue",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "QC on, the phone showed scrap: scrapped",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": "scrap"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "QC off, the phone showed requeue: back to Pending",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": "requeue"
+        },
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "requeue",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "QC on, the phone showed requeue: the setting changed, refused with the ending",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": "requeue"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "outcome_changed",
+        "params": {
+          "ending": "scrap"
+        }
+      }
+    },
+    {
+      "name": "QC off, the phone showed scrap: refused with the ending",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": "scrap"
+        },
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "outcome_changed",
+        "params": {
+          "ending": "requeue"
+        }
+      }
+    },
+    {
+      "name": "outcome cancel: never an ending",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": "cancel"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "cancel_not_an_outcome"
+      }
+    },
+    {
+      "name": "outcome cancelled: never an ending",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": "cancelled"
+        },
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "cancel_not_an_outcome"
+      }
+    },
+    {
+      "name": "an unknown outcome",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": "reprint"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_outcome"
+      }
+    },
+    {
+      "name": "outcome null is not asked",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": null
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "outcome empty is not asked",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": ""
+        },
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "requeue",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "not an object: an array",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": [],
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_body"
+      }
+    },
+    {
+      "name": "not an object: a string",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": "fail",
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_body"
+      }
+    },
+    {
+      "name": "no body at all",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": null,
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_body"
+      }
+    },
+    {
+      "name": "weight as a number",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": 42.5
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 42.5,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "weight as a numeric string",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": " 18 "
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 18,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "weight zero",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": 0
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "weight empty string is none",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": ""
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "weight negative",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": -1
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight"
+      }
+    },
+    {
+      "name": "weight not a number",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": "lots"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight"
+      }
+    },
+    {
+      "name": "weight in another notation",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": "1e3"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight"
+      }
+    },
+    {
+      "name": "weight a boolean",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": true
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight"
+      }
+    },
+    {
+      "name": "weight past 100 kg",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": 100001
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 100000
+        }
+      }
+    },
+    {
+      "name": "weight exactly 100 kg",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": 100000
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 100000,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "weight not finite",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "weight": "Infinity"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight"
+      }
+    },
+    {
+      "name": "weight within twice the job's own estimate",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 40,
+              "supportWeight": 10,
+              "qty": 2
+            },
+            {
+              "colours": [
+                {
+                  "grams": 13.3
+                }
+              ],
+              "qty": 1
+            }
+          ]
+        },
+        "body": {
+          "weight": 227
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 227,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "weight past twice the job's own estimate: refused with the cap",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 40,
+              "supportWeight": 10,
+              "qty": 2
+            },
+            {
+              "colours": [
+                {
+                  "grams": 13.3
+                }
+              ],
+              "qty": 1
+            }
+          ]
+        },
+        "body": {
+          "weight": 227.5
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 227
+        }
+      }
+    },
+    {
+      "name": "weight past the cap as a string",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 40,
+              "supportWeight": 10,
+              "qty": 2
+            },
+            {
+              "colours": [
+                {
+                  "grams": 13.3
+                }
+              ],
+              "qty": 1
+            }
+          ]
+        },
+        "body": {
+          "weight": "300"
+        },
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 227
+        }
+      }
+    },
+    {
+      "name": "the cap is rounded up to whole grams",
+      "input": {
+        "order": {
+          "id": "J-3",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 100.2
+            }
+          ]
+        },
+        "body": {
+          "weight": 201
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 201,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "past the rounded-up cap",
+      "input": {
+        "order": {
+          "id": "J-3",
+          "status": "qc",
+          "parts": [
+            {
+              "printWeight": 100.2
+            }
+          ]
+        },
+        "body": {
+          "weight": 201.5
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 201
+        }
+      }
+    },
+    {
+      "name": "the cap is asked before the job: a sized job not in QC",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "printing",
+          "parts": [
+            {
+              "printWeight": 40,
+              "supportWeight": 10,
+              "qty": 2
+            },
+            {
+              "colours": [
+                {
+                  "grams": 13.3
+                }
+              ],
+              "qty": 1
+            }
+          ]
+        },
+        "body": {
+          "weight": 500
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight",
+        "params": {
+          "max": 227
+        }
+      }
+    },
+    {
+      "name": "severity minor",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "severity": "minor"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "minor",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "severity unknown",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "severity": "critical"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_severity"
+      }
+    },
+    {
+      "name": "severity in capitals is unknown",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "severity": "Major"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_severity"
+      }
+    },
+    {
+      "name": "failure type canonical",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "failureType": "warping"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "warping",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "failure type an old alias",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "failureType": "clog"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "nozzle_jam",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "failure type unknown is other",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "failureType": "gremlins"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "failure type not a string is other",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "failureType": 7
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "reason trimmed",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "reason": "  stringing on the top  "
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "stringing on the top",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "reason cut at 500",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "reason not a string is empty",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "reason": {
+            "a": 1
+          }
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "inspector named",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": " Noura "
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": "Noura"
+        }
+      }
+    },
+    {
+      "name": "inspector cut at 120",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+        }
+      }
+    },
+    {
+      "name": "inspector required and named",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "Noura"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true,
+            "requireInspector": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": "Noura"
+        }
+      }
+    },
+    {
+      "name": "inspector required and missing",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true,
+            "requireInspector": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "inspector_required"
+      }
+    },
+    {
+      "name": "inspector required and blank",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "   "
+        },
+        "settings": {
+          "qc": {
+            "enabled": true,
+            "requireInspector": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "inspector_required"
+      }
+    },
+    {
+      "name": "inspector required, QC off: not asked",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": false,
+            "requireInspector": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "requeue",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "a job printing: not in QC",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "printing"
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "not_in_qc"
+      }
+    },
+    {
+      "name": "a job pending: not in QC",
+      "input": {
+        "order": {
+          "id": "J-3",
+          "status": "pending"
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "not_in_qc"
+      }
+    },
+    {
+      "name": "a scrapped job in QC",
+      "input": {
+        "order": {
+          "id": "J-4",
+          "status": "qc",
+          "scrapped": true
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "scrapped"
+      }
+    },
+    {
+      "name": "a bad body is refused before the job is read",
+      "input": {
+        "order": {
+          "id": "J-5",
+          "status": "printing"
+        },
+        "body": [],
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_body"
+      }
+    },
+    {
+      "name": "a bad weight is refused before the job is read",
+      "input": {
+        "order": {
+          "id": "J-6",
+          "status": "printing"
+        },
+        "body": {
+          "weight": -3
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight"
+      }
+    },
+    {
+      "name": "QC off and the move refused: the gate code and params",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": false,
+          "block": {
+            "code": "wip_blocked",
+            "params": {
+              "col": "pending",
+              "n": 2
+            }
+          }
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "wip_blocked",
+        "params": {
+          "col": "pending",
+          "n": 2
+        }
+      }
+    },
+    {
+      "name": "QC off and the move refused with no code",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": false
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "move_refused",
+        "params": {}
+      }
+    },
+    {
+      "name": "QC on: the gate is not asked",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": false,
+          "block": {
+            "code": "wip_blocked",
+            "params": {
+              "col": "pending",
+              "n": 2
+            }
+          }
+        }
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "the ending is checked before the inspector",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "outcome": "requeue"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true,
+            "requireInspector": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "outcome_changed",
+        "params": {
+          "ending": "scrap"
+        }
+      }
+    },
+    {
+      "name": "inspector on the roster",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "OP-1"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1",
+          "OP-2"
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": "OP-1"
+        }
+      }
+    },
+    {
+      "name": "inspector on the roster, trimmed first",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": " OP-2 "
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1",
+          "OP-2"
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": "OP-2"
+        }
+      }
+    },
+    {
+      "name": "inspector not on the roster",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "Noura"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1",
+          "OP-2"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "unknown_inspector"
+      }
+    },
+    {
+      "name": "inspector named, the roster empty",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "OP-1"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": []
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "unknown_inspector"
+      }
+    },
+    {
+      "name": "no inspector named: the roster is not asked",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1"
+        ]
+      },
+      "expected": {
+        "ok": true,
+        "ending": "scrap",
+        "failure": {
+          "failureType": "other",
+          "severity": "major",
+          "reason": "",
+          "weight": 0,
+          "inspector": null
+        }
+      }
+    },
+    {
+      "name": "required and missing is refused before the roster",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true,
+            "requireInspector": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "inspector_required"
+      }
+    },
+    {
+      "name": "not on the roster, QC off: refused all the same",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "inspector": "Noura"
+        },
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "unknown_inspector"
+      }
+    },
+    {
+      "name": "a job not in QC is refused before the roster",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "status": "printing"
+        },
+        "body": {
+          "inspector": "Noura"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "roster": [
+          "OP-1"
+        ]
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "not_in_qc"
+      }
+    },
+    {
+      "name": "failed twice, QC on: the job was kept as a scrapped record, so the second is refused scrapped",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            },
+            {
+              "status": "qc",
+              "at": "2026-12-17T09:00:00.000Z",
+              "note": "QC failed"
+            }
+          ],
+          "scrapped": true
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "scrapped"
+      }
+    },
+    {
+      "name": "failed twice, QC off: the job went back to Pending, so the second is refused not_in_qc",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "pending",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            },
+            {
+              "status": "pending",
+              "at": "2026-12-17T09:00:00.000Z",
+              "note": "QC failed"
+            }
+          ]
+        },
+        "body": {},
+        "settings": {
+          "qc": {
+            "enabled": false
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "not_in_qc"
+      }
+    }
+  ]
+}

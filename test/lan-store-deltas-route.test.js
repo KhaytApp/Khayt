@@ -342,3 +342,46 @@ test('the save guard failing does not fail the fold: 200, written, the losses ke
   assert.equal(keptLosses.length, 1, 'kept before the write, as always');
   assert.deepEqual(told.map((t) => t.channel), ['lan-book-updated']);
 });
+
+test('a job a phone writes without its date or project is written completed, and the window\'s save of it is no tie (perf follow-up)', async () => {
+  reset();
+  const before = JSON.parse(JSON.stringify(store));
+  const r = await signed(owner, 'POST', '/api/store/deltas', { deltas: [
+    { collection: 'printLog', record: { id: 'J7', status: 'pending', rev: 1, updatedAt: '2026-12-16T09:00:00.000Z' } }], tombstones: [] });
+  assert.equal(r.status, 200, r.text);
+  const j7 = job('J7');
+  assert.equal(j7.date, '', 'written as sent (no date): the window would complete it into a copy at the same rev');
+  assert.equal(j7.project, '');
+  assert.equal(j7.status, 'pending');
+  assert.equal(j7.rev, 1, 'the phone\'s rev');
+  // The jobs the phone did not touch are not copied by the completing step.
+  assert.deepEqual(store.printLog.filter((o) => o.id !== 'J7'), before.printLog);
+  // The window reads the job back as every screen reads it, and saves: a guard noted from this very
+  // write finds it caught up. Written as sent, the same rev with other content was a tie and a loss.
+  const losses = [];
+  const behind = [];
+  const g = Folded.createPhoneFolded({ keepLoss: (l) => losses.push(...l), retell: (c) => behind.push(...c) });
+  g.note(Folded.entriesFor(before, store, ['printLog']));
+  const { normalized } = require(path.join(ROOT, 'lib/store-validate.js')).normalizeStoreSnapshot(JSON.parse(JSON.stringify(store)));
+  g.reconcile(normalized, JSON.parse(JSON.stringify(store)));
+  assert.deepEqual(losses, [], 'a "loss" kept for a change that never happened');
+  assert.deepEqual(behind, [], 'the window told again for its own read-back');
+});
+
+test('a RETRY of a push with an incomplete job is a no-op: no loss kept, nothing rewritten (Fable, #3425)', async () => {
+  reset();
+  const push = { deltas: [{ collection: 'printLog', record: { id: 'J8', status: 'pending', rev: 1, updatedAt: '2026-12-16T09:00:00.000Z' } }], tombstones: [] };
+  const first = await signed(owner, 'POST', '/api/store/deltas', push);
+  assert.equal(first.status, 200, first.text);
+  assert.equal(job('J8').date, '', 'completed before it was written');
+  const after = JSON.stringify(store);
+  const jobs = store.printLog;
+  keptLosses = []; told = [];
+  // The phone did not hear the answer, and sends the same push again.
+  const again = await signed(owner, 'POST', '/api/store/deltas', push);
+  assert.equal(again.status, 200, again.text);
+  assert.deepEqual(keptLosses, [], 'a "replaced" loss kept for the same record');
+  assert.equal(JSON.stringify(store), after, 'the book rewritten');
+  assert.equal(again.json.applied, 0, JSON.stringify(again.json));
+  assert.ok(store.printLog === jobs || store.printLog.every((o, i) => o === jobs[i]), 'jobs copied');
+});

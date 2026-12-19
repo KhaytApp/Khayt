@@ -1,1 +1,0 @@
-- iPhone: a payment plan on a job settled another way (gift card, credit note, money carried in from a voided invoice) no longer shows a late "next" payment, and a voided or cancelled job's plan shows none. Only the oldest rows that cover what is still owed are shown late.

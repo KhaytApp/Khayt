@@ -312,7 +312,9 @@ final class ConnectionHealth: ObservableObject {
             .filter { $0.isPrinting }
             .map { WidgetPrint(id: $0.id, name: $0.displayName, progress: $0.progress ?? 0, eta: $0.etaText,
                               endsAt: $0.finishesAt()) }
-        let asOf = connected ? Date() : (api.bookAsOf ?? Date())
+        // Not connected: the book's age, else the remembered answer's (a phone
+        // with no book), never "now" for something the Mac said hours ago.
+        let asOf = connected ? Date() : (api.bookAsOf ?? api.servingCachedSince ?? Date())
         CompanionNotifications.shared.handleDashboardSnapshot(
             status: status,
             queue: queue,

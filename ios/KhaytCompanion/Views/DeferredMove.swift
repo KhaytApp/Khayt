@@ -23,10 +23,21 @@ final class DeferredMove: ObservableObject {
     var delay: Duration = UIAccessibility.isVoiceOverRunning ? .seconds(12) : .seconds(5)
 
     /// Hold `move` under the toast; the one already waiting is sent first.
+    ///
+    /// The new move is in place BEFORE the waiting one is awaited (release
+    /// review, Dec 18): a third swipe during that await sends this one and
+    /// takes its place, instead of being overwritten when the await returns.
     func start(_ p: Pending, move: @escaping () async -> Void) async {
-        await send()
+        timer?.cancel()
+        timer = nil
+        let previous = commit
+        generation += 1
+        let mine = generation
         pending = p
         commit = move
+        if let previous { await previous() }
+        // Replaced, sent or undone meanwhile: that one owns the toast now.
+        guard generation == mine, commit != nil else { return }
         timer = Task { [weak self] in
             guard let self, (try? await Task.sleep(for: self.delay)) != nil else { return }
             // Not cancelled from inside: the move's own requests run in this task.
@@ -34,6 +45,9 @@ final class DeferredMove: ObservableObject {
             await self.send()
         }
     }
+
+    /// Which `start` holds the toast.
+    private var generation = 0
 
     /// Undo: nothing was written, nothing is.
     func undo() {

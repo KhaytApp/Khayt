@@ -1,1 +1,0 @@
-- Mac: Today, the job page and the sidebar set their text in Khayt's five type roles instead of the macOS text styles. Small print is a point larger (11), list rows and buttons read at 13, and headings at 15, the same as the money and machine cards.

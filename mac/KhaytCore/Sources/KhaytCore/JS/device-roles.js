@@ -210,6 +210,10 @@ const ROUTES = Object.freeze([
   { path: ['machines', 'live'], read: 'machines:read' },
   // A printer's own recent prints, read by the computer for the phone (page 29, frame 6).
   { path: ['machines', 'id', 'history'], read: 'machines:read' },
+  // Keep a printer's camera awake while the phone shows it (a Snapmaker U1 rewrites its picture only
+  // while asked). Whoever may see the machines: it sends the printer camera.start_monitor and nothing
+  // else (lib/webcam.js wsMethodAllowed), and a lease the Mac lets lapse; there is no stop.
+  { path: ['machines', 'id', 'camera', 'awake'], write: 'machines:read' },
   { path: ['printer', 'id', 'pause'], write: 'machines:control' },
   { path: ['printer', 'id', 'resume'], write: 'machines:control' },
   { path: ['printer', 'id', 'stop'], write: 'machines:control' },
@@ -253,6 +257,9 @@ const ROUTES = Object.freeze([
   { path: ['orders', 'id', 'shipped'], write: 'orders:write' },
   // Handed over (J11 B2): deliveredAt on a finished job, as Ship and Shipped are.
   { path: ['orders', 'id', 'delivered'], write: 'orders:write' },
+  // Fail QC at the bench: the failure, its waste and the grams off the shelf, never a cancel
+  // (lib/lan-rest.js orderQcFail). Whoever moves jobs; a signed phone only (lib/lan-server.js).
+  { path: ['orders', 'id', 'qc-fail'], write: 'orders:write' },
   // Printer care is done at the machine: whoever runs the printers.
   { path: ['machines', 'care', 'id', 'done'], write: 'machines:control' },
   { path: ['machines', 'care', 'id', 'defer'], write: 'machines:control' },

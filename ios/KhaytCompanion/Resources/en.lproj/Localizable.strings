@@ -160,6 +160,8 @@
 "waste.reason" = "What happened?";
 "waste.save" = "Log it";
 "waste.deduct" = "Take it off the spool";
+"waste.unconfirmed" = "The Mac did not answer in time. The failed print may be logged there; tap Log it again: it won’t be logged twice.";
+"waste.first_logged" = "The first try did reach the Mac: this failed print is logged there. Nothing more was sent; change it on the Mac if it needs changing.";
 "waste.deduct.footer" = "Subtracts the wasted grams from your matching spool. Turn off if you have already adjusted it.";
 "waste.ft.bed_adhesion" = "Bed Adhesion";
 "waste.ft.nozzle_jam" = "Nozzle Jam";
@@ -441,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Working from the book · as of %@";
+"connection.answer_as_of" = "Your computer’s last answer · as of %@";
 "connection.live_only" = "Live from the Mac · nothing is kept on this phone";
 "connection.refresh" = "Refresh";
 
@@ -1065,6 +1068,7 @@
 "customer.new_order" = "New job for this customer";
 /* Rush, machine job */
 "orders.rush" = "Rush";
+"orders.no_match" = "No results for “%@”";
 "machines.job" = "Job: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1392,8 +1396,38 @@
 "job.cancel.busy" = "Another change is still being saved. Try Cancel job again in a moment.";
 "job.cancel.not_granted" = "This phone can no longer cancel jobs: the owner took that back. Cancel it on the Mac.";
 "job.cancel.not_cancellable" = "This job is voided or credited, so it can’t be cancelled.";
-"job.cancel_qc" = "Record the QC result on the Mac";
 "job.cancel_qc.why" = "A job in QC isn’t cancelled: on the Mac, record whether it’s scrapped, reprinted or sent back.";
+"qcfail.title" = "Fail QC";
+"qcfail.what_went_wrong" = "What went wrong?";
+"qcfail.severity" = "Severity";
+"qcfail.major" = "Major";
+"qcfail.minor" = "Minor";
+"qcfail.reason" = "Reason for failure";
+"qcfail.wasted" = "Filament wasted (g)";
+"qcfail.weight_typed" = "Nothing measured this print, so type what it got through. The filament comes off the shelf.";
+"qcfail.inspector" = "Inspector";
+"qcfail.inspector_none" = "—";
+"qcfail.inspector_required" = "Select an inspector";
+"qcfail.severity_required" = "Choose a severity";
+"qcfail.settings_changed" = "The shop’s QC settings changed while this was open. Nothing was written; open it again.";
+"qcfail.true_cost" = "True cost";
+"qcfail.filament" = "Filament";
+"qcfail.machine" = "Machine time";
+"qcfail.power" = "Electricity";
+"qcfail.true_note" = "For your information. The machine's time and the electricity are already in your expenses, so the profit and loss counts the filament only.";
+"qcfail.after_hint" = "Spin off a linked reprint, or scrap this job. The wasted filament is already booked as waste — a reprint is a fresh job.";
+"qcfail.who_pays" = "Who pays for the reprint?";
+"qcfail.cost_shop" = "Shop (no charge — our defect)";
+"qcfail.cost_billable" = "Customer (billable — spec/file change)";
+"qcfail.reprint" = "Reprint";
+"qcfail.scrap" = "Scrap";
+"qcfail.not_in_qc" = "This job is no longer waiting for inspection, so a failure can't be recorded on it. Nothing changed.";
+"qcfail.scrapped" = "This job was already scrapped after a failed inspection, so another failure can't be recorded on it. Nothing changed.";
+"qcfail.on_mac" = "Fail QC on the Mac";
+"qcfail.on_mac.why" = "This phone can’t change the book. Record the failure on the Mac.";
+"qcfail.reprint_on_computer" = "This is recorded on the computer that holds the book. A reprint is a new job with its own price, so make it there.";
+"qcfail.too_heavy" = "That's more filament than this print could have used. Enter at most %@ g.";
+"qcfail.inspector_gone" = "That inspector is no longer on the team. Pick someone else.";
 "job.handover_q" = "How did %@ get it?";
 "job.handover_q.nobody" = "How did the customer get it?";
 "job.handover_body" = "Handed over marks it Delivered today. Ship records the carrier and tracking number.";
@@ -1431,8 +1465,60 @@
 "settings.phones_wifi" = "Phones & Wi-Fi";
 "settings.cloud.sub" = "Sync and customer pages";
 "settings.help" = "Help";
+"beta.row" = "Report a problem or idea…";
+"beta.row.sub" = "Thank you for helping with the beta";
+"beta.title" = "Report a problem or idea";
+"beta.send" = "Send";
+"beta.app" = "App";
+"beta.app.value" = "Khayt for iPhone · %@ · %@";
+"beta.kind" = "Kind";
+"beta.kind.bug" = "Problem";
+"beta.kind.idea" = "Idea";
+"beta.kind.wording" = "Wording";
+"beta.what" = "What happened?";
+"beta.what.prompt" = "What you did, what you expected, what happened instead.";
+"beta.shot.add" = "Add a screenshot";
+"beta.shot.sub" = "Optional. Only the picture you choose is sent.";
+"beta.shot.head" = "Screenshot";
+"beta.shot.remove" = "Remove";
+"beta.shot.check" = "Check it has no private customer details: names, phone numbers, addresses, prices you quoted.";
+"beta.shot.another" = "Choose another";
+"beta.helpers.name" = "Name on the helpers list";
+"beta.helpers.note" = "Asked once, on your first report. Letters, digits and spaces, 2 to 24.";
+"beta.github" = "GitHub username";
+"beta.optional" = "Optional";
+"beta.github.show" = "Show it on the helpers list";
+"beta.you" = "%@ · on the helpers list";
+"beta.proof.head" = "Link your GitHub name";
+"beta.proof.body" = "Post this on GitHub to link it, in any issue or comment on KhaytApp/Khayt:";
+"beta.copy" = "Copy";
+"beta.proof.wait" = "Waiting for the post. Your reports count either way.";
+"beta.page_link" = "How the beta thank-you works";
+"beta.thanks" = "Thank you";
+"beta.thanks.body" = "Your report reached us. We read every one.";
+"beta.closes.open" = "Open until Khayt Cloud leaves beta";
+"beta.closes.on" = "Open until %@";
+"beta.open_page" = "Open the web page";
+"beta.unverified.title" = "Verify your email first";
+"beta.unverified.body" = "Khayt Cloud sent you a link when you signed up. Or send this report on the web page instead.";
+"beta.unverified.resend" = "Send the link again";
+"beta.unverified.sent" = "Sent. Check your email.";
+"beta.copied.title" = "Copied your report";
+"beta.copied.body" = "The in-app report isn’t open right now. Your text is on the clipboard: paste it on the page that opens.";
+"beta.err.web" = "Send this report on the web page.";
+"beta.err.text" = "Write at least 10 characters (at most 4,000).";
+"beta.err.handle" = "Use 2 to 24 letters, digits or spaces for your name on the list.";
+"beta.err.github" = "That isn’t a GitHub username: letters, digits and hyphens, up to 39.";
+"beta.err.invalid" = "Khayt Cloud couldn’t read the report. Check it and send again.";
+"beta.err.handle_taken" = "Another helper has that name. Choose a different one.";
+"beta.err.github_taken" = "Another helper has linked that GitHub name.";
+"beta.err.shot_large" = "The screenshot is too large. Choose a smaller one.";
+"beta.err.shot_type" = "Choose a JPEG or PNG picture.";
+"beta.err.rate" = "Too many reports for now. Try again in %d min.";
+"beta.err.error" = "Khayt Cloud couldn’t take the report. Nothing you typed is lost: try again in a moment.";
 "settings.diag.sub" = "What this phone holds, last syncs";
 "settings.diag.syncs" = "Last syncs";
+"settings.community" = "Join the Khayt community";
 "state.paired" = "Paired";
 "state.away" = "Away";
 "state.unproven" = "Not proved";
@@ -1990,6 +2076,19 @@
 "import.send" = "Send";
 "import.waiting.unconfirmed" = "Waiting for this phone to confirm the Mac. Nothing is sent until then.";
 "cloud.waiting_for_mac.line" = "They were made from an older copy than the one in Khayt Cloud. The Mac checks them when this phone reaches it.";
+"cloud.team.title" = "Team";
+"cloud.team.sub" = "Who can watch the cameras";
+"cloud.team.cameras" = "Can watch cameras";
+"cloud.team.cameras_always" = "Can always watch cameras";
+"cloud.team.you" = "%@ (you)";
+"cloud.team.not_verified" = "not verified";
+"cloud.team.note" = "A viewer may watch one printer's camera at a time, away from the shop. Turning the switch off stops their camera at once.";
+"cloud.team.owner_only" = "Only the owner can change who watches the cameras.";
+"cloud.team.gone" = "That person is no longer on the team.";
+"cloud.team.failed" = "Khayt Cloud didn't save that. Try again.";
+"cloud.team.is_owner" = "The owner can always watch the cameras.";
+"cloud.team.offline" = "Khayt Cloud couldn't be reached. Check the connection and try again.";
+"cloud.team.server" = "Khayt Cloud had a problem. Try again in a moment.";
 "expense.refused.bad_date" = "This date isn’t a real day. Pick the receipt’s date. Nothing was saved.";
 "exp.date.label" = "Receipt date";
 "exp.date.not_real" = "This date isn’t a real day. Pick the receipt’s date.";
@@ -2011,6 +2110,7 @@
 "pair.sample.unsent_unknown" = "This phone couldn’t count its unsent changes. Sign out first, from Settings, to open the sample shop.";
 "sync.unreadable_reply" = "The Mac’s answer couldn’t be read, so nothing is counted as sent. The changes stay on this phone and go again.";
 "diag.outcome.skipped_other_shop" = "Skipped: another shop’s Mac";
+"diag.camera_awake" = "Last camera keep-awake";
 "sameshop.action" = "Same shop?";
 "sameshop.title" = "Is this the same shop?";
 "sameshop.message" = "This phone’s changes are for %1$@. The Mac you paired, “%2$@”, keeps %3$@.";
@@ -2238,6 +2338,7 @@
 "waiting.kind.expense" = "Expense";
 "waiting.kind.spool" = "Spool";
 "waiting.kind.waste" = "Waste";
+"waiting.kind.qc" = "QC failure";
 "waiting.kind.machine" = "Machine";
 "waiting.kind.care" = "Maintenance";
 "waiting.kind.supplier" = "Supplier";
@@ -2256,8 +2357,8 @@
 
 /* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
 "common.discard_changes" = "Discard changes?";
-"common.discard" = "Discard Changes";
-"common.keep_editing" = "Keep Editing";
+"common.discard" = "Discard changes";
+"common.keep_editing" = "Keep editing";
 
 /* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
 "dup.menu" = "Duplicate job";

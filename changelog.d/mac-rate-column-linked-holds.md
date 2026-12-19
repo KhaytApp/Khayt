@@ -1,2 +1,0 @@
-- Mac: in Settings ▸ Pricing & Tax ▸ Exchange rates, every rate box now starts at the same place, in Arabic as in English.
-- Linked folders: a folder that contains the library's own folder is now refused with its own sentence, "That folder holds the library's own folder. Link a folder inside it instead.", instead of the one for a folder inside the library. The Mac says it now; the desktop says the same when its linked folders land.

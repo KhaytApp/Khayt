@@ -70,10 +70,10 @@ struct CameraLiveView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
         }
         .task {
-            // Live while it is open, as the page is: every few seconds.
+            // Live while it is open: every second (`CameraPoll.liveEvery`).
             while !Task.isCancelled {
                 await refresh()
-                try? await Task.sleep(for: .seconds(3))
+                try? await Task.sleep(for: CameraPoll.liveEvery)
             }
         }
     }

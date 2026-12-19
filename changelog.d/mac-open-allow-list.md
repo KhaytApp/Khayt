@@ -1,1 +1,0 @@
-- Mac: Khayt now opens only the kinds of file it knows (models, machine and resin files, pictures, PDFs, plain text, office documents without macros, video and zip). Anything else, including an attachment of an unknown kind, is shown in Finder instead of opened. A file with a Finder "Open With" choice is skipped when a linked folder is read and is never opened.

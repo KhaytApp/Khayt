@@ -1,1 +1,0 @@
-- Mac: a voided or deleted job no longer makes a paired phone say a finished print is waiting to be taken off the printer.

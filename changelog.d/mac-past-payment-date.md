@@ -1,2 +1,0 @@
-- Mac: Today's Owed to you card now counts jobs past their payment date (unpaid, after the invoice date plus the customer's terms, or an instalment past its own date), worked out natively. It used to count the payment-reminder queue, which left out jobs reminded recently and emptied when reminders were off, so it said "10 overdue" beside the toolbar's "6 late".
-- Mac: the toolbar's "late" count and the Customers warning now say what they count, jobs not finished by their delivery date, instead of "unpaid jobs past their due date".

@@ -1,1 +1,0 @@
-- iPhone: when what is left to credit changed under a credit note, the phone says so with what is left now, in the desktop's words.

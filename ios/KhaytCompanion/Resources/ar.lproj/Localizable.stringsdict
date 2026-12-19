@@ -698,5 +698,29 @@
 			<string>%d تغيير على هذا الهاتف، بانتظار الماك.</string>
 		</dict>
 	</dict>
+	<key>sync.refused</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا تغييرات رفضها الماك.</string>
+			<key>one</key>
+			<string>تغيير واحد رفضه الماك.</string>
+			<key>two</key>
+			<string>تغييران رفضهما الماك.</string>
+			<key>few</key>
+			<string>%d تغييرات رفضها الماك.</string>
+			<key>many</key>
+			<string>%d تغييرًا رفضه الماك.</string>
+			<key>other</key>
+			<string>%d تغيير رفضه الماك.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

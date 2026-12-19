@@ -1,1 +1,0 @@
-- Simple Money: the Owed tile now says "{n} past payment date", the same words as the Mac's Today, in every language. It counts the same jobs as before: unpaid and past the invoice date plus the customer's terms. When nothing is past its date the line stays empty, as on the Mac.

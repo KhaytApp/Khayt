@@ -1,1 +1,0 @@
-- iPhone: when you answer a "paid above the bill" question that has since changed on another device, the job page now shows the question as it stands straight away. Before, Keep said "not kept" until the next sync, and a refund with nothing left to refund left the old question on the job.

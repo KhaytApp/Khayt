@@ -1,1 +1,0 @@
-- Mac: a credit note's amount now opens empty, showing how much can still be credited; "Credit in full" credits exactly what is left, so saving without reading no longer credits the whole invoice.

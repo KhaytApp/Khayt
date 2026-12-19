@@ -1,2 +1,0 @@
-- The printed invoice now ends with Total, Paid and Balance due (0.00 once it is paid), with a Credit notes row when there are any, instead of "Total due" beside the PAID stamp. In both languages on bilingual paper. Quotes, proformas and voided or credited invoices are unchanged.
-- Money on paper is grouped: the invoice, the client statement and the credit note print 1,150.00, not 1150.00. Number boxes, CSV exports and the ZATCA QR stay plain.

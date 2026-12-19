@@ -982,6 +982,7 @@ struct WindowSheets: ViewModifier {
             .shopSheet(isPresented: $shop.planningCampaign) { CampaignSheet(shop: shop) }
             .shopSheet(isPresented: $shop.signingIntoCloud) { CloudSignInSheet(shop: shop) }
             .shopSheet(isPresented: $shop.sendingFeedback) { FeedbackSheet(shop: shop) }
+            .shopSheet(isPresented: $shop.reportingProblem) { ReportSheet(shop: shop) }
             .shopSheet(item: $shop.draftingFor) { job in
                 DraftMessageSheet(shop: shop, job: job)
             }

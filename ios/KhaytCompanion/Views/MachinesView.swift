@@ -101,7 +101,7 @@ struct MachinesView: View {
         switch cameras[m.id] {
         case .available(let source)?:
             NavigationLink {
-                MachineCameraPage(name: m.displayName, source: source)
+                MachineCameraPage(name: m.displayName, source: source, machineId: m.id)
             } label: {
                 Label(L10n.tr("camera.open"), systemImage: "video")
                     .font(.khayt(14, .semibold, relativeTo: .subheadline))

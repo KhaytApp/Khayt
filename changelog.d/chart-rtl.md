@@ -1,2 +1,0 @@
-- Reports in Arabic: the monthly revenue and expenses chart now reads right to left, with the oldest month on the right and the value axis on the right.
-- Reports in Arabic: a month at a loss shows its amount as "-800.00", with the minus sign in front, not after the number. The same holds in the bars' hover text.

@@ -1,1 +1,0 @@
-- Mac: Settings sets its text in Khayt's five type roles, like the rest of the app: money and tax, invoice numbering, loyalty, the team, API tokens, backups, Khayt Cloud, email, alerts, locations and the other panes.

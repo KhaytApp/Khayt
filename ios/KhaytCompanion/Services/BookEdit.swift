@@ -35,6 +35,10 @@ struct BookEdit: Equatable, Sendable {
         case voidInvoice, voidUndone, creditNote, creditNoteNumber, creditNoteSent, expense
         // Stock, shop and customers.
         case spoolRemaining, addSpools, deleteSpool, logWaste
+        // A failed inspection: the job's fields, a defect, a waste row, the
+        // shelf, and the scrap, the reprint or the move back to Pending, in one
+        // swap (`QcFailureBook.record`).
+        case qcFailure
         case careDone, careDeferred, supplier, customerNote
         // Not a person's edit: a shop rule applying itself, or the sample shop's
         // screenshot setup. Written through the same door, never journalled.

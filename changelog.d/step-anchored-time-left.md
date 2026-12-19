@@ -1,1 +1,0 @@
-- Printers: time left on a Moonraker printer (Snapmaker U1, Klipper) now counts down between the slicer's whole-percent steps instead of climbing until the next one. On a 12h45m print the figure was up to 10 minutes off when it should end; it is now within 3. Desktop and Mac.
