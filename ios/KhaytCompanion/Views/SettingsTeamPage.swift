@@ -347,7 +347,10 @@ struct SwipeToRemove<Content: View>: View {
     @State private var open = false
     static var width: CGFloat { 96 }
 
-    /// A drag towards the leading edge is negative in English, positive in Arabic.
+    /// The drag is read on screen (global space): towards the leading edge is
+    /// left in English, right in Arabic. `.offset` is in the row's own space,
+    /// which SwiftUI already mirrors in Arabic, so the row moves by `-shown`
+    /// in both.
     private var back: CGFloat { direction == .rightToLeft ? 1 : -1 }
     private var shown: CGFloat { (open ? Self.width : 0) + drag * back }
 
@@ -369,12 +372,12 @@ struct SwipeToRemove<Content: View>: View {
                 .accessibilityHidden(true)
             }
             content()
-                .offset(x: -min(max(shown, 0), Self.width * 1.6) * back)
+                .offset(x: -min(max(shown, 0), Self.width * 1.6))
                 .gesture(
-                    DragGesture(minimumDistance: 14)
+                    DragGesture(minimumDistance: 14, coordinateSpace: .global)
                         .onChanged { value in
                             guard enabled, abs(value.translation.width) > abs(value.translation.height) else { return }
-                            drag = value.translation.width * -back
+                            drag = value.translation.width
                         }
                         .onEnded { _ in
                             let total = shown
