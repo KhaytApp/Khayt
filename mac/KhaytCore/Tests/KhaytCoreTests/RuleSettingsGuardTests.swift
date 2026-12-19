@@ -102,7 +102,7 @@ struct RuleSettingsGuardTests {
         "customerRecords", "customerRecordsState", "digestDue", "digestEmail", "digestSent",
         "documentNumber", "editJob", "editMachine", "editOrderDetails", "editSpool",
         "endOfDayFacts", "expenseCsv", "filamentReport", "fillCampaignTemplate", "followUpDue",
-        "grossRaw", "inShopCurrency", "invoiceCsv", "invoiceNumberOwed", "invoiceRows",
+        "grossRaw", "inShopCurrency", "invoiceCsv", "invoiceRows",
         "invoiceSummary", "invoicesToChase", "leadTimeSnapshot", "linkedReprint", "locationPl",
         "loyalty", "machineProfit", "moveJob", "newWasteEntry", "ntfyRequest", "openOrders",
         "operatorPerformance", "operatorTime", "orderEmail", "outbound", "owedRaw",

@@ -1,0 +1,1 @@
+- Mac: a job made on a phone while it was offline gets the next number in your invoice sequence as soon as this Mac receives it, from the phone or through Khayt Cloud, when the phone is paired with this Mac. (The phone starts asking for this in a later update.) A job that already has an invoice number keeps it, even when another device sends an older copy of the job without it.

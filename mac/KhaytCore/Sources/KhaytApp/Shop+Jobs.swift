@@ -1998,7 +1998,7 @@ extension Shop {
     func issueInvoiceNumberIfOwed(_ id: Order.ID) async {
         guard canMoveJobs, permitted("orders", "edit"),
               let build = source.build, let engine, let row = orderRow(id) else { return }
-        guard (try? await engine.invoiceNumberOwed(order: row, settings: settingsDict)) == true else { return }
+        guard InvoiceNumberOwed.owed(row, settings: settingsDict) else { return }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -2114,7 +2114,7 @@ extension Shop {
     /// no orders.edit) or whose write failed. Nil without a runtime.
     func invoiceNumbering(of row: JSONValue) async -> InvoiceNumbering? {
         guard let engine else { return nil }
-        if (try? await engine.invoiceNumberOwed(order: row, settings: settingsDict)) == true {
+        if InvoiceNumberOwed.owed(row, settings: settingsDict) {
             return .notIssued
         }
         guard let n = try? await engine.documentNumber(order: row, settings: settingsDict) else { return nil }
