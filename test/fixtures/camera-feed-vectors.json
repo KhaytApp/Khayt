@@ -1,5 +1,5 @@
 {
-  "about": "lib/webcam.js cameraFeed / frameTag / frameIsNew (Dec 19 2026). Every app asks at the printer's rate: a card every 2 s, the live view every 1 s, timed from the last answer; the same frame is not drawn twice; an MJPEG stream plays in the live view only, and only when it passes the host pin. The Mac and iPhone follow these.",
+  "about": "lib/webcam.js cameraFeed / frameTag / frameIsNew (Dec 19 2026). Every app asks at the printer's rate: a card every 2 s, the live view every 1 s, each timed from the last answer. The same frame is not drawn twice. An MJPEG stream plays in the live view only (or on a card when there is no still). It plays only when the address passes the host pin, carries no user:password or token/key parameter, and is not on a keyed printer's own host. A player MUST refuse redirects (fail closed). The desktop passes canStream: false: its CSP allows no http: images, so it shows proxied stills only. The Mac and iPhone follow these.",
   "cardEveryMs": 2000,
   "liveEveryMs": 1000,
   "feed": [
@@ -303,6 +303,206 @@
         "kind": "poll",
         "everyMs": 1000
       }
+    },
+    {
+      "name": "a stream with a token in it stays on the still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "http://192.168.1.50/stream?token=abc"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "a stream with an api key in it stays on the still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "http://192.168.1.50/stream?apikey=abc"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "a stream with user:password stays on the still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "http://u:p@192.168.1.50/stream"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "an ordinary query (action=stream) is not a credential",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/snap",
+          "streamUrl": "http://192.168.1.50/webcam/?action=stream&cam=1"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "stream",
+        "url": "http://192.168.1.50/webcam/?action=stream&cam=1"
+      }
+    },
+    {
+      "name": "OctoPrint with a key: a stream on its own host stays on the proxied still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "octoprint",
+          "host": "192.168.1.40",
+          "apiKey": "K"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.40/webcam/?action=snapshot",
+          "streamUrl": "http://192.168.1.40/webcam/?action=stream"
+        }
+      },
+      "place": "live",
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "OctoPrint with a key, stream only on its own host: nothing to show",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "octoprint",
+          "host": "192.168.1.40",
+          "apiKey": "K"
+        },
+        "webcam": {
+          "enabled": true,
+          "streamUrl": "http://192.168.1.40/webcam/?action=stream"
+        }
+      },
+      "place": "live",
+      "expect": null
+    },
+    {
+      "name": "stream only, off the LAN: nothing to show",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "streamUrl": "http://cam.example.com/stream"
+        }
+      },
+      "place": "card",
+      "expect": null
+    },
+    {
+      "name": "the desktop (canStream false): live view polls the still even with a stream",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/webcam/?action=snapshot",
+          "streamUrl": "http://192.168.1.50/webcam/?action=stream",
+          "streamType": "mjpeg"
+        }
+      },
+      "place": "live",
+      "opts": {
+        "canStream": false
+      },
+      "expect": {
+        "kind": "poll",
+        "everyMs": 1000
+      }
+    },
+    {
+      "name": "the desktop (canStream false): card polls the still",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.1.50/webcam/?action=snapshot",
+          "streamUrl": "http://192.168.1.50/webcam/?action=stream"
+        }
+      },
+      "place": "card",
+      "opts": {
+        "canStream": false
+      },
+      "expect": {
+        "kind": "poll",
+        "everyMs": 2000
+      }
+    },
+    {
+      "name": "the desktop (canStream false): stream only means nothing to show",
+      "machine": {
+        "id": "M",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.1.50"
+        },
+        "webcam": {
+          "enabled": true,
+          "streamUrl": "http://192.168.1.50/webcam/?action=stream"
+        }
+      },
+      "place": "live",
+      "opts": {
+        "canStream": false
+      },
+      "expect": null
     }
   ],
   "frameTag": [

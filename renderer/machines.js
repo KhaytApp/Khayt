@@ -1107,9 +1107,8 @@ let _camCardPass = null;
 let _camCardTimer = null;
 
 /**
- * One pass over the camera tiles on the machine cards: each shows what lib/webcam.js cameraFeed
- * picks for a card (a still, asked again by startCameraCards; or, for a camera with only a
- * stream, the stream itself).
+ * One pass over the camera tiles on the machine cards: each shows its camera's still through the
+ * proxy (lib/webcam.js cameraFeed), asked again by startCameraCards.
  */
 function refreshMachineCameras() {
   if (_camCardPass) return _camCardPass;
@@ -1130,22 +1129,12 @@ async function cameraCardsPass() {
       // the card's cap, and the picture is fit (`contain`), never filled, so a wide camera's bed (the
       // U1's) keeps its top and bottom (lib/webcam.js fitBox; the Mac's page 46).
       const style = `flex:none;object-fit:contain;${tf ? `transform:${tf};` : ''}`;
-      const feed = W.cameraFeed(m, 'card');
-      if (!feed) { el.innerHTML = html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('cam.offline') || 'Camera offline'}</span>`; continue; }
-      // A stream-only camera has no still to proxy — point the <img> straight at the
-      // MJPEG stream, which browsers render natively. (The proxy deliberately refuses
-      // to buffer a stream; see snapshotUrlFor.) Already playing: leave the connection alone.
-      if (feed.kind === 'stream') {
-        const url = feed.url;   // http(s) only: lib/webcam.js mjpegStreamUrlFor
-        const cur = el.querySelector('img');
-        if (cur && cur.getAttribute('src') === url) continue;
-        sizeCameraBox(el, null, m, CAM_TILE_MAX);
-        el.innerHTML = html`<img src="${url}" alt="" style="${style}">`;
-        const img = el.querySelector('img');
-        sizeCameraBox(el, img, m, CAM_TILE_MAX);
-        watchCameraFrame(el, img, m, CAM_TILE_MAX);
-        continue;
-      }
+      // Stills through the proxy only (canStream: false). The window's CSP allows images from
+      // 'self', data: and blob:, never http:, so a camera's own address never goes in an <img>:
+      // it would be blocked, and it would put the address in the page. A camera with only a
+      // stream has nothing the desktop can show.
+      const feed = W.cameraFeed(m, 'card', { canStream: false });
+      if (!feed || feed.kind !== 'poll') { el.innerHTML = html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('cam.offline') || 'Camera offline'}</span>`; continue; }
       const last = _camCardLast.get(m.id);
       // The list was redrawn since this card's last frame: put that frame back before asking.
       if (last && last.src && !el.querySelector('img')) {
@@ -1244,21 +1233,13 @@ function startCameraCards() {
 /**
  * THE LARGER LIVE VIEW (desktop page 268:151, the Mac's 363:261): the printer's name, the picture fit
  * at up to 720×480 (and inside the window), the chamber Light inside the picture when the printer has
- * one, and Close. A camera with an MJPEG stream plays it (lib/webcam.js cameraFeed); otherwise the
- * snapshot is asked again a second after each answer while the dialog is open, and a frame the
- * same as the one shown is skipped. Close, Esc or the backdrop end it: the timer stops, the
- * stream's connection is dropped (src cleared), and nothing keeps asking. The camera's address is
- * never logged.
+ * one, and Close. The snapshot is asked again a second after each answer while the dialog is open
+ * (lib/webcam.js cameraFeed), and a frame the same as the one shown is skipped. Close, Esc or the
+ * backdrop end it: the timer stops, the picture is dropped (src cleared), and nothing keeps asking.
+ * The camera's address is never logged, and never put in the page.
  */
 const CAM_LIVE_MAX = { w: 720, h: 480 };
 const CAM_LIVE_EVERY_MS = 1000;
-/** The camera's stream address, only if it is http(s). Camera discovery fills it from the network
- * (turnOnFoundCamera), so a javascript: or other scheme never reaches an <img>. Plain text: the html``
- * tag escapes it once. '' when there is none or it is not http(s). */
-function _camStreamUrl(m) {
-  const u = String((m && m.webcam && m.webcam.streamUrl) || '').trim();
-  return /^https?:\/\//i.test(u) ? u : '';
-}
 
 function openCameraLive(machineId) {
   const W = (typeof KhaytWebcam !== 'undefined') ? KhaytWebcam : null;
@@ -1324,17 +1305,10 @@ function openCameraLive(machineId) {
     });
   }
 
-  // lib/webcam.js cameraFeed: a camera with an MJPEG stream plays the real stream here (the live
-  // view only); anything else asks for a still every CAMERA_LIVE_EVERY_MS after the last answer.
-  const feed = W.cameraFeed(m, 'live');
-  if (!feed) { say(t('cam.offline') || 'Camera offline'); return; }
-  if (feed.kind === 'stream') {
-    const url = _camStreamUrl({ webcam: { streamUrl: feed.url } });
-    if (!url) { say(t('cam.offline') || 'Camera offline'); return; }
-    img.src = url;   // a property, never markup: no escaping to get wrong
-    img.addEventListener('error', () => { if (!closed) say(t('cam.offline') || 'Camera offline'); });
-    return;
-  }
+  // lib/webcam.js cameraFeed with canStream: false, as on the cards: a still through the proxy,
+  // asked CAMERA_LIVE_EVERY_MS after the last answer. Never the camera's own address in the page.
+  const feed = W.cameraFeed(m, 'live', { canStream: false });
+  if (!feed || feed.kind !== 'poll') { say(t('cam.offline') || 'Camera offline'); return; }
   const every = Number(feed.everyMs) || CAM_LIVE_EVERY_MS;
   let lastTag = '';
   const tick = async () => {

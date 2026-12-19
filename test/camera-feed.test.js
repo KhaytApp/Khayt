@@ -20,8 +20,8 @@ test('the printer\'s rate: a card every 2 s, the live view every 1 s', () => {
 });
 
 test('cameraFeed vectors (shared with the Mac and the iPhone)', () => {
-  assert.ok(V.feed.length >= 16);
-  for (const c of V.feed) assert.deepEqual(W.cameraFeed(c.machine, c.place), c.expect, c.name);
+  assert.ok(V.feed.length >= 26);
+  for (const c of V.feed) assert.deepEqual(W.cameraFeed(c.machine, c.place, c.opts), c.expect, c.name);
 });
 
 test('frameTag and frameIsNew vectors', () => {
@@ -106,7 +106,27 @@ test('two callers at once share one pass: each camera is asked once', async () =
   } finally { w.done(); }
 });
 
-test('the live view plays a pinned MJPEG stream even when a still exists, and never asks for the still', async () => {
+// ── What must hold for a stream (Dev Hub, Dec 19) ─────────────────────────────
+
+test('(a) the window CSP never widens img-src to http:, https:, a LAN address or *', () => {
+  const metaOf = (f) => fs.readFileSync(path.join(ROOT, 'renderer', f), 'utf8').match(/img-src ([^;"]+)/)[1].trim();
+  assert.equal(metaOf('index.html'), "'self' data: blob:");
+  assert.equal(metaOf('bedready.html'), "'self' data: blob:");
+  const header = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8').match(/"img-src ([^"]+)"/)[1].trim();
+  assert.equal(header, "'self' data: blob: https://*.supabase.co", 'the header CSP: only the Bed Ready cover host');
+  for (const v of [metaOf('index.html'), header]) {
+    assert.doesNotMatch(v, /(^|\s)(https?:|\*)(\s|$)/, 'no bare scheme and no *');
+    assert.doesNotMatch(v, /\b(192\.168|10\.|172\.)/, 'no LAN address');
+  }
+});
+
+test('(a) so the desktop asks with canStream: false, and its pages never get a camera address', async () => {
+  const src = fs.readFileSync(path.join(ROOT, 'renderer', 'machines.js'), 'utf8');
+  const calls = src.match(/W\.cameraFeed\([^)]*\)/g) || [];
+  assert.equal(calls.length, 2, 'the cards and the live view');
+  for (const c of calls) assert.match(c, /\{ canStream: false \}/, c);
+  assert.doesNotMatch(src, /webcam\.streamUrl\)/, 'the renderer never reads a stream address for an <img>');
+  // A camera with both: the live view polls the proxy and never puts the stream in the page.
   let asked = 0;
   const hub = { webcamSnapshot: async () => { asked += 1; return { ok: true, dataUrl: STILL_A }; } };
   const m = { id: 'M1', name: 'Voron', printerApi: { type: 'moonraker', host: '192.168.1.50' },
@@ -116,11 +136,49 @@ test('the live view plays a pinned MJPEG stream even when a still exists, and ne
     w.M.openCameraLive('M1');
     await sleep(20);
     const img = document.querySelector('#camLiveOverlay .cam-live-img');
-    assert.equal(img.getAttribute('src'), 'http://192.168.1.50/webcam/?action=stream');
-    assert.equal(asked, 0);
+    assert.equal(img.getAttribute('src'), STILL_A);
+    assert.equal(asked, 1);
+    assert.doesNotMatch(document.documentElement.outerHTML, /192\.168\.1\.50/, 'no camera address anywhere in the page');
     document.querySelector('[data-cam-live="close"]').click();
-    assert.equal(img.hasAttribute('src'), false, 'Close drops the stream');
+    await w.M.refreshMachineCameras();
+    assert.doesNotMatch(document.documentElement.outerHTML, /192\.168\.1\.50/, 'nor on the card');
   } finally { w.done(); }
+});
+
+test('(b) no user:password, token, key or password ever reaches a stream address', () => {
+  const api = { type: 'moonraker', host: '192.168.1.50' };
+  const s = (streamUrl, printerApi = api) => W.mjpegStreamUrlFor({ printerApi, webcam: { enabled: true, streamUrl } });
+  for (const q of ['token', 'access_token', 'auth', 'apikey', 'api_key', 'key', 'password', 'pass', 'pwd', 'secret', 'sig', 'signature', 'code', 'access_code', 'Token', 'APIKEY']) {
+    assert.equal(s(`http://192.168.1.50/stream?${q}=x`), '', q);
+  }
+  assert.equal(s('http://u:p@192.168.1.50/stream'), '');
+  assert.equal(s('http://u@192.168.1.50/stream'), '');
+  assert.equal(s('http://192.168.1.50/webcam/?action=stream'), 'http://192.168.1.50/webcam/?action=stream');
+  // A printer that needs a key keeps its own camera on the proxy, which sends the key in a header.
+  for (const printerApi of [
+    { type: 'octoprint', host: '192.168.1.40', apiKey: 'K' },
+    { type: 'prusalink', host: '192.168.1.40', apiKey: 'K' },
+    { type: 'bambu', host: '192.168.1.40', accessCode: 'K' },
+  ]) {
+    assert.equal(s('http://192.168.1.40/webcam/?action=stream', printerApi), '', printerApi.type);
+  }
+  // Every stream any vector plays is free of all of these.
+  for (const c of V.feed.filter((x) => x.expect && x.expect.kind === 'stream')) {
+    assert.equal(W.hasCredentialParam(c.expect.url), false, c.name);
+    assert.doesNotMatch(c.expect.url, /@/, c.name);
+  }
+});
+
+test('(c) a redirect away from the camera fails closed: the proxy follows none', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib', 'main', 'webcam-proxy.js'), 'utf8');
+  const snap = src.slice(src.indexOf("ipcMain.handle('hub:webcam-snapshot'"));
+  assert.match(snap, /redirect: 'manual'/, 'the still is fetched without following redirects');
+  for (const status of [301, 302, 303, 307, 308]) {
+    assert.deepEqual(W.checkSnapshotHeaders(status, 'image/jpeg', '10'), { ok: false, reason: 'redirect_refused' }, String(status));
+  }
+  // And it is refused before the body is read or the frame is tagged.
+  assert.ok(snap.indexOf('checkSnapshotHeaders') < snap.indexOf('arrayBuffer()'));
+  assert.ok(snap.indexOf('checkSnapshotHeaders') < snap.indexOf("createHash('sha256')"));
 });
 
 test('the live view skips a frame it already shows, and asks again with its tag', async () => {
