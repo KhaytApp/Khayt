@@ -48,7 +48,7 @@ try {
   const items = menu[helpKey];
   console.log(`Help menu (${helpKey}):`, JSON.stringify(items));
 
-  const expected = ['Khayt Website', 'Community — r/khayt', 'Release Notes', 'Report a problem or idea…'];
+  const expected = ['Khayt Website', 'Community — r/khayt', 'Join the Khayt community…', 'Release Notes', 'Report a problem or idea…'];
   for (const label of expected) {
     if (!items.includes(label)) {
       throw new Error(`Help menu is missing "${label}". Found: ${items.join(' | ')}`);

@@ -989,6 +989,7 @@
   "menu.copy": "نسخ",
   "menu.paste": "لصق",
   "menu.select_all": "تحديد الكل",
+  "menu.join_community": "انضم إلى مجتمع خيط…",
   "pe.photo_add": "إضافة صورة أخرى",
   "pe.no_real_photo": "تصميم فقط",
   "pe.no_real_photo_hint": "لا توجد صورة من هذه محدّدة كصورة للقطعة المطبوعة.",

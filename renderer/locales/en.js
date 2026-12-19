@@ -862,6 +862,7 @@
   "menu.copy": "Copy",
   "menu.paste": "Paste",
   "menu.select_all": "Select all",
+  "menu.join_community": "Join the Khayt community…",
   "pe.photo_add": "Add another photo",
   "pe.no_real_photo": "render only",
   "pe.no_real_photo_hint": "None of these pictures is marked as a photo of the printed part.",

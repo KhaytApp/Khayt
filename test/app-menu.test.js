@@ -15,7 +15,7 @@ function build(over = {}) {
   const opened = [];
   const tpl = menuTemplate({
     isMac: false, isPackaged: true, isBedReady: false, flavorName: 'Khayt',
-    links: { site: 'https://khaytapp.com', subreddit: 'https://www.reddit.com/r/khayt', repo: 'https://github.com/KhaytApp/Khayt' },
+    links: { site: 'https://khaytapp.com', subreddit: 'https://www.reddit.com/r/khayt', discord: 'https://discord.gg/A8nQYwUMqq', repo: 'https://github.com/KhaytApp/Khayt' },
     openHelpLink: (u) => opened.push(u),
     sendMenuCommand: (c) => sent.push(c),
     ...over,
@@ -98,4 +98,46 @@ test('Khayt: Help ▸ "Report a problem or idea…" opens the report sheet in th
   assert.ok(!bh.some((i) => i.label === 'Report a problem or idea…'));
   bh.find((i) => i.label === 'Report an Issue').click();
   assert.deepStrictEqual(b.opened, ['https://github.com/KhaytApp/Khayt/issues/new']);
+});
+
+test('Khayt: Help ▸ "Join the Khayt community…" opens the Discord invite in the browser', () => {
+  const k = build();
+  const item = menu(k.tpl, 'help').submenu.find((i) => i.label === 'Join the Khayt community…');
+  assert.ok(item, 'no community item');
+  item.click();
+  assert.deepStrictEqual(k.opened, ['https://discord.gg/A8nQYwUMqq']);
+  assert.deepStrictEqual(k.sent, []);
+});
+
+test('the community label is in the window\'s language once it has said', () => {
+  const k = build({ t: (key, fb) => (key === 'menu.join_community' ? 'انضم إلى مجتمع خيط…' : fb) });
+  const labels = menu(k.tpl, 'help').submenu.map((i) => i.label);
+  assert.ok(labels.includes('انضم إلى مجتمع خيط…'), labels.join('|'));
+  assert.ok(labels.includes('Release Notes'), 'other items keep their fallback');
+});
+
+test('Bed Ready has no Khayt community item', () => {
+  const b = build({ isBedReady: true, flavorName: 'Bed Ready', links: { site: 'https://bedready.io', subreddit: 'x', discord: 'y', repo: 'https://github.com/KhaytApp/Khayt' } });
+  for (const i of menu(b.tpl, 'help').submenu) if (i.click) i.click();
+  assert.ok(!b.opened.includes('y'), 'Bed Ready opened the Khayt Discord');
+});
+
+test('every language has words for the community item, and the window sends them to main', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const dir = path.join(__dirname, '..', 'renderer', 'locales');
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const ctx = { window: {} };
+    ctx.self = ctx.window;
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(dir, `${lang}.js`), 'utf8'), ctx);
+    const words = (ctx.KhaytLocales || ctx.window.KhaytLocales || {})[lang];
+    assert.ok(words, `no ${lang} locale loaded`);
+    const w = words['menu.join_community'];
+    assert.ok(typeof w === 'string' && w.endsWith('…'), `${lang}: ${w}`);
+    if (lang === 'ar') assert.ok(!/Khayt/.test(w) && /خيط/.test(w), `ar: ${w}`);
+  }
+  const i18n = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'i18n.js'), 'utf8');
+  assert.match(i18n, /'menu\.join_community'\]\) menu\[k\] = this\.t\(k\)/);
 });

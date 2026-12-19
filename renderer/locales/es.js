@@ -862,6 +862,7 @@
   "menu.copy": "Copiar",
   "menu.paste": "Pegar",
   "menu.select_all": "Seleccionar todo",
+  "menu.join_community": "Únete a la comunidad de Khayt…",
   "pe.photo_add": "Añadir otra foto",
   "pe.no_real_photo": "solo render",
   "pe.no_real_photo_hint": "Ninguna de estas imágenes está marcada como foto de la pieza impresa.",

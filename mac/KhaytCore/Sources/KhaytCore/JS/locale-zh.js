@@ -862,6 +862,7 @@
   "menu.copy": "复制",
   "menu.paste": "粘贴",
   "menu.select_all": "全选",
+  "menu.join_community": "加入 Khayt 社区…",
   "pe.photo_add": "再添加一张照片",
   "pe.no_real_photo": "仅渲染图",
   "pe.no_real_photo_hint": "这些图片中没有一张被标记为实际打印件的照片。",

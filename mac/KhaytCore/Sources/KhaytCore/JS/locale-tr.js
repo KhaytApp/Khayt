@@ -862,6 +862,7 @@
   "menu.copy": "Kopyala",
   "menu.paste": "Yapıştır",
   "menu.select_all": "Tümünü seç",
+  "menu.join_community": "Khayt topluluğuna katıl…",
   "pe.photo_add": "Başka fotoğraf ekle",
   "pe.no_real_photo": "yalnızca render",
   "pe.no_real_photo_hint": "Bu görsellerin hiçbiri basılmış parçanın fotoğrafı olarak işaretlenmemiş.",

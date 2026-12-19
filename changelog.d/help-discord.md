@@ -1,0 +1,1 @@
+- Help ▸ "Join the Khayt community…" opens the Khayt Discord in your browser, with its label in all 9 languages. Bed Ready does not show it.
