@@ -2037,6 +2037,8 @@
   "inv.message_template": "Bonjour {name}, votre facture {id} pour {total} SAR est prête. Merci !",
   "inv.spool_added_phone": "📱 Bobine ajoutée depuis le téléphone : {name}",
   "ord.status_updated_phone": "📱 Commande {id} statut → {status}",
+  "ord.qc_failed_phone_scrap": "📱 La commande {id} a échoué au contrôle qualité sur un téléphone et a été mise au rebut",
+  "ord.qc_failed_phone_requeue": "📱 La commande {id} a échoué au contrôle qualité sur un téléphone et est remise en file",
   "set.nav_group_general": "Général",
   "set.nav_group_advanced": "Avancé",
   "set.pane_general": "Général",

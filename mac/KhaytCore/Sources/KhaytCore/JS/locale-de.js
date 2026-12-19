@@ -2037,6 +2037,8 @@
   "inv.message_template": "Hallo {name}, Ihre Rechnung {id} über {total} SAR ist bereit. Vielen Dank!",
   "inv.spool_added_phone": "📱 Spule vom Telefon hinzugefügt: {name}",
   "ord.status_updated_phone": "📱 Auftrag {id} Status → {status}",
+  "ord.qc_failed_phone_scrap": "📱 Auftrag {id} hat die QC am Telefon nicht bestanden und wurde verschrottet",
+  "ord.qc_failed_phone_requeue": "📱 Auftrag {id} hat die QC am Telefon nicht bestanden und ist zurück in der Warteschlange",
   "set.nav_group_general": "Allgemein",
   "set.nav_group_advanced": "Erweitert",
   "set.pane_general": "Allgemein",

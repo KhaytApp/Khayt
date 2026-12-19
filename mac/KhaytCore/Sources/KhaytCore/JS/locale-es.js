@@ -2037,6 +2037,8 @@
   "inv.message_template": "Hola {name}, su factura {id} por {total} SAR está lista. ¡Gracias!",
   "inv.spool_added_phone": "📱 Carrete agregado desde el teléfono: {name}",
   "ord.status_updated_phone": "📱 Trabajo {id} estado → {status}",
+  "ord.qc_failed_phone_scrap": "📱 El trabajo {id} no pasó el control de calidad en un teléfono y se descartó",
+  "ord.qc_failed_phone_requeue": "📱 El trabajo {id} no pasó el control de calidad en un teléfono y volvió a la cola",
   "set.nav_group_general": "General",
   "set.nav_group_advanced": "Avanzado",
   "set.pane_general": "General",

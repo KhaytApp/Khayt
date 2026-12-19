@@ -2037,6 +2037,8 @@
   "inv.message_template": "Hello {name}, your invoice {id} for {total} SAR is ready. Thank you!",
   "inv.spool_added_phone": "📱 Spool added from phone: {name}",
   "ord.status_updated_phone": "📱 Job {id} status → {status}",
+  "ord.qc_failed_phone_scrap": "📱 Job {id} failed QC on a phone and was scrapped",
+  "ord.qc_failed_phone_requeue": "📱 Job {id} failed QC on a phone and went back to Pending",
   "set.nav_group_general": "General",
   "set.nav_group_advanced": "Advanced",
   "set.pane_general": "General",

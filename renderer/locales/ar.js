@@ -3905,6 +3905,8 @@
   "ord.completed_at": "اكتمل في",
   "ord.status_page": "صفحة الحالة",
   "ord.status_updated_phone": "📱 تم تحديث حالة الطلب {id} إلى {status}",
+  "ord.qc_failed_phone_scrap": "📱 فشل الطلب {id} في فحص الجودة من الهاتف وأُتلف",
+  "ord.qc_failed_phone_requeue": "📱 فشل الطلب {id} في فحص الجودة من الهاتف وأُعيد إلى قائمة الانتظار",
   "ord.status_page_saved": "تم حفظ صفحة الحالة",
   "ord.status_page_path": "مسار الملف",
   "ord.status_page_open": "فتح صفحة الحالة",

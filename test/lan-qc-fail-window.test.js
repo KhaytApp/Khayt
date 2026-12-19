@@ -133,3 +133,34 @@ test('prototype keys in a sent usage line are not written onto the window\'s obj
   assert.equal(w.inventory[0].usageHistory[0].polluted, undefined);
   assert.equal(vm.runInContext('({}).polluted', w), undefined, 'nor onto the window\'s Object.prototype');
 });
+
+test('a phone\'s Fail QC says what happened and redraws Analytics (L5)', () => {
+  const said = [];
+  let drawn = 0;
+  const w = windowWith();
+  w.toast = (msg) => said.push(msg);
+  w.renderAnalytics = () => { drawn++; };
+  w.handler(payload());
+  assert.deepEqual(said, ['ord.qc_failed_phone_scrap'], 'scrapped, not "status → qc"');
+  assert.equal(drawn, 1);
+  const r = windowWith();
+  const told = [];
+  r.toast = (msg) => told.push(msg);
+  const p = payload();
+  p.status = 'pending';
+  p.changed = { qcStatus: 'fail', status: 'pending' };
+  r.handler(p);
+  assert.deepEqual(told, ['ord.qc_failed_phone_requeue']);
+});
+
+test('a board move from a phone keeps its status toast and does not redraw Analytics', () => {
+  const said = [];
+  let drawn = 0;
+  const w = windowWith();
+  w.toast = (msg) => said.push(msg);
+  w.renderAnalytics = () => { drawn++; };
+  w.handler({ id: 'J1', status: 'pending', changed: { status: 'pending' }, removed: [], effects: [] });
+  assert.equal(said.length, 1);
+  assert.match(said[0], /ord.status_updated_phone/);
+  assert.equal(drawn, 0);
+});
