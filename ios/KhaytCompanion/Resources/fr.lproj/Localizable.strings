@@ -2085,6 +2085,9 @@
 "cloud.team.owner_only" = "Seul le propriétaire peut modifier qui voit les caméras.";
 "cloud.team.gone" = "Cette personne ne fait plus partie de l’équipe.";
 "cloud.team.failed" = "Khayt Cloud ne l’a pas enregistré. Réessayez.";
+"cloud.team.is_owner" = "Le propriétaire peut toujours voir les caméras.";
+"cloud.team.offline" = "Impossible de joindre Khayt Cloud. Vérifiez votre connexion et réessayez.";
+"cloud.team.server" = "Khayt Cloud a rencontré un problème. Réessayez dans un instant.";
 "expense.refused.bad_date" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu. Rien n’a été enregistré.";
 "exp.date.label" = "Date du reçu";
 "exp.date.not_real" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu.";

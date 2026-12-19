@@ -2085,6 +2085,9 @@
 "cloud.team.owner_only" = "Only the owner can change who watches the cameras.";
 "cloud.team.gone" = "That person is no longer on the team.";
 "cloud.team.failed" = "Khayt Cloud didn't save that. Try again.";
+"cloud.team.is_owner" = "The owner can always watch the cameras.";
+"cloud.team.offline" = "Khayt Cloud couldn't be reached. Check the connection and try again.";
+"cloud.team.server" = "Khayt Cloud had a problem. Try again in a moment.";
 "expense.refused.bad_date" = "This date isn’t a real day. Pick the receipt’s date. Nothing was saved.";
 "exp.date.label" = "Receipt date";
 "exp.date.not_real" = "This date isn’t a real day. Pick the receipt’s date.";

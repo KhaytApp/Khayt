@@ -24,15 +24,16 @@ public enum CloudTeam {
         public init(email: String, role: String, verified: Bool?, canWatchCameras: Bool? = nil) {
             self.email = email; self.role = role; self.verified = verified; self.canWatchCameras = canWatchCameras
         }
-    }
-
-    /// What `PUT /members/{email}/cameras` stored.
-    public struct CamerasAnswer: Decodable, Sendable, Equatable {
-        public let email: String
-        public let role: String?
-        public let allowed: Bool
-        public init(email: String, role: String?, allowed: Bool) {
-            self.email = email; self.role = role; self.allowed = allowed
+        private enum Keys: String, CodingKey { case email, role, verified, canWatchCameras }
+        /// A flag that is not a JSON boolean reads as absent, like the
+        /// desktop's `cell` (member-cameras vectors), instead of failing
+        /// the whole list.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            email = try c.decode(String.self, forKey: .email)
+            role = try c.decode(String.self, forKey: .role)
+            verified = try? c.decodeIfPresent(Bool.self, forKey: .verified)
+            canWatchCameras = try? c.decodeIfPresent(Bool.self, forKey: .canWatchCameras)
         }
     }
 
@@ -95,13 +96,22 @@ public enum CloudTeam {
     }
 
     /// The owner turns a viewer's "Can watch cameras" on or off. Turning it
-    /// off ends that viewer's camera leases at once. Owner sign-in only:
-    /// anyone else is refused 403.
+    /// off ends that viewer's camera leases at once. Owner sign-in only.
+    /// Never throws: every outcome, a lost connection included, is an
+    /// answer the row reads (`MemberCameras.answer`).
     public static func setCameras(_ email: String, allowed: Bool, _ connection: CloudReader.Connection,
-                                  token: String, fetch: S3.Fetch) async throws -> CamerasAnswer {
-        let data = try await send(connection, token, "PUT", "/members/" + email.uriComponent + "/cameras",
-                                  body: ["allowed": allowed], fetch: fetch)
-        return try decode(CamerasAnswer.self, data)
+                                  token: String, fetch: S3.Fetch) async -> MemberCameras.Answer {
+        guard var request = try? CloudReader.request(connection, token: token, method: "PUT",
+                                                     tail: "/members/" + email.uriComponent + "/cameras"),
+              let body = try? JSONSerialization.data(withJSONObject: MemberCameras.body(allowed) ?? [:]) else {
+            return .refused(.unexpected)
+        }
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        guard let (data, response) = try? await fetch(request) else {
+            return MemberCameras.answer(status: nil, body: nil, sentEmail: email)
+        }
+        return MemberCameras.answer(status: S3.status(response), body: data, sentEmail: email)
     }
 
     public static func devices(_ connection: CloudReader.Connection, token: String,
@@ -119,7 +129,7 @@ public enum CloudTeam {
     // MARK: - Plumbing
 
     static func send(_ connection: CloudReader.Connection, _ token: String, _ method: String, _ tail: String,
-                     body: [String: Any]? = nil, fetch: S3.Fetch) async throws -> Data {
+                     body: [String: String]? = nil, fetch: S3.Fetch) async throws -> Data {
         var request = try CloudReader.request(connection, token: token, method: method, tail: tail)
         if let body {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)

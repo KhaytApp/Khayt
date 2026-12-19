@@ -26,41 +26,43 @@ final class PhoneTeamTests: XCTestCase {
         for role in ["manager", "operator", "viewer", nil] { XCTAssertFalse(PhoneTeam.mayEdit(cloudRole: role)) }
     }
 
-    func testRowsByRoleThenAddressWithTheSwitchOnViewersOnly() {
+    func testRowsByRoleThenAddressWithTheSharedCells() {
         let members = [
             CloudTeam.Member(email: "zed@x.com", role: "viewer", verified: true, canWatchCameras: true),
-            CloudTeam.Member(email: "Amy@x.com", role: "viewer", verified: false, canWatchCameras: nil),
-            CloudTeam.Member(email: "floor@x.com", role: "operator", verified: true, canWatchCameras: true),
+            CloudTeam.Member(email: "Amy@x.com", role: "viewer", verified: false, canWatchCameras: false),
+            CloudTeam.Member(email: "floor@x.com", role: "operator", verified: true, canWatchCameras: false),
             CloudTeam.Member(email: "o@x.com", role: "owner", verified: true, canWatchCameras: true),
             CloudTeam.Member(email: "m@x.com", role: "manager", verified: nil, canWatchCameras: true),
         ]
-        let rows = PhoneTeam.rows(members, me: "O@X.com")
+        let rows = PhoneTeam.rows(members, me: "O@X.com", myRole: "owner")
         XCTAssertEqual(rows.map(\.email), ["o@x.com", "m@x.com", "floor@x.com", "Amy@x.com", "zed@x.com"])
-        XCTAssertEqual(rows.map(\.cameras), [nil, nil, nil, false, true], "an older cloud's missing flag reads as off")
+        XCTAssertEqual(rows.map(\.cell), [.always, .always, .always,
+                                           .toggle(on: false, editable: true), .toggle(on: true, editable: true)])
         XCTAssertEqual(rows.map(\.isMe), [true, false, false, false, false])
         XCTAssertEqual(rows.map(\.verified), [true, true, true, false, true])
+        let manager = PhoneTeam.rows(members, me: "m@x.com", myRole: "manager")
+        XCTAssertEqual(manager.last?.cell, .toggle(on: true, editable: false), "seen, not moved")
     }
 
-    func testTheRowFollowsWhatTheCloudStored() {
-        let rows = PhoneTeam.rows([CloudTeam.Member(email: "v@x.com", role: "viewer", verified: true, canWatchCameras: false),
-                                   CloudTeam.Member(email: "o@x.com", role: "owner", verified: true)], me: nil)
-        let after = PhoneTeam.applying(CloudTeam.CamerasAnswer(email: "V@x.com", role: "viewer", allowed: true), to: rows)
-        XCTAssertEqual(after.map(\.cameras), [nil, true])
-        let untouched = PhoneTeam.applying(CloudTeam.CamerasAnswer(email: "o@x.com", role: "owner", allowed: false), to: rows)
-        XCTAssertEqual(untouched, rows, "the owner's row has no switch to set")
+    func testAnOlderCloudShowsNothingAboutCameras() {
+        let rows = PhoneTeam.rows([CloudTeam.Member(email: "v@x.com", role: "viewer", verified: true),
+                                   CloudTeam.Member(email: "o@x.com", role: "owner", verified: true)], me: nil, myRole: "owner")
+        XCTAssertEqual(rows.map(\.cell), [.none, .none])
     }
 
     func testRefusalsInThePhonesWords() {
         L10n.setLanguage(.en)
-        XCTAssertEqual(PhoneTeam.failure(status: 401), .signInAgain)
-        XCTAssertEqual(PhoneTeam.failure(status: 404), .gone)
-        XCTAssertEqual(PhoneTeam.words(PhoneTeam.failure(status: 403)), "Only the owner can change who watches the cameras.")
-        XCTAssertEqual(PhoneTeam.words(PhoneTeam.failure(status: 400)), "Khayt Cloud didn't save that. Try again.")
-        XCTAssertEqual(PhoneTeam.words(.gone), "That person is no longer on the team.")
+        XCTAssertEqual(PhoneTeam.refused(status: 401).code, .signedOut)
+        XCTAssertEqual(PhoneTeam.refused(status: 503).code, .server)
+        XCTAssertEqual(PhoneTeam.words(.ownerOnly), "Only the owner can change who watches the cameras.")
+        XCTAssertEqual(PhoneTeam.words(.unexpected), "Khayt Cloud didn't save that. Try again.")
+        XCTAssertEqual(PhoneTeam.words(.noMember), "That person is no longer on the team.")
+        for code in MemberCameras.Code.allCases { XCTAssertFalse(PhoneTeam.words(code).isEmpty, code.rawValue) }
     }
 
     func testEveryWordIsTranslated() {
-        let keys = ["title", "sub", "cameras", "cameras_always", "you", "not_verified", "note", "owner_only", "gone", "failed"]
+        let keys = ["title", "sub", "cameras", "cameras_always", "you", "not_verified", "note", "owner_only", "gone", "failed",
+                    "is_owner", "offline", "server"]
             .map { "cloud.team." + $0 }
         for lang in languages {
             L10n.setLanguage(lang)

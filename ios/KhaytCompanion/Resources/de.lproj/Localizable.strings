@@ -2085,6 +2085,9 @@
 "cloud.team.owner_only" = "Nur der Inhaber kann ändern, wer die Kameras sehen darf.";
 "cloud.team.gone" = "Diese Person ist nicht mehr im Team.";
 "cloud.team.failed" = "Khayt Cloud hat das nicht gespeichert. Versuch es noch einmal.";
+"cloud.team.is_owner" = "Der Inhaber darf die Kameras immer ansehen.";
+"cloud.team.offline" = "Khayt Cloud ist nicht erreichbar. Prüf die Verbindung und versuch es noch einmal.";
+"cloud.team.server" = "Bei Khayt Cloud ist ein Problem aufgetreten. Versuch es gleich noch einmal.";
 "expense.refused.bad_date" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs. Nichts wurde gespeichert.";
 "exp.date.label" = "Belegdatum";
 "exp.date.not_real" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs.";

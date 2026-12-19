@@ -2085,6 +2085,9 @@
 "cloud.team.owner_only" = "只有店主可以更改谁能查看摄像头。";
 "cloud.team.gone" = "此人已不在团队中。";
 "cloud.team.failed" = "Khayt Cloud 未保存。请重试。";
+"cloud.team.is_owner" = "店主始终可以查看摄像头。";
+"cloud.team.offline" = "无法连接 Khayt Cloud。请检查网络连接后重试。";
+"cloud.team.server" = "Khayt Cloud 出现问题。请稍后重试。";
 "expense.refused.bad_date" = "这个日期不是真实存在的日子。请选择收据的日期。没有保存任何内容。";
 "exp.date.label" = "收据日期";
 "exp.date.not_real" = "这个日期不是真实存在的日子。请选择收据的日期。";

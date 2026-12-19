@@ -1,2 +1,2 @@
 - iPhone: Settings › Team lists the shop's Khayt Cloud members; the owner turns "Can watch cameras" on or off for each viewer.
-- KhaytCore: CloudTeam reads canWatchCameras and can set it (setCameras), for the Mac and the iPhone.
+- KhaytCore: MemberCameras ports lib/member-cameras.js (held to the desktop's vectors), and CloudTeam reads canWatchCameras and sets it, for the Mac and the iPhone.

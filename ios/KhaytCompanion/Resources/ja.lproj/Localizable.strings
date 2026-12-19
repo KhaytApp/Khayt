@@ -2085,6 +2085,9 @@
 "cloud.team.owner_only" = "カメラを見られる人を変えられるのはオーナーだけです。";
 "cloud.team.gone" = "この人はもうチームにいません。";
 "cloud.team.failed" = "Khayt Cloudに保存されませんでした。もう一度お試しください。";
+"cloud.team.is_owner" = "オーナーはいつでもカメラを見られます。";
+"cloud.team.offline" = "Khayt Cloudに接続できませんでした。接続を確認して、もう一度お試しください。";
+"cloud.team.server" = "Khayt Cloudで問題が起きました。少ししてからもう一度お試しください。";
 "expense.refused.bad_date" = "この日付は実在しない日です。レシートの日付を選んでください。何も保存されていません。";
 "exp.date.label" = "レシートの日付";
 "exp.date.not_real" = "この日付は実在しない日です。レシートの日付を選んでください。";

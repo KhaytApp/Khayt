@@ -8,7 +8,7 @@ import KhaytCore
 struct SettingsTeamPage: View {
     @EnvironmentObject private var api: KhaytAPIClient
 
-    @State private var rows: [PhoneTeam.Row] = []
+    @State private var members: [CloudTeam.Member] = []
     @State private var loaded = false
     @State private var saving: Set<String> = []
     @State private var problem: String?
@@ -16,6 +16,9 @@ struct SettingsTeamPage: View {
     @State private var signingIn = false
 
     private var mayEdit: Bool { PhoneTeam.mayEdit(cloudRole: api.cloud?.role) }
+    private var rows: [PhoneTeam.Row] {
+        PhoneTeam.rows(members, me: CloudSession.signedInEmail(), myRole: api.cloud?.role)
+    }
 
     var body: some View {
         SettingsPage {
@@ -60,14 +63,14 @@ struct SettingsTeamPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            if let on = row.cameras {
+            if case .toggle(let on, let editable) = row.cell {
                 Toggle(L10n.tr("cloud.team.cameras"), isOn: Binding(
                     get: { on },
                     set: { new in Task { await flip(row, to: new) } }))
                     .labelsHidden()
                     .tint(KhaytDesign.done)
-                    .disabled(!mayEdit || saving.contains(row.email))
-                    .opacity(mayEdit ? 1 : 0.45)
+                    .disabled(!editable || saving.contains(row.email))
+                    .opacity(editable ? 1 : 0.45)
             } else {
                 Text(L10n.tr("role." + row.role))
                     .font(.khayt(13, .semibold, relativeTo: .footnote))
@@ -84,40 +87,45 @@ struct SettingsTeamPage: View {
     }
 
     private func subtitle(_ row: PhoneTeam.Row) -> String {
-        var parts = [L10n.tr("role." + row.role),
-                     L10n.tr(row.cameras == nil ? "cloud.team.cameras_always" : "cloud.team.cameras")]
+        var parts = [L10n.tr("role." + row.role)]
+        switch row.cell {
+        case .toggle: parts.append(L10n.tr("cloud.team.cameras"))
+        case .always: parts.append(L10n.tr("cloud.team.cameras_always"))
+        case .none: break   // a cloud older than the switch says nothing about cameras
+        }
         if !row.verified { parts.append(L10n.tr("cloud.team.not_verified")) }
         return parts.joined(separator: " · ")
     }
 
-    private func failed(_ error: Error) {
-        if let f = error as? PhoneTeam.Failure {
-            problem = PhoneTeam.words(f)
-            needsSignIn = f == .signInAgain
-        } else {
-            problem = KhaytAPIClient.say(error)
-            needsSignIn = false
-        }
+    private func say(_ code: MemberCameras.Code) {
+        problem = PhoneTeam.words(code)
+        needsSignIn = code == .signedOut
     }
 
     private func load() async {
         defer { loaded = true }
-        do { rows = try await api.teamRows(); problem = nil; needsSignIn = false } catch { failed(error) }
+        do {
+            members = try await api.teamMembers(); problem = nil; needsSignIn = false
+        } catch let refused as PhoneTeam.Refused {
+            say(refused.code)
+        } catch {
+            problem = KhaytAPIClient.say(error); needsSignIn = false
+        }
     }
 
     private func flip(_ row: PhoneTeam.Row, to allowed: Bool) async {
-        guard mayEdit, !saving.contains(row.email) else { return }
+        guard case .toggle(_, true) = row.cell, !saving.contains(row.email) else { return }
         saving.insert(row.email); defer { saving.remove(row.email) }
         problem = nil
-        do {
-            let answer = try await api.setCameras(email: row.email, allowed: allowed)
-            rows = PhoneTeam.applying(answer, to: rows)
-            CompanionHaptics.success()
-        } catch {
-            // The switch was never moved locally, so it stays where the cloud has it.
-            failed(error)
+        let answer = await api.setCameras(email: row.email, allowed: allowed)
+        // The switch was never moved locally: it follows what the cloud stored.
+        members = MemberCameras.apply(members, answer)
+        switch answer {
+        case .stored: CompanionHaptics.success()
+        case .refused(let code):
+            say(code)
             CompanionHaptics.warning()
-            if (error as? PhoneTeam.Failure) == .gone { await load() }
+            if code.reread { await load() }
         }
     }
 }

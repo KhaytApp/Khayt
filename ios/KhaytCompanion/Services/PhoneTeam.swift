@@ -6,8 +6,10 @@ import KhaytCore
 // The shop's members on Khayt Cloud, for a phone signed in as owner, manager
 // or operator, through the same `CloudTeam` the Mac's Team settings use.
 // One thing can be changed here: a viewer's "Can watch cameras" (khayt-cloud
-// #295), the owner's switch alone. Everyone else sees it read-only, and the
-// cloud refuses them anyway. Invite, remove and devices stay on the Mac.
+// #295), the owner's switch alone. What a row shows and what an answer means
+// are `MemberCameras`, KhaytCore's port of the desktop's
+// `lib/member-cameras.js`, held to the same vectors. Invite, remove and
+// devices stay on the Mac.
 
 enum PhoneTeam {
 
@@ -16,9 +18,8 @@ enum PhoneTeam {
         let email: String
         let role: String
         let verified: Bool
-        /// A viewer's switch; nil for owner, manager and operator, who can
-        /// always watch.
-        var cameras: Bool?
+        /// The switch, "always", or nothing (an older cloud).
+        let cell: MemberCameras.Cell
         let isMe: Bool
         var id: String { email }
     }
@@ -30,20 +31,19 @@ enum PhoneTeam {
         return cloudRole != "viewer"
     }
 
-    /// Only the owner's sign-in may flip the switch.
+    /// Only the owner's sign-in may flip the switch (`MemberCameras.cell`).
     static func mayEdit(cloudRole: String?) -> Bool { cloudRole == "owner" }
 
     static let order = ["owner", "manager", "operator", "viewer"]
 
     /// Owner first, then manager, operator and viewer, each by address.
-    static func rows(_ members: [CloudTeam.Member], me: String?) -> [Row] {
+    static func rows(_ members: [CloudTeam.Member], me: String?, myRole: String?) -> [Row] {
         let mine = me?.lowercased()
         return members
             .map { m in
-                let viewer = m.role == "viewer"
-                return Row(email: m.email, role: m.role, verified: m.verified ?? true,
-                           cameras: viewer ? (m.canWatchCameras ?? false) : nil,
-                           isMe: mine != nil && m.email.lowercased() == mine)
+                Row(email: m.email, role: m.role, verified: m.verified ?? true,
+                    cell: MemberCameras.cell(m, myRole: myRole),
+                    isMe: mine != nil && m.email.lowercased() == mine)
             }
             .sorted { a, b in
                 let ra = order.firstIndex(of: a.role) ?? order.count, rb = order.firstIndex(of: b.role) ?? order.count
@@ -51,37 +51,25 @@ enum PhoneTeam {
             }
     }
 
-    /// The row after the cloud's answer: what it stored, not what was asked.
-    static func applying(_ answer: CloudTeam.CamerasAnswer, to rows: [Row]) -> [Row] {
-        rows.map { r in
-            guard r.email.lowercased() == answer.email.lowercased(), r.cameras != nil else { return r }
-            var r = r; r.cameras = answer.allowed; return r
+    /// A refusal in the phone's words.
+    static func words(_ code: MemberCameras.Code) -> String {
+        switch code {
+        case .signedOut: return L10n.tr("cloud.signed_out")
+        case .ownerOnly: return L10n.tr("cloud.team.owner_only")
+        case .isOwner: return L10n.tr("cloud.team.is_owner")
+        case .noMember: return L10n.tr("cloud.team.gone")
+        case .offline: return L10n.tr("cloud.team.offline")
+        case .server: return L10n.tr("cloud.team.server")
+        case .badValue, .unexpected: return L10n.tr("cloud.team.failed")
         }
     }
 
-    /// A refusal in the phone's words. 404: the member left or was removed,
-    /// so the list is read again.
-    enum Failure: Error, Equatable {
-        case signInAgain
-        case gone
-        case said(String)
-    }
+    /// Reading the list failed: the same codes, from its status.
+    struct Refused: Error, Equatable { let code: MemberCameras.Code }
 
-    nonisolated static func failure(status: Int) -> Failure {
-        switch status {
-        case 401: return .signInAgain
-        case 403: return .said(L10n.tr("cloud.team.owner_only"))
-        case 404: return .gone
-        default: return .said(L10n.tr("cloud.team.failed"))
-        }
-    }
-
-    static func words(_ f: Failure) -> String {
-        switch f {
-        case .signInAgain: return L10n.tr("cloud.signed_out")
-        case .gone: return L10n.tr("cloud.team.gone")
-        case .said(let s): return s
-        }
+    static func refused(status: Int) -> Refused {
+        if case .refused(let code) = MemberCameras.answer(status: status, body: nil, sentEmail: "") { return Refused(code: code) }
+        return Refused(code: .unexpected)
     }
 }
 
@@ -89,22 +77,24 @@ extension KhaytAPIClient {
 
     var showsTeam: Bool { PhoneTeam.shows(cloudRole: cloud?.role, sample: isSampleShop) }
 
-    private func teamCall<T>(_ body: (CloudReader.Connection, String, @escaping S3.Fetch) async throws -> T) async throws -> T {
-        guard let cloud else { throw PhoneTeam.Failure.signInAgain }
-        let connection = CloudReader.Connection(url: cloud.url, shopId: cloud.shopId, storedToken: "")
+    private func teamConnection() -> (CloudReader.Connection, String)? {
+        guard let cloud else { return nil }
+        return (CloudReader.Connection(url: cloud.url, shopId: cloud.shopId, storedToken: ""), cloud.token)
+    }
+
+    /// The members as the cloud keeps them.
+    func teamMembers() async throws -> [CloudTeam.Member] {
+        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
         do {
-            return try await body(connection, cloud.token, { try await CloudReader.session.data(for: $0) })
+            return try await CloudTeam.members(connection, token: token, fetch: { try await CloudReader.session.data(for: $0) })
         } catch let refusal as CloudTeam.Refusal {
-            throw PhoneTeam.failure(status: refusal.status)
+            throw PhoneTeam.refused(status: refusal.status)
         }
     }
 
-    func teamRows() async throws -> [PhoneTeam.Row] {
-        let members = try await teamCall { try await CloudTeam.members($0, token: $1, fetch: $2) }
-        return PhoneTeam.rows(members, me: CloudSession.signedInEmail())
-    }
-
-    func setCameras(email: String, allowed: Bool) async throws -> CloudTeam.CamerasAnswer {
-        try await teamCall { try await CloudTeam.setCameras(email, allowed: allowed, $0, token: $1, fetch: $2) }
+    func setCameras(email: String, allowed: Bool) async -> MemberCameras.Answer {
+        guard let (connection, token) = teamConnection() else { return .refused(.signedOut) }
+        return await CloudTeam.setCameras(email, allowed: allowed, connection, token: token,
+                                          fetch: { try await CloudReader.session.data(for: $0) })
     }
 }

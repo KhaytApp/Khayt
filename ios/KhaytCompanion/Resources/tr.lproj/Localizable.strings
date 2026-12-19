@@ -2085,6 +2085,9 @@
 "cloud.team.owner_only" = "Kameraları kimin izleyebileceğini yalnızca sahip değiştirebilir.";
 "cloud.team.gone" = "Bu kişi artık ekipte değil.";
 "cloud.team.failed" = "Khayt Cloud bunu kaydetmedi. Tekrar deneyin.";
+"cloud.team.is_owner" = "Sahip kameraları her zaman izleyebilir.";
+"cloud.team.offline" = "Khayt Cloud'a ulaşılamadı. Bağlantıyı kontrol edip tekrar deneyin.";
+"cloud.team.server" = "Khayt Cloud'da bir sorun oluştu. Birazdan tekrar deneyin.";
 "expense.refused.bad_date" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
 "exp.date.label" = "Fiş tarihi";
 "exp.date.not_real" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin.";
