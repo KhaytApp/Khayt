@@ -235,6 +235,7 @@ final class QcFailRouteTests: XCTestCase {
         let cases: [(Int, String, String)] = [
             (409, #"{"error":"x","code":"not_in_qc"}"#, L10n.tr("qcfail.not_in_qc")),
             (409, #"{"error":"x","code":"scrapped"}"#, L10n.tr("qcfail.scrapped")),
+            (409, #"{"error":"x","code":"already_failed"}"#, L10n.tr("qcfail.already_failed")),
             (409, #"{"error":"x","code":"outcome_changed","params":{"ending":"requeue"}}"#, L10n.tr("qcfail.settings_changed")),
             (409, #"{"error":"x","code":"inspector_required"}"#, L10n.tr("qcfail.inspector_required")),
             (400, #"{"error":"x","code":"bad_severity"}"#, L10n.tr("qcfail.severity_required")),

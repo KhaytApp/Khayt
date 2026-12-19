@@ -1423,6 +1423,7 @@
 "qcfail.scrap" = "Desechar";
 "qcfail.not_in_qc" = "Este trabajo ya no está esperando la inspección, así que no se puede registrar un fallo. No se cambió nada.";
 "qcfail.scrapped" = "Este trabajo ya se desechó tras una inspección fallida, así que no se puede registrar otro fallo. No se cambió nada.";
+"qcfail.already_failed" = "El fallo de este trabajo en esta inspección ya está registrado, así que no se puede añadir otro. No se cambió nada.";
 "qcfail.on_mac" = "Registra el fallo de control en el Mac";
 "qcfail.on_mac.why" = "Este teléfono no puede cambiar el libro. Registra el fallo en el Mac.";
 "qcfail.reprint_on_computer" = "Esto se registra en el ordenador que lleva el libro. Una reimpresión es un trabajo nuevo con su propio precio, así que créala allí.";

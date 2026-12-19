@@ -153,6 +153,7 @@ enum QcFailPhone {
         switch refused {
         case .gone: return "alert.print.no_order"
         case .scrapped: return "qcfail.scrapped"
+        case .alreadyFailed: return "qcfail.already_failed"
         case .notInQc: return "qcfail.not_in_qc"
         }
     }
@@ -339,6 +340,7 @@ extension KhaytAPIClient {
         switch (status, code) {
         case (409, "not_in_qc"): return .server(L10n.tr("qcfail.not_in_qc"))
         case (409, "scrapped"): return .server(L10n.tr("qcfail.scrapped"))
+        case (409, "already_failed"): return .server(L10n.tr("qcfail.already_failed"))
         case (409, "outcome_changed"): return .server(L10n.tr("qcfail.settings_changed"))
         case (409, "inspector_required"): return .server(L10n.tr("qcfail.inspector_required"))
         case (400, "bad_severity"): return .server(L10n.tr("qcfail.severity_required"))

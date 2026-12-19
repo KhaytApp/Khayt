@@ -1423,6 +1423,7 @@
 "qcfail.scrap" = "Descartar";
 "qcfail.not_in_qc" = "Este trabalho não está mais aguardando inspeção, então não é possível registrar uma falha. Nada foi alterado.";
 "qcfail.scrapped" = "Este trabalho já foi descartado após uma inspeção reprovada, então não é possível registrar outra falha. Nada foi alterado.";
+"qcfail.already_failed" = "A falha deste trabalho nesta inspeção já foi registrada, então não é possível adicionar outra. Nada foi alterado.";
 "qcfail.on_mac" = "Registre a reprovação no Mac";
 "qcfail.on_mac.why" = "Este iPhone não pode alterar o livro. Registre a reprovação no Mac.";
 "qcfail.reprint_on_computer" = "Isto é registrado no computador que guarda o livro. Uma reimpressão é um trabalho novo com preço próprio, então crie-a lá.";
