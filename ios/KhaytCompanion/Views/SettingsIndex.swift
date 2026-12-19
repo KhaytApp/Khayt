@@ -85,7 +85,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .shop: return ["settings.shop_name", "settings.shop.readonly"]
         case .internet: return ["internet.switch", "internet.uses", "outbound.purpose.cloud", "internet.lookups", "internet.install"]
         case .payLink: return ["paylink.url", "paylink.label"]
-        case .team: return ["cloud.team.cameras", "cloud.team.sub"]
+        case .team: return ["cloud.team.cameras", "cloud.team.sub", "cloud.team.invite", "cloud.team.devices_title", "cloud.team.leave"]
         case .mac:
             return ["settings.mac_in_reach", "settings.connection", "settings.host", "settings.pin", "settings.retest",
                     "settings.unpair", "settings.secure.button"]

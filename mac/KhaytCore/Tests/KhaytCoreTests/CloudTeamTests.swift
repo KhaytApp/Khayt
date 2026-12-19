@@ -117,4 +117,24 @@ struct CloudTeamTests {
         """))
         #expect(m.map(\.canWatchCameras) == [nil, true])
     }
+
+    @Test("leave posts the shop and the member's own password to /v1/account/leave, outside /v1/shops")
+    func leave() async throws {
+        let log = Log()
+        try await CloudTeam.leave(password: "s3cret", Self.connection, token: "tok",
+                                  fetch: Self.answering(200, #"{"ok":true}"#, log: log))
+        let r = try #require(log.requests.first)
+        #expect(r.httpMethod == "POST" && r.url?.absoluteString == "https://cloud.example.com/v1/account/leave")
+        #expect(r.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
+        #expect(try JSONSerialization.jsonObject(with: r.httpBody!) as? [String: String] == ["shopId": "shop_ab", "password": "s3cret"])
+        for (code, reason) in [(403, "wrong-password"), (409, "owner"), (409, "not-member"), (403, "web-token")] {
+            do {
+                try await CloudTeam.leave(password: "x", Self.connection, token: "tok",
+                                          fetch: Self.answering(code, #"{"error":"no","reason":"\#(reason)"}"#))
+                Issue.record("accepted a refusal")
+            } catch let e as CloudTeam.Refusal {
+                #expect(e.status == code && e.reason == reason)
+            }
+        }
+    }
 }
