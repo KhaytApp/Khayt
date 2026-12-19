@@ -15,7 +15,26 @@ public enum CloudTeam {
         public let email: String
         public let role: String
         public let verified: Bool?
+        /// Whether this member may watch the printers' cameras away from the
+        /// shop (khayt-cloud #295). Always true for owner, manager and
+        /// operator; for a viewer it is the owner's switch, off by default.
+        /// Nil from a cloud older than the switch.
+        public var canWatchCameras: Bool?
         public var id: String { email }
+        public init(email: String, role: String, verified: Bool?, canWatchCameras: Bool? = nil) {
+            self.email = email; self.role = role; self.verified = verified; self.canWatchCameras = canWatchCameras
+        }
+        private enum Keys: String, CodingKey { case email, role, verified, canWatchCameras }
+        /// A flag that is not a JSON boolean reads as absent, like the
+        /// desktop's `cell` (member-cameras vectors), instead of failing
+        /// the whole list.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            email = try c.decode(String.self, forKey: .email)
+            role = try c.decode(String.self, forKey: .role)
+            verified = try? c.decodeIfPresent(Bool.self, forKey: .verified)
+            canWatchCameras = try? c.decodeIfPresent(Bool.self, forKey: .canWatchCameras)
+        }
     }
 
     public struct Device: Decodable, Sendable, Equatable, Identifiable {
@@ -74,6 +93,25 @@ public enum CloudTeam {
     public static func remove(_ email: String, _ connection: CloudReader.Connection, token: String,
                               fetch: S3.Fetch) async throws {
         _ = try await send(connection, token, "DELETE", "/members/" + email.uriComponent, fetch: fetch)
+    }
+
+    /// The owner turns a viewer's "Can watch cameras" on or off. Turning it
+    /// off ends that viewer's camera leases at once. Owner sign-in only.
+    /// Never throws: every outcome, a lost connection included, is an
+    /// answer the row reads (`MemberCameras.answer`).
+    public static func setCameras(_ email: String, allowed: Bool, _ connection: CloudReader.Connection,
+                                  token: String, fetch: S3.Fetch) async -> MemberCameras.Answer {
+        guard var request = try? CloudReader.request(connection, token: token, method: "PUT",
+                                                     tail: "/members/" + email.uriComponent + "/cameras"),
+              let body = try? JSONSerialization.data(withJSONObject: MemberCameras.body(allowed) ?? [:]) else {
+            return .refused(.unexpected)
+        }
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        guard let (data, response) = try? await fetch(request) else {
+            return MemberCameras.answer(status: nil, body: nil, sentEmail: email)
+        }
+        return MemberCameras.answer(status: S3.status(response), body: data, sentEmail: email)
     }
 
     public static func devices(_ connection: CloudReader.Connection, token: String,

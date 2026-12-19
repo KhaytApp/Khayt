@@ -5,7 +5,7 @@ import Foundation
 /// and where it goes. The screen draws these; the tests read them.
 enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     case appearance, notifications, privacy, security
-    case shop, internet, payLink
+    case shop, internet, payLink, team
     case mac, cloud, connectors, makerrun
     case help, report, diagnostics
 
@@ -30,7 +30,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     var group: Group {
         switch self {
         case .appearance, .notifications, .privacy, .security: return .thisPhone
-        case .shop, .internet, .payLink: return .shop
+        case .shop, .internet, .payLink, .team: return .shop
         case .mac, .cloud, .connectors, .makerrun: return .connected
         case .help, .report, .diagnostics: return .about
         }
@@ -56,6 +56,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .shop: return "settings.shop_details"
         case .internet: return "internet.title"
         case .payLink: return "paylink.title"
+        case .team: return "cloud.team.title"
         case .mac: return "settings.phones_wifi"
         case .cloud: return "cloud.title"
         case .connectors: return "connectors.title"
@@ -79,6 +80,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .shop: return ["settings.shop_name", "settings.shop.readonly"]
         case .internet: return ["internet.switch", "internet.uses", "outbound.purpose.cloud", "internet.lookups", "internet.install"]
         case .payLink: return ["paylink.url", "paylink.label"]
+        case .team: return ["cloud.team.cameras", "cloud.team.sub"]
         case .mac:
             return ["settings.mac_in_reach", "settings.connection", "settings.host", "settings.pin", "settings.retest",
                     "settings.unpair", "settings.secure.button"]
@@ -98,8 +100,15 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     }
 
     /// The rows a screen draws, group by group, in order.
-    static func rows(in group: Group, showsConnectors: Bool) -> [SettingsRoute] {
-        allCases.filter { $0.group == group && ($0 != .connectors || showsConnectors) }
+    static func rows(in group: Group, showsConnectors: Bool, showsTeam: Bool = false) -> [SettingsRoute] {
+        shown(showsConnectors: showsConnectors, showsTeam: showsTeam).filter { $0.group == group }
+    }
+
+    /// Every row the screen offers: Connectors when its page has something to
+    /// draw, Team for a phone signed in to Khayt Cloud above a viewer
+    /// (`PhoneTeam.shows`).
+    static func shown(showsConnectors: Bool, showsTeam: Bool) -> [SettingsRoute] {
+        allCases.filter { ($0 != .connectors || showsConnectors) && ($0 != .team || showsTeam) }
     }
 }
 
