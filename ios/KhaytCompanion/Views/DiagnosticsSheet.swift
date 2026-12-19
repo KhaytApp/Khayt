@@ -4,7 +4,8 @@ import KhaytCore
 /// Settings ▸ long-press the version line. What this phone's book is and what
 /// its syncs last did, so a missing connector can be explained rather than
 /// guessed at. Read-only, and counts and states only — no record, no
-/// setting's value, no connector id. Behind a long press, so it may say
+/// setting's value, no connector id. One exception: the last camera
+/// keep-awake shows the Mac's LAN address it went to (Dev Hub, Dec 19). Behind a long press, so it may say
 /// "Connectors" before they launch.
 struct DiagnosticsSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
@@ -79,6 +80,9 @@ struct DiagnosticsSheet: View {
                 ?? L10n.tr("diag.never"))
             row("diag.mac_answered", when(d.recorded.macAnsweredAt))
             row("diag.mac_failed", when(d.recorded.macFailedAt))
+            // The camera page's last "keep awake" call: when, to which
+            // address, what came of it and why (Big U1 test, Dec 19).
+            row("diag.camera_awake", api.lastCameraAwake?.diagnosticsLine ?? L10n.tr("diag.never"))
         }
         Section(header: Text(L10n.tr("diag.section.phone"))) {
             row("diag.paired", yes(d.isPaired))

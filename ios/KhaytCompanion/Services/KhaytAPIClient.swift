@@ -3789,6 +3789,17 @@ final class KhaytAPIClient: ObservableObject {
         let address: String
         let result: CameraAwake
         let detail: String
+
+        /// This phone can't wake the Mac's camera until it is paired again:
+        /// no device key from this Mac, or a move made by hand not yet proven.
+        /// The camera page says so in one line (Dev Hub, Dec 19).
+        var phoneCannotWake: Bool { result == .cannotSign("no-device-key") || detail == "move-unproven" }
+
+        /// One line for Diagnostics: "12:04:31 · 192.168.68.61:3219 · unanswered · URLError -1004".
+        var diagnosticsLine: String {
+            let time = at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale).gregorian())
+            return [time, address, result.word, detail].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
     }
     private(set) var lastCameraAwake: CameraAwakeNote?
     nonisolated static let awakeLog = Logger(subsystem: "com.khaytapp.companion", category: "camera-awake")
