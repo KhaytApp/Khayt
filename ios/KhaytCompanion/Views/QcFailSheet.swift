@@ -17,7 +17,11 @@ struct QcFailSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let order: QueueOrder
-    let state: QcFailPhone.State
+    /// What the sheet opened on.
+    private let opened: QcFailPhone.State
+    /// Taken again after the computer said the chosen inspector left the team.
+    @State private var retaken: QcFailPhone.State?
+    private var state: QcFailPhone.State { retaken ?? opened }
     /// After a write: the reprint's id, when one was made.
     var onDone: (QcFailPhone.Done) -> Void = { _ in }
 
@@ -25,6 +29,14 @@ struct QcFailSheet: View {
     @State private var grams = ""
     /// Filled once on appear (the screenshots' sample; otherwise empty).
     var start: QcFailPhone.Form? = nil
+
+    init(order: QueueOrder, state: QcFailPhone.State,
+         onDone: @escaping (QcFailPhone.Done) -> Void = { _ in }, start: QcFailPhone.Form? = nil) {
+        self.order = order
+        self.opened = state
+        self.onDone = onDone
+        self.start = start
+    }
     @State private var reprintCost = "shop"
     @State private var cost: QcFailPhone.Cost?
     @State private var busy = false
@@ -302,6 +314,12 @@ struct QcFailSheet: View {
             let done = try await api.recordQcFailure(orderId: order.id, form: form, next: next)
             onDone(done)
             dismiss()
+        } catch let gone as QcFailPhone.InspectorGone {
+            // Nothing was written. The roster from the pulled book, and the
+            // choice cleared: that person may not be named again.
+            retaken = api.qcFailState(orderId: order.id) ?? retaken
+            form.inspector = ""
+            self.error = ErrorWords.say(gone)
         } catch {
             self.error = ErrorWords.say(error)
         }

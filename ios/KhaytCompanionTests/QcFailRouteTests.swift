@@ -238,6 +238,7 @@ final class QcFailRouteTests: XCTestCase {
             (409, #"{"error":"x","code":"outcome_changed","params":{"ending":"requeue"}}"#, L10n.tr("qcfail.settings_changed")),
             (409, #"{"error":"x","code":"inspector_required"}"#, L10n.tr("qcfail.inspector_required")),
             (400, #"{"error":"x","code":"bad_severity"}"#, L10n.tr("qcfail.severity_required")),
+            (400, #"{"error":"x","code":"unknown_inspector"}"#, L10n.tr("qcfail.inspector_gone")),
             (400, #"{"error":"x","code":"bad_weight","params":{"max":76}}"#, L10n.format("qcfail.too_heavy", "76")),
             (409, #"{"error":"x","code":"production_paused","params":{}}"#, L10n.tr("move.refused.production_paused")),
             (404, #"{"error":"Order not found","code":"gone"}"#, L10n.tr("route.order_gone")),
@@ -251,6 +252,22 @@ final class QcFailRouteTests: XCTestCase {
             XCTAssertEqual(got, words, body)
             XCTAssertNil(api.pendingRoute(form: "qcfail:J-Q"), "a signed refusal is definitive: \(body)")
         }
+    }
+
+    /// The inspector left the team after the phone read the roster: nothing
+    /// written, the book pulled for the new roster, and the sheet told so.
+    func testAnInspectorWhoLeftTheTeamRetakesTheRoster() async {
+        let api = manager([KhaytAPIClient.RouteGrant.qcFail])
+        RoleMac.answers[path] = (400, #"{"ok":false,"code":"unknown_inspector"}"#)
+        do {
+            _ = try await api.recordQcFailure(orderId: "J-Q", form: form, next: .scrap)
+            XCTFail("a refusal is never success")
+        } catch {
+            XCTAssertEqual(error as? QcFailPhone.InspectorGone, QcFailPhone.InspectorGone())
+            XCTAssertEqual(error.localizedDescription, L10n.tr("qcfail.inspector_gone"))
+        }
+        XCTAssertTrue(RoleMac.asked.contains("GET /api/store"), "the roster is taken again: \(RoleMac.asked)")
+        XCTAssertNil(api.pendingRoute(form: "qcfail:J-Q"), "a signed refusal is definitive")
     }
 
     func testABusyComputerKeepsTheKey() async {
