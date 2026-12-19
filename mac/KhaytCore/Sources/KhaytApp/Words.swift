@@ -6529,6 +6529,8 @@ final class Words {
         "mac.feedback_title": ["en": "Send Feedback", "ar": "إرسال ملاحظات"],
         // Help ▸ Report a problem or idea… — the beta thank-you, see `BetaThanks`.
         "mac.report_menu": ["en": "Report a problem or idea…", "ar": "الإبلاغ عن مشكلة أو فكرة…"],
+        // Help ▸ Join the Khayt community… — the Discord invite, see `Shop.openCommunity`.
+        "mac.community_menu": ["en": "Join the Khayt community\u{2026}", "ar": "انضم إلى مجتمع خيط\u{2026}"],
         "mac.report_title": ["en": "Report a problem or idea", "ar": "الإبلاغ عن مشكلة أو فكرة"],
         "mac.report_version": ["en": "Khayt for Mac · {version}", "ar": "خيط للماك · {version}"],
         "mac.report_kind": ["en": "Kind", "ar": "النوع"],
