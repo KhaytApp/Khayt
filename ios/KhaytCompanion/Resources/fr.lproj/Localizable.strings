@@ -2096,6 +2096,7 @@
 "pair.sample.unsent_unknown" = "Cet iPhone n’a pas pu compter ses modifications non envoyées. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.";
 "sync.unreadable_reply" = "La réponse du Mac n’a pas pu être lue : rien n’est compté comme envoyé. Les modifications restent sur cet iPhone et repartent.";
 "diag.outcome.skipped_other_shop" = "Ignoré : Mac d’un autre atelier";
+"diag.camera_awake" = "Dernier maintien de la caméra en éveil";
 "sameshop.action" = "Le même atelier ?";
 "sameshop.title" = "Est-ce le même atelier ?";
 "sameshop.message" = "Les modifications de cet iPhone concernent %1$@. Le Mac associé, « %2$@ », tient %3$@.";

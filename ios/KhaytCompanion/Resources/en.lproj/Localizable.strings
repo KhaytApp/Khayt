@@ -2096,6 +2096,7 @@
 "pair.sample.unsent_unknown" = "This phone couldn’t count its unsent changes. Sign out first, from Settings, to open the sample shop.";
 "sync.unreadable_reply" = "The Mac’s answer couldn’t be read, so nothing is counted as sent. The changes stay on this phone and go again.";
 "diag.outcome.skipped_other_shop" = "Skipped: another shop’s Mac";
+"diag.camera_awake" = "Last camera keep-awake";
 "sameshop.action" = "Same shop?";
 "sameshop.title" = "Is this the same shop?";
 "sameshop.message" = "This phone’s changes are for %1$@. The Mac you paired, “%2$@”, keeps %3$@.";
