@@ -93,6 +93,27 @@ extension Snapshot {
         return try? JSONDecoder().decode(KhaytEngine.FoundPrinter.self, from: data)
     }
 
+    /// The website's pictures show the sample shop at work: Today counts the
+    /// book's printing jobs ("5 printing"), while its Machines card lists only
+    /// what the printers themselves report, and the sample's printers are made
+    /// up and never answer, so the hero said "Nothing is printing" under
+    /// "5 printing". This puts a reading in place on each machine the book has
+    /// a printing job on, so both say the same thing. Only those machines: the
+    /// rest stay quiet, as a real floor's do. Cleared after each picture.
+    static func helpLiveReadings(_ shop: Shop, at now: Date = Date()) -> [Machine.ID: PrinterWatch.Reading] {
+        var out: [Machine.ID: PrinterWatch.Reading] = [:]
+        let jobs = TodayMachinesCard.printingJobs(shop)
+        for (i, id) in jobs.keys.sorted().enumerated() {
+            out[id] = PrinterWatch.Reading(
+                status: KhaytEngine.PrinterStatus(
+                    state: "printing", progress: [64, 27, 88, 41, 12][i % 5], progressSource: "layers",
+                    filename: "", timeRemaining: [1.4, 3.2, 0.6, 2.1, 4.5][i % 5] * 3600,
+                    tempNozzle: 215, tempBed: 60, type: "moonraker"),
+                problem: nil, at: now)
+        }
+        return out
+    }
+
     /// A preset the sample does not have, for the calculator's Cost rates.
     static let helpPreset: JSONValue = .object([
         "id": .string("PRE-help-example"),
@@ -140,6 +161,7 @@ extension Snapshot {
             SpoolSheet.pretendNew = nil
             Calculator.pretendOpening = nil
             PairAPhone.pretendReachable = false
+            shop.printers.clearReadingsForTesting()
         }
 
         func say(_ line: String) { FileHandle.standardError.write(Data("help: \(line)\n".utf8)) }
@@ -253,7 +275,9 @@ extension Snapshot {
                 PairAPhone.pretendReachable = false
 
             case "site/home-hero":
+                for (id, reading) in helpLiveReadings(shop) { shop.printers.setReadingForTesting(id, reading) }
                 ok = await siteWindow(to: url) { shop.shelf = .dashboard }
+                shop.printers.clearReadingsForTesting()
 
             case "site/board":
                 ok = await siteWindow(to: url) {

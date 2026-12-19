@@ -56,7 +56,7 @@ struct TodayMachinesCard: View {
     var showsEnds = true
 
     /// The printing job of each machine, built once for the draw.
-    private static func printingJobs(_ shop: Shop) -> [String: Order] {
+    static func printingJobs(_ shop: Shop) -> [String: Order] {
         var jobs: [String: Order] = [:]
         for order in shop.orders where order.status == "printing" {
             if let id = order.machineId, jobs[id] == nil { jobs[id] = order }
