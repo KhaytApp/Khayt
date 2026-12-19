@@ -273,6 +273,10 @@ test('qc_failed is an event a subscription can list, carrying the desktop QC she
     { id: 'INV-1', project: 'Hood', status: 'qc', qcStatus: 'fail', client: 'Nora', price: 9 });
   assert.deepEqual(Object.keys(payload), ['orderId', 'project', 'status', 'qcStatus', 'reprintOf', 'client']);
   assert.deepEqual(payload, { orderId: 'INV-1', project: 'Hood', status: 'qc', qcStatus: 'fail', reprintOf: null, client: 'Nora' });
+  // A host that fires it after the move back to Pending passes the status the job failed in.
+  const requeued = Bus.statusPayload('qc_failed', { id: 'INV-1', project: 'Hood', status: 'pending', qcStatus: 'fail', client: 'Nora' }, 'qc');
+  assert.equal(requeued.status, 'qc');
+  assert.deepEqual(Object.keys(requeued), ['orderId', 'project', 'status', 'qcStatus', 'reprintOf', 'client'], 'the same keys, in order');
 });
 
 test('every event name either app hands the subscription bus is one a subscription can list', () => {

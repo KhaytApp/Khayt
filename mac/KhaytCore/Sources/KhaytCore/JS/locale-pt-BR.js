@@ -2038,6 +2038,8 @@
   "inv.message_template": "Olá {name}, sua nota {id} no valor de {total} SAR está pronta. Obrigado!",
   "inv.spool_added_phone": "📱 Carretel adicionado pelo celular: {name}",
   "ord.status_updated_phone": "📱 Trabalho {id} situação → {status}",
+  "ord.qc_failed_phone_scrap": "📱 O trabalho {id} foi reprovado no QC em um celular e foi descartado",
+  "ord.qc_failed_phone_requeue": "📱 O trabalho {id} foi reprovado no QC em um celular e voltou para a fila",
   "set.nav_group_general": "Geral",
   "set.nav_group_advanced": "Avançado",
   "set.pane_general": "Geral",
