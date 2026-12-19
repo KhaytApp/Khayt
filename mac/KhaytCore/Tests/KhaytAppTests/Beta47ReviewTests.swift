@@ -14,7 +14,7 @@ struct Beta47ReviewTests {
         var root = QcFailOneWriteTests.book()
         let wrote = try await Shop.recordQcFailure(
             in: &root, id: "J1",
-            failure: .init(failureType: "warping", reason: "Lifted", weight: 80, inspector: nil),
+            failure: .init(failureType: "warping", severity: "major", reason: "Lifted", weight: 80, inspector: nil),
             next: nil, engine: engine, words: Words(), actor: nil, lastEnds: [:], attempt: nil)
         let job = try #require(MoveJobTests.row(root, "printLog", "J1"))
         #expect(job["status"] == .string("pending"))
