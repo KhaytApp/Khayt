@@ -26,13 +26,9 @@ struct SettingsTeamPage: View {
             if !loaded {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
             } else if !rows.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
-                        line(row, last: i == rows.count - 1)
-                    }
+                SettingsTeamCard(rows: rows, mayEdit: mayEdit, saving: saving) { row, allowed in
+                    Task { await flip(row, to: allowed) }
                 }
-                .card()
-                SettingsPieces.foot(L10n.tr(mayEdit ? "cloud.team.note" : "cloud.team.owner_only"))
             }
             if let problem { V2Note(text: problem, tone: KhaytDesign.late).padding(.top, 8) }
             if needsSignIn {
@@ -48,53 +44,6 @@ struct SettingsTeamPage: View {
         .refreshable { await load() }
         .sheet(isPresented: $signingIn) { CloudSignInSheet() }
         .task(id: api.cloud?.token) { await load() }
-    }
-
-    private func line(_ row: PhoneTeam.Row, last: Bool) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(row.isMe ? L10n.format("cloud.team.you", row.email) : row.email)
-                    .font(.khayt(15, .medium, relativeTo: .body))
-                    .foregroundStyle(KhaytDesign.ink)
-                    .lineLimit(1).truncationMode(.middle)
-                Text(subtitle(row))
-                    .font(.khayt(12, .medium, relativeTo: .caption))
-                    .foregroundStyle(KhaytDesign.note)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            if case .toggle(let on, let editable) = row.cell {
-                Toggle(L10n.tr("cloud.team.cameras"), isOn: Binding(
-                    get: { on },
-                    set: { new in Task { await flip(row, to: new) } }))
-                    .labelsHidden()
-                    .tint(KhaytDesign.done)
-                    .disabled(!editable || saving.contains(row.email))
-                    .opacity(editable ? 1 : 0.45)
-            } else {
-                Text(L10n.tr("role." + row.role))
-                    .font(.khayt(13, .semibold, relativeTo: .footnote))
-                    .foregroundStyle(KhaytDesign.note)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
-        .frame(minHeight: 60)
-        .overlay(alignment: .bottom) {
-            if !last { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func subtitle(_ row: PhoneTeam.Row) -> String {
-        var parts = [L10n.tr("role." + row.role)]
-        switch row.cell {
-        case .toggle: parts.append(L10n.tr("cloud.team.cameras"))
-        case .always: parts.append(L10n.tr("cloud.team.cameras_always"))
-        case .none: break   // a cloud older than the switch says nothing about cameras
-        }
-        if !row.verified { parts.append(L10n.tr("cloud.team.not_verified")) }
-        return parts.joined(separator: " · ")
     }
 
     private func say(_ code: MemberCameras.Code) {
@@ -127,5 +76,73 @@ struct SettingsTeamPage: View {
             CompanionHaptics.warning()
             if code.reread { await load() }
         }
+    }
+}
+
+/// The list and its foot, without loading or saving: the page hands it rows
+/// and does the flip, so a test can draw the screen with stub members.
+struct SettingsTeamCard: View {
+    let rows: [PhoneTeam.Row]
+    let mayEdit: Bool
+    var saving: Set<String> = []
+    var flip: (PhoneTeam.Row, Bool) -> Void = { _, _ in }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
+                    line(row, last: i == rows.count - 1)
+                }
+            }
+            .card()
+            SettingsPieces.foot(L10n.tr(mayEdit ? "cloud.team.note" : "cloud.team.owner_only"))
+        }
+    }
+
+    private func line(_ row: PhoneTeam.Row, last: Bool) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.isMe ? L10n.format("cloud.team.you", row.email) : row.email)
+                    .font(.khayt(15, .medium, relativeTo: .body))
+                    .foregroundStyle(KhaytDesign.ink)
+                    .lineLimit(1).truncationMode(.middle)
+                Text(subtitle(row))
+                    .font(.khayt(12, .medium, relativeTo: .caption))
+                    .foregroundStyle(KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            if case .toggle(let on, let editable) = row.cell {
+                Toggle(L10n.tr("cloud.team.cameras"), isOn: Binding(
+                    get: { on },
+                    set: { new in flip(row, new) }))
+                    .labelsHidden()
+                    .tint(KhaytDesign.done)
+                    .disabled(!editable || saving.contains(row.email))
+                    .opacity(editable ? 1 : 0.45)
+            } else {
+                Text(L10n.tr("role." + row.role))
+                    .font(.khayt(13, .semibold, relativeTo: .footnote))
+                    .foregroundStyle(KhaytDesign.note)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .frame(minHeight: 60)
+        .overlay(alignment: .bottom) {
+            if !last { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func subtitle(_ row: PhoneTeam.Row) -> String {
+        var parts = [L10n.tr("role." + row.role)]
+        switch row.cell {
+        case .toggle: parts.append(L10n.tr("cloud.team.cameras"))
+        case .always: parts.append(L10n.tr("cloud.team.cameras_always"))
+        case .none: break   // a cloud older than the switch says nothing about cameras
+        }
+        if !row.verified { parts.append(L10n.tr("cloud.team.not_verified")) }
+        return parts.joined(separator: " · ")
     }
 }
