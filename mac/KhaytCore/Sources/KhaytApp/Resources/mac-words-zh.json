@@ -766,6 +766,7 @@
  "mac.feedback_screenshot_note": "图片显示屏幕上的内容——包括客户姓名和价格。",
  "mac.feedback_title": "发送反馈",
  "mac.report_menu": "报告问题或想法…",
+ "mac.community_menu": "加入 Khayt 社区…",
  "mac.report_title": "报告问题或想法",
  "mac.report_version": "Khayt Mac 版 · {version}",
  "mac.report_kind": "类型",

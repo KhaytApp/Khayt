@@ -14,6 +14,12 @@ extension Shop {
     /// A seam, so a test can see what would open without a browser opening.
     nonisolated(unsafe) static var betaOpen: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
 
+    /// Help ▸ Join the Khayt community…: the Discord invite, in the browser.
+    /// The address is fixed here and nowhere else (Dev Hub, Dec 19).
+    static let communityURL = URL(string: "https://discord.gg/A8nQYwUMqq")!
+
+    static func openCommunity() { betaOpen(communityURL) }
+
     /// The picture is taken HERE, before the sheet opens, so it shows the
     /// window the problem was on. It is not sent unless the helper turns it on.
     func askToReport() {
