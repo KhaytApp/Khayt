@@ -5053,7 +5053,7 @@
   "team.unverified": "non vérifié",
   "team.owner": "propriétaire",
   "mcam.can": "Peut voir les caméras",
-  "mcam.always": "Caméras : toujours",
+  "mcam.always": "Peut toujours voir les caméras",
   "mcam.hint_owner": "Une clé de lecteur est aussi celle que détient le serveur d’une boutique : les caméras restent donc coupées pour un lecteur tant que vous ne les activez pas ici. Les couper met fin tout de suite à ce qu’il regarde.",
   "mcam.hint_not_owner": "Seul le propriétaire de l’atelier peut changer qui voit les caméras.",
   "mcam.err_signed_out": "Votre connexion à Khayt Cloud a expiré. Reconnectez-vous pour modifier ceci.",

@@ -5054,7 +5054,7 @@
   "team.unverified": "unverified",
   "team.owner": "owner",
   "mcam.can": "Can watch cameras",
-  "mcam.always": "Cameras: always",
+  "mcam.always": "Can always watch cameras",
   "mcam.hint_owner": "A viewer key is also what a storefront server holds, so cameras stay off for a viewer until you turn them on here. Turning it off ends what they are watching at once.",
   "mcam.hint_not_owner": "Only the shop’s owner can change who watches the cameras.",
   "mcam.err_signed_out": "Your Khayt Cloud sign-in has ended. Sign in again to change this.",

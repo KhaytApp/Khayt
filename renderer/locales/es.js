@@ -5053,7 +5053,7 @@
   "team.unverified": "sin verificar",
   "team.owner": "propietario",
   "mcam.can": "Puede ver las cámaras",
-  "mcam.always": "Cámaras: siempre",
+  "mcam.always": "Siempre puede ver las cámaras",
   "mcam.hint_owner": "Una clave de lector es también la que tiene el servidor de una tienda, así que las cámaras siguen apagadas para un lector hasta que las actives aquí. Apagarlo termina al instante lo que esté viendo.",
   "mcam.hint_not_owner": "Solo el propietario del taller puede cambiar quién ve las cámaras.",
   "mcam.err_signed_out": "Tu sesión de Khayt Cloud ha terminado. Inicia sesión de nuevo para cambiar esto.",

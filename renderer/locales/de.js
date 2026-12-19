@@ -5053,7 +5053,7 @@
   "team.unverified": "unbestätigt",
   "team.owner": "Inhaber",
   "mcam.can": "Darf Kameras ansehen",
-  "mcam.always": "Kameras: immer",
+  "mcam.always": "Darf Kameras immer ansehen",
   "mcam.hint_owner": "Ein Betrachter-Schlüssel ist auch das, was ein Shop-Server hat. Deshalb bleiben Kameras für Betrachter aus, bis du sie hier einschaltest. Ausschalten beendet sofort, was gerade angesehen wird.",
   "mcam.hint_not_owner": "Nur der Inhaber der Werkstatt kann ändern, wer die Kameras ansieht.",
   "mcam.err_signed_out": "Deine Anmeldung bei Khayt Cloud ist abgelaufen. Melde dich erneut an, um das zu ändern.",

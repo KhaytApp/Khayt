@@ -5053,7 +5053,7 @@
   "team.unverified": "doğrulanmamış",
   "team.owner": "sahip",
   "mcam.can": "Kameraları izleyebilir",
-  "mcam.always": "Kameralar: her zaman",
+  "mcam.always": "Kameraları her zaman izleyebilir",
   "mcam.hint_owner": "İzleyici anahtarı bir mağaza sunucusunun da tuttuğu anahtardır; bu yüzden siz burada açana kadar kameralar izleyiciye kapalı kalır. Kapatmak, izlediğini hemen bitirir.",
   "mcam.hint_not_owner": "Kameraları kimin izleyeceğini yalnızca atölye sahibi değiştirebilir.",
   "mcam.err_signed_out": "Khayt Cloud oturumunuz sona erdi. Bunu değiştirmek için yeniden oturum açın.",

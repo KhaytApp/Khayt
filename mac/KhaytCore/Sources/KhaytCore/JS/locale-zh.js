@@ -5053,7 +5053,7 @@
   "team.unverified": "未验证",
   "team.owner": "店主",
   "mcam.can": "可查看摄像头",
-  "mcam.always": "摄像头：始终可看",
+  "mcam.always": "始终可查看摄像头",
   "mcam.hint_owner": "查看者密钥也是网店服务器持有的密钥，因此在你于此处开启之前，查看者看不到摄像头。关闭后，对方正在看的画面会立即结束。",
   "mcam.hint_not_owner": "只有店主可以更改谁能查看摄像头。",
   "mcam.err_signed_out": "你的 Khayt Cloud 登录已过期。请重新登录后再更改。",
