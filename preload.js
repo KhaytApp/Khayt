@@ -345,6 +345,7 @@ const hubAPI = {
   cloudCustomers: (opts) => ipcRenderer.invoke('hub:cloud-customers', opts),
   cloudPayLink:    (opts) => ipcRenderer.invoke('hub:cloud-paylink', opts),
   cloudMemberRemove: (opts) => ipcRenderer.invoke('hub:cloud-member-remove', opts),
+  cloudMemberCameras: (opts) => ipcRenderer.invoke('hub:cloud-member-cameras', opts),
   cloudExport: (opts) => ipcRenderer.invoke('hub:cloud-export', opts),
   cloudDeleteShop: (opts) => ipcRenderer.invoke('hub:cloud-delete-shop', opts),
   cloudDeleteShopStatus: (opts) => ipcRenderer.invoke('hub:cloud-delete-shop-status', opts),

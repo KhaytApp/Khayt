@@ -657,7 +657,7 @@ const PERSON_STARTED = new Set([
   'makerrunPublishImages', 'makerrunFindRecent', 'makerrunDelete',
   'orcaFilaManifest', 'orcaFilaInstall', 'connectorUpdate',
   'offsiteRun', 'printLibS3Test', 'gdriveConnect', 'vaultShare',
-  'cloudCreateKeyset', 'cloudSignup', 'cloudLogin', 'cloudAcceptInvite', 'cloudMemberInvite', 'cloudMemberRemove',
+  'cloudCreateKeyset', 'cloudSignup', 'cloudLogin', 'cloudAcceptInvite', 'cloudMemberInvite', 'cloudMemberRemove', 'cloudMemberCameras',
   'cloudSetSlug', 'cloudPayLink', 'cloudEmbed', 'cloudCatalogPublish', 'cloudDeleteReview', 'cloudRequestReset', 'cloudResetPassword',
   'cloudRequestVerify', 'cloudVerifyEmail', 'cloudPublish', 'cloudUnpublish', 'cloudIntakeTakeFile', 'cloudPortalReply',
   'cloudSetPlan', 'cloudUnlock', 'cloudSnapshotGet', 'cloudAcceptRollback',
