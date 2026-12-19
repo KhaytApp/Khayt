@@ -293,7 +293,7 @@
       }
     },
     {
-      "name": "write-once: a copy without the number keeps it even unmarked, an undo's copy from elsewhere included (Dev Hub for Turki, #3446 re-review)",
+      "name": "write-once: a host holding a number keeps it against an undo's copy from elsewhere; the undo restores that job's previous number there and never gives the withdrawn number back to the counter, so it stays used: a gap, never a duplicate (Dev Hub for Turki, #3446)",
       "held": [
         {
           "id": "J1",

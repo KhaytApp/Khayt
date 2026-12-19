@@ -1236,21 +1236,19 @@
 
   /**
    * Put a renumbered job back as it was. `before` is the snapshot taken
-   * before `renumber`, `after` the one taken after it. The job's fields come
-   * back; a counter comes back only if nothing has moved it since — another
-   * job given a number in between keeps its number, and the counter stays
-   * past it. Mutates `order` and `settings`; the caller writes both.
+   * before `renumber`. The job's fields come back; THE COUNTER NEVER DOES
+   * (Dev Hub for Turki, #3446): the number the renumber gave stays used, and
+   * leaves a gap. A duplicate invoice number is never acceptable and a gap is:
+   * the withdrawn number may already be on another device's copy of the job
+   * (keepNumbers keeps it there, write-once), so giving it back to the counter
+   * could print it on a second job. Mutates `order` only; `settings` and
+   * `after` are taken for the callers' sake and left alone.
    */
-  function undoRenumber(order, settings, before, after) {
+  function undoRenumber(order, settings, before, after) {   // eslint-disable-line no-unused-vars
     if (!order || !before) return false;
     for (const k of RENUMBER_FIELDS) {
       const v = before.order ? before.order[k] : null;
       if (v === null || v === undefined) delete order[k]; else order[k] = v;
-    }
-    if (settings && before.settings && after && after.settings) {
-      for (const k of COUNTER_FIELDS) {
-        if (settings[k] === after.settings[k] && before.settings[k] !== null) settings[k] = before.settings[k];
-      }
     }
     return true;
   }

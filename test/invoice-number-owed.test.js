@@ -240,3 +240,21 @@ test('LOW 3: the renumber tool on a non-owner clears the marker, and its undo pu
   N.undoRenumber(back, {}, out.result.before, out.result.after);
   assert.equal(back.numberOwed, OWN, 'undone: owed again, as it was');
 });
+
+test('main\'s renumber undo never gives the number back to the counter: a gap, never a duplicate (Dev Hub for Turki, #3446)', () => {
+  const job = { id: 'X', status: 'pending', jobNumber: 'INV-2026-0007', invoiceNumber: 'INV-2026-0007', invoiceNum: 'INV-2026-0007' };
+  const book = { settings: { invNumNext: 20, invNumYear: 2026 }, printLog: [job] };
+  const at = new Date('2026-12-18T09:00:00Z');
+  const re = numbersOp(book, { op: 'renumber', order: copy(job) }, at, { computer: OWN });
+  assert.equal(re.result.ok, true);
+  const given = re.result.given;
+  const saved = copy(re.book);
+  saved.printLog[0] = Object.assign({}, saved.printLog[0], re.result.fields);
+  const counter = saved.settings.invNumNext;
+  const un = numbersOp(saved, { op: 'undoRenumber', orderId: 'X', before: re.result.before, after: re.result.after }, at, { computer: OWN });
+  assert.equal(un.result.ok, true);
+  assert.equal(un.book.printLog[0].invoiceNumber, 'INV-2026-0007', 'the job\'s previous number is back');
+  assert.equal(un.book.settings.invNumNext, counter, 'the counter stays past the withdrawn number');
+  const next = numbersOp(un.book, { op: 'invoice' }, at, { computer: OWN }).result.number;
+  assert.notEqual(next, given, `${given} is never printed on a second job`);
+});
