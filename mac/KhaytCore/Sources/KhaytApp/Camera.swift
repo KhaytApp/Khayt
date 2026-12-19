@@ -161,7 +161,11 @@ final class Camera {
                 // frame yet) change nothing on screen, so they are not set:
                 // an assignment redraws every tile reading the camera.
                 if self.frames[id] != frame { self.frames[id] = frame }
-                self.nextAsk[id] = now.addingTimeInterval(
+                // Timed from the ANSWER, never from the ask (lib/webcam.js, the
+                // shared vectors): an offline camera's 5 s timeout is longer than
+                // the 2 s and 1 s on screen, so timed from the ask it was asked
+                // again on the very next tick, for ever (beta.47 review).
+                self.nextAsk[id] = Date().addingTimeInterval(
                     Self.interval(after: frame, shown: (self.shown[id] ?? 0) > 0,
                                   live: (self.live[id] ?? 0) > 0))
             }
