@@ -91,10 +91,13 @@ struct CompanionBook {
                                                                        seq: EditJournal.nextSeq(self))
                                          },
                                          mutate: mutate)
+            // After the book, and still inside the gate (release review,
+            // Dec 18): a send that measures the book now also sees the entry,
+            // so it is marked attempted and never offered for Undo once sent.
+            // A kill between still leaves an edit with no entry, which is
+            // listed with the earlier changes and never undone.
+            if let entry { EditJournal.append(entry, to: self) }
         }
-        // After the book: a kill between leaves an edit with no entry, which
-        // is listed with the earlier changes and never undone.
-        if let entry { EditJournal.append(entry, to: self) }
     }
 
     /// The folder this book lives in.

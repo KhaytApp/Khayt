@@ -59,13 +59,16 @@ extension Shop {
     }
 
     /// The `qc_failed` webhook the desktop's QC sheet fires, now this app's
-    /// too — `lib/webhook-bus.js statusPayload` holds its keys.
+    /// too — `lib/webhook-bus.js statusPayload` holds its keys. `newStatus:
+    /// "qc"`: the status the job failed IN. It fires after the write, and with
+    /// QC off the job is Pending by then; the desk and a phone's Fail QC both
+    /// report "qc" (#3460, L4).
     func qcFailedDeliveries(_ order: JSONValue) async -> [KhaytEngine.WebhookDelivery] {
         guard let engine else { return [] }
         let settings = settingsDict
         return (try? await engine.webhookDeliveries(
             order: order,
-            effects: [WebhookEffect(kind: "webhook", event: "qc_failed", newStatus: nil)],
+            effects: [WebhookEffect(kind: "webhook", event: "qc_failed", newStatus: "qc")],
             settings: DevConnectors.withDev(settings),
             shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
             clientName: "", currency: Self.shopCurrencyOf(settings),

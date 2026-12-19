@@ -20,6 +20,8 @@ struct SettingsView: View {
     @State private var connectors: [Connector] = []
     @State private var connectorsLoaded = false
     @State private var showDiagnostics = false
+    @State private var showReport = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -28,7 +30,7 @@ struct SettingsView: View {
                     .padding(.bottom, 4)
                 if SettingsSearch.fold(query).isEmpty {
                     ForEach(SettingsRoute.Group.allCases, id: \.self) { group in
-                        let rows = SettingsRoute.rows(in: group, showsConnectors: showsConnectors)
+                        let rows = SettingsRoute.rows(in: group, showsConnectors: showsConnectors, showsTeam: api.showsTeam)
                         if !rows.isEmpty {
                             SettingsPieces.eyebrow(L10n.tr(group.titleKey))
                             card(rows)
@@ -52,6 +54,7 @@ struct SettingsView: View {
             }
             .navigationDestination(for: SettingsRoute.self) { page(for: $0) }
             .sheet(isPresented: $showDiagnostics) { DiagnosticsSheet() }
+            .sheet(isPresented: $showReport) { BetaReportSheet() }
             .task(id: ConnectorsReload(synced: api.syncLanded, holdsBook: api.holdsBook)) {
                 connectors = await api.connectors()
                 connectorsLoaded = true
@@ -62,6 +65,11 @@ struct SettingsView: View {
                 if path.isEmpty, let v = UserDefaults.standard.string(forKey: "KhaytSettingsPage"),
                    let route = SettingsRoute(rawValue: v) {
                     path = [route]
+                }
+                // `-KhaytBetaReportShot first|later|sent|shot|open`: the report sheet
+                // with sample answers, for screenshots (`open`: the row only).
+                if let shot = BetaReportSheet.debugShot {
+                    if shot == "open" { query = L10n.tr("beta.row") } else { showReport = true }
                 }
             }
             #endif
@@ -96,17 +104,38 @@ struct SettingsView: View {
     @ViewBuilder
     private func link(_ route: SettingsRoute, last: Bool) -> some View {
         let row = SettingsRow(title: L10n.tr(route.titleKey), subtitle: subtitle(route), state: state(route),
-                              external: route.destination != .page, last: last)
+                              external: opensSafari(route), last: last)
         switch route.destination {
         case .page:
             NavigationLink(value: route) { row }.buttonStyle(.plain)
         case .link(let url):
             Link(destination: url) { row }.buttonStyle(.plain)
+        case .sheet:
+            // Signed in to Khayt Cloud: the sheet. Signed out, or held below
+            // the cloud account (`BetaThanks.mayUseCloud`): the web page.
+            Button {
+                if let cloud = api.cloud, BetaThanks.mayUseCloud(acting: settings.effectiveRole, cloudRole: cloud.role) {
+                    showReport = true
+                } else { openURL(BetaThanks.webURL()) }
+            } label: { row }.buttonStyle(.plain)
+        }
+    }
+
+    /// A link, or the report row while signed out (it opens the web page).
+    private func opensSafari(_ route: SettingsRoute) -> Bool {
+        switch route.destination {
+        case .page: return false
+        case .link: return true
+        case .sheet:
+            #if DEBUG
+            if BetaReportSheet.debugShot != nil { return false }
+            #endif
+            return api.cloud == nil
         }
     }
 
     private var searchResults: some View {
-        let shown = SettingsRoute.allCases.filter { $0 != .connectors || showsConnectors }
+        let shown = SettingsRoute.shown(showsConnectors: showsConnectors, showsTeam: api.showsTeam)
         let found = SettingsSearch.matches(query, in: shown.map { (id: $0, labels: $0.searchLabels(extra: extraLabels($0))) })
         return Group {
             if found.isEmpty {
@@ -149,12 +178,15 @@ struct SettingsView: View {
             return settings.macAddress
         case .internet: return L10n.tr("internet.switch")
         case .payLink: return L10n.tr("paylink.sub")
+        case .team: return L10n.tr("cloud.team.sub")
         case .cloud: return L10n.tr("settings.cloud.sub")
         case .connectors:
             let names = connectors.map(\.name)
             return names.isEmpty ? nil : ListFormatter.localizedString(byJoining: names)
         case .makerrun: return L10n.tr("makerrun.sub")
         case .help: return "khaytapp.com"
+        case .community: return "Discord"
+        case .report: return L10n.tr("beta.row.sub")
         case .diagnostics: return L10n.tr("settings.diag.sub")
         }
     }
@@ -201,6 +233,7 @@ struct SettingsView: View {
         case .shop: SettingsShopPage()
         case .internet: SettingsInternetUsePage()
         case .payLink: SettingsPayLinkPage()
+        case .team: SettingsTeamPage()
         case .mac: SettingsMacPage()
         case .cloud: SettingsCloudPage()
         case .connectors:
@@ -212,7 +245,7 @@ struct SettingsView: View {
             }
                 .settingsPageTitle(L10n.tr("connectors.title"))
         case .makerrun: SettingsMakerRunPage()
-        case .help: EmptyView()   // a link, never pushed
+        case .help, .community, .report: EmptyView()   // a link or a sheet, never pushed
         case .diagnostics: SettingsDiagnosticsPage()
         }
     }

@@ -280,6 +280,11 @@ struct MachineLiveStatus: Codable, Identifiable, Sendable {
     /// Codable mismatch throws for the whole array, so one field would empty
     /// every printer on the screen. It is read leniently and kept as text.
     let lastUpdated: String?
+    /// When the printer last ANSWERED (the computer's `lastOkAt`), kept as
+    /// text like `lastUpdated` and read just as leniently. `lastUpdated` moves
+    /// on a failed poll too; this one does not. Nil from a computer that does
+    /// not send it.
+    var lastOkAt: String?
     let apiType: String?
     /// What the printer needs, worst first (#2612), when the Mac sends it.
     var problems: [PrinterProblem] = []
@@ -297,7 +302,7 @@ struct MachineLiveStatus: Codable, Identifiable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, hasPrinterApi, state, progress, filename, timeRemaining, tempNozzle, tempBed, error,
-             lastUpdated, apiType, problems, waiting
+             lastUpdated, lastOkAt, apiType, problems, waiting
     }
 
     init(from decoder: Decoder) throws {
@@ -325,6 +330,13 @@ struct MachineLiveStatus: Codable, Identifiable, Sendable {
             lastUpdated = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: ms / 1000))
         } else {
             lastUpdated = nil
+        }
+        if let text = try? c.decodeIfPresent(String.self, forKey: .lastOkAt) {
+            lastOkAt = text
+        } else if let ms = try? c.decodeIfPresent(Double.self, forKey: .lastOkAt) {
+            lastOkAt = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: ms / 1000))
+        } else {
+            lastOkAt = nil
         }
         apiType = try? c.decodeIfPresent(String.self, forKey: .apiType)
         problems = c.lossyList(PrinterProblem.self, forKey: .problems)
@@ -698,6 +710,18 @@ enum OrderStatus: String, CaseIterable, Hashable, Sendable {
     /// can write — handing a job over is a desktop action with a date stamp
     /// behind it, not a column the phone drags a card into.
     static let assignable: [OrderStatus] = [.pending, .printing, .post, .qc, .on_hold]
+
+    /// A job in QC leaves it by passing (Completed) or being put on hold.
+    /// Back to Pending, Printing or Post-processing is a FAILED check, which
+    /// records the failure and its waste: that is the Mac's (Turki, Dec 16:
+    /// a job in QC is only failed, never cancelled or simply moved back).
+    static let qcSendsBack: Set<OrderStatus> = [.pending, .printing, .post]
+
+    /// Would moving a job from `from` to `to` skip recording a QC failure?
+    static func qcHoldsMove(from: String, to: String) -> Bool {
+        guard from == OrderStatus.qc.rawValue, let to = OrderStatus(rawValue: to) else { return false }
+        return qcSendsBack.contains(to)
+    }
 
     var nextInQueue: OrderStatus? {
         switch self {

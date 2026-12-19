@@ -1,1 +1,0 @@
-- Mac: on Today, **Needs you** and **Due this week** sit side by side as two equal cards from 900 pt wide, and stack below that. **Expected to miss their due date** is now the last group inside Due this week instead of a block of its own, and the machine rows' bars line up.

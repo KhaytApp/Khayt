@@ -58,6 +58,8 @@
   const OrderEdit = () => { try { return req('KhaytOrderEdit', './order-edit.js'); } catch (_) { return null; } };
   const Shipment = () => { try { return req('KhaytShipment', './shipment.js'); } catch (_) { return null; } };
   const Maintenance = () => { try { return req('KhaytMaintenance', './maintenance.js'); } catch (_) { return null; } };
+  const Reprint = () => { try { return req('KhaytReprint', './reprint.js'); } catch (_) { return null; } };
+  const FailedCost = () => { try { return req('KhaytFailedPrintCost', './failed-print-cost.js'); } catch (_) { return null; } };
 
   /** The shop's calendar day for a moment — never UTC's. */
   function localDay(ms) {
@@ -1350,6 +1352,92 @@
   }
 
   /**
+   * `POST /api/orders/:id/qc-fail` — `{ failureType, severity, reason, weight,
+   * inspector, outcome }`, `orders:write`, a signed phone only (the host
+   * checks that). The desktop's Fail QC, as ONE write: what may happen is
+   * `KhaytQcFailure.plan` (its refusals, 400 / 409 with a `code`); then the
+   * failure on the job, its waste row with the whole cost beside the filament
+   * (`KhaytFailedPrintCost.costingFor`, from the book alone: this host keeps no
+   * printer readings), the grams off the shelf (`KhaytQcFailure.record`), and
+   * the ending: QC on, kept as a scrapped record (`KhaytReprint.markScrapped`);
+   * QC off, back to Pending by the status move (`KhaytOrderStatus.apply`, its
+   * history line noted 'QC failed'). Never cancelled. A reprint is not made
+   * here: a new job is priced, and pricing stays at the computer.
+   *
+   * The `qc_failed` webhook first, as the desk fires it, then what the move owes.
+   * The window takes the waste row and the spools that changed with the job
+   * (app-boot.js onLanOrderUpdated), or its next save would write them back
+   * without them.
+   */
+  function orderQcFail(cur, orderId, raw, ctx) {
+    const Q = QcFailure();
+    const S = OrderStatus();
+    const R = Reprint();
+    if (!Q || typeof Q.plan !== 'function' || !S || !R) return err(500, 'QC rules are not loaded');
+    const log = [...list(cur, 'printLog')];
+    const idx = log.findIndex((o) => o && o.id === orderId);
+    if (idx === -1) return { status: 404, body: { error: 'Order not found', code: 'gone' } };
+    const before = log[idx];
+    const settings = (cur && cur.settings) || {};
+    const gate = (o, to) => S.gate(o, to, { orders: log, settings });
+    // The roster the pickers offer: the book's operators, absent `active` meaning active.
+    const roster = list(cur, 'operators').filter((o) => o && o.active !== false && typeof o.id === 'string' && o.id).map((o) => o.id);
+    const p = Q.plan(before, cleanBody(raw), { settings, gate, roster });
+    if (!p.ok) {
+      const body = { error: 'This job cannot be failed.', code: p.code };
+      if (p.params) body.params = p.params;
+      return { status: p.status, body };
+    }
+    const updated = deepCopy(before);
+    const inventory = deepCopy(list(cur, 'inventory'));
+    const wasteLog = [...list(cur, 'wasteLog')];
+    const machines = list(cur, 'machines');
+    const out = Q.record(updated, p.failure, {
+      now: nowOf(ctx), today: todayOf(ctx), wasteId: lanId('WASTE', ctx),
+      inventory, wasteLog, settings, machines, defaultReason: 'QC failed',
+    });
+    const FC = FailedCost();
+    if (FC && typeof FC.costingFor === 'function' && out && out.waste) {
+      const { costing } = FC.costingFor(updated, { machines, settings, inspected: true });
+      FC.attach(out.waste, updated, costing, { machine: costing.machine || null, preset: null, settings: costing.settings || null });
+    }
+    // `newStatus: 'qc'`: the inspection failed in QC. The hooks run after the move, and a
+    // requeued job is Pending by then; the desk and the Mac both report 'qc' (Fable on #3432, L4).
+    let effects = [{ type: 'webhook', event: 'qc_failed', newStatus: 'qc' }];
+    if (p.ending === 'scrap') {
+      R.markScrapped(updated, isoOf(ctx));
+    } else {
+      const r = S.apply(updated, 'pending', { now: nowOf(ctx), settings, orders: log, inventory, consumables: list(cur, 'consumables') }) || {};
+      const last = updated.statusHistory && updated.statusHistory[updated.statusHistory.length - 1];
+      if (last && last.status === 'pending') last.note = 'QC failed';
+      effects = effects.concat((r.effects || []).filter((e) => e && !LAN_SKIPPED_EFFECTS.has(e.type)));
+    }
+    const changed = {};
+    for (const k of Object.keys(updated)) if (JSON.stringify(updated[k]) !== JSON.stringify(before[k])) changed[k] = updated[k];
+    const removed = Object.keys(before).filter((k) => !(k in updated));
+    log[idx] = updated;
+    const was = new Map(list(cur, 'inventory').filter((x) => x && x.id != null).map((x) => [x.id, JSON.stringify(x)]));
+    const spools = inventory.filter((x) => x && x.id != null && was.get(x.id) !== JSON.stringify(x));
+    const store = { ...cur, printLog: log, wasteLog };
+    if (spools.length) store.inventory = inventory;
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        ending: p.ending,
+        order: { id: updated.id, status: updated.status, qcStatus: updated.qcStatus, scrapped: !!updated.scrapped },
+        waste: out.waste,
+        deducted: out.deducted || 0,
+      },
+      store,
+      emit: { channel: 'lan-order-updated', payload: {
+        id: orderId, status: updated.status, machineId: updated.machineId, machine: updated.machine,
+        changed, removed, effects: forHost(effects), waste: out.waste, spools,
+      } },
+    };
+  }
+
+  /**
    * `POST /api/orders/:id/ship` — `{ carrier, service?, tracking }`,
    * `KhaytShipment.create`, `orders:write`. Only a finished job not yet
    * delivered, as the phone's own sheet checks.
@@ -1558,7 +1646,7 @@
     inventoryCreate, inventoryPatch, inventoryDelete,
     waitingListPatch, wasteCreate, machineBedClear,
     historyTarget, historyBody, printedOutside, timelapsePath, timelapseKept,
-    orderPayment, orderShipped, orderDelivered, orderShip, orderQuoteShared, careTask, supplierCreate, waitingTake,
+    orderPayment, orderShipped, orderDelivered, orderQcFail, orderShip, orderQuoteShared, careTask, supplierCreate, waitingTake,
     normalizePrinterEvent, printerEvent,
     localDay,
   };

@@ -336,7 +336,10 @@ test('printers: camera tiles take a checked still and only an http(s) stream (#3
     assert.equal(tile('C2').querySelectorAll('img').length, 0, 'a still that only starts like a data URL is never drawn');
     assert.equal(doc.querySelectorAll('[onerror]').length, 0);
     for (const img of doc.querySelectorAll('[data-cam] img')) assert.ok(!/^javascript:/i.test(img.getAttribute('src')), 'never a javascript: src');
-    assert.equal(tile('C4').querySelector('img').getAttribute('src'), stream, 'an http stream, escaped once');
+    // Proxied stills only since Dec 19 2026 (the CSP allows no http: images): a stream-only camera
+    // says it is offline, and its address never reaches the page.
+    assert.equal(tile('C4').querySelectorAll('img').length, 0, 'a stream is never put in an <img>');
+    assert.ok(!doc.documentElement.outerHTML.includes('10.0.0.9'), 'the stream address is not in the page');
     assert.equal(tile('C5').querySelector('img').getAttribute('src'), httpsStill, 'an https still with a quote, escaped once');
     assert.ok(!asked.includes('C4'), 'a stream camera is never asked for a still');
   } finally { delete globalThis.hubAPI; dom.teardown(); }

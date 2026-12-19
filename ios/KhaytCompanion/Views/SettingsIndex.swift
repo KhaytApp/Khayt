@@ -5,9 +5,9 @@ import Foundation
 /// and where it goes. The screen draws these; the tests read them.
 enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     case appearance, notifications, privacy, security
-    case shop, internet, payLink
+    case shop, internet, payLink, team
     case mac, cloud, connectors, makerrun
-    case help, diagnostics
+    case help, community, report, diagnostics
 
     var id: String { rawValue }
 
@@ -16,27 +16,34 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         var titleKey: String { "settings.group.\(rawValue)" }
     }
 
-    /// Where a row goes: its own page, or (Help) the website.
+    /// Where a row goes: its own page, a web page in Safari (Help, the
+    /// community's Discord), or a sheet
+    /// (Report a problem or idea, which opens the web page when signed out).
     enum Destination: Equatable {
         case page
         case link(URL)
+        case sheet
     }
 
     static let helpURL = URL(string: "https://khaytapp.com/")!
     static let privacyURL = URL(string: "https://khaytapp.com/privacy/")!
+    /// The Khayt community on Discord: an invite link, opened in Safari.
+    static let communityURL = URL(string: "https://discord.gg/A8nQYwUMqq")!
 
     var group: Group {
         switch self {
         case .appearance, .notifications, .privacy, .security: return .thisPhone
-        case .shop, .internet, .payLink: return .shop
+        case .shop, .internet, .payLink, .team: return .shop
         case .mac, .cloud, .connectors, .makerrun: return .connected
-        case .help, .diagnostics: return .about
+        case .help, .community, .report, .diagnostics: return .about
         }
     }
 
     var destination: Destination {
         switch self {
         case .help: return .link(Self.helpURL)
+        case .community: return .link(Self.communityURL)
+        case .report: return .sheet
         default: return .page
         }
     }
@@ -53,11 +60,14 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .shop: return "settings.shop_details"
         case .internet: return "internet.title"
         case .payLink: return "paylink.title"
+        case .team: return "cloud.team.title"
         case .mac: return "settings.phones_wifi"
         case .cloud: return "cloud.title"
         case .connectors: return "connectors.title"
         case .makerrun: return "makerrun.title"
         case .help: return "settings.help"
+        case .community: return "settings.community"
+        case .report: return "beta.row"
         case .diagnostics: return "diag.title"
         }
     }
@@ -75,13 +85,15 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .shop: return ["settings.shop_name", "settings.shop.readonly"]
         case .internet: return ["internet.switch", "internet.uses", "outbound.purpose.cloud", "internet.lookups", "internet.install"]
         case .payLink: return ["paylink.url", "paylink.label"]
+        case .team: return ["cloud.team.cameras", "cloud.team.sub"]
         case .mac:
             return ["settings.mac_in_reach", "settings.connection", "settings.host", "settings.pin", "settings.retest",
                     "settings.unpair", "settings.secure.button"]
         case .cloud: return ["cloud.sign_in", "cloud.sync_now", "cloud.sign_out", "settings.cloud.sub"]
         case .connectors: return []
         case .makerrun: return ["makerrun.disconnect", "makerrun.linked"]
-        case .help: return []
+        case .help, .community: return []
+        case .report: return ["beta.row.sub", "beta.kind.bug", "beta.kind.idea", "beta.kind.wording"]
         case .diagnostics: return ["settings.holds", "settings.diag.sub"]
         }
     }
@@ -93,8 +105,15 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     }
 
     /// The rows a screen draws, group by group, in order.
-    static func rows(in group: Group, showsConnectors: Bool) -> [SettingsRoute] {
-        allCases.filter { $0.group == group && ($0 != .connectors || showsConnectors) }
+    static func rows(in group: Group, showsConnectors: Bool, showsTeam: Bool = false) -> [SettingsRoute] {
+        shown(showsConnectors: showsConnectors, showsTeam: showsTeam).filter { $0.group == group }
+    }
+
+    /// Every row the screen offers: Connectors when its page has something to
+    /// draw, Team for a phone signed in to Khayt Cloud above a viewer
+    /// (`PhoneTeam.shows`).
+    static func shown(showsConnectors: Bool, showsTeam: Bool) -> [SettingsRoute] {
+        allCases.filter { ($0 != .connectors || showsConnectors) && ($0 != .team || showsTeam) }
     }
 }
 

@@ -1,1 +1,0 @@
-- A voided job's payment chip now says "Voided" in every language, instead of showing the raw key `pay.voided`.

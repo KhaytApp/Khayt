@@ -1,3 +1,0 @@
-- Today has a new layout, the same order as on the Mac and iPhone. It starts with a greeting that says how many things need you, then Needs attention, each item with the one action that clears it: Remind for an invoice past its payment date, Reorder for a low spool, Follow up for an unanswered quote. Below that, two cards side by side: Money shows what you are owed, how many jobs are past their payment date and a Chase button; Machines shows each running job's progress and the time it ends. Last come Today's work and Due this week. Filament shows on Today only when it runs low, and net income is no longer on Today.
-- New job is now in the top bar, on every screen.
-- A new shop sees what each card will hold and its first step: Add your first job, Connect a printer.

@@ -352,6 +352,12 @@ extension LanServer {
         return id
     }
 
+    /// `/api/machines/{id}/camera/awake` → the machine's id.
+    nonisolated static func cameraAwakePath(_ path: String) -> String? {
+        guard let (id, rest) = restSegment(path, under: "/api/machines/"), rest == "camera/awake", !id.isEmpty else { return nil }
+        return id
+    }
+
     /// A printer webhook token at least this long passes a lockout when right.
     nonisolated static let webhookTokenPassesLockout = 16
 

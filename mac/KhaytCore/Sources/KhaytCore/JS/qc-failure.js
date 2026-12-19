@@ -251,7 +251,119 @@
     return false;
   }
 
-  const api = { FAILURE_TYPES, FAILURE_ALIASES, SEVERITIES, wasteCost, record, canonicalFailureType, check, failedThisRound };
+  /**
+   * HOW A QC FAILURE ENDS, and the only two ways it may: the shop's own QC
+   * setting decides, as the desktop's Fail QC does. QC switched on: the job is
+   * kept as a scrapped record in QC (lib/reprint.js markScrapped). QC switched
+   * off: back to Pending, for a reprint, by the normal status move. A reprint
+   * as a NEW job is priced, so it stays at the computer. Cancelled is never an
+   * ending: a job in QC is failed, never cancelled (Turki, Dec 16).
+   */
+  const OUTCOMES = Object.freeze(['scrap', 'requeue']);
+  /** The heaviest failure a request may name, in grams (100 kg): past it, a typo. */
+  const MAX_GRAMS = 100000;
+  const MAX_REASON = 500;
+  const MAX_INSPECTOR = 120;
+
+  /**
+   * The heaviest failure THIS job can have, in grams: twice what the whole job
+   * was estimated to use (a failed print gets through less than the job, and
+   * twice leaves room for an estimate that ran short), never past MAX_GRAMS.
+   * A job with no estimate is held to MAX_GRAMS alone. The desk form and the
+   * route both ask this, so a typo that would empty the shelf is refused on
+   * either. Whole grams, rounded up.
+   */
+  function maxWeightFor(order) {
+    const D = deduction();
+    const est = D && typeof D.estimatedGrams === 'function' ? +D.estimatedGrams(order) : 0;
+    if (!Number.isFinite(est) || est <= 0) return MAX_GRAMS;
+    return Math.min(MAX_GRAMS, Math.ceil(est * 2));
+  }
+
+  /**
+   * A QC FAILURE ASKED FOR FROM ANOTHER DEVICE (`POST /api/orders/:id/qc-fail`,
+   * lib/lan-rest.js orderQcFail; the Mac's LanServer mirrors it): what it may
+   * do, decided before anything is written, in this order, the first refusal
+   * answering:
+   *
+   *   400  bad_body               not one plain object
+   *   400  cancel_not_an_outcome  `outcome` cancel / cancelled
+   *   400  bad_outcome            any other `outcome` but scrap / requeue
+   *   400  bad_weight             not a number of grams, 0 or more; or past
+   *                               `maxWeightFor(order)`, with params { max }
+   *   400  bad_severity           not one of SEVERITIES
+   *   409  <check refusal>        not_in_qc, scrapped, … (`check`, the desktop's own)
+   *   409  outcome_changed        the phone asked for the other ending: the
+   *                               shop changed its QC setting since it read it
+   *   409  inspector_required     QC on, an inspector required, none named
+   *   400  unknown_inspector      an inspector named who is not on the shop's
+   *                               roster (`ctx.roster`, its active operator ids)
+   *   409  <gate code>            QC off: the move back to Pending is refused
+   *                               (`ctx.gate(order, 'pending')`, lib/order-status.js)
+   *
+   * `body`: `{ failureType, severity, reason, weight, inspector, outcome }`,
+   * every field optional; `outcome` is what the phone showed, checked, never
+   * obeyed. `ctx`: `{ settings, gate, roster }`; with no `roster`, any name is taken.
+   * → `{ ok: false, status, code, params? }` | `{ ok: true, ending, failure }`,
+   * `failure` being what `record` takes. Pure. test/fixtures/qc-fail-route-vectors.json.
+   */
+  function plan(order, body, ctx) {
+    const c = ctxOf(ctx);
+    const no = (status, code, params) => (params ? { ok: false, status, code, params } : { ok: false, status, code });
+    const b = body && typeof body === 'object' && !Array.isArray(body) ? body : null;
+    if (!b) return no(400, 'bad_body');
+    const asked = b.outcome === undefined || b.outcome === null || b.outcome === '' ? null : b.outcome;
+    if (asked !== null) {
+      if (asked === 'cancel' || asked === 'cancelled') return no(400, 'cancel_not_an_outcome');
+      if (OUTCOMES.indexOf(asked) === -1) return no(400, 'bad_outcome');
+    }
+    let weight = 0;
+    if (b.weight !== undefined && b.weight !== null && b.weight !== '') {
+      const n = typeof b.weight === 'number' ? b.weight
+        : (typeof b.weight === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(b.weight) ? +b.weight : NaN);
+      if (!Number.isFinite(n) || n < 0) return no(400, 'bad_weight');
+      const max = maxWeightFor(order);
+      if (n > max) return no(400, 'bad_weight', { max });
+      weight = n;
+    }
+    let severity = 'major';
+    if (b.severity !== undefined && b.severity !== null && b.severity !== '') {
+      if (SEVERITIES.indexOf(b.severity) === -1) return no(400, 'bad_severity');
+      severity = b.severity;
+    }
+    const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const inspector = text(b.inspector, MAX_INSPECTOR) || null;
+    const allowed = check(order);
+    if (!allowed.allowed) return no(409, allowed.refusal);
+    const qc = (c.settings && typeof c.settings.qc === 'object' && c.settings.qc) || {};
+    const ending = qc.enabled ? 'scrap' : 'requeue';
+    if (asked !== null && asked !== ending) return no(409, 'outcome_changed', { ending });
+    if (qc.enabled && qc.requireInspector && !inspector) return no(409, 'inspector_required');
+    // The inspector is someone on the shop's roster, as the desk's and the phone's pickers offer
+    // (the book's active operators): a free name would put a person nobody employs on the job
+    // and on its waste row (Fable on #3432, L3).
+    if (inspector && Array.isArray(c.roster) && c.roster.indexOf(inspector) === -1) return no(400, 'unknown_inspector');
+    if (ending === 'requeue' && typeof c.gate === 'function') {
+      const g = c.gate(order, 'pending') || {};
+      if (!g.ok) {
+        const block = g.block || {};
+        return no(409, block.code || 'move_refused', block.params && typeof block.params === 'object' ? block.params : {});
+      }
+    }
+    return {
+      ok: true,
+      ending,
+      failure: {
+        failureType: canonicalFailureType(b.failureType),
+        severity,
+        reason: text(b.reason, MAX_REASON),
+        weight,
+        inspector,
+      },
+    };
+  }
+
+  const api = { FAILURE_TYPES, FAILURE_ALIASES, SEVERITIES, OUTCOMES, MAX_GRAMS, maxWeightFor, wasteCost, record, canonicalFailureType, check, failedThisRound, plan };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytQcFailure = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

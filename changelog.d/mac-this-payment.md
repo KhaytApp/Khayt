@@ -1,3 +1,0 @@
-- Mac: Record payment's box is now This payment, today's money, and opens empty. It shows what is paid so far and what is owed after it (or how far above the bill it goes). "Paid in full" fills what is owed now, and "Correct the total paid" opens the old running-total box to lower a mistaken total. Typing 200 after 300 paid now records 500, not 200.
-- Mac: when a job's price was cut below what was paid, Record payment asks what happens to the difference and can keep it as owed back. Opening the sheet changes nothing.
-- Mac: "Paid in full" on a yen job owing half a yen (tax on top) no longer asks to keep ¥1 as owed back.

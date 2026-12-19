@@ -1,1 +1,0 @@
-- iPhone tests (CI only): every test starts from a phone with nothing paired and no sign-in, so a hung test no longer turns the relaunched test host's ~60 next tests red; a failed run keeps its full test log and result bundle and names the test that was running when the host stopped.

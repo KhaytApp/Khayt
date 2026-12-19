@@ -1,1 +1,0 @@
-- Mac: the calculator's rates say what they are per (labour per hour, wear per print hour, electricity per kWh) in the riyal mark the rest of the app draws, instead of a bare "SAR"; watts are written in Arabic in Arabic, and time says "hours" as New Job does.

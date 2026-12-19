@@ -464,5 +464,21 @@
 			<string>Bu iPhone’da Mac’i bekleyen %d değişiklik var.</string>
 		</dict>
 	</dict>
+	<key>sync.refused</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Mac’in reddettiği 1 değişiklik.</string>
+			<key>other</key>
+			<string>Mac’in reddettiği %d değişiklik.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

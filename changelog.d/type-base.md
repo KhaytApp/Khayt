@@ -1,2 +1,0 @@
-- Desktop text is on one type scale: buttons, table rows and body text are 14 px, small buttons and captions 12, table heads and labels 11 (12 in Arabic), and section headings 16 px in the case they are written in instead of small capitals. Every theme reads the same sizes. Bed Ready keeps its own.
-- A check keeps new text sizes from creeping in: each file's count of sizes off the scale only goes down.

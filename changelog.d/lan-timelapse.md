@@ -1,2 +1,0 @@
-- A phone paired to the Windows or Linux app can see a job's time-lapse and ask the computer to keep it as proof, as it can with the Mac. Only a signed, enrolled phone may ask; a viewer's phone can see it but not keep it.
-- On Windows and Linux, an API token sent alongside a paired phone no longer lets that phone past its role: the routes only a signed phone may use (a job's time-lapse, Keep as proof, Printed outside, job photos, the printer's history, Clear the bed, Make no internet calls) refuse it, as the Mac does.

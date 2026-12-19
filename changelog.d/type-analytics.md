@@ -1,2 +1,0 @@
-- Reports is on the type scale: every text size, including the labels drawn in its charts, is one of the six sizes, and its corners use the four radii.
-- Fixed: a customer's name in the lifetime-value table had a text size the browser ignored (no unit), so it drew at whatever size was around it.

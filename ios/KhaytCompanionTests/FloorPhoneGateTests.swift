@@ -122,21 +122,23 @@ final class FloorPhoneGateTests: XCTestCase {
         PhoneOutbound.floor = { ConnectionSettings.storedIsFloorPhone }
         PhoneOutbound.paired = { ConnectionSettings.storedIsPaired }
         JobSearch.floorPhone = { ConnectionSettings.storedIsFloorPhone }
+        // The waits below are hang guards only: a `.background` queue can be
+        // starved for many seconds while the rest of the suite runs.
         let gateFloor = PhoneOutbound.floor, gatePaired = PhoneOutbound.paired, spotlightFloor = JobSearch.floorPhone
-        let off: (Bool, Bool) = await withCheckedContinuation { done in
+        guard let off: (Bool, Bool) = await TimedWait.value("the role read on a background queue", within: 120, { done in
             DispatchQueue.global(qos: .background).async {
                 XCTAssertFalse(Thread.isMainThread)
                 _ = gatePaired()
                 XCTAssertEqual(gateFloor(), spotlightFloor())
-                done.resume(returning: (gateFloor(), gatePaired()))
+                done((gateFloor(), gatePaired()))
             }
-        }
+        }) else { return }
         XCTAssertTrue(onMain)
         XCTAssertEqual(off.0, onMain, "the same answer off the main thread")
         s.deviceRole = "manager"
-        let manager: Bool = await withCheckedContinuation { done in
-            DispatchQueue.global().async { done.resume(returning: ConnectionSettings.storedIsFloorPhone) }
-        }
+        guard let manager: Bool = await TimedWait.value("the manager's role read off the main thread", within: 120, { done in
+            DispatchQueue.global().async { done(ConnectionSettings.storedIsFloorPhone) }
+        }) else { return }
         XCTAssertFalse(manager)
         _ = off.1
     }

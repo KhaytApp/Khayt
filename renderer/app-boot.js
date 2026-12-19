@@ -354,14 +354,66 @@ async function mergeOrderFromDisk(id, opts) {
  * job, so an editor open on any record keeps saving into the record the book holds (#3415 review).
  *
  * 1. Every pending edit is written FIRST (flushSave), and again if one arrived while the book was
- *    being read, so an edit made a moment ago is saved, never replaced by the read-back.
+ *    being read, so an edit made a moment ago is saved, never replaced by the read-back. With nothing
+ *    pending NOTHING is written: a save already on its way is waited for, and that is all. A whole-book
+ *    save here would send the window's older copies of what the phone just wrote, which main's save
+ *    guard reads as a window behind and tells again: three writes and two renders for one push.
  * 2. Each record on disk is copied into the window's object of the same id (or added); a record
  *    that left the book leaves the window when the book holds its tombstone. One the window holds
  *    that the book has neither seen nor deleted stays (it is this window's, still being saved).
  * 3. The read-back records are KNOWN to the change index (KhaytSync.markKnown): the next save must
  *    not re-stamp what the phone wrote, or the phone's next edit from that rev is refused as stale.
+ *    A job missing its date, status or project is completed as every screen reads it ('' : the Mac's
+ *    decode, KhaytStoreValidate.normalizeOrder) BEFORE it is merged and told to the index: left to
+ *    applyStoreFromSnapshot it came back as a COPY (an open editor detached) and with content the
+ *    index had not been told (re-stamped by the next save).
  * → true when something was taken.
  */
+/**
+ * The waste row a LAN write sent with a job (`payload.waste`, lib/lan-rest.js orderQcFail), taken
+ * into this window's copy: the row added once, and its draw (`waste.drawn`) taken off this
+ * window's own spools, with the usage line the book wrote (from `payload.spools`).
+ * → whether anything was taken.
+ */
+function takeLanWasteAndSpools(payload) {
+  // The phone's draw is applied to THIS window's spools as a change (waste.drawn: which
+  // spool, how many grams), not by taking the disk's spool whole: a desk deduction still
+  // waiting for its save is kept, and a desk and a phone failure both come off the shelf.
+  // Once per waste row: a row this window already holds has had its draw applied.
+  const w = payload && payload.waste;
+  if (!w || typeof w !== 'object' || !w.id || typeof wasteLog === 'undefined') return false;
+  if (wasteLog.some((x) => x && x.id === w.id)) return false;
+  wasteLog.unshift(w);
+  const sent = payload && Array.isArray(payload.spools) ? payload.spools : [];
+  if (Array.isArray(w.drawn) && typeof inventory !== 'undefined') {
+    for (const d of w.drawn) {
+      const grams = Math.max(0, +((d && d.grams)) || 0);
+      if (!d || d.spoolId == null || grams <= 0) continue;
+      const mine = inventory.find((x) => x && x.id === d.spoolId);
+      if (!mine) continue;   // deleted here since: the filament went with it
+      mine.weight = Math.max(0, (+mine.weight || 0) - grams);
+      // The usage line the book wrote for this failure (tagged with its waste id), for the lot recall.
+      const theirs = sent.find((s) => s && s.id === d.spoolId);
+      const line = theirs && Array.isArray(theirs.usageHistory)
+        ? theirs.usageHistory.find((h) => h && typeof h === 'object' && String(h.wasteId) === String(w.id))
+        : null;
+      if (line) {
+        if (!Array.isArray(mine.usageHistory)) mine.usageHistory = [];
+        const copy = {};
+        for (const [k, v] of Object.entries(line)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          copy[k] = v;
+        }
+        mine.usageHistory.unshift(copy);
+        if (mine.usageHistory.length > 200) mine.usageHistory.length = 200;   // lib/order-deduction.js USAGE_CAP
+      }
+    }
+  }
+  if (typeof renderWasteLog === 'function') renderWasteLog();
+  if (typeof renderInventory === 'function' && document.querySelector('#inventory-tab.active')) renderInventory();
+  return true;
+}
+
 async function mergeCollectionsFromDisk(names) {
   const list = (Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n);
   if (!list.length) return false;
@@ -374,19 +426,22 @@ async function mergeCollectionsFromDisk(names) {
     for (const n of list) for (const r of Array.isArray(h[n]) ? h[n] : []) if (r && typeof r === 'object' && r.id != null) savedAs.set(n + ':' + r.id, JSON.stringify(r));
   };
   let fresh = null;
-  let editing = false;
   for (let tries = 0; tries < 3; tries++) {
-    if (typeof flushSave === 'function') { const saving = flushSave(); noteSaved(); await saving; } else noteSaved();
+    const pending = typeof _saveAllTimer !== 'undefined' && !!_saveAllTimer;
+    if (pending && typeof flushSave === 'function') { const saving = flushSave(); noteSaved(); await saving; }
+    else { noteSaved(); if (typeof _saveChain !== 'undefined' && _saveChain) await _saveChain; }
     fresh = await window.hubAPI.loadStore();
-    editing = typeof _saveAllTimer !== 'undefined' && !!_saveAllTimer;
-    if (!editing) break;   // nothing new since the flush
+    if (!(typeof _saveAllTimer !== 'undefined' && _saveAllTimer)) break;   // nothing new since the flush
   }
   if (!fresh || fresh.__corrupt) return false;
   const held = typeof collectStoreCollections === 'function' ? collectStoreCollections() : {};
-  // Still being edited after the last try: a record changed since it was saved is LEFT as the window
-  // has it, never overwritten. Its own save follows, and main's save guard settles it against the
+  // A record changed since it was last saved is LEFT as the window has it, never overwritten, and not
+  // told to the index as the phone's. ALWAYS compared, not only while the save timer is set: the 300 ms
+  // timer can fire (and its save start) while the book is being read, so the timer is clear, the read
+  // is older than the edit, and overwriting the edit with it let markKnown wave the old copy through on
+  // the next save (Fable, #3425). Its own save follows, and main's save guard settles it against the
   // phone's copy, keeping whichever loses (lib/main/phone-folded.js).
-  const editedHere = (n, r) => editing && savedAs.get(n + ':' + r.id) !== JSON.stringify(r);
+  const editedHere = (n, r) => savedAs.get(n + ':' + r.id) !== JSON.stringify(r);
   const deleted = new Set((Array.isArray(fresh.tombstones) ? fresh.tombstones : [])
     .filter((t) => t && typeof t === 'object').map((t) => t.collection + ':' + t.id));
   const part = {};
@@ -401,8 +456,9 @@ async function mergeCollectionsFromDisk(names) {
     const onDisk = new Set();
     const rows = [];
     const took = [];
-    for (const f of fresh[n]) {
-      if (!f || typeof f !== 'object') continue;
+    for (const raw of fresh[n]) {
+      if (!raw || typeof raw !== 'object') continue;
+      const f = n === 'printLog' && typeof KhaytStoreValidate !== 'undefined' ? KhaytStoreValidate.normalizeOrder(raw) : raw;
       const r = f.id != null ? byId.get(f.id) : null;
       if (f.id != null) onDisk.add(f.id);
       if (r && editedHere(n, r)) {
@@ -434,6 +490,71 @@ async function mergeCollectionsFromDisk(names) {
     }
   } catch (e) { console.error('lan-book-updated: markKnown failed:', e); }
   return true;
+}
+
+/**
+ * WHAT A PHONE'S CHANGE REDRAWS. Not initialRender, which re-runs the boot checks (recurring orders,
+ * subscription billing, due-date notices) and redraws every screen, settings included, for each push.
+ *
+ * THE OPEN SCREEN, exactly as opening it draws it: switchTab(the open tab) is a re-render that keeps the
+ * place (renderer/shell.js), and it draws every list and figure on that screen, so a screen is never
+ * left showing an old balance because one of the collections it reads was not on a list here (Fable,
+ * #3425: Customers open, a phone records a payment, the balance stayed old until a tab change). The
+ * screens not open are drawn when opened. BOOK_TABS are the screens that show the book; the others
+ * (settings, the calculator, the converters, the print library) hold their own unsaved inputs and are
+ * never redrawn under someone (test/lan-book-readback.test.js checks every tab is one or the other).
+ *
+ * BOOK_UPDATE_RENDERS: what is drawn OUTSIDE the open screen, from these collections: the Jobs count
+ * on its tab button, the waiting-list count, the machine list in Settings.
+ */
+const BOOK_TABS = Object.freeze(['dashboard-tab', 'queue-tab', 'logs-tab', 'clients-tab', 'expenses-tab', 'waste-tab',
+  'inventory-tab', 'analytics-tab', 'catalog-tab', 'portfolio-tab', 'gift-cards-tab']);
+const BOOK_UPDATE_RENDERS = Object.freeze({
+  printLog: ['updateTabBadges'],
+  waitingList: ['updateWaitingBadge'],
+  waitingListHistory: ['updateWaitingBadge'],
+  machMaintTasks: ['renderMachines'],
+  machMaintLog: ['renderMachines'],
+});
+/** Collections no screen shows: a push of only these redraws nothing. */
+const BOOK_UPDATE_UNSHOWN = Object.freeze(['tombstones', 'auditLog']);
+
+/**
+ * Redraw after a phone's change, keeping the person at the keyboard where they were: a field being
+ * typed in that a redraw replaced gets its focus, text and caret back on its successor (same id),
+ * so a search box or a filter is not emptied under someone mid-word while a phone syncs.
+ */
+function renderAfterBookUpdate(names) {
+  const fns = [];
+  for (const n of names) for (const f of (BOOK_UPDATE_RENDERS[n] || [])) if (!fns.includes(f)) fns.push(f);
+  const shown = names.some((n) => !BOOK_UPDATE_UNSHOWN.includes(n));
+  const open = typeof document.querySelector === 'function' ? document.querySelector('.tab-content.active') : null;
+  const tab = shown && open && BOOK_TABS.includes(open.id) && typeof globalThis.switchTab === 'function' ? open.id : null;
+  if (!fns.length && !tab) return;
+  const active = document.activeElement;
+  const typing = active && active.id && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) ? {
+    id: active.id, value: active.value,
+    start: typeof active.selectionStart === 'number' ? active.selectionStart : null,
+    end: typeof active.selectionEnd === 'number' ? active.selectionEnd : null,
+  } : null;
+  if (tab) { try { globalThis.switchTab(tab); } catch (e) { console.error('lan-book-updated: switchTab:', e); } }
+  for (const f of fns) {
+    const fn = typeof globalThis[f] === 'function' ? globalThis[f] : null;
+    if (!fn) continue;   // the Bed Ready flavour ships without some screens
+    try { fn(); } catch (e) { console.error('lan-book-updated: ' + f + ':', e); }
+  }
+  try { if (typeof i18n !== 'undefined') i18n.applyToDom(); } catch (_) { /* labels only */ }
+  try { if (typeof refreshCurrencyLabels === 'function') refreshCurrencyLabels(); } catch (_) { /* labels only */ }
+  if (typing && document.activeElement !== active) {
+    const now = document.getElementById(typing.id);
+    if (now && now !== active && /^(INPUT|TEXTAREA|SELECT)$/.test(now.tagName)) {
+      if (now.value !== typing.value) now.value = typing.value;
+      try { now.focus({ preventScroll: true }); } catch (_) { now.focus(); }
+      if (typing.start !== null && typeof now.setSelectionRange === 'function') {
+        try { now.setSelectionRange(typing.start, typing.end); } catch (_) { /* not a text field */ }
+      }
+    }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -576,6 +697,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (open) open(document.getElementById('settings-panel-general') ? 'general' : 'data');
       btn.scrollIntoView({ block: 'center' });
       if (!btn.disabled) btn.click();
+    } else if (cmd === 'report-problem') {
+      // Help ▸ "Report a problem or idea…" (renderer/beta-thanks-sheet.js).
+      window.KhaytReportSheet?.open?.();
     }
   });
 
@@ -837,6 +961,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (k === 'id' || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
           order[k] = v;
         }
+        // A phone's Fail QC (lib/lan-rest.js orderQcFail) wrote a waste row and took grams off spools
+        // in the same write: this copy takes them too, before its save below, or the save would write
+        // the shelf back as it was and the row would be lost.
+        takeLanWasteAndSpools(payload);
         // What the move OWES (the customer's message, webhooks, deduction) was
         // written with it (lib/lan-owed.js) and is drained, not run here: the
         // same drain runs at launch for a move made with this window closed.
@@ -859,8 +987,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderLogs();
         renderKanban();
         renderDashboard();
-        // `quiet`: a change that is not a move (a phone's Keep as proof adds a file): no status toast.
-        if (!payload.quiet) toast('📱 ' + t('ord.status_updated_phone', { id, status: order.status }), 'info', 3000);
+        // A phone's Fail QC (it carries its waste row): say what happened, not "status → qc" for a
+        // job that stayed in QC as a scrapped record; and redraw Analytics, whose scrap rate and
+        // waste it just changed (Fable on #3432, L5).
+        const qcFailed = !!(payload.waste && payload.changed && payload.changed.qcStatus === 'fail');
+        if (qcFailed && typeof renderAnalytics === 'function') renderAnalytics();
+        if (qcFailed) {
+          toast(t(order.scrapped ? 'ord.qc_failed_phone_scrap' : 'ord.qc_failed_phone_requeue', { id }), 'info', 4000);
+        } else if (!payload.quiet) {
+          // `quiet`: a change that is not a move (a phone's Keep as proof adds a file): no status toast.
+          toast('📱 ' + t('ord.status_updated_phone', { id, status: order.status }), 'info', 3000);
+        }
       } else if (idx !== -1) {
         // Every sender of this shape (the portal's quote approval, the carrier
         // webhooks, the storefront) has ALREADY WRITTEN the record to disk.
@@ -988,7 +1125,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const names = Array.isArray(payload && payload.collections) ? payload.collections.filter((n) => typeof n === 'string') : [];
     if (!names.length) return;
     try {
-      if (await mergeCollectionsFromDisk(names)) initialRender();
+      if (await mergeCollectionsFromDisk(names)) renderAfterBookUpdate(names);
     } catch (e) { console.error('lan-book-updated:', e); }
   });
 

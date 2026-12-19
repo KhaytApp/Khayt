@@ -20,8 +20,7 @@ struct LicenceProofSheet: View {
 
     /// The whole catalogue is made sellable only with a code or a page.
     private var noProof: Bool {
-        code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        ModelLicence.cleanProof(code).isEmpty && ModelLicence.cleanProof(link).isEmpty
     }
     @Environment(\.dismiss) private var dismiss
 

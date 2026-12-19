@@ -903,14 +903,31 @@ async function openTeamModal() {
   } catch (e) { toast('✗ ' + e.message, 'error'); return; }
   const roleLabel = (r) => t('role.' + r) || r;
   const rolesOpts = ['manager', 'operator', 'viewer'].map((r) => html`<option value="${r}">${roleLabel(r)}</option>`);
-  const rows = members.map((m) => html`<div class="card" data-mem="${m.email}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin-bottom:6px;">
-      <div><div style="font-size:var(--fs-body, 13px);">${m.email}</div><div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${roleLabel(m.role)}${m.verified ? '' : ' · ' + t('team.unverified') || 'unverified'}</div></div>
+  // "Can watch cameras" (lib/member-cameras.js): a switch on viewer rows, the owner's alone to
+  // move; "always" for the roles it never holds; nothing from a server that does not send it.
+  const MC = typeof KhaytMemberCameras !== 'undefined' ? KhaytMemberCameras : null;
+  const myRole = c.role || 'owner';
+  const camCell = (m) => (MC ? MC.cell(m, myRole) : { kind: 'none' });
+  const camHtml = (m) => {
+    const cell = camCell(m);
+    if (cell.kind === 'always') return html`<span class="mcam-always">${t('mcam.always')}</span>`;
+    if (cell.kind !== 'switch') return '';
+    return html`<span class="mcam-cell"><button type="button" class="iu-switch${cell.on ? ' on' : ''}" role="switch" aria-checked="${String(cell.on)}" aria-label="${t('mcam.can')}" title="${t('mcam.can')}" data-cam="${m.email}"${cell.editable ? '' : html` disabled`}><span class="iu-knob"></span></button><span>${t('mcam.can')}</span></span>`;
+  };
+  const anySwitch = members.some((m) => camCell(m).kind === 'switch');
+  const rows = members.map((m) => html`<div class="card mcam-row" data-mem="${m.email}">
+      <div class="mcam-line">
+      <div class="mcam-who"><div style="font-size:var(--fs-body, 13px);">${m.email}</div><div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${roleLabel(m.role)}${m.verified ? '' : ' · ' + t('team.unverified') || 'unverified'}</div></div>
+      ${camHtml(m)}
       ${m.role === 'owner' ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('team.owner') || 'owner'}</span>` : html`<button class="btn danger small" data-rm="${m.email}">${t('common.remove') || 'Remove'}</button>`}
+      </div>
+      <div class="mcam-note" data-cam-note="${m.email}" role="alert" hidden></div>
     </div>`);
   openFormModal({
     title: t('team.title') || 'Team',
     noSave: true,
     bodyHtml: html`<div id="teamList">${rows}</div>
+      ${anySwitch ? html`<p class="mcam-hint">${t(myRole === 'owner' ? 'mcam.hint_owner' : 'mcam.hint_not_owner')}</p>` : ''}
       <hr style="border:none;border-top:1px solid var(--border-soft);margin:12px 0;">
       <label>${t('team.invite_label') || 'Invite a member'}</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -921,6 +938,46 @@ async function openTeamModal() {
       <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:8px;">${t('team.invite_hint') || 'They get an emailed code, choose “Join a team” in Khayt, and unlock with the shop’s shared sync passphrase.'}</p>
       <span id="teamResult" style="font-size:var(--fs-meta, 12px);"></span>`,
     onMount(modal) {
+      modal.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => flipCameras(modal, b)));
+      // One flip at a time per row; the switch shows what the server last said, never a guess.
+      async function flipCameras(modal, b) {
+        if (!MC || b.disabled || b.getAttribute('aria-busy') === 'true') return;
+        const email = b.dataset.cam;
+        const row = members.find((m) => m && m.email === email);
+        if (!row) return;
+        const note = modal.querySelector(`[data-cam-note="${CSS.escape(email)}"]`);
+        if (note) { note.hidden = true; note.textContent = ''; }
+        const want = !(row.canWatchCameras === true);
+        b.setAttribute('aria-busy', 'true');
+        let r = null;
+        try { r = await window.hubAPI.cloudMemberCameras({ url: c.url, shopId: c.shopId, token: c.token, email, allowed: want }); } catch (_) { r = null; }
+        b.removeAttribute('aria-busy');
+        // Refused by the internet-use switch: it says why itself (preload reportBlocked).
+        if (r && r.blocked) return;
+        const ans = r && r.ok ? MC.answer(r.status, r.body, email) : MC.answer(0, null, email);
+        if (ans.ok) {
+          members = MC.apply(members, ans);
+          const now = members.find((m) => m && m.email === email);
+          const on = !!(now && now.canWatchCameras === true);
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-checked', String(on));
+          return;
+        }
+        if (ans.reread) {
+          // Gone from the team: read the list again and drop the rows it no longer has.
+          toast(t(ans.say), 'warning');
+          try {
+            const fresh = await window.hubAPI.cloudMembersList({ url: c.url, shopId: c.shopId, token: c.token });
+            if (fresh && fresh.ok && Array.isArray(fresh.members)) {
+              members = fresh.members;
+              const keep = new Set(members.map((m) => m && m.email));
+              modal.querySelectorAll('[data-mem]').forEach((el) => { if (!keep.has(el.dataset.mem)) el.remove(); });
+            }
+          } catch (_) { /* the toast already said it */ }
+          return;
+        }
+        if (note) { note.textContent = t(ans.say); note.hidden = false; }
+      }
       modal.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
         const email = b.dataset.rm;
         // Say what removal does and does not do. It revokes the token, so the
@@ -7911,6 +7968,8 @@ function renderNtfySettings() {
     // them — renderPrivacySettings in particular, which now has to refresh when
     // AI consent changes. test/settings-exports.test.js keeps the list honest.
     renderPrivacySettings,
+    // Help ▸ Report a problem or idea… offers the same email code step (beta-thanks-sheet.js).
+    showVerifyEmailModal,
     renderApiTokensSettings,
     renderShippingSettings,
     renderTelemetrySettings,

@@ -80,6 +80,10 @@ struct OrderDetailPage: View {
     @State private var voiding = false
     /// "Duplicate job" (Figma 455:372), built by the host (duplicate-job-lan.md).
     @State private var duplicating = false
+    /// Fail QC (Figma 531:3): what the sheet opens on, read off the book.
+    @State private var failingQc: QcFailPhone.State?
+    /// The screenshots' sample form (debug); nil opens the sheet empty.
+    @State private var qcFailStart: QcFailPhone.Form?
     @State private var creditPaper: CreditPaperSubject?
     #if DEBUG
     private static var reversalShown = false
@@ -234,6 +238,14 @@ struct OrderDetailPage: View {
         .task { if !api.mayWriteBook { await api.refreshMacCan() } }
         #if DEBUG
         .task { if KhaytAPIClient.debugDuplicateShot != nil { duplicating = true } }
+        .task {
+            if let mode = KhaytAPIClient.debugQcFailShot, order.status == "qc",
+               let state = api.qcFailState(orderId: order.id) {
+                KhaytAPIClient.debugQcFailShot = nil
+                qcFailStart = KhaytAPIClient.debugQcFailForm(mode)
+                failingQc = state
+            }
+        }
         #endif
         // Send quote: the customer page link through the share sheet. Only a
         // share the sheet reports done (a send, or Copy Link) marks it sent.
@@ -272,6 +284,14 @@ struct OrderDetailPage: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+        }
+        .sheet(item: $failingQc) { state in
+            QcFailSheet(order: order, state: state, onDone: { done in
+                // What the move to Pending said (QC reprints off), as any move's.
+                moveNotes = done.notes
+                Task { await onChanged() }
+            }, start: qcFailStart)
+                .presentationDetents([.large])
         }
         .sheet(isPresented: $duplicating) {
             DuplicateJobSheet(order: order, isQuote: isQuote, machines: machines, currency: currency)
@@ -814,17 +834,30 @@ struct OrderDetailPage: View {
                 .disabled(true)
             }
         } else if Self.qcHoldsCancel(status: order.status, voided: order.voided || reversal?.voided == true) {
-            // The Mac never cancels a job in QC: its Cancel asks for the
-            // inspection's result (scrap, reprint or back to Pending), so the
-            // pass rate and the scrap cost count it. The phone has no QC-fail
-            // sheet yet, so it sends the person there (plan j11-qc-fail-parity).
-            Button {} label: {
-                Image(systemName: "xmark.circle")
-                Text(L10n.tr("job.cancel_qc"))
-                Text(L10n.tr("job.cancel_qc.why"))
+            // A job in QC is never cancelled (Turki, Dec 16): it is failed —
+            // scrapped, reprinted or sent back to Pending — so the pass rate and
+            // the scrap cost count it. On the phone that holds the book, the
+            // QC-fail sheet (531:3); elsewhere a greyed row to the Mac (QF·6).
+            if api.mayFailQc {
+                Button(role: .destructive) { openQcFail() } label: {
+                    Label(L10n.tr("qcfail.title"), systemImage: "xmark.seal")
+                }
+                .disabled(!api.canWrite || isUpdating || moves.pending != nil)
+            } else {
+                Button {} label: {
+                    Image(systemName: "xmark.seal")
+                    Text(L10n.tr("qcfail.on_mac"))
+                    Text(L10n.tr("qcfail.on_mac.why"))
+                }
+                .disabled(true)
             }
-            .disabled(true)
         }
+    }
+
+    /// The QC-fail sheet, on the phone that holds the book; elsewhere why not.
+    private func openQcFail() {
+        if let state = api.qcFailState(orderId: order.id) { failingQc = state }
+        else { errorMessage = api.qcFailRefusal(orderId: order.id) }
     }
 
     /// Whether More lists Cancel job at all (either row): not on a quote,
@@ -920,6 +953,9 @@ struct OrderDetailPage: View {
             if api.mayMarkDelivered { handingOver = true } else { shipping = true }
         case "ship": shipping = true
         case "record_payment": recordingPayment = true
+        // Leaving inspection for anywhere but Completed is a failed check: the
+        // QC-fail sheet, never a bare move that records no failure.
+        case "fail_check": openQcFail()
         default:
             if let to = step.to { Task { await setStatus(to) } }
         }
@@ -1191,6 +1227,13 @@ struct OrderDetailPage: View {
     private func setStatus(_ status: String) async {
         // One write at a time: a double tap must not send two moves.
         guard status != order.status, !isUpdating else { return }
+        // Every move here (stepper, next-step bar, Undo) passes this: a job in
+        // QC sent back would skip recording the failure and its waste.
+        if OrderStatus.qcHoldsMove(from: order.status, to: status) {
+            errorMessage = L10n.tr("job.cancel_qc.why")
+            CompanionHaptics.warning()
+            return
+        }
         isUpdating = true
         defer { isUpdating = false }
         do {
@@ -1504,6 +1547,8 @@ struct OrderDetailContent: View {
     /// on a finished job, and Completed once it was handed over.
     nonisolated static func inert(status: String, current: OrderStatus?, mayMarkDelivered: Bool) -> Set<OrderStatus> {
         var out: Set<OrderStatus> = [.quote, .shipped]
+        // A job in QC is not stepped back: that is a failed check (the Mac's).
+        if status == OrderStatus.qc.rawValue { out.formUnion(OrderStatus.qcSendsBack) }
         if !(mayMarkDelivered && status == OrderStatus.completed.rawValue) { out.insert(.delivered) }
         if current == .delivered || current == .shipped { out.insert(.completed) }
         return out

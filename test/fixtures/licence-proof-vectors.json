@@ -1,0 +1,1001 @@
+{
+  "_about": [
+    "The rules behind \"I have a licence to sell prints\" and its \"also for the other models by this designer\" option.",
+    "lib/model-licence.js is held to this file by test/licence-proof-vectors.test.js, and KhaytCore ModelLicence (the Mac's, and so the iPhone's) by mac/KhaytCore/Tests/KhaytCoreTests/LicenceProofVectorTests.swift. updatedAt is the JavaScript's own stamp; the Mac stamps through its edit step.",
+    "DECIDED for Turki (Dec 17): empty proof fields are written as \"\" on every app, never removed, so a sync merge cannot bring an old code, page or end date back from an older copy. Designer names compare with invisible characters removed, trimmed, lower-cased one character at a time, and without the Latin accents (U+0300-036F), the Arabic vowel marks (U+064B-0652, U+0670) and the tatweel (U+0640) - and no other folding: not a dakuten, a Devanagari vowel sign, an Arabic hamza, ß, a ligature or a final sigma. An empty name matches nothing. A link is http(s), a host of letter-or-digit labels, an optional port, a path with no space or invisible character, and never a user part. Proof fields are trimmed of whitespace and invisible characters."
+  ],
+  "knownDivergences": [],
+  "library": [
+    {
+      "id": "a",
+      "name": "Dragon Egg Box",
+      "source": "Studio Fernández",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "b",
+      "name": "Wyvern Lamp",
+      "source": "studio fernandez",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "c",
+      "name": "Castle Planter",
+      "source": " Studio Fernandez ",
+      "licence": "personal"
+    },
+    {
+      "id": "d",
+      "name": "Our Bracket",
+      "source": "Studio Fernandez",
+      "licence": "own"
+    },
+    {
+      "id": "e",
+      "name": "Someone else",
+      "source": "Other Studio",
+      "licence": "cc-by"
+    },
+    {
+      "id": "f",
+      "name": "Lantern",
+      "source": "م\u064Fح\u064Eم\u064E\u0651د الحربي",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "g",
+      "name": "Vase",
+      "source": "محمد الحربي",
+      "licence": "sdfl"
+    },
+    {
+      "id": "h",
+      "name": "Bowl",
+      "source": "م\u064Fحم\u0651د الحربي",
+      "licence": ""
+    },
+    {
+      "id": "i",
+      "name": "Tray",
+      "source": "محمد",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "j",
+      "name": "No source",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "k",
+      "name": "Linked",
+      "source": "https://printables.com/@sf",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "l",
+      "name": "Bought already",
+      "source": "STUDIO FERNANDEZ",
+      "licence": "commercial"
+    },
+    {
+      "id": "m",
+      "name": "Same page",
+      "source": "https://printables.com/@sf",
+      "licence": "personal"
+    },
+    {
+      "id": "n",
+      "name": "Pigeon",
+      "source": "ハト工房",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "o",
+      "name": "Bat",
+      "source": "バト工房",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "p",
+      "name": "Rama",
+      "source": "राम",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "q",
+      "name": "Rm",
+      "source": "रम",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "r",
+      "name": "Ahmad",
+      "source": "أحمد",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "s",
+      "name": "Ahmad unmarked",
+      "source": "احمد",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "t",
+      "name": "Street",
+      "source": "Straße",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "u",
+      "name": "Street ss",
+      "source": "Strasse",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "v",
+      "name": "Ligature",
+      "source": "ﬁx",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "w",
+      "name": "No ligature",
+      "source": "fix",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "x",
+      "name": "Upper road",
+      "source": "ΟΔΟΣ",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "y",
+      "name": "Final sigma",
+      "source": "οδος",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "z",
+      "name": "Plain sigma",
+      "source": "οδοσ",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "aa",
+      "name": "Trailing ZWSP",
+      "source": "Whale3D\u200B",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "ab",
+      "name": "Leading BOM",
+      "source": "\uFEFFWhale3D",
+      "licence": "sdfl"
+    },
+    {
+      "id": "ac",
+      "name": "Plain",
+      "source": "whale3d",
+      "licence": ""
+    },
+    {
+      "id": "ad",
+      "name": "Mark only",
+      "source": "\u0301",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "ae",
+      "name": "Tatweel",
+      "source": "مح\u0640\u0640مد الحربي",
+      "licence": "personal"
+    },
+    {
+      "id": "af",
+      "name": "Dotted I",
+      "source": "İstanbul Prints",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "ag",
+      "name": "Plain i",
+      "source": "istanbul prints",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "ah",
+      "name": "Joiner inside",
+      "source": "Whale\u20603D",
+      "licence": "cc-by-nc"
+    },
+    {
+      "id": "ai",
+      "name": "Our other bracket",
+      "source": "Studio Fernandez",
+      "licence": " OWN "
+    }
+  ],
+  "sameDesigner": [
+    {
+      "name": "Latin accents, case and spaces fold; own work and itself never; a bought one is still listed",
+      "of": "a",
+      "expect": [
+        "b",
+        "c",
+        "l"
+      ]
+    },
+    {
+      "name": "from the plain spelling, the accented one is found",
+      "of": "b",
+      "expect": [
+        "a",
+        "c",
+        "l"
+      ]
+    },
+    {
+      "name": "Arabic with and without vowel marks, or stretched with a tatweel, is one designer",
+      "of": "f",
+      "expect": [
+        "g",
+        "h",
+        "ae"
+      ]
+    },
+    {
+      "name": "Arabic, from the unmarked spelling",
+      "of": "g",
+      "expect": [
+        "f",
+        "h",
+        "ae"
+      ]
+    },
+    {
+      "name": "a dakuten makes another name (ハト is not バト)",
+      "of": "n",
+      "expect": []
+    },
+    {
+      "name": "a Devanagari vowel sign makes another name (राम is not रम)",
+      "of": "p",
+      "expect": []
+    },
+    {
+      "name": "a hamza makes another name (أحمد is not احمد)",
+      "of": "r",
+      "expect": []
+    },
+    {
+      "name": "ß is not ss",
+      "of": "t",
+      "expect": []
+    },
+    {
+      "name": "a ligature is not its letters",
+      "of": "v",
+      "expect": []
+    },
+    {
+      "name": "capitals lower one letter at a time: ΟΔΟΣ is οδοσ, not οδος",
+      "of": "x",
+      "expect": [
+        "z"
+      ]
+    },
+    {
+      "name": "a final sigma is its own letter",
+      "of": "y",
+      "expect": []
+    },
+    {
+      "name": "a trailing zero-width space, a leading BOM and a word joiner inside are never a difference",
+      "of": "aa",
+      "expect": [
+        "ab",
+        "ac",
+        "ah"
+      ]
+    },
+    {
+      "name": "a name of marks only is no name, and matches nothing (not the models with no source)",
+      "of": "ad",
+      "expect": []
+    },
+    {
+      "name": "a dotted capital I lowers to i",
+      "of": "af",
+      "expect": [
+        "ag"
+      ]
+    },
+    {
+      "name": "a shorter name is a different designer",
+      "of": "i",
+      "expect": []
+    },
+    {
+      "name": "another designer only",
+      "of": "e",
+      "expect": []
+    },
+    {
+      "name": "no source, no designer",
+      "of": "j",
+      "expect": []
+    },
+    {
+      "name": "a web address is not a designer, even when another model shares it",
+      "of": "k",
+      "expect": []
+    },
+    {
+      "name": "the shop's own work still finds the designer's other models",
+      "of": "d",
+      "expect": [
+        "a",
+        "b",
+        "c",
+        "l"
+      ]
+    }
+  ],
+  "proofProblem": [
+    {
+      "name": "nothing at all, one model",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "an end date alone, one model",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-01-31",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "an end date alone cannot widen",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-01-31",
+        "widen": 3
+      },
+      "expect": "whole_needs_proof"
+    },
+    {
+      "name": "spaces are not a code",
+      "input": {
+        "code": "   ",
+        "url": "",
+        "expires": "",
+        "widen": 1
+      },
+      "expect": "whole_needs_proof"
+    },
+    {
+      "name": "a code widens",
+      "input": {
+        "code": "SF-1",
+        "url": "",
+        "expires": "",
+        "widen": 3
+      },
+      "expect": null
+    },
+    {
+      "name": "a page widens",
+      "input": {
+        "code": "",
+        "url": "https://patreon.com/sf",
+        "expires": "",
+        "widen": 3
+      },
+      "expect": null
+    },
+    {
+      "name": "http, upper-case scheme, port, query, fragment",
+      "input": {
+        "code": "",
+        "url": "HTTP://Shop.Example.com:8080/p?tier=merchant#x",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "a bare host",
+      "input": {
+        "code": "",
+        "url": "http://localhost",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "an IPv6 literal: a licence page has a name",
+      "input": {
+        "code": "",
+        "url": "http://[::1]/licence",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a host in Arabic letters",
+      "input": {
+        "code": "",
+        "url": "https://مثال.السعودية/ترخيص",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "a hyphen inside a label",
+      "input": {
+        "code": "",
+        "url": "https://whale-3d.example",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "an invisible character after the link is trimmed",
+      "input": {
+        "code": "",
+        "url": "https://patreon.com/sf\u200B",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "a user part is never a page (it would open other.example)",
+      "input": {
+        "code": "",
+        "url": "https://patreon.com@other.example/x",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "two @",
+      "input": {
+        "code": "",
+        "url": "https://a@b@c",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a zero-width space for a host",
+      "input": {
+        "code": "",
+        "url": "http://\u200B/x",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a dot for a host",
+      "input": {
+        "code": "",
+        "url": "http://.",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a hyphen for a host",
+      "input": {
+        "code": "",
+        "url": "http://-",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "brackets with a dot",
+      "input": {
+        "code": "",
+        "url": "http://[.]",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "an empty label",
+      "input": {
+        "code": "",
+        "url": "http://a..b",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a label starting with a hyphen",
+      "input": {
+        "code": "",
+        "url": "http://-a.example",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a label ending with a hyphen",
+      "input": {
+        "code": "",
+        "url": "http://a-.example",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a port of six digits",
+      "input": {
+        "code": "",
+        "url": "http://a.example:123456",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a colon with no port",
+      "input": {
+        "code": "",
+        "url": "http://a.example:",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a zero-width space inside the path",
+      "input": {
+        "code": "",
+        "url": "https://a.example/x\u200By",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a no-break space inside the path",
+      "input": {
+        "code": "",
+        "url": "https://a.example/x\u00A0y",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a zero-width space is no code",
+      "input": {
+        "code": "\u200B",
+        "url": "",
+        "expires": "",
+        "widen": 1
+      },
+      "expect": "whole_needs_proof"
+    },
+    {
+      "name": "marks and joiners are no code",
+      "input": {
+        "code": "\u2060\u200E\uFEFF",
+        "url": "",
+        "expires": "",
+        "widen": 1
+      },
+      "expect": "whole_needs_proof"
+    },
+    {
+      "name": "a zero-width space is no page",
+      "input": {
+        "code": "",
+        "url": "\u200B",
+        "expires": "",
+        "widen": 1
+      },
+      "expect": "whole_needs_proof"
+    },
+    {
+      "name": "a date with an invisible end is read",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-01-31\u200B",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "not a leap century",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2100-02-29",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "a leap century",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2000-02-29",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "April 31",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-04-31",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "month 0",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-00-10",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "day 0",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-01-00",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "full-width digits",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "２０２７-01-31",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "Arabic-Indic digits",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "٢٠٢٧-٠١-٣١",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "link trimmed before it is checked",
+      "input": {
+        "code": "",
+        "url": "  https://patreon.com/sf  ",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "no host, only a port",
+      "input": {
+        "code": "",
+        "url": "http://:80",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "no host after the user",
+      "input": {
+        "code": "",
+        "url": "https://user@/x",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "nothing after the scheme",
+      "input": {
+        "code": "",
+        "url": "https://",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a space inside",
+      "input": {
+        "code": "",
+        "url": "https://a.b/x y",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "not http(s)",
+      "input": {
+        "code": "",
+        "url": "ftp://files.example.com/x",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a script link",
+      "input": {
+        "code": "",
+        "url": "javascript:alert(1)",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "no scheme",
+      "input": {
+        "code": "",
+        "url": "patreon.com/sf",
+        "expires": "",
+        "widen": 0
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a bad link is named before a missing proof",
+      "input": {
+        "code": "",
+        "url": "ftp://x",
+        "expires": "",
+        "widen": 2
+      },
+      "expect": "bad_link"
+    },
+    {
+      "name": "a real leap day",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2028-02-29",
+        "widen": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "not a leap year",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-02-29",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "February 30",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-02-30",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "month 13",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-13-01",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "day/month/year",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "31/01/2027",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "one-digit month",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-1-31",
+        "widen": 0
+      },
+      "expect": "bad_date"
+    },
+    {
+      "name": "a bad date is named before a missing proof",
+      "input": {
+        "code": "",
+        "url": "",
+        "expires": "2027-02-30",
+        "widen": 2
+      },
+      "expect": "bad_date"
+    }
+  ],
+  "applyProof": [
+    {
+      "name": "every field given",
+      "record": {
+        "id": "a",
+        "licence": "cc-by-nc"
+      },
+      "proof": {
+        "code": "SF-1",
+        "url": "https://patreon.com/sf",
+        "expires": "2027-01-31"
+      },
+      "now": 123,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "SF-1",
+        "licenceUrl": "https://patreon.com/sf",
+        "licenceExpires": "2027-01-31",
+        "updatedAt": 123
+      }
+    },
+    {
+      "name": "trimmed",
+      "record": {
+        "id": "a",
+        "licence": "personal"
+      },
+      "proof": {
+        "code": "  SF-1 ",
+        "url": " https://patreon.com/sf ",
+        "expires": " 2027-01-31 "
+      },
+      "now": 5,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "SF-1",
+        "licenceUrl": "https://patreon.com/sf",
+        "licenceExpires": "2027-01-31",
+        "updatedAt": 5
+      }
+    },
+    {
+      "name": "renewed with no end date: the old date is written over with \"\", not removed",
+      "record": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "OLD",
+        "licenceUrl": "https://old.example.com",
+        "licenceExpires": "2026-01-31"
+      },
+      "proof": {
+        "code": "NEW",
+        "url": "",
+        "expires": ""
+      },
+      "now": 7,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "NEW",
+        "licenceUrl": "",
+        "licenceExpires": "",
+        "updatedAt": 7
+      }
+    },
+    {
+      "name": "invisible ends are trimmed off what is kept",
+      "record": {
+        "id": "a",
+        "licence": "cc-by-nc"
+      },
+      "proof": {
+        "code": "\u200BSF-1\u200E",
+        "url": "\uFEFFhttps://patreon.com/sf",
+        "expires": "2027-01-31\u2060"
+      },
+      "now": 11,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "SF-1",
+        "licenceUrl": "https://patreon.com/sf",
+        "licenceExpires": "2027-01-31",
+        "updatedAt": 11
+      }
+    },
+    {
+      "name": "a code of one zero-width space is kept as \"\"",
+      "record": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "OLD"
+      },
+      "proof": {
+        "code": "\u200B",
+        "url": "",
+        "expires": ""
+      },
+      "now": 13,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "licenceCode": "",
+        "licenceUrl": "",
+        "licenceExpires": "",
+        "updatedAt": 13
+      }
+    },
+    {
+      "name": "nothing given: three \"\" fields, still commercial",
+      "record": {
+        "id": "a",
+        "licence": "sdfl",
+        "name": "Kept"
+      },
+      "proof": {
+        "code": "",
+        "url": "",
+        "expires": ""
+      },
+      "now": 9,
+      "expect": {
+        "id": "a",
+        "licence": "commercial",
+        "name": "Kept",
+        "licenceCode": "",
+        "licenceUrl": "",
+        "licenceExpires": "",
+        "updatedAt": 9
+      }
+    }
+  ]
+}

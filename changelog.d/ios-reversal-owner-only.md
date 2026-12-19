@@ -1,1 +1,0 @@
-- iPhone: voiding an invoice and issuing a credit note check on the phone itself that it is the owner's, not only on the screens.

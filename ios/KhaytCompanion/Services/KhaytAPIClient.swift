@@ -289,6 +289,9 @@ final class KhaytAPIClient: ObservableObject {
         static let cancelJob = "cancel-job"
         static let declineQuote = "decline-quote"
         static let markDelivered = "mark-delivered"
+        /// `POST /api/orders/:id/qc-fail`, served for a role with
+        /// `orders:write` (Windows/Linux first; the Mac's follows).
+        static let qcFail = "qc-fail"
     }
 
     /// Whether this phone writes the book itself (the shop's rule runs here).
@@ -462,6 +465,7 @@ final class KhaytAPIClient: ObservableObject {
     func managerRoute(_ path: String, method: String = "POST", body: [String: JSONValue] = [:], form: String,
                       already: String? = nil, currency: String? = nil, notFound: String? = nil,
                       signedReply: Bool = false, landed: (() -> Bool)? = nil,
+                      refusal: ((Int, Data) -> KhaytAPIError?)? = nil,
                       payment: (amount: Double, method: String, paidBefore: Double, auditSeen: [String])? = nil)
         async throws -> Data {
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
@@ -518,6 +522,8 @@ final class KhaytAPIClient: ObservableObject {
             if let notFound, DeviceRole.refusedScope(status: status, body: data) == "owner" {
                 throw KhaytAPIError.server(notFound)
             }
+            // The route's own codes first, where it has words of its own.
+            if let said = refusal?(status, data) { throw said }
             if let said = Self.managerRefusal(data, status: status, already: already, currency: currency) { throw said }
             throw try decodeAPIError(data, status: status)
         }
@@ -918,8 +924,11 @@ final class KhaytAPIClient: ObservableObject {
         }
     }
 
-    func fetchStatus() async throws -> ShopStatus {
-        if let local = await fromBook({ try await $0.status() }) { return local }
+    /// `fromMac`: the Mac's own answer, now, or an error; never the book's
+    /// status nor a remembered answer. For "Test connection" and pairing,
+    /// which say whether the Mac answers.
+    func fetchStatus(fromMac: Bool = false) async throws -> ShopStatus {
+        if !fromMac, let local = await fromBook({ try await $0.status() }) { return local }
         // A phone with no book (a floor phone) learns the shop's internet
         // switch from this answer (#2640, H1). The Mac includes `network` only
         // for a request whose device signature verified, and signs its answer
@@ -940,7 +949,7 @@ final class KhaytAPIClient: ObservableObject {
             // Refused or unreadable: the plain read below, as before. Nothing
             // it says touches the gate.
         }
-        return try await get(Self.statusPath, requiresPin: false, as: ShopStatus.self)
+        return try await get(Self.statusPath, requiresPin: false, as: ShopStatus.self, remembers: !fromMac)
     }
 
     static let statusPath = "/api/status?format=json"
@@ -1089,8 +1098,13 @@ final class KhaytAPIClient: ObservableObject {
         return snap
     }
 
+    /// Only an answer the Mac gave NOW. Never the remembered one: off the
+    /// shop's Wi-Fi, `get` handed back the last answer the phone had stored,
+    /// hours old, and it went out as the shop's own live reading ("LIVE 5 s
+    /// ago", Big U1 still at 7 % of an earlier job). It even counted as a
+    /// success, so the relay was never asked (Dec 18).
     func fetchMachinesLive() async throws -> [MachineLiveStatus] {
-        try await get("/api/machines/live", requiresPin: true, as: [MachineLiveStatus].self)
+        try await get("/api/machines/live", requiresPin: true, as: [MachineLiveStatus].self, remembers: false)
     }
 
     /// One job by id — open or among the recent finished ones — for a screen
@@ -2932,11 +2946,22 @@ final class KhaytAPIClient: ObservableObject {
     /**
      * Record a failed print where it happened.
      *
-     * Into the book when this phone keeps one, deduction and all, and sent on
-     * like any edit — see `BookWriter.logWaste`. Over the wire otherwise, where
-     * the desktop stamps the SHOP'S calendar day, so the phone sends none.
+     * A phone that keeps the book and takes filament off a spool sends it to
+     * the Mac when the Mac answers (`wasteOnMac`): the Mac takes the grams off
+     * its own figure and the phone pulls, so two phones never send whole-spool
+     * weights over each other (Fable on #3433, M3). Into the book otherwise,
+     * deduction and all, and sent on like any edit — see `BookWriter.logWaste`.
+     * Over the wire for a phone without the book, where the desktop stamps the
+     * SHOP'S calendar day, so the phone sends none.
      */
     func logWaste(_ entry: WasteEntry, form: String? = nil) async throws {
+        if let book = writableBook, book.exists, macTakesMoves, entry.deduct, entry.weight > 0,
+           try await wasteOnMac(entry, form: form, book: book) {
+            return
+        }
+        // A send whose answer never came is not ALSO written here: that would
+        // be the second deduction. Its retry goes to the Mac with the same key.
+        if let form, unconfirmedWaste.contains(form) { throw WasteUnconfirmed() }
         if try await writeLocally({ try $0.logWaste(entry) }) { return }
         let body = try Self.sortedEncoder.encode(entry)
         let (data, response) = try await request(
@@ -3714,6 +3739,129 @@ final class KhaytAPIClient: ObservableObject {
         return .available(CameraSource(url: url, rotate: int("rotate"), flipH: bool("flipH"), flipV: bool("flipV")))
     }
 
+    /// What the Mac said to "keep this camera awake" (`POST
+    /// /api/machines/{id}/camera/awake`, agreed with the Mac lane Dec 18).
+    /// A Snapmaker U1 rewrites its still only while a Snapmaker client holds
+    /// `camera.start_monitor`, a call its socket takes beside firmware
+    /// upgrades: the Mac makes it, never the phone. One lease per machine,
+    /// 90 s, renewed while the page is open; never a stop.
+    enum CameraAwake: Equatable, Sendable {
+        /// Held awake for the next 90 s.
+        case kept
+        /// The Mac tried and the printer did not answer: ask again later.
+        case unreachable
+        /// Not a camera that needs waking: stop asking for this page.
+        case notNeeded
+        /// An older Mac, the desktop, an unknown machine, or a role that may
+        /// not: stop asking for this page.
+        case unsupported
+        /// No answer at all (off the Wi-Fi, the Mac not at its address, or
+        /// a move not yet proven): ask again later.
+        case unanswered
+        /// This phone cannot sign a call to the Mac at all: the sample shop,
+        /// no address, or no device key from this Mac (paired by PIN only).
+        /// Nothing on the page changes that, so stop asking for this page.
+        case cannotSign(String)
+
+        /// Worth asking again on the next round.
+        var asksAgain: Bool { self == .kept || self == .unreachable || self == .unanswered }
+
+        /// For the log and `lastCameraAwake`.
+        var word: String {
+            switch self {
+            case .kept: "kept"
+            case .unreachable: "printer-unreachable"
+            case .notNeeded: "not-needed"
+            case .unsupported: "unsupported"
+            case .unanswered: "unanswered"
+            case .cannotSign(let why): "cannot-sign:" + why
+            }
+        }
+    }
+
+    /// The last awake call: when, to which address, what came of it, and
+    /// for a call that never got an answer, why (a URLError code, or the
+    /// status of an answer that was not one). Before this, a call that never
+    /// reached the Mac was asked again every 45 s and said nothing anywhere
+    /// (Big U1 test, Dec 19).
+    struct CameraAwakeNote: Equatable, Sendable {
+        let at: Date
+        let address: String
+        let result: CameraAwake
+        let detail: String
+
+        /// This phone can't wake the Mac's camera until it is paired again:
+        /// no device key from this Mac, or a move made by hand not yet proven.
+        /// The camera page says so in one line (Dev Hub, Dec 19).
+        var phoneCannotWake: Bool { result == .cannotSign("no-device-key") || detail == "move-unproven" }
+
+        /// One line for Diagnostics: "12:04:31 · 192.168.68.61:3219 · unanswered · URLError -1004".
+        var diagnosticsLine: String {
+            let time = at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale).gregorian())
+            return [time, address, result.word, detail].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+    }
+    private(set) var lastCameraAwake: CameraAwakeNote?
+    nonisolated static let awakeLog = Logger(subsystem: "com.khaytapp.companion", category: "camera-awake")
+
+    /// Why this phone cannot sign a call to the Mac, or nil when it can.
+    /// A move made by hand is not here: it is proven in the background, and
+    /// the page asks again once it is.
+    var cameraAwakeBlocker: String? {
+        if settings.isSampleShop { return "sample-shop" }
+        if settings.baseURL == nil { return "no-address" }
+        if settings.moveUnproven { return nil }
+        guard let device = settings.device, !device.identityKey.isEmpty else { return "no-device-key" }
+        return device.identityKey == settings.macIdentityKey ? nil : "key-from-another-mac"
+    }
+
+    /// A failed call, in a few words: the URLError's code where there is one.
+    nonisolated static func awakeMiss(_ error: Error) -> String {
+        var inner: Error = error
+        if case KhaytAPIError.transport(let wrapped) = error { inner = wrapped }
+        if let url = inner as? URLError { return "URLError \(url.code.rawValue)" }
+        if let api = inner as? KhaytAPIError { return "\(api)" }
+        return String(describing: type(of: inner))
+    }
+
+    /// Asked every `CameraPoll.awakeEvery` while a camera page is open.
+    func cameraAwake(machineId: String, now: Date = Date()) async -> CameraAwake {
+        let address = settings.baseURL.map { "\($0.host() ?? "?"):\($0.port ?? 0)" } ?? "none"
+        let result: CameraAwake
+        var detail = ""
+        if let why = cameraAwakeBlocker {
+            result = .cannotSign(why)
+        } else if settings.moveUnproven || usableDevice == nil {
+            result = .unanswered; detail = "move-unproven"
+        } else {
+            do {
+                let answer = try await signedLanCall(path: "/api/machines/\(Self.routeSegment(machineId))/camera/awake",
+                                                     method: "POST")
+                result = Self.cameraAwake(status: answer.status, body: answer.body)
+                detail = "status \(answer.status)"
+            } catch {
+                result = .unanswered; detail = Self.awakeMiss(error)
+            }
+        }
+        lastCameraAwake = CameraAwakeNote(at: now, address: address, result: result, detail: detail)
+        let line = "awake \(machineId) via \(address): \(result.word) \(detail)"
+        switch result {
+        case .kept, .notNeeded: Self.awakeLog.info("\(line, privacy: .public)")
+        default: Self.awakeLog.error("\(line, privacy: .public)")
+        }
+        return result
+    }
+
+    /// The answer's meaning, from its status and body alone (for the tests).
+    nonisolated static func cameraAwake(status: Int, body: Data) -> CameraAwake {
+        if status == 404 || status == 403 || status == 405 { return .unsupported }
+        guard status == 200, let o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
+            return .unanswered
+        }
+        if o["needed"] as? Bool == false { return .notNeeded }
+        return o["ok"] as? Bool == true ? .kept : .unreachable
+    }
+
     /// Is this response a frame worth reading? `checkSnapshotHeaders`, asked
     /// BEFORE the body is kept: a redirect, a non-image or anything over the
     /// rule's size limit is refused, and 204/503 mean "no frame yet", not broken.
@@ -4284,6 +4432,59 @@ final class KhaytAPIClient: ObservableObject {
         return plan.notices.map(BookWriter.sentence(for:))
     }
 
+    /// A failed print that takes filament, logged by the Mac: `POST
+    /// /api/waste` (the Mac deducts on its own figure, `lib/lan-rest.js`
+    /// wasteCreate), then the Mac's book pulled. Nil-free: true when the Mac
+    /// took it; false to write it here (no Mac right now, or the request never
+    /// left). A send that may have landed is asked once more with the same
+    /// Idempotency-Key, which the Mac replays rather than log twice; with
+    /// still no answer it throws `WasteUnconfirmed` and writes nothing here.
+    func wasteOnMac(_ entry: WasteEntry, form: String?, book: CompanionBook) async throws -> Bool {
+        guard await macAnswersSoon() else { return false }
+        await refreshPendingCount()
+        if pendingCount > 0 { _ = try? await sendPendingChanges() }
+        let body = try Self.sortedEncoder.encode(entry)
+        let key = form ?? "waste:" + UUID().uuidString
+        // Changed after a send with no answer (Dev Hub, Dec 17): the edited
+        // form would go with a NEW key, so a first send that did land would
+        // leave two rows and two deductions. Ask the Mac's book first.
+        if let first = unconfirmedFirst[key], first.body != body {
+            do { try await pullBook(into: book) } catch { throw WasteUnconfirmed() }
+            let landed = Self.wasteLanded(first.entry, in: try book.read(), seen: first.seen)
+            unconfirmedWaste.remove(key)
+            unconfirmedFirst[key] = nil
+            forgetIdempotency(form: key)
+            if landed { throw WasteAlreadyLogged() }
+            // Not on the Mac: the first never landed, and this is a new send.
+        }
+        let seen = Self.wasteIds(try book.read())
+        func send() async throws -> (Data, URLResponse) {
+            try await request(path: "/api/waste", method: "POST", body: body, requiresPin: true,
+                              headers: idempotency(form: key, body: body))
+        }
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await send()
+        } catch where Self.neverSent(error) {
+            forgetIdempotency(form: key)
+            return false
+        } catch {
+            do {
+                (data, response) = try await send()
+            } catch {
+                unconfirmedWaste.insert(key)
+                if unconfirmedFirst[key] == nil { unconfirmedFirst[key] = (entry, body, seen) }
+                throw WasteUnconfirmed()
+            }
+        }
+        unconfirmedWaste.remove(key)
+        unconfirmedFirst[key] = nil
+        forgetIdempotency(form: key)
+        try ensureOK(data, response)
+        _ = try? await pullBook(into: book)
+        return true
+    }
+
     /// How long the Mac has to answer before a stock-taking move is written
     /// here instead. Its LAN replies take milliseconds; a phone off-site, or a
     /// Mac asleep, only ever times out.
@@ -4392,6 +4593,40 @@ final class KhaytAPIClient: ObservableObject {
     /// form has sent keeps its own key, so a field edited and changed back
     /// sends the first key again — that first attempt may have landed.
     private var formKeys: [String: [Data: String]] = [:]
+
+    /// Waste forms whose send got no answer: their retry goes to the Mac (the
+    /// same key), never into this book as a second deduction.
+    var unconfirmedWaste: Set<String> = []
+
+    /// The first send of each unconfirmed form: what it said, and the waste
+    /// rows the book held before it, so a changed retry can look for it.
+    var unconfirmedFirst: [String: (entry: WasteEntry, body: Data, seen: Set<String>)] = [:]
+
+    /// The ids of the book's waste rows.
+    nonisolated static func wasteIds(_ store: [String: JSONValue]) -> Set<String> {
+        guard case .array(let rows)? = store["wasteLog"] else { return [] }
+        var ids = Set<String>()
+        for case .object(let o) in rows { if case .string(let id)? = o["id"] { ids.insert(id) } }
+        return ids
+    }
+
+    /// Whether the Mac's book holds `entry` as a row it did not hold before
+    /// the send (`seen`): the same material, failure, grams, reason, notes
+    /// and machine, as `lib/lan-rest.js` wasteCreate writes them.
+    nonisolated static func wasteLanded(_ entry: WasteEntry, in store: [String: JSONValue], seen: Set<String>) -> Bool {
+        guard case .array(let rows)? = store["wasteLog"] else { return false }
+        func text(_ o: [String: JSONValue], _ k: String) -> String {
+            if case .string(let v)? = o[k] { return v }; return ""
+        }
+        for case .object(let o) in rows {
+            guard case .string(let id)? = o["id"], !seen.contains(id) else { continue }
+            guard case .number(let w)? = o["weight"], abs(w - entry.weight) < 0.0005 else { continue }
+            if text(o, "material") == entry.material, text(o, "failureType") == entry.failureType,
+               text(o, "reason") == entry.reason, text(o, "notes") == entry.notes,
+               text(o, "machineId") == (entry.machineId ?? "") { return true }
+        }
+        return false
+    }
 
     func idempotency(form: String?, body: Data) -> [String: String] {
         guard let form, !form.isEmpty else { return [:] }
@@ -4569,7 +4804,9 @@ final class KhaytAPIClient: ObservableObject {
         guard settings.isConfigured else { throw KhaytAPIError.notConfigured }
         let status: ShopStatus
         do {
-            status = try await fetchStatus()
+            // The Mac itself: off its Wi-Fi, the book's status or a remembered
+            // answer read "Connected. 3 jobs in the queue" (Dec 18 sweep).
+            status = try await fetchStatus(fromMac: true)
         } catch let err as KhaytAPIError {
             switch err {
             case .transport, .notConfigured, .invalidURL:
@@ -4585,7 +4822,7 @@ final class KhaytAPIClient: ObservableObject {
             )
         }
         do {
-            _ = try await fetchQueue()
+            _ = try await get("/api/queue", requiresPin: true, as: [QueueOrder].self, remembers: false)
         } catch let err as KhaytAPIError {
             if case .unauthorized = err {
                 throw KhaytAPIError.unauthorized
@@ -4613,7 +4850,11 @@ final class KhaytAPIClient: ObservableObject {
      * unreachability is papered over, and even then the staleness is published
      * rather than pretended away.
      */
-    private func get<T: Codable>(_ path: String, requiresPin: Bool, as type: T.Type) async throws -> T {
+    ///
+    /// `remembers: false` is for what is only true NOW (the printers' live
+    /// readings): neither stored nor served from the store.
+    private func get<T: Codable>(_ path: String, requiresPin: Bool, as type: T.Type,
+                                 remembers: Bool = true) async throws -> T {
         let started = ShopGate.generation
         do {
             let (data, response) = try await request(path: path, method: "GET", body: nil, requiresPin: requiresPin)
@@ -4622,11 +4863,12 @@ final class KhaytAPIClient: ObservableObject {
                 throw try decodeAPIError(data, status: http.statusCode)
             }
             let value = try JSONDecoder().decode(T.self, from: data)
+            guard remembers else { return value }
             await CompanionCache.shared.store(value, for: path, startedUnder: started)
             servingCachedSince = nil
             return value
         } catch {
-            guard Self.isUnreachable(error),
+            guard remembers, Self.isUnreachable(error),
                   let cached = await CompanionCache.shared.load(T.self, for: path) else { throw error }
             servingCachedSince = cached.storedAt
             return cached.value
@@ -5040,11 +5282,19 @@ final class KhaytAPIClient: ObservableObject {
     /// no answer.
     func signedLanAnswer(path: String, method: String, body: Data? = nil,
                          headers: [String: String] = [:]) async -> (status: Int, body: Data, signed: Bool)? {
-        guard !settings.isSampleShop, let device = usableDevice, let url = try? makeURL(path: path) else { return nil }
+        try? await signedLanCall(path: path, method: method, body: body, headers: headers)
+    }
+
+    /// `signedLanAnswer`, saying why there was no answer: `notConfigured`
+    /// when this phone cannot sign, else the transport's own error.
+    func signedLanCall(path: String, method: String, body: Data? = nil,
+                       headers: [String: String] = [:]) async throws -> (status: Int, body: Data, signed: Bool) {
+        guard !settings.isSampleShop, let device = usableDevice else { throw KhaytAPIError.notConfigured }
+        let url = try makeURL(path: path)
         let nonce = MacIdentity.nonce()
-        guard let (data, response) = try? await send(url, method: method, body: body, auth: .device(device),
-                                                     headers: headers, nonce: nonce),
-              let http = response as? HTTPURLResponse else { return nil }
+        let (data, response) = try await send(url, method: method, body: body, auth: .device(device),
+                                              headers: headers, nonce: nonce)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         let signed = DeviceKey.verifiesReply(device, nonce: nonce, status: http.statusCode, body: data,
                                              replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac"))
         return (http.statusCode, data, signed)
@@ -5795,6 +6045,19 @@ extension KhaytAPIClient {
 
 /// A stage move the Mac did not answer (`updateOrderStatus`), after asking
 /// it what the job says now.
+/// A failed print sent to the Mac with no answer back: it may be logged
+/// there. Tapping Log again sends the same key, which the Mac replays.
+struct WasteUnconfirmed: Error, LocalizedError, Equatable {
+    var errorDescription: String? { L10n.tr("waste.unconfirmed") }
+}
+
+/// A changed retry after an unanswered send, when the Mac's book shows the
+/// first one did land: nothing more is sent (no second row, no second
+/// deduction); a change is made on the Mac.
+struct WasteAlreadyLogged: Error, LocalizedError, Equatable {
+    var errorDescription: String? { L10n.tr("waste.first_logged") }
+}
+
 enum MoveUnconfirmed: Error, LocalizedError, Equatable {
     /// The Mac answered the re-read: the job is not at the new stage.
     case notMoved

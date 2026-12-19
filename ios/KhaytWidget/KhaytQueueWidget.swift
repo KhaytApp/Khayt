@@ -220,7 +220,9 @@ struct KhaytQueueWidgetView: View {
                 // snapshot is old: the time left was the app's word back then.
                 let ends = endsLine(p, stale: stale)
                 ViewThatFits(in: .horizontal) {
-                    Text("ETA \(eta)" + (ends.map { " · " + $0 } ?? ""))
+                    // Looked up as "ETA %@", then the clock: a String built
+                    // first would be shown as typed, in English.
+                    Text(verbatim: String(localized: "ETA \(eta)") + (ends.map { " · " + $0 } ?? ""))
                     VStack(alignment: .leading, spacing: 1) {
                         Text("ETA \(eta)")
                         if let ends { Text(verbatim: ends) }

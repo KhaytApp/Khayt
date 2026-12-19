@@ -119,6 +119,9 @@ const KNOWN_ABSENT = {
     ['KhaytInternetUse', 'renderer/update-ui.js'],
     ['KhaytInternetUse', 'renderer/app-boot.js'],
     ['KhaytPhonePairing', 'renderer/settings.js'],
+    // Help ▸ "Report a problem or idea…" is Khayt's beta thank-you (Khayt Cloud); Bed Ready's Help
+    // keeps "Report an Issue" and never sends 'report-problem', and the read is guarded.
+    ['KhaytReportSheet', 'renderer/app-boot.js'],
     // A LAN move's owed customer message (lib/lan-owed.js): customer updates
     // are Khayt's business feature; the drain's read is guarded, so Bed Ready
     // drains its deductions and webhooks and simply sends no customer update.

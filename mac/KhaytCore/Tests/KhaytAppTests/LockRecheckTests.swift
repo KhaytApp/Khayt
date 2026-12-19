@@ -125,6 +125,27 @@ struct LockRecheckTests {
         #expect(shop.moveProblem == Self.notAllowed(shop))
     }
 
+    // beta.46 review: the report sheet spends the OWNER's Khayt Cloud account
+    @Test("Report a problem asks the lock before using the shop's Khayt Cloud account")
+    func betaReportAsksTheLock() async throws {
+        let shop = await Self.shop()
+        #expect(await shop.signIn("OP-x", pin: "3333") == .ok)   // operator
+        shop.moveProblem = nil
+        #expect(!shop.betaSignedIn, "anybody else reports on khaytapp.com, as if signed out")
+        #expect(shop.moveProblem == nil, "choosing the path says nothing: it is read while the sheet is drawn")
+        #expect(await shop.requestBetaVerify() == .problem(Self.notAllowed(shop)))
+        #expect(await shop.verifyBetaEmail(code: "123456") == Self.notAllowed(shop))
+        #expect(await shop.betaMe() == .web(.signedOut))
+        shop.lockNow()
+        #expect(await shop.signIn("OP-o", pin: "1111") == .ok)   // owner
+        shop.moveProblem = nil
+        #expect(await shop.requestBetaVerify() != .problem(Self.notAllowed(shop)))
+        // Every call that carries the account's token goes through the lock-checked session.
+        let src = try Self.source("Shop+BetaReport.swift")
+        #expect(!src.contains("await vaultSession() else { return .web"), "use betaSession(), which asks the lock")
+        #expect(src.components(separatedBy: "await betaSession()").count - 1 == 3)
+    }
+
     // N3
     @Test("adding models to the library asks the lock")
     func libraryImport() async {

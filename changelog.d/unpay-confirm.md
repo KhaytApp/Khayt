@@ -1,1 +1,0 @@
-- Clicking the green ✓ in the Orders Log no longer clears a payment straight away. It asks first and says how much will be cleared; Cancel is the default.

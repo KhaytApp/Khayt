@@ -167,7 +167,7 @@ struct PaymentPlanSheet: View {
                         .buttonStyle(.link)
                     }
                     if !reopened {
-                        Button(shop.words.callIt("jpc.remove")) { rows.remove(at: i) }.buttonStyle(.link)
+                        Button(shop.words.callIt("jpc.remove")) { rows.removeAll { $0.id == row.id } }.buttonStyle(.link)
                     }
                 }
             }
@@ -181,15 +181,15 @@ struct PaymentPlanSheet: View {
             if !locked && !reopened {
                 HStack(spacing: 10) {
                     field("ppd.amount") {
-                        TextField("", text: amountText(i))
+                        TextField("", text: amountText(row.id))
                             .multilineTextAlignment(.leading).monospacedDigit()
                             .environment(\.layoutDirection, .leftToRight)
                             .frame(width: 100)
                     }
                     field("ppd.due_date") {
-                        DatePicker("", selection: dayBinding(i), displayedComponents: .date).labelsHidden()
+                        DatePicker("", selection: dayBinding(row.id), displayedComponents: .date).labelsHidden()
                     }
-                    field("inst.note") { TextField("", text: $rows[i].note) }
+                    field("inst.note") { TextField("", text: noteText(row.id)) }
                 }
             }
         }
@@ -260,13 +260,25 @@ struct PaymentPlanSheet: View {
     // MARK: - Doing
 
     /// The amount box: what was typed, else the draft's figure at the currency's places.
-    private func amountText(_ i: Int) -> Binding<String> {
-        let key = rows[i].id
-        return Binding(
-            get: { Self.boxText(rows[i], typed: typed, digits: digits) },
+    /// The boxes find their row by ID, never by position: a box still editing when its row's
+    /// Remove is pressed (a link takes no focus) writes once more after the row is gone, and by
+    /// position that was past the end (a crash) or the NEXT row's amount (beta.46 review).
+    private func amountText(_ key: String) -> Binding<String> {
+        Binding(
+            get: { rows.first { $0.id == key }.map { Self.boxText($0, typed: typed, digits: digits) } ?? "" },
             set: { text in
+                guard let i = rows.firstIndex(where: { $0.id == key }) else { return }
                 typed[key] = text
                 rows[i].amount = Self.amount(typed: text)
+            })
+    }
+
+    private func noteText(_ key: String) -> Binding<String> {
+        Binding(
+            get: { rows.first { $0.id == key }?.note ?? "" },
+            set: { text in
+                guard let i = rows.firstIndex(where: { $0.id == key }) else { return }
+                rows[i].note = text
             })
     }
 
@@ -303,9 +315,12 @@ struct PaymentPlanSheet: View {
         }
     }
 
-    private func dayBinding(_ i: Int) -> Binding<Date> {
-        Binding(get: { Recurring.day(rows[i].dueDate) ?? Date() },
-                set: { rows[i].dueDate = Recurring.string($0) })
+    private func dayBinding(_ key: String) -> Binding<Date> {
+        Binding(get: { rows.first { $0.id == key }.flatMap { Recurring.day($0.dueDate) } ?? Date() },
+                set: { day in
+                    guard let i = rows.firstIndex(where: { $0.id == key }) else { return }
+                    rows[i].dueDate = Recurring.string(day)
+                })
     }
 
     private static func newId() -> String { Shop.uids("INS", count: 1).first ?? "INS-" + UUID().uuidString.prefix(8) }

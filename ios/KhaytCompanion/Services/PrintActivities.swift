@@ -127,6 +127,31 @@ final class PrintActivities {
         return out
     }
 
+    /// Of the running cards, the ones that repeat a machine another card
+    /// already shows: all but the one that started last. Two for one printer
+    /// were seen on a Lock Screen (Dec 18); only one is ever moved, so the
+    /// other would stand there unchanged. Ids and start times, for the tests.
+    nonisolated static func extras(_ cards: [(id: String, machineId: String, startedAt: Date?)]) -> Set<String> {
+        var keep: [String: (id: String, startedAt: Date?)] = [:]
+        var extra = Set<String>()
+        for c in cards {
+            guard let k = keep[c.machineId] else { keep[c.machineId] = (c.id, c.startedAt); continue }
+            if (c.startedAt ?? .distantPast) > (k.startedAt ?? .distantPast) {
+                extra.insert(k.id); keep[c.machineId] = (c.id, c.startedAt)
+            } else {
+                extra.insert(c.id)
+            }
+        }
+        return extra
+    }
+
+    /// Ends the repeats `extras` names, at once.
+    private func endRepeats() async {
+        let cards = Activity<PrintActivityAttributes>.activities.filter { Self.isRunning($0.activityState) }
+        let extra = Self.extras(cards.map { ($0.id, $0.attributes.machineId, $0.content.state.startedAt) })
+        for a in cards where extra.contains(a.id) { await a.end(nil, dismissalPolicy: .immediate) }
+    }
+
     /// While a card is up, the app asks the printers whenever it is open, on
     /// any tab. Readings came only while a printer screen was showing, so a
     /// phone opened on Orders never heard the finish and left the card as it was.
@@ -139,8 +164,12 @@ final class PrintActivities {
 
     func apply(_ readings: [String: MachineLiveStatus], now: Date = Date()) async {
         guard settings.liveActivities, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        await endRepeats()
         let live = running()
-        for step in PrintActivityPlan.steps(readings: readings, running: live.mapValues(\.content.state), now: now) {
+        // A printer not heard from lately says nothing here: it neither
+        // starts a card nor ends one (`LivePrinters.heard`).
+        let heard = LivePrinters.heard(readings, now: now)
+        for step in PrintActivityPlan.steps(readings: heard, running: live.mapValues(\.content.state), now: now) {
             switch step {
             case let .start(id, name, state):
                 // Refused when Live Activities are off for the app or the

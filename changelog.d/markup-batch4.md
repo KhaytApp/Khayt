@@ -1,1 +1,0 @@
-- The guided tour, the Simple-mode "part of Professional" panel, the quote form's materials, the accent picker, the payment plan dialog and the colour planner's slot map are written with the escaping html tag, so every value is shown as text (#128, fourth area)

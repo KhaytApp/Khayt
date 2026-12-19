@@ -1,1 +1,0 @@
-- Fixed: Voiding a job, or crediting it in full, now gives the gift-card money it was paid with back to the card. The card used to stay spent while the job's receivable stayed in credit.

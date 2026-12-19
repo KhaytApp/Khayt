@@ -826,13 +826,22 @@ final class SignOutLeavesNoShopTests: XCTestCase {
 /// A point some work stops at until the test lets it go — and that ignores
 /// cancellation, so cancelling the work does not end the wait early: the
 /// race is then decided by what the work does next, not by the cancel.
+///
+/// `reached` waits at most 30 s (a guard against hanging, generous for a
+/// loaded runner). Work that takes another path and never comes
+/// to the hold fails the test, naming the hold, instead of hanging the whole
+/// "Companion unit tests" step (Dec 17: runs sat 73 min to 2 h with no result).
 final class Hold: @unchecked Sendable {
+    /// Named in the failure. By default, the test that made it.
+    let name: String
     private let lock = NSLock()
     private var waiting: CheckedContinuation<Void, Never>?
-    private var arrived: CheckedContinuation<Void, Never>?
+    private var arrived: CheckedContinuation<Bool, Never>?
     private var hasArrived = false
     private var released = false
     private var used = false
+
+    init(_ name: String = #function) { self.name = name }
 
     /// The first caller waits here until `release`; later callers pass.
     func once() async {
@@ -847,18 +856,31 @@ final class Hold: @unchecked Sendable {
             hasArrived = true
             let a = arrived; arrived = nil
             lock.unlock()
-            a?.resume()
+            a?.resume(returning: true)
         }
     }
 
-    /// Wait until the work is held.
-    func reached() async {
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+    /// Wait until the work is held: at most `seconds`, then the test fails
+    /// (unless `failing` is false). Returns whether the work came.
+    @discardableResult
+    func reached(within seconds: Double = 30, failing: Bool = true,
+                 file: StaticString = #filePath, line: UInt = #line) async -> Bool {
+        let came: Bool = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
             lock.lock()
-            if hasArrived { lock.unlock(); c.resume(); return }
+            if hasArrived { lock.unlock(); c.resume(returning: true); return }
             arrived = c
             lock.unlock()
+            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { [self] in
+                lock.lock()
+                let a = arrived; arrived = nil
+                lock.unlock()
+                a?.resume(returning: false)
+            }
         }
+        if !came, failing {
+            XCTFail("the work never reached the hold \(name) in \(String(format: "%g", seconds)) s", file: file, line: line)
+        }
+        return came
     }
 
     func release() {
@@ -894,11 +916,11 @@ final class MarkedIndex: JobIndex, @unchecked Sendable {
 /// test lets it go.
 final class HeldMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var store: [String: JSONValue] = [:]
-    nonisolated(unsafe) static var hold = Hold()
+    nonisolated(unsafe) static var hold = Hold("HeldMac (GET /api/store)")
     nonisolated(unsafe) static var answered = false
     /// URLSession stopped a request: it was cancelled before it finished.
     nonisolated(unsafe) static var stopped = false
-    static func reset() { store = [:]; hold = Hold(); answered = false; stopped = false }
+    static func reset() { store = [:]; hold = Hold("HeldMac (GET /api/store)"); answered = false; stopped = false }
 
     private struct Pull: Encodable {
         let whole: Bool

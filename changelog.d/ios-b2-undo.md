@@ -1,1 +1,0 @@
-- iPhone: the changes waiting to reach the Mac are listed one by one, each with Undo (UI review B2). Undo takes back only what the Mac cannot already have: a change that was sent, may have arrived, touches money or was kept by the Mac says why it cannot be undone. A phone that cannot record what it is about to send does not send it.
