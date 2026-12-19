@@ -1711,6 +1711,28 @@ A paired phone saying a machine's plate is empty: the phone's **"Bed is clear"**
 
 It is not refused while the printer is printing: a stamp made before a print ends is simply older than that print's end, and the rules ignore it. Sending it twice writes a newer stamp and changes nothing else.
 
+### `POST /api/machines/{machineId}/camera/awake`
+
+> **Mac only** (Dec 2026). `lib/lan-server.js` does not serve it: the desktop answers `404`, which the phone reads as "not supported" and goes on reading the still by itself.
+
+A paired phone showing a printer's camera asks the Mac to keep it awake. A Snapmaker U1 on stock firmware rewrites its picture (`/server/files/camera/monitor.jpg`) only while one of its clients asks, about every 2 seconds (~0.5 fps, a firmware limit), so a phone reading the still by itself saw the plate as it was minutes ago. The body is empty.
+
+**A lease, not a switch.** Each call holds the camera awake for **90 seconds** from now. The phone calls when its camera page opens and every 45 seconds while it stays open. There is no stop: when the phone goes, the lease lapses and the Mac stops renewing (it never sends the printer a stop). One lease per machine, shared by every phone: a call sets its end to the later of what it was and now + 90 s, so calls never stack. While a lease is live the Mac renews the printer's `camera.start_monitor` once a minute, as it does for a tile on its own screen.
+
+**Requires a signed, enrolled phone.** The owner PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`.
+
+**Role:** `machines:read` in `lib/device-roles.js`: any phone that may see the machines, a viewer's included. It sends the printer `camera.start_monitor` and nothing else (`lib/webcam.js wsMethodAllowed`).
+
+**Responses** (signed back):
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"ok":true,"until":"<ISO 8601>"}` | the printer was asked and answered; kept awake until then |
+| 200 | `{"ok":true,"needed":false}` | this camera needs no waking (not a U1, no camera, or not in service): the phone stops calling for this page |
+| 200 | `{"ok":false,"reason":"unreachable"}` | the printer did not answer this time; the lease stands, so the phone keeps calling every 45 s |
+| 404 | `{"ok":false,"reason":"no-machine"}` | no machine in use with that id. A bare 404 (no body) is a Mac that predates the route, or the desktop: the same "not supported" |
+| 503 | `{"ok":false,"reason":"busy"}` | the app is starting |
+
 ### `GET /api/orders/{id}/timelapse`
 
 > **Both computers** (the Mac since Nov 2026; Windows/Linux since Dec 2026, `lib/lan-server.js` with `lib/main/timelapse-keep.js`). The answers are `lib/timelapse-attach.js phoneState` / `keepAnswer` on both, held to `test/fixtures/timelapse-phone-vectors.json`.

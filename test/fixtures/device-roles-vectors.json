@@ -943,6 +943,28 @@
     "required": "import:write",
     "role": "viewer"
    }
+  },
+  {
+   "why": "a viewer may keep a printer's camera awake while the phone shows it",
+   "role": "viewer",
+   "path": "/api/machines/m1/camera/awake",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "machines:read",
+    "role": "viewer"
+   }
+  },
+  {
+   "why": "an operator may keep a printer's camera awake",
+   "role": "operator",
+   "path": "/api/machines/m1/camera/awake",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "machines:read",
+    "role": "operator"
+   }
   }
  ],
  "phonePaths": [
@@ -1180,6 +1202,11 @@
    "GET",
    "/api/store/import-request/r1",
    "import:write"
+  ],
+  [
+   "POST",
+   "/api/machines/m1/camera/awake",
+   "machines:read"
   ]
  ],
  "requests": [
