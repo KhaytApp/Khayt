@@ -1,1 +1,0 @@
-- Mac: a printer's camera on Machines fills its card's width again, at the camera's own shape. Since 4.0.0-beta.46 it could shrink to a small picture in a wide black strip (the Light pill cut to "Li…") when a frame or a Right now block arrived after the cards were measured.

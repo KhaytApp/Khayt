@@ -1,2 +1,0 @@
-- Mac: when a job fails QC with QC switched off, its history now says why it went back to Pending ("QC failed"), on the Mac's own sheet and from a paired phone, as the Windows and Linux app already did.
-- Mac: a printer camera that doesn't answer is no longer asked again straight away while it is on screen. It waits the usual 1 or 2 seconds after each failed try, as the other apps do.

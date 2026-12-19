@@ -4,6 +4,10 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 
 ## [Unreleased]
 
+- A phone's Fail QC now accepts only an inspector from the shop's own list of active staff. The pickers on the desk and the phone already offered only that list. A name from anywhere else is refused, and nothing is written.
+- When a phone fails QC on a job with QC switched off, the `qc_failed` webhook still reports the job's status as `qc`. It used to say `pending`, because by the time it went out the job was already back in Pending. The desk and the Mac already sent `qc`.
+- When a phone fails a job's QC, the desktop now says what happened: the job was scrapped, or it went back to Pending. It used to show only "status → qc". Analytics is redrawn too, so its scrap rate and waste include the failure straight away.
+- Printers: the camera picture on each printer card now shows and stays current, refreshed every 2 seconds while the Printers screen is open. Before, it said "Camera…" and never showed a picture. The larger live view refreshes every second. A picture that hasn't changed isn't sent or redrawn again. A camera that has only a video stream and no still picture now says "Camera offline", since the app can't show that stream. The rule is lib/webcam.js cameraFeed, held to test/fixtures/camera-feed-vectors.json for the Mac and the iPhone, which play a camera's video stream in the live view.
 - iPhone: Settings ▸ About ▸ "Report a problem or idea…" for beta helpers. When the phone is signed in to Khayt Cloud, a sheet sends the report (Problem / Idea / Wording, the text, and an optional screenshot checked for customer details) with the app and version filled in. The name on the helpers list and an optional GitHub username are asked on the first report only, and a GitHub name not yet proven shows the `khayt-helper:` code to post. When the phone is signed out, or Khayt Cloud can't take the report, it opens khaytapp.com/beta-thanks in Safari, with anything typed copied first. The app says "Thank you" and links to the page; it shows no prices or plans.
 - iPhone: a failed print that takes filament off a spool is now logged by the Mac whenever the Mac answers. The Mac takes the grams off its own figure, and the phone then pulls the Mac's book, so two phones no longer send whole-spool weights over each other. With no Mac, it is logged on the phone as before. If the Mac's answer gets lost, the phone never also logs it; tapping Log again won't log it twice.
 - iPhone: a job in QC can now be failed from the phone that holds the shop's book, using the same sheet as the Mac (in 9 languages). You choose what went wrong, the severity (required), the reason, the filament wasted and the inspector, and you see the true cost. Then you scrap or reprint the job, or, with QC reprints off, send it back to Pending. Everything is written together, or not at all. A reprint made on the phone takes no invoice number. A phone without the book shows "Fail QC on the Mac" instead.
@@ -11031,6 +11035,29 @@ missing its dot. And a Prusa can be sent binary G-code.
   test; it is now, over real HTTP, and the same tests pass against the handler
   before the lift. The window is also told about the record that was written
   rather than a draft built before the write.
+
+## [4.0.0-beta.47] - 2026-12-19
+
+*Khayt for macOS only. The Windows and Linux app is on its own version — see
+[VERSIONING.md](./VERSIONING.md).*
+
+This release makes printer cameras keep up: a camera refreshes at the printer's own pace while you look at it, fills its card again, and stays awake for a paired iPhone. A paired phone can also fail a job at QC against the Mac.
+
+### Added
+
+- **Mac: a phone paired with the Mac can fail a job at QC.** The phone's Fail QC was greyed out against a Mac, because only the Windows/Linux app served it. The Mac now records the failure, its waste row and the grams used, then ends the job by the shop's QC setting: kept as a scrapped record, or back to Pending. A job in QC is never cancelled. Whoever may move jobs may do it, from a paired phone only.
+- Mac: a paired phone showing a printer's camera can ask the Mac to keep it awake (`POST /api/machines/{id}/camera/awake`). Any role that may see the machines can ask. Each call holds the camera awake for 90 seconds, and the phone renews it every 45 seconds while its camera page is open. A Snapmaker U1 makes a new picture only while it is asked, so a phone on the shop's Wi-Fi no longer shows a plate minutes old. The Mac never sends the printer a stop, and the hold lapses when the phone goes.
+
+### Changed
+
+- Mac: a printer's camera refreshes at the printer's own rate while it is on screen, every 2 seconds on Machines and every second in the larger live view, instead of every 5. A camera nobody is looking at stays at 5 seconds. A Snapmaker U1 on stock firmware writes a new picture only about every 2 seconds, so that is as smooth as its camera gets. A printer that is slow to answer no longer holds up the other cameras, and a picture that has not changed is not drawn again.
+
+### Fixed
+
+- Mac: a printer's camera on Machines fills its card's width again, at the camera's own shape. Since 4.0.0-beta.46 it could shrink to a small picture in a wide black strip (the Light pill cut to "Li…") when a frame or a Right now block arrived after the cards were measured.
+- Mac: when a job fails QC with QC switched off, its history now says why it went back to Pending ("QC failed"), on the Mac's own sheet and from a paired phone, as the Windows and Linux app already did.
+- Mac: when a job fails QC on the Mac with QC switched off, the `qc_failed` webhook now reports the job's status as `qc`, the stage it failed in. It used to say `pending`, because the job was already back in Pending when it went out. The Windows and Linux app already sent `qc`.
+- Mac: a printer camera that doesn't answer is no longer asked again straight away while it is on screen. It waits the usual 1 or 2 seconds after each failed try, as the other apps do.
 
 ## [4.0.0-beta.46] - 2026-12-18
 

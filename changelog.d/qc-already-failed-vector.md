@@ -1,3 +1,0 @@
-- A phone's Fail QC now accepts only an inspector from the shop's own list of active staff. The pickers on the desk and the phone already offered only that list. A name from anywhere else is refused, and nothing is written.
-- When a phone fails QC on a job with QC switched off, the `qc_failed` webhook still reports the job's status as `qc`. It used to say `pending`, because by the time it went out the job was already back in Pending. The desk and the Mac already sent `qc`.
-- When a phone fails a job's QC, the desktop now says what happened: the job was scrapped, or it went back to Pending. It used to show only "status → qc". Analytics is redrawn too, so its scrap rate and waste include the failure straight away.
