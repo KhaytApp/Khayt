@@ -1423,6 +1423,7 @@
 "qcfail.scrap" = "Scrap";
 "qcfail.not_in_qc" = "This job is no longer waiting for inspection, so a failure can't be recorded on it. Nothing changed.";
 "qcfail.scrapped" = "This job was already scrapped after a failed inspection, so another failure can't be recorded on it. Nothing changed.";
+"qcfail.already_failed" = "This job’s failure at this inspection is already recorded, so another can’t be added. Nothing changed.";
 "qcfail.on_mac" = "Fail QC on the Mac";
 "qcfail.on_mac.why" = "This phone can’t change the book. Record the failure on the Mac.";
 "qcfail.reprint_on_computer" = "This is recorded on the computer that holds the book. A reprint is a new job with its own price, so make it there.";

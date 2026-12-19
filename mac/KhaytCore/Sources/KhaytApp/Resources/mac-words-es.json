@@ -1790,6 +1790,7 @@
  "mac.move_gone": "Ese trabajo ya no está en el libro.",
  "mac.qc_fail_not_in_qc": "Este trabajo ya no está esperando la inspección, así que no se puede registrar un fallo. No se cambió nada.",
  "mac.qc_fail_scrapped": "Este trabajo ya se desechó tras una inspección fallida, así que no se puede registrar otro fallo. No se cambió nada.",
+ "mac.qc_fail_already_failed": "El fallo de este trabajo en esta inspección ya está registrado, así que no se puede añadir otro. No se cambió nada.",
  "mac.bnpl_settled": "Este pago ya se resolvió, aquí o en otro ordenador. No ha cambiado nada.",
  "mac.bnpl_apply_over_owed": "No se aplicó: es más de lo que debe este trabajo. No ha cambiado nada.",
  "mac.bnpl_apply_refused": "No se aplicó: reduciría lo que este trabajo muestra como pagado. No ha cambiado nada.",

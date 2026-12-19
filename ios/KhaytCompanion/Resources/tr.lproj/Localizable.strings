@@ -1423,6 +1423,7 @@
 "qcfail.scrap" = "Hurdaya ayır";
 "qcfail.not_in_qc" = "Bu iş artık muayene beklemiyor, bu yüzden hata kaydedilemez. Hiçbir şey değişmedi.";
 "qcfail.scrapped" = "Bu iş başarısız bir muayeneden sonra zaten hurdaya ayrıldı, bu yüzden başka bir hata kaydedilemez. Hiçbir şey değişmedi.";
+"qcfail.already_failed" = "Bu işin bu muayenedeki hatası zaten kaydedildi, bu yüzden başka bir hata eklenemez. Hiçbir şey değişmedi.";
 "qcfail.on_mac" = "Kalite kontrol hatasını Mac’te kaydedin";
 "qcfail.on_mac.why" = "Bu telefon defteri değiştiremez. Hatayı Mac’te kaydedin.";
 "qcfail.reprint_on_computer" = "Bu, defteri tutan bilgisayarda kaydedilir. Yeniden baskı kendi fiyatı olan yeni bir iştir, onu orada oluşturun.";

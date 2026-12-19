@@ -1,5 +1,5 @@
 {
-  "note": "May this job fail QC? Only a job AT the QC stage that has not been scrapped (a job in QC is only ever failed, never cancelled: Turki, Dec 16). Held to KhaytCore QcFailureBook.check (QcFailureBookRecordTests) and to the desktop's renderer/order-flows.js qcFailOrder (test/qc-fail-allowed-vectors.test.js).",
+  "note": "May this job fail QC? Only a job AT the QC stage that has not been scrapped and has not already failed THIS inspection (failed at or after its last statusHistory 'qc' entry) (a job in QC is only ever failed, never cancelled: Turki, Dec 16). Held to KhaytCore QcFailureBook.check (QcFailureBookRecordTests) and to the desktop's renderer/order-flows.js qcFailOrder (test/qc-fail-allowed-vectors.test.js).",
   "cases": [
     {
       "name": "in QC",
@@ -10,12 +10,110 @@
       "allowed": true
     },
     {
-      "name": "in QC, failed before and sent back (QC reprints off), now in QC again",
+      "name": "in QC, failed before, with no statusHistory entry for entering QC: it cannot be placed in a round, so it is NOT counted as failed (a real failure must stay recordable)",
       "order": {
         "id": "J-1",
         "status": "qc",
         "qcStatus": "fail",
         "qcFailedAt": "2026-12-15T10:00:00.000Z"
+      },
+      "allowed": true
+    },
+    {
+      "name": "in QC, failed at THIS inspection (after the last 'qc' entry), left in QC by an older build: already failed",
+      "order": {
+        "id": "J-1",
+        "status": "qc",
+        "qcStatus": "fail",
+        "qcFailedAt": "2026-12-15T10:00:00.000Z",
+        "statusHistory": [
+          {
+            "status": "printing",
+            "at": "2026-12-15T06:00:00.000Z"
+          },
+          {
+            "status": "qc",
+            "at": "2026-12-15T09:00:00.000Z"
+          }
+        ]
+      },
+      "allowed": false,
+      "refusal": "already_failed"
+    },
+    {
+      "name": "in QC, failed at the very moment it entered QC: already failed",
+      "order": {
+        "id": "J-1",
+        "status": "qc",
+        "qcStatus": "fail",
+        "qcFailedAt": "2026-12-15T09:00:00.000Z",
+        "statusHistory": [
+          {
+            "status": "qc",
+            "at": "2026-12-15T09:00:00.000Z"
+          }
+        ]
+      },
+      "allowed": false,
+      "refusal": "already_failed"
+    },
+    {
+      "name": "in QC, failed in an EARLIER round, sent back, printed and in QC again: allowed",
+      "order": {
+        "id": "J-1",
+        "status": "qc",
+        "qcStatus": "fail",
+        "qcFailedAt": "2026-12-15T10:00:00.000Z",
+        "statusHistory": [
+          {
+            "status": "qc",
+            "at": "2026-12-15T09:00:00.000Z"
+          },
+          {
+            "status": "pending",
+            "at": "2026-12-15T10:00:00.000Z"
+          },
+          {
+            "status": "printing",
+            "at": "2026-12-16T08:00:00.000Z"
+          },
+          {
+            "status": "qc",
+            "at": "2026-12-16T12:00:00.000Z"
+          }
+        ]
+      },
+      "allowed": true
+    },
+    {
+      "name": "in QC, passed earlier (qcStatus pass) at this inspection: not a failure, allowed",
+      "order": {
+        "id": "J-1",
+        "status": "qc",
+        "qcStatus": "pass",
+        "qcFailedAt": "2026-12-15T10:00:00.000Z",
+        "statusHistory": [
+          {
+            "status": "qc",
+            "at": "2026-12-15T09:00:00.000Z"
+          }
+        ]
+      },
+      "allowed": true
+    },
+    {
+      "name": "in QC, a failure time that is not a time: not counted, allowed",
+      "order": {
+        "id": "J-1",
+        "status": "qc",
+        "qcStatus": "fail",
+        "qcFailedAt": "yesterday",
+        "statusHistory": [
+          {
+            "status": "qc",
+            "at": "2026-12-15T09:00:00.000Z"
+          }
+        ]
       },
       "allowed": true
     },

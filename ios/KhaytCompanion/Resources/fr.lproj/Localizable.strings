@@ -1423,6 +1423,7 @@
 "qcfail.scrap" = "Mettre au rebut";
 "qcfail.not_in_qc" = "Cette commande n’attend plus d’inspection, donc aucun échec ne peut y être enregistré. Rien n’a changé.";
 "qcfail.scrapped" = "Cette commande a déjà été mise au rebut après une inspection échouée, donc aucun autre échec ne peut y être enregistré. Rien n’a changé.";
+"qcfail.already_failed" = "L’échec de cette commande à cette inspection est déjà enregistré, donc aucun autre ne peut être ajouté. Rien n’a changé.";
 "qcfail.on_mac" = "Enregistrez l’échec du contrôle sur le Mac";
 "qcfail.on_mac.why" = "Ce téléphone ne peut pas modifier le registre. Enregistrez l’échec sur le Mac.";
 "qcfail.reprint_on_computer" = "Ceci est enregistré sur l’ordinateur qui tient le registre. Une réimpression est une nouvelle commande avec son propre prix : créez-la là-bas.";

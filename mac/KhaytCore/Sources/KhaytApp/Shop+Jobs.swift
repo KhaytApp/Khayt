@@ -31,9 +31,10 @@ extension Shop {
     /// off) sends the same job back to Pending, as it always has.
     ///
     /// `severity` is the sheet's Major or Minor (Figma 324:151, the desktop's
-    /// `qcFailSeverity`), major unless the shop says otherwise. The shared rule
-    /// reads anything but "major" or "minor" as major.
-    func recordQcFailure(_ id: Order.ID, failureType: String, severity: String = "major", reason: String,
+    /// `qcFailSeverity`). It has no default: a caller that does not say is
+    /// refused by the compiler, not silently recorded as major (Fable on
+    /// #3427). The shared rule reads anything but "major" or "minor" as major.
+    func recordQcFailure(_ id: Order.ID, failureType: String, severity: String, reason: String,
                          weight: Double, inspector: String? = nil, next: QcNext? = nil) async {
         moveProblem = nil
         guard permitted("orders", "edit") else { return }
@@ -126,12 +127,8 @@ extension Shop {
         let made: QcFailureBook.Recorded
         do {
             made = try await QcFailureBook.record(
-                &root, jobId: id, failure: failure, next: next, engine: engine, now: now, today: Self.today(),
-                wasteId: Self.uid("WASTE"), defaultReason: words.callIt("ord.qc_fail"),
-                lastEnds: lastEnds, attempt: attempt,
-                tokens: (tracking: Self.randomBytes(16), quoteApproval: Self.randomBytes(16)),
-                partIdBase: Self.uid("PRT"),
-                thenPending: { root in
+                &root, jobId: id, failure: failure,
+                then: next.map { .next($0) } ?? .toPending({ root in
                     beforeMove = Self.rows(root, "printLog").first { Self.recordId($0) == id }
                     moved = try await Self.applyMove(to: &root, id: id, stage: .pending, engine: engine,
                                                      words: words, actor: actor)
@@ -139,7 +136,12 @@ extension Shop {
                     // (`lib/lan-rest.js orderQcFail`): beta.47 review. Undo seals
                     // the job after this whole write, so it takes this back too.
                     Self.noteQcFailedMove(&root, id: id)
-                })
+                }),
+                engine: engine, now: now, today: Self.today(),
+                wasteId: Self.uid("WASTE"), defaultReason: words.callIt("ord.qc_fail"),
+                lastEnds: lastEnds, attempt: attempt,
+                tokens: (tracking: Self.randomBytes(16), quoteApproval: Self.randomBytes(16)),
+                partIdBase: Self.uid("PRT"))
         } catch let refused as QcFailureBook.Refusal {
             throw MoveRefused(sentence: words.callIt(Self.qcFailRefusalKey(refused)))
         }
@@ -170,6 +172,7 @@ extension Shop {
         switch refused {
         case .gone: return "mac.move_gone"
         case .scrapped: return "mac.qc_fail_scrapped"
+        case .alreadyFailed: return "mac.qc_fail_already_failed"
         case .notInQc: return "mac.qc_fail_not_in_qc"
         }
     }
@@ -1954,7 +1957,13 @@ extension Shop {
         // A job leaving inspection for anywhere else FAILED it. Sending it back
         // without recording that is how a shop's scrap costs go unrecorded and
         // its pass rate is computed over the jobs that happened to pass.
-        if Stage.of(job) == .qc { return { self.pendingQcFail = subject } }
+        //
+        // EXCEPT a job whose failure at THIS inspection is already recorded
+        // (`QcFailureBook.failedThisRound`; older builds wrote the failure
+        // and the move as two writes and could leave one here). The sheet
+        // would book a second waste row and take the filament off the shelf
+        // again; the failure is on the record, so the move is just a move.
+        if Stage.of(job) == .qc, !job.failedQcThisRound { return { self.pendingQcFail = subject } }
         return nil
     }
 

@@ -1423,6 +1423,7 @@
 "qcfail.scrap" = "Verwerfen";
 "qcfail.not_in_qc" = "Dieser Auftrag wartet nicht mehr auf die Prüfung, daher kann kein Fehler erfasst werden. Nichts wurde geändert.";
 "qcfail.scrapped" = "Dieser Auftrag wurde nach einer nicht bestandenen Prüfung bereits verschrottet, daher kann kein weiterer Fehler erfasst werden. Nichts wurde geändert.";
+"qcfail.already_failed" = "Der Fehler dieses Auftrags bei dieser Prüfung ist bereits erfasst, daher kann kein weiterer hinzugefügt werden. Nichts wurde geändert.";
 "qcfail.on_mac" = "QS-Fehler auf dem Mac erfassen";
 "qcfail.on_mac.why" = "Dieses Telefon kann das Buch nicht ändern. Erfasse den Fehler auf dem Mac.";
 "qcfail.reprint_on_computer" = "Das wird auf dem Computer erfasst, der das Buch führt. Ein Neudruck ist ein neuer Auftrag mit eigenem Preis, also lege ihn dort an.";

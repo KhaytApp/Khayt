@@ -153,6 +153,7 @@ enum QcFailPhone {
         switch refused {
         case .gone: return "alert.print.no_order"
         case .scrapped: return "qcfail.scrapped"
+        case .alreadyFailed: return "qcfail.already_failed"
         case .notInQc: return "qcfail.not_in_qc"
         }
     }
@@ -253,7 +254,8 @@ extension KhaytAPIClient {
         var copy = store
         let wasteId = "preview"
         guard (try? await QcFailureBook.record(
-            &copy, jobId: orderId, failure: form.failure, next: nil, engine: engine, now: now,
+            // A preview on a copy thrown away: the cost only, so no move.
+            &copy, jobId: orderId, failure: form.failure, then: .toPending({ _ in }), engine: engine, now: now,
             today: BookWriter.localDay(now), wasteId: wasteId, defaultReason: L10n.tr("qcfail.title"),
             tokens: (tracking: [], quoteApproval: []), partIdBase: "preview")) != nil,
               case .array(let log)? = copy["wasteLog"] else { return nil }
@@ -286,14 +288,15 @@ extension KhaytAPIClient {
             let made: QcFailureBook.Recorded
             do {
                 made = try await QcFailureBook.record(
-                    &copy, jobId: orderId, failure: form.failure, next: next, engine: engine, now: now,
+                    &copy, jobId: orderId, failure: form.failure,
+                    then: next.map { .next($0) } ?? .toPending({ root in
+                        notices = try await BookWriter.move(&root, orderId: orderId, to: "pending", engine: engine, now: now)
+                    }),
+                    engine: engine, now: now,
                     today: BookWriter.localDay(now), wasteId: BookWriter.lanId("WASTE", now: now),
                     defaultReason: L10n.tr("qcfail.title"),
                     tokens: (tracking: BookWriter.randomBytes(16), quoteApproval: BookWriter.randomBytes(16)),
-                    partIdBase: BookWriter.lanId("PRT", now: now), offlineIdTag: BookWriter.randomBytes(4),
-                    thenPending: { root in
-                        notices = try await BookWriter.move(&root, orderId: orderId, to: "pending", engine: engine, now: now)
-                    })
+                    partIdBase: BookWriter.lanId("PRT", now: now), offlineIdTag: BookWriter.randomBytes(4))
             } catch let refused as QcFailureBook.Refusal {
                 throw KhaytAPIError.server(L10n.tr(QcFailPhone.refusalKey(refused)))
             }
@@ -337,6 +340,7 @@ extension KhaytAPIClient {
         switch (status, code) {
         case (409, "not_in_qc"): return .server(L10n.tr("qcfail.not_in_qc"))
         case (409, "scrapped"): return .server(L10n.tr("qcfail.scrapped"))
+        case (409, "already_failed"): return .server(L10n.tr("qcfail.already_failed"))
         case (409, "outcome_changed"): return .server(L10n.tr("qcfail.settings_changed"))
         case (409, "inspector_required"): return .server(L10n.tr("qcfail.inspector_required"))
         case (400, "bad_severity"): return .server(L10n.tr("qcfail.severity_required"))

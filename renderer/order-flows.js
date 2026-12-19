@@ -887,6 +887,18 @@ function QcFailureRules() {
   return QcFailureRules.cached;
 }
 
+/** The sentence for a QC failure the shared gate refused. A job whose failure
+ *  at this inspection is already recorded is told so, not that it left QC. */
+function qcFailRefusalKey(refusal) {
+  return refusal === 'already_failed' ? 'qc.fail_already_failed' : 'qc.fail_not_allowed';
+}
+
+/** A severity the shared rule knows. Nothing picked is not one: the form never
+ *  files "major" for an inspector who did not choose. */
+function qcSeverityPicked(value) {
+  return KhaytQcFailure.SEVERITIES.includes(value);
+}
+
 function qcFailOrder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
@@ -894,8 +906,9 @@ function qcFailOrder(orderId) {
   // test/fixtures/qc-fail-allowed-vectors.json; the Mac's QcFailureBook.check).
   // The board offers the button only in the QC column, but the Job page, a
   // stale card or another device's move reach here too.
-  if (!KhaytQcFailure.check(order).allowed) {
-    toast(t('qc.fail_not_allowed'), 'warning');
+  const gate = KhaytQcFailure.check(order);
+  if (!gate.allowed) {
+    toast(t(qcFailRefusalKey(gate.refusal)), 'warning');
     return;
   }
   const qcCfg = (settings && settings.qc) || {};
@@ -926,9 +939,13 @@ function qcFailOrder(orderId) {
         ).join('')}
       </select>
       <label>${escapeHtml(t('qc.severity') || 'Severity')}</label>
+      <!-- Starts on nothing, the same on every app: a failure is never filed
+           as major only because the form opened on it. Fail QC waits. -->
       <select id="qcFailSeverity" style="margin-bottom:10px;">
-        <option value="major" selected>${escapeHtml(t('qc.sev.major') || 'Major')}</option>
-        <option value="minor">${escapeHtml(t('qc.sev.minor') || 'Minor')}</option>
+        <option value="" selected>${escapeHtml(t('qc.sev_choose') || 'Choose…')}</option>
+        ${KhaytQcFailure.SEVERITIES.map(k =>
+          `<option value="${escapeHtml(k)}">${escapeHtml(t('qc.sev.' + k))}</option>`
+        ).join('')}
       </select>
       <label>${escapeHtml(t('waste.reason'))}</label>
       <input type="text" id="qcFailReason" placeholder="${escapeHtml(t('waste.reason_ph'))}" style="width:100%;">
@@ -941,19 +958,32 @@ function qcFailOrder(orderId) {
         : `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:3px;">${escapeHtml(
             t('qc.weight_typed')
             || 'Nothing measured this print, so type what it got through. The filament comes off the shelf.')}</div>`}`,
-    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#qcFailType'), 40); },
+    onMount(modal) {
+      focusUnlessMoved(modal, modal.querySelector('#qcFailType'), 40);
+      const sev = modal.querySelector('#qcFailSeverity');
+      const save = modal.querySelector('.modal-save');
+      const gate = () => { if (save) save.disabled = !qcSeverityPicked(sev && sev.value); };
+      if (sev) sev.addEventListener('change', gate);
+      gate();
+    },
     onSave(modal) {
       // Asked again on SAVE, of the book's own copy: the job may have moved,
       // been scrapped or been failed (here or on another device) while the
       // form was open. Refused, nothing is written.
       // Everything below works on THIS copy, not the one the form opened with.
       const order = printLog.find(o => o.id === orderId);
-      if (!order || !KhaytQcFailure.check(order).allowed) {
-        toast(t('qc.fail_not_allowed'), 'warning');
+      const again = order ? KhaytQcFailure.check(order) : { allowed: false, refusal: 'gone' };
+      if (!again.allowed) {
+        toast(t(qcFailRefusalKey(again.refusal)), 'warning');
         return true;
       }
       const failureType = modal.querySelector('#qcFailType').value;
-      const severity = modal.querySelector('#qcFailSeverity')?.value || 'major';
+      const severity = modal.querySelector('#qcFailSeverity')?.value || '';
+      // Enter in a field submits past the disabled button: held here too.
+      if (!qcSeverityPicked(severity)) {
+        modal.querySelector('#qcFailSeverity')?.focus();
+        return false;
+      }
       const reason = modal.querySelector('#qcFailReason').value.trim();
       const weight = Math.max(0, num(modal.querySelector('#qcFailWeight').value, 0));
       const inspector = modal.querySelector('#qcInspector')?.value || null;

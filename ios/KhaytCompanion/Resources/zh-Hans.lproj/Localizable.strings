@@ -1423,6 +1423,7 @@
 "qcfail.scrap" = "报废";
 "qcfail.not_in_qc" = "此任务已不在等待检验，无法记录不合格。未做任何更改。";
 "qcfail.scrapped" = "此任务在检验不合格后已报废，无法再记录不合格。未做任何更改。";
+"qcfail.already_failed" = "此任务在本次检验中的不合格已记录，无法再添加。未做任何更改。";
 "qcfail.on_mac" = "请在 Mac 上记录质检不合格";
 "qcfail.on_mac.why" = "此 iPhone 无法更改账本。请在 Mac 上记录不合格。";
 "qcfail.reprint_on_computer" = "这会记录在保存账本的电脑上。重新打印是有自己价格的新任务，请在那里创建。";
