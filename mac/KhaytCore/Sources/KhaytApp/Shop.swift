@@ -1504,6 +1504,7 @@ final class Shop {
             }
             if case .array(let jobs)? = root["printLog"] { orderRows = jobs } else { orderRows = [] }
             lastLoadReadBook = true
+            noteOwedSeen(root, build: next.build)
             await readSimpleFiling()
             if overtaken() { return }
             let twice = (try? await engine?.duplicateNumbers(orders: orderRows, settings: Self.settings(root))) ?? []
@@ -2400,6 +2401,9 @@ final class Shop {
     @ObservationIgnored var linkedTrustCache: (book: String, trust: LinkedTrust)?
     /// Bumped on every write of that file, so a view showing it draws again.
     var linkedTrustRevision = 0
+    /// When THIS Mac first saw each phone job waiting on another computer (adopt,
+    /// `OwedAdopt.markSeen`), as read beside the book on load; `Shop+Adopt.swift`.
+    var owedSeen: [String: Double] = [:]
     /// The system and private folders no link may touch. A test hands in its
     /// own: a temporary folder is under `/private/var`, which this guards.
     @ObservationIgnored var linkedSystemFolders: LinkedFolderGuard.Folders = Shop.macSystemFolders()

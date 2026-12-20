@@ -37,6 +37,17 @@ extension Shop {
 
     nonisolated static let numberingLog = Logger(subsystem: "app.khayt.mac", category: "invoice-numbering")
 
+    /// What gives one phone job its number: the one rule (`KhaytEngine.ensureInvoiceNumber`),
+    /// for this computer's own jobs on arrival (`computer`) or the shop's choice to number
+    /// another computer's here (`adopt`, `Shop+Adopt.swift`).
+    nonisolated static func invoiceNumberer(_ engine: KhaytEngine, computer: String? = nil,
+                                            adopt: Bool = false) -> InvoiceNumberOwed.Numberer {
+        { order, settings, year, orders, clients in
+            try await engine.ensureInvoiceNumber(order: order, settings: settings, year: year, orders: orders,
+                                                 clients: clients, computer: computer, adopt: adopt)
+        }
+    }
+
     /// `held`: the log before the copy was taken in. `alreadyKept` and `alreadyDropped`:
     /// the cloud merge (`KhaytCloudInbox.merge`) does steps 1 and 2 itself, and says
     /// which numbers it kept (`keptNumbers`) and which markers it dropped
@@ -60,10 +71,7 @@ extension Shop {
         // write it rides in still lands. Its id only: never the job or the book.
         out.given = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer, failed: { id in
             Self.numberingLog.error("job \(id, privacy: .public) not numbered on arrival; left for the next pass")
-        }) { order, settings, year, orders, clients in
-            try await engine.ensureInvoiceNumber(order: order, settings: settings, year: year,
-                                                 orders: orders, clients: clients, computer: computer)
-        }
+        }, number: Self.invoiceNumberer(engine, computer: computer))
         let stamp = Set(out.stamped)
         if !stamp.isEmpty, case .array(var log)? = book["printLog"] {
             for i in log.indices {

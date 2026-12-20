@@ -4853,5 +4853,21 @@
  "mac.mcam_err_no_member": "その人はもうチームにいません。一覧を更新しました。",
  "mac.mcam_err_offline": "Khayt Cloud に接続できませんでした。何も変わっていません。",
  "mac.mcam_err_server": "Khayt Cloud で問題が起きました。何も変わっていません。少し待ってからお試しください。",
- "mac.mcam_err_unexpected": "Khayt Cloud から Khayt が理解できない応答がありました。何も変わっていません。"
+ "mac.mcam_err_unexpected": "Khayt Cloud から Khayt が理解できない応答がありました。何も変わっていません。",
+ "mac.adopt_title": "番号を待っているスマホの注文",
+ "mac.adopt_intro": "これらの注文はスマホがオフラインのときに作成されました。各注文は、スマホとペアリングされたコンピューターから請求書番号を受け取り、それまでは請求できません。",
+ "mac.adopt_unknown": "このショップにリンクされていないコンピューター（{id}）",
+ "mac.adopt_jobs": "注文：{n}",
+ "mac.adopt_since": "{date} から待機中",
+ "mac.adopt_young": "待機が1日未満：{n}",
+ "mac.adopt_btn": "ここで番号を付ける…",
+ "mac.adopt_hint": "そのコンピューターをもう使っていない場合にのみ、ここで番号を付けてください。まだ使っている場合は、そちらで Khayt を開けば自動で番号が付きます。",
+ "mac.adopt_ask_title": "このMacでこれらの注文に番号を付けますか？",
+ "mac.adopt_ask_body": "注文：{n}。{computer} をもう使っていない場合にのみ行ってください。このMacの次の請求書番号が付きます：{numbers}。一度付けた請求書番号は変わりません。",
+ "mac.adopt_ask_warn": "{computer} をまだ使っている場合、これを見る前にそちらで番号を付けることがあります。",
+ "mac.adopt_ok": "ここで番号を付ける",
+ "mac.adopt_range": "{first}〜{last}",
+ "mac.adopt_done": "番号を付けた注文：{n}。{numbers}。",
+ "mac.adopt_none": "番号は付きませんでした：その間にこれらの注文に番号が付いたか、変更されました。",
+ "mac.adopt_failed": "これらの注文に番号を付けられませんでした。何も変更されていません。"
 }

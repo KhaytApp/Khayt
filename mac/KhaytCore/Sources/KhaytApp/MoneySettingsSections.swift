@@ -219,6 +219,8 @@ struct InvoiceNumberingSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // Phone jobs waiting for another computer's number (adopt, Figma 399:151).
+            InvoiceAdoptBlock(shop: shop)
         }
         .task(id: shop.settingsValue) { reset() }
     }

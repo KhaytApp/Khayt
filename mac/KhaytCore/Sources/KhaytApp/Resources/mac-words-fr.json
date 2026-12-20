@@ -4853,5 +4853,21 @@
  "mac.mcam_err_no_member": "Cette personne ne fait plus partie de l’équipe. La liste a été actualisée.",
  "mac.mcam_err_offline": "Impossible de joindre Khayt Cloud. Rien n’a changé.",
  "mac.mcam_err_server": "Khayt Cloud a rencontré un problème. Rien n’a changé ; réessayez dans un instant.",
- "mac.mcam_err_unexpected": "Khayt Cloud a donné une réponse que Khayt ne comprend pas. Rien n’a changé."
+ "mac.mcam_err_unexpected": "Khayt Cloud a donné une réponse que Khayt ne comprend pas. Rien n’a changé.",
+ "mac.adopt_title": "Commandes du téléphone en attente d’un numéro",
+ "mac.adopt_intro": "Un téléphone a créé ces commandes hors ligne. Chacune reçoit son numéro de facture de l’ordinateur auquel le téléphone est appairé, et ne peut pas être facturée avant.",
+ "mac.adopt_unknown": "Un ordinateur non lié à cet atelier ({id})",
+ "mac.adopt_jobs": "Commandes : {n}",
+ "mac.adopt_since": "en attente depuis le {date}",
+ "mac.adopt_young": "en attente depuis moins d’un jour : {n}",
+ "mac.adopt_btn": "Les numéroter ici…",
+ "mac.adopt_hint": "Numérotez-les ici seulement si cet ordinateur n’est plus utilisé. S’il l’est encore, ouvrez Khayt dessus et il les numérotera lui-même.",
+ "mac.adopt_ask_title": "Numéroter ces commandes sur ce Mac ?",
+ "mac.adopt_ask_body": "Commandes : {n}. Ne le faites que si {computer} n’est plus utilisé. Elles reçoivent les prochains numéros de facture de ce Mac : {numbers}. Un numéro de facture, une fois attribué, reste.",
+ "mac.adopt_ask_warn": "Si {computer} est encore utilisé, il peut numéroter ces commandes lui-même avant de voir ceci.",
+ "mac.adopt_ok": "Les numéroter ici",
+ "mac.adopt_range": "{first} à {last}",
+ "mac.adopt_done": "Commandes numérotées : {n}. {numbers}.",
+ "mac.adopt_none": "Rien n’a été numéroté : ces commandes ont été numérotées ou modifiées entre-temps.",
+ "mac.adopt_failed": "Ces commandes n’ont pas pu être numérotées. Rien n’a été modifié."
 }

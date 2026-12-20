@@ -4853,5 +4853,21 @@
  "mac.mcam_err_no_member": "此人已不在团队中。列表已刷新。",
  "mac.mcam_err_offline": "无法连接 Khayt Cloud。未做任何改动。",
  "mac.mcam_err_server": "Khayt Cloud 出现问题。未做任何改动，请稍后重试。",
- "mac.mcam_err_unexpected": "Khayt Cloud 返回了 Khayt 无法识别的答复。未做任何改动。"
+ "mac.mcam_err_unexpected": "Khayt Cloud 返回了 Khayt 无法识别的答复。未做任何改动。",
+ "mac.adopt_title": "等待编号的手机订单",
+ "mac.adopt_intro": "这些订单是手机离线时创建的。每个订单从手机配对的电脑获取发票号码，在此之前无法开具发票。",
+ "mac.adopt_unknown": "未关联到本店的电脑（{id}）",
+ "mac.adopt_jobs": "订单：{n}",
+ "mac.adopt_since": "自 {date} 起等待",
+ "mac.adopt_young": "等待不足一天：{n}",
+ "mac.adopt_btn": "在此编号…",
+ "mac.adopt_hint": "仅当那台电脑不再使用时才在此编号。如果仍在使用，在那台电脑上打开 Khayt，它会自行编号。",
+ "mac.adopt_ask_title": "在这台 Mac 上为这些订单编号？",
+ "mac.adopt_ask_body": "订单：{n}。仅当 {computer} 不再使用时才这样做。它们将获得这台 Mac 的下一个发票号码：{numbers}。发票号码一经给出便不再更改。",
+ "mac.adopt_ask_warn": "如果 {computer} 仍在使用，它可能会在看到此操作之前自行为这些订单编号。",
+ "mac.adopt_ok": "在此编号",
+ "mac.adopt_range": "{first} 至 {last}",
+ "mac.adopt_done": "已编号的订单：{n}。{numbers}。",
+ "mac.adopt_none": "未编号：这些订单在此期间已被编号或更改。",
+ "mac.adopt_failed": "无法为这些订单编号。未做任何更改。"
 }

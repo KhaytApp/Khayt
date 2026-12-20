@@ -4853,5 +4853,21 @@
  "mac.mcam_err_no_member": "Essa pessoa não está mais na equipe. A lista foi atualizada.",
  "mac.mcam_err_offline": "Não foi possível falar com o Khayt Cloud. Nada mudou.",
  "mac.mcam_err_server": "O Khayt Cloud teve um problema. Nada mudou; tente de novo em instantes.",
- "mac.mcam_err_unexpected": "O Khayt Cloud deu uma resposta que o Khayt não entende. Nada mudou."
+ "mac.mcam_err_unexpected": "O Khayt Cloud deu uma resposta que o Khayt não entende. Nada mudou.",
+ "mac.adopt_title": "Pedidos do celular aguardando um número",
+ "mac.adopt_intro": "Um celular criou estes pedidos sem conexão. Cada um recebe o número da fatura do computador com que o celular está pareado e não pode ser faturado até lá.",
+ "mac.adopt_unknown": "Um computador não vinculado a esta oficina ({id})",
+ "mac.adopt_jobs": "Pedidos: {n}",
+ "mac.adopt_since": "aguardando desde {date}",
+ "mac.adopt_young": "aguardando há menos de um dia: {n}",
+ "mac.adopt_btn": "Numerar aqui…",
+ "mac.adopt_hint": "Numere-os aqui somente se aquele computador não for mais usado. Se ainda for usado, abra o Khayt nele e ele os numera sozinho.",
+ "mac.adopt_ask_title": "Numerar estes pedidos neste Mac?",
+ "mac.adopt_ask_body": "Pedidos: {n}. Faça isso somente se {computer} não for mais usado. Eles recebem os próximos números de fatura deste Mac: {numbers}. Um número de fatura, depois de dado, permanece.",
+ "mac.adopt_ask_warn": "Se {computer} ainda for usado, ele pode numerar estes pedidos sozinho antes de ver isto.",
+ "mac.adopt_ok": "Numerar aqui",
+ "mac.adopt_range": "{first} a {last}",
+ "mac.adopt_done": "Pedidos numerados: {n}. {numbers}.",
+ "mac.adopt_none": "Nada foi numerado: estes pedidos foram numerados ou alterados nesse meio-tempo.",
+ "mac.adopt_failed": "Não foi possível numerar estes pedidos. Nada foi alterado."
 }
