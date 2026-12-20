@@ -95,6 +95,28 @@ public enum CloudTeam {
         _ = try await send(connection, token, "DELETE", "/members/" + email.uriComponent, fetch: fetch)
     }
 
+    /// What `PUT /members/{email}/role` answers (khayt-cloud #298).
+    public struct RoleChange: Decodable, Sendable, Equatable {
+        public let email: String
+        public let role: String
+        /// The role before; equal to `role` when nothing changed.
+        public let previous: String?
+        /// False when the member already had that role (a no-op 200).
+        public let changed: Bool?
+    }
+
+    /// Give a member another role (khayt-cloud #298): the owner any of
+    /// `invitableRoles`, a manager only operator ↔ viewer. The cloud decides;
+    /// refusals keep its reason (`owner-only`, `owner`, `no-member`,
+    /// `bad-role`, `changed`, `role`, 429 `role-change`). Becoming a viewer
+    /// turns "Can watch cameras" off, so the caller reads the members again.
+    public static func setRole(_ email: String, role: String, _ connection: CloudReader.Connection,
+                               token: String, fetch: S3.Fetch) async throws -> RoleChange {
+        let data = try await send(connection, token, "PUT", "/members/" + email.uriComponent + "/role",
+                                  body: ["role": role], fetch: fetch)
+        return try decode(RoleChange.self, data)
+    }
+
     /// The owner turns a viewer's "Can watch cameras" on or off. Turning it
     /// off ends that viewer's camera leases at once. Owner sign-in only.
     /// Never throws: every outcome, a lost connection included, is an

@@ -110,7 +110,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     }
 
     /// Every row the screen offers: Connectors when its page has something to
-    /// draw, Team for a phone signed in to Khayt Cloud above a viewer
+    /// draw, Team for a phone signed in to Khayt Cloud in any role
     /// (`PhoneTeam.shows`).
     static func shown(showsConnectors: Bool, showsTeam: Bool) -> [SettingsRoute] {
         allCases.filter { ($0 != .connectors || showsConnectors) && ($0 != .team || showsTeam) }

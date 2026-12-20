@@ -17,6 +17,12 @@ import KhaytCore
 // password. A refusal reads in the phone's words for its `reason`
 // (`reasonWords`), never picked by the HTTP status alone; a reason not known
 // here shows the cloud's own sentence.
+//
+// ROLES (frame 546:5, approved Dec 20): the owner gives any member but
+// themselves Manager, Operator or Viewer; a manager moves operators and
+// viewers between those two only (Cloud #298 decides either way). Making
+// someone a manager, or a viewer who can watch cameras now, asks first.
+// A manager's phone says the owner is told by email.
 
 enum PhoneTeam {
 
@@ -57,6 +63,36 @@ enum PhoneTeam {
         let role = device.role ?? "owner"   // a token from before accounts is read as the owner's
         return !["owner", "manager"].contains(role)
     }
+
+    /// The roles this phone may offer for `row`, in the menu's order; empty
+    /// when the role is shown as a plain label: the owner's row, one's own,
+    /// a manager's for a manager, and anyone for an operator or a viewer.
+    static func roleChoices(for row: Row, myRole: String?) -> [String] {
+        guard manages(cloudRole: myRole), !row.isMe, row.role != "owner" else { return [] }
+        if myRole == "owner" { return CloudTeam.invitableRoles }
+        return ["operator", "viewer"].contains(row.role) ? ["operator", "viewer"] : []
+    }
+
+    /// What a role change asks before it is sent (546:5 C), or nil to send it.
+    enum RoleAsk: Equatable { case manager, viewer }
+
+    static func roleAsk(_ row: Row, to role: String) -> RoleAsk? {
+        guard role != row.role else { return nil }
+        if role == "manager" { return .manager }
+        if role == "viewer" {
+            // The cloud turns cameras off for a viewer: ask when that takes
+            // something away. An older cloud that says nothing about cameras
+            // has nothing to lose.
+            switch row.cell {
+            case .always, .toggle(on: true, _): return .viewer
+            default: return nil
+            }
+        }
+        return nil
+    }
+
+    /// A manager's phone says the owner hears of each change (546:5 B).
+    static func ownerIsTold(cloudRole: String?) -> Bool { cloudRole == "manager" }
 
     /// Only someone other than the owner leaves (the owner's way out is
     /// deleting the shop).
@@ -103,7 +139,10 @@ enum PhoneTeam {
         case "owner": return L10n.tr("cloud.team.reason.owner")
         case "self": return L10n.tr("cloud.team.reason.self")
         case "email": return L10n.tr("cloud.team.reason.email")
-        case "not-member": return L10n.tr("cloud.team.reason.not_member")
+        case "not-member", "no-member": return L10n.tr("cloud.team.reason.not_member")
+        case "bad-role": return L10n.tr("cloud.team.reason.bad_role")
+        case "changed": return L10n.tr("cloud.team.reason.changed")
+        case "role-change": return L10n.tr("cloud.team.reason.role_change")
         case "shop-key": return L10n.tr("cloud.team.reason.shop_key")
         case "no-device": return L10n.tr("cloud.team.reason.no_device")
         case "invite-shop": return L10n.tr("cloud.team.reason.invite_shop")
@@ -210,6 +249,13 @@ extension KhaytAPIClient {
     func teamRemove(_ email: String) async throws {
         guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
         try await CloudTeam.remove(email, connection, token: token, fetch: teamFetch)
+    }
+
+    /// Give `email` another role; the caller reads the members again.
+    @discardableResult
+    func teamSetRole(_ email: String, role: String) async throws -> CloudTeam.RoleChange {
+        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        return try await CloudTeam.setRole(email, role: role, connection, token: token, fetch: teamFetch)
     }
 
     func teamSignOut(device id: String) async throws {

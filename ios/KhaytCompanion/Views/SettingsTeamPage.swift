@@ -11,6 +11,9 @@ import KhaytCore
 ///   everywhere on iPhone; VoiceOver gets a Remove action) and see the
 ///   signed-in devices, with Sign Out on each they may sign out (A, B).
 /// - Anyone but the owner may leave the shop, with their own password (D).
+/// - The owner, and a manager for operators and viewers, change a member's
+///   role from a menu on the row (frame 546:5); making someone a manager, or
+///   a viewer who loses the cameras, asks first.
 ///
 /// What a refusal says is picked by its reason (`PhoneTeam.said`).
 struct SettingsTeamPage: View {
@@ -32,6 +35,8 @@ struct SettingsTeamPage: View {
     @State private var inviting = false
     @State private var removing: PhoneTeam.Row?
     @State private var signingOut: CloudTeam.Device?
+    /// A role change waiting on its sheet (546:5 C).
+    @State private var asking: TeamRoleAsk?
     @State private var askingLeave = false
     /// The member's own password for Leave: typed into the alert, sent in
     /// that one request, and cleared on Cancel and after every answer.
@@ -55,7 +60,10 @@ struct SettingsTeamPage: View {
                 SettingsTeamCard(rows: rows, mayEdit: mayEdit, saving: saving,
                                  flip: { row, allowed in Task { await flip(row, to: allowed) } },
                                  canRemove: { PhoneTeam.mayRemove($0, myRole: myRole) },
-                                 remove: { removing = $0 })
+                                 remove: { removing = $0 },
+                                 roleChoices: { PhoneTeam.roleChoices(for: $0, myRole: myRole) },
+                                 setRole: { row, role in ask(row, role) },
+                                 ownerTold: PhoneTeam.ownerIsTold(cloudRole: myRole))
             }
             if let notice { V2Note(text: notice, tone: KhaytDesign.done).padding(.top, 8) }
             if let problem { V2Note(text: problem, tone: problemTone).padding(.top, 8) }
@@ -115,6 +123,14 @@ struct SettingsTeamPage: View {
             Button(L10n.tr("common.cancel"), role: .cancel) {}
         } message: { _ in
             Text(L10n.tr("cloud.team.sign_out_body"))
+        }
+        .confirmationDialog(asking.map(\.title) ?? "",
+                            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
+                            titleVisibility: .visible, presenting: asking) { change in
+            Button(change.action) { Task { await setRole(change.row, change.role) } }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        } message: { change in
+            Text(change.body)
         }
         .alert(L10n.tr("cloud.team.leave_title"), isPresented: $askingLeave) {
             SecureField(L10n.tr("cloud.signin.password"), text: $leavePassword)
@@ -220,6 +236,32 @@ struct SettingsTeamPage: View {
         await load()
     }
 
+    /// A change from a row's menu: asked first when it makes a manager or
+    /// takes the cameras away, else sent at once.
+    private func ask(_ row: PhoneTeam.Row, _ role: String) {
+        guard role != row.role, !saving.contains(row.email) else { return }
+        if let kind = PhoneTeam.roleAsk(row, to: role) {
+            asking = TeamRoleAsk(row: row, role: role, ask: kind)
+        } else {
+            Task { await setRole(row, role) }
+        }
+    }
+
+    private func setRole(_ row: PhoneTeam.Row, _ role: String) async {
+        guard !saving.contains(row.email) else { return }
+        saving.insert(row.email); defer { saving.remove(row.email) }
+        problem = nil; notice = nil
+        do {
+            let answer = try await api.teamSetRole(row.email, role: role)
+            if answer.changed != false { CompanionHaptics.success() }
+        } catch {
+            refused(error, email: row.email)
+        }
+        // Either way: a viewer's camera switch moved with the role, and a
+        // `changed` refusal means someone else got there first.
+        await load()
+    }
+
     private func signOut(_ device: CloudTeam.Device) async {
         guard !saving.contains(device.id) else { return }
         saving.insert(device.id); defer { saving.remove(device.id) }
@@ -247,6 +289,19 @@ struct SettingsTeamPage: View {
     }
 }
 
+/// A role change the page asks about before sending (546:5 C).
+struct TeamRoleAsk: Identifiable {
+    let row: PhoneTeam.Row
+    let role: String
+    let ask: PhoneTeam.RoleAsk
+    var id: String { row.email + "→" + role }
+    var title: String {
+        L10n.format(ask == .manager ? "cloud.team.role_manager_title" : "cloud.team.role_viewer_title", row.email)
+    }
+    var body: String { L10n.tr(ask == .manager ? "cloud.team.role_manager_body" : "cloud.team.role_viewer_body") }
+    var action: String { L10n.tr(ask == .manager ? "cloud.team.role_manager_action" : "cloud.team.role_viewer_action") }
+}
+
 /// The list and its foot, without loading or saving: the page hands it rows
 /// and does the flip and the remove, so a test can draw the screen with stub
 /// members.
@@ -261,6 +316,13 @@ struct SettingsTeamCard: View {
     var remove: (PhoneTeam.Row) -> Void = { _ in }
     /// A test's way to draw one row swiped open (frame 542:3 A).
     var openRow: String? = nil
+    /// The roles the row's menu offers (`PhoneTeam.roleChoices`); none draws
+    /// the role as a plain label.
+    var roleChoices: (PhoneTeam.Row) -> [String] = { _ in [] }
+    /// A role picked from a row's menu: the page asks or sends.
+    var setRole: (PhoneTeam.Row, String) -> Void = { _, _ in }
+    /// A manager's phone: the owner is told of each change (546:5 B).
+    var ownerTold = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -277,6 +339,7 @@ struct SettingsTeamCard: View {
             }
             .card()
             SettingsPieces.foot(L10n.tr(mayEdit ? "cloud.team.note" : "cloud.team.owner_only"))
+            if ownerTold { SettingsPieces.foot(L10n.tr("cloud.team.owner_told")) }
         }
     }
 
@@ -295,18 +358,24 @@ struct SettingsTeamCard: View {
             Spacer(minLength: 8)
             if saving.contains(row.email) {
                 ProgressView()
-            } else if case .toggle(let on, let editable) = row.cell {
-                Toggle(L10n.tr("cloud.team.cameras"), isOn: Binding(
-                    get: { on },
-                    set: { new in flip(row, new) }))
-                    .labelsHidden()
-                    .tint(KhaytDesign.done)
-                    .disabled(!editable)
-                    .opacity(editable ? 1 : 0.45)
             } else {
-                Text(L10n.tr("role." + row.role))
-                    .font(.khayt(13, .semibold, relativeTo: .footnote))
-                    .foregroundStyle(KhaytDesign.note)
+                let choices = roleChoices(row)
+                HStack(spacing: 10) {
+                    if !choices.isEmpty { roleMenu(row, choices) }
+                    if case .toggle(let on, let editable) = row.cell {
+                        Toggle(L10n.tr("cloud.team.cameras"), isOn: Binding(
+                            get: { on },
+                            set: { new in flip(row, new) }))
+                            .labelsHidden()
+                            .tint(KhaytDesign.done)
+                            .disabled(!editable)
+                            .opacity(editable ? 1 : 0.45)
+                    } else if choices.isEmpty {
+                        Text(L10n.tr("role." + row.role))
+                            .font(.khayt(13, .semibold, relativeTo: .footnote))
+                            .foregroundStyle(KhaytDesign.note)
+                    }
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -317,6 +386,29 @@ struct SettingsTeamCard: View {
             if !last { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// The role as a menu (546:5 A, B): the current one ticked, a pick
+    /// handed to the page.
+    private func roleMenu(_ row: PhoneTeam.Row, _ choices: [String]) -> some View {
+        Menu {
+            Picker(L10n.tr("cloud.team.role_menu"), selection: Binding(
+                get: { row.role },
+                set: { new in if new != row.role { setRole(row, new) } })) {
+                ForEach(choices, id: \.self) { r in Text(L10n.tr("role." + r)).tag(r) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(L10n.tr("role." + row.role))
+                    .font(.khayt(13, .semibold, relativeTo: .footnote))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(KhaytDesign.brand)
+            .frame(minHeight: 44)
+        }
+        .accessibilityLabel(L10n.tr("cloud.team.role_menu"))
+        .accessibilityValue(L10n.tr("role." + row.role))
     }
 
     private func subtitle(_ row: PhoneTeam.Row) -> String {

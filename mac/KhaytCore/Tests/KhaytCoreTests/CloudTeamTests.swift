@@ -137,4 +137,26 @@ struct CloudTeamTests {
             }
         }
     }
+
+    @Test("a role change is a PUT with the role alone, the address escaped; the answer and a refusal's reason kept")
+    func setRole() async throws {
+        let log = Log()
+        let r = try await CloudTeam.setRole("a+b@x.com", role: "viewer", Self.connection, token: "tok",
+                                            fetch: Self.answering(200, #"{"email":"a+b@x.com","role":"viewer","previous":"operator","changed":true}"#, log: log))
+        #expect(r == CloudTeam.RoleChange(email: "a+b@x.com", role: "viewer", previous: "operator", changed: true))
+        let q = try #require(log.requests.first)
+        #expect(q.httpMethod == "PUT")
+        #expect(q.url?.absoluteString == "https://cloud.example.com/v1/shops/shop_ab/members/a%2Bb%40x.com/role")
+        #expect(try JSONSerialization.jsonObject(with: q.httpBody!) as? [String: String] == ["role": "viewer"])
+        let same = try await CloudTeam.setRole("a@x.com", role: "operator", Self.connection, token: "tok",
+                                               fetch: Self.answering(200, #"{"email":"a@x.com","role":"operator","previous":"operator","changed":false}"#))
+        #expect(same.changed == false)
+        do {
+            _ = try await CloudTeam.setRole("m@x.com", role: "operator", Self.connection, token: "tok",
+                                            fetch: Self.answering(403, #"{"error":"Only the owner can change a manager's role","reason":"owner-only"}"#))
+            Issue.record("accepted a refusal")
+        } catch let e as CloudTeam.Refusal {
+            #expect(e.status == 403 && e.reason == "owner-only")
+        }
+    }
 }

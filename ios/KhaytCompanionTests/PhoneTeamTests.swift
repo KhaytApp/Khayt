@@ -71,13 +71,16 @@ final class PhoneTeamTests: XCTestCase {
                     "reason.role", "reason.owner_only", "reason.manager_device", "reason.owner_device", "reason.owner",
                     "reason.self", "reason.email", "reason.not_member", "reason.shop_key", "reason.no_device",
                     "reason.invite_shop", "reason.invite_recipient", "reason.invite_elsewhere",
-                    "reason.wrong_password", "reason.too_many"]
+                    "reason.wrong_password", "reason.too_many",
+                    "role_menu", "role_viewer_title", "role_viewer_body", "role_viewer_action", "role_manager_title",
+                    "role_manager_body", "role_manager_action", "owner_told",
+                    "reason.bad_role", "reason.changed", "reason.role_change"]
             .map { "cloud.team." + $0 }
         for lang in languages {
             L10n.setLanguage(lang)
             for key in keys { XCTAssertNotEqual(L10n.tr(key), key, "\(lang.rawValue): \(key)") }
             for key in ["you", "remove_body", "invited", "invited_no_mail", "devices_since", "devices_last_used",
-                        "reason.invite_recipient", "reason.invite_elsewhere"] {
+                        "reason.invite_recipient", "reason.invite_elsewhere", "role_viewer_title", "role_manager_title"] {
                 XCTAssertTrue(L10n.format("cloud.team." + key, "a@x.com").contains("a@x.com"), "\(lang.rawValue): \(key)")
             }
         }
@@ -130,7 +133,7 @@ final class PhoneTeamTests: XCTestCase {
         }
         // The same 403, three different lines.
         XCTAssertEqual(said(403, "role"), "Only the shop’s owner or a manager can do that.")
-        XCTAssertEqual(said(403, "owner-only"), "Only the shop’s owner can remove a manager.")
+        XCTAssertEqual(said(403, "owner-only"), "Only the shop’s owner can remove a manager, make someone a manager, or stop them being one.")
         XCTAssertEqual(said(403, "manager-device"), "Only the shop’s owner can sign out a manager’s device.")
         XCTAssertEqual(said(403, "wrong-password"), "That password isn’t right.")
         XCTAssertEqual(said(429, "invite-recipient"), "a@x.com has had too many invites for now. Try again later.")
@@ -140,6 +143,12 @@ final class PhoneTeamTests: XCTestCase {
         // A bare 429 and a bare failure.
         XCTAssertEqual(said(429, "", ""), "Too many tries. Wait a few minutes and try again.")
         XCTAssertEqual(said(503, "", ""), PhoneTeam.words(.server))
+        // The role route (Cloud #298).
+        XCTAssertEqual(said(404, "no-member"), "They’re no longer on this shop’s team.")
+        XCTAssertEqual(said(400, "bad-role"), "That role can’t be given here. A shop always keeps its one owner.")
+        XCTAssertEqual(said(409, "changed"), "Someone else changed this member’s role just now. Here’s the team as it is.")
+        XCTAssertEqual(said(429, "role-change"), "This shop has changed roles too many times for now. Try again later.")
+        XCTAssertEqual(said(400, "owner"), "The shop’s owner can’t be removed, given another role, or leave the shop.")
         XCTAssertTrue(PhoneTeam.needsSignIn(CloudTeam.Refusal(status: 403, error: "", reason: "web-token")))
         XCTAssertFalse(PhoneTeam.needsSignIn(CloudTeam.Refusal(status: 403, error: "", reason: "wrong-password")))
     }
@@ -154,5 +163,48 @@ final class PhoneTeamTests: XCTestCase {
         XCTAssertTrue(line.hasSuffix("never used"), line)
         L10n.setLanguage(.ar)
         XCTAssertTrue(PhoneTeam.deviceLine(d).contains("2026"), "Gregorian, Latin digits in Arabic")
+    }
+
+    // MARK: - Roles (frame 546:5)
+
+    func testWhoMayChangeWhichRole() {
+        // The owner: any of the three, on every row but the owner's and their own.
+        for r in ["manager", "operator", "viewer"] {
+            XCTAssertEqual(PhoneTeam.roleChoices(for: row(r), myRole: "owner"), ["manager", "operator", "viewer"], r)
+        }
+        XCTAssertEqual(PhoneTeam.roleChoices(for: row("owner"), myRole: "owner"), [])
+        XCTAssertEqual(PhoneTeam.roleChoices(for: row("manager", me: true), myRole: "owner"), [])
+        // A manager: operator ↔ viewer only, never a manager's row, never their own.
+        XCTAssertEqual(PhoneTeam.roleChoices(for: row("operator"), myRole: "manager"), ["operator", "viewer"])
+        XCTAssertEqual(PhoneTeam.roleChoices(for: row("viewer"), myRole: "manager"), ["operator", "viewer"])
+        XCTAssertEqual(PhoneTeam.roleChoices(for: row("manager"), myRole: "manager"), [])
+        XCTAssertEqual(PhoneTeam.roleChoices(for: row("owner"), myRole: "manager"), [])
+        XCTAssertEqual(PhoneTeam.roleChoices(for: row("viewer", me: true), myRole: "manager"), [])
+        // Everyone else: none.
+        for me in ["operator", "viewer", nil] as [String?] {
+            XCTAssertEqual(PhoneTeam.roleChoices(for: row("viewer"), myRole: me), [], String(describing: me))
+        }
+    }
+
+    func testWhatAsksFirst() {
+        func r(_ role: String, _ cell: MemberCameras.Cell) -> PhoneTeam.Row {
+            PhoneTeam.Row(email: "a@x.com", role: role, verified: true, cell: cell, isMe: false)
+        }
+        // Making a manager always asks.
+        XCTAssertEqual(PhoneTeam.roleAsk(r("operator", .always), to: "manager"), .manager)
+        XCTAssertEqual(PhoneTeam.roleAsk(r("viewer", .toggle(on: false, editable: true)), to: "manager"), .manager)
+        // A viewer: asks only when the cameras are taken away.
+        XCTAssertEqual(PhoneTeam.roleAsk(r("operator", .always), to: "viewer"), .viewer)
+        XCTAssertEqual(PhoneTeam.roleAsk(r("manager", .always), to: "viewer"), .viewer)
+        XCTAssertNil(PhoneTeam.roleAsk(r("operator", .none), to: "viewer"), "an older cloud: nothing to lose")
+        // Taking power away, or the same role again: at once.
+        XCTAssertNil(PhoneTeam.roleAsk(r("manager", .always), to: "operator"))
+        XCTAssertNil(PhoneTeam.roleAsk(r("viewer", .toggle(on: true, editable: true)), to: "operator"))
+        XCTAssertNil(PhoneTeam.roleAsk(r("operator", .always), to: "operator"))
+    }
+
+    func testOnlyAManagersPhoneSaysTheOwnerIsTold() {
+        XCTAssertTrue(PhoneTeam.ownerIsTold(cloudRole: "manager"))
+        for me in ["owner", "operator", "viewer", nil] as [String?] { XCTAssertFalse(PhoneTeam.ownerIsTold(cloudRole: me)) }
     }
 }
