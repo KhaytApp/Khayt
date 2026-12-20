@@ -87,7 +87,8 @@ extension KhaytAPIClient {
         // On the shop's Wi-Fi only (Dev Hub, Dec 20): a purchase order is
         // written where the Mac answers and its LAN gate (#3500) judges the
         // batch whole. Away from the shop nothing is written or queued.
-        guard settings.isSampleShop || (await macAnswersSoon()) else {
+        let atTheShop = settings.isSampleShop ? true : await macAnswersSoon()
+        guard atTheShop else {
             throw KhaytAPIError.server(L10n.tr(edit.kind == .draftOrder ? "po.wifi.draft" : "po.wifi.receive"))
         }
         let engine = try await reader.sharedEngine()

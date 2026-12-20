@@ -318,7 +318,18 @@ enum PurchaseOrderBook {
         let kinds: Set<String> = [BookEdit.Kind.draftOrder.rawValue, BookEdit.Kind.closeOrder.rawValue,
                                   BookEdit.Kind.receiveGoods.rawValue]
         var keys = Set<String>()
-        for entry in journal where kinds.contains(entry.kind) { keys.formUnion(entry.keys) }
+        // Only while still waiting, and only as the PO edit wrote it: sent
+        // (or refused and taken back) the record equals the baseline and is
+        // released; edited since by anything else, it goes as that edit does.
+        // So nothing a PO edit touched stays pending for ever (Dev Hub).
+        let here = EditJournal.records(local), there = EditJournal.records(baseline)
+        for entry in journal where kinds.contains(entry.kind) {
+            for (key, print) in entry.after {
+                let now = here[key]?.value
+                guard now != there[key]?.value, now.map(EditJournal.fingerprint) == print else { continue }
+                keys.insert(key)
+            }
+        }
         func changed(_ collection: String, _ pick: ([String: JSONValue]) -> Bool) {
             var was: [String: JSONValue] = [:]
             for row in rows(baseline, collection) { if let id = recordId(row) { was[id] = row } }

@@ -294,4 +294,38 @@ final class PurchaseOrderTests: XCTestCase {
         })
         XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: other, baseline: baseline, journal: []), [])
     }
+
+    /// Held for the Mac's route, never held for ever (Dev Hub): sent, refused
+    /// and taken back, or edited since by something else, it is released.
+    func testAHeldPurchaseOrderEditIsReleased() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "po-release-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        let baseline = try topUpBook()
+        try book.replace(with: baseline, scope: nil)
+        var after = baseline
+        _ = try await PurchaseOrderBook.receive(
+            &after, orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init(), engine: try engine(),
+            today: Self.today, ids: .init(expense: "EXP-1", newSpool: "INV-x"), expenseLabel: "PO receive")
+        XCTAssertTrue(try book.swap(from: baseline, to: after, as: BookEdit(.receiveGoods, "PO-1")))
+        let journal = EditJournal.read(book)
+        XCTAssertFalse(PurchaseOrderBook.lanOnlyKeys(local: after, baseline: baseline, journal: journal).isEmpty)
+
+        // The Wi-Fi send landed: the baseline is the book.
+        XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: after, baseline: after, journal: journal), [])
+        // Refused: the Mac's copy is taken back over the edit.
+        XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: baseline, baseline: baseline, journal: journal), [])
+        // Sent, then the spool weighed on the phone: that edit goes by cloud.
+        var weighed = after
+        weighed["inventory"] = .array(arr(after["inventory"]).map { row in
+            guard case .object(var o) = row else { return row }
+            o["weight"] = .number(950); return .object(o)
+        })
+        XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: weighed, baseline: after, journal: journal), [])
+        // And through the book itself: once marked sent, nothing is pending.
+        try book.markSynced(after)
+        XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: try book.read(), baseline: try XCTUnwrap(book.baseline()),
+                                                    journal: EditJournal.read(book)), [])
+    }
 }
