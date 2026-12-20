@@ -4,8 +4,17 @@
  "cases": [
   {
    "name": "raise",
-   "about": "A new order raised on the phone: one whole record, rev 1.",
+   "about": "A new order raised on the phone: one whole record, rev 1, no baseRev (the phone minted it).",
    "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
     "purchaseOrders": [],
     "inventory": [
      {
@@ -45,9 +54,20 @@
      }
     ],
     "tombstones": [],
-    "cursor": null
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
    },
    "after": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
     "purchaseOrders": [
      {
       "id": "PO-9",
@@ -87,6 +107,15 @@
    "name": "top-up",
    "about": "Part of an order received onto the spool it was raised for: the order goes partial, the spool gains the grams and a received row, and a filament expense is booked.",
    "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
     "purchaseOrders": [
      {
       "id": "PO-1",
@@ -137,7 +166,8 @@
        "notes": "",
        "rev": 2,
        "receivedSoFar": 600
-      }
+      },
+      "baseRev": 1
      },
      {
       "collection": "inventory",
@@ -163,7 +193,8 @@
        ],
        "rev": 5,
        "poId": "PO-1"
-      }
+      },
+      "baseRev": 4
      },
      {
       "collection": "expenses",
@@ -180,9 +211,20 @@
      }
     ],
     "tombstones": [],
-    "cursor": null
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
    },
    "after": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
     "purchaseOrders": [
      {
       "id": "PO-1",
@@ -244,6 +286,15 @@
    "name": "new-lot",
    "about": "A different lot onto a spool that still holds filament becomes a new spool (newItem, minted on the phone), named in the order's receivedInto; the old spool is untouched.",
    "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
     "purchaseOrders": [
      {
       "id": "PO-1",
@@ -297,7 +348,8 @@
        "receivedInto": [
         "INV-1-PO-1-a"
        ]
-      }
+      },
+      "baseRev": 1
      },
      {
       "collection": "inventory",
@@ -341,9 +393,20 @@
      }
     ],
     "tombstones": [],
-    "cursor": null
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
    },
    "after": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
     "purchaseOrders": [
      {
       "id": "PO-1",
@@ -421,6 +484,15 @@
    "name": "new-lot-second-part",
    "about": "A second delivery of the same new lot tops up the spool the first part became (by its own id), not the original, and its spoolWeight and cost grow with it.",
    "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
     "purchaseOrders": [
      {
       "id": "PO-1",
@@ -513,7 +585,8 @@
        "receivedInto": [
         "INV-1-PO-1-a"
        ]
-      }
+      },
+      "baseRev": 2
      },
      {
       "collection": "inventory",
@@ -549,7 +622,8 @@
          "poId": "PO-1"
         }
        ]
-      }
+      },
+      "baseRev": 1
      },
      {
       "collection": "expenses",
@@ -566,9 +640,20 @@
      }
     ],
     "tombstones": [],
-    "cursor": null
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
    },
    "after": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
     "purchaseOrders": [
      {
       "id": "PO-1",
@@ -693,7 +778,16 @@
       "rev": 2
      }
     ],
-    "expenses": []
+    "expenses": [],
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    }
    },
    "batch": {
     "deltas": [
@@ -715,7 +809,8 @@
        "kind": "consumable",
        "unit": "pcs",
        "receivedSoFar": 100
-      }
+      },
+      "baseRev": 1
      },
      {
       "collection": "consumables",
@@ -726,7 +821,8 @@
        "stock": 112,
        "cost": 1.5,
        "rev": 3
-      }
+      },
+      "baseRev": 2
      },
      {
       "collection": "expenses",
@@ -743,7 +839,9 @@
      }
     ],
     "tombstones": [],
-    "cursor": null
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
    },
    "after": {
     "purchaseOrders": [
@@ -786,9 +884,1025 @@
       "poId": "PO-2",
       "rev": 1
      }
-    ]
+    ],
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    }
    },
    "applied": 3
+  },
+  {
+   "name": "delete",
+   "about": "An order deleted on the phone, from the rev the book holds: removed.",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [
+     {
+      "id": "PO-1",
+      "itemId": "INV-1",
+      "itemName": "PLA",
+      "supplierId": "SUP-1",
+      "supplierName": "Filament Co",
+      "qty": 1000,
+      "unitPrice": 0.08,
+      "status": "ordered",
+      "orderedAt": "2026-12-10",
+      "receivedAt": null,
+      "notes": "",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": []
+   },
+   "batch": {
+    "deltas": [],
+    "tombstones": [
+     {
+      "collection": "purchaseOrders",
+      "id": "PO-1",
+      "rev": 2,
+      "baseRev": 1
+     }
+    ],
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
+   },
+   "after": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": []
+   },
+   "applied": 0,
+   "removed": 1
+  }
+ ],
+ "refusals": [
+  {
+   "name": "no-handles",
+   "about": "A purchase-order batch from a phone that does not read the stale answer: not taken.",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [
+     {
+      "id": "PO-1",
+      "itemId": "INV-1",
+      "itemName": "PLA",
+      "supplierId": "SUP-1",
+      "supplierName": "Filament Co",
+      "qty": 1000,
+      "unitPrice": 0.08,
+      "status": "ordered",
+      "orderedAt": "2026-12-10",
+      "receivedAt": null,
+      "notes": "",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": []
+   },
+   "batch": {
+    "deltas": [
+     {
+      "collection": "purchaseOrders",
+      "record": {
+       "id": "PO-1",
+       "itemId": "INV-1",
+       "itemName": "PLA",
+       "supplierId": "SUP-1",
+       "supplierName": "Filament Co",
+       "qty": 1000,
+       "unitPrice": 0.08,
+       "status": "partial",
+       "orderedAt": "2026-12-10",
+       "receivedAt": null,
+       "notes": "",
+       "rev": 2,
+       "receivedSoFar": 600
+      },
+      "baseRev": 1
+     },
+     {
+      "collection": "inventory",
+      "record": {
+       "id": "INV-1",
+       "material": "PLA",
+       "color": "Black",
+       "brand": "Bambu",
+       "weight": 1000,
+       "spoolWeight": 1000,
+       "cost": 80,
+       "lot": "L-100",
+       "usageHistory": [
+        {
+         "type": "received",
+         "orderId": "PO-1",
+         "weightUsed": -600,
+         "date": "2026-12-20",
+         "notes": "",
+         "lot": "L-100",
+         "poId": "PO-1"
+        }
+       ],
+       "rev": 5,
+       "poId": "PO-1"
+      },
+      "baseRev": 4
+     },
+     {
+      "collection": "expenses",
+      "record": {
+       "id": "EXP-1",
+       "date": "2026-12-20",
+       "amount": 48,
+       "category": "filament",
+       "note": "PO receive: PO-1",
+       "orderId": null,
+       "poId": "PO-1",
+       "rev": 1
+      }
+     }
+    ],
+    "tombstones": [],
+    "cursor": null,
+    "handlesRefused": true
+   },
+   "status": 409,
+   "body": {
+    "error": "po_unchecked",
+    "reason": "no_handles"
+   }
+  },
+  {
+   "name": "no-base-rev",
+   "about": "The spool the book holds, sent without the rev the phone read it at: not taken.",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [
+     {
+      "id": "PO-1",
+      "itemId": "INV-1",
+      "itemName": "PLA",
+      "supplierId": "SUP-1",
+      "supplierName": "Filament Co",
+      "qty": 1000,
+      "unitPrice": 0.08,
+      "status": "ordered",
+      "orderedAt": "2026-12-10",
+      "receivedAt": null,
+      "notes": "",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": []
+   },
+   "batch": {
+    "deltas": [
+     {
+      "collection": "purchaseOrders",
+      "record": {
+       "id": "PO-1",
+       "itemId": "INV-1",
+       "itemName": "PLA",
+       "supplierId": "SUP-1",
+       "supplierName": "Filament Co",
+       "qty": 1000,
+       "unitPrice": 0.08,
+       "status": "partial",
+       "orderedAt": "2026-12-10",
+       "receivedAt": null,
+       "notes": "",
+       "rev": 2,
+       "receivedSoFar": 600
+      },
+      "baseRev": 1
+     },
+     {
+      "collection": "inventory",
+      "record": {
+       "id": "INV-1",
+       "material": "PLA",
+       "color": "Black",
+       "brand": "Bambu",
+       "weight": 1000,
+       "spoolWeight": 1000,
+       "cost": 80,
+       "lot": "L-100",
+       "usageHistory": [
+        {
+         "type": "received",
+         "orderId": "PO-1",
+         "weightUsed": -600,
+         "date": "2026-12-20",
+         "notes": "",
+         "lot": "L-100",
+         "poId": "PO-1"
+        }
+       ],
+       "rev": 5,
+       "poId": "PO-1"
+      }
+     },
+     {
+      "collection": "expenses",
+      "record": {
+       "id": "EXP-1",
+       "date": "2026-12-20",
+       "amount": 48,
+       "category": "filament",
+       "note": "PO receive: PO-1",
+       "orderId": null,
+       "poId": "PO-1",
+       "rev": 1
+      }
+     }
+    ],
+    "tombstones": [],
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
+   },
+   "status": 409,
+   "body": {
+    "error": "po_unchecked",
+    "reason": "no_base_rev",
+    "records": [
+     {
+      "collection": "inventory",
+      "id": "INV-1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "stale-spool",
+   "about": "The spool was used on the computer since the phone read it (rev 5, the phone read 4): stale, nothing applied, the order and the expense included.",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [
+     {
+      "id": "PO-1",
+      "itemId": "INV-1",
+      "itemName": "PLA",
+      "supplierId": "SUP-1",
+      "supplierName": "Filament Co",
+      "qty": 1000,
+      "unitPrice": 0.08,
+      "status": "ordered",
+      "orderedAt": "2026-12-10",
+      "receivedAt": null,
+      "notes": "",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 380,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 5
+     }
+    ],
+    "expenses": []
+   },
+   "batch": {
+    "deltas": [
+     {
+      "collection": "purchaseOrders",
+      "record": {
+       "id": "PO-1",
+       "itemId": "INV-1",
+       "itemName": "PLA",
+       "supplierId": "SUP-1",
+       "supplierName": "Filament Co",
+       "qty": 1000,
+       "unitPrice": 0.08,
+       "status": "partial",
+       "orderedAt": "2026-12-10",
+       "receivedAt": null,
+       "notes": "",
+       "rev": 2,
+       "receivedSoFar": 600
+      },
+      "baseRev": 1
+     },
+     {
+      "collection": "inventory",
+      "record": {
+       "id": "INV-1",
+       "material": "PLA",
+       "color": "Black",
+       "brand": "Bambu",
+       "weight": 1000,
+       "spoolWeight": 1000,
+       "cost": 80,
+       "lot": "L-100",
+       "usageHistory": [
+        {
+         "type": "received",
+         "orderId": "PO-1",
+         "weightUsed": -600,
+         "date": "2026-12-20",
+         "notes": "",
+         "lot": "L-100",
+         "poId": "PO-1"
+        }
+       ],
+       "rev": 5,
+       "poId": "PO-1"
+      },
+      "baseRev": 4
+     },
+     {
+      "collection": "expenses",
+      "record": {
+       "id": "EXP-1",
+       "date": "2026-12-20",
+       "amount": 48,
+       "category": "filament",
+       "note": "PO receive: PO-1",
+       "orderId": null,
+       "poId": "PO-1",
+       "rev": 1
+      }
+     }
+    ],
+    "tombstones": [],
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
+   },
+   "status": 409,
+   "body": {
+    "error": "stale",
+    "stale": [
+     {
+      "collection": "inventory",
+      "id": "INV-1",
+      "baseRev": 4,
+      "rev": 5
+     }
+    ]
+   }
+  },
+  {
+   "name": "order-deleted",
+   "about": "The order was deleted on the computer after the phone read it: stale, nothing applied.",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": [],
+    "tombstones": [
+     {
+      "collection": "purchaseOrders",
+      "id": "PO-1",
+      "rev": 2
+     }
+    ]
+   },
+   "batch": {
+    "deltas": [
+     {
+      "collection": "purchaseOrders",
+      "record": {
+       "id": "PO-1",
+       "itemId": "INV-1",
+       "itemName": "PLA",
+       "supplierId": "SUP-1",
+       "supplierName": "Filament Co",
+       "qty": 1000,
+       "unitPrice": 0.08,
+       "status": "partial",
+       "orderedAt": "2026-12-10",
+       "receivedAt": null,
+       "notes": "",
+       "rev": 2,
+       "receivedSoFar": 600
+      },
+      "baseRev": 1
+     },
+     {
+      "collection": "inventory",
+      "record": {
+       "id": "INV-1",
+       "material": "PLA",
+       "color": "Black",
+       "brand": "Bambu",
+       "weight": 1000,
+       "spoolWeight": 1000,
+       "cost": 80,
+       "lot": "L-100",
+       "usageHistory": [
+        {
+         "type": "received",
+         "orderId": "PO-1",
+         "weightUsed": -600,
+         "date": "2026-12-20",
+         "notes": "",
+         "lot": "L-100",
+         "poId": "PO-1"
+        }
+       ],
+       "rev": 5,
+       "poId": "PO-1"
+      },
+      "baseRev": 4
+     },
+     {
+      "collection": "expenses",
+      "record": {
+       "id": "EXP-1",
+       "date": "2026-12-20",
+       "amount": 48,
+       "category": "filament",
+       "note": "PO receive: PO-1",
+       "orderId": null,
+       "poId": "PO-1",
+       "rev": 1
+      }
+     }
+    ],
+    "tombstones": [],
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
+   },
+   "status": 409,
+   "body": {
+    "error": "stale",
+    "stale": [
+     {
+      "collection": "purchaseOrders",
+      "id": "PO-1",
+      "baseRev": 1,
+      "rev": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "order-deleted-no-base",
+   "about": "The order was deleted on the computer and the phone sent it without a baseRev: not taken (folded, the order would be skipped and the rest land).",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": [],
+    "tombstones": [
+     {
+      "collection": "purchaseOrders",
+      "id": "PO-1",
+      "rev": 2
+     }
+    ]
+   },
+   "batch": {
+    "deltas": [
+     {
+      "collection": "purchaseOrders",
+      "record": {
+       "id": "PO-1",
+       "itemId": "INV-1",
+       "itemName": "PLA",
+       "supplierId": "SUP-1",
+       "supplierName": "Filament Co",
+       "qty": 1000,
+       "unitPrice": 0.08,
+       "status": "partial",
+       "orderedAt": "2026-12-10",
+       "receivedAt": null,
+       "notes": "",
+       "rev": 2,
+       "receivedSoFar": 600
+      }
+     },
+     {
+      "collection": "inventory",
+      "record": {
+       "id": "INV-1",
+       "material": "PLA",
+       "color": "Black",
+       "brand": "Bambu",
+       "weight": 1000,
+       "spoolWeight": 1000,
+       "cost": 80,
+       "lot": "L-100",
+       "usageHistory": [
+        {
+         "type": "received",
+         "orderId": "PO-1",
+         "weightUsed": -600,
+         "date": "2026-12-20",
+         "notes": "",
+         "lot": "L-100",
+         "poId": "PO-1"
+        }
+       ],
+       "rev": 5,
+       "poId": "PO-1"
+      },
+      "baseRev": 4
+     },
+     {
+      "collection": "expenses",
+      "record": {
+       "id": "EXP-1",
+       "date": "2026-12-20",
+       "amount": 48,
+       "category": "filament",
+       "note": "PO receive: PO-1",
+       "orderId": null,
+       "poId": "PO-1",
+       "rev": 1
+      }
+     }
+    ],
+    "tombstones": [],
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
+   },
+   "status": 409,
+   "body": {
+    "error": "po_unchecked",
+    "reason": "no_base_rev",
+    "records": [
+     {
+      "collection": "purchaseOrders",
+      "id": "PO-1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "filed-expense",
+   "about": "The Receive's expense is dated in a filed VAT return (2026-Q3): refused, nothing applied.",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [
+     {
+      "id": "PO-1",
+      "itemId": "INV-1",
+      "itemName": "PLA",
+      "supplierId": "SUP-1",
+      "supplierName": "Filament Co",
+      "qty": 1000,
+      "unitPrice": 0.08,
+      "status": "ordered",
+      "orderedAt": "2026-12-10",
+      "receivedAt": null,
+      "notes": "",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": []
+   },
+   "batch": {
+    "deltas": [
+     {
+      "collection": "purchaseOrders",
+      "record": {
+       "id": "PO-1",
+       "itemId": "INV-1",
+       "itemName": "PLA",
+       "supplierId": "SUP-1",
+       "supplierName": "Filament Co",
+       "qty": 1000,
+       "unitPrice": 0.08,
+       "status": "partial",
+       "orderedAt": "2026-12-10",
+       "receivedAt": null,
+       "notes": "",
+       "rev": 2,
+       "receivedSoFar": 600
+      },
+      "baseRev": 1
+     },
+     {
+      "collection": "inventory",
+      "record": {
+       "id": "INV-1",
+       "material": "PLA",
+       "color": "Black",
+       "brand": "Bambu",
+       "weight": 1000,
+       "spoolWeight": 1000,
+       "cost": 80,
+       "lot": "L-100",
+       "usageHistory": [
+        {
+         "type": "received",
+         "orderId": "PO-1",
+         "weightUsed": -600,
+         "date": "2026-09-30",
+         "notes": "",
+         "lot": "L-100",
+         "poId": "PO-1"
+        }
+       ],
+       "rev": 5,
+       "poId": "PO-1"
+      },
+      "baseRev": 4
+     },
+     {
+      "collection": "expenses",
+      "record": {
+       "id": "EXP-9",
+       "date": "2026-09-30",
+       "amount": 48,
+       "category": "filament",
+       "note": "PO receive: PO-1",
+       "orderId": null,
+       "poId": "PO-1",
+       "rev": 1
+      }
+     }
+    ],
+    "tombstones": [],
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
+   },
+   "status": 409,
+   "body": {
+    "error": "refused",
+    "refused": [
+     {
+      "collection": "expenses",
+      "id": "EXP-9",
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ]
+   }
+  },
+  {
+   "name": "delete-no-base",
+   "about": "An order deleted on the phone without the rev it was deleted from: not taken.",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [
+     {
+      "id": "PO-1",
+      "itemId": "INV-1",
+      "itemName": "PLA",
+      "supplierId": "SUP-1",
+      "supplierName": "Filament Co",
+      "qty": 1000,
+      "unitPrice": 0.08,
+      "status": "ordered",
+      "orderedAt": "2026-12-10",
+      "receivedAt": null,
+      "notes": "",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": []
+   },
+   "batch": {
+    "deltas": [],
+    "tombstones": [
+     {
+      "collection": "purchaseOrders",
+      "id": "PO-1",
+      "rev": 3
+     }
+    ],
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
+   },
+   "status": 409,
+   "body": {
+    "error": "po_unchecked",
+    "reason": "no_base_rev",
+    "records": [
+     {
+      "collection": "purchaseOrders",
+      "id": "PO-1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "unsafe-id",
+   "about": "One record of the Receive has an id that cannot be carried safely: the whole batch is refused, not the rest landed.",
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "purchaseOrders": [
+     {
+      "id": "PO-1",
+      "itemId": "INV-1",
+      "itemName": "PLA",
+      "supplierId": "SUP-1",
+      "supplierName": "Filament Co",
+      "qty": 1000,
+      "unitPrice": 0.08,
+      "status": "ordered",
+      "orderedAt": "2026-12-10",
+      "receivedAt": null,
+      "notes": "",
+      "rev": 1
+     }
+    ],
+    "inventory": [
+     {
+      "id": "INV-1",
+      "material": "PLA",
+      "color": "Black",
+      "brand": "Bambu",
+      "weight": 400,
+      "spoolWeight": 1000,
+      "cost": 80,
+      "lot": "L-100",
+      "usageHistory": [],
+      "rev": 4
+     }
+    ],
+    "expenses": []
+   },
+   "batch": {
+    "deltas": [
+     {
+      "collection": "purchaseOrders",
+      "record": {
+       "id": "PO-1",
+       "itemId": "INV-1",
+       "itemName": "PLA",
+       "supplierId": "SUP-1",
+       "supplierName": "Filament Co",
+       "qty": 1000,
+       "unitPrice": 0.08,
+       "status": "partial",
+       "orderedAt": "2026-12-10",
+       "receivedAt": null,
+       "notes": "",
+       "rev": 2,
+       "receivedSoFar": 600
+      },
+      "baseRev": 1
+     },
+     {
+      "collection": "inventory",
+      "record": {
+       "id": "INV-1",
+       "material": "PLA",
+       "color": "Black",
+       "brand": "Bambu",
+       "weight": 1000,
+       "spoolWeight": 1000,
+       "cost": 80,
+       "lot": "L-100",
+       "usageHistory": [
+        {
+         "type": "received",
+         "orderId": "PO-1",
+         "weightUsed": -600,
+         "date": "2026-12-20",
+         "notes": "",
+         "lot": "L-100",
+         "poId": "PO-1"
+        }
+       ],
+       "rev": 5,
+       "poId": "PO-1"
+      },
+      "baseRev": 4
+     },
+     {
+      "collection": "expenses",
+      "record": {
+       "id": "EXP'1",
+       "date": "2026-12-20",
+       "amount": 48,
+       "category": "filament",
+       "note": "PO receive: PO-1",
+       "orderId": null,
+       "poId": "PO-1",
+       "rev": 1
+      }
+     }
+    ],
+    "tombstones": [],
+    "cursor": null,
+    "handlesStale": true,
+    "handlesRefused": true
+   },
+   "status": 409,
+   "body": {
+    "error": "unsafe_id",
+    "idRefused": [
+     {
+      "collection": "expenses",
+      "id": "EXP'1",
+      "reason": "unsafe_id"
+     }
+    ]
+   }
   }
  ]
 }
