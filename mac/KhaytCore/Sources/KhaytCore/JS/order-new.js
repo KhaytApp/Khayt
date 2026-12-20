@@ -372,6 +372,10 @@
     const n = allocateInvoiceNumber(settings, year, orders);
     order.invoiceNum = n;
     order.invoiceNumber = n;
+    // NUMBERED ON ARRIVAL (PR C found the gap): the marker goes, and what it meant stays, so the paper
+    // prints this number and not the phone's id (lib/invoice-document.js documentNumber). Kept across
+    // sync with the number (keepIssuedFromDisk).
+    if (owner != null) order.numberedOnArrival = true;
     delete order.numberOwed;
     stampNewlyIssued(order, settings, clients);
     return n;
@@ -446,9 +450,20 @@
     const kept = [];
     for (let i = 0; i < log.length; i++) {
       const o = log[i];
-      if (!o || typeof o !== 'object' || o.id == null || hasInvoiceNumber(o)) continue;
+      if (!o || typeof o !== 'object' || o.id == null) continue;
       const w = was.get(String(o.id));
       if (!w) continue;
+      if (hasInvoiceNumber(o)) {
+        // THE SAME NUMBER WITHOUT THE FLAG (a copy from a device that never had it): the flag comes
+        // back, or the paper prints the phone's id again (Fable, #3493). A different number is the
+        // renumber tool's, taken as it comes.
+        if (w.numberedOnArrival === true && o.numberedOnArrival !== true
+          && String(o.invoiceNumber || o.invoiceNum) === String(w.invoiceNumber || w.invoiceNum)) {
+          log[i] = Object.assign({}, o, { numberedOnArrival: true });
+          kept.push(o.id);
+        }
+        continue;
+      }
       log[i] = keepIssuedFromDisk(o, w);
       kept.push(o.id);
     }
@@ -531,6 +546,9 @@
     next.invoiceNumber = diskJob.invoiceNumber || diskJob.invoiceNum;
     next.invoiceNum = diskJob.invoiceNum || diskJob.invoiceNumber;
     delete next.numberOwed;   // numbered: owed nothing now (a phone job, numberOnArrival)
+    // A phone job numbered on arrival prints that number (documentNumber): the copy that left the
+    // phone before it was numbered never carries the flag, so it comes back with the number.
+    if (diskJob.numberedOnArrival === true) next.numberedOnArrival = true;
     return takeIssueStamp(next, diskJob);
   }
 
@@ -1183,6 +1201,9 @@
     // Numbered before (either spelling): its stamp is what was issued and stays. None: this is its
     // first number, and stampNewlyIssued stamps it now (keeping the stamp of one issued without one).
     const hadNumber = hasInvoiceNumber(order);
+    // A phone job numbered on arrival, or marked for it, prints its invoice number as an accepted
+    // quote does (documentNumber), so it is renumbered the same way: its invoice number only.
+    const arrived = order.status !== 'quote' && (order.numberedOnArrival === true || owedTo(order) != null);
     const counting = quote ? live.quoteNumYear : live.invNumYear;
     // Another year's counter is a scratch copy started at 1: the book alone
     // (`highestSeq`) decides the number, and nothing is written back.
@@ -1197,10 +1218,11 @@
     if (order.status === 'quote') {
       const seq = allocateQuoteSeq(s, year, orders);
       given = order.jobNumber = `${s.quotePrefix || 'QUO'}-${year}-${seq}`;
-    } else if (beganAsQuote(order, s)) {
+    } else if (beganAsQuote(order, s) || arrived) {
       given = allocateInvoiceNumber(s, year, orders);
       order.invoiceNum = given;
       order.invoiceNumber = given;
+      if (arrived) order.numberedOnArrival = true;
     } else {
       const inv = allocateInvoice(s, year, orders);
       order.invoiceNum = inv.number;
@@ -1223,7 +1245,7 @@
   // The buyer and the kind too (#3251 review): a first number drops and restamps them, and the undo
   // puts them back as they were.
   const RENUMBER_FIELDS = ['jobNumber', 'invoiceNumber', 'invoiceNum', 'renumberedFrom', 'invoiceTax', 'invoiceTaxHeld',
-    'invoiceBuyer', 'invoiceType', 'numberOwed'];
+    'invoiceBuyer', 'invoiceType', 'numberOwed', 'numberedOnArrival'];
   const COUNTER_FIELDS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear'];
   function renumberSnapshot(order, settings) {
     const pick = (src, keys) => {

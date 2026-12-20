@@ -153,11 +153,27 @@ public enum InvoiceNumberOwed {
         guard !was.isEmpty else { return [] }
         var kept: [String] = []
         for i in log.indices {
-            guard case .object(let o) = log[i], let k = idKey(o), !hasNumber(o), let w = was[k] else { continue }
+            guard case .object(var o) = log[i], let k = idKey(o), let w = was[k] else { continue }
+            if hasNumber(o) {
+                // The same number without the flag: the flag comes back (Fable, #3493). A
+                // different number is the renumber tool's, taken as it comes.
+                if w["numberedOnArrival"] == .bool(true), o["numberedOnArrival"] != .bool(true),
+                   numberText(o) == numberText(w) {
+                    o["numberedOnArrival"] = .bool(true)
+                    log[i] = .object(o)
+                    kept.append(k)
+                }
+                continue
+            }
             log[i] = .object(keepIssued(o, from: w))
             kept.append(k)
         }
         return kept
+    }
+
+    /// The number as JavaScript's `String(o.invoiceNumber || o.invoiceNum)` reads it.
+    static func numberText(_ o: [String: JSONValue]) -> String {
+        JSSemantics.text(JSSemantics.truthy(o["invoiceNumber"]) ? o["invoiceNumber"] : o["invoiceNum"])
     }
 
     /// `keepIssuedFromDisk`: the copy with the book's number, both spellings, and the
@@ -170,6 +186,8 @@ public enum InvoiceNumberOwed {
         next["invoiceNumber"] = pick("invoiceNumber", "invoiceNum")
         next["invoiceNum"] = pick("invoiceNum", "invoiceNumber")
         next.removeValue(forKey: "numberOwed")
+        // Numbered on arrival: the flag the paper prints by comes back with the number.
+        if disk["numberedOnArrival"] == .bool(true) { next["numberedOnArrival"] = .bool(true) }
         for k in issueStampFields {
             if let v = disk[k], v != .null { next[k] = v } else { next.removeValue(forKey: k) }
         }
@@ -181,7 +199,7 @@ public enum InvoiceNumberOwed {
     /// replaced (`lib/lan-store-deltas.js` fold). Compared whole, nested values included.
     public static func onlyTheNumberDiffers(_ a: JSONValue, _ b: JSONValue) -> Bool {
         guard case .object(var x) = a, case .object(var y) = b else { return false }
-        for k in ["rev", "updatedAt", "numberOwed", "invoiceNumber", "invoiceNum"] {
+        for k in ["rev", "updatedAt", "numberOwed", "numberedOnArrival", "invoiceNumber", "invoiceNum"] {
             x.removeValue(forKey: k); y.removeValue(forKey: k)
         }
         return x == y
