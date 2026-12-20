@@ -121,6 +121,24 @@ final class PrinterSendTests: XCTestCase {
         XCTAssertFalse(info.blocked)
     }
 
+    func testTheMacsComputerIsKeptOnlyFromASignedYesAndOnlyForThatMac() throws {
+        let d = try XCTUnwrap(UserDefaults(suiteName: "send-remember-\(UUID())"))
+        XCTAssertNil(PrinterSend.remembered(for: "mac-A", defaults: d))
+        PrinterSend.remember(can: [PrinterSend.capability], computer: "mac-1", identity: "mac-A", defaults: d)
+        XCTAssertEqual(PrinterSend.remembered(for: "mac-A", defaults: d), "mac-1")
+        // Paired to another Mac since: not its computer.
+        XCTAssertNil(PrinterSend.remembered(for: "mac-B", defaults: d))
+        XCTAssertNil(PrinterSend.remembered(for: "", defaults: d))
+        // The Mac stops offering it, or names no computer: forgotten.
+        PrinterSend.remember(can: [], computer: "mac-1", identity: "mac-A", defaults: d)
+        XCTAssertNil(PrinterSend.remembered(for: "mac-A", defaults: d))
+        PrinterSend.remember(can: [PrinterSend.capability], computer: nil, identity: "mac-A", defaults: d)
+        XCTAssertNil(PrinterSend.remembered(for: "mac-A", defaults: d))
+        // No computer known: the phone says why rather than sending a body the Mac refuses.
+        XCTAssertEqual(PrinterSend.key(.failed("no-computer")), "send.why.no_computer")
+        XCTAssertNotEqual(L10n.tr("send.why.no_computer"), "send.why.no_computer")
+    }
+
     func testTheStartSwitchSaysWhyItIsOff() {
         XCTAssertNil(PrinterSend.startNote(.init(state: "IDLE", mayStart: true, why: nil)))
         XCTAssertEqual(PrinterSend.startNote(.init(state: "RUNNING", mayStart: false, why: "not-idle")), L10n.tr("send.why.not_idle"))

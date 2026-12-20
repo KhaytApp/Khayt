@@ -1856,6 +1856,7 @@
 "send.why.unknown_send" = "O Mac não conhece mais esse envio.";
 "send.why.stale" = "O início chegou tarde demais ao Mac, então nada foi enviado.";
 "send.why.unreadable" = "Não foi possível ler a resposta do Mac. Não se sabe se algo foi enviado.";
+"send.why.no_computer" = "Abra o Khayt uma vez no Wi-Fi da oficina para ele encontrar o Mac e depois envie daqui.";
 "send.try_again" = "Tentar de novo";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

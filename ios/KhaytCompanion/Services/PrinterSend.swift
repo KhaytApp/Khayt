@@ -98,6 +98,30 @@ enum PrinterSend {
 
     /// A send id: made ONCE per tap and sent again unchanged on a retry, so
     /// the Mac sends (and starts) at most once (`[A-Za-z0-9-]{16,64}`).
+    // MARK: What the Mac said it offers, kept for off the shop's Wi-Fi
+
+    /// Kept per Mac identity: a phone paired to another Mac forgets it.
+    private static let rememberKey = "khayt.printerSend.mac"
+
+    /// The Mac's signed `/api/devices/self` answer: it offers sending (and
+    /// its `computer`), or it does not. Only a signed answer reaches here.
+    static func remember(can: Set<String>, computer: String?, identity: String,
+                         defaults: UserDefaults = .standard) {
+        guard !identity.isEmpty else { return }
+        if can.contains(capability), let computer, !computer.isEmpty {
+            defaults.set(["identity": identity, "computer": computer], forKey: rememberKey)
+        } else {
+            defaults.removeObject(forKey: rememberKey)
+        }
+    }
+
+    /// The `computer` of the Mac that last said it sends, if that is still this phone's Mac.
+    static func remembered(for identity: String, defaults: UserDefaults = .standard) -> String? {
+        guard !identity.isEmpty, let kept = defaults.dictionary(forKey: rememberKey) as? [String: String],
+              kept["identity"] == identity else { return nil }
+        return kept["computer"]
+    }
+
     static func newSendId() -> String { UUID().uuidString.lowercased() }
 
     // MARK: - The phone's words (`replyKey`)
@@ -142,6 +166,7 @@ enum PrinterSend {
         // The phone's own: nothing came back, on either road.
         case "no-answer": return "printer.why.no_answer"
         case "unreachable": return "printer.why.unreachable"
+        case "no-computer": return "send.why.no_computer"
         default: return "send.why.unreadable"
         }
     }
@@ -230,8 +255,14 @@ extension KhaytAPIClient {
         #if DEBUG
         if Self.debugSendRoad != nil { return true }
         #endif
-        return !settings.isSampleShop && macCan.contains(PrinterSend.capability) && settings.can("machines:control")
+        return !settings.isSampleShop && settings.can("machines:control")
+            && (macCan.contains(PrinterSend.capability) || PrinterSend.remembered(for: settings.macIdentityKey) != nil)
     }
+
+    /// The paired Mac's own id (`/api/devices/self` `computer`), from its last
+    /// signed answer: a relayed `send` names it, so another Mac watching the
+    /// same printer stays quiet (#3504). Nil until this phone has asked its Mac.
+    var macComputer: String? { PrinterSend.remembered(for: settings.macIdentityKey) }
 
     /// The road for this send: the Mac's LAN routes when it answers, else the
     /// cloud relay (`LivePrinterSendRoad`).
@@ -319,8 +350,12 @@ struct LivePrinterSendRoad: PrinterSendRoad {
            let lan = await api.printerSendOverLAN(path: "/api/printer/\(Self.path(machineId))/send", method: "POST", body: encoded) {
             return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: lan.body)) ?? .failed("unreadable")
         }
+        // Away from the shop the relay must say which Mac it is for; without
+        // that the Mac answers 400, so say why here instead.
+        guard let computer = await api.macComputer else { return .failed("no-computer") }
         let fields: [String: JSONValue] = ["verb": .string("send"), "sendId": .string(body.sendId),
-                                           "jobId": .string(body.jobId), "file": .string(body.file), "start": .bool(body.start)]
+                                           "jobId": .string(body.jobId), "file": .string(body.file), "start": .bool(body.start),
+                                           "computer": .string(computer)]
         guard let data = await api.printerSendOverCloud(fields, machineId: machineId, seconds: 45) else { return .failed("no-answer") }
         return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: data)) ?? .failed("unreadable")
     }

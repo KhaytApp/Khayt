@@ -1856,6 +1856,7 @@
 "send.why.unknown_send" = "لم يعد الماك يعرف هذا الإرسال.";
 "send.why.stale" = "وصل أمر البدء إلى الماك متأخرًا، فلم يُرسل شيء.";
 "send.why.unreadable" = "تعذّرت قراءة رد الماك. لا يُعرف أن شيئًا أُرسل.";
+"send.why.no_computer" = "افتح خيط على شبكة الورشة مرة واحدة ليتعرّف على الماك، ثم أرسل من هنا.";
 "send.try_again" = "حاول مرة أخرى";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

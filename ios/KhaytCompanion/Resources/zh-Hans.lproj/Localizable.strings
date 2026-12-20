@@ -1856,6 +1856,7 @@
 "send.why.unknown_send" = "Mac 已不记得这次发送。";
 "send.why.stale" = "开始指令到达 Mac 太晚，因此没有发送任何内容。";
 "send.why.unreadable" = "无法读取 Mac 的回复。不确定是否已发送。";
+"send.why.no_computer" = "请先在店里的 Wi-Fi 下打开一次 Khayt 以找到 Mac，然后再从这里发送。";
 "send.try_again" = "重试";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

@@ -6045,6 +6045,8 @@ extension KhaytAPIClient {
         guard !settings.isSampleShop, let device = usableDevice,
               let answer = await deviceSelfAnswer(device) else { macCan = []; return }
         macCan = PhoneNetworkSwitch.can(.object(answer))
+        let computer: String? = if case .string(let c)? = answer["computer"] { c } else { nil }
+        PrinterSend.remember(can: macCan, computer: computer, identity: settings.macIdentityKey)
     }
 
     /// Flip the shop's switch through the Mac. Signed by this phone's key;

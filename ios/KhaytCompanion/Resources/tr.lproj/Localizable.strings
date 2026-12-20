@@ -1856,6 +1856,7 @@
 "send.why.unknown_send" = "Mac artık bu gönderimi bilmiyor.";
 "send.why.stale" = "Başlatma Mac’e çok geç ulaştı, bu yüzden hiçbir şey gönderilmedi.";
 "send.why.unreadable" = "Mac’in yanıtı okunamadı. Bir şeyin gönderildiği bilinmiyor.";
+"send.why.no_computer" = "Mac'i bulması için Khayt'ı bir kez atölyenin Wi-Fi ağında açın, sonra buradan gönderin.";
 "send.try_again" = "Yeniden dene";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

@@ -1856,6 +1856,7 @@
 "send.why.unknown_send" = "The Mac no longer knows that send.";
 "send.why.stale" = "The start reached the Mac too late, so nothing was sent.";
 "send.why.unreadable" = "The Mac’s answer couldn’t be read. Nothing is known to have been sent.";
+"send.why.no_computer" = "Open Khayt on the shop's Wi-Fi once so it can find the Mac, then send from here.";
 "send.try_again" = "Try again";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

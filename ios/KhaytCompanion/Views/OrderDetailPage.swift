@@ -251,7 +251,13 @@ struct OrderDetailPage: View {
         .task(id: ruleKey) { rule = await api.nextSteps(orderId: order.id) }
         // J11 B2: a phone that does not write the book asks the Mac which of
         // Cancel, Decline and Delivered it takes from this phone (signed `can`).
-        .task { if !api.mayWriteBook { await api.refreshMacCan() } }
+        // Send to printer asks too (`printer-send`, the Mac's `computer`), on
+        // any phone that may control a printer this shop can send to.
+        .task {
+            if !api.mayWriteBook || (settings.can("machines:control") && !PrinterSend.printers(machines).isEmpty) {
+                await api.refreshMacCan()
+            }
+        }
         #if DEBUG
         .task { if KhaytAPIClient.debugDuplicateShot != nil { duplicating = true } }
         #if DEBUG
