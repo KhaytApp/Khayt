@@ -99,6 +99,9 @@ async function numberArrivedPhoneJobs() {
   const owed = log.filter((o) => o && o.id != null && typeof N.owedTo === 'function' && N.owedTo(o) != null && N.invoiceNumberOwed(o, settings)).reverse();
   let n = 0;
   for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  // The ones another computer is to number: this computer notes when it first saw them (adopt waits
+  // a day from then, lib/main/owed-seen.js). Asked here, as they arrive, not only when Settings opens.
+  if (owed.length > n) await adoptSeen();
   return n;
 }
 function ensureNumberOnDisk(orderId) {
@@ -448,6 +451,13 @@ function renderInvoiceNumberingSection() {
 let _adoptSelf;            // this computer's id (hub:linked-computer), asked once
 let _adoptLine = null;     // { kind: 'good' | 'bad', text } after a run, until the next one
 let _adoptBusy = false;
+/** This computer's first sight of each job waiting on another (main, hub:owed-seen); {} when not known. */
+async function adoptSeen() {
+  try {
+    const r = window.hubAPI && typeof window.hubAPI.owedSeen === 'function' ? await window.hubAPI.owedSeen() : null;
+    return r && r.ok && r.seen && typeof r.seen === 'object' ? r.seen : {};
+  } catch (_) { return {}; }
+}
 async function adoptSelf() {
   if (_adoptSelf !== undefined) return _adoptSelf;
   try {
@@ -465,9 +475,9 @@ function adoptName(row) {
   return row.label || t('inv.adopt_unknown', { id: String(row.computer).slice(0, 6) });
 }
 /** The numbers these jobs would be given now: the rule run on a copy, for the ask to name. */
-function adoptPreview(row, self) {
+function adoptPreview(row, self, seen) {
   const book = JSON.parse(JSON.stringify({ settings, printLog, clients }));
-  return OrderNew().adopt(book, self, row.computer, row.ready, new Date().getFullYear(), new Date()).map((g) => g.number);
+  return OrderNew().adopt(book, self, row.computer, row.ready, new Date().getFullYear(), new Date(), seen).map((g) => g.number);
 }
 function adoptRange(numbers) {
   if (!numbers.length) return '';
@@ -479,7 +489,7 @@ async function renderAdoptBlock() {
   const N = OrderNew();
   const self = await adoptSelf();
   if (!N || typeof N.adoptable !== 'function' || !self || !hasMainNumbers()) { host.innerHTML = ''; return; }
-  const rows = N.adoptable({ settings, printLog }, self, new Date());
+  const rows = N.adoptable({ settings, printLog }, self, new Date(), await adoptSeen());
   if (!rows.length && !_adoptLine) { host.innerHTML = ''; return; }
   const refused = adoptRefusal();
   const html = (globalThis.KhaytHtml || require('../lib/html-tag.js')).html;
@@ -505,44 +515,62 @@ async function renderAdoptBlock() {
     </div>`;
   host.querySelectorAll('[data-act="inv-adopt"]').forEach((b) => b.addEventListener('click', () => adoptFrom(b.dataset.computer)));
 }
-/** Ask, then have main number that computer's waiting jobs here. Returns how many were numbered. */
+/**
+ * Ask, then have main number that computer's waiting jobs here. Returns how many were numbered.
+ * The ask names the numbers; main gives exactly those or refuses (`changed`: a number was taken, a
+ * job changed, meanwhile), and then the shop is asked again with the numbers as they are now.
+ */
 async function adoptFrom(computer) {
   if (_adoptBusy) return 0;
   const refused = adoptRefusal();
   if (refused) { _adoptLine = { kind: 'bad', text: refused }; await renderAdoptBlock(); return 0; }
   const self = await adoptSelf();
   const N = OrderNew();
-  const row = self && N ? N.adoptable({ settings, printLog }, self, new Date()).find((r) => r.computer === computer) : null;
-  if (!row || !row.ready.length) { await renderAdoptBlock(); return 0; }
-  const name = adoptName(row);
-  const numbers = adoptPreview(row, self);
-  const message = t('inv.adopt_ask_body', { n: String(row.ready.length), computer: name, numbers: adoptRange(numbers) })
-    + '\n\n' + t('inv.adopt_ask_warn', { computer: name });
-  const yes = await confirmModal(message, { title: t('inv.adopt_ask_title'), okText: t('inv.adopt_ok'), focusCancel: true });
-  if (!yes) return 0;
+  if (!self || !N) { await renderAdoptBlock(); return 0; }
   _adoptBusy = true;
   let given = [];
+  let asked = false;
   try {
-    if (typeof flushSave === 'function') await flushSave();
-    const r = await numbersFromMain({ op: 'adopt', computer: row.computer, ids: row.ready.slice() });
-    given = Array.isArray(r.given) ? r.given : [];
-    for (const g of given) {
-      const order = printLog.find((o) => o && String(o.id) === String(g.id));
-      if (!order || !g.number || order.invoiceNumber || order.invoiceNum) continue;
-      for (const [k, v] of Object.entries(g.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
-      OrderNew().takeIssueStamp(order, g.fields);
-      order.invoiceNum = g.number;
-      order.invoiceNumber = g.number;
-      delete order.numberOwed;
-      if (order.pendingNumber) delete order.pendingNumber;
-    }
-    _adoptLine = given.length
-      ? { kind: 'good', text: t('inv.adopt_done', { n: String(given.length), numbers: adoptRange(given.map((g) => g.number)) }) }
-      : { kind: 'bad', text: t('inv.adopt_none') };
-    if (given.length) {
-      saveAll();
-      if (typeof renderLogs === 'function') renderLogs();
-      if (typeof renderKanban === 'function') renderKanban();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const seen = await adoptSeen();
+      const row = N.adoptable({ settings, printLog }, self, new Date(), seen).find((r) => r.computer === computer);
+      if (!row || !row.ready.length) { _adoptLine = asked ? { kind: 'bad', text: t('inv.adopt_none') } : _adoptLine; break; }
+      const name = adoptName(row);
+      const numbers = adoptPreview(row, self, seen);
+      if (!numbers.length) { _adoptLine = { kind: 'bad', text: t('inv.adopt_none') }; break; }
+      const message = t('inv.adopt_ask_body', { n: String(numbers.length), computer: name, numbers: adoptRange(numbers) })
+        + '\n\n' + t('inv.adopt_ask_warn', { computer: name });
+      const yes = await confirmModal(message, { title: t('inv.adopt_ask_title'), okText: t('inv.adopt_ok'), focusCancel: true });
+      if (!yes) break;
+      asked = true;
+      if (typeof flushSave === 'function') await flushSave();
+      let r;
+      try {
+        r = await numbersFromMain({ op: 'adopt', computer: row.computer, ids: row.ready.slice(), expect: numbers });
+      } catch (e) {
+        if (e && e.result && e.result.error === 'changed') continue;   // asked again, with the numbers now
+        throw e;
+      }
+      given = Array.isArray(r.given) ? r.given : [];
+      for (const g of given) {
+        const order = printLog.find((o) => o && String(o.id) === String(g.id));
+        if (!order || !g.number || order.invoiceNumber || order.invoiceNum) continue;
+        for (const [k, v] of Object.entries(g.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
+        OrderNew().takeIssueStamp(order, g.fields);
+        order.invoiceNum = g.number;
+        order.invoiceNumber = g.number;
+        delete order.numberOwed;
+        if (order.pendingNumber) delete order.pendingNumber;
+      }
+      _adoptLine = given.length
+        ? { kind: 'good', text: t('inv.adopt_done', { n: String(given.length), numbers: adoptRange(given.map((g) => g.number)) }) }
+        : { kind: 'bad', text: t('inv.adopt_none') };
+      if (given.length) {
+        saveAll();
+        if (typeof renderLogs === 'function') renderLogs();
+        if (typeof renderKanban === 'function') renderKanban();
+      }
+      break;
     }
   } catch (e) {
     console.warn('[numbers] adopt failed', e && e.message);

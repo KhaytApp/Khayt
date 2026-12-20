@@ -2886,8 +2886,11 @@ registerPaymentLinks({ ipcMain, resolveStoreSecret });
 registerQuotePayLink({ ipcMain, crypto, readBook: () => readStoreDecryptedFromDisk(), updateStoreOnDisk });
 // One allocator for invoice and quote numbers, inside the write chain (#3166 review): lib/main/invoice-numbers.js.
 // This computer's own id (lib/main/linked-folders.js): a phone job owed BY it is numbered here.
+// Its own record of when it first saw each phone job waiting on another computer (adopt): lib/main/owed-seen.js.
 require('./lib/main/invoice-numbers.js').registerInvoiceNumbers({ ipcMain, updateStoreOnDisk,
-  bookExists: () => fs.existsSync(dataFilePath()), computerId: () => linkedFolders.computerId() });
+  bookExists: () => fs.existsSync(dataFilePath()), computerId: () => linkedFolders.computerId(),
+  owedSeen: require('./lib/main/owed-seen.js').createOwedSeen({ userDataDir: () => app.getPath('userData'), fs, path }),
+  readBook: () => readStoreDecryptedFromDisk() });
 // Pay link v2 (switched off unless KHAYT_PAYLINK_V2=1): this computer's own
 // Ed25519 key and the shop's keys on Khayt Cloud — lib/main/quote-link-keys-ipc.js.
 // The cloud address and token are read from the book here, never from the window.

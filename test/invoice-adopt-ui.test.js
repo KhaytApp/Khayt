@@ -39,7 +39,11 @@ function page() {
   return host;
 }
 
-function setup({ role = true, lock = false, signedIn = true, self = 'pc-this', log, answer = true, main } = {}) {
+const DAY = 86400e3;
+/** This computer's first sight: P1, P2 and X days ago, Y an hour ago (so not offered, however old). */
+const SEEN = () => ({ P1: Date.now() - 3 * DAY, P2: Date.now() - 2 * DAY, X: Date.now() - 5 * DAY, Y: Date.now() - 3600e3 });
+
+function setup({ role = true, lock = false, signedIn = true, self = 'pc-this', log, answer = true, main, seen = SEEN(), answers } = {}) {
   const host = page();
   const ctx = {
     host, asked: [], mains: [], saves: 0, renders: 0,
@@ -55,7 +59,11 @@ function setup({ role = true, lock = false, signedIn = true, self = 'pc-this', l
       { id: 'M', status: 'pending', numberOwed: 'pc-this', timestamp: new Date(Date.now() - 18 * 86400e3).toISOString() },
     ],
     document: { querySelector: (s) => (s === '#invAdoptBlock' ? host : null) },
-    window: { hubAPI: { linkedComputer: async () => (self ? { id: self, label: 'This PC' } : { id: '' }) } },
+    seen, asks: 0,
+    window: { hubAPI: {
+      linkedComputer: async () => (self ? { id: self, label: 'This PC' } : { id: '' }),
+      owedSeen: async () => ({ ok: true, seen: ctx.seen }),
+    } },
     t: (k, p) => k + (p ? JSON.stringify(p) : ''),
     KhaytHtml: require('../lib/html-tag.js'),
     escapeHtml: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
@@ -63,14 +71,19 @@ function setup({ role = true, lock = false, signedIn = true, self = 'pc-this', l
     OrderNew: () => N,
     hasMainNumbers: () => true,
     operatorCan: (area, action) => { ctx.asked.push(`${area}/${action}`); return role; },
-    confirmModal: async (message, opts) => { ctx.modal = { message, opts }; return answer; },
+    confirmModal: async (message, opts) => {
+      ctx.modal = { message, opts };
+      ctx.asks++;
+      if (ctx.onAsk) ctx.onAsk(ctx.asks);
+      return answers ? answers[ctx.asks - 1] : answer;
+    },
     flushSave: async () => {},
     numbersFromMain: main || (async (req) => {
       ctx.mains.push(req);
       // main's answer, as lib/main/invoice-numbers.js gives it: the rule on its own copy.
       const { numbersOp } = require('../lib/main/invoice-numbers.js');
-      const out = numbersOp(JSON.parse(JSON.stringify({ settings: ctx.settings, printLog: ctx.printLog, clients: [] })), req, new Date(), { computer: 'pc-this' });
-      if (!out.result.ok) throw new Error(out.result.error);
+      const out = numbersOp(JSON.parse(JSON.stringify({ settings: ctx.settings, printLog: ctx.printLog, clients: [] })), JSON.parse(JSON.stringify(req)), new Date(), { computer: 'pc-this', seen: ctx.seen });
+      if (!out.result.ok) { const e = new Error(out.result.error); e.result = out.result; throw e; }
       return out.result;
     }),
     saveAll: () => { ctx.saves++; },
@@ -153,7 +166,8 @@ test('yes: main numbers the jobs shown, the window takes them, the row says whic
   const ctx = setup();
   await ctx.renderAdoptBlock();
   assert.equal(await ctx.adoptFrom('pc-a'), 2);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains)), [{ op: 'adopt', computer: 'pc-a', ids: ['P1', 'P2'] }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains)), [{ op: 'adopt', computer: 'pc-a', ids: ['P1', 'P2'], expect: ['INV-2026-0042', 'INV-2026-0043'] }],
+    'the numbers the shop was told go with the request');
   const p1 = ctx.printLog.find((o) => o.id === 'P1');
   const p2 = ctx.printLog.find((o) => o.id === 'P2');
   assert.equal(p1.invoiceNumber, 'INV-2026-0042');
@@ -175,6 +189,69 @@ test('the window takes main\'s issue stamp whole, over an early one its copy car
   assert.equal(await ctx.adoptFrom('pc-a'), 2);
   assert.notEqual(p1.invoiceTax.name, 'stale');
   assert.equal(p1.invoiceTax.name, 'VAT');
+});
+
+test('the gate is this computer\'s first sight: a job seen an hour ago is not offered, however old', async () => {
+  const ctx = setup({ seen: { P1: Date.now() - 3600e3, P2: Date.now() - 3600e3, X: Date.now() - 3600e3 } });
+  await ctx.renderAdoptBlock();
+  assert.doesNotMatch(ctx.host.innerHTML, /data-act="inv-adopt"/);
+  const none = setup({ seen: {} });
+  await none.renderAdoptBlock();
+  assert.doesNotMatch(none.host.innerHTML, /data-act="inv-adopt"/, 'not seen at all: not offered');
+  assert.match(none.host.innerHTML, /Workshop PC/, 'still listed');
+});
+
+test('main says the numbers changed: the shop is asked again with the numbers as they are now', async () => {
+  const ctx = setup();
+  // Between the first ask and the press, another job takes INV-2026-0042 on this computer.
+  ctx.onAsk = (n) => { if (n === 1) ctx.printLog.push({ id: 'Z', status: 'completed', invoiceNumber: 'INV-2026-0042', invoiceNum: 'INV-2026-0042' }); };
+  ctx.settingsBefore = ctx.settings.invNumNext;
+  assert.equal(await ctx.adoptFrom('pc-a'), 2);
+  assert.equal(ctx.asks, 2, 'asked twice');
+  assert.equal(ctx.mains.length, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains[0].expect)), ['INV-2026-0042', 'INV-2026-0043']);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.mains[1].expect)), ['INV-2026-0043', 'INV-2026-0044']);
+  assert.match(ctx.modal.message, /INV-2026-0043[^]*INV-2026-0044/, 'the second ask names the new numbers');
+  assert.equal(ctx.printLog.find((o) => o.id === 'P1').invoiceNumber, 'INV-2026-0043');
+});
+
+test('asked again and Cancel: nothing numbered, nothing saved', async () => {
+  const ctx = setup({ answers: [true, false] });
+  ctx.onAsk = (n) => { if (n === 1) ctx.printLog.push({ id: 'Z', status: 'completed', invoiceNumber: 'INV-2026-0042', invoiceNum: 'INV-2026-0042' }); };
+  assert.equal(await ctx.adoptFrom('pc-a'), 0);
+  assert.equal(ctx.asks, 2);
+  assert.equal(ctx.saves, 0);
+  assert.equal(ctx.printLog.find((o) => o.id === 'P1').numberOwed, 'pc-a');
+});
+
+test('the numbers keep changing: after three asks it stops and says nothing was numbered', async () => {
+  const ctx = setup();
+  let k = 41;
+  ctx.onAsk = () => { k++; ctx.printLog.push({ id: 'Z' + k, status: 'completed', invoiceNumber: `INV-2026-00${k}`, invoiceNum: `INV-2026-00${k}` }); };
+  assert.equal(await ctx.adoptFrom('pc-a'), 0);
+  assert.equal(ctx.asks, 3);
+  assert.equal(ctx.saves, 0);
+});
+
+test('arrival: when the cloud\'s book brings jobs another computer is to number, first sight is noted then', async () => {
+  const src = invoicing.slice(invoicing.indexOf('async function numberArrivedPhoneJobs('));
+  const fn = src.slice(0, src.indexOf('\n}\n') + 3);
+  const calls = [];
+  const c = {
+    printLog: [{ id: 'A', status: 'pending', numberOwed: 'pc-other' }, { id: 'M', status: 'pending', numberOwed: 'pc-this' }],
+    settings: {}, hasMainNumbers: () => true, OrderNew: () => N,
+    ensureNumberOnDisk: async (id) => (id === 'M' ? 'INV-1' : null),
+    adoptSeen: async () => { calls.push('seen'); return {}; },
+  };
+  vm.runInNewContext(fn + '\nthis.run = numberArrivedPhoneJobs;', c);
+  assert.equal(await c.run(), 1);
+  assert.deepEqual(calls, ['seen']);
+  const only = { ...c, printLog: [{ id: 'M', status: 'pending', numberOwed: 'pc-this' }] };
+  const calls2 = [];
+  only.adoptSeen = async () => { calls2.push('seen'); return {}; };
+  vm.runInNewContext(fn + '\nthis.run = numberArrivedPhoneJobs;', only);
+  await only.run();
+  assert.deepEqual(calls2, [], 'all of them numbered here: nothing to note');
 });
 
 test('nothing numbered (numbered or changed meanwhile): said so, nothing saved', async () => {
