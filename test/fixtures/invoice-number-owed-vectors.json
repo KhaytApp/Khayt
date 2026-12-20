@@ -370,6 +370,61 @@
           "numberOwed": null
         }
       }
+    },
+    {
+      "name": "the same number arriving without the flag gets the flag back (Fable, #3493)",
+      "held": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "pending",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "numberedOnArrival": true
+        }
+      ],
+      "log": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012"
+        }
+      ],
+      "kept": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "expect": {
+        "INV-2026-1766000000001-aaaa": {
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0012",
+          "numberedOnArrival": true
+        }
+      }
+    },
+    {
+      "name": "a different number without the flag is the renumber tool's, taken as it comes",
+      "held": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "numberedOnArrival": true
+        }
+      ],
+      "log": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "invoiceNumber": "INV-2026-0019",
+          "invoiceNum": "INV-2026-0019"
+        }
+      ],
+      "kept": [],
+      "expect": {
+        "INV-2026-1766000000001-aaaa": {
+          "invoiceNumber": "INV-2026-0019",
+          "numberedOnArrival": null
+        }
+      }
     }
   ],
   "ensure": [
@@ -748,6 +803,92 @@
         "numberedOnArrival": true
       },
       "prints": "QUO-2026-1766000000003-cccc"
+    },
+    {
+      "name": "a job with a job number prints it, not its tagged id",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-0042-k7qx",
+        "jobNumber": "INV-2026-0042",
+        "status": "pending",
+        "invoiceNumber": "INV-2026-0042"
+      },
+      "prints": "INV-2026-0042"
+    },
+    {
+      "name": "the flag without a number prints the id",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberedOnArrival": true
+      },
+      "prints": "INV-2026-1766000000001-aaaa"
+    },
+    {
+      "name": "the flag and a marker with no number prints the id (and the job is owed, so refused)",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberedOnArrival": true,
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "prints": "INV-2026-1766000000001-aaaa"
+    }
+  ],
+  "accounting": [
+    {
+      "name": "a phone job still owed its number is no invoice yet",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "price": 50,
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "isInvoice": false
+    },
+    {
+      "name": "numbered on arrival, it is",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "price": 50,
+        "invoiceNumber": "INV-2026-0012",
+        "invoiceNum": "INV-2026-0012",
+        "numberedOnArrival": true
+      },
+      "isInvoice": true
+    },
+    {
+      "name": "a marker that names no computer marks nothing",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "price": 50,
+        "numberOwed": true
+      },
+      "isInvoice": true
+    },
+    {
+      "name": "an unmarked phone job is an invoice under its id, as before",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "price": 50
+      },
+      "isInvoice": true
+    },
+    {
+      "name": "a marked job with a number in the older spelling is an invoice",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "price": 50,
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+        "invoiceNum": "INV-2026-0013"
+      },
+      "isInvoice": true
     }
   ]
 }

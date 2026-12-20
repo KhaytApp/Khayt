@@ -68,6 +68,14 @@ for (const v of V.ensure) {
   });
 }
 
+// What the accountant sees: a phone job still owed its number is no invoice yet (Fable, #3493).
+const Rows = require('../lib/accounting-rows.js');
+for (const v of V.accounting) {
+  test(`accounting: ${v.name}`, () => {
+    assert.equal(Rows.isInvoice(copy(v.order)), v.isInvoice);
+  });
+}
+
 // What the paper prints (PR C found the gap): a phone job numbered on arrival prints that number.
 for (const v of V.document) {
   test(`document: ${v.name}`, () => {

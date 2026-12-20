@@ -450,9 +450,20 @@
     const kept = [];
     for (let i = 0; i < log.length; i++) {
       const o = log[i];
-      if (!o || typeof o !== 'object' || o.id == null || hasInvoiceNumber(o)) continue;
+      if (!o || typeof o !== 'object' || o.id == null) continue;
       const w = was.get(String(o.id));
       if (!w) continue;
+      if (hasInvoiceNumber(o)) {
+        // THE SAME NUMBER WITHOUT THE FLAG (a copy from a device that never had it): the flag comes
+        // back, or the paper prints the phone's id again (Fable, #3493). A different number is the
+        // renumber tool's, taken as it comes.
+        if (w.numberedOnArrival === true && o.numberedOnArrival !== true
+          && String(o.invoiceNumber || o.invoiceNum) === String(w.invoiceNumber || w.invoiceNum)) {
+          log[i] = Object.assign({}, o, { numberedOnArrival: true });
+          kept.push(o.id);
+        }
+        continue;
+      }
       log[i] = keepIssuedFromDisk(o, w);
       kept.push(o.id);
     }

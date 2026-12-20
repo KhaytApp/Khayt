@@ -41,9 +41,10 @@ struct InvoiceNumberOwedVectorTests {
     @Test func theFileIsTheOneLibIsHeldTo() {
         #expect(Self.section("owed").count == 10)
         #expect(Self.section("arrival").count == 4)
-        #expect(Self.section("keep").count == 6)
+        #expect(Self.section("keep").count == 8)
         #expect(Self.section("ensure").count == 6)
-        #expect(Self.section("document").count == 7)
+        #expect(Self.section("document").count == 10)
+        #expect(Self.section("accounting").count == 5)
     }
 
     @Test func owed() {
@@ -137,6 +138,14 @@ struct InvoiceNumberOwedVectorTests {
             if out.number != nil { #expect(Self.obj(out.order)["numberOwed"] == nil, Comment(rawValue: name)) }
             #expect((Self.obj(out.order)["numberedOnArrival"] == .bool(true)) == (v["numberedOnArrival"] == .bool(true)),
                     "numberedOnArrival: \(name)")
+        }
+    }
+
+    /// What the accountant sees: a phone job still owed its number is no invoice yet (Fable, #3493).
+    @Test func accounting() {
+        for v in Self.section("accounting") {
+            #expect(AccountingRows.isInvoice(Self.obj(v["order"])) == (v["isInvoice"] == .bool(true)),
+                    Comment(rawValue: Self.str(v["name"]) ?? "?"))
         }
     }
 

@@ -2913,7 +2913,11 @@ extension Shop {
                    case .object(var before) = ordersAsFound[at] {
                     // A key the first number DROPPED (an early stamp on the quote, lib/order-new.js
                     // stampNewlyIssued, #3251 review) is dropped here too, or the undo would put it back.
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld"] {
+                    // And the marker and flag of a phone job numbered here (Fable, #3493): an undo that
+                    // put the marker back would leave a numbered job owed, and one that dropped
+                    // `numberedOnArrival` would print the phone's long id again.
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld",
+                                "numberOwed", "numberedOnArrival"] {
                         before[key] = o[key]
                     }
                     ordersAsFound[at] = .object(before)
