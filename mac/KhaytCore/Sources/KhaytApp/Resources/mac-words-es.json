@@ -4841,5 +4841,17 @@
  "mac.team_leave_too_many": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
  "mac.team_leave_signed_out": "Este Mac ya no tiene sesión iniciada en Khayt Cloud.",
  "mac.team_leave_not_member": "Ya no formas parte del equipo de este taller.",
- "mac.team_left": "Has dejado el equipo del taller. Este Mac ha cerrado la sesión de Khayt Cloud; el libro que contiene se conserva."
+ "mac.team_left": "Has dejado el equipo del taller. Este Mac ha cerrado la sesión de Khayt Cloud; el libro que contiene se conserva.",
+ "mac.mcam_can": "Puede ver las cámaras",
+ "mac.mcam_always": "Siempre puede ver las cámaras",
+ "mac.mcam_hint_owner": "Una clave de lector es también la que tiene el servidor de una tienda, así que las cámaras siguen apagadas para un lector hasta que las actives aquí. Apagarlo termina al instante lo que esté viendo.",
+ "mac.mcam_hint_not_owner": "Solo el propietario del taller puede cambiar quién ve las cámaras.",
+ "mac.mcam_err_signed_out": "Tu sesión de Khayt Cloud ha terminado. Inicia sesión de nuevo para cambiar esto.",
+ "mac.mcam_err_owner_only": "Solo el propietario del taller puede cambiar quién ve las cámaras. Inicia sesión con la cuenta del propietario.",
+ "mac.mcam_err_bad_value": "Khayt Cloud no aceptó ese cambio. No cambió nada; inténtalo de nuevo.",
+ "mac.mcam_err_is_owner": "El propietario siempre puede ver las cámaras.",
+ "mac.mcam_err_no_member": "Esa persona ya no está en el equipo. Se actualizó la lista.",
+ "mac.mcam_err_offline": "No se pudo conectar con Khayt Cloud. No cambió nada.",
+ "mac.mcam_err_server": "Khayt Cloud tuvo un problema. No cambió nada; inténtalo en un momento.",
+ "mac.mcam_err_unexpected": "Khayt Cloud dio una respuesta que Khayt no entiende. No cambió nada."
 }

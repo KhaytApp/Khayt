@@ -4841,5 +4841,17 @@
  "mac.team_leave_too_many": "Çok fazla deneme. Birkaç dakika bekleyip yeniden deneyin.",
  "mac.team_leave_signed_out": "Bu Mac artık Khayt Cloud’da oturum açmış değil.",
  "mac.team_leave_not_member": "Artık bu dükkânın ekibinde değilsiniz.",
- "mac.team_left": "Dükkânın ekibinden ayrıldınız. Bu Mac, Khayt Cloud’dan çıkış yaptı; üzerindeki defter korunur."
+ "mac.team_left": "Dükkânın ekibinden ayrıldınız. Bu Mac, Khayt Cloud’dan çıkış yaptı; üzerindeki defter korunur.",
+ "mac.mcam_can": "Kameraları izleyebilir",
+ "mac.mcam_always": "Kameraları her zaman izleyebilir",
+ "mac.mcam_hint_owner": "İzleyici anahtarı bir mağaza sunucusunun da tuttuğu anahtardır; bu yüzden siz burada açana kadar kameralar izleyiciye kapalı kalır. Kapatmak, izlediğini hemen bitirir.",
+ "mac.mcam_hint_not_owner": "Kameraları kimin izleyeceğini yalnızca atölye sahibi değiştirebilir.",
+ "mac.mcam_err_signed_out": "Khayt Cloud oturumunuz sona erdi. Bunu değiştirmek için yeniden oturum açın.",
+ "mac.mcam_err_owner_only": "Kameraları kimin izleyeceğini yalnızca atölye sahibi değiştirebilir. Sahibin hesabıyla oturum açın.",
+ "mac.mcam_err_bad_value": "Khayt Cloud bu değişikliği kabul etmedi. Hiçbir şey değişmedi; yeniden deneyin.",
+ "mac.mcam_err_is_owner": "Sahip kameraları her zaman izleyebilir.",
+ "mac.mcam_err_no_member": "Bu kişi artık ekipte değil. Liste yenilendi.",
+ "mac.mcam_err_offline": "Khayt Cloud’a ulaşılamadı. Hiçbir şey değişmedi.",
+ "mac.mcam_err_server": "Khayt Cloud’da bir sorun oluştu. Hiçbir şey değişmedi; birazdan yeniden deneyin.",
+ "mac.mcam_err_unexpected": "Khayt Cloud, Khayt’ın anlamadığı bir yanıt verdi. Hiçbir şey değişmedi."
 }
