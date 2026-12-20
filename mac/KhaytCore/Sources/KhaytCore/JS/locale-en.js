@@ -7531,6 +7531,8 @@
   "plib.sort_title": "Sort linked folders",
   "plib.sort_button": "Sort linked folders…",
   "plib.sort_help_groups": "Find the prints in your linked folders and make each one a group. Shows what would change before anything moves.",
+  "plib.lock_sign_in_first": "Sign in first.",
+  "plib.lock_not_allowed": "Your access level does not allow this.",
   "plib.sort_summary": "Prints found: {prints}. Collections they came from: {collections}.",
   "plib.sort_moved": "Models that move into their print’s group: {n}.",
   "plib.sort_loose": "Loose models at the top of the folder: {n} of {total} go into {prints} prints.",

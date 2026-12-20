@@ -7530,6 +7530,8 @@
   "plib.sort_title": "Classer les dossiers liés",
   "plib.sort_button": "Classer les dossiers liés…",
   "plib.sort_help_groups": "Repérez les impressions de vos dossiers liés et faites-en chacune un groupe. Affiche ce qui changerait avant tout déplacement.",
+  "plib.lock_sign_in_first": "Connectez-vous d’abord.",
+  "plib.lock_not_allowed": "Votre niveau d’accès ne permet pas cela.",
   "plib.sort_summary": "Impressions trouvées : {prints}. Collections dont elles viennent : {collections}.",
   "plib.sort_moved": "Modèles qui passent dans le groupe de leur impression : {n}.",
   "plib.sort_loose": "Modèles isolés à la racine du dossier : {n} sur {total} vont dans {prints} impressions.",

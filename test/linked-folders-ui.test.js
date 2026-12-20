@@ -328,3 +328,62 @@ test('sort: the sheet — working, then the preview with Apply on; Cancel while 
     assert.equal(w2.calls.saves, 0);
   } finally { delete globalThis.openFormModal; }
 });
+
+test('sort: Apply needs inventory/edit, as the Mac\'s applyLinkedSort — the Mac\'s words, nothing refiled, the preview still open to all', async () => {
+  const fakeModal = () => {
+    const els = {};
+    return { els, querySelector: (sel) => (els[sel] = els[sel] || { disabled: false, innerHTML: '', textContent: '' }) };
+  };
+  const recs = () => [v415('a', 'Dragon/body.stl'), v415('b', 'Dragon/head.stl')];
+  let opts = null;
+  globalThis.openFormModal = (o) => { opts = o; o.onMount(fakeModal()); };
+  const asked = [];
+  try {
+    for (const [who, lock, active, may, says] of [
+      ['signed out under the lock', true, null, false, 'plib.lock_sign_in_first'],
+      ['a role that may not edit the library', true, 'op-1', false, 'plib.lock_not_allowed'],
+    ]) {
+      const { UI, calls } = world({ linked: MINE, here: [ROOT], records: recs(), walk: WALK });
+      Object.assign(globalThis.settings, { operatorLockEnabled: lock, activeOperatorId: active });
+      globalThis.operatorCan = (area, action) => { asked.push([area, action]); return may; };
+      await UI.refresh();
+      await UI.openSort();
+      assert.match(String(opts.bodyHtml) + '', /plib\.linked_scanning/, who + ': the preview opens');
+      assert.equal(await opts.onSave(), true, who + ': the sheet closes');
+      assert.deepEqual(globalThis.printFiles.map((r) => r.group || ''), ['', ''], who + ': nothing refiled');
+      assert.equal(calls.saves, 0, who);
+      const card = String(UI.cardHtml());
+      assert.match(card, new RegExp(`lf-note is-bad" role="status">${says.replace(/\./g, '\\.')}<`), who + ': says why');
+      assert.doesNotMatch(card, /lf-sort-done/, who);
+      // Called directly, too: applySort refuses on its own.
+      assert.equal(UI.applySort(UI.sortPreview(WALK, { printFiles: globalThis.printFiles, settings: globalThis.settings })), 0, who);
+      assert.equal(calls.saves, 0, who);
+    }
+    assert.ok(asked.every(([a, x]) => a === 'inventory' && x === 'edit'), 'the Mac\'s permission: inventory/edit');
+
+    // Allowed under the lock: refiled as before.
+    const { UI, calls } = world({ linked: MINE, here: [ROOT], records: recs(), walk: WALK });
+    Object.assign(globalThis.settings, { operatorLockEnabled: true, activeOperatorId: 'op-1' });
+    globalThis.operatorCan = (area, action) => area === 'inventory' && action === 'edit';
+    await UI.refresh();
+    await UI.openSort();
+    assert.equal(await opts.onSave(), true);
+    assert.deepEqual(globalThis.printFiles.map((r) => r.group), ['Dragon', 'Dragon']);
+    assert.equal(calls.saves, 1);
+  } finally { delete globalThis.openFormModal; delete globalThis.operatorCan; }
+});
+
+test('sort: the refusal words are the Mac\'s, in every language', () => {
+  const dir = path.join(__dirname, '..', 'renderer', 'locales');
+  const mac = path.join(__dirname, '..', 'mac', 'KhaytCore', 'Sources', 'KhaytApp', 'Resources');
+  const line = (src, k) => { const m = new RegExp(`^  "${k.replace(/\./g, '\\.')}": (".*"),$`, 'm').exec(src); return m ? JSON.parse(m[1]) : null; };
+  const en = fs.readFileSync(path.join(dir, 'en.js'), 'utf8');
+  assert.equal(line(en, 'plib.lock_sign_in_first'), 'Sign in first.');
+  assert.equal(line(en, 'plib.lock_not_allowed'), 'Your access level does not allow this.');
+  for (const l of ['de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const src = fs.readFileSync(path.join(dir, `${l}.js`), 'utf8');
+    const words = JSON.parse(fs.readFileSync(path.join(mac, `mac-words-${l}.json`), 'utf8'));
+    assert.equal(line(src, 'plib.lock_sign_in_first'), words['mac.lock_sign_in_first'], l);
+    assert.equal(line(src, 'plib.lock_not_allowed'), words['mac.lock_not_allowed'], l);
+  }
+});

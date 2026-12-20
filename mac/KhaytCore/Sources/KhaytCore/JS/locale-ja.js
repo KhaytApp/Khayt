@@ -7530,6 +7530,8 @@
   "plib.sort_title": "リンクしたフォルダを整理",
   "plib.sort_button": "リンクしたフォルダを整理…",
   "plib.sort_help_groups": "リンクしたフォルダ内の印刷物を見つけて、それぞれをグループにします。何かを移動する前に、変更内容を表示します。",
+  "plib.lock_sign_in_first": "先にサインインしてください。",
+  "plib.lock_not_allowed": "現在のアクセスレベルでは、この操作は許可されていません。",
   "plib.sort_summary": "見つかった印刷物：{prints} 件。元になったコレクション：{collections} 件。",
   "plib.sort_moved": "印刷物のグループに移動するモデル：{n} 件。",
   "plib.sort_loose": "フォルダ最上位のバラのモデル：{total} 件中 {n} 件が、{prints} 件の印刷物にまとめられます。",

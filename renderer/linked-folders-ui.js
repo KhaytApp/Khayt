@@ -419,9 +419,22 @@
    * Apply: judged again on the book as it is now (a group the shop changed a moment ago is the
    * shop's), the v4.15 records marked, one save. Returns how many records were refiled.
    */
+  /**
+   * The Mac's permitted("inventory", "edit") before applyLinkedSort refiles anything: null when this
+   * operator may, else what the Mac says — "Sign in first." with the lock on and nobody signed in
+   * (needsSignIn), otherwise "Your access level does not allow this." The preview reads only, so it
+   * is open to everyone, as on the Mac.
+   */
+  function applyRefusal() {
+    if (typeof operatorCan !== 'function' || operatorCan('inventory', 'edit')) return null;
+    const s = typeof settings !== 'undefined' && settings ? settings : {};
+    return tr(s.operatorLockEnabled && !s.activeOperatorId ? 'plib.lock_sign_in_first' : 'plib.lock_not_allowed');
+  }
+
   function applySort(p) {
     const R = RG();
     if (!R || !p || typeof printFiles === 'undefined' || !Array.isArray(printFiles)) return 0;
+    if (applyRefusal()) return 0;
     const plat = (p.list[0] && p.list[0].platform) || platform();
     const fixed = R.repair(printFiles, p.list.map((w) => w.root), plat);
     let changes = [];
@@ -455,6 +468,14 @@
       onClose() { closed = true; if (!preview) stop(); },
       async onSave() {
         if (!preview || preview.empty) return false;
+        const refused = applyRefusal();
+        if (refused) {
+          // Nothing refiled: the sheet closes and the card says why, as the Mac's moveProblem does.
+          sortedLine = null;
+          note = { kind: 'bad', text: refused };
+          await renderCard();
+          return true;
+        }
         applySort(preview);
         await renderCard();
         return true;
@@ -500,7 +521,7 @@
   if (typeof document !== 'undefined') document.addEventListener('click', onClick);
 
   const pub = { renderCard, refresh, isHere, pathHere, whereLines, badgeHtml, recordFor, cardHtml, link, confirmEntry, unlink, scan,
-    openSort, sortPreview, sortSheetHtml, applySort, counted, _setState: (s) => { state = s; }, _setNote: (n) => { note = n; }, _setScanning: (s) => { scanning = s; } };
+    openSort, sortPreview, sortSheetHtml, applySort, applyRefusal, counted, _setState: (s) => { state = s; }, _setNote: (n) => { note = n; }, _setScanning: (s) => { scanning = s; } };
   global.KhaytLinkedUI = pub;
   if (typeof module !== 'undefined' && module.exports) module.exports = pub;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
