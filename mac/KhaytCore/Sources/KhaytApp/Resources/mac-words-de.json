@@ -4853,5 +4853,21 @@
  "mac.mcam_err_no_member": "Diese Person ist nicht mehr im Team. Die Liste wurde neu geladen.",
  "mac.mcam_err_offline": "Khayt Cloud ist nicht erreichbar. Nichts wurde geändert.",
  "mac.mcam_err_server": "Bei Khayt Cloud ist ein Problem aufgetreten. Nichts wurde geändert; versuche es gleich noch einmal.",
- "mac.mcam_err_unexpected": "Khayt Cloud hat eine Antwort gegeben, die Khayt nicht versteht. Nichts wurde geändert."
+ "mac.mcam_err_unexpected": "Khayt Cloud hat eine Antwort gegeben, die Khayt nicht versteht. Nichts wurde geändert.",
+ "mac.adopt_title": "Telefonaufträge, die auf eine Nummer warten",
+ "mac.adopt_intro": "Ein Telefon hat diese Aufträge offline angelegt. Jeder bekommt seine Rechnungsnummer von dem Computer, mit dem das Telefon gekoppelt ist, und kann bis dahin nicht in Rechnung gestellt werden.",
+ "mac.adopt_unknown": "Ein Computer, der nicht mit diesem Betrieb verknüpft ist ({id})",
+ "mac.adopt_jobs": "Aufträge: {n}",
+ "mac.adopt_since": "wartet seit {date}",
+ "mac.adopt_young": "wartet weniger als einen Tag: {n}",
+ "mac.adopt_btn": "Hier nummerieren…",
+ "mac.adopt_hint": "Nummerieren Sie sie hier nur, wenn dieser Computer nicht mehr benutzt wird. Wird er noch benutzt, öffnen Sie Khayt dort, dann nummeriert er sie selbst.",
+ "mac.adopt_ask_title": "Diese Aufträge auf diesem Computer nummerieren?",
+ "mac.adopt_ask_body": "Aufträge: {n}. Tun Sie das nur, wenn {computer} nicht mehr benutzt wird. Sie erhalten die nächsten Rechnungsnummern dieses Computers: {numbers}. Eine vergebene Rechnungsnummer bleibt.",
+ "mac.adopt_ask_warn": "Wird {computer} noch benutzt, kann er diese Aufträge selbst nummerieren, bevor er dies sieht.",
+ "mac.adopt_ok": "Hier nummerieren",
+ "mac.adopt_range": "{first} bis {last}",
+ "mac.adopt_done": "Nummerierte Aufträge: {n}. {numbers}.",
+ "mac.adopt_none": "Nichts wurde nummeriert: Diese Aufträge wurden inzwischen nummeriert oder geändert.",
+ "mac.adopt_failed": "Diese Aufträge konnten nicht nummeriert werden. Nichts wurde geändert."
 }

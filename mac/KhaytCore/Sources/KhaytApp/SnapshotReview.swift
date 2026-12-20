@@ -352,6 +352,29 @@ extension Snapshot {
                 TeamSettings(shop: shop, staged: staged)
             }.formStyle(.grouped))))
         }
+        // Adopt (Figma 399:151): phone jobs waiting on another computer, made up and in
+        // memory. Frame 1 the list; 3 after a run; 4 a role that may not; the ask is an
+        // alert and is the system's own.
+        let adoptRows: [OwedAdopt.Row] = [
+            .init(computer: "pc-workshop", label: "Workshop PC", waiting: 3,
+                  ready: [.string("P1"), .string("P2"), .string("P3")], since: "2026-12-12T09:00:00.000Z"),
+            .init(computer: "k7f2a9e1", label: nil, waiting: 2, ready: [.string("X1")], since: "2026-12-02T08:00:00.000Z"),
+            .init(computer: "pc-front", label: "Front desk iMac", waiting: 2, ready: [], since: nil),
+        ]
+        let adoptScenes: [(String, InvoiceAdoptBlock.Line?, InvoiceAdoptBlock.Staged)] = [
+            ("adopt-a-waiting", nil, .init(rows: adoptRows)),
+            ("adopt-b-done", .done(3, w.callIt("mac.adopt_range", ["first": .string("INV-2026-0042"),
+                                                                    "last": .string("INV-2026-0044")])),
+             .init(rows: [adoptRows[1]])),
+            ("adopt-c-changed", .changed, .init(rows: [adoptRows[1]])),
+            ("adopt-c-failed", .failed, .init(rows: [adoptRows[1]])),
+            ("adopt-d-refused", nil, .init(rows: [adoptRows[0]], refused: w.callIt("mac.lock_not_allowed"))),
+        ]
+        for (name, line, staged) in adoptScenes {
+            flat.append((name, CGSize(width: 680, height: 380), AnyView(Form {
+                InvoiceAdoptBlock(shop: shop, line: line, staged: staged)
+            }.formStyle(.grouped))))
+        }
         flat.append(("team-d-leave", CGSize(width: 420, height: 240), AnyView(
             LeaveShopSheet(shop: shop).background(Khayt.surface))))
         flat.append(("team-d-leave-wrong", CGSize(width: 420, height: 280), AnyView(

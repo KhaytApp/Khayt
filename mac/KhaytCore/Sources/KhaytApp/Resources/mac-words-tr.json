@@ -4853,5 +4853,21 @@
  "mac.mcam_err_no_member": "Bu kişi artık ekipte değil. Liste yenilendi.",
  "mac.mcam_err_offline": "Khayt Cloud’a ulaşılamadı. Hiçbir şey değişmedi.",
  "mac.mcam_err_server": "Khayt Cloud’da bir sorun oluştu. Hiçbir şey değişmedi; birazdan yeniden deneyin.",
- "mac.mcam_err_unexpected": "Khayt Cloud, Khayt’ın anlamadığı bir yanıt verdi. Hiçbir şey değişmedi."
+ "mac.mcam_err_unexpected": "Khayt Cloud, Khayt’ın anlamadığı bir yanıt verdi. Hiçbir şey değişmedi.",
+ "mac.adopt_title": "Numara bekleyen telefon işleri",
+ "mac.adopt_intro": "Bu işleri bir telefon çevrimdışıyken oluşturdu. Her biri fatura numarasını telefonun eşlendiği bilgisayardan alır ve o zamana kadar faturalandırılamaz.",
+ "mac.adopt_unknown": "Bu atölyeye bağlı olmayan bir bilgisayar ({id})",
+ "mac.adopt_jobs": "İşler: {n}",
+ "mac.adopt_since": "{date} tarihinden beri bekliyor",
+ "mac.adopt_young": "bir günden az bekleyen: {n}",
+ "mac.adopt_btn": "Burada numaralandır…",
+ "mac.adopt_hint": "Bunları burada yalnızca o bilgisayar artık kullanılmıyorsa numaralandırın. Hâlâ kullanılıyorsa, onda Khayt’ı açın; kendisi numaralandırır.",
+ "mac.adopt_ask_title": "Bu işler bu bilgisayarda numaralandırılsın mı?",
+ "mac.adopt_ask_body": "İşler: {n}. Bunu yalnızca {computer} artık kullanılmıyorsa yapın. Bu bilgisayarın sıradaki fatura numaralarını alırlar: {numbers}. Verilen bir fatura numarası değişmez.",
+ "mac.adopt_ask_warn": "{computer} hâlâ kullanılıyorsa, bunu görmeden önce bu işleri kendisi numaralandırabilir.",
+ "mac.adopt_ok": "Burada numaralandır",
+ "mac.adopt_range": "{first} – {last}",
+ "mac.adopt_done": "Numaralandırılan işler: {n}. {numbers}.",
+ "mac.adopt_none": "Hiçbir şey numaralandırılmadı: bu işler bu arada numaralandırıldı ya da değişti.",
+ "mac.adopt_failed": "Bu işler numaralandırılamadı. Hiçbir şey değişmedi."
 }
