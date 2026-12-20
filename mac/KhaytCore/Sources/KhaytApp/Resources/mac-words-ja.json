@@ -4841,5 +4841,17 @@
  "mac.team_leave_too_many": "試行回数が多すぎます。数分待ってからもう一度お試しください。",
  "mac.team_leave_signed_out": "このMacはKhayt Cloudにサインインしていません。",
  "mac.team_leave_not_member": "あなたはもうこのショップのチームにいません。",
- "mac.team_left": "ショップのチームを離れました。このMacはKhayt Cloudからサインアウトしました。Mac上のブックはそのまま残ります。"
+ "mac.team_left": "ショップのチームを離れました。このMacはKhayt Cloudからサインアウトしました。Mac上のブックはそのまま残ります。",
+ "mac.mcam_can": "カメラを見られる",
+ "mac.mcam_always": "いつでもカメラを見られる",
+ "mac.mcam_hint_owner": "閲覧者キーはストアのサーバーも持つキーです。そのため、ここでオンにするまで閲覧者にはカメラが表示されません。オフにすると、見ているものはすぐに終了します。",
+ "mac.mcam_hint_not_owner": "カメラを見られる人を変更できるのはショップのオーナーだけです。",
+ "mac.mcam_err_signed_out": "Khayt Cloud のサインインが切れました。変更するにはもう一度サインインしてください。",
+ "mac.mcam_err_owner_only": "カメラを見られる人を変更できるのはショップのオーナーだけです。オーナーのアカウントでサインインしてください。",
+ "mac.mcam_err_bad_value": "Khayt Cloud がこの変更を受け付けませんでした。何も変わっていません。もう一度お試しください。",
+ "mac.mcam_err_is_owner": "オーナーは常にカメラを見られます。",
+ "mac.mcam_err_no_member": "その人はもうチームにいません。一覧を更新しました。",
+ "mac.mcam_err_offline": "Khayt Cloud に接続できませんでした。何も変わっていません。",
+ "mac.mcam_err_server": "Khayt Cloud で問題が起きました。何も変わっていません。少し待ってからお試しください。",
+ "mac.mcam_err_unexpected": "Khayt Cloud から Khayt が理解できない応答がありました。何も変わっていません。"
 }

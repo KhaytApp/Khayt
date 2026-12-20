@@ -119,4 +119,34 @@ import KhaytCore
         #expect(text.contains(".textContentType(.password)"))
         #expect(text.contains("onDisappear { password = \"\" }"))
     }
+
+    // MARK: - Can watch cameras (Figma 398:151)
+
+    /// Every refusal the switch can give is said in the Mac's own words, in
+    /// English and Arabic at least, never as a bare key.
+    @Test func everyCameraRefusalHasWords() {
+        let w = Words()
+        for code in MemberCameras.Code.allCases {
+            let key = MacTeam.cameraKey(code)
+            #expect(key == "mac.mcam_err_" + code.rawValue)
+            #expect(Words.mine(key, "en").map { !$0.isEmpty && $0 != key } == true, "\(key) en")
+            #expect(Words.mine(key, "ar").map { $0 != Words.mine(key, "en") } == true, "\(key) ar")
+            #expect(w.callIt(key) != key)
+        }
+        for key in ["mac.mcam_can", "mac.mcam_always", "mac.mcam_hint_owner", "mac.mcam_hint_not_owner"] {
+            #expect(Words.mine(key, "en") != nil, "\(key)")
+        }
+    }
+
+    /// The line under the team: only when a row carries a switch; the owner
+    /// is told why it starts off, anyone else who moves it.
+    @Test func theCameraHintFollowsTheSwitchesAndWhoIsLooking() {
+        let team = [Self.m("owner", cameras: true), Self.m("manager", cameras: true), Self.m("viewer", cameras: false)]
+        #expect(MacTeam.cameraHint(team, myRole: "owner") == "mac.mcam_hint_owner")
+        #expect(MacTeam.cameraHint(team, myRole: "manager") == "mac.mcam_hint_not_owner")
+        #expect(MacTeam.cameraHint(team, myRole: "viewer") == "mac.mcam_hint_not_owner")
+        // No viewer, or a cloud that does not send canWatchCameras: no switch, no line.
+        #expect(MacTeam.cameraHint(Array(team.prefix(2)), myRole: "owner") == nil)
+        #expect(MacTeam.cameraHint([Self.m("owner"), Self.m("viewer")], myRole: "owner") == nil)
+    }
 }
