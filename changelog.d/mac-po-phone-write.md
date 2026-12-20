@@ -1,0 +1,1 @@
+- A paired iPhone can now be sent the shop's purchase orders and write them back, so it can list orders, raise one and Receive one. A Receive sends the order, the spool or consumable it lands on, and the expense together, and the Mac and the desktop take all of it. Before, a purchase order from a phone was dropped while its spool and expense landed.

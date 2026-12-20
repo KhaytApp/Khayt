@@ -12,7 +12,8 @@
       "machMaintTasks",
       "machMaintLog",
       "waitingListHistory",
-      "consumables"
+      "consumables",
+      "purchaseOrders"
     ],
     "IMPORTABLE": {
       "printLog": [

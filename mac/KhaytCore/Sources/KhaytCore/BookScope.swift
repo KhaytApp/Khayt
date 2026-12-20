@@ -106,6 +106,11 @@ public enum BookScope {
         // cut says "On the Mac", as one before the jobs' cut already does.
         // A small row (a failure): about 0.3 MB at this cap.
         ("wasteLog", .newest(1_000)),
+        // The phone's purchase orders (Dec 2026): it lists them, raises one
+        // and Receives it (`lib/purchase-orders.js`). Whole, not newest: an
+        // order dates itself by `orderedAt`/`receivedAt`, which `recency`
+        // does not read, and a shop raises a few a month, not thousands.
+        ("purchaseOrders", .whole(cap: 2_000)),
     ]
 
     /// What only an OWNER's book carries, on top of `workingSet`.

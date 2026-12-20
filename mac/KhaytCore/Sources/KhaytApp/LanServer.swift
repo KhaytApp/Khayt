@@ -2954,6 +2954,12 @@ final class LanServer {
             idRefused.append(.init(collection: named(t) ?? "", id: LedgerDoor.idForReply(o["id"]), reason: "unsafe_id"))
             return false
         }
+        // A purchase-order batch is ONE Receive (the order, the spool or consumable, the expense):
+        // a record of it left out would land the rest, so an unsafe id refuses it whole
+        // (Fable, #3500; lib/lan-store-deltas.js screen).
+        if !idRefused.isEmpty && PurchaseOrderBatch.touches(payload) {
+            return .json(409, Self.jsonText(PurchaseOrderBatch.unsafeIdBody(idRefused.map(\.json))))
+        }
         let doorDeltas: [JSONValue]
         let ledgerRefused: [LedgerDoor.Refused]
         switch LedgerDoor.check(safeDeltas, mode: .refuse) {
@@ -2987,6 +2993,10 @@ final class LanServer {
             // An expense the filed-return rules refuse: nothing was applied.
             // The phone undoes those keys and says why; never rebases them.
             return .json(409, refused.body)
+        } catch let unchecked as Shop.UncheckedPurchaseOrders {
+            // A purchase-order batch the Mac cannot check whole (`PurchaseOrderBatch`):
+            // nothing was applied. The phone sends it again with what it lacked.
+            return .json(409, Self.jsonText(unchecked.body))
         } catch let stale as Shop.StalePhoneWrite {
             // Made from a copy the Mac has since changed: nothing was applied.
             // The phone pulls again and redoes the edit on the Mac's copy.
@@ -3067,10 +3077,15 @@ final class LanServer {
     /// them yet, but one will in Phase 1, and an older Mac that dropped them with a 200 would let the
     /// phone count its batch delivered while the records never landed. Carried from now; the
     /// winner fold is 0.3, and their tombstones are dropped (above).
+    /// `purchaseOrders` (Dec 2026): the phone lists, raises and receives orders. A Receive
+    /// sends the order, the spool or consumable and the expense, whole, in one batch
+    /// (`test/fixtures/po-phone-write-vectors.json`); the phone applies the rule
+    /// (`lib/purchase-orders.js receive`) and this Mac folds what arrives.
     nonisolated static let phoneWritable: Set<String> = [
         "printLog", "inventory", "waitingList", "expenses", "wasteLog", "clients", "suppliers",
         "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables",
         "stockMoves", "stockSuperseded",
+        "purchaseOrders",
     ]
 
     nonisolated static let storefrontHookPath = "/api/webhook/"
@@ -4709,6 +4724,12 @@ extension Shop {
     }
 
     /// `409 {error:'refused', refused:[…], stale?:[…]}`: nothing of the batch applied.
+    /// A phone's purchase-order batch without what keeps it whole: 409 with the
+    /// body `PurchaseOrderBatch.refusal` gives, nothing applied.
+    struct UncheckedPurchaseOrders: Error, Equatable {
+        let body: JSONValue
+    }
+
     struct RefusedPhoneWrite: Error, Equatable {
         let refused: [RefusedExpense]
         let stale: [StalePhoneWrite.Record]
@@ -4728,6 +4749,8 @@ extension Shop {
     /// The one check before a phone's batch is folded: a refusal the phone can
     /// read (refused, with stale beside it), else a stale batch, else nothing.
     nonisolated static func refuseIfRefusedOrStale(_ payload: [String: JSONValue], root: [String: JSONValue]) throws {
+        // First: a purchase-order batch must be checkable whole (Fable, #3500).
+        if let body = PurchaseOrderBatch.refusal(payload, root: root) { throw UncheckedPurchaseOrders(body: body) }
         let refused = handlesRefused(payload) ? refusedExpenses(payload, root: root) : []
         if !refused.isEmpty {
             throw RefusedPhoneWrite(refused: refused, stale: handlesStale(payload) ? staleWrites(payload, root: root) : [])

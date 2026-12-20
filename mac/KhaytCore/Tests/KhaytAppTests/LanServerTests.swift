@@ -200,7 +200,7 @@ struct LanServerTests {
                     calls.n += 1
                     // The app's own check, called as `Shop.foldFromPhone` calls it
                     // (StalePhoneWriteTests drives the real foldFromPhone too).
-                    try Shop.refuseIfStale(payload, root: book.value)
+                    try Shop.refuseIfRefusedOrStale(payload, root: book.value)
                     let folded = try await engine.foldDeltas(base: book.value, deltas: [payload])
                     book.value = folded.store
                     return folded
