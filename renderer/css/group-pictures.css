@@ -1,0 +1,26 @@
+/* Group pictures in the Print library (D7 step 2, C2; Figma 390:271–390:432): the group chips and
+   the open group's header wear the group's picture, by the Mac's rule (lib/group-cover.js). */
+
+.pf-folderchip-pic { display: inline-flex; align-items: center; gap: 6px; padding-inline-start: 4px; }
+
+.pf-gpic {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  overflow: hidden; background: var(--bg-elev, var(--bg)); color: var(--text-muted);
+}
+.pf-gpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-gpic-chip { width: 22px; height: 22px; border-radius: 50%; }
+.pf-gpic-head { width: 56px; height: 56px; border-radius: 10px; }
+.pf-gpic-none { border: 1px solid var(--border-soft, var(--border)); }
+/* The plain mark: a small folder outline, so a group with no picture anywhere is never a blank square. */
+.pf-gpic-none::before {
+  content: ''; width: 45%; height: 34%; border: 1.5px solid currentColor; border-radius: 2px;
+  opacity: 0.7; box-sizing: border-box;
+}
+
+.pf-group-head {
+  display: flex; align-items: center; gap: 14px;
+  margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-soft, var(--border));
+}
+.pf-group-head-text { min-width: 0; }
+.pf-group-head-name { font-size: var(--fs-head, 18px); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.pf-group-head-sub { font-size: var(--fs-meta, 12px); color: var(--text-muted); }

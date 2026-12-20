@@ -228,10 +228,15 @@
     const act = isCat ? 'pf-cat' : 'pf-folder';
     const attr = isCat ? 'data-cat' : 'data-folder';
     const active = isCat ? _catFilter : _folderFilter;
+    // A group chip wears its group's picture (C2); a category chip, All and Unfiled do not.
+    const pictured = !isCat && !!_GC();
+    const index = pictured ? groupIndex(names.map(([f]) => f)) : null;
+    const covers = pictured ? _GC().covers(_settingsNow()) : null;
     const chip = (val, label, n, on) =>
-      `<button type="button" class="pf-folderchip ${on ? 'on' : ''}" data-act="${act}"`
+      `<button type="button" class="pf-folderchip ${on ? 'on' : ''}${pictured && val && val !== UNFILED ? ' pf-folderchip-pic' : ''}" data-act="${act}"`
       + (val === UNFILED ? ' data-unfiled="1"' : ` ${attr}="${escapeHtml(val)}"`)
-      + `>${escapeHtml(label)}${n != null ? ` <span class="pf-tagchip-n">${n}</span>` : ''}</button>`;
+      + `>${pictured && val && val !== UNFILED ? groupPictureHtml(val, 'chip', index, covers) : ''}`
+      + `${escapeHtml(label)}${n != null ? ` <span class="pf-tagchip-n">${n}</span>` : ''}</button>`;
     let html = chip('', t(isCat ? 'plib.all_cats' : 'plib.all_files') || 'All', total, !active);
     html += names.map(([f, n]) => chip(f, f, n, active && active.toLowerCase() === f.toLowerCase())).join('');
     if (unfiled) html += chip(UNFILED, t(isCat ? 'plib.uncategorised' : 'plib.unfiled') || 'Unfiled', unfiled, active === UNFILED);
@@ -460,6 +465,167 @@
       ? (t('plib.no_preview') || 'This file has no preview embedded by the slicer.')
       : (t('plib.no_file') || 'No file on this computer — this record came from the printer\'s own history, so there is nothing to preview.');
     return `<div class="pf-thumb pf-thumb-icon" title="${escapeHtml(why)}">${ico}</div>`;
+  }
+
+  /* ── GROUP PICTURES (D7 step 2, C2; Figma 390:271–390:432) ──────────────────────────────────────
+   *
+   * A group chip, and the header of an open group, wear the group's picture by the Mac's rule
+   * (lib/group-cover.js pick): the one chosen on the Mac (settings.libraryGroups[path].cover), else
+   * the first of its models with a picture, in the library's order, else the plain mark. A chosen
+   * picture FILE is read off this computer only (main: hub:printlib-group-pictures); one that is not
+   * here is borrowed over, and nothing is ever downloaded for it. Pictures arrive after the bar is
+   * drawn and are patched into it, as the cards' are. */
+  const _GC = () => (typeof window !== 'undefined' && window.KhaytGroupCover) || null;
+  const _groupPics = new Map();      // 'group-pictures/<leaf>' → data URL, or null: not on this computer
+  const _groupThumbMissing = new Set(); // a model whose preview could not be read for a group's picture
+  const _settingsNow = () => (typeof settings !== 'undefined' && settings) || {};
+
+  function recHasPicture(r) {
+    return !!(r && (r.thumb || r.userPhoto || _thumbCache.has(r.id)
+      || (r.thumbFile && !_thumbUnavailable.has(r.id) && !_groupThumbMissing.has(r.id))));
+  }
+  const recPictureSrc = (r) => (r && (r.thumb || r.userPhoto || _thumbCache.get(r.id))) || null;
+
+  /**
+   * Each named group's models, in the library's order, walked once (each model counts towards every
+   * level of its group path, as on the Mac). → { members: Map(name → [{ id, group, picture }]), byId }
+   */
+  function groupIndex(names) {
+    const G = _GC();
+    const want = new Map();
+    for (const n of names) want.set(String(n).normalize('NFC'), n);
+    const members = new Map();
+    const byId = new Map();
+    if (!G || !want.size) return { members, byId };
+    for (const r of pool()) {
+      const g = groupOf(r);
+      if (!g) continue;
+      const parts = g.normalize('NFC').split('/');
+      let at = '';
+      for (let i = 0; i < parts.length; i++) {
+        at = i ? at + '/' + parts[i] : parts[i];
+        const name = want.get(at);
+        if (name === undefined) continue;
+        if (!members.has(name)) members.set(name, []);
+        members.get(name).push({ id: r.id, group: g, picture: recHasPicture(r) });
+        byId.set(r.id, r);
+      }
+    }
+    return { members, byId };
+  }
+
+  /** What a group wears now: { pick, src } (src null while a picture is on its way, or for none). */
+  function groupPictureOf(name, index, covers) {
+    const G = _GC();
+    if (!G) return null;
+    const cover = covers[String(name).normalize('NFC')] || null;
+    const pick = G.pick(name, cover, index.members.get(name) || [], (rel) => !!_groupPics.get(rel));
+    let src = null;
+    if (pick.kind === 'image') src = _groupPics.get(pick.rel) || null;
+    else if (pick.kind === 'model' || pick.kind === 'borrowed') src = recPictureSrc(index.byId.get(pick.id));
+    return { pick, src };
+  }
+
+  /** The picture's box: an image, the plain mark (drawn by CSS), or an empty box of the same size while it loads. */
+  function groupPictureHtml(name, size, index, covers) {
+    const got = groupPictureOf(name, index, covers);
+    if (!got) return '';
+    const inner = got.src ? `<img src="${safeImageSrc(got.src)}" alt="">` : '';
+    return `<span class="pf-gpic pf-gpic-${size}${got.pick.kind === 'none' ? ' pf-gpic-none' : ''}" data-gpath="${escapeHtml(name)}" aria-hidden="true">${inner}</span>`;
+  }
+
+  /** A count in the language's plural form (`key_one`, `_two`, … else `key`), as kanban.js does. */
+  function countedWords(key, n) {
+    let form = 'other';
+    try {
+      const tag = typeof localeTag === 'function' ? localeTag() : ((typeof i18n !== 'undefined' && i18n && i18n.current) || 'en');
+      form = new Intl.PluralRules(tag).select(n);
+    } catch (_) { /* the plain key */ }
+    const k = key + '_' + form;
+    const v = t(k, { n: String(n) });
+    return v && v !== k ? v : t(key, { n: String(n) });
+  }
+
+  /** The open group's header, above its files: its picture, name, count and kind (the Mac's words). */
+  function groupHeadHtml() {
+    if (!_GC() || !_folderFilter || _folderFilter === UNFILED) return '';
+    const name = _folderFilter;
+    const n = pool().filter((r) => groupOf(r).toLowerCase() === name.toLowerCase()).length;
+    if (!n) return '';
+    const index = groupIndex([name]);
+    const covers = _GC().covers(_settingsNow());
+    const kind = _GC().kindOf(_settingsNow(), name) === 'collection' ? 'plib.group_kind_collection' : 'plib.group_kind_parts';
+    return `<div class="pf-group-head">${groupPictureHtml(name, 'head', index, covers)}`
+      + `<div class="pf-group-head-text"><div class="pf-group-head-name"><bdi>${escapeHtml(name)}</bdi></div>`
+      + `<div class="pf-group-head-sub">${escapeHtml(countedWords('plib.group_models', n))} · ${escapeHtml(t(kind))}</div></div></div>`;
+  }
+
+  /**
+   * After the list is drawn: fetch what the group boxes on screen are waiting for (the chosen picture
+   * files, and the previews of the models they borrow from), then patch the boxes. A few rounds at
+   * most: a borrowed preview that cannot be read moves the group on to its next model.
+   */
+  async function warmGroupPictures(round = 0) {
+    const hub = api();
+    const G = _GC();
+    if (!G || !hub || round > 3) return;
+    const boxes = [...document.querySelectorAll('#pfList .pf-gpic[data-gpath]')];
+    if (!boxes.length) return;
+    const names = [...new Set(boxes.map((b) => b.getAttribute('data-gpath')))];
+    const covers = G.covers(_settingsNow());
+    const rels = [];
+    for (const name of names) {
+      const c = covers[name.normalize('NFC')];
+      if (c && c.image && !_groupPics.has(c.image)) rels.push(c.image);
+    }
+    let changed = false;
+    if (rels.length && hub.printLibGroupPictures) {
+      let got = null;
+      try { got = await hub.printLibGroupPictures(rels); } catch (_) { got = null; }
+      for (const rel of rels) _groupPics.set(rel, (got && typeof got[rel] === 'string') ? got[rel] : null);
+      changed = true;
+    }
+    const index = groupIndex(names);
+    const wanted = [];
+    for (const name of names) {
+      const p = groupPictureOf(name, index, covers);
+      if (!p || p.src || (p.pick.kind !== 'model' && p.pick.kind !== 'borrowed')) continue;
+      const r = index.byId.get(p.pick.id);
+      if (r && r.thumbFile) wanted.push({ id: r.id, file: r.thumbFile });
+    }
+    if (wanted.length && hub.printLibLoadThumbs) {
+      let got = null;
+      try { got = await hub.printLibLoadThumbs(wanted); } catch (_) { got = null; }
+      for (const w of wanted) {
+        if (got && typeof got[w.id] === 'string') cacheThumb(w.id, got[w.id]);
+        else _groupThumbMissing.add(w.id);
+      }
+      changed = true;
+    }
+    if (!changed) return;
+    patchGroupPictures();
+    if (wanted.length) warmGroupPictures(round + 1);
+  }
+
+  /** Redraw only the group boxes, from what is known now. */
+  function patchGroupPictures() {
+    const G = _GC();
+    if (!G) return;
+    const boxes = [...document.querySelectorAll('#pfList .pf-gpic[data-gpath]')];
+    if (!boxes.length) return;
+    const names = [...new Set(boxes.map((b) => b.getAttribute('data-gpath')))];
+    const index = groupIndex(names);
+    const covers = G.covers(_settingsNow());
+    for (const b of boxes) {
+      const got = groupPictureOf(b.getAttribute('data-gpath'), index, covers);
+      if (!got) continue;
+      b.classList.toggle('pf-gpic-none', got.pick.kind === 'none');
+      if (!got.src) { b.replaceChildren(); continue; }
+      const img = b.querySelector('img') || document.createElement('img');
+      img.alt = '';
+      img.src = safeImageSrc(got.src);
+      if (!img.parentNode) b.replaceChildren(img);
+    }
   }
 
   /** Whether a record's swap count is a slicer's, not a guess. A record written
@@ -1749,7 +1915,7 @@
              <span class="pf-more-n">${escapeHtml(t('plib.n_of_m', { n: String(painted.length), m: String(rows.length) }))}</span>
            </div>` : '')
       : `<div class="pf-empty">${escapeHtml(total ? ((_tagFilter || _folderFilter || _catFilter || _fitsOn || _smart || (_RG() && _RG().isActive(_rangesNow()))) ? (t('plib.no_filter_match') || 'No files match this filter.') : (t('plib.no_match') || 'No files match your search.')) : (t('plib.empty') || 'No print files yet. Add your first STL, 3MF or G-code file.'))}</div>`;
-    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + grid;
+    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + groupHeadHtml() + grid;
   }
 
   /** Drop from the selection whatever the current filter, search or view
@@ -1769,6 +1935,7 @@
     // The pictures for WHAT WAS JUST DRAWN. This asked for every match — 3,415
     // thumbnails off disk to fill in 120 cards, on every keystroke.
     warmThumbs(visibleRows().slice(0, _page));
+    warmGroupPictures();
     watchForMore();
     /* The bar lives OUTSIDE #pfList, so narrowing the grid left its count
      * speaking for the old filter: "Select all 3,415 shown" over seven kings,
@@ -1927,6 +2094,7 @@
      * Found by looking at a screenshot — the E2E pressed the button, which
      * works, and never scrolled. */
     warmThumbs(visibleRows().slice(0, _page));
+    warmGroupPictures();
     watchForMore();
   }
 
