@@ -1,0 +1,2 @@
+- iPhone: away from the shop's Wi-Fi, a printer's camera shows the still your Mac sends through Khayt Cloud, sealed with the shop's key; an old frame is shown dimmed as not updating, never as live.
+- iPhone: the camera page says when the Mac isn't sending, when the owner hasn't turned cameras on for you, and when the shop's cameras are busy (with Try again).

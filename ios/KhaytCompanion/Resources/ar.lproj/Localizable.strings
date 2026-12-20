@@ -2287,6 +2287,18 @@
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "كاميرا %@";
 "camera.live.hint" = "تفتحها بحجم أكبر، مباشرة";
+"camera.away.live.mac" = "مباشر من الماك · %@ · اضغط لعرض أكبر";
+"camera.away.live.computer" = "مباشر من الكمبيوتر · %@ · اضغط لعرض أكبر";
+"camera.away.stale.mac" = "آخر لقطة من الماك · %@ · لا تتحدّث";
+"camera.away.stale.computer" = "آخر لقطة من الكمبيوتر · %@ · لا تتحدّث";
+"camera.away.not_sending.mac" = "الماك لا يرسل الكاميرا الآن. افتح خيط على الماك، أو انظر مجدداً عبر شبكة الورشة.";
+"camera.away.not_sending.computer" = "الكمبيوتر لا يرسل الكاميرا الآن. افتح خيط على الكمبيوتر، أو انظر مجدداً عبر شبكة الورشة.";
+"camera.away.asking" = "نسأل مجدداً كل 30 ثانية";
+"camera.away.not_for_you" = "لم يفعّل صاحب الورشة الكاميرات لك خارج الورشة.";
+"camera.away.busy" = "كاميرات الورشة مشغولة الآن. حاول مجدداً بعد قليل.";
+"camera.away.try_again" = "حاول مجدداً";
+"camera.away.on_wifi" = "على شبكة الورشة تظهر الكاميرا كالمعتاد.";
+"camera.away.unreachable" = "لم تستجب سحابة خيط، فلا يمكن عرض الكاميرا خارج الورشة الآن.";
 
 /* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
 "ends_at.when" = "تنتهي ⁨%@⁩";
