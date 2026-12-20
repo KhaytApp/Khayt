@@ -1,5 +1,5 @@
 {
-  "about": "Phone jobs numbered on arrival (Dev Hub, Dec 18). lib/order-new.js invoiceNumberOwed, numberOnArrival, keepNumbers; held by test/invoice-number-owed.test.js, and by the Mac and the phone against the same file. A marker names the computer that owes the number (its own id); only that computer numbers the job.",
+  "about": "Phone jobs numbered on arrival (Dev Hub, Dec 18). lib/order-new.js invoiceNumberOwed, numberOnArrival, keepNumbers; held by test/invoice-number-owed.test.js, and by the Mac and the phone against the same file. A marker names the computer that owes the number (its own id); only that computer numbers the job. dropMarkers (Fable, Mac #3481 review): `incoming` (revs set) taken onto `book` (a printLog) by the cloud merge (lib/cloud-inbox.js merge, server = { printLog: incoming }) and by the LAN fold on a computer that owes none of the jobs; the merge returns droppedMarkers and keptNumbers as given, and the fold's `numbered` (the jobs the host stamps and sends on) is `stamp`. Each job a marker was dropped from is stamped, so the cleared copy reaches the phones at a higher rev.",
   "owed": [
     {
       "name": "a marked phone job with no number is owed one",
@@ -405,6 +405,231 @@
         "quoteAcceptedAt": "2026-12-18"
       },
       "number": "INV-2026-0003"
+    }
+  ],
+  "dropMarkers": [
+    {
+      "name": "a marker an edit adds to a job the book held unmarked is dropped, and the job stamped",
+      "book": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "done",
+          "rev": 2,
+          "invoiceNumber": null
+        }
+      ],
+      "incoming": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "done",
+          "rev": 3,
+          "invoiceNumber": null,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "keptNumbers": [],
+      "stamp": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "expect": {
+        "INV-2026-1766000000001-aaaa": {
+          "numberOwed": null,
+          "invoiceNumber": null,
+          "rev": 3
+        }
+      }
+    },
+    {
+      "name": "a job new to the book keeps its marker, and nothing is stamped",
+      "book": [],
+      "incoming": [
+        {
+          "id": "N1",
+          "status": "pending",
+          "rev": 1,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [],
+      "keptNumbers": [],
+      "stamp": [],
+      "expect": {
+        "N1": {
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      }
+    },
+    {
+      "name": "a job the book held marked keeps its marker through an edit",
+      "book": [
+        {
+          "id": "M1",
+          "status": "pending",
+          "rev": 1,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "incoming": [
+        {
+          "id": "M1",
+          "status": "printing",
+          "rev": 2,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [],
+      "keptNumbers": [],
+      "stamp": [],
+      "expect": {
+        "M1": {
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+          "status": "printing"
+        }
+      }
+    },
+    {
+      "name": "a stale marked copy of a numbered job: the number kept, the marker dropped, stamped once",
+      "book": [
+        {
+          "id": "J1",
+          "status": "pending",
+          "rev": 2,
+          "invoiceNumber": "INV-2026-0008",
+          "invoiceNum": "INV-2026-0008"
+        }
+      ],
+      "incoming": [
+        {
+          "id": "J1",
+          "status": "printing",
+          "rev": 3,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [
+        "J1"
+      ],
+      "keptNumbers": [
+        "J1"
+      ],
+      "stamp": [
+        "J1"
+      ],
+      "expect": {
+        "J1": {
+          "numberOwed": null,
+          "invoiceNumber": "INV-2026-0008",
+          "status": "printing"
+        }
+      }
+    },
+    {
+      "name": "a marked copy that loses on rev is not taken, so nothing is dropped",
+      "book": [
+        {
+          "id": "J2",
+          "status": "done",
+          "rev": 5
+        }
+      ],
+      "incoming": [
+        {
+          "id": "J2",
+          "status": "pending",
+          "rev": 4,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [],
+      "keptNumbers": [],
+      "stamp": [],
+      "expect": {
+        "J2": {
+          "numberOwed": null,
+          "status": "done",
+          "rev": 5
+        }
+      }
+    },
+    {
+      "name": "an edit that clears a held marker drops nothing",
+      "book": [
+        {
+          "id": "M2",
+          "status": "pending",
+          "rev": 1,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "incoming": [
+        {
+          "id": "M2",
+          "status": "printing",
+          "rev": 2
+        }
+      ],
+      "droppedMarkers": [],
+      "keptNumbers": [],
+      "stamp": [],
+      "expect": {
+        "M2": {
+          "numberOwed": null,
+          "status": "printing"
+        }
+      }
+    },
+    {
+      "name": "of two marked jobs only the one the book held unmarked is dropped",
+      "book": [
+        {
+          "id": "A1",
+          "status": "done",
+          "rev": 1
+        },
+        {
+          "id": "Z9",
+          "status": "done",
+          "rev": 1,
+          "invoiceNumber": null
+        }
+      ],
+      "incoming": [
+        {
+          "id": "N2",
+          "status": "pending",
+          "rev": 1,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        },
+        {
+          "id": "A1",
+          "status": "done",
+          "rev": 2,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [
+        "A1"
+      ],
+      "keptNumbers": [],
+      "stamp": [
+        "A1"
+      ],
+      "expect": {
+        "A1": {
+          "numberOwed": null,
+          "rev": 2
+        },
+        "N2": {
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        },
+        "Z9": {
+          "numberOwed": null,
+          "rev": 1
+        }
+      }
     }
   ]
 }

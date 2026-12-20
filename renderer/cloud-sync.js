@@ -395,6 +395,12 @@
       if (Array.isArray(merged.keptNumbers) && merged.keptNumbers.length && global.KhaytSync.markChanged) {
         global.KhaytSync.markChanged('printLog', merged.keptNumbers);
       }
+      // So is a marker the merge DROPPED (lib/cloud-inbox.js droppedMarkers): the cloud and the phones
+      // hold the marked copy, and a phone refuses Share and Print on it until the cleared one arrives
+      // with a higher rev (Fable, Mac #3481 review).
+      if (Array.isArray(merged.droppedMarkers) && merged.droppedMarkers.length && global.KhaytSync.markChanged) {
+        global.KhaytSync.markChanged('printLog', merged.droppedMarkers);
+      }
     } catch (e) { /* non-fatal: pushed with the job's next edit */ }
     // A price cut that came in and left a job paid above its bill (#120): settled AFTER the baseline is
     // seeded, so the settle is this device's own change, saved and pushed (deps.afterMerge).
