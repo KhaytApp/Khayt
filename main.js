@@ -5252,6 +5252,12 @@ ipcMain.handle('hub:printlib-load-thumbs', async (_e, wanted) => {
   return out;
 });
 
+// The groups' chosen pictures (the Mac's group-pictures/ in the library folder), for the group
+// chips and header: by the names settings give, read only from this computer (D7 step 2, C2).
+ipcMain.handle('hub:printlib-group-pictures', async (_e, rels) => {
+  return require('./lib/main/group-pictures').readGroupPictures(rels, printLibRoots().roots);
+});
+
 // Load a saved image back as a data URL for display.
 ipcMain.handle('hub:printlib-load-image', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));

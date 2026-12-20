@@ -228,6 +228,7 @@ const hubAPI = {
   // picture was 94% of a record and the store has a 50 MB ceiling.
   printLibSaveThumb:  (id, dataUrl)       => ipcRenderer.invoke('hub:printlib-save-thumb', { id, dataUrl }),
   printLibLoadThumbs: (wanted)            => ipcRenderer.invoke('hub:printlib-load-thumbs', wanted),
+  printLibGroupPictures: (rels)           => ipcRenderer.invoke('hub:printlib-group-pictures', rels),
   printLibOpenSlicer: (filePath, slicerPath) => ipcRenderer.invoke('hub:printlib-open-in-slicer', { filePath, slicerPath }),
   // A print made of several files opens as one command with several arguments,
   // so the slicer holds the whole model rather than one window per limb.
