@@ -192,6 +192,12 @@ final class PrinterSendTests: XCTestCase {
         XCTAssertEqual(PrinterSend.sentence(.init(ok: false, reason: "wrong_kind", kind: "3mf"), printer: "MK4"),
                        L10n.format("send.why.wrong_kind", "3mf"))
         XCTAssertFalse(PrinterSend.sentence(.init(ok: true, state: "warming"), printer: "X").isEmpty)
+        // Cut off by the Mac quitting: the code word is never shown raw.
+        let cut = PrinterSend.sentence(.init(ok: true, sendId: "x", state: "failed", reason: "send-failed", message: "interrupted"), printer: "X1C-01")
+        XCTAssertEqual(cut, L10n.tr("send.why.interrupted"))
+        XCTAssertFalse(cut.contains("interrupted"))
+        XCTAssertEqual(PrinterSend.sentence(.init(ok: true, sendId: "x", state: "failed", reason: "send-failed", message: "SD card full"), printer: "X1C-01"),
+                       L10n.tr("send.why.failed") + " SD card full")
         XCTAssertTrue(PrinterSend.Answer(ok: true, state: "sending").isSending)
         XCTAssertTrue(PrinterSend.Answer(ok: true, state: "printing").isDone)
         XCTAssertFalse(PrinterSend.Answer(ok: true, state: "failed").isDone)

@@ -192,6 +192,11 @@ enum PrinterSend {
         case "send.why.wrong_kind": return L10n.format(k, a.kind ?? "")
         case "send.why.failed":
             let m = (a.message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            // A send cut off by the Mac quitting comes back after relaunch
+            // with the code word "interrupted", not a sentence (#3504):
+            // the phone's own words for it. Any other message is the Mac's
+            // sentence in the shop's language.
+            if m == "interrupted" { return L10n.tr("send.why.interrupted") }
             return m.isEmpty ? L10n.tr(k) : L10n.tr(k) + " " + m
         default: return L10n.tr(k)
         }

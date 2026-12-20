@@ -1853,6 +1853,7 @@
 "send.why.no_job" = "O Mac não tem este pedido.";
 "send.why.changed" = "Esse envio já foi feito com outras escolhas. Feche isto e tente de novo.";
 "send.why.failed" = "O arquivo não chegou à impressora. Nada foi iniciado.";
+"send.why.interrupted" = "O Mac fechou durante o envio. Confira a impressora antes de enviar de novo.";
 "send.why.unknown_send" = "O Mac não conhece mais esse envio.";
 "send.why.stale" = "O início chegou tarde demais ao Mac, então nada foi enviado.";
 "send.why.unreadable" = "Não foi possível ler a resposta do Mac. Não se sabe se algo foi enviado.";

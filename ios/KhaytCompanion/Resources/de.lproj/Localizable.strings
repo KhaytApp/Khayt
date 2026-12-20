@@ -1853,6 +1853,7 @@
 "send.why.no_job" = "Der Mac kennt diesen Auftrag nicht.";
 "send.why.changed" = "Dieser Versand wurde bereits mit anderer Auswahl gemacht. Schließen Sie dies und versuchen Sie es erneut.";
 "send.why.failed" = "Die Datei hat den Drucker nicht erreicht. Nichts wurde gestartet.";
+"send.why.interrupted" = "Der Mac wurde während des Sendens beendet. Prüfe den Drucker, bevor du erneut sendest.";
 "send.why.unknown_send" = "Der Mac kennt diesen Versand nicht mehr.";
 "send.why.stale" = "Der Start kam zu spät beim Mac an, daher wurde nichts gesendet.";
 "send.why.unreadable" = "Die Antwort des Macs war nicht lesbar. Es ist nicht bekannt, dass etwas gesendet wurde.";
