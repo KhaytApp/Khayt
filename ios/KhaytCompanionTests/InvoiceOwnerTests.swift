@@ -148,13 +148,25 @@ final class InvoiceOwnerTests: XCTestCase {
                 return XCTFail("\(id(o)) should be refused until numbered")
             }
         }
-        let numbered = marked.map { o -> [String: JSONValue] in
-            var n = o
-            n.removeValue(forKey: "numberOwed")
-            if case .string(let num)? = numbers[id(o)] { n["invoiceNumber"] = .string(num); n["invoiceNum"] = .string(num) }
-            n["rev"] = .number(2)
-            return n
+        // The computer's own pass (`numberOnArrival` with its id, by the one rule), as the Mac's
+        // fold and the desktop's run it; the phone only receives what it gives.
+        var host = book
+        let engine = try BookReader.appWideEngine()
+        let computer = try XCTUnwrap({ if case .string(let c)? = first["computer"] { return c }; return nil }())
+        let year = Int({ if case .number(let y)? = first["year"] { return y }; return 0 }())
+        let given = await InvoiceNumberOwed.numberOnArrival(&host, year: year, computer: computer) { o, s, y, log, c in
+            try await engine.ensureInvoiceNumber(order: o, settings: s, year: y, orders: log, clients: c,
+                                                 computer: computer, adopt: false)
         }
+        XCTAssertEqual(given.count, 2)
+        guard case .array(let hostLog)? = host["printLog"] else { return XCTFail("no log") }
+        let numbered = hostLog.compactMap { row -> [String: JSONValue]? in
+            guard case .object(var o) = row, numbers[id(o)] != nil else { return nil }
+            XCTAssertNil(o["numberOwed"], "the marker went with the number")
+            o["rev"] = .number(2)
+            return o
+        }
+        XCTAssertEqual(numbered.count, 2)
         let after = try reader(numbered)
         for o in numbered {
             guard case .string(let num)? = numbers[id(o)] else { return XCTFail("no number for \(id(o))") }
