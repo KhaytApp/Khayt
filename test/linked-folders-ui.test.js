@@ -201,14 +201,14 @@ test('sort: the row shows only with a folder confirmed here, and is off while a 
   assert.match(String(w.UI.cardHtml()), /data-lf="sort" disabled/);
 });
 
-test('sort: the help line promises no picture until pictures ship (Dev Hub, Dec 20)', async () => {
+test('sort: the Mac\'s help line, picture and all, now that the sort puts pictures on (C2c)', async () => {
   const { UI } = world({ linked: MINE, here: [ROOT] });
   await UI.refresh();
-  assert.match(String(UI.cardHtml()), /<div class="lf-sort-help">plib\.sort_help_groups<\/div>/);
+  assert.match(String(UI.cardHtml()), /<div class="lf-sort-help">plib\.sort_help<\/div>/);
   const en = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', 'en.js'), 'utf8');
-  const line = /^  "plib\.sort_help_groups": "(.*)",$/m.exec(en)[1];
-  assert.doesNotMatch(line, /picture/i);
-  assert.ok(!/"plib\.sort_help":/.test(en), 'the Mac\'s line comes back with C2, not before');
+  assert.equal(/^  "plib\.sort_help": "(.*)",$/m.exec(en)[1],
+    'Find the prints in your linked folders and make each one a group, with its picture. Shows what would change before anything moves.');
+  assert.ok(!/plib\.sort_help_groups/.test(en), 'the interim line is gone');
 });
 
 test('sort: the preview counts what Apply would change, counting the v4.15 records as the app\'s', async () => {
