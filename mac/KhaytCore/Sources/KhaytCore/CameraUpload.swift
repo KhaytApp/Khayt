@@ -244,10 +244,17 @@ public enum CameraUpload {
         let o = object(plain)
         guard o["v"] == .number(1), o["kind"] == .string(kind), string(o["machine"]) == urlMachine,
               let at = string(o["at"]), at == bodyAt,
-              case .string(let jpeg)? = o["jpeg"], !jpeg.isEmpty,
+              case .string(let jpeg)? = o["jpeg"], isJPEG(jpeg),
               let when = date(at) else { return .refused }
         let age = now.timeIntervalSince(when)
         return age <= liveFor && age >= -clockAhead ? .live : .stale
+    }
+
+    /// The picture is base64 of a JPEG: it decodes, and starts with the JPEG marker
+    /// FF D8 FF. Anything else is never handed to an image decoder (Fable, #3499).
+    public static func isJPEG(_ base64: String) -> Bool {
+        guard !base64.isEmpty, let bytes = Data(base64Encoded: base64), bytes.count >= 3 else { return false }
+        return bytes.prefix(3) == Data([0xFF, 0xD8, 0xFF])
     }
 
     // MARK: -

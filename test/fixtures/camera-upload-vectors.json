@@ -661,6 +661,54 @@
         "jpeg": "/9j/"
       },
       "expected": "refused"
+    },
+    {
+      "name": "an empty picture",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:01.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": ""
+      },
+      "expected": "refused"
+    },
+    {
+      "name": "a picture that is not base64",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:01.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "not base64!!"
+      },
+      "expected": "refused"
+    },
+    {
+      "name": "base64 that is not a JPEG",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:01.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "iVBORw0KGgo="
+      },
+      "expected": "refused"
     }
   ],
   "leaseEnd": [

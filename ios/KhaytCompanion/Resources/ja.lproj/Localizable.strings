@@ -2287,6 +2287,18 @@
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ のカメラ";
 "camera.live.hint" = "大きく、ライブで開きます";
+"camera.away.live.mac" = "Macからライブ · %@ · タップで拡大";
+"camera.away.live.computer" = "コンピュータからライブ · %@ · タップで拡大";
+"camera.away.stale.mac" = "Macからの最後のフレーム · %@ · 更新されていません";
+"camera.away.stale.computer" = "コンピュータからの最後のフレーム · %@ · 更新されていません";
+"camera.away.not_sending.mac" = "Macは今カメラを送信していません。MacでKhaytを開くか、お店のWi-Fiでもう一度ご覧ください。";
+"camera.away.not_sending.computer" = "コンピュータは今カメラを送信していません。コンピュータでKhaytを開くか、お店のWi-Fiでもう一度ご覧ください。";
+"camera.away.asking" = "30秒ごとに再確認しています";
+"camera.away.not_for_you" = "お店のオーナーが、店外でのカメラ表示をあなたに許可していません。";
+"camera.away.busy" = "お店のカメラは今ふさがっています。少し時間をおいてもう一度お試しください。";
+"camera.away.try_again" = "もう一度試す";
+"camera.away.on_wifi" = "お店のWi-Fiでは、カメラはいつもどおり表示されます。";
+"camera.away.unreachable" = "Khayt Cloudが応答しなかったため、今は店外でカメラを表示できません。";
 
 /* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
 "ends_at.when" = "終了 %@";

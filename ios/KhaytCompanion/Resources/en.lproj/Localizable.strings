@@ -2287,6 +2287,18 @@
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ camera";
 "camera.live.hint" = "Opens it larger, live";
+"camera.away.live.mac" = "Live from your Mac · %@ · tap for a larger view";
+"camera.away.live.computer" = "Live from your computer · %@ · tap for a larger view";
+"camera.away.stale.mac" = "Last frame from your Mac · %@ · not updating";
+"camera.away.stale.computer" = "Last frame from your computer · %@ · not updating";
+"camera.away.not_sending.mac" = "Your Mac isn't sending the camera right now. Open Khayt on the Mac, or look again on the shop's Wi‑Fi.";
+"camera.away.not_sending.computer" = "Your computer isn't sending the camera right now. Open Khayt on the computer, or look again on the shop's Wi‑Fi.";
+"camera.away.asking" = "Asking again every 30 s";
+"camera.away.not_for_you" = "The shop owner hasn't turned on cameras for you away from the shop.";
+"camera.away.busy" = "The shop's cameras are busy right now. Try again in a little while.";
+"camera.away.try_again" = "Try again";
+"camera.away.on_wifi" = "On the shop's Wi‑Fi the camera shows as usual.";
+"camera.away.unreachable" = "Khayt Cloud didn't answer, so the camera can't be shown away from the shop right now.";
 
 /* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
 "ends_at.when" = "Ends %@";

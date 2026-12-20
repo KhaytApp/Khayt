@@ -2287,6 +2287,18 @@
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "%@ kamerası";
 "camera.live.hint" = "Daha büyük, canlı açar";
+"camera.away.live.mac" = "Mac’inizden canlı · %@ · büyütmek için dokunun";
+"camera.away.live.computer" = "Bilgisayarınızdan canlı · %@ · büyütmek için dokunun";
+"camera.away.stale.mac" = "Mac’inizden son kare · %@ · güncellenmiyor";
+"camera.away.stale.computer" = "Bilgisayarınızdan son kare · %@ · güncellenmiyor";
+"camera.away.not_sending.mac" = "Mac’iniz şu anda kamerayı göndermiyor. Mac’te Khayt’ı açın ya da dükkânın Wi-Fi’sinde yeniden bakın.";
+"camera.away.not_sending.computer" = "Bilgisayarınız şu anda kamerayı göndermiyor. Bilgisayarda Khayt’ı açın ya da dükkânın Wi-Fi’sinde yeniden bakın.";
+"camera.away.asking" = "Her 30 saniyede bir yeniden soruluyor";
+"camera.away.not_for_you" = "Dükkân sahibi, dükkân dışında kameraları sizin için açmadı.";
+"camera.away.busy" = "Dükkânın kameraları şu anda meşgul. Biraz sonra yeniden deneyin.";
+"camera.away.try_again" = "Yeniden dene";
+"camera.away.on_wifi" = "Dükkânın Wi-Fi’sinde kamera her zamanki gibi görünür.";
+"camera.away.unreachable" = "Khayt Cloud yanıt vermedi; kamera şu anda dükkân dışında gösterilemiyor.";
 
 /* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
 "ends_at.when" = "Bitiş %@";
