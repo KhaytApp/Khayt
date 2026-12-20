@@ -7532,6 +7532,8 @@
   "plib.sort_button": "Organizar pastas vinculadas…",
   "plib.sort_help": "Encontra as impressões nas suas pastas vinculadas e transforma cada uma em um grupo, com a sua imagem. Mostra o que mudaria antes de qualquer coisa ser movida.",
   "plib.sort_pictures_added": "Imagens adicionadas: {n}.",
+  "plib.lock_sign_in_first": "Entre primeiro.",
+  "plib.lock_not_allowed": "Seu nível de acesso não permite isto.",
   "plib.sort_summary": "Impressões encontradas: {prints}. Coleções de onde vieram: {collections}.",
   "plib.sort_moved": "Modelos que vão para o grupo da sua impressão: {n}.",
   "plib.sort_loose": "Modelos soltos no topo da pasta: {n} de {total} entram em {prints} impressões.",

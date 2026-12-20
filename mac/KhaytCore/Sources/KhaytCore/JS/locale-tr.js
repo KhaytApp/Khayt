@@ -7531,6 +7531,8 @@
   "plib.sort_button": "Bağlı klasörleri sırala…",
   "plib.sort_help": "Bağlı klasörlerinizdeki baskıları bulun ve her birini resmiyle bir grup yapın. Hiçbir şey taşınmadan önce neyin değişeceğini gösterir.",
   "plib.sort_pictures_added": "Eklenen resimler: {n}.",
+  "plib.lock_sign_in_first": "Önce oturum açın.",
+  "plib.lock_not_allowed": "Erişim düzeyiniz buna izin vermiyor.",
   "plib.sort_summary": "Bulunan baskılar: {prints}. Geldikleri koleksiyonlar: {collections}.",
   "plib.sort_moved": "Baskısının grubuna taşınan modeller: {n}.",
   "plib.sort_loose": "Klasörün en üstündeki dağınık modeller: {total} içinden {n} tanesi {prints} baskıya girer.",

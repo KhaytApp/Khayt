@@ -166,7 +166,7 @@ extension LibraryEditPerfTests {
     @MainActor func phoneQcFailScraps() async throws {
         try await withPerfBook(Self.qcBook(qcOn: true, hook: true)) { shop, url in
             Self.offline(shop)
-            let (status, text) = await shop.phoneQcFail("J1", body: Data(#"{"failureType":"warping","weight":80,"reason":" Lifted ","inspector":"OP1"}"#.utf8))
+            let (status, text) = await shop.phoneQcFail("J1", body: Data(#"{"severity":"minor","failureType":"warping","weight":80,"reason":" Lifted ","inspector":"OP1"}"#.utf8))
             #expect(status == 200, Comment(rawValue: text))
             let body = Self.answer(text)
             #expect(body["ending"] as? String == "scrap")
@@ -184,7 +184,7 @@ extension LibraryEditPerfTests {
             #expect(try Self.queuedEvents(url) == ["qc_failed"])
 
             // The same job again: already scrapped, nothing more written.
-            let (again, said) = await shop.phoneQcFail("J1", body: Data("{}".utf8))
+            let (again, said) = await shop.phoneQcFail("J1", body: Data(#"{"severity":"major"}"#.utf8))
             #expect(again == 409 && Self.answer(said)["code"] as? String == "scrapped")
             #expect(Shop.rows(try MoveJobOnDiskTests.read(url), "wasteLog").count == 1)
         }
@@ -194,7 +194,7 @@ extension LibraryEditPerfTests {
     @MainActor func phoneQcFailRequeues() async throws {
         try await withPerfBook(Self.qcBook(qcOn: false)) { shop, url in
             Self.offline(shop)
-            let (status, text) = await shop.phoneQcFail("J1", body: Data(#"{"outcome":"requeue","weight":"50"}"#.utf8))
+            let (status, text) = await shop.phoneQcFail("J1", body: Data(#"{"outcome":"requeue","weight":"50","severity":"major"}"#.utf8))
             #expect(status == 200, Comment(rawValue: text))
             #expect(Self.answer(text)["ending"] as? String == "requeue")
             let book = try MoveJobOnDiskTests.read(url)
@@ -204,7 +204,7 @@ extension LibraryEditPerfTests {
             #expect(Shop.rows(book, "wasteLog").count == 1)
             await shop.settleLanOutward()
 
-            let (again, said) = await shop.phoneQcFail("J1", body: Data("{}".utf8))
+            let (again, said) = await shop.phoneQcFail("J1", body: Data(#"{"severity":"major"}"#.utf8))
             #expect(again == 409 && Self.answer(said)["code"] as? String == "not_in_qc")
         }
     }
@@ -220,14 +220,19 @@ extension LibraryEditPerfTests {
             let before = try Data(contentsOf: url)
             let cases: [(String, String, Int, String)] = [
                 ("nope", "{}", 404, "gone"),
-                ("J2", "{}", 409, "not_in_qc"),
-                ("J1", #"{"outcome":"requeue"}"#, 409, "outcome_changed"),
+                ("J2", #"{"severity":"major"}"#, 409, "not_in_qc"),
+                ("J1", #"{"outcome":"requeue","severity":"major"}"#, 409, "outcome_changed"),
                 ("J1", #"{"outcome":"cancel"}"#, 400, "cancel_not_an_outcome"),
                 ("J1", "[1]", 400, "bad_body"),
                 ("J1", "{not json", 400, "bad_body"),
                 ("J1", #"{"weight":401}"#, 400, "bad_weight"),
-                ("J1", #"{"inspector":"Ghost"}"#, 400, "unknown_inspector"),
-                ("J1", #"{"inspector":"OP2"}"#, 400, "unknown_inspector"),
+                ("J1", #"{"inspector":"Ghost","severity":"major"}"#, 400, "unknown_inspector"),
+                ("J1", #"{"inspector":"OP2","severity":"major"}"#, 400, "unknown_inspector"),
+                // Never filed as major on the phone's silence (Dev Hub, Dec 20).
+                ("J1", "{}", 400, "severity_required"),
+                ("J1", #"{"severity":null,"weight":5}"#, 400, "severity_required"),
+                ("J1", #"{"severity":""}"#, 400, "severity_required"),
+                ("J1", #"{"severity":"critical"}"#, 400, "bad_severity"),
             ]
             for (id, json, want, code) in cases {
                 let (status, text) = await shop.phoneQcFail(id, body: Data(json.utf8))

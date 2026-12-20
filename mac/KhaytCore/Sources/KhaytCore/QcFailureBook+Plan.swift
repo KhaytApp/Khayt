@@ -11,6 +11,8 @@ import Foundation
 ///     400  bad_outcome            any other `outcome` but scrap / requeue
 ///     400  bad_weight             not a number of grams, 0 or more; or past
 ///                                 `maxWeight(for:)`, with params { max }
+///     400  severity_required      no `severity` (missing, null or empty): never
+///                                 filed as major on the phone's silence
 ///     400  bad_severity           not major / minor
 ///     409  not_in_qc, scrapped    `check`, the desk's own gate
 ///     409  outcome_changed        the phone asked for the other ending, { ending }
@@ -173,10 +175,10 @@ extension QcFailureBook {
             weight = n
         }
 
-        var severity = "major"
+        let severity: String
         switch b["severity"] {
         case nil, .null?, .string("")?:
-            break
+            return no(400, "severity_required")
         case .string(let s)? where severities.contains(s):
             severity = s
         default:

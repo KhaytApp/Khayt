@@ -18,7 +18,7 @@ test('the vectors: every refusal code and both endings are covered', () => {
   assert.ok(V.cases.length >= 50);
   const codes = new Set(V.cases.map((c) => (c.expected.ok ? 'ok:' + c.expected.ending : c.expected.code)));
   for (const must of ['ok:scrap', 'ok:requeue', 'bad_body', 'cancel_not_an_outcome', 'bad_outcome', 'bad_weight',
-    'bad_severity', 'not_in_qc', 'scrapped', 'outcome_changed', 'inspector_required', 'unknown_inspector', 'wip_blocked', 'move_refused']) {
+    'severity_required', 'bad_severity', 'not_in_qc', 'scrapped', 'outcome_changed', 'inspector_required', 'unknown_inspector', 'wip_blocked', 'move_refused']) {
     assert.ok(codes.has(must), must);
   }
   // Cancelled is never an ending, in any case.
@@ -91,7 +91,7 @@ test('QC on: scrapped in QC, the failure and its waste row written, the grams of
 });
 
 test('QC off: back to Pending by the status move, its history noted, what the move owes after qc_failed', () => {
-  const r = LanRest.orderQcFail(book({ enabled: false }), 'J1', { weight: 10 }, ctx);
+  const r = LanRest.orderQcFail(book({ enabled: false }), 'J1', { severity: 'major', weight: 10 }, ctx);
   assert.equal(r.status, 200);
   assert.equal(r.body.ending, 'requeue');
   const job = r.store.printLog.find((o) => o.id === 'J1');
@@ -117,7 +117,7 @@ test('QC off: back to Pending by the status move, its history noted, what the mo
 
 test('never cancelled: an outcome of cancel is refused and nothing is written', () => {
   for (const qc of [{ enabled: true }, { enabled: false }]) {
-    const r = LanRest.orderQcFail(book(qc), 'J1', { outcome: 'cancel', weight: 10 }, ctx);
+    const r = LanRest.orderQcFail(book(qc), 'J1', { severity: 'major', outcome: 'cancel', weight: 10 }, ctx);
     assert.equal(r.status, 400);
     assert.equal(r.body.code, 'cancel_not_an_outcome');
     assert.equal(r.store, undefined);
@@ -128,33 +128,33 @@ test('refusals write nothing: unknown job, not in QC, scrapped, the setting chan
   const r404 = LanRest.orderQcFail(book({ enabled: true }), 'NOPE', {}, ctx);
   assert.equal(r404.status, 404);
   assert.equal(r404.body.code, 'gone');
-  const r1 = LanRest.orderQcFail(book({ enabled: true }), 'J2', { weight: 5 }, ctx);
+  const r1 = LanRest.orderQcFail(book({ enabled: true }), 'J2', { severity: 'major', weight: 5 }, ctx);
   assert.deepEqual([r1.status, r1.body.code, r1.store], [409, 'not_in_qc', undefined]);
-  const done = LanRest.orderQcFail(book({ enabled: true }), 'J1', {}, ctx).store;
-  const again = LanRest.orderQcFail(done, 'J1', { weight: 5 }, ctx);
+  const done = LanRest.orderQcFail(book({ enabled: true }), 'J1', { severity: 'major' }, ctx).store;
+  const again = LanRest.orderQcFail(done, 'J1', { severity: 'major', weight: 5 }, ctx);
   assert.deepEqual([again.status, again.body.code, again.store], [409, 'scrapped', undefined]);
-  const changed = LanRest.orderQcFail(book({ enabled: true }), 'J1', { outcome: 'requeue' }, ctx);
+  const changed = LanRest.orderQcFail(book({ enabled: true }), 'J1', { severity: 'major', outcome: 'requeue' }, ctx);
   assert.deepEqual([changed.status, changed.body.code, changed.body.params], [409, 'outcome_changed', { ending: 'scrap' }]);
   // A WIP limit on Pending refuses the move, and so the failure: nothing booked.
   const full = book({ enabled: false });
   full.settings.wipLimits = { pending: 1 };
   full.settings.wipEnforceHardLimit = true;
   full.printLog.push({ id: 'J3', status: 'pending', parts: [] });
-  const wip = LanRest.orderQcFail(full, 'J1', { weight: 5 }, ctx);
+  const wip = LanRest.orderQcFail(full, 'J1', { severity: 'major', weight: 5 }, ctx);
   assert.deepEqual([wip.status, wip.body.code, wip.store], [409, 'wip_blocked', undefined]);
   assert.deepEqual(wip.body.params, { col: 'pending', n: 1 });
 });
 
 test('the same request on the book it wrote is refused, so a replayed write can never take the grams twice', () => {
-  const first = LanRest.orderQcFail(book({ enabled: false }), 'J1', { weight: 10 }, ctx);
-  const second = LanRest.orderQcFail(first.store, 'J1', { weight: 10 }, ctx);
+  const first = LanRest.orderQcFail(book({ enabled: false }), 'J1', { severity: 'major', weight: 10 }, ctx);
+  const second = LanRest.orderQcFail(first.store, 'J1', { severity: 'major', weight: 10 }, ctx);
   assert.equal(second.status, 409);
   assert.equal(second.body.code, 'not_in_qc', 'QC off: the first failure moved it back to Pending');
   assert.equal(second.store, undefined);
   // QC on: kept in QC as a scrapped record, so the second is refused for that. No separate
   // "already failed" code: there is no state it would describe that these two do not.
-  const kept = LanRest.orderQcFail(book({ enabled: true }), 'J1', { weight: 10 }, ctx);
-  const again = LanRest.orderQcFail(kept.store, 'J1', { weight: 10 }, ctx);
+  const kept = LanRest.orderQcFail(book({ enabled: true }), 'J1', { severity: 'major', weight: 10 }, ctx);
+  const again = LanRest.orderQcFail(kept.store, 'J1', { severity: 'major', weight: 10 }, ctx);
   assert.deepEqual([again.status, again.body.code, again.store], [409, 'scrapped', undefined]);
 });
 
@@ -162,19 +162,19 @@ test('the inspector is someone on the book\'s roster: its active operators (L3)'
   const withRoster = () => Object.assign(book({ enabled: true }), {
     operators: [{ id: 'OP-1', name: 'Noura' }, { id: 'OP-2', name: 'Saad', active: false }],
   });
-  const ok = LanRest.orderQcFail(withRoster(), 'J1', { inspector: 'OP-1' }, ctx);
+  const ok = LanRest.orderQcFail(withRoster(), 'J1', { severity: 'major', inspector: 'OP-1' }, ctx);
   assert.equal(ok.status, 200);
   assert.equal(ok.store.printLog.find((o) => o.id === 'J1').inspector, 'OP-1');
   for (const who of ['Noura', 'OP-2', 'OP-9']) {
     const b = withRoster();
     const before = frozen(b);
-    const r = LanRest.orderQcFail(b, 'J1', { inspector: who }, ctx);
+    const r = LanRest.orderQcFail(b, 'J1', { severity: 'major', inspector: who }, ctx);
     assert.deepEqual([r.status, r.body.code, r.store], [400, 'unknown_inspector', undefined], who);
     assert.equal(frozen(b), before, 'nothing written');
   }
   // A book with no operators has nobody to name.
-  const none = LanRest.orderQcFail(book({ enabled: true }), 'J1', { inspector: 'OP-1' }, ctx);
+  const none = LanRest.orderQcFail(book({ enabled: true }), 'J1', { severity: 'major', inspector: 'OP-1' }, ctx);
   assert.deepEqual([none.status, none.body.code], [400, 'unknown_inspector']);
   // Naming nobody is still fine.
-  assert.equal(LanRest.orderQcFail(withRoster(), 'J1', {}, ctx).status, 200);
+  assert.equal(LanRest.orderQcFail(withRoster(), 'J1', { severity: 'major' }, ctx).status, 200);
 });

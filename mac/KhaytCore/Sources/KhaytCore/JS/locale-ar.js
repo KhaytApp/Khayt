@@ -7545,6 +7545,8 @@
   "plib.sort_button": "فرز المجلدات المرتبطة…",
   "plib.sort_help": "يجد الطباعات في مجلداتك المرتبطة ويجعل كل طباعة مجموعة بصورتها. يعرض ما سيتغير قبل نقل أي شيء.",
   "plib.sort_pictures_added": "صور أُضيفت: {n}.",
+  "plib.lock_sign_in_first": "سجّل الدخول أولًا.",
+  "plib.lock_not_allowed": "مستوى صلاحيتك لا يسمح بهذا.",
   "plib.sort_summary": "الطباعات التي وُجدت: {prints}. الحزم التي جاءت منها: {collections}.",
   "plib.sort_moved": "نماذج ستنتقل إلى مجموعة طباعتها: {n}.",
   "plib.sort_loose": "النماذج المتفرقة في أعلى المجلد: {n} من {total} ستُجمع في {prints} طباعة.",

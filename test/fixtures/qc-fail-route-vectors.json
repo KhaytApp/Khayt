@@ -14,7 +14,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": true
@@ -49,7 +51,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": false
@@ -84,7 +88,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {},
         "gate": {
           "ok": true
@@ -116,7 +122,8 @@
           ]
         },
         "body": {
-          "outcome": "scrap"
+          "outcome": "scrap",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -153,7 +160,8 @@
           ]
         },
         "body": {
-          "outcome": "requeue"
+          "outcome": "requeue",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -190,7 +198,8 @@
           ]
         },
         "body": {
-          "outcome": "requeue"
+          "outcome": "requeue",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -224,7 +233,8 @@
           ]
         },
         "body": {
-          "outcome": "scrap"
+          "outcome": "scrap",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -258,7 +268,8 @@
           ]
         },
         "body": {
-          "outcome": "cancel"
+          "outcome": "cancel",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -289,7 +300,8 @@
           ]
         },
         "body": {
-          "outcome": "cancelled"
+          "outcome": "cancelled",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -320,7 +332,8 @@
           ]
         },
         "body": {
-          "outcome": "reprint"
+          "outcome": "reprint",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -351,7 +364,8 @@
           ]
         },
         "body": {
-          "outcome": null
+          "outcome": null,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -388,7 +402,8 @@
           ]
         },
         "body": {
-          "outcome": ""
+          "outcome": "",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -512,7 +527,8 @@
           ]
         },
         "body": {
-          "weight": 42.5
+          "weight": 42.5,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -549,7 +565,8 @@
           ]
         },
         "body": {
-          "weight": " 18 "
+          "weight": " 18 ",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -586,7 +603,8 @@
           ]
         },
         "body": {
-          "weight": 0
+          "weight": 0,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -623,7 +641,8 @@
           ]
         },
         "body": {
-          "weight": ""
+          "weight": "",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -660,7 +679,8 @@
           ]
         },
         "body": {
-          "weight": -1
+          "weight": -1,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -691,7 +711,8 @@
           ]
         },
         "body": {
-          "weight": "lots"
+          "weight": "lots",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -722,7 +743,8 @@
           ]
         },
         "body": {
-          "weight": "1e3"
+          "weight": "1e3",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -753,7 +775,8 @@
           ]
         },
         "body": {
-          "weight": true
+          "weight": true,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -784,7 +807,8 @@
           ]
         },
         "body": {
-          "weight": 100001
+          "weight": 100001,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -818,7 +842,8 @@
           ]
         },
         "body": {
-          "weight": 100000
+          "weight": 100000,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -855,7 +880,8 @@
           ]
         },
         "body": {
-          "weight": "Infinity"
+          "weight": "Infinity",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -895,7 +921,8 @@
           ]
         },
         "body": {
-          "weight": 227
+          "weight": 227,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -941,7 +968,8 @@
           ]
         },
         "body": {
-          "weight": 227.5
+          "weight": 227.5,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -984,7 +1012,8 @@
           ]
         },
         "body": {
-          "weight": "300"
+          "weight": "300",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1017,7 +1046,8 @@
           ]
         },
         "body": {
-          "weight": 201
+          "weight": 201,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1053,7 +1083,8 @@
           ]
         },
         "body": {
-          "weight": 201.5
+          "weight": 201.5,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1096,7 +1127,8 @@
           ]
         },
         "body": {
-          "weight": 500
+          "weight": 500,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1229,7 +1261,8 @@
           ]
         },
         "body": {
-          "failureType": "warping"
+          "failureType": "warping",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1266,7 +1299,8 @@
           ]
         },
         "body": {
-          "failureType": "clog"
+          "failureType": "clog",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1303,7 +1337,8 @@
           ]
         },
         "body": {
-          "failureType": "gremlins"
+          "failureType": "gremlins",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1340,7 +1375,8 @@
           ]
         },
         "body": {
-          "failureType": 7
+          "failureType": 7,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1377,7 +1413,8 @@
           ]
         },
         "body": {
-          "reason": "  stringing on the top  "
+          "reason": "  stringing on the top  ",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1414,7 +1451,8 @@
           ]
         },
         "body": {
-          "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1453,7 +1491,8 @@
         "body": {
           "reason": {
             "a": 1
-          }
+          },
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1490,7 +1529,8 @@
           ]
         },
         "body": {
-          "inspector": " Noura "
+          "inspector": " Noura ",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1527,7 +1567,8 @@
           ]
         },
         "body": {
-          "inspector": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+          "inspector": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1564,7 +1605,8 @@
           ]
         },
         "body": {
-          "inspector": "Noura"
+          "inspector": "Noura",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1601,7 +1643,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": true,
@@ -1632,7 +1676,8 @@
           ]
         },
         "body": {
-          "inspector": "   "
+          "inspector": "   ",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1663,7 +1708,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": false,
@@ -1693,7 +1740,9 @@
           "id": "J-2",
           "status": "printing"
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": true
@@ -1716,7 +1765,9 @@
           "id": "J-3",
           "status": "pending"
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": false
@@ -1740,7 +1791,9 @@
           "status": "qc",
           "scrapped": true
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": true
@@ -1787,7 +1840,8 @@
           "status": "printing"
         },
         "body": {
-          "weight": -3
+          "weight": -3,
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1817,7 +1871,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": false
@@ -1857,7 +1913,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": false
@@ -1887,7 +1945,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": true
@@ -1930,7 +1990,8 @@
           ]
         },
         "body": {
-          "outcome": "requeue"
+          "outcome": "requeue",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -1965,7 +2026,8 @@
           ]
         },
         "body": {
-          "inspector": "OP-1"
+          "inspector": "OP-1",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -2006,7 +2068,8 @@
           ]
         },
         "body": {
-          "inspector": " OP-2 "
+          "inspector": " OP-2 ",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -2047,7 +2110,8 @@
           ]
         },
         "body": {
-          "inspector": "Noura"
+          "inspector": "Noura",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -2082,7 +2146,8 @@
           ]
         },
         "body": {
-          "inspector": "OP-1"
+          "inspector": "OP-1",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -2113,7 +2178,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": true
@@ -2151,7 +2218,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": true,
@@ -2185,7 +2254,8 @@
           ]
         },
         "body": {
-          "inspector": "Noura"
+          "inspector": "Noura",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -2213,7 +2283,8 @@
           "status": "printing"
         },
         "body": {
-          "inspector": "Noura"
+          "inspector": "Noura",
+          "severity": "major"
         },
         "settings": {
           "qc": {
@@ -2252,7 +2323,9 @@
           ],
           "scrapped": true
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": true
@@ -2286,7 +2359,9 @@
             }
           ]
         },
-        "body": {},
+        "body": {
+          "severity": "major"
+        },
         "settings": {
           "qc": {
             "enabled": false
@@ -2300,6 +2375,151 @@
         "ok": false,
         "status": 409,
         "code": "not_in_qc"
+      }
+    },
+    {
+      "name": "no severity: refused, never filed as major",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "body": {}
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "severity_required"
+      }
+    },
+    {
+      "name": "severity null: refused",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "body": {
+          "severity": null
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "severity_required"
+      }
+    },
+    {
+      "name": "severity empty: refused",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "body": {
+          "severity": ""
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "severity_required"
+      }
+    },
+    {
+      "name": "no severity on a job not in QC: the severity is asked first",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "printing"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "body": {}
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "severity_required"
+      }
+    },
+    {
+      "name": "no severity and a bad weight: the weight is asked first",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "status": "qc",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        },
+        "body": {
+          "weight": -1
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 400,
+        "code": "bad_weight"
       }
     }
   ]

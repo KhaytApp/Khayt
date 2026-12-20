@@ -7531,6 +7531,8 @@
   "plib.sort_button": "Ordenar carpetas vinculadas…",
   "plib.sort_help": "Encuentra las impresiones de tus carpetas vinculadas y convierte cada una en un grupo, con su imagen. Muestra lo que cambiaría antes de mover nada.",
   "plib.sort_pictures_added": "Imágenes añadidas: {n}.",
+  "plib.lock_sign_in_first": "Inicia sesión primero.",
+  "plib.lock_not_allowed": "Tu nivel de acceso no permite esto.",
   "plib.sort_summary": "Impresiones encontradas: {prints}. Colecciones de las que vienen: {collections}.",
   "plib.sort_moved": "Modelos que pasan al grupo de su impresión: {n}.",
   "plib.sort_loose": "Modelos sueltos en la raíz de la carpeta: {n} de {total} pasan a {prints} impresiones.",
