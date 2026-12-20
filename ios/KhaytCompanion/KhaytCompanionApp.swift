@@ -113,7 +113,7 @@ struct KhaytCompanionApp: App {
     /// `waste`, `expense`, `addspool`, `intake`, `settings`, `new`, `order:<id>` and
     /// `library` (or `library:<model id>`, opened on that model), and
     /// `order:<id>` opens a finished job too, from the recent jobs;
-    /// Inventory takes `spool:<id>` and `shopping`; Orders takes `neworder`
+    /// Inventory takes `spool:<id>`, `shopping` and `receive:<order id>`; Orders takes `neworder`
     /// and `pick:<id>`; Machines takes `care:<machine id>` and `parts`.
     enum ScreenshotOpen {
         private static var used = false

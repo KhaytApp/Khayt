@@ -506,6 +506,43 @@
 "inventory.search.v2" = "Buscar marca, material, color…";
 "inventory.whole.count" = "%@ bobinas";
 "inventory.whole.body" = "El iPhone guarda todas las bobinas del taller.";
+"po.amount" = "Importe";
+"po.ap_matched" = "AP conciliado";
+"po.ap_mismatch" = "Discrepancia de importe";
+"po.ap_record" = "Registrar factura del proveedor";
+"po.batch_confirm" = "¿Crear %@ órdenes de compra?";
+"po.batch_done" = "%@ órdenes de compra creadas.";
+"po.batch_gen" = "Generar órdenes de compra para stock bajo";
+"po.close_po" = "Cerrar OC";
+"po.created_toast" = "OC creada";
+"po.draft_an_order" = "Redactar una orden de compra";
+"po.est_delivery" = "Entrega estimada";
+"po.gone" = "Esta orden de compra ya no está en los registros del taller, así que no se cambió nada.";
+"po.item_gone" = "El artículo de este pedido ya no está en el inventario, así que no se recibió nada. Vuelve a añadirlo o cierra el pedido a mano.";
+"po.lot" = "Lote / Tanda";
+"po.lot_hint" = "Un lote distinto del de la propia bobina se registra como una bobina nueva, para que una retirada del mercado pueda encontrarlo.";
+"po.no_amount" = "Primero introduce cuánto llegó.";
+"po.no_price" = "Este pedido no lleva precio, así que al recibirlo no se registra ningún gasto.";
+"po.none_needed" = "Todos los artículos están por encima del punto de reorden.";
+"po.notes" = "Notas";
+"po.on_order" = "en pedido";
+"po.ordered_at" = "Pedido";
+"po.qty" = "Cant.";
+"po.qty_received" = "Cantidad recibida";
+"po.receive" = "Marcar recibido";
+"po.receive_filed" = "Hoy está dentro de una declaración de IVA que ya presentaste (%@), así que el coste de esta entrega no puede registrarse hoy como gasto. No se ha recibido nada; anula la presentación del periodo o inténtalo de nuevo cuando termine.";
+"po.receive_more" = "Recibir más";
+"po.received_so_far" = "Recibido hasta ahora";
+"po.received_toast" = "OC marcada como recibida";
+"po.status.draft" = "Borrador";
+"po.sup_inv_amount" = "Importe facturado";
+"po.sup_inv_date" = "Fecha de factura";
+"po.sup_inv_num" = "N.º de factura del proveedor";
+"po.title" = "Órdenes de compra";
+"po.unsafe_id" = "El identificador de esta orden de compra no se puede enviar al ordenador, así que no se recibió nada. Márcala como recibida en el ordenador.";
+"po.weight_received" = "Peso recibido (g)";
+"po.wifi.draft" = "Conéctate al Wi-Fi del taller para crear órdenes de compra.";
+"po.wifi.receive" = "Conéctate al Wi-Fi del taller para recibir mercancía.";
 "common.clear" = "Borrar";
 /* Add spool: colour */
 "spool.form.colour" = "Color";
@@ -1199,6 +1236,8 @@
 "energy.sub" = "Medida por el enchufe inteligente de la impresora";
 "energy.cost" = "Electricidad";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "hojas";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2408,6 +2447,7 @@
 "waiting.kind.waiting_list" = "Lista de espera";
 "waiting.kind.plan" = "Plan de pagos";
 "waiting.kind.change" = "Cambio";
+"waiting.kind.purchase_order" = "Orden de compra";
 "waiting.unchecked" = "sin comprobar: abre el trabajo";
 "waiting.undo.kept" = "El dinero, o un trabajo que el taller conserva, se cambia en su propia página. No se cambió nada.";
 

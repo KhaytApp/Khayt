@@ -506,6 +506,43 @@
 "inventory.search.v2" = "Marka, malzeme, renk ara…";
 "inventory.whole.count" = "%@ makara";
 "inventory.whole.body" = "Telefon, dükkândaki tüm makaraları tutar.";
+"po.amount" = "Tutar";
+"po.ap_matched" = "Borç eşleşti";
+"po.ap_mismatch" = "Tutar uyuşmazlığı";
+"po.ap_record" = "Tedarikçi faturasını kaydet";
+"po.batch_confirm" = "%@ satın alma siparişi oluşturulsun mu?";
+"po.batch_done" = "%@ satın alma siparişi oluşturuldu.";
+"po.batch_gen" = "Düşük stok için satın alma siparişleri oluştur";
+"po.close_po" = "SAS'ı Kapat";
+"po.created_toast" = "Satın alma siparişi oluşturuldu";
+"po.draft_an_order" = "Satın alma siparişi taslağı oluştur";
+"po.est_delivery" = "Tahmini teslimat";
+"po.gone" = "Bu satın alma siparişi artık atölyenin kayıtlarında değil, bu yüzden hiçbir şey değiştirilmedi.";
+"po.item_gone" = "Bu siparişin kalemi artık stokta kayıtlı değil, bu yüzden hiçbir şey teslim alınmadı. Yeniden ekleyin veya siparişi elle kapatın.";
+"po.lot" = "Parti / Lot";
+"po.lot_hint" = "Makaranın kendisinden farklı bir parti yeni makara olarak kaydedilir; böylece bir geri çağırma onu bulabilir.";
+"po.no_amount" = "Önce ne kadar geldiğini girin.";
+"po.no_price" = "Bu siparişin fiyatı yok, bu yüzden teslim almak harcama kaydetmez.";
+"po.none_needed" = "Tüm ürünler yeniden sipariş noktasının üzerinde.";
+"po.notes" = "Notlar";
+"po.on_order" = "siparişte";
+"po.ordered_at" = "Sipariş edildi";
+"po.qty" = "Adet";
+"po.qty_received" = "Teslim alınan miktar";
+"po.receive" = "Teslim alındı olarak işaretle";
+"po.receive_filed" = "Bugün zaten verdiğiniz bir KDV beyannamesinin (%@) içinde, bu yüzden bu teslimatın maliyeti bugün gider olarak kaydedilemez. Hiçbir şey teslim alınmadı; dönemin verilmesini geri alın veya dönem bitince tekrar deneyin.";
+"po.receive_more" = "Daha fazla teslim al";
+"po.received_so_far" = "Şimdiye kadar teslim alınan";
+"po.received_toast" = "Satın alma siparişi teslim alındı olarak işaretlendi";
+"po.status.draft" = "Taslak";
+"po.sup_inv_amount" = "Faturalanan tutar";
+"po.sup_inv_date" = "Fatura tarihi";
+"po.sup_inv_num" = "Tedarikçi fatura no";
+"po.title" = "Satın Alma Siparişleri";
+"po.unsafe_id" = "Bu satın alma siparişinin kimliği bilgisayara gönderilemiyor, bu yüzden hiçbir şey teslim alınmadı. Bilgisayarda teslim alındı olarak işaretleyin.";
+"po.weight_received" = "Teslim alınan ağırlık (g)";
+"po.wifi.draft" = "Satın alma siparişi taslağı için dükkânın Wi-Fi ağına bağlanın.";
+"po.wifi.receive" = "Mal kabulü için dükkânın Wi-Fi ağına bağlanın.";
 "common.clear" = "Temizle";
 /* Add spool: colour */
 "spool.form.colour" = "Renk";
@@ -1199,6 +1236,8 @@
 "energy.sub" = "Yazıcının akıllı prizi ölçtü";
 "energy.cost" = "Elektrik";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "levha";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2408,6 +2447,7 @@
 "waiting.kind.waiting_list" = "Bekleme listesi";
 "waiting.kind.plan" = "Ödeme planı";
 "waiting.kind.change" = "Değişiklik";
+"waiting.kind.purchase_order" = "Satın alma siparişi";
 "waiting.unchecked" = "denetlenmedi: işi aç";
 "waiting.undo.kept" = "Para veya atölyenin tuttuğu bir iş kendi sayfasında değiştirilir. Hiçbir şey değişmedi.";
 

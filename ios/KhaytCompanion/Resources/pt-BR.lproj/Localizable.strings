@@ -506,6 +506,43 @@
 "inventory.search.v2" = "Buscar marca, material, cor…";
 "inventory.whole.count" = "%@ carretéis";
 "inventory.whole.body" = "O iPhone guarda todos os carretéis da oficina.";
+"po.amount" = "Valor";
+"po.ap_matched" = "Conciliado";
+"po.ap_mismatch" = "Divergência de valor";
+"po.ap_record" = "Registrar nota do fornecedor";
+"po.batch_confirm" = "Criar %@ pedidos de compra?";
+"po.batch_done" = "%@ pedidos de compra criados.";
+"po.batch_gen" = "Gerar pedidos de compra para estoque baixo";
+"po.close_po" = "Encerrar pedido";
+"po.created_toast" = "Pedido de compra criado";
+"po.draft_an_order" = "Rascunhar um pedido de compra";
+"po.est_delivery" = "Entrega estimada";
+"po.gone" = "Este pedido de compra não está mais nos registros da oficina, então nada foi alterado.";
+"po.item_gone" = "O item deste pedido não está mais no estoque, então nada foi recebido. Adicione-o novamente ou feche o pedido manualmente.";
+"po.lot" = "Lote";
+"po.lot_hint" = "Um lote diferente do próprio carretel é registrado como um novo carretel, para que um recall possa encontrá-lo.";
+"po.no_amount" = "Primeiro informe quanto chegou.";
+"po.no_price" = "Este pedido não tem preço, então recebê-lo não registra nenhum gasto.";
+"po.none_needed" = "Todos os itens estão acima do ponto de reposição.";
+"po.notes" = "Observações";
+"po.on_order" = "encomendado";
+"po.ordered_at" = "Pedido em";
+"po.qty" = "Qtd.";
+"po.qty_received" = "Quantidade recebida";
+"po.receive" = "Marcar como recebido";
+"po.receive_filed" = "Hoje está dentro de uma declaração de IVA que você já entregou (%@), então o custo desta entrega não pode ser lançado como despesa hoje. Nada foi recebido; desfaça a entrega do período ou tente de novo quando ele terminar.";
+"po.receive_more" = "Receber mais";
+"po.received_so_far" = "Recebido até agora";
+"po.received_toast" = "Pedido de compra marcado como recebido";
+"po.status.draft" = "Rascunho";
+"po.sup_inv_amount" = "Valor faturado";
+"po.sup_inv_date" = "Data da nota";
+"po.sup_inv_num" = "Nota do fornecedor nº";
+"po.title" = "Pedidos de compra";
+"po.unsafe_id" = "O identificador deste pedido de compra não pode ser enviado ao computador, então nada foi recebido. Marque como recebido no computador.";
+"po.weight_received" = "Peso recebido (g)";
+"po.wifi.draft" = "Conecte-se ao Wi-Fi da loja para criar pedidos de compra.";
+"po.wifi.receive" = "Conecte-se ao Wi-Fi da loja para receber mercadorias.";
 "common.clear" = "Limpar";
 /* Add spool: colour */
 "spool.form.colour" = "Cor";
@@ -1199,6 +1236,8 @@
 "energy.sub" = "Medida pela tomada inteligente da impressora";
 "energy.cost" = "Eletricidade";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "folhas";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2408,6 +2447,7 @@
 "waiting.kind.waiting_list" = "Lista de espera";
 "waiting.kind.plan" = "Plano de pagamento";
 "waiting.kind.change" = "Alteração";
+"waiting.kind.purchase_order" = "Pedido de compra";
 "waiting.unchecked" = "não verificado: abra o trabalho";
 "waiting.undo.kept" = "Dinheiro, ou um trabalho que a oficina mantém, muda na própria página. Nada foi alterado.";
 

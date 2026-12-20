@@ -506,6 +506,43 @@
 "inventory.search.v2" = "Marke, Material, Farbe suchen …";
 "inventory.whole.count" = "%@ Spulen";
 "inventory.whole.body" = "Das iPhone enthält jede Spule des Shops.";
+"po.amount" = "Betrag";
+"po.ap_matched" = "AP abgeglichen";
+"po.ap_mismatch" = "Betrag stimmt nicht überein";
+"po.ap_record" = "Lieferantenrechnung erfassen";
+"po.batch_confirm" = "%@ Bestellungen erstellen?";
+"po.batch_done" = "%@ Bestellungen erstellt.";
+"po.batch_gen" = "Bestellungen für Niedrigbestand generieren";
+"po.close_po" = "Bestellung abschließen";
+"po.created_toast" = "Bestellung erstellt";
+"po.draft_an_order" = "Bestellung entwerfen";
+"po.est_delivery" = "Voraussichtliche Lieferung";
+"po.gone" = "Diese Bestellung ist nicht mehr in den Unterlagen der Werkstatt, daher wurde nichts geändert.";
+"po.item_gone" = "Der Artikel dieser Bestellung ist nicht mehr im Bestand, daher wurde nichts empfangen. Füge ihn erneut hinzu oder schließe die Bestellung manuell.";
+"po.lot" = "Los / Charge";
+"po.lot_hint" = "Eine Charge, die sich von der der Spule selbst unterscheidet, wird als neue Spule eingebucht, damit ein Rückruf sie finden kann.";
+"po.no_amount" = "Gib zuerst ein, wie viel angekommen ist.";
+"po.no_price" = "Diese Bestellung enthält keinen Preis, daher erfasst der Wareneingang keine Ausgabe.";
+"po.none_needed" = "Alle Artikel liegen über dem Meldebestand.";
+"po.notes" = "Notizen";
+"po.on_order" = "bestellt";
+"po.ordered_at" = "Bestellt";
+"po.qty" = "Menge";
+"po.qty_received" = "Empfangene Menge";
+"po.receive" = "Als erhalten markieren";
+"po.receive_filed" = "Heute liegt in einer bereits abgegebenen Umsatzsteuererklärung (%@), daher können die Kosten dieser Lieferung heute nicht als Ausgabe gebucht werden. Es wurde nichts empfangen; hebe die Abgabe auf oder versuche es nach Ende des Zeitraums erneut.";
+"po.receive_more" = "Mehr empfangen";
+"po.received_so_far" = "Bisher eingegangen";
+"po.received_toast" = "Bestellung als erhalten markiert";
+"po.status.draft" = "Entwurf";
+"po.sup_inv_amount" = "Rechnungsbetrag";
+"po.sup_inv_date" = "Rechnungsdatum";
+"po.sup_inv_num" = "Lieferantenrechnungsnr.";
+"po.title" = "Bestellungen";
+"po.unsafe_id" = "Die Kennung dieser Bestellung kann nicht an den Computer gesendet werden, daher wurde nichts erhalten. Markiere sie am Computer als erhalten.";
+"po.weight_received" = "Empfangenes Gewicht (g)";
+"po.wifi.draft" = "Verbinde dich mit dem WLAN des Shops, um Bestellungen zu entwerfen.";
+"po.wifi.receive" = "Verbinde dich mit dem WLAN des Shops, um Ware zu erhalten.";
 "common.clear" = "Löschen";
 /* Add spool: colour */
 "spool.form.colour" = "Farbe";
@@ -1199,6 +1236,8 @@
 "energy.sub" = "Gemessen von der Smart-Steckdose des Druckers";
 "energy.cost" = "Strom";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "Bögen";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2408,6 +2447,7 @@
 "waiting.kind.waiting_list" = "Warteliste";
 "waiting.kind.plan" = "Zahlungsplan";
 "waiting.kind.change" = "Änderung";
+"waiting.kind.purchase_order" = "Bestellung";
 "waiting.unchecked" = "nicht geprüft: Auftrag öffnen";
 "waiting.undo.kept" = "Geld oder ein Auftrag, den der Shop behält, wird auf seiner eigenen Seite geändert. Nichts wurde geändert.";
 
