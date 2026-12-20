@@ -109,7 +109,8 @@ function sign(dev, method, target, body) {
 }
 const failPath = (id) => `/api/orders/${id}/qc-fail`;
 async function fail(dev, id, obj, headers = {}) {
-  const body = Buffer.from(JSON.stringify(obj || {}));
+  // A phone always sends its severity (the sheet starts unpicked and holds Fail QC until one is).
+  const body = Buffer.from(JSON.stringify({ severity: 'major', ...(obj || {}) }));
   const signed = sign(dev, 'POST', failPath(id), body);
   // A fresh Idempotency-Key unless the test names one; null sends none.
   const h = { 'idempotency-key': key(), ...headers };
@@ -120,6 +121,19 @@ async function fail(dev, id, obj, headers = {}) {
 }
 const signedFor = (dev, r) => r.res.headers.get('x-khayt-reply-mac') === Devices.replyMac(dev.key, r.nonce, r.res.status, Buffer.from(r.text, 'utf8'));
 const key = () => 'qc-' + crypto.randomBytes(6).toString('hex');
+
+test('no severity is refused (severity_required), signed, and nothing is written; never filed as major', async () => {
+  const dev = await enrolPhone('operator');
+  const id = await jobInQc();
+  const before = JSON.stringify(store);
+  for (const severity of [undefined, null, '']) {
+    const r = await fail(dev, id, { weight: 5, severity });
+    assert.equal(r.res.status, 400, String(severity));
+    assert.equal(r.json().code, 'severity_required');
+    assert.ok(signedFor(dev, r));
+  }
+  assert.equal(JSON.stringify(store), before);
+});
 
 test('an operator\'s phone fails a job in QC: 200 signed, scrapped, its waste booked, the grams off the spool, the window told', async () => {
   const dev = await enrolPhone('operator');
