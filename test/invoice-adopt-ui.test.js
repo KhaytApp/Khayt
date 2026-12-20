@@ -173,6 +173,9 @@ test('yes: main numbers the jobs shown, the window takes them, the row says whic
   assert.equal(p1.invoiceNumber, 'INV-2026-0042');
   assert.equal(p1.invoiceNum, 'INV-2026-0042');
   assert.equal(p2.invoiceNumber, 'INV-2026-0043');
+  assert.equal(p1.numberedOnArrival, true, 'the window keeps the flag main set, so the paper prints the number (#3493)');
+  assert.equal(p2.numberedOnArrival, true);
+  assert.equal(ctx.printLog.find((o) => o.id === 'Y').numberedOnArrival, undefined);
   assert.ok(!('numberOwed' in p1) && !('numberOwed' in p2));
   assert.ok(p1.invoiceTax, 'the issue stamp main gave is taken');
   assert.equal(ctx.printLog.find((o) => o.id === 'Y').numberOwed, 'pc-a');

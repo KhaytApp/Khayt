@@ -908,14 +908,14 @@
             "invoiceNumber": "INV-2026-0043",
             "invoiceNum": "INV-2026-0043",
             "numberOwed": null,
-            "numberedOnArrival": false
+            "numberedOnArrival": true
           },
           {
             "id": "P1",
             "invoiceNumber": "INV-2026-0042",
             "invoiceNum": "INV-2026-0042",
             "numberOwed": null,
-            "numberedOnArrival": false
+            "numberedOnArrival": true
           }
         ],
         "invNumNext": 44
@@ -968,7 +968,7 @@
             "invoiceNumber": "INV-2026-0042",
             "invoiceNum": "INV-2026-0042",
             "numberOwed": null,
-            "numberedOnArrival": false
+            "numberedOnArrival": true
           },
           {
             "id": "P1",
@@ -1065,7 +1065,7 @@
             "invoiceNumber": "INV-2026-0042",
             "invoiceNum": "INV-2026-0042",
             "numberOwed": null,
-            "numberedOnArrival": false
+            "numberedOnArrival": true
           }
         ],
         "invNumNext": 43
@@ -1120,7 +1120,7 @@
             "invoiceNumber": "INV-2026-0042",
             "invoiceNum": "INV-2026-0042",
             "numberOwed": null,
-            "numberedOnArrival": false
+            "numberedOnArrival": true
           },
           {
             "id": "P1",
@@ -1229,7 +1229,7 @@
             "invoiceNumber": "INV-2026-0042",
             "invoiceNum": "INV-2026-0042",
             "numberOwed": null,
-            "numberedOnArrival": false
+            "numberedOnArrival": true
           }
         ],
         "invNumNext": 43
@@ -1406,7 +1406,7 @@
             "invoiceNumber": "INV-2026-0010",
             "invoiceNum": "INV-2026-0010",
             "numberOwed": null,
-            "numberedOnArrival": false
+            "numberedOnArrival": true
           },
           {
             "id": "Z",

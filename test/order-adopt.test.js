@@ -28,6 +28,9 @@ test('the vectors cover every rule, and Fable\'s edge cases', () => {
   assert.equal(iso.get('2026-02-30T00:00:00Z'), null, 'an impossible day is refused, not rolled into March');
   assert.equal(V.dateMs.find((v) => v.input === '2026-02-30').expect, null);
   assert.ok(V.adopt.some((v) => /cancelled job and a quote/.test(v.name)));
+  for (const v of V.adopt) for (const l of v.expect.log) {
+    assert.equal(l.numberedOnArrival, v.expect.given.some((g) => g.id === l.id), `${v.name}: ${l.id} flagged exactly when adopted`);
+  }
 });
 
 for (const v of V.isoMs) test(`isoMs: ${JSON.stringify(v.input)}`, () => assert.equal(N.isoMs(v.input), v.expect));
@@ -109,9 +112,12 @@ test('main numbers them in its write, oldest first, and hands the window each jo
     assert.equal(g.fields.invoiceNumber, g.number);
     assert.equal(g.fields.invoiceNum, g.number);
     assert.ok(!('numberOwed' in g.fields), 'the marker is gone from what the window takes');
+    assert.equal(g.fields.numberedOnArrival, true, 'prints its number, not the phone id (#3493)');
   }
   assert.equal(out.result.counters.invNumNext, 44);
   assert.equal(out.book.settings.invNumNext, 44);
+  assert.equal(out.book.printLog.find((o) => o.id === 'P1').numberedOnArrival, true);
+  assert.equal(out.book.printLog.find((o) => o.id === 'Y').numberedOnArrival, undefined, 'not numbered, not flagged');
   assert.equal(out.book.printLog.find((o) => o.id === 'Y').numberOwed, 'pc-a', 'seen an hour ago: stays owed, however old the job');
   assert.equal(cur.printLog[0].invoiceNumber, undefined, 'the book handed in is not changed in place');
   assert.equal(cur.settings.invNumNext, 42);
@@ -217,4 +223,15 @@ test('hub:numbers adopt reads the record, numbers, and saves what it newly saw',
   assert.equal(state.seen.P1, undefined, 'numbered: no longer waiting, dropped from the record');
   assert.ok(state.seen.P2 > Date.now() - 60e3);
   assert.equal(state.writes, 1);
+});
+
+test('an adopted job\'s paper prints the number it was given here, not the phone\'s id (#3493)', () => {
+  const D = require('../lib/invoice-document.js');
+  const out = numbersOp(book(), { op: 'adopt', computer: 'pc-a', ids: ['P1'], expect: ['INV-2026-0042'] }, NOW,
+    { computer: 'pc-this', seen: seenOld() });
+  assert.equal(out.result.ok, true);
+  const p1 = out.book.printLog.find((o) => o.id === 'P1');
+  assert.equal(D.documentNumber(p1, out.book.settings), 'INV-2026-0042');
+  const still = out.book.printLog.find((o) => o.id === 'Y');
+  assert.equal(D.documentNumber(still, out.book.settings), 'Y', 'not adopted: no number to print');
 });
