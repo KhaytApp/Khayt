@@ -294,7 +294,8 @@ final class RouteCancelDeliveredTests: XCTestCase {
     func testThePageAsksTheMacAndKeepsTheQCRule() throws {
         let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "KhaytCompanion/Views/OrderDetailPage.swift"), encoding: .utf8)
-        XCTAssertTrue(src.contains(".task { if !api.mayWriteBook { await api.refreshMacCan() } }"))
+        // A phone that does not write the book always asks (Send to printer asks too).
+        XCTAssertTrue(src.contains("if !api.mayWriteBook || (settings.can(\"machines:control\") && !PrinterSend.printers(machines).isEmpty) {\n                await api.refreshMacCan()"))
         XCTAssertTrue(src.contains("api.cancelSnapshot(orderId: id, shown:"))
         XCTAssertFalse(OrderDetailPage.offersCancel(status: "qc", voided: false), "QC: failed on the Mac, whoever may cancel")
         // No book at all: the page's own copy is what is looked at again.
