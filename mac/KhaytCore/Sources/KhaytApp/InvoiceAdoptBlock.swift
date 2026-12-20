@@ -105,16 +105,8 @@ struct InvoiceAdoptBlock: View {
                 }
             }
             .task(id: shop.orderRows.count) { now = Date() }
-            .alert(words.callIt("mac.adopt_ask_title"), isPresented: Binding(get: { asking != nil },
-                                                                              set: { if !$0 { asking = nil } }),
-                   presenting: asking) { a in
-                Button(words.callIt("common.cancel"), role: .cancel) { asking = nil }
-                Button(words.callIt("mac.adopt_ok")) { Task { await run(a) } }
-            } message: { a in
-                Text(verbatim: words.callIt("mac.adopt_ask_body", ["n": .string(words.numeral(a.numbers.count)),
-                                                                   "computer": .string(a.name),
-                                                                   "numbers": .string(Self.range(a.numbers, words: words))])
-                     + "\n\n" + words.callIt("mac.adopt_ask_warn", ["computer": .string(a.name)]))
+            .shopSheet(item: $asking) { a in
+                AdoptAskSheet(words: words, ask: a, cancel: { asking = nil }, confirm: { Task { await run(a) } })
             }
         }
     }
@@ -156,5 +148,41 @@ struct InvoiceAdoptBlock: View {
         case .failed: line = .failed
         case .refused(let s): line = .refused(s)
         }
+    }
+}
+
+/// The ask (Figma 399:151 frame 2): the computer, the numbers about to be given,
+/// and the warning, always shown. CANCEL IS THE DEFAULT (Fable on #3501): Return
+/// and Escape both cancel, and "Number them here" has no key of its own, so no
+/// keystroke ever gives a number. An app sheet, not the system alert, so the
+/// default is the app's to say and the review pass can photograph it.
+struct AdoptAskSheet: View {
+    let words: Words
+    let ask: InvoiceAdoptBlock.Ask
+    let cancel: () -> Void
+    let confirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(words.callIt("mac.adopt_ask_title")).font(TypeScale.title())
+            Text(verbatim: words.callIt("mac.adopt_ask_body", [
+                "n": .string(words.numeral(ask.numbers.count)), "computer": .string(ask.name),
+                "numbers": .string(InvoiceAdoptBlock.range(ask.numbers, words: words))]))
+                .font(TypeScale.body())
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: words.callIt("mac.adopt_ask_warn", ["computer": .string(ask.name)]))
+                .font(TypeScale.body()).foregroundStyle(Khayt.attention)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button(words.callIt("mac.adopt_ok")) { confirm() }
+                Button(words.callIt("common.cancel"), role: .cancel) { cancel() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 4)
+        }
+        .padding(20)
+        .frame(width: 480)
+        .onExitCommand { cancel() }
     }
 }

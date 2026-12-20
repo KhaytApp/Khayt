@@ -119,6 +119,43 @@ struct MacAdoptTests {
         }
     }
 
+    @Test("a record written by another Mac (a copied folder), or naming none, is empty here: every job starts now")
+    func anotherMacsRecordIsEmpty() async throws {
+        for owner in ["mac-someoneelse", nil] as [String?] {
+            try await withPerfBook(Self.book(jobs: [Self.job("P1", owedTo: Self.gone)])) { shop, url in
+                let file = Shop.owedSeenURL(url)
+                let old = Shop.nowMs() - 5 * Self.day
+                var body: [String: JSONValue] = ["seen": .object(["P1": .number(old)])]
+                if let owner { body["computer"] = .string(owner) }
+                try JSONEncoder().encode(JSONValue.object(body)).write(to: file)
+                await shop.load(shop.source)
+                #expect(shop.adoptRows().first?.ready.isEmpty == true, "\(owner ?? "unnamed"): not a day here yet")
+                #expect(Shop.owedSeenOwner(file) == Shop.linkedComputerId(), "replaced by this Mac's own record")
+                let at = try #require(Shop.readOwedSeen(file)["P1"])
+                #expect(abs(at - Shop.nowMs()) < 60_000, "first seen now, not the copied time")
+                let out = await shop.adopt(computer: Self.gone, ids: ["P1"], expect: ["INV-2026-0042"])
+                #expect(out == .changed)
+            }
+        }
+    }
+
+    @Test("the ask: Cancel is the default (Return and Escape cancel), and the number button has no key")
+    func cancelIsTheDefault() throws {
+        let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let src = try String(contentsOf: here.appending(path: "Sources/KhaytApp/InvoiceAdoptBlock.swift"), encoding: .utf8)
+        #expect(!src.contains(".alert("), "the ask is the app's sheet, whose default is the app's to say")
+        let sheet = try #require(src.range(of: "struct AdoptAskSheet")).lowerBound
+        let body = String(src[sheet...])
+        #expect(body.components(separatedBy: ".keyboardShortcut(").count == 2, "one key in the ask, on Cancel")
+        let cancel = try #require(body.range(of: "Button(words.callIt(\"common.cancel\")"))
+        let key = try #require(body.range(of: ".keyboardShortcut(.defaultAction)"))
+        let ok = try #require(body.range(of: "Button(words.callIt(\"mac.adopt_ok\")"))
+        #expect(key.lowerBound > cancel.lowerBound && ok.lowerBound < cancel.lowerBound,
+                "the default key sits on Cancel, after the number button")
+        #expect(body.contains(".onExitCommand { cancel() }"))
+    }
+
     @Test("the rule never reads printLibrary: the app hands the linked folders in")
     func theRuleReadsNoLinkedFolders() throws {
         let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

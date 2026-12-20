@@ -22,6 +22,11 @@ import os
 /// unreadable file is an empty record: every waiting job is then first seen
 /// now, so nothing becomes adoptable sooner by losing it.
 ///
+/// The file names the Mac that wrote it (`computer`, this Mac's
+/// `linkedComputerId`). Beside the book it can travel with a copied folder to
+/// another Mac; a file naming a different Mac, or none, is read as empty there,
+/// so every job starts its day there from now (Fable on #3501).
+///
 /// ── THE ASK NAMES THE NUMBERS, AND THE WRITE GIVES EXACTLY THOSE ────────
 ///
 /// `adoptPreview` runs the rule on a copy for the ask to name the numbers;
@@ -37,20 +42,30 @@ extension Shop {
         storeURL.deletingLastPathComponent().appending(path: owedSeenFileName)
     }
 
-    /// The record as written (`{ seen: { id: ms } }`, the desktop's shape); empty when absent or unreadable.
-    nonisolated static func readOwedSeen(_ url: URL) -> [String: Double] {
-        guard let data = try? Data(contentsOf: url),
+    /// The record as written (`{ computer, seen: { id: ms } }`); empty when absent, unreadable,
+    /// or written by another Mac (`computer` not this one's, or missing).
+    nonisolated static func readOwedSeen(_ url: URL, computer: String = linkedComputerId()) -> [String: Double] {
+        guard owedSeenOwner(url) == computer, let data = try? Data(contentsOf: url),
               case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return [:] }
         return OwedAdopt.seenRecord(o["seen"])
     }
 
-    nonisolated static func writeOwedSeen(_ seen: [String: Double], to url: URL) throws {
+    /// Which Mac wrote the record; nil when absent, unreadable or unnamed.
+    nonisolated static func owedSeenOwner(_ url: URL) -> String? {
+        guard let data = try? Data(contentsOf: url),
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .string(let c)? = o["computer"] else { return nil }
+        return c
+    }
+
+    nonisolated static func writeOwedSeen(_ seen: [String: Double], to url: URL,
+                                          computer: String = linkedComputerId()) throws {
         // lock: system — this Mac's own first-sight record beside the book, never the book or the
         // shop's files; the one removal is this write's own half-written copy.
         let dir = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let tmp = dir.appending(path: UUID().uuidString + "-" + owedSeenFileName)
-        let body = JSONValue.object(["seen": .object(seen.mapValues(JSONValue.number))])
+        let body = JSONValue.object(["computer": .string(computer), "seen": .object(seen.mapValues(JSONValue.number))])
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         guard FileManager.default.createFile(atPath: tmp.path, contents: try encoder.encode(body),
@@ -73,8 +88,11 @@ extension Shop {
     func noteOwedSeen(_ root: [String: JSONValue], build: StoreReader.Build?) {
         guard let build else { owedSeen = [:]; return }
         let url = Self.owedSeenURL(build.storeURL)
-        let marked = OwedAdopt.markSeen(Self.readOwedSeen(url), book: root, me: Self.linkedComputerId(), now: Self.nowMs())
-        if marked.changed {
+        let me = Self.linkedComputerId()
+        let marked = OwedAdopt.markSeen(Self.readOwedSeen(url, computer: me), book: root, me: me, now: Self.nowMs())
+        // Another Mac's record (a copied folder) is replaced by this Mac's own at once.
+        let foreign = FileManager.default.fileExists(atPath: url.path) && Self.owedSeenOwner(url) != me
+        if marked.changed || foreign {
             do { try Self.writeOwedSeen(marked.seen, to: url) } catch {
                 Self.adoptLog.error("first-sight record not written: \(String(describing: error), privacy: .public)")
             }
@@ -149,31 +167,32 @@ extension Shop {
         let year = Calendar.book.component(.year, from: now)
         let url = Self.owedSeenURL(build.storeURL)
         let box = AdoptBox()
+        let foreign = FileManager.default.fileExists(atPath: url.path) && Self.owedSeenOwner(url) != me
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
-                let marked = OwedAdopt.markSeen(Self.readOwedSeen(url), book: root, me: me, now: at)
-                box.seen = marked.changed ? marked.seen : nil
+                let marked = OwedAdopt.markSeen(Self.readOwedSeen(url, computer: me), book: root, me: me, now: at)
+                box.seen = marked.changed || foreign ? marked.seen : nil
                 let given = try await OwedAdopt.adopt(&root, me: me, computer: computer, ids: ids, year: year,
                                                       now: at, seen: marked.seen, number: Self.adoptNumberer(engine))
                 guard given.map(\.number) == expect, !given.isEmpty else { throw AdoptChanged() }
                 box.given = given
                 // The ones just numbered are no longer waiting: out of the record in the same pass.
                 let after = OwedAdopt.markSeen(marked.seen, book: root, me: me, now: at)
-                box.seen = marked.changed || after.changed ? after.seen : nil
+                box.seen = marked.changed || after.changed || foreign ? after.seen : nil
             }
         } catch is AdoptChanged {
-            if let seen = box.seen { try? Self.writeOwedSeen(seen, to: url) }
+            if let seen = box.seen { try? Self.writeOwedSeen(seen, to: url, computer: me) }
             await load(source)
             return .changed
         } catch {
             Self.adoptLog.error("adopt not written: \(String(describing: error), privacy: .public)")
             return .failed
         }
-        if let seen = box.seen { try? Self.writeOwedSeen(seen, to: url) }
+        if let seen = box.seen { try? Self.writeOwedSeen(seen, to: url, computer: me) }
         await load(source)
         return .done(box.given)
     }

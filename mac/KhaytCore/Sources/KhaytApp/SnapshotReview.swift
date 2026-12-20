@@ -370,6 +370,11 @@ extension Snapshot {
             ("adopt-c-failed", .failed, .init(rows: [adoptRows[1]])),
             ("adopt-d-refused", nil, .init(rows: [adoptRows[0]], refused: w.callIt("mac.lock_not_allowed"))),
         ]
+        // Frame 2, the ask: an app sheet with Cancel the default (Fable on #3501).
+        flat.append(("adopt-e-ask", CGSize(width: 480, height: 240), AnyView(
+            AdoptAskSheet(words: w, ask: .init(row: adoptRows[0], name: "Workshop PC",
+                                               numbers: ["INV-2026-0042", "INV-2026-0043", "INV-2026-0044"]),
+                          cancel: {}, confirm: {}).background(Khayt.surface))))
         for (name, line, staged) in adoptScenes {
             flat.append((name, CGSize(width: 680, height: 380), AnyView(Form {
                 InvoiceAdoptBlock(shop: shop, line: line, staged: staged)
