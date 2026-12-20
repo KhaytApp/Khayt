@@ -247,6 +247,7 @@ final class CloudPrinterCommands {
         // clock anywhere in the shop) must not move `since` past every later
         // command and silence the relay until the app restarts.
         let serverClock = Self.clock(serverNow: list.now, local: now)
+        let fetchedAt = Date()
         let from = since ?? serverClock.addingTimeInterval(-Self.maxAge)
         if let newest = list.events.compactMap({ Calendar.instant($0.at) }).max() {
             since = max(from, min(newest, serverClock.addingTimeInterval(Self.skew)).addingTimeInterval(-1))
@@ -260,7 +261,10 @@ final class CloudPrinterCommands {
         for id in read.spent { handled[id] = serverClock }
         remember()
         for command in read.run {
-            if let answer = await Self.answer(command, shop: shop, now: serverClock) {
+            // The server's clock moved on while earlier commands ran: a start
+            // queued behind a slow one is judged at the time it actually runs.
+            let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))
+            if let answer = await Self.answer(command, shop: shop, now: at) {
                 var reply = answer
                 reply["id"] = .string(command.id)
                 _ = try? await ShopEventPublisher.send(connection, token: token, dek: dek, kind: "cmd-result",

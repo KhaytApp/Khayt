@@ -68,7 +68,7 @@ extension Shop {
         return PhonePrinterSend.startGate(machine: row, live: live,
                                           lastFinishedByMachine: PhonePrinterSend.lastFinishedByMachine(book),
                                           lastStartedByMachine: PhonePrinterSend.lastStartedByMachine(book),
-                                          busy: printerBusy.contains(machine.id))
+                                          busy: printerBusy.contains(machine.id) || sendingTo[machine.id] != nil)
     }
 
     private nonisolated static func refuse(_ status: Int, _ reason: String,
@@ -184,7 +184,9 @@ extension Shop {
         // ONCE PER sendId, before anything else is asked: a retry is told how
         // the first went, whatever has changed since, and never sends again.
         if let held = phoneSends.entry(body.sendId, now: now) {
-            guard held.machineId == machineId, held.body == body, held.who == who else { return Self.refuse(409, "changed") }
+            // `changed` only when it is NOT the same send: the same body to the same
+            // printer over the other road (LAN, relay) is a retry, told how it went.
+            guard held.machineId == machineId, held.body == body else { return Self.refuse(409, "changed") }
             return (200, Self.jsonText(held.answer(body.sendId)))
         }
         // CLAIMED NOW, before the first await (Fable, #3504 review): this runs on
@@ -307,6 +309,17 @@ final class PhoneSendLog {
            let stored = try? JSONDecoder().decode([String: Entry].self, from: data) {
             entries = stored
         }
+        // A send still "sending" when this Mac started again was cut off by the
+        // quit: it did not finish here, and nothing will finish it. Said as
+        // failed, never left "sending" for a phone to wait on for a day.
+        var cut = false
+        for (id, e) in entries where e.state == "sending" {
+            var f = e
+            f.state = "failed"; f.reason = "send-failed"; f.message = "interrupted"
+            entries[id] = f
+            cut = true
+        }
+        if cut { save() }
     }
 
     func entry(_ sendId: String, now: Date) -> Entry? {

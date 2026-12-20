@@ -449,6 +449,9 @@ extension Shop {
         printerProblem[machine.id] = nil
         printerBusy.insert(machine.id)
         defer { printerBusy.remove(machine.id) }
+        // Counted apart from printerBusy, which a pause mid-upload clears.
+        beginSending(machine.id)
+        defer { endSending(machine.id) }
         do {
             let key = await PrinterControl.key(for: machine, build: source.build)
             let sent = try await printers.commanding(machine, shop: self) {

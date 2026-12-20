@@ -404,7 +404,7 @@ struct PhonePrinterSendReviewTests {
         let role = try #require(body.range(of: "guard Self.roles.contains(command.role), shop.relayedRoleAllows(command.role, verb: command.printerVerb)"))
         let firstRun = try #require(body.range(of: "await shop.phonePrinterCommand("))
         #expect(role.lowerBound < firstRun.lowerBound)
-        #expect(src.contains("if let answer = await Self.answer(command, shop: shop, now: serverClock)"))
+        #expect(src.contains("if let answer = await Self.answer(command, shop: shop, now: at)"))
     }
 
     // MARK: 2. Once per sendId, under a race; and one Mac per send
@@ -442,8 +442,11 @@ struct PhonePrinterSendReviewTests {
             #expect(r.0 == 200 && T.json(r.1)["state"] == .string("sending"), "\(r.1)")
         }
         #expect(shop.printerBusy.isEmpty, "no send was started")
-        // Another device, or the relay's account, is not the one who made it.
-        let other = await shop.phonePrinterSend("M1", body: T.body(start: .bool(true)), who: "device:phone-2", now: now)
+        // The same send over the other road (the relay's account) is a retry, told how it
+        // went; only another body or another printer is `changed`.
+        let road = await shop.phonePrinterSend("M1", body: T.body(start: .bool(true)), who: "account:acct-1", now: now)
+        #expect(road.0 == 200 && T.json(road.1)["state"] == .string("sending"))
+        let other = await shop.phonePrinterSend("M1", body: T.body(start: .bool(false)), who: "account:acct-1", now: now)
         #expect(other.0 == 409 && T.json(other.1)["reason"] == .string("changed"))
         // A refusal gives the claim back: the same sendId may then be used.
         _ = await shop.phonePrinterSend("no-such", body: T.body(start: .bool(false), sendId: "aaaaaaaa-bbbb-cccc-dddd"),
@@ -485,6 +488,62 @@ struct PhonePrinterSendReviewTests {
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
         #expect(src.contains("lastStartedByMachine: PhonePrinterSend.lastStartedByMachine(book)"))
         #expect(src.contains("busy: printerBusy.contains(machine.id)"))
+    }
+
+    @Test("a pause mid-upload clears printerBusy, and a second start is still refused")
+    func pauseMidUpload() async throws {
+        let shop = await T.sampleShop()
+        let machine = try #require(shop.machinesInUse.first)
+        let idle = try JSONDecoder().decode(KhaytEngine.PrinterStatus.self, from: Data(#"{"state":"IDLE","progress":0,"filename":"","type":"bambu"}"#.utf8))
+        shop.printers.setReadingForTesting(machine.id, .init(status: idle, problem: nil, at: Date()))
+        let resting = shop.phoneStartGate(machine)
+        #expect(resting != "not-idle", "an idle printer is judged by its bed, not as busy")
+        // The upload begins (sendToPrinter), and a pause runs beside it.
+        shop.printerBusy.insert(machine.id)
+        shop.beginSending(machine.id)
+        #expect(shop.phoneStartGate(machine) == "not-idle")
+        shop.printerBusy.remove(machine.id)            // the pause's own defer
+        #expect(shop.phoneStartGate(machine) == "not-idle", "the upload still runs")
+        // Two uploads to one printer: the first ending leaves the second counted.
+        shop.beginSending(machine.id)
+        shop.endSending(machine.id)
+        #expect(shop.phoneStartGate(machine) == "not-idle")
+        shop.endSending(machine.id)
+        #expect(shop.phoneStartGate(machine) == resting)
+        #expect(shop.sendingTo.isEmpty)
+        // And the upload is what counts it, around PrinterSend.send.
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+Printers.swift" }?.text)
+        let fn = try #require(src.range(of: "    func sendToPrinter("))
+        let body = String(src[fn.lowerBound...])
+        let begin = try #require(body.range(of: "beginSending(machine.id)"))
+        let send = try #require(body.range(of: "PrinterSend.send("))
+        #expect(begin.lowerBound < send.lowerBound && body.contains("defer { endSending(machine.id) }"))
+    }
+
+    @Test("a send still sending when the Mac starts again is said as failed, not left waiting")
+    func cutOffAtLaunch() throws {
+        let suite = "khayt-test-phone-sends-cut-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let now = Date()
+        let body = PhonePrinterSend.Body(sendId: T.sendId, jobId: "S-1", file: "f3", start: true)
+        let log = PhoneSendLog(defaults: defaults)
+        log.put(T.sendId, .init(machineId: "M1", body: body, who: T.me, state: "sending", at: now))
+        log.put("done-send-id-000000", .init(machineId: "M1", body: body, who: T.me, state: "sending", at: now))
+        log.finish("done-send-id-000000", .sent(started: false))
+        let again = PhoneSendLog(defaults: defaults)
+        let cut = try #require(again.entry(T.sendId, now: now))
+        #expect(cut.state == "failed" && cut.reason == "send-failed")
+        #expect(again.entry("done-send-id-000000", now: now)?.state == "sent")
+        #expect(PhoneSendLog(defaults: defaults).entry(T.sendId, now: now)?.state == "failed", "and saved so")
+    }
+
+    @Test("each relayed command is judged at the time it runs, not when the poll was answered")
+    func clockMovesOn() throws {
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appending(path: "../../Sources/KhaytApp/CloudPrinterCommands.swift").standardizedFileURL, encoding: .utf8)
+        #expect(src.contains("let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))"))
+        #expect(src.contains("if let answer = await Self.answer(command, shop: shop, now: at)"))
     }
 
     // MARK: 4. No clock alone makes a start fresh
