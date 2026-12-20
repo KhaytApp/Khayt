@@ -216,6 +216,8 @@ extension BookReader {
     /// asking; a finished job gets its invoice.
     nonisolated static func offersProforma(_ order: [String: JSONValue]) -> Bool {
         guard number(order["price"]) > 0 else { return false }
+        // Owed its number: no paper at all until the computer numbers it (Fable, #3493 PR C LOW 8).
+        if InvoiceOwner.owesNumber(order) { return false }
         return offersProforma(status: text(order["status"]) ?? "")
     }
 

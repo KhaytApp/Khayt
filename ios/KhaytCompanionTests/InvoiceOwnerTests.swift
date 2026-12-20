@@ -274,6 +274,94 @@ final class InvoiceOwnerTests: XCTestCase {
         XCTAssertEqual(untouched, book)
     }
 
+    // MARK: - Fable's PR C fixes
+
+    /// MED 6: a job is marked only for the book this host's own pull made.
+    func testOnlyTheBookThisHostPulledIsMarked() {
+        UserDefaults.standard.set(["identity": "host-A", "computer": Self.pc], forKey: InvoiceOwner.storeKey)
+        defer { UserDefaults.standard.removeObject(forKey: InvoiceOwner.storeKey) }
+        XCTAssertEqual(KhaytAPIClient.numberOwner(sample: false, identity: "host-A", bookIdentity: "host-A",
+                                                  pullBeforeSend: false), Self.pc)
+        XCTAssertNil(KhaytAPIClient.numberOwner(sample: false, identity: "host-A", bookIdentity: "host-B",
+                                                pullBeforeSend: false), "another host's book")
+        XCTAssertNil(KhaytAPIClient.numberOwner(sample: false, identity: "host-A", bookIdentity: "host-A",
+                                                pullBeforeSend: true), "just paired: the old book is still here")
+        XCTAssertNil(KhaytAPIClient.numberOwner(sample: false, identity: "host-A", bookIdentity: "",
+                                                pullBeforeSend: false))
+        XCTAssertNil(KhaytAPIClient.numberOwner(sample: true, identity: "host-A", bookIdentity: "host-A",
+                                                pullBeforeSend: false), "the sample shop")
+    }
+
+    /// MED 5: the same host names a new computer id: this phone's own still-owed jobs follow it.
+    func testOwnStillOwedJobsFollowANewComputerId() {
+        let new = "mac-9f8e7d6c5b4a3f2e"
+        var book: [String: JSONValue] = ["printLog": .array([
+            .object(["id": .string("MINE"), "status": .string("pending"), "numberOwed": .string(Self.pc)]),
+            .object(["id": .string("NUMBERED"), "status": .string("pending"), "numberOwed": .string(Self.pc),
+                     "invoiceNumber": .string("INV-2026-0003")]),
+            .object(["id": .string("OTHERS"), "status": .string("pending"), "numberOwed": .string(Self.pc)]),
+            .object(["id": .string("ELSEWHERE"), "status": .string("pending"), "numberOwed": .string("pc-1111111111111111")]),
+        ])]
+        let moved = InvoiceOwner.remark(&book, own: ["MINE", "NUMBERED", "ELSEWHERE"], from: Self.pc, to: new)
+        XCTAssertEqual(moved, ["MINE"])
+        guard case .array(let log)? = book["printLog"] else { return XCTFail() }
+        func marker(_ id: String) -> JSONValue? {
+            for case .object(let o) in log where o["id"] == .string(id) { return o["numberOwed"] }
+            return nil
+        }
+        XCTAssertEqual(marker("MINE"), .string(new))
+        XCTAssertEqual(marker("NUMBERED"), .string(Self.pc), "numbered: owed nothing")
+        XCTAssertEqual(marker("OTHERS"), .string(Self.pc), "another device's job: the computers' adopt")
+        XCTAssertEqual(marker("ELSEWHERE"), .string("pc-1111111111111111"), "owed by another computer")
+        var same = book
+        XCTAssertTrue(InvoiceOwner.remark(&same, own: ["MINE"], from: new, to: new).isEmpty)
+    }
+
+    /// MED 7 and LOW 8: no void, credit note or proforma on a job owed its number.
+    func testNoVoidCreditOrProformaWhileOwed() async throws {
+        let owed: [String: JSONValue] = ["id": .string("INV-2026-1766000000001-aaaa"), "status": .string("completed"),
+                                         "price": .number(100), "numberOwed": .string(Self.pc)]
+        let state = InvoiceReversalState.read(owed, room: 100)
+        XCTAssertFalse(state.mayVoid)
+        XCTAssertFalse(state.mayCredit)
+        var numbered = owed
+        numbered.removeValue(forKey: "numberOwed")
+        numbered["invoiceNumber"] = .string("INV-2026-0012")
+        numbered["numberedOnArrival"] = .bool(true)
+        XCTAssertTrue(InvoiceReversalState.read(numbered, room: 100).mayVoid)
+        XCTAssertTrue(InvoiceReversalState.read(numbered, room: 100).mayCredit)
+
+        var pending = owed
+        pending["status"] = .string("printing")
+        XCTAssertFalse(BookReader.offersProforma(pending), "no proforma on an owed job")
+        var unmarked = pending
+        unmarked.removeValue(forKey: "numberOwed")
+        XCTAssertTrue(BookReader.offersProforma(unmarked))
+
+        let folder = dir.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let book = CompanionBook(directory: folder)
+        try book.replace(with: ["settings": .object([:]), "printLog": .array([.object(owed)]),
+                                "wasteLog": .array([])], scope: nil)
+        let before = try book.read()
+        let engine = try BookReader.appWideEngine()
+        do {
+            try await BookWriter(book: book).voidInvoice(orderId: "INV-2026-1766000000001-aaaa", reason: "x",
+                                                        logWaste: false, engine: engine, wasteNote: "", refused: "no")
+            XCTFail("a void of an invoice never issued")
+        } catch let r as BookWriter.ReversalRefused {
+            XCTAssertEqual(r.sentence, L10n.tr("invoice.refused.not_numbered"))
+        }
+        do {
+            _ = try await BookWriter(book: book).issueCreditNote(orderId: "INV-2026-1766000000001-aaaa", amount: 10,
+                                                                 reason: "x", engine: engine, nothingLeft: "none")
+            XCTFail("a credit note against an invoice never issued")
+        } catch let r as BookWriter.ReversalRefused {
+            XCTAssertEqual(r.sentence, L10n.tr("invoice.refused.not_numbered"))
+        }
+        XCTAssertEqual(try book.read(), before, "nothing written")
+    }
+
     /// The reprint path asks the client for its owner: held in source, as the
     /// signed answer it comes from cannot be forged in a unit test.
     func testTheReprintAndTheClientUseTheVerifiedOwner() throws {
@@ -286,5 +374,8 @@ final class InvoiceOwnerTests: XCTestCase {
         XCTAssertTrue(client.contains("addOrder(draft, machines: machines, owner: invoiceNumberOwner)"))
         let dup = try String(contentsOf: services.appending(path: "KhaytAPIClient+Duplicate.swift"), encoding: .utf8)
         XCTAssertTrue(dup.contains("owner: invoiceNumberOwner"))
+        XCTAssertTrue(client.contains("InvoiceOwner.ownJobs(EditJournal.read(book))"),
+                      "a new computer id moves only this phone's own jobs")
+        XCTAssertTrue(client.contains("BookEdit(.settle)"), "a shop rule applying itself, never journalled")
     }
 }

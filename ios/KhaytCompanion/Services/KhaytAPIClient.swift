@@ -5753,17 +5753,46 @@ extension KhaytAPIClient {
         // jobs this phone makes (InvoiceOwner), under the identity the
         // verifying key was enrolled with.
         if credential.identityKey == settings.macIdentityKey {
+            let was = InvoiceOwner.owner(for: credential.identityKey)
             InvoiceOwner.note(o, identity: credential.identityKey)
+            if let was, let now = InvoiceOwner.owner(for: credential.identityKey), now != was {
+                await remarkOwnJobs(from: was, to: now)
+            }
         }
         return o
+    }
+
+    /// The paired host named a new computer id: this phone's own jobs still owed by the old one
+    /// name the new one (InvoiceOwner.remark), written as a shop rule applying itself.
+    private func remarkOwnJobs(from old: String, to new: String) async {
+        guard invoiceNumberOwner == new, let book = writableBook, book.exists else { return }
+        for _ in 0..<3 {
+            guard let store = try? book.read() else { return }
+            var copy = store
+            let own = InvoiceOwner.ownJobs(EditJournal.read(book))
+            guard !InvoiceOwner.remark(&copy, own: own, from: old, to: new).isEmpty else { return }
+            if (try? book.swap(from: store, to: copy, as: BookEdit(.settle))) == true {
+                await refreshPendingCount()
+                return
+            }
+        }
     }
 
     /// The computer that numbers the jobs this phone makes (InvoiceOwner): the
     /// paired host's own id, from its signed answer. Nil when there is none to
     /// name (Khayt Cloud only, an older host, the sample shop): nothing is marked.
+    ///
+    /// Only for the book this host's own pull made (Fable, #3493 PR C MED 6): a phone just paired
+    /// to another computer, still holding the old one's book (`pullBeforeSend`), names nobody.
     var invoiceNumberOwner: String? {
-        guard !settings.isSampleShop else { return nil }
-        return InvoiceOwner.owner(for: settings.macIdentityKey)
+        Self.numberOwner(sample: settings.isSampleShop, identity: settings.macIdentityKey,
+                         bookIdentity: settings.bookMacIdentity, pullBeforeSend: settings.pullBeforeSend)
+    }
+
+    nonisolated static func numberOwner(sample: Bool, identity: String, bookIdentity: String,
+                                        pullBeforeSend: Bool) -> String? {
+        guard !sample, !pullBeforeSend, !identity.isEmpty, identity == bookIdentity else { return nil }
+        return InvoiceOwner.owner(for: identity)
     }
 
     // MARK: - Signed deltas answers (M3, #3237)

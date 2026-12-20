@@ -47,8 +47,11 @@ struct InvoiceReversalState: Equatable {
 
     var voided: Bool { voidedAt != nil }
     /// A credit note may be issued: an invoice, not voided, something left.
-    var mayCredit: Bool { hasInvoice && !voided && !fullyCredited && room >= 0.01 }
-    var mayVoid: Bool { hasInvoice && !voided }
+    /// A phone job still owed its number: no invoice is issued yet, so none is voided or
+    /// credited (Fable, #3493 PR C MED 7).
+    var owesNumber: Bool = false
+    var mayCredit: Bool { hasInvoice && !owesNumber && !voided && !fullyCredited && room >= 0.01 }
+    var mayVoid: Bool { hasInvoice && !owesNumber && !voided }
 
     /// The Mac's `Shop.hasInvoice`: not a quote, not cancelled, priced.
     nonisolated static func hasInvoice(_ order: [String: JSONValue]) -> Bool {
@@ -92,7 +95,7 @@ struct InvoiceReversalState: Equatable {
         return InvoiceReversalState(hasInvoice: hasInvoice(order), voidedAt: voidedAt,
                                     voidedReason: text(order["voidedReason"]) ?? "", credits: credits,
                                     fullyCredited: credited, room: room, price: price,
-                                    giftCardPaid: paidByGiftCard(order))
+                                    giftCardPaid: paidByGiftCard(order), owesNumber: InvoiceOwner.owesNumber(order))
     }
 }
 
@@ -114,6 +117,9 @@ extension BookWriter {
         try await reverse(orderId, as: BookEdit(.voidInvoice, orderId)) { order, _ in
             if case .object(let o) = order, InvoiceReversalState.paidByGiftCard(o) {
                 throw ReversalRefused(sentence: L10n.tr("reversal.gift_card_on_mac"))
+            }
+            if case .object(let o) = order, InvoiceOwner.owesNumber(o) {
+                throw ReversalRefused(sentence: L10n.tr("invoice.refused.not_numbered"))
             }
             let out = try await engine.voidInvoice(order, reason: reason, now: now, logWaste: logWaste,
                                                    wasteId: Self.lanId("W", now: now), today: Self.localDay(now),
@@ -153,6 +159,9 @@ extension BookWriter {
         let written = try await reverse(orderId, as: BookEdit(.creditNote, orderId)) { order, store in
             if case .object(let o) = order, InvoiceReversalState.paidByGiftCard(o) {
                 throw ReversalRefused(sentence: L10n.tr("reversal.gift_card_on_mac"))
+            }
+            if case .object(let o) = order, InvoiceOwner.owesNumber(o) {
+                throw ReversalRefused(sentence: L10n.tr("invoice.refused.not_numbered"))
             }
             if case .object(let o) = order {
                 if let v = o["voidedAt"], v != .null { throw CreditChanged.voided }

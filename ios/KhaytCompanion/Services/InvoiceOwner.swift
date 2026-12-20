@@ -67,6 +67,39 @@ enum InvoiceOwner {
         return o
     }
 
+    /// Owed its number by a computer and not given it yet: no invoice is issued, so it is
+    /// never shared, printed, voided, credited or offered as a proforma (Fable, #3493 PR C).
+    nonisolated static func owesNumber(_ order: [String: JSONValue]) -> Bool {
+        InvoiceNumberOwed.owedTo(order) != nil && !InvoiceNumberOwed.hasNumber(order)
+    }
+
+    /// THE SAME HOST, A NEW COMPUTER ID (a reinstall, a moved Mac): the jobs this phone
+    /// made (`own`, the `printLog` ids its waiting edits created) still owed by `old`
+    /// name `new`, or no computer would ever number them (Fable, #3493 PR C MED 5).
+    /// Another device's jobs are left for the computers' own adopt. Returns the ids moved.
+    @discardableResult
+    nonisolated static func remark(_ book: inout [String: JSONValue], own: Set<String>,
+                                   from old: String, to new: String) -> [String] {
+        guard old != new, InvoiceNumberOwed.isComputerId(new), case .array(var log)? = book["printLog"] else { return [] }
+        var moved: [String] = []
+        for i in log.indices {
+            guard case .object(var o) = log[i], case .string(let id)? = o["id"], own.contains(id),
+                  InvoiceNumberOwed.owedTo(o) == old, owesNumber(o) else { continue }
+            o["numberOwed"] = .string(new)
+            log[i] = .object(o)
+            moved.append(id)
+        }
+        if !moved.isEmpty { book["printLog"] = .array(log) }
+        return moved
+    }
+
+    /// The `printLog` ids this phone's waiting edits created.
+    nonisolated static func ownJobs(_ entries: [EditJournal.Entry]) -> Set<String> {
+        var ids: Set<String> = []
+        for e in entries { for k in e.created where k.hasPrefix("printLog/") { ids.insert(String(k.dropFirst(9))) } }
+        return ids
+    }
+
     /// Mark the job `id` in `book`'s `printLog`, as `mark`.
     nonisolated static func mark(_ book: inout [String: JSONValue], id: String, owner: String?) {
         guard owner != nil, case .array(var log)? = book["printLog"] else { return }
