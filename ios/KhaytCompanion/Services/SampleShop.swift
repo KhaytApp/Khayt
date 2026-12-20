@@ -679,6 +679,16 @@ enum SampleShop {
     }
 
     /// A supplier in the shape every app writes one (`BookWriter.addSupplier`).
+    /// The sample book as a debug launch asks for it: with `-KhaytOrderShot YES`,
+    /// purchase orders on the On order card (frame 558:3). Unchanged in release.
+    static func forScreenshots(_ store: [String: JSONValue], _ defaults: UserDefaults = .standard) -> [String: JSONValue] {
+        #if DEBUG
+        return defaults.bool(forKey: "KhaytOrderShot") ? withPurchaseOrders(store) : store
+        #else
+        return store
+        #endif
+    }
+
     #if DEBUG
     /// The book with three purchase orders on it, for `-KhaytOrderShot`
     /// (frame 558:3): one placed, one part received, one draft.
@@ -688,7 +698,7 @@ enum SampleShop {
             let row: [String: JSONValue] = [
                 "id": .string(id), "itemId": .string(item), "itemName": .string(name),
                 "supplierName": .string(supplier), "qty": .number(1000), "receivedSoFar": .number(received),
-                "unit": .string("g"), "unitPrice": price, "status": .string(status),
+                "unit": .string(""), "unitPrice": price, "status": .string(status),
                 "orderedAt": .string(at), "estimatedDelivery": due, "rev": .number(1),
             ]
             return .object(row)

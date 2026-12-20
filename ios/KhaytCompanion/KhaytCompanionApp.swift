@@ -130,11 +130,6 @@ struct KhaytCompanionApp: App {
     /// command line (`simctl launch`) without a tap. Debug builds only.
     /// `-KhaytReadOnly YES` (with the sample shop) shows a viewer's read-only
     /// sign-in, and `-KhaytPairAgain YES` the "Pair this phone again" strip.
-    private static func seedPurchaseOrders(_ book: CompanionBook) {
-        guard let store = try? book.read() else { return }
-        try? book.replace(with: SampleShop.withPurchaseOrders(store), scope: book.scope())
-    }
-
     private static func seedWaitingEdits(_ book: CompanionBook) {
         guard case .array(let rows)? = try? book.read()["printLog"] else { return }
         let ids: [String] = rows.compactMap {
@@ -152,10 +147,6 @@ struct KhaytCompanionApp: App {
     private static func openForScreenshots(_ api: KhaytAPIClient, settings: ConnectionSettings) {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "KhaytSampleShop") { try? api.openSampleShop() }
-        // `-KhaytOrderShot YES` (with the sample shop): three purchase orders on
-        // the Inventory screen's On order card (frame 558:3): one placed, one
-        // part received, one draft.
-        if defaults.bool(forKey: "KhaytOrderShot"), let book = api.book { seedPurchaseOrders(book) }
         // `-KhaytGrants cancel-job,decline-quote,mark-delivered` (with the
         // sample shop): a manager's phone without the book, the Mac listing
         // these in `can` (J11 B2 screenshots).

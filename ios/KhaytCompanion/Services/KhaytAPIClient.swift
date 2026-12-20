@@ -1053,7 +1053,7 @@ final class KhaytAPIClient: ObservableObject {
 
     func openSampleShop(now: Date = Date()) throws {
         guard let book else { throw KhaytAPIError.notConfigured }
-        let store = SampleShop.book(now: now, mode: SampleShop.debugMode())
+        let store = SampleShop.forScreenshots(SampleShop.book(now: now, mode: SampleShop.debugMode()))
         try book.replace(with: store, scope: SampleShop.scope(now: now))
         // Another book: no unanswered route action of the last one goes on.
         PendingRoutes.clearAll()
