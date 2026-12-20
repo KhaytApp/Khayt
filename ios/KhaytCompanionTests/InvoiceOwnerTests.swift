@@ -152,8 +152,9 @@ final class InvoiceOwnerTests: XCTestCase {
         // fold and the desktop's run it; the phone only receives what it gives.
         var host = book
         let engine = try BookReader.appWideEngine()
-        let computer = try XCTUnwrap({ if case .string(let c)? = first["computer"] { return c }; return nil }())
-        let year = Int({ if case .number(let y)? = first["year"] { return y }; return 0 }())
+        guard case .string(let computer)? = first["computer"] else { return XCTFail("no computer") }
+        guard case .number(let yearValue)? = first["year"] else { return XCTFail("no year") }
+        let year = Int(yearValue)
         let given = await InvoiceNumberOwed.numberOnArrival(&host, year: year, computer: computer) { o, s, y, log, c in
             try await engine.ensureInvoiceNumber(order: o, settings: s, year: y, orders: log, clients: c,
                                                  computer: computer, adopt: false)
