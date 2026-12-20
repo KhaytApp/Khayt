@@ -22,6 +22,12 @@ struct InventoryView: View {
     /// The shopping list (`ShoppingListPage`) — from the book, so offered
     /// only when this phone holds one.
     @State private var showShopping = false
+    /// Purchase orders still to come (Figma 558:3 · A), from the book.
+    @State private var orders: [PhonePurchaseOrder] = []
+    @State private var receiving: PhonePurchaseOrder?
+    @State private var askDraftLow = false
+    /// What the last order action said: drafted, received, or why not.
+    @State private var notice: String?
 
     /// A spool a link or a tag asked for (`OrdersNavigationState.openSpool`):
     /// opened once the shelf is loaded; one this phone does not hold, not.
@@ -88,6 +94,25 @@ struct InventoryView: View {
     private var listPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                if let notice {
+                    Text(notice)
+                        .font(.khayt(14, .medium, relativeTo: .subheadline))
+                        .foregroundStyle(KhaytDesign.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+                        .padding(.horizontal, 16).padding(.bottom, 10)
+                        .onTapGesture { self.notice = nil }
+                }
+                // Above the shelf, only when something is on order and nothing
+                // is being searched (the Mac's place for it).
+                if !orders.isEmpty, searchText.isEmpty {
+                    OnOrderCard(orders: orders, mayChange: api.mayOrderStock,
+                                receive: { receiving = $0 },
+                                close: { order in Task { await closeOrder(order) } })
+                        .padding(.horizontal, 16).padding(.bottom, 12)
+                }
                 chips
                 list
                 if api.holdsAll("inventory"), !spools.isEmpty {
@@ -110,6 +135,15 @@ struct InventoryView: View {
                         .accessibilityLabel(L10n.tr("shop.title"))
                 }
             }
+            // Purchase orders for everything low, drafted, never sent (558:3 · A).
+            if api.mayOrderStock {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(L10n.tr("po.batch_gen"), systemImage: "cart.badge.plus") { askDraftLow = true }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel(L10n.tr("po.title"))
+                }
+            }
             // A new spool asks what it cost: not a floor phone's (D-P6 a).
             if !settings.isFloorPhone {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -119,6 +153,13 @@ struct InventoryView: View {
             }
         }
         .navigationDestination(isPresented: $showShopping) { ShoppingListPage() }
+        .sheet(item: $receiving) { order in
+            ReceiveGoodsSheet(order: order) { said in notice = said; Task { await load() } }
+        }
+        .confirmationDialog(L10n.tr("po.batch_gen"), isPresented: $askDraftLow, titleVisibility: .visible) {
+            Button(L10n.tr("po.batch_gen")) { Task { await draftWhatIsLow() } }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        }
         .sheet(isPresented: $showAddSpool) {
             AddSpoolSheet { Task { await load() } }
         }
@@ -225,6 +266,7 @@ struct InventoryView: View {
         errorMessage = nil
         do {
             spools = try await api.fetchInventory()
+            orders = await api.openPurchaseOrders()
             // A spool removed from its own page: in the split view `dismiss()`
             // has no stack to pop, so the page is closed by forgetting it here.
             if let open = openSpool, !spools.contains(where: { $0.id == open.id }) { openSpool = nil }
@@ -238,6 +280,21 @@ struct InventoryView: View {
             errorMessage = ErrorWords.say(error)
         }
         loaded = true
+    }
+
+    private func draftWhatIsLow() async {
+        do {
+            let made = try await api.draftWhatIsLow()
+            notice = L10n.format("po.batch_done", made.formatted(.number.locale(L10n.locale)))
+        } catch {
+            notice = ErrorWords.say(error)
+        }
+        await load()
+    }
+
+    private func closeOrder(_ order: PhonePurchaseOrder) async {
+        do { try await api.closeOrder(order.id); notice = nil } catch { notice = ErrorWords.say(error) }
+        await load()
     }
 }
 

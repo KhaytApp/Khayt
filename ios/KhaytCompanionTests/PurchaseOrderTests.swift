@@ -1,0 +1,230 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// Purchase orders on the phone (parity 5b, Figma 558:3), held to the Mac's
+/// `test/fixtures/po-phone-write-vectors.json` (#3500): each case's book goes
+/// through the phone's OWN write (`PurchaseOrderBook`), and what it leaves must
+/// be the batch the Mac folds, record for record, rev for rev.
+@MainActor
+final class PurchaseOrderTests: XCTestCase {
+
+    private static let today = "2026-12-20"
+
+    private func vectors() throws -> [[String: JSONValue]] {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "test/fixtures/po-phone-write-vectors.json")
+        guard case .object(let root) = try JSONValue.parse(Data(contentsOf: url)),
+              case .array(let cases)? = root["cases"] else { throw CocoaError(.fileReadCorruptFile) }
+        return cases.compactMap { if case .object(let o) = $0 { o } else { nil } }
+    }
+
+    private func engine() throws -> KhaytEngine { try KhaytEngine() }
+
+    private func obj(_ v: JSONValue?) -> [String: JSONValue] { if case .object(let o)? = v { o } else { [:] } }
+    private func arr(_ v: JSONValue?) -> [JSONValue] { if case .array(let a)? = v { a } else { [] } }
+    private func str(_ v: JSONValue?) -> String { if case .string(let s)? = v { s } else { "" } }
+    private func num(_ v: JSONValue?) -> Double { if case .number(let n)? = v { n } else { 0 } }
+
+    /// A record as the Mac compares it: the stamp's time aside.
+    private func plain(_ row: JSONValue) -> JSONValue {
+        guard case .object(var o) = row else { return row }
+        o.removeValue(forKey: "updatedAt")
+        return .object(o)
+    }
+
+    private func deltas(_ c: [String: JSONValue], _ collection: String) -> [[String: JSONValue]] {
+        arr(obj(c["batch"])["deltas"]).map(obj).filter { str($0["collection"]) == collection }.map { obj($0["record"]) }
+    }
+
+    /// The four receive cases: every collection the Mac ends with, through the
+    /// phone's receive, equal record for record (updatedAt aside).
+    func testEveryReceiveCaseWritesTheBatchTheMacFolds() async throws {
+        let engine = try engine()
+        var ran = 0
+        for c in try vectors() where str(c["name"]) != "raise" {
+            let name = str(c["name"])
+            var book = obj(c["book"])
+            book["settings"] = .object([:])
+            let po = try XCTUnwrap(deltas(c, "purchaseOrders").first, name)
+            let before = arr(book["purchaseOrders"]).map(obj).first { $0["id"] == po["id"] } ?? [:]
+            let quantity = num(po["receivedSoFar"]) - num(before["receivedSoFar"])
+            let held = Set(arr(book["inventory"]).compactMap { PurchaseOrderBook.recordId($0) })
+            let spool = deltas(c, "inventory").first
+            let fresh = deltas(c, "inventory").first { !held.contains(str($0["id"])) }
+            let lot = spool.flatMap { arr($0["usageHistory"]).last }.map { str(obj($0)["lot"]) } ?? ""
+            let expense = try XCTUnwrap(deltas(c, "expenses").first, name)
+            let note = str(expense["note"]).components(separatedBy: " — ").dropFirst().first ?? ""
+
+            let done = try await PurchaseOrderBook.receive(
+                &book, orderId: str(po["id"]), quantity: quantity, notes: note, lot: lot, bill: .init(),
+                engine: engine, today: Self.today,
+                ids: .init(expense: str(expense["id"]), newSpool: fresh.map { str($0["id"]) } ?? "INV-unused"),
+                expenseLabel: "PO receive")
+            XCTAssertTrue(done.bookedExpense, name)
+            for (collection, rows) in obj(c["after"]) {
+                XCTAssertEqual(arr(book[collection]).map(plain), arr(rows).map(plain), "\(name) · \(collection)")
+            }
+            ran += 1
+        }
+        XCTAssertEqual(ran, 4)
+    }
+
+    /// A new lot's spool is minted at rev 1, never the old roll's rev it was
+    /// cloned from (Mac, #3500); a changed record goes one past the book's.
+    func testANewLotSpoolStartsAtRevOne() async throws {
+        let c = try XCTUnwrap(try vectors().first { str($0["name"]) == "new-lot" })
+        var book = obj(c["book"]); book["settings"] = .object([:])
+        _ = try await PurchaseOrderBook.receive(
+            &book, orderId: "PO-1", quantity: 250, notes: "", lot: "L-200", bill: .init(), engine: try engine(),
+            today: Self.today, ids: .init(expense: "EXP-2", newSpool: "INV-1-PO-1-a"), expenseLabel: "PO receive")
+        let made = arr(book["inventory"]).map(obj).first { $0["id"] == .string("INV-1-PO-1-a") }
+        XCTAssertEqual(made?["rev"], .number(1))
+        let order = arr(book["purchaseOrders"]).map(obj).first
+        XCTAssertEqual(order?["rev"], .number(2))
+        XCTAssertNotNil(order?["updatedAt"], "a changed record is stamped as this phone's edit")
+    }
+
+    /// Raised on the phone: one whole record, rev 1, first in the list.
+    func testARaisedOrderIsOneWholeRecordAtRevOne() async throws {
+        let c = try XCTUnwrap(try vectors().first { str($0["name"]) == "raise" })
+        var book = obj(c["book"])
+        let spool = try XCTUnwrap(arr(book["inventory"]).first)
+        let drafted = try await engine().draftOrder(
+            item: spool, ask: ["qty": .number(1000), "unitPrice": .number(0.08), "supplierName": .string("Filament Co")],
+            id: "PO-9", today: Self.today, supplierName: "Filament Co")
+        PurchaseOrderBook.place(&book, drafted)
+        for (collection, rows) in obj(c["after"]) {
+            XCTAssertEqual(arr(book[collection]).map(plain), arr(rows).map(plain), collection)
+        }
+    }
+
+    /// Draft an order from a spool: a DRAFT, priced per gram, first in the list.
+    func testDraftAnOrderFromASpoolIsADraft() async throws {
+        var book: [String: JSONValue] = [
+            "inventory": .array([.object(["id": .string("INV-1"), "material": .string("PLA"), "weight": .number(100),
+                                          "spoolWeight": .number(1000), "cost": .number(80), "rev": .number(3)])]),
+            "purchaseOrders": .array([]), "suppliers": .array([]),
+        ]
+        try await PurchaseOrderBook.draft(&book, itemId: "INV-1", consumable: false, engine: try engine(),
+                                          id: "PO-1", today: Self.today)
+        let po = obj(arr(book["purchaseOrders"]).first)
+        XCTAssertEqual(po["status"], .string("draft"))
+        XCTAssertEqual(po["itemId"], .string("INV-1"))
+        XCTAssertEqual(po["rev"], .number(1))
+        XCTAssertEqual(PhonePurchaseOrder(row: .object(po))?.isDraft, true)
+        do {
+            try await PurchaseOrderBook.draft(&book, itemId: "INV-gone", consumable: false, engine: try engine(),
+                                              id: "PO-2", today: Self.today)
+            XCTFail("a spool that is gone drafts nothing")
+        } catch let r as PurchaseOrderBook.Refusal { XCTAssertEqual(r, .gone) }
+    }
+
+    // MARK: - Refused whole, before any write
+
+    private func topUpBook(settings: [String: JSONValue] = [:]) throws -> [String: JSONValue] {
+        let c = try XCTUnwrap(try vectors().first { str($0["name"]) == "top-up" })
+        var book = obj(c["book"]); book["settings"] = .object(settings)
+        return book
+    }
+
+    private func receive(_ book: inout [String: JSONValue], order: String = "PO-1",
+                         quantity: Double = 600) async throws {
+        _ = try await PurchaseOrderBook.receive(
+            &book, orderId: order, quantity: quantity, notes: "", lot: "", bill: .init(), engine: try engine(),
+            today: Self.today, ids: .init(expense: "EXP-1", newSpool: "INV-x"), expenseLabel: "PO receive")
+    }
+
+    func testAReceiveInAFiledVatPeriodChangesNothing() async throws {
+        let filed: [String: JSONValue] = [
+            "enableVat": .bool(true), "vatFilingFrequency": .string("quarterly"),
+            "vatFiledPeriods": .array([.object(["period": .string("2026-Q4"), "filedAt": .string("2026-12-19T09:00:00.000Z")])]),
+        ]
+        var book = try topUpBook(settings: filed)
+        let was = book
+        do {
+            try await receive(&book)
+            XCTFail("a receive into a filed return was written")
+        } catch let r as PurchaseOrderBook.Refusal {
+            XCTAssertEqual(r, .expense(ExpenseRefusals.Refusal("filed_period", period: "2026-Q4")))
+        }
+        XCTAssertEqual(book, was, "refused whole: nothing changed")
+        let said = await KhaytAPIClient.sentence(for: .expense(.init("filed_period", period: "2026-Q4")),
+                                                 engine: try engine())
+        XCTAssertTrue(said.contains("2026-Q4"), said)
+    }
+
+    func testAnOrderWhoseSpoolIsGoneIsRefused() async throws {
+        var book = try topUpBook()
+        book["inventory"] = .array([])
+        let was = book
+        do { try await receive(&book); XCTFail() } catch let r as PurchaseOrderBook.Refusal { XCTAssertEqual(r, .itemGone) }
+        XCTAssertEqual(book, was)
+    }
+
+    func testNothingReceivedForNoAmountOrAGoneOrder() async throws {
+        var book = try topUpBook()
+        let was = book
+        do { try await receive(&book, quantity: 0); XCTFail() } catch let r as PurchaseOrderBook.Refusal { XCTAssertEqual(r, .noAmount) }
+        do { try await receive(&book, order: "PO-gone"); XCTFail() } catch let r as PurchaseOrderBook.Refusal { XCTAssertEqual(r, .gone) }
+        XCTAssertEqual(book, was)
+    }
+
+    /// An id with `'` or `&` is never received or closed (Fable on #3500).
+    func testAnIdTheMacRefusesIsNeverWritten() async throws {
+        var book = try topUpBook()
+        var orders = arr(book["purchaseOrders"])
+        guard case .object(var o) = orders[0] else { return XCTFail() }
+        o["id"] = .string("PO-1'&x"); orders[0] = .object(o)
+        book["purchaseOrders"] = .array(orders)
+        let was = book
+        do { try await receive(&book, order: "PO-1'&x"); XCTFail() } catch let r as PurchaseOrderBook.Refusal { XCTAssertEqual(r, .unsafeId) }
+        do {
+            try await PurchaseOrderBook.close(&book, orderId: "PO-1'&x", engine: try engine(), today: Self.today)
+            XCTFail()
+        } catch let r as PurchaseOrderBook.Refusal { XCTAssertEqual(r, .unsafeId) }
+        XCTAssertEqual(book, was)
+        XCTAssertFalse(PurchaseOrderBook.safeId("a&b"))
+        XCTAssertFalse(PurchaseOrderBook.safeId("a'b"))
+        XCTAssertTrue(PurchaseOrderBook.safeId("PO-1734-ab12"))
+    }
+
+    // MARK: - Close, the card, and the money edit
+
+    func testCloseTakesTheOrderOffTheCard() async throws {
+        var book = try topUpBook()
+        XCTAssertEqual(PhonePurchaseOrder.open(in: book).map(\.id), ["PO-1"])
+        try await PurchaseOrderBook.close(&book, orderId: "PO-1", engine: try engine(), today: Self.today)
+        XCTAssertEqual(PhonePurchaseOrder.open(in: book), [])
+        XCTAssertEqual(obj(arr(book["purchaseOrders"]).first)["rev"], .number(2))
+    }
+
+    func testTheCardSaysWhatIsStillToCome() {
+        let row: JSONValue = .object(["id": .string("PO-1"), "itemName": .string("PLA"), "qty": .number(1000),
+                                      "receivedSoFar": .number(250), "status": .string("partial"),
+                                      "orderedAt": .string("2026-12-10"), "supplierName": .string("Filament Co")])
+        let po = try! XCTUnwrap(PhonePurchaseOrder(row: row))
+        XCTAssertEqual(po.outstanding, 750)
+        let line = OnOrderCard.said(po)
+        XCTAssertTrue(line.contains("2026-12-10") && line.contains("Filament Co"), line)
+        let draft = PhonePurchaseOrder(row: .object(["id": .string("PO-2"), "status": .string("draft")]))!
+        XCTAssertTrue(OnOrderCard.said(draft).hasPrefix(L10n.tr("po.status.draft")))
+        XCTAssertEqual(PhonePurchaseOrder.say(12, unit: "pcs"), 12.formatted(.number.locale(L10n.locale)) + " pcs")
+    }
+
+    func testAReceiveIsAMoneyEditWithNoUndo() {
+        XCTAssertTrue(BookEdit.Kind.receiveGoods.isMoney)
+        XCTAssertFalse(BookEdit.Kind.draftOrder.isMoney)
+        XCTAssertFalse(BookEdit.Kind.closeOrder.isMoney)
+        XCTAssertEqual(WaitingEditsSection.group(.receiveGoods), "purchase_order")
+    }
+
+    /// Every PO batch the phone sends says it takes a stale and a refused 409
+    /// (Dev Hub on #3500): the one body every send uses.
+    func testTheSendSaysItHandlesStaleAndRefused() {
+        let outbox = KhaytEngine.Outbox(deltas: [], tombstones: [], cursor: .null, settingsDiffer: false)
+        let body = KhaytAPIClient.deltaBody(outbox, baseRevs: [:])
+        XCTAssertEqual(body["handlesStale"], .bool(true))
+        XCTAssertEqual(body["handlesRefused"], .bool(true))
+    }
+}

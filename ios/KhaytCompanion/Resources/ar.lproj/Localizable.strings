@@ -506,6 +506,41 @@
 "inventory.search.v2" = "ابحث بالعلامة أو المادة أو اللون…";
 "inventory.whole.count" = "%@ بكرات";
 "inventory.whole.body" = "الهاتف يحتفظ بكل بكرات الورشة.";
+"po.amount" = "المبلغ";
+"po.ap_matched" = "متطابق";
+"po.ap_mismatch" = "غير متطابق";
+"po.ap_record" = "تسجيل في الذمم الدائنة";
+"po.batch_confirm" = "إنشاء %@ أوامر شراء؟";
+"po.batch_done" = "تم إنشاء %@ أوامر شراء.";
+"po.batch_gen" = "إنشاء طلبات شراء دفعة";
+"po.close_po" = "إغلاق طلب الشراء";
+"po.created_toast" = "تم إنشاء أمر الشراء";
+"po.draft_an_order" = "إنشاء مسودة أمر شراء";
+"po.est_delivery" = "التسليم المتوقع";
+"po.gone" = "لم يعد أمر الشراء هذا في سجلات الورشة، لذلك لم يتغيّر شيء.";
+"po.item_gone" = "العنصر الذي طُلب في أمر الشراء لم يعد موجودًا في المخزون، لذلك لم يُستلم شيء. أعد إضافته أو أغلق الأمر يدويًا.";
+"po.lot" = "الدفعة / اللوط";
+"po.lot_hint" = "الدفعة المختلفة عن دفعة البكرة تُسجَّل بكرةً جديدة، ليسهل تتبّعها عند الاستدعاء.";
+"po.no_amount" = "أدخل الكمية التي وصلت أولاً.";
+"po.no_price" = "لا يحمل هذا الطلب سعراً، لذا لن يُسجَّل أي مصروف عند استلامه.";
+"po.none_needed" = "لا توجد حاجة لطلبات شراء";
+"po.notes" = "ملاحظات";
+"po.on_order" = "قيد الطلب";
+"po.ordered_at" = "تاريخ الطلب";
+"po.qty" = "الكمية";
+"po.qty_received" = "الكمية المستلمة";
+"po.receive" = "تأكيد الاستلام";
+"po.receive_filed" = "اليوم ضمن إقرار ضريبة قيمة مضافة قدّمته بالفعل (%@)، فلا يمكن تسجيل تكلفة هذا التوريد كمصروف اليوم. لم يُستلم شيء؛ ألغِ تقديم الفترة أو حاول مجددًا بعد انتهائها.";
+"po.receive_more" = "استلام المزيد";
+"po.received_so_far" = "المستلم حتى الآن";
+"po.received_toast" = "تم تأكيد استلام أمر الشراء";
+"po.status.draft" = "مسودة";
+"po.sup_inv_amount" = "مبلغ فاتورة المورد";
+"po.sup_inv_date" = "تاريخ فاتورة المورد";
+"po.sup_inv_num" = "رقم فاتورة المورد";
+"po.title" = "أوامر الشراء";
+"po.unsafe_id" = "لا يمكن إرسال معرّف أمر الشراء هذا إلى الكمبيوتر، لذلك لم يُستلم شيء. أكّد استلامه من الكمبيوتر.";
+"po.weight_received" = "الوزن المستلم";
 "common.clear" = "مسح";
 /* Add spool: colour */
 "spool.form.colour" = "اللون";
@@ -1199,6 +1234,8 @@
 "energy.sub" = "قاسها المقبس الذكي للطابعة";
 "energy.cost" = "الكهرباء";
 "unit.kwh" = "كيلوواط ساعة";
+"unit.ml" = "مل";
+"unit.sheet" = "لوح";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2396,6 +2433,7 @@
 "waiting.kind.waiting_list" = "قائمة الانتظار";
 "waiting.kind.plan" = "خطة الدفع";
 "waiting.kind.change" = "تغيير";
+"waiting.kind.purchase_order" = "أمر شراء";
 "waiting.unchecked" = "لم يُتحقَّق منه: افتح الطلب";
 "waiting.undo.kept" = "المال، أو طلب تحتفظ به الورشة، يُغيَّر في صفحته. لم يتغيّر شيء.";
 

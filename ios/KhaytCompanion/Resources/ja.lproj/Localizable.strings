@@ -506,6 +506,41 @@
 "inventory.search.v2" = "ブランド、材料、色を検索…";
 "inventory.whole.count" = "%@個のスプール";
 "inventory.whole.body" = "お店のスプールはすべてiPhoneに保存されています。";
+"po.amount" = "金額";
+"po.ap_matched" = "AP照合済み";
+"po.ap_mismatch" = "金額不一致";
+"po.ap_record" = "サプライヤー請求書を記録";
+"po.batch_confirm" = "%@件の発注書を作成しますか？";
+"po.batch_done" = "%@件の発注書を作成しました。";
+"po.batch_gen" = "在庫不足の発注書を生成";
+"po.close_po" = "発注書を閉じる";
+"po.created_toast" = "発注書を作成しました";
+"po.draft_an_order" = "発注書を下書き";
+"po.est_delivery" = "納品予定";
+"po.gone" = "この発注書は工房の記録にもうないため、何も変更されていません。";
+"po.item_gone" = "この発注の品目は在庫に存在しないため、何も入荷されませんでした。再登録するか、発注を手動で完了してください。";
+"po.lot" = "ロット / バッチ";
+"po.lot_hint" = "スプール自身のロットと異なるロットは、リコール時に見つけられるよう、新しいスプールとして登録されます。";
+"po.no_amount" = "まず届いた量を入力してください。";
+"po.no_price" = "この注文には価格がないため、受け取っても支出は記録されません。";
+"po.none_needed" = "すべてのアイテムが再発注点を上回っています。";
+"po.notes" = "メモ";
+"po.on_order" = "発注中";
+"po.ordered_at" = "発注日";
+"po.qty" = "数量";
+"po.qty_received" = "受領数量";
+"po.receive" = "受領済みにする";
+"po.receive_filed" = "今日は提出済みの消費税申告（%@）に含まれるため、この入荷の費用を今日の経費として計上できません。何も受け取っていません。期間の提出を取り消すか、期間終了後にもう一度お試しください。";
+"po.receive_more" = "追加受領";
+"po.received_so_far" = "受領済み数量";
+"po.received_toast" = "発注書を受領済みにしました";
+"po.status.draft" = "下書き";
+"po.sup_inv_amount" = "請求金額";
+"po.sup_inv_date" = "請求日";
+"po.sup_inv_num" = "サプライヤー請求書番号";
+"po.title" = "購買注文";
+"po.unsafe_id" = "この発注書のIDはコンピュータに送れないため、何も入荷されていません。コンピュータで入荷済みにしてください。";
+"po.weight_received" = "受領重量（g）";
 "common.clear" = "消去";
 /* Add spool: colour */
 "spool.form.colour" = "色";
@@ -1199,6 +1234,8 @@
 "energy.sub" = "プリンターのスマートプラグで計測";
 "energy.cost" = "電気代";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "枚";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2396,6 +2433,7 @@
 "waiting.kind.waiting_list" = "順番待ち";
 "waiting.kind.plan" = "支払いプラン";
 "waiting.kind.change" = "変更";
+"waiting.kind.purchase_order" = "発注書";
 "waiting.unchecked" = "未確認：ジョブを開く";
 "waiting.undo.kept" = "お金や、ショップが保持するジョブは、それぞれのページで変更します。何も変更されていません。";
 

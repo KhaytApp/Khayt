@@ -506,6 +506,41 @@
 "inventory.search.v2" = "Search brand, material, colour…";
 "inventory.whole.count" = "%@ spools";
 "inventory.whole.body" = "The phone holds every spool the shop has.";
+"po.amount" = "Amount";
+"po.ap_matched" = "AP matched";
+"po.ap_mismatch" = "Amount mismatch";
+"po.ap_record" = "Record supplier invoice";
+"po.batch_confirm" = "Create %@ purchase orders?";
+"po.batch_done" = "%@ purchase orders created.";
+"po.batch_gen" = "Generate POs for low stock";
+"po.close_po" = "Close PO";
+"po.created_toast" = "Purchase order created";
+"po.draft_an_order" = "Draft a purchase order";
+"po.est_delivery" = "Estimated delivery";
+"po.gone" = "This purchase order is no longer in the shop's records, so nothing was changed.";
+"po.item_gone" = "The item this order was for is no longer in stock records, so nothing was received. Re-add it, or close the order by hand.";
+"po.lot" = "Lot / Batch";
+"po.lot_hint" = "A lot different from the spool's own is booked in as a new spool, so a recall can find it.";
+"po.no_amount" = "Enter how much arrived first.";
+"po.no_price" = "This order carries no price, so receiving it records no spending.";
+"po.none_needed" = "All items are above reorder point.";
+"po.notes" = "Notes";
+"po.on_order" = "on order";
+"po.ordered_at" = "Ordered";
+"po.qty" = "Qty";
+"po.qty_received" = "Quantity received";
+"po.receive" = "Mark received";
+"po.receive_filed" = "Today is inside a VAT return you've already filed (%@), so this delivery's cost can't be booked as an expense today. Nothing was received; un-file the period or try again once it has ended.";
+"po.receive_more" = "Receive more";
+"po.received_so_far" = "Received so far";
+"po.received_toast" = "Purchase order marked as received";
+"po.status.draft" = "Draft";
+"po.sup_inv_amount" = "Invoiced amount";
+"po.sup_inv_date" = "Invoice date";
+"po.sup_inv_num" = "Supplier invoice #";
+"po.title" = "Purchase orders";
+"po.unsafe_id" = "This purchase order's id can't be sent to the computer, so nothing was received. Mark it received on the computer.";
+"po.weight_received" = "Weight received (g)";
 "common.clear" = "Clear";
 /* Add spool: colour */
 "spool.form.colour" = "Colour";
@@ -1199,6 +1234,8 @@
 "energy.sub" = "Metered by the printer’s smart plug";
 "energy.cost" = "Electricity";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "sheets";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2396,6 +2433,7 @@
 "waiting.kind.waiting_list" = "Waiting list";
 "waiting.kind.plan" = "Payment plan";
 "waiting.kind.change" = "Change";
+"waiting.kind.purchase_order" = "Purchase order";
 "waiting.unchecked" = "not checked: open the job";
 "waiting.undo.kept" = "Money, or a job the shop keeps, is changed on its own page. Nothing was changed.";
 

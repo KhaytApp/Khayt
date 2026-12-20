@@ -506,6 +506,41 @@
 "inventory.search.v2" = "Rechercher marque, matière, couleur…";
 "inventory.whole.count" = "%@ bobines";
 "inventory.whole.body" = "L’iPhone contient toutes les bobines de l’atelier.";
+"po.amount" = "Montant";
+"po.ap_matched" = "AP correspondant";
+"po.ap_mismatch" = "Montant non concordant";
+"po.ap_record" = "Enregistrer la facture fournisseur";
+"po.batch_confirm" = "Créer %@ bons de commande ?";
+"po.batch_done" = "%@ bons de commande créés.";
+"po.batch_gen" = "Générer des BC pour stock faible";
+"po.close_po" = "Clôturer le BC";
+"po.created_toast" = "BC créé";
+"po.draft_an_order" = "Rédiger un bon de commande";
+"po.est_delivery" = "Livraison estimée";
+"po.gone" = "Ce bon de commande n’est plus dans les registres de l’atelier : rien n’a été modifié.";
+"po.item_gone" = "L'article de cette commande n'est plus dans le stock, rien n'a donc été reçu. Ajoutez-le à nouveau ou clôturez la commande manuellement.";
+"po.lot" = "Lot / Série";
+"po.lot_hint" = "Un lot différent de celui de la bobine est enregistré comme une nouvelle bobine, afin qu’un rappel puisse le retrouver.";
+"po.no_amount" = "Indiquez d’abord la quantité arrivée.";
+"po.no_price" = "Cette commande n’a pas de prix ; la réceptionner n’enregistre donc aucune dépense.";
+"po.none_needed" = "Tous les articles sont au-dessus du seuil de réapprovisionnement.";
+"po.notes" = "Notes";
+"po.on_order" = "en commande";
+"po.ordered_at" = "Commandé";
+"po.qty" = "Qté";
+"po.qty_received" = "Quantité reçue";
+"po.receive" = "Marquer reçu";
+"po.receive_filed" = "Aujourd'hui fait partie d'une déclaration de TVA déjà déposée (%@) : le coût de cette livraison ne peut pas être enregistré comme dépense aujourd'hui. Rien n'a été réceptionné ; annulez le dépôt de la période ou réessayez une fois celle-ci terminée.";
+"po.receive_more" = "Recevoir plus";
+"po.received_so_far" = "Reçu jusqu'à présent";
+"po.received_toast" = "BC marqué comme reçu";
+"po.status.draft" = "Brouillon";
+"po.sup_inv_amount" = "Montant facturé";
+"po.sup_inv_date" = "Date de la facture";
+"po.sup_inv_num" = "Facture fournisseur n°";
+"po.title" = "Bons de commande";
+"po.unsafe_id" = "L’identifiant de ce bon de commande ne peut pas être envoyé à l’ordinateur : rien n’a été réceptionné. Marquez-le comme reçu sur l’ordinateur.";
+"po.weight_received" = "Poids reçu (g)";
 "common.clear" = "Effacer";
 /* Add spool: colour */
 "spool.form.colour" = "Couleur";
@@ -1199,6 +1234,8 @@
 "energy.sub" = "Mesurée par la prise connectée de l’imprimante";
 "energy.cost" = "Électricité";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "feuilles";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2396,6 +2433,7 @@
 "waiting.kind.waiting_list" = "Liste d'attente";
 "waiting.kind.plan" = "Échéancier";
 "waiting.kind.change" = "Modification";
+"waiting.kind.purchase_order" = "Bon de commande";
 "waiting.unchecked" = "non vérifié : ouvrez la commande";
 "waiting.undo.kept" = "L'argent, ou une commande que l'atelier conserve, se modifie sur sa propre page. Rien n'a été modifié.";
 

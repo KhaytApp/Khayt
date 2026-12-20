@@ -506,6 +506,41 @@
 "inventory.search.v2" = "搜索品牌、材料、颜色…";
 "inventory.whole.count" = "%@ 卷线轴";
 "inventory.whole.body" = "iPhone 保存了店铺的所有线轴。";
+"po.amount" = "金额";
+"po.ap_matched" = "应付账款已匹配";
+"po.ap_mismatch" = "金额不符";
+"po.ap_record" = "记录供应商发票";
+"po.batch_confirm" = "创建 %@ 张采购订单？";
+"po.batch_done" = "已创建 %@ 张采购订单。";
+"po.batch_gen" = "为低库存生成采购订单";
+"po.close_po" = "关闭采购订单";
+"po.created_toast" = "采购订单已创建";
+"po.draft_an_order" = "起草采购单";
+"po.est_delivery" = "预计交付";
+"po.gone" = "这张采购订单已不在工坊的记录中，因此没有做任何更改。";
+"po.item_gone" = "此采购单的物品已不在库存中，因此未收货。请重新添加该物品，或手动关闭此采购单。";
+"po.lot" = "批号 / 批次";
+"po.lot_hint" = "与料盘自身批次不同的批次会登记为新料盘，以便召回时能够查到。";
+"po.no_amount" = "请先输入到货数量。";
+"po.no_price" = "此订单没有价格，因此收货不会记录任何支出。";
+"po.none_needed" = "所有物品均高于补货点。";
+"po.notes" = "备注";
+"po.on_order" = "已订购";
+"po.ordered_at" = "订购日期";
+"po.qty" = "数量";
+"po.qty_received" = "收货数量";
+"po.receive" = "标记为已收货";
+"po.receive_filed" = "今天属于你已提交的增值税申报期（%@），这次收货的成本今天无法记为支出。未收货；请撤销该期间的提交，或在期间结束后再试。";
+"po.receive_more" = "继续收货";
+"po.received_so_far" = "已收货总量";
+"po.received_toast" = "采购订单已标记为已收货";
+"po.status.draft" = "草稿";
+"po.sup_inv_amount" = "发票金额";
+"po.sup_inv_date" = "发票日期";
+"po.sup_inv_num" = "供应商发票号";
+"po.title" = "采购订单";
+"po.unsafe_id" = "这张采购订单的编号无法发送到电脑，因此没有收货。请在电脑上标记为已收货。";
+"po.weight_received" = "收货重量（克）";
 "common.clear" = "清除";
 /* Add spool: colour */
 "spool.form.colour" = "颜色";
@@ -1199,6 +1234,8 @@
 "energy.sub" = "由打印机的智能插座计量";
 "energy.cost" = "电费";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "张";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -2396,6 +2433,7 @@
 "waiting.kind.waiting_list" = "等候名单";
 "waiting.kind.plan" = "付款计划";
 "waiting.kind.change" = "更改";
+"waiting.kind.purchase_order" = "采购订单";
 "waiting.unchecked" = "未检查：打开订单";
 "waiting.undo.kept" = "金额或店铺保留的订单需在其页面修改。未做任何更改。";
 

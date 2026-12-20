@@ -17,6 +17,8 @@ struct SpoolDetailPage: View {
     @State private var showDeleteConfirm = false
     @State private var isWorking = false
     @State private var errorMessage: String?
+    /// What Draft a purchase order said (Figma 558:3 · B).
+    @State private var orderNote: String?
     /// The pending nudge. Tapping +50 three times is ONE write of +150, made
     /// once the taps stop — not three changes queued for the Mac.
     @State private var writeTask: Task<Void, Never>?
@@ -49,6 +51,25 @@ struct SpoolDetailPage: View {
                     Text(errorMessage)
                         .font(.khayt(12.5, relativeTo: .footnote))
                         .foregroundStyle(KhaytDesign.late)
+                }
+                // Drafted, never sent to a supplier; it appears on Inventory's
+                // On order card as Draft (558:3 · B).
+                if api.mayOrderStock {
+                    Button { Task { await draftOrder() } } label: {
+                        Text(L10n.tr("po.draft_an_order"))
+                            .font(.khayt(14.5, .medium, relativeTo: .subheadline))
+                            .foregroundStyle(KhaytDesign.brand)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isWorking)
+                    .padding(.top, 8)
+                    if let orderNote {
+                        Text(orderNote)
+                            .font(.khayt(13, relativeTo: .footnote))
+                            .foregroundStyle(KhaytDesign.note)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 Button(role: .destructive) { showDeleteConfirm = true } label: {
                     Text(L10n.tr("spool.detail.remove"))
@@ -250,6 +271,18 @@ struct SpoolDetailPage: View {
         } catch {
             errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
+        }
+    }
+
+    private func draftOrder() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await api.draftOrder(spoolId: spool.id)
+            orderNote = L10n.tr("po.created_toast")
+            await onChanged()
+        } catch {
+            orderNote = ErrorWords.say(error)
         }
     }
 

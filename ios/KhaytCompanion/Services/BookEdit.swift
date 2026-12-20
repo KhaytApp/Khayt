@@ -35,6 +35,10 @@ struct BookEdit: Equatable, Sendable {
         case voidInvoice, voidUndone, creditNote, creditNoteNumber, creditNoteSent, expense
         // Stock, shop and customers.
         case spoolRemaining, addSpools, deleteSpool, logWaste
+        // Purchase orders (iPhone parity 5b): a draft, a hand close, and a
+        // delivery booked in, which moves money (an expense) and so is listed
+        // with the money edits.
+        case draftOrder, closeOrder, receiveGoods
         // A failed inspection: the job's fields, a defect, a waste row, the
         // shelf, and the scrap, the reprint or the move back to Pending, in one
         // swap (`QcFailureBook.record`).
@@ -51,7 +55,8 @@ struct BookEdit: Equatable, Sendable {
         var isMoney: Bool {
             switch self {
             case .payment, .aboveBill, .refund, .paymentPlan,
-                 .voidInvoice, .voidUndone, .creditNote, .creditNoteNumber, .creditNoteSent, .expense: return true
+                 .voidInvoice, .voidUndone, .creditNote, .creditNoteNumber, .creditNoteSent, .expense,
+                 .receiveGoods: return true
             default: return false
             }
         }
