@@ -37,11 +37,19 @@ public enum OwedAdopt {
         let yy = mo <= 2 ? year - 1 : year
         let era = (yy >= 0 ? yy : yy - 399) / 400
         let yoe = yy - era * 400
-        let mp = (mo + 9) % 12
-        let doy = (153 * mp + 2) / 5 + d - 1
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
-        let days = era * 146097 + doe - 719468
-        return Double(days) * 86_400_000 + Double(h * 3_600_000 + mi * 60_000 + s * 1000 + ms)
+        let mp: Int = (mo + 9) % 12
+        let doy: Int = (153 * mp + 2) / 5 + d - 1
+        var doe: Int = yoe * 365
+        doe += yoe / 4
+        doe -= yoe / 100
+        doe += doy
+        let days: Int = era * 146097 + doe - 719468
+        var inDay: Int = h * 3_600_000
+        inDay += mi * 60_000
+        inDay += s * 1000
+        inDay += ms
+        let dayMs: Double = Double(days) * 86_400_000
+        return dayMs + Double(inDay)
     }
 
     static func digits(_ s: Substring) -> Int? {
@@ -118,8 +126,14 @@ public enum OwedAdopt {
         days += 719468
         let era = (days >= 0 ? days : days - 146096) / 146097
         let doe = days - era * 146097
-        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        var yoeN: Int = doe - doe / 1460
+        yoeN += doe / 36524
+        yoeN -= doe / 146096
+        let yoe: Int = yoeN / 365
+        var used: Int = 365 * yoe
+        used += yoe / 4
+        used -= yoe / 100
+        let doy: Int = doe - used
         let mp = (5 * doy + 2) / 153
         let d = doy - (153 * mp + 2) / 5 + 1
         let m = mp < 10 ? mp + 3 : mp - 9
