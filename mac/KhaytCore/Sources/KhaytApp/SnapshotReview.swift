@@ -271,6 +271,40 @@ extension Snapshot {
             .padding(20)
             .frame(width: NewJobSheet.width, alignment: .leading)
             .background(Khayt.surface))))
+        // Use this Mac for cameras (Figma 386:151 A–E): the row's states, from made-up
+        // values in memory; no cloud is asked and nothing is sent.
+        let w = shop.words
+        let machine = shop.machines.first?.name ?? "Prusa CORE One"
+        let since = "2026-12-18T14:05:00.000Z"
+        let camScenes: [(String, CloudCameraRow)] = [
+            ("cam-up-a-this", CloudCameraRow(words: w, owner: true, on: true, known: true, busy: false,
+                caption: CloudCameraSettings.caption(w, owner: true, on: true, holder: .thisComputer(since: since)),
+                sending: [machine], problem: nil, set: { _ in }, flat: true)),
+            ("cam-up-b-another", CloudCameraRow(words: w, owner: true, on: false, known: true, busy: false,
+                caption: CloudCameraSettings.caption(w, owner: true, on: false,
+                                                     holder: .another(device: "a1b2c3d4e5f6", since: since)),
+                sending: [], problem: nil, set: { _ in }, flat: true)),
+            ("cam-up-c-nobody", CloudCameraRow(words: w, owner: true, on: false, known: true, busy: false,
+                caption: CloudCameraSettings.caption(w, owner: true, on: false, holder: .nobody),
+                sending: [], problem: nil, set: { _ in }, flat: true)),
+            ("cam-up-d-member", CloudCameraRow(words: w, owner: false, on: false, known: true, busy: false,
+                caption: CloudCameraSettings.caption(w, owner: false, on: false, holder: .nobody),
+                sending: [], problem: nil, set: { _ in }, flat: true)),
+            ("cam-up-e-taken", CloudCameraRow(words: w, owner: true, on: false, known: true, busy: false,
+                caption: CloudCameraSettings.caption(w, owner: true, on: false,
+                                                     holder: .another(device: "a1b2c3d4e5f6", since: since)),
+                sending: [], problem: "mac.cam_up_taken", set: { _ in }, flat: true)),
+        ]
+        for (name, row) in camScenes {
+            flat.append((name, CGSize(width: 620, height: 200), AnyView(
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(w.callIt("mac.cam_up_title")).font(TypeScale.body(weight: .semibold))
+                    row
+                }
+                .padding(20)
+                .frame(width: 620, alignment: .leading)
+                .background(Khayt.surface))))
+        }
         // J11 B2: "May cancel jobs" on the paired phones (Figma 318:310 off,
         // 318:348 on, 318:388 Arabic on). The frames' four phones, made up and
         // in memory; the tick under the manager's row only, as the owner sees it.

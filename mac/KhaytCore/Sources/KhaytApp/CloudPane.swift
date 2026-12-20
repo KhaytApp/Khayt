@@ -94,6 +94,8 @@ struct CloudPane: View {
                 }
             }
             CloudPlanSettings(shop: shop)
+            // Use this Mac for cameras (Figma 386:151): connected, unlocked, not a viewer.
+            CloudCameraSettings(shop: shop)
             // Your shop's data and Delete this shop (cloud #267/#268, Figma page 45): a connected,
             // unlocked shop only, since the requests carry its token.
             if shop.cloudConnected, shop.cloudUnlocked, mayAct {
