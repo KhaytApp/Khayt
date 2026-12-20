@@ -160,7 +160,8 @@ struct SendToPrinterSheet: View {
                 Toggle(L10n.tr("send.start"), isOn: $start)
                     .disabled(!mayStart || sending)
             } footer: {
-                Text(PrinterSend.startNote(answer?.printer) ?? L10n.tr("send.start.off_note"))
+                // Off: where the file waits. On: what starting means (the ask says it again).
+                Text(PrinterSend.startNote(answer?.printer) ?? L10n.tr(start ? "send.ask.body" : "send.start.off_note"))
             }
         }
     }
