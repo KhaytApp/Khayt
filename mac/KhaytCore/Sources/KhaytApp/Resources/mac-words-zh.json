@@ -4841,5 +4841,17 @@
  "mac.team_leave_too_many": "尝试次数过多。请等几分钟后再试。",
  "mac.team_leave_signed_out": "这台 Mac 已不再登录 Khayt Cloud。",
  "mac.team_leave_not_member": "你已不在这个店铺的团队中。",
- "mac.team_left": "你已离开店铺的团队。这台 Mac 已退出 Khayt Cloud，其中的账簿会保留。"
+ "mac.team_left": "你已离开店铺的团队。这台 Mac 已退出 Khayt Cloud，其中的账簿会保留。",
+ "mac.mcam_can": "可查看摄像头",
+ "mac.mcam_always": "始终可查看摄像头",
+ "mac.mcam_hint_owner": "查看者密钥也是网店服务器持有的密钥，因此在你于此处开启之前，查看者看不到摄像头。关闭后，对方正在看的画面会立即结束。",
+ "mac.mcam_hint_not_owner": "只有店主可以更改谁能查看摄像头。",
+ "mac.mcam_err_signed_out": "你的 Khayt Cloud 登录已过期。请重新登录后再更改。",
+ "mac.mcam_err_owner_only": "只有店主可以更改谁能查看摄像头。请用店主的账户登录后更改。",
+ "mac.mcam_err_bad_value": "Khayt Cloud 未接受此更改。未做任何改动，请重试。",
+ "mac.mcam_err_is_owner": "店主始终可以查看摄像头。",
+ "mac.mcam_err_no_member": "此人已不在团队中。列表已刷新。",
+ "mac.mcam_err_offline": "无法连接 Khayt Cloud。未做任何改动。",
+ "mac.mcam_err_server": "Khayt Cloud 出现问题。未做任何改动，请稍后重试。",
+ "mac.mcam_err_unexpected": "Khayt Cloud 返回了 Khayt 无法识别的答复。未做任何改动。"
 }

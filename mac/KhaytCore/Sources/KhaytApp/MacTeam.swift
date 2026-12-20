@@ -106,6 +106,26 @@ enum MacTeam {
         if r.status == 401 { return .signedOut }
         return .other(r.error.isEmpty ? r.description : r.error)
     }
+
+    // MARK: - Can watch cameras (Figma 398:151)
+
+    /// The Mac's words for a refused switch: the desktop's `mcam.err_*`,
+    /// copied into this app's catalogue as `mac.mcam_err_*`.
+    static func cameraKey(_ code: MemberCameras.Code) -> String {
+        "mac." + code.say.replacingOccurrences(of: "mcam.", with: "mcam_")
+    }
+
+    /// The line under the team: only when some row carries a switch (a cloud
+    /// that sends `canWatchCameras`, and a viewer on the team). The owner is
+    /// told why it starts off; anyone else that only the owner moves it.
+    static func cameraHint(_ members: [CloudTeam.Member], myRole: String?) -> String? {
+        let switches = members.contains {
+            if case .toggle = MemberCameras.cell($0, myRole: myRole) { return true }
+            return false
+        }
+        guard switches else { return nil }
+        return myRole == "owner" ? "mac.mcam_hint_owner" : "mac.mcam_hint_not_owner"
+    }
 }
 
 extension Shop {

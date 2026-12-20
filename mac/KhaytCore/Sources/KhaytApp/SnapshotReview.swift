@@ -325,6 +325,33 @@ extension Snapshot {
                 TeamSettings(shop: shop, staged: staged)
             }.formStyle(.grouped))))
         }
+        // Team › Can watch cameras (Figma 398:151 A, B, C, D): viewer switches
+        // as the owner and a manager see them, refusals under their rows, and
+        // a cloud that does not send canWatchCameras.
+        func viewer(_ email: String, _ on: Bool?, verified: Bool = true) -> CloudTeam.Member {
+            CloudTeam.Member(email: email, role: "viewer", verified: verified, canWatchCameras: on)
+        }
+        let camTeam = [member("owner@sample.shop", "owner"), member("sara@sample.shop", "manager"),
+                       member("floor@sample.shop", "operator"), viewer("store@sample.shop", false),
+                       viewer("family@sample.shop", true, verified: false)]
+        let refusedTeam = [member("owner@sample.shop", "owner"), viewer("store@sample.shop", false),
+                           viewer("kiosk@sample.shop", false), viewer("tv@sample.shop", true)]
+        let olderTeam = [CloudTeam.Member(email: "owner@sample.shop", role: "owner", verified: true),
+                         CloudTeam.Member(email: "store@sample.shop", role: "viewer", verified: true)]
+        let camScenesTeam: [(String, TeamSettings.Staged)] = [
+            ("team-cam-a-owner", .init(members: camTeam, role: "owner", me: "owner@sample.shop")),
+            ("team-cam-b-manager", .init(members: camTeam, role: "manager", me: "sara@sample.shop")),
+            ("team-cam-c-refused", .init(members: refusedTeam, role: "owner", me: "owner@sample.shop",
+                                         refusals: ["store@sample.shop": .ownerOnly, "kiosk@sample.shop": .signedOut,
+                                                    "tv@sample.shop": .offline],
+                                         gone: true)),
+            ("team-cam-d-older", .init(members: olderTeam, role: "owner", me: "owner@sample.shop")),
+        ]
+        for (name, staged) in camScenesTeam {
+            flat.append((name, CGSize(width: 680, height: 560), AnyView(Form {
+                TeamSettings(shop: shop, staged: staged)
+            }.formStyle(.grouped))))
+        }
         flat.append(("team-d-leave", CGSize(width: 420, height: 240), AnyView(
             LeaveShopSheet(shop: shop).background(Khayt.surface))))
         flat.append(("team-d-leave-wrong", CGSize(width: 420, height: 280), AnyView(

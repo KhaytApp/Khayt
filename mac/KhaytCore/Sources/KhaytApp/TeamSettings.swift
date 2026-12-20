@@ -34,6 +34,14 @@ struct TeamSettings: View {
     /// A role change that asks first (`MacTeam.ask`).
     @State private var asking: Asking?
     @State private var leaving = false
+    /// Viewers whose "Can watch cameras" is on its way to the cloud.
+    @State private var flipping: Set<String> = []
+    /// A refused switch, said under its row (Figma 398:151 C); keyed by the
+    /// lowercased address.
+    @State private var cameraRefusals: [String: MemberCameras.Code] = [:]
+    /// The switched member was gone (`no_member`): said under the team, which
+    /// was read again.
+    @State private var cameraGone = false
 
     struct Asking: Identifiable {
         let member: CloudTeam.Member
@@ -48,6 +56,8 @@ struct TeamSettings: View {
         var members: [CloudTeam.Member]
         var role: String
         var me: String
+        var refusals: [String: MemberCameras.Code] = [:]
+        var gone = false
     }
     let staged: Staged?
 
@@ -57,6 +67,8 @@ struct TeamSettings: View {
         _members = State(initialValue: staged?.members ?? [])
         _loaded = State(initialValue: staged != nil)
         _connected = State(initialValue: staged != nil)
+        _cameraRefusals = State(initialValue: staged?.refusals ?? [:])
+        _cameraGone = State(initialValue: staged?.gone ?? false)
     }
 
     private var myRole: String? { staged?.role ?? shop.cloudRole }
@@ -102,6 +114,15 @@ struct TeamSettings: View {
                 ProgressView().controlSize(.small)
             }
             ForEach(members) { m in row(m) }
+            if cameraGone {
+                Label(shop.words.callIt(MacTeam.cameraKey(.noMember)), systemImage: "exclamationmark.triangle")
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let hint = MacTeam.cameraHint(members, myRole: myRole) {
+                Text(shop.words.callIt(hint)).font(TypeScale.caption()).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if manages && connected {
                 HStack {
                     TextField(shop.words.callIt("mac.team_email"), text: $email)
@@ -171,13 +192,22 @@ struct TeamSettings: View {
     private func row(_ m: CloudTeam.Member) -> some View {
         let me = isMe(m)
         let choices = MacTeam.roleChoices(role: m.role, isMe: me, myRole: myRole)
-        let inFlight = changing == m.email
+        let inFlight = changing == m.email || flipping.contains(m.email)
+        let cell = MemberCameras.cell(m, myRole: myRole)
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: me ? shop.words.callIt("mac.team_you", ["email": .string(m.email)]) : m.email)
                     .lineLimit(1).truncationMode(.middle)
-                Text(roleName(m.role) + (m.verified == false ? " · " + shop.words.callIt("mac.team_unverified") : ""))
+                Text(roleLine(m, cell))
                     .font(TypeScale.caption()).foregroundStyle(.secondary)
+                if case .toggle(let on, let editable) = cell {
+                    // Never moved here: it shows what the cloud last stored.
+                    Toggle(isOn: Binding(get: { on }, set: { want in Task { await flip(m, to: want) } })) {
+                        Text(shop.words.callIt("mac.mcam_can")).font(TypeScale.caption())
+                    }
+                    .toggleStyle(.switch).controlSize(.mini)
+                    .disabled(!editable || !connected || flipping.contains(m.email))
+                }
             }
             Spacer()
             if inFlight { ProgressView().controlSize(.small) }
@@ -197,6 +227,20 @@ struct TeamSettings: View {
             }
         }
         .opacity(inFlight ? 0.5 : 1)
+        if let code = cameraRefusals[m.email.lowercased()] {
+            Label(shop.words.callIt(MacTeam.cameraKey(code)), systemImage: "exclamationmark.triangle")
+                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// "Viewer · invite not accepted yet", and "· Can always watch cameras"
+    /// on the rows the switch never holds.
+    private func roleLine(_ m: CloudTeam.Member, _ cell: MemberCameras.Cell) -> String {
+        var parts = [roleName(m.role)]
+        if cell == .always { parts.append(shop.words.callIt("mac.mcam_always")) }
+        if m.verified == false { parts.append(shop.words.callIt("mac.team_unverified")) }
+        return parts.joined(separator: " · ")
     }
 
     private func roleName(_ role: String) -> String {
@@ -235,6 +279,8 @@ struct TeamSettings: View {
         guard let (c, t) = await session() else { return }
         do {
             members = try await CloudTeam.members(c, token: t, fetch: Shop.plansFetch)
+            let here = Set(members.map { $0.email.lowercased() })
+            cameraRefusals = cameraRefusals.filter { here.contains($0.key) }
             devices = manages ? try await CloudTeam.devices(c, token: t, fetch: Shop.plansFetch) : []
             problem = nil
         } catch {
@@ -291,6 +337,26 @@ struct TeamSettings: View {
         }
         await load()
         if let refused { problem = refused }
+    }
+
+    /// `PUT …/members/{email}/cameras`: the row takes the cloud's answer,
+    /// never its own guess; a gone member reads the team again.
+    private func flip(_ m: CloudTeam.Member, to allowed: Bool) async {
+        guard case .toggle(_, true) = MemberCameras.cell(m, myRole: myRole), !flipping.contains(m.email),
+              staged == nil else { return }
+        guard let (c, t) = await session() else { return }
+        flipping.insert(m.email); defer { flipping.remove(m.email) }
+        cameraRefusals[m.email.lowercased()] = nil
+        cameraGone = false
+        let answer = await CloudTeam.setCameras(m.email, allowed: allowed, c, token: t, fetch: Shop.plansFetch)
+        members = MemberCameras.apply(members, answer)
+        guard case .refused(let code) = answer else { return }
+        if code.reread {
+            cameraGone = true
+            await load()
+        } else {
+            cameraRefusals[m.email.lowercased()] = code
+        }
     }
 
     private func remove(_ m: CloudTeam.Member) async {
