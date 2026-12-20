@@ -122,6 +122,17 @@ enum PrinterSend {
         return kept["computer"]
     }
 
+    /// How a send is doing. The Mac answers a send's state only on the road
+    /// that made it (this device on the Wi-Fi, this account through Khayt
+    /// Cloud): after the phone changes roads the status is 404 unknown-send,
+    /// and the same send again (same id, body, printer) answers its state,
+    /// never a second send (#3504).
+    static func state(of body: Body, on machineId: String, road: any PrinterSendRoad) async -> Answer {
+        let now = await road.status(sendId: body.sendId)
+        guard !now.ok, now.reason == "unknown-send" else { return now }
+        return await road.send(machineId: machineId, body: body)
+    }
+
     static func newSendId() -> String { UUID().uuidString.lowercased() }
 
     // MARK: - The phone's words (`replyKey`)

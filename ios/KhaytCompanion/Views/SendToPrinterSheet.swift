@@ -220,14 +220,15 @@ struct SendToPrinterSheet: View {
         }
         sending = true
         defer { sending = false }
-        var got = await road.send(machineId: machineId, body: body)
+        let printer = machineId
+        var got = await road.send(machineId: printer, body: body)
         result = got
         // The upload runs on the Mac: ask how it went, every 2 s, for as long
         // as the sheet is open (an upload can take minutes).
         var misses = 0
         while got.isSending, !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
-            let next = await road.status(sendId: body.sendId)
+            let next = await PrinterSend.state(of: body, on: printer, road: road)
             if !next.ok, next.reason == "no-answer" || next.reason == "unreachable" {
                 misses += 1
                 if misses >= 5 { result = next; return }

@@ -139,6 +139,22 @@ final class PrinterSendTests: XCTestCase {
         XCTAssertNotEqual(L10n.tr("send.why.no_computer"), "send.why.no_computer")
     }
 
+    func testAfterChangingRoadsTheSameSendIsAskedAgainNeverANewOne() async {
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
+        let moved = Road(status: .init(ok: false, reason: "unknown-send"), send: .init(ok: true, sendId: body.sendId, state: "printing"))
+        let after = await PrinterSend.state(of: body, on: "M-1", road: moved)
+        XCTAssertEqual(after.state, "printing")
+        let sent = await moved.sent
+        XCTAssertEqual(sent.map(\.0), ["M-1"])
+        XCTAssertEqual(sent.map(\.1), [body], "the same id and body, never a new send")
+        // Any other answer is the answer: nothing is sent again.
+        let same = Road(status: .init(ok: true, sendId: body.sendId, state: "sending"), send: .failed("x"))
+        let still = await PrinterSend.state(of: body, on: "M-1", road: same)
+        XCTAssertEqual(still.state, "sending")
+        let none = await same.sent
+        XCTAssertTrue(none.isEmpty)
+    }
+
     func testTheStartSwitchSaysWhyItIsOff() {
         XCTAssertNil(PrinterSend.startNote(.init(state: "IDLE", mayStart: true, why: nil)))
         XCTAssertEqual(PrinterSend.startNote(.init(state: "RUNNING", mayStart: false, why: "not-idle")), L10n.tr("send.why.not_idle"))
@@ -180,6 +196,15 @@ final class PrinterSendTests: XCTestCase {
         XCTAssertTrue(PrinterSend.Answer(ok: true, state: "printing").isDone)
         XCTAssertFalse(PrinterSend.Answer(ok: true, state: "failed").isDone)
     }
+}
+
+private actor Road: PrinterSendRoad {
+    let statusAnswer: PrinterSend.Answer, sendAnswer: PrinterSend.Answer
+    var sent: [(String, PrinterSend.Body)] = []
+    init(status: PrinterSend.Answer, send: PrinterSend.Answer) { statusAnswer = status; sendAnswer = send }
+    func files(machineId: String, jobId: String) async -> PrinterSend.FilesAnswer { .failed("x") }
+    func send(machineId: String, body: PrinterSend.Body) async -> PrinterSend.Answer { sent.append((machineId, body)); return sendAnswer }
+    func status(sendId: String) async -> PrinterSend.Answer { statusAnswer }
 }
 
 private extension Data {
