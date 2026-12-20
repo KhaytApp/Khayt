@@ -202,11 +202,18 @@ struct TeamSettings: View {
                     .font(TypeScale.caption()).foregroundStyle(.secondary)
                 if case .toggle(let on, let editable) = cell {
                     // Never moved here: it shows what the cloud last stored.
-                    Toggle(isOn: Binding(get: { on }, set: { want in Task { await flip(m, to: want) } })) {
+                    // Switch then words, side by side (Figma 398:151); the
+                    // switch keeps its label for VoiceOver.
+                    HStack(spacing: 6) {
+                        Toggle(isOn: Binding(get: { on }, set: { want in Task { await flip(m, to: want) } })) {
+                            Text(shop.words.callIt("mac.mcam_can"))
+                        }
+                        .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                        .disabled(!editable || !connected || flipping.contains(m.email))
                         Text(shop.words.callIt("mac.mcam_can")).font(TypeScale.caption())
+                            .foregroundStyle(editable ? .primary : .secondary)
+                            .accessibilityHidden(true)
                     }
-                    .toggleStyle(.switch).controlSize(.mini)
-                    .disabled(!editable || !connected || flipping.contains(m.email))
                 }
             }
             Spacer()
