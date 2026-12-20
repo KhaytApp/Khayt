@@ -80,6 +80,9 @@ struct OrderDetailPage: View {
     @State private var voiding = false
     /// "Duplicate job" (Figma 455:372), built by the host (duplicate-job-lan.md).
     @State private var duplicating = false
+    /// Send to printer (frame 563:3).
+    @State private var sendingToPrinter = false
+    @EnvironmentObject private var health: ConnectionHealth
     /// Fail QC (Figma 531:3): what the sheet opens on, read off the book.
     @State private var failingQc: QcFailPhone.State?
     /// The screenshots' sample form (debug); nil opens the sheet empty.
@@ -142,6 +145,19 @@ struct OrderDetailPage: View {
 
     private var isQuote: Bool { order.status == OrderStatus.quote.rawValue }
     private var isCancelled: Bool { order.status == "cancelled" }
+    /// Send to printer: a job still to print (not a quote, cancelled or
+    /// delivered), a Mac that serves it, a phone whose role controls machines,
+    /// and a printer with a connection.
+    private var offersSendToPrinter: Bool {
+        api.maySendToPrinter && !isQuote && !isCancelled && order.status != "delivered" && !order.voided
+            && !sendPrinters.isEmpty
+    }
+    private var sendPrinters: [MachineInfo] {
+        #if DEBUG
+        if let stub = KhaytAPIClient.debugSendPrinters { return stub }
+        #endif
+        return PrinterSend.printers(machines)
+    }
     /// Steps that are money or the customer (a quote, a payment, a hand-over
     /// or shipment with its address): never offered on a floor phone.
     static let moneySteps: Set<String> = ["send_quote", "take_job", "record_payment", "hand_over", "ship"]
@@ -238,6 +254,9 @@ struct OrderDetailPage: View {
         .task { if !api.mayWriteBook { await api.refreshMacCan() } }
         #if DEBUG
         .task { if KhaytAPIClient.debugDuplicateShot != nil { duplicating = true } }
+        #if DEBUG
+        .task { if UserDefaults.standard.string(forKey: "KhaytSendStep") != nil, offersSendToPrinter { sendingToPrinter = true } }
+        #endif
         .task {
             if let mode = KhaytAPIClient.debugQcFailShot, order.status == "qc",
                let state = api.qcFailState(orderId: order.id) {
@@ -292,6 +311,11 @@ struct OrderDetailPage: View {
                 Task { await onChanged() }
             }, start: qcFailStart)
                 .presentationDetents([.large])
+        }
+        .sheet(isPresented: $sendingToPrinter) {
+            SendToPrinterSheet(jobId: order.id, jobTitle: [order.reference, order.project].compactMap { $0 }.joined(separator: " · "),
+                               jobMachineId: order.machineId, printers: sendPrinters,
+                               road: api.printerSendRoad(macInReach: health.macInReach))
         }
         .sheet(isPresented: $duplicating) {
             DuplicateJobSheet(order: order, isQuote: isQuote, machines: machines, currency: currency)
@@ -757,6 +781,9 @@ struct OrderDetailPage: View {
         // Below this line everything is money, a customer or the book's
         // papers: none of it is a floor phone's (D-P6 a), whatever is left
         // in a book it could not yet forget.
+        if offersSendToPrinter {
+            Button { sendingToPrinter = true } label: { Label(L10n.tr("send.title"), systemImage: "printer") }
+        }
         if !settings.isFloorPhone { ownerMore }
     }
 

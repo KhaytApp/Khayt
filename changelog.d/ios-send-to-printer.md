@@ -1,0 +1,1 @@
+- iPhone: Send to printer from a job. Pick the printer and the sliced file; Send uploads it, and starting the print takes a switch that is off every time plus a confirmation. The Mac refuses a start unless the printer is idle and its bed was said clear. Works on the shop's Wi-Fi and through Khayt Cloud.

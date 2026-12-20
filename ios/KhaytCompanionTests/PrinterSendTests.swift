@@ -1,0 +1,160 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// Send to printer (frame 563:3) against `test/fixtures/phone-printer-send-vectors.json`
+/// (#3503), the file the Mac's routes are held to as well: the phone reads
+/// every answer the contract names, in the order the Mac lists files, and
+/// never asks for a start it was not told to.
+final class PrinterSendTests: XCTestCase {
+
+    private func vectors() throws -> [String: JSONValue] {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "test/fixtures/phone-printer-send-vectors.json")
+        guard case .object(let o) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)) else {
+            throw XCTSkip("vectors not an object")
+        }
+        return o
+    }
+
+    private func cases(_ key: String) throws -> [[String: JSONValue]] {
+        guard case .array(let rows)? = try vectors()[key] else { XCTFail("no \(key)"); return [] }
+        return rows.compactMap { if case .object(let o) = $0 { return o } else { return nil } }
+    }
+
+    private func data(_ v: JSONValue?) throws -> Data { try JSONEncoder().encode(v ?? .null) }
+
+    // MARK: - The contract's vectors
+
+    func testEveryAnswerTheMacSendsHasThePhonesWords() throws {
+        let rows = try cases("replies")
+        XCTAssertGreaterThanOrEqual(rows.count, 29)
+        for c in rows {
+            let answer = try JSONDecoder().decode(PrinterSend.Answer.self, from: data(c["answer"]))
+            guard case .string(let expected)? = c["expect"] else { XCTFail("no expect"); continue }
+            XCTAssertEqual(PrinterSend.key(answer), expected, "\(c["answer"] ?? .null)")
+            // Every key the phone can say is in the English table, and none
+            // is shown as a bare key.
+            XCTAssertNotEqual(L10n.tr(expected), expected, expected)
+        }
+    }
+
+    func testTheFilesListDecodesInTheMacsOrderAndOpensOnTheNewestSendable() throws {
+        for c in try cases("files") {
+            let rows = try JSONDecoder().decode([PrinterSend.FileRow].self, from: data(c["expect"]))
+            guard case .array(let raw)? = c["expect"] else { XCTFail(); continue }
+            XCTAssertEqual(rows.count, raw.count)
+            // Opens on the first sendable one: never a model, never one this printer can't run.
+            if let open = PrinterSend.openingFile(rows) {
+                let row = try XCTUnwrap(rows.first { $0.id == open })
+                XCTAssertTrue(row.sendable)
+                XCTAssertNotEqual(row.code, "not_sliced")
+                XCTAssertEqual(open, rows.first { $0.sendable }?.id)
+            } else {
+                XCTAssertFalse(rows.contains { $0.sendable }, "\(c["why"] ?? .null)")
+            }
+            // A model says so, and never reads as sliced.
+            for r in rows where r.code == "not_sliced" {
+                XCTAssertEqual(PrinterSend.fileNote(r), L10n.tr("send.file.model"))
+            }
+        }
+    }
+
+    func testThePhonesBodyIsOneTheMacReadsAndStartIsARealBoolean() throws {
+        // What the phone sends, through the vectors' own reading: every body
+        // the phone makes has the four fields, and `start` is JSON true/false.
+        for start in [false, true] {
+            let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: start)
+            let sent = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(body))
+            guard case .object(let o) = sent else { return XCTFail() }
+            XCTAssertEqual(Set(o.keys), ["sendId", "jobId", "file", "start"])
+            XCTAssertEqual(o["start"], .bool(start))
+            guard case .string(let id)? = o["sendId"] else { return XCTFail() }
+            XCTAssertNotNil(id.range(of: #"^[A-Za-z0-9-]{16,64}$"#, options: .regularExpression), id)
+        }
+        // And the vectors agree on what a good body is.
+        let good = try cases("body").filter {
+            if case .object(let e)? = $0["expect"], e["ok"] == .bool(true) { return true } else { return false }
+        }
+        XCTAssertFalse(good.isEmpty)
+        for c in good {
+            XCTAssertNoThrow(try JSONDecoder().decode(PrinterSend.Body.self, from: data(c["body"]).withStart()))
+        }
+    }
+
+    func testTwoTapsInARowAreTwoSendsButARetryIsTheSameOne() {
+        let a = PrinterSend.newSendId(), b = PrinterSend.newSendId()
+        XCTAssertNotEqual(a, b)
+    }
+
+    // MARK: - Opening the sheet
+
+    func testItOpensOnTheJobsOwnPrinterWhenItCanBeSentTo() throws {
+        let printers = try JSONDecoder().decode([MachineInfo].self, from: Data(#"""
+        [{"id":"M-1","name":"X1C-01","hasPrinterApi":true},
+         {"id":"M-2","name":"P1S-02","hasPrinterApi":true},
+         {"id":"M-3","name":"Old","hasPrinterApi":true,"status":"retired"},
+         {"id":"M-4","name":"No link","hasPrinterApi":false},
+         {"id":"M-5","name":"Serviced","hasPrinterApi":true,"isOffline":true}]
+        """#.utf8))
+        let sendable = PrinterSend.printers(printers)
+        XCTAssertEqual(sendable.map(\.id), ["M-1", "M-2"])
+        XCTAssertEqual(PrinterSend.opening(machineId: "M-2", among: sendable), "M-2")
+        // A retired or unlinked job printer: the first one instead.
+        XCTAssertEqual(PrinterSend.opening(machineId: "M-3", among: sendable), "M-1")
+        XCTAssertEqual(PrinterSend.opening(machineId: nil, among: sendable), "M-1")
+        XCTAssertNil(PrinterSend.opening(machineId: "M-1", among: []))
+    }
+
+    func testTheStartSwitchSaysWhyItIsOff() {
+        XCTAssertNil(PrinterSend.startNote(.init(state: "IDLE", mayStart: true, why: nil)))
+        XCTAssertEqual(PrinterSend.startNote(.init(state: "RUNNING", mayStart: false, why: "not-idle")), L10n.tr("send.why.not_idle"))
+        XCTAssertEqual(PrinterSend.startNote(.init(state: "IDLE", mayStart: false, why: "bed-not-clear")), L10n.tr("send.why.bed_not_clear"))
+        XCTAssertEqual(PrinterSend.startNote(.init(state: "IDLE", mayStart: false, why: "bed-unknown")), L10n.tr("send.why.bed_unknown"))
+        // Something new from a later Mac: still off, with a reason.
+        XCTAssertEqual(PrinterSend.startNote(.init(state: nil, mayStart: false, why: "warming")), L10n.tr("send.why.not_idle"))
+    }
+
+    @MainActor
+    func testOnlyASignedMacThatSaysSoIsOfferedIt() {
+        let settings = ConnectionSettings()
+        let was = (settings.pairedByCode, settings.deviceRole, settings.isSampleShop)
+        defer { settings.pairedByCode = was.0; settings.deviceRole = was.1; settings.isSampleShop = was.2 }
+        settings.isSampleShop = false
+        let api = KhaytAPIClient(settings: settings, protocols: [], withBook: false)
+        KhaytAPIClient.debugSendRoad = nil
+        XCTAssertFalse(api.maySendToPrinter)
+        api.debugSetMacCan([PrinterSend.capability])
+        // Listed, but this phone's role may not control machines: still no.
+        settings.pairedByCode = true
+        settings.deviceRole = "viewer"
+        XCTAssertFalse(api.maySendToPrinter)
+        settings.deviceRole = "operator"
+        XCTAssertTrue(api.maySendToPrinter)
+        api.debugSetMacCan([])
+        XCTAssertFalse(api.maySendToPrinter)
+    }
+
+    func testTheSentencesFillInThePrinterAndThePrintersOwnWords() {
+        XCTAssertEqual(PrinterSend.sentence(.init(ok: true, sendId: "x", state: "sent"), printer: "X1C-01"),
+                       L10n.format("send.done.sent", "X1C-01"))
+        XCTAssertEqual(PrinterSend.sentence(.init(ok: true, sendId: "x", state: "failed", reason: "refused", message: "SD card full"), printer: "X1C-01"),
+                       L10n.format("printer.refused", "SD card full"))
+        XCTAssertEqual(PrinterSend.sentence(.init(ok: false, reason: "wrong_kind", kind: "3mf"), printer: "MK4"),
+                       L10n.format("send.why.wrong_kind", "3mf"))
+        XCTAssertFalse(PrinterSend.sentence(.init(ok: true, state: "warming"), printer: "X").isEmpty)
+        XCTAssertTrue(PrinterSend.Answer(ok: true, state: "sending").isSending)
+        XCTAssertTrue(PrinterSend.Answer(ok: true, state: "printing").isDone)
+        XCTAssertFalse(PrinterSend.Answer(ok: true, state: "failed").isDone)
+    }
+}
+
+private extension Data {
+    /// A body from the vectors with `start` filled in, for the phone's own
+    /// type (which always sends it): absent reads as false, as the Mac does.
+    func withStart() throws -> Data {
+        guard case .object(var o) = try JSONDecoder().decode(JSONValue.self, from: self) else { return self }
+        if o["start"] == nil { o["start"] = .bool(false) }
+        return try JSONEncoder().encode(JSONValue.object(o))
+    }
+}

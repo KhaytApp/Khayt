@@ -59,6 +59,11 @@ final class PrinterReplies {
               let blob = try? JSONDecoder().decode(SyncCrypto.Blob.self, from: ciphertext),
               let plain = try? SyncCrypto.openStore(blob, dek: dek) else { return }
         struct Tagged: Decodable { let id: String }
+        if let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id,
+           let raw = waitingRaw.removeValue(forKey: id) {
+            raw.resume(returning: plain)
+            return
+        }
         guard let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id,
               let reply = try? JSONDecoder().decode(PrinterReply.self, from: plain),
               let waiter = waiting.removeValue(forKey: id) else { return }
@@ -75,6 +80,24 @@ final class PrinterReplies {
             }
         }
     }
+
+    // Send to printer (`PrinterSend`): its answers are not a `PrinterReply`,
+    // so they are handed over as the opened JSON.
+    private var waitingRaw: [String: CheckedContinuation<Data?, Never>] = [:]
+
+    /// Wait for the opened answer to `id`, or nil after `seconds`.
+    func waitRaw(for id: String, seconds: Double) async -> Data? {
+        await withCheckedContinuation { c in
+            waitingRaw[id] = c
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(seconds))
+                self.settleRaw(id)
+            }
+        }
+    }
+
+    /// End a raw wait with no answer.
+    func settleRaw(_ id: String) { waitingRaw.removeValue(forKey: id)?.resume(returning: nil) }
 
     /// End a wait early — the command never left the phone.
     func settle(_ id: String, _ reply: PrinterReply) {
