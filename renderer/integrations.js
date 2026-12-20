@@ -594,6 +594,8 @@ async function openBnplModal(orderId) {
   if (!order) return;
   // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
   if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
+  // Nor for a phone job still waiting for its number: the link's reference would be its long id.
+  if (typeof refuseInvoiceWithoutNumber === 'function' && await refuseInvoiceWithoutNumber(order)) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const buyer  = { name: client ? localName(client) : (order.client || ''), phone: client?.phone || '', email: client?.email || '' };
   // What the customer still OWES — the bill (price + tax on a tax-on-top shop)

@@ -2687,6 +2687,7 @@
   "inv.void_reason": "原因（可选）",
   "inv.void_reason_ph": "例如 客户取消、重复发票…",
   "inv.already_voided": "已作废",
+  "inv.not_issued": "尚未生成发票号码",
   "inv.paid_after_void": "一张已作废或已开具贷项的发票收到了付款。已记录；请向客户退款或重新开具发票。",
   "jp.pav_before_line": "发票作废前已付 {amount}",
   "jp.pav_line": "此发票作废后收到了 {amount} 付款（{date}）。",
