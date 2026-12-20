@@ -4662,7 +4662,7 @@ final class KhaytAPIClient: ObservableObject {
         // here exactly as the endpoint's 404 refuses it.
         if let book = writableBook, book.exists, let reader {
             let machines = (try? await reader.machines()) ?? []
-            _ = try BookWriter(book: book).addOrder(draft, machines: machines)
+            _ = try BookWriter(book: book).addOrder(draft, machines: machines, owner: invoiceNumberOwner)
             await refreshPendingCount()
             await deliverPending()
             return
@@ -5749,7 +5749,21 @@ extension KhaytAPIClient {
         if can.contains(Self.storeSealCapability) {
             noteStoreSeal(identity: credential.identityKey)
         }
+        // Verified: the computer that owns the invoice counter, named on the
+        // jobs this phone makes (InvoiceOwner), under the identity the
+        // verifying key was enrolled with.
+        if credential.identityKey == settings.macIdentityKey {
+            InvoiceOwner.note(o, identity: credential.identityKey)
+        }
         return o
+    }
+
+    /// The computer that numbers the jobs this phone makes (InvoiceOwner): the
+    /// paired host's own id, from its signed answer. Nil when there is none to
+    /// name (Khayt Cloud only, an older host, the sample shop): nothing is marked.
+    var invoiceNumberOwner: String? {
+        guard !settings.isSampleShop else { return nil }
+        return InvoiceOwner.owner(for: settings.macIdentityKey)
     }
 
     // MARK: - Signed deltas answers (M3, #3237)

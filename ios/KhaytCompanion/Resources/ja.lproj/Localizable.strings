@@ -928,7 +928,7 @@
 "invoice.refused.missing" = "このジョブはiPhoneの帳簿のコピーにありません。お店のWi-Fiで帳簿を再取得してください。";
 "invoice.refused.quote" = "まだ見積の状態です。お客様が承諾すると請求書が作成されます。";
 "invoice.refused.cancelled" = "キャンセルされたジョブには請求書がありません。";
-"invoice.refused.not_numbered" = "この請求書にはまず番号が必要です。MacまたはPCで一度開くと番号が付き、ここに表示されます。";
+"invoice.refused.not_numbered" = "この請求書の番号は、お店のコンピュータがこのジョブを受け取ったときに付きます。その後で共有または印刷してください。";
 "invoice.refused.failed" = "請求書を作成できませんでした。もう一度お試しいただくか、MacまたはPCで開いてください。";
 
 "api.request_failed" = "リクエストに失敗しました(HTTP %lld)";

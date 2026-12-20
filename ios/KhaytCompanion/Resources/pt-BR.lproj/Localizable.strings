@@ -928,7 +928,7 @@
 "invoice.refused.missing" = "Este trabalho não está na cópia do livro no iPhone. Baixe o livro novamente no Wi‑Fi da oficina.";
 "invoice.refused.quote" = "Ainda é um orçamento. Ele recebe fatura quando o cliente aceitar.";
 "invoice.refused.cancelled" = "Um trabalho cancelado não tem fatura.";
-"invoice.refused.not_numbered" = "Esta fatura precisa primeiro do número. Abra-a uma vez no Mac ou PC, que a numera, e ela aparece aqui.";
+"invoice.refused.not_numbered" = "Esta fatura recebe o número do computador da oficina quando ele tiver este trabalho. Compartilhe ou imprima depois disso.";
 "invoice.refused.failed" = "Não foi possível criar a fatura. Tente novamente ou abra-a no Mac ou PC.";
 
 "api.request_failed" = "Falha na solicitação (HTTP %lld)";

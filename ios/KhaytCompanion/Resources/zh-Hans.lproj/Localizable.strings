@@ -928,7 +928,7 @@
 "invoice.refused.missing" = "此作业不在 iPhone 的账本副本中。请在店铺 Wi-Fi 下重新拉取账本。";
 "invoice.refused.quote" = "这仍是报价。客户接受后才会生成发票。";
 "invoice.refused.cancelled" = "已取消的作业没有发票。";
-"invoice.refused.not_numbered" = "此发票需要先有编号。请先在 Mac 或 PC 上打开一次以生成编号，之后便会显示在这里。";
+"invoice.refused.not_numbered" = "此发票会在店铺的电脑收到这项作业后由其编号。之后再共享或打印。";
 "invoice.refused.failed" = "无法生成发票。请重试，或在 Mac 或 PC 上打开。";
 
 "api.request_failed" = "请求失败（HTTP %lld）";

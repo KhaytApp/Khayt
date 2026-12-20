@@ -928,7 +928,7 @@
 "invoice.refused.missing" = "Bu iş telefondaki defter kopyasında yok. Dükkânın Wi-Fi’sinde defteri yeniden çekin.";
 "invoice.refused.quote" = "Bu hâlâ bir teklif. Müşteri kabul edince fatura oluşur.";
 "invoice.refused.cancelled" = "İptal edilen işin faturası olmaz.";
-"invoice.refused.not_numbered" = "Bu faturanın önce numarası olmalı. Numara veren Mac veya PC’de bir kez açın, sonra burada görünür.";
+"invoice.refused.not_numbered" = "Bu fatura, dükkânın bilgisayarı bu işi aldığında numarasını alır. Sonra paylaşın veya yazdırın.";
 "invoice.refused.failed" = "Fatura oluşturulamadı. Yeniden deneyin veya Mac ya da PC’de açın.";
 
 "api.request_failed" = "İstek başarısız (HTTP %lld)";

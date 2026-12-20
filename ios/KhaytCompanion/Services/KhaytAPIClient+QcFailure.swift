@@ -269,7 +269,7 @@ extension KhaytAPIClient {
     ///
     /// A reprint made here takes no invoice number and moves no counter: this
     /// phone's settings travel no outbox (`offlineIdTag`, as every job the
-    /// phone makes).
+    /// phone makes). It names the computer that numbers it (InvoiceOwner).
     @discardableResult
     func recordQcFailure(orderId: String, form: QcFailPhone.Form, next: QcFailureBook.Next?,
                          now: Date = Date()) async throws -> QcFailPhone.Done {
@@ -300,6 +300,9 @@ extension KhaytAPIClient {
             } catch let refused as QcFailureBook.Refusal {
                 throw KhaytAPIError.server(L10n.tr(QcFailPhone.refusalKey(refused)))
             }
+            // The reprint is a new job this phone made: the computer that owns
+            // the counter numbers it on arrival (InvoiceOwner).
+            if let reprint = made.reprintId { InvoiceOwner.mark(&copy, id: reprint, owner: invoiceNumberOwner) }
             // Only the whole copy, and only over the book it was read from.
             if try book.swap(from: store, to: copy, as: BookEdit(.qcFailure, orderId)) {
                 await refreshPendingCount()

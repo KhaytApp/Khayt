@@ -1,0 +1,277 @@
+import KhaytCore
+import XCTest
+@testable import KhaytCompanion
+
+/// Phone jobs numbered on arrival, the phone's half (PR C): the jobs this phone
+/// makes name the computer that owns the counter, the phone never numbers one,
+/// and it refuses to share or print an invoice until the numbered copy arrives.
+/// Held to test/fixtures/invoice-number-owed-vectors.json, as the desktop and the Mac are.
+@MainActor
+final class InvoiceOwnerTests: XCTestCase {
+    private var dir: URL!
+    private var defaults: UserDefaults!
+    private let suite = "InvoiceOwnerTests-\(UUID().uuidString)"
+    private static let pc = "pc-0a1b2c3d4e5f6a7b"
+
+    private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+
+    override func setUp() async throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent("owner-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defaults = UserDefaults(suiteName: suite)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    // MARK: - The vectors
+
+    private func vectors() throws -> [String: JSONValue] {
+        let data = try Data(contentsOf: Self.root.appending(path: "test/fixtures/invoice-number-owed-vectors.json"))
+        guard case .object(let o) = try JSONDecoder().decode(JSONValue.self, from: data) else {
+            throw XCTSkip("vectors unreadable")
+        }
+        return o
+    }
+
+    private func cases(_ key: String) throws -> [[String: JSONValue]] {
+        guard case .array(let rows)? = try vectors()[key] else { XCTFail("no \(key) vectors"); return [] }
+        return rows.compactMap { if case .object(let o) = $0 { return o }; return nil }
+    }
+
+    private static func name(_ c: [String: JSONValue]) -> String {
+        if case .string(let n)? = c["name"] { return n }
+        return "?"
+    }
+
+    /// The sample shop with `rows` added to its log (each given what an
+    /// invoice needs to be drawn), behind a reader.
+    private func reader(_ rows: [[String: JSONValue]]) throws -> BookReader {
+        var store = SampleShop.book()
+        guard case .array(var log)? = store["printLog"] else { throw XCTSkip("no log") }
+        for fields in rows {
+            var o: [String: JSONValue] = ["client": .string("Maya Chen"), "clientId": .string("C-3"),
+                                          "date": .string("2026-12-18"), "price": .number(115),
+                                          "project": .string("Bracket"),
+                                          "parts": .array([.object(["qty": .number(1)])]), "rev": .number(1)]
+            o.merge(fields) { _, new in new }
+            log.append(.object(o))
+        }
+        store["printLog"] = .array(log)
+        let folder = dir.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let book = CompanionBook(directory: folder)
+        try book.replace(with: store, scope: SampleShop.scope())
+        return BookReader(book: book)
+    }
+
+    private func id(_ o: [String: JSONValue]) -> String {
+        if case .string(let s)? = o["id"] { return s }
+        return ""
+    }
+
+    /// Every `owed` vector: the phone's own question (the engine's, as the Mac
+    /// asks it), and the invoice page refused exactly when the job is owed.
+    func testThePhoneRefusesExactlyTheJobsTheVectorsSayAreOwed() async throws {
+        let all = try cases("owed")
+        XCTAssertGreaterThanOrEqual(all.count, 10)
+        let engine = try BookReader.appWideEngine()
+        for c in all {
+            guard case .object(let order)? = c["order"], case .bool(let owed)? = c["owed"] else {
+                XCTFail("malformed: \(Self.name(c))"); continue
+            }
+            let asked = try await engine.invoiceNumberOwed(order: .object(order), settings: [:])
+            XCTAssertEqual(asked, owed, Self.name(c))
+            let built = try await reader([order]).invoice(orderId: id(order), language: "en")
+            if owed {
+                guard case .refused(.notNumbered) = built else {
+                    XCTFail("\(Self.name(c)): expected refused, got \(built)"); continue
+                }
+            } else if case .refused(.notNumbered) = built {
+                XCTFail("\(Self.name(c)): refused a job that is owed nothing")
+            }
+        }
+    }
+
+    /// `dropMarkers`: what a computer sends back after the merge is what the
+    /// phone shows. A marker the host kept still refuses the invoice; one it
+    /// dropped (stamped, so the cleared copy reaches the phone) frees it.
+    func testTheHostsAnswerAfterDropMarkersIsWhatThePhoneRefuses() async throws {
+        let all = try cases("dropMarkers")
+        XCTAssertGreaterThanOrEqual(all.count, 7)
+        for c in all {
+            guard case .object(let expect)? = c["expect"], case .array(let incoming)? = c["incoming"],
+                  case .array(let held)? = c["book"] else { XCTFail("malformed: \(Self.name(c))"); continue }
+            var byId: [String: [String: JSONValue]] = [:]
+            for row in held + incoming { if case .object(let o) = row { byId[id(o), default: [:]].merge(o) { _, n in n } } }
+            for (jid, fields) in expect {
+                guard case .object(let want) = fields else { continue }
+                // The host's copy: what it held or took, with the expected fields.
+                var row: [String: JSONValue] = byId[jid] ?? ["id": .string(jid)]
+                if let held = held.first(where: { if case .object(let o) = $0 { return id(o) == jid }; return false }),
+                   case .object(let h) = held, case .number(let hr)? = h["rev"],
+                   let inc = incoming.first(where: { if case .object(let o) = $0 { return id(o) == jid }; return false }),
+                   case .object(let i) = inc, case .number(let ir)? = i["rev"], ir < hr {
+                    row = h     // the incoming copy lost on rev: the host keeps its own
+                }
+                for (k, v) in want { if v == .null { row.removeValue(forKey: k) } else { row[k] = v } }
+                let marked = InvoiceNumberOwed.owedTo(row) != nil && !InvoiceNumberOwed.hasNumber(row)
+                    && row["status"] != .string("cancelled") && row["status"] != .string("quote")
+                let built = try await reader([row]).invoice(orderId: jid, language: "en")
+                if case .refused(.notNumbered) = built {
+                    XCTAssertTrue(marked, "\(Self.name(c)) \(jid): refused without a kept marker")
+                } else {
+                    XCTAssertFalse(marked, "\(Self.name(c)) \(jid): a kept marker must refuse, got \(built)")
+                }
+            }
+        }
+    }
+
+    /// The first `arrival` vector, end to end: the phone's two marked jobs are
+    /// refused; once the computer's numbered copies arrive (a higher rev, no
+    /// marker) the same pages show those numbers. The phone gave none itself.
+    func testTheJobClearsWhenTheNumberedCopyArrives() async throws {
+        let first = try XCTUnwrap(try cases("arrival").first)
+        guard case .object(let book)? = first["book"], case .array(let log)? = book["printLog"],
+              case .object(let numbers)? = first["numbers"] else { return XCTFail("malformed arrival vector") }
+        let marked = log.compactMap { row -> [String: JSONValue]? in
+            if case .object(let o) = row, o["numberOwed"] != nil { return o }
+            return nil
+        }
+        XCTAssertEqual(marked.count, 2)
+        let before = try reader(marked)
+        for o in marked {
+            guard case .refused(.notNumbered) = try await before.invoice(orderId: id(o), language: "en") else {
+                return XCTFail("\(id(o)) should be refused until numbered")
+            }
+        }
+        let numbered = marked.map { o -> [String: JSONValue] in
+            var n = o
+            n.removeValue(forKey: "numberOwed")
+            if case .string(let num)? = numbers[id(o)] { n["invoiceNumber"] = .string(num); n["invoiceNum"] = .string(num) }
+            n["rev"] = .number(2)
+            return n
+        }
+        let after = try reader(numbered)
+        for o in numbered {
+            guard case .string(let num)? = numbers[id(o)] else { return XCTFail("no number for \(id(o))") }
+            guard case .paper(let doc, let filename) = try await after.invoice(orderId: id(o), language: "en") else {
+                return XCTFail("\(id(o)) should show once numbered")
+            }
+            XCTAssertTrue(doc.html.contains(num))
+            XCTAssertEqual(filename, "\(num).pdf")
+        }
+    }
+
+    // MARK: - Which computer
+
+    func testTheOwnerIsTheComputerTheVerifiedHostNamed() {
+        let mac = "identity-A"
+        XCTAssertNil(InvoiceOwner.owner(for: mac, defaults: defaults), "nothing heard yet: nothing marked")
+        InvoiceOwner.note(["computer": .string(Self.pc)], identity: mac, defaults: defaults)
+        XCTAssertEqual(InvoiceOwner.owner(for: mac, defaults: defaults), Self.pc)
+        XCTAssertNil(InvoiceOwner.owner(for: "identity-B", defaults: defaults), "another host's owner never matches")
+        XCTAssertNil(InvoiceOwner.owner(for: "", defaults: defaults))
+
+        // Another host's answer without a computer leaves this one's kept.
+        InvoiceOwner.note([:], identity: "identity-B", defaults: defaults)
+        XCTAssertEqual(InvoiceOwner.owner(for: mac, defaults: defaults), Self.pc)
+        // Not a computer id: kept as nothing.
+        InvoiceOwner.note(["computer": .string("not an id!")], identity: mac, defaults: defaults)
+        XCTAssertNil(InvoiceOwner.owner(for: mac, defaults: defaults), "a malformed id forgets, never marks with it")
+        InvoiceOwner.note(["computer": .string(Self.pc)], identity: mac, defaults: defaults)
+        // The same host answering without one (an older build) forgets it.
+        InvoiceOwner.note(["role": .string("owner")], identity: mac, defaults: defaults)
+        XCTAssertNil(InvoiceOwner.owner(for: mac, defaults: defaults))
+    }
+
+    func testAQuoteIsNeverMarkedAndNoOwnerMarksNothing() {
+        let job: [String: JSONValue] = ["id": .string("J"), "status": .string("pending")]
+        XCTAssertEqual(InvoiceOwner.mark(job, owner: Self.pc)["numberOwed"], .string(Self.pc))
+        XCTAssertNil(InvoiceOwner.mark(job, owner: nil)["numberOwed"])
+        XCTAssertNil(InvoiceOwner.mark(job, owner: "bad id")["numberOwed"])
+        XCTAssertNil(InvoiceOwner.mark(["id": .string("Q"), "status": .string("quote")], owner: Self.pc)["numberOwed"])
+    }
+
+    // MARK: - The jobs this phone makes
+
+    private func emptyBook() throws -> CompanionBook {
+        let folder = dir.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let book = CompanionBook(directory: folder)
+        try book.replace(with: [
+            "settings": .object(DuplicateOfflineTests.shopSettings),
+            "printLog": .array([DuplicateOfflineTests.job, DuplicateOfflineTests.quote]),
+            "clients": .array([.object(["id": .string("C1"), "name": .string("Faisal")])]),
+            "machines": .array([]), "inventory": .array([]), "consumables": .array([]),
+        ], scope: nil)
+        return book
+    }
+
+    func testANewJobNamesItsComputerAndAQuoteDoesNot() throws {
+        let book = try emptyBook()
+        let settingsBefore = try book.read()["settings"]
+        var draft = NewOrderDraft()
+        draft.project = "Bracket"; draft.price = "50"
+        let job = try BookWriter(book: book).addOrder(draft, machines: [], owner: Self.pc)
+        XCTAssertEqual(job["numberOwed"], .string(Self.pc))
+        XCTAssertNil(job["invoiceNumber"], "the phone never numbers it")
+        draft.isQuote = true
+        let quote = try BookWriter(book: book).addOrder(draft, machines: [], owner: Self.pc)
+        XCTAssertNil(quote["numberOwed"], "a quote waits for its yes")
+        draft.isQuote = false
+        let unowned = try BookWriter(book: book).addOrder(draft, machines: [])
+        XCTAssertNil(unowned["numberOwed"], "no computer to name: its id stays its number")
+        XCTAssertEqual(try book.read()["settings"], settingsBefore, "no counter moved")
+    }
+
+    func testADuplicateNamesItsComputerAndAQuoteCopyDoesNot() async throws {
+        let book = try emptyBook()
+        let engine = try BookReader.appWideEngine()
+        _ = try await BookWriter(book: book).duplicate("KH-2026-0040-ab12", body: Data(), engine: engine, owner: Self.pc)
+        guard case .array(let log)? = try book.read()["printLog"], case .object(let copy) = log[0] else {
+            return XCTFail("no copy")
+        }
+        XCTAssertEqual(copy["numberOwed"], .string(Self.pc))
+        XCTAssertEqual(copy["invoiceNumber"], .null, "the phone never numbers it")
+        _ = try await BookWriter(book: book).duplicate("QUO-2026-0006-cd34", body: Data(), engine: engine, owner: Self.pc)
+        guard case .array(let log2)? = try book.read()["printLog"], case .object(let quote) = log2[0] else {
+            return XCTFail("no quote copy")
+        }
+        XCTAssertEqual(quote["status"], .string("quote"))
+        XCTAssertNil(quote["numberOwed"])
+    }
+
+    func testMarkingTheReprintInTheBookTouchesOnlyIt() {
+        var book: [String: JSONValue] = ["printLog": .array([
+            .object(["id": .string("R1"), "status": .string("pending")]),
+            .object(["id": .string("J1"), "status": .string("qc")]),
+        ])]
+        InvoiceOwner.mark(&book, id: "R1", owner: Self.pc)
+        guard case .array(let log)? = book["printLog"], case .object(let r) = log[0], case .object(let j) = log[1] else {
+            return XCTFail()
+        }
+        XCTAssertEqual(r["numberOwed"], .string(Self.pc))
+        XCTAssertNil(j["numberOwed"])
+        var untouched = book
+        InvoiceOwner.mark(&untouched, id: "nope", owner: Self.pc)
+        XCTAssertEqual(untouched, book)
+    }
+
+    /// The reprint path asks the client for its owner: held in source, as the
+    /// signed answer it comes from cannot be forged in a unit test.
+    func testTheReprintAndTheClientUseTheVerifiedOwner() throws {
+        let services = Self.root.appending(path: "ios/KhaytCompanion/Services")
+        let qc = try String(contentsOf: services.appending(path: "KhaytAPIClient+QcFailure.swift"), encoding: .utf8)
+        XCTAssertTrue(qc.contains("InvoiceOwner.mark(&copy, id: reprint, owner: invoiceNumberOwner)"))
+        let client = try String(contentsOf: services.appending(path: "KhaytAPIClient.swift"), encoding: .utf8)
+        XCTAssertTrue(client.contains("InvoiceOwner.note(o, identity: credential.identityKey)"),
+                      "the owner is learned only from the verified answer")
+        XCTAssertTrue(client.contains("addOrder(draft, machines: machines, owner: invoiceNumberOwner)"))
+        let dup = try String(contentsOf: services.appending(path: "KhaytAPIClient+Duplicate.swift"), encoding: .utf8)
+        XCTAssertTrue(dup.contains("owner: invoiceNumberOwner"))
+    }
+}

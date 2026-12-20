@@ -35,7 +35,8 @@ enum InvoiceRefusal: Equatable {
     case quote
     /// A cancelled job is never invoiced.
     case cancelled
-    /// An accepted quote the Mac or the PC has not numbered yet.
+    /// Owed a number the Mac or the PC has not given yet: an accepted quote,
+    /// or a job this phone made (InvoiceOwner). Never shared or printed so.
     case notNumbered
     /// The shared document could not be built.
     case failed
