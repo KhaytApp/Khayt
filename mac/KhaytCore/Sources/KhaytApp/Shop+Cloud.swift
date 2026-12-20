@@ -234,7 +234,10 @@ extension Shop {
     /// drop the key (here, and the copy kept in the Keychain), and write
     /// `settings.cloud.enabled = false`. The book and the cloud copy both stay,
     /// and the address and email are kept so signing in again is two fields.
-    func signOutOfCloud() async {
+    ///
+    /// `notice` is what the shop is told after: "Signed out" by default, or why
+    /// (leaving the shop's team, `TeamSettings`).
+    func signOutOfCloud(notice: String? = nil) async {
         guard permitted("cloud", "edit") else { return }
         // What this Mac remembered about the shop's deletion goes with the sign-in.
         forgetDeletionMemo()
@@ -244,7 +247,7 @@ extension Shop {
         do {
             try await StoreWriter.updateOffMain(build) { root in Self.markSignedOut(&root) }
             await load(source)
-            moveNotices = [words.callIt("mac.cloud_signed_out")]
+            moveNotices = [notice ?? words.callIt("mac.cloud_signed_out")]
         } catch {
             cloudProblem = self.said(error)
         }

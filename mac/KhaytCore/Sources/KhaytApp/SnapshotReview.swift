@@ -305,6 +305,31 @@ extension Snapshot {
                 .frame(width: 620, alignment: .leading)
                 .background(Khayt.surface))))
         }
+        // Team: change a member's role, and Leave this shop (Figma 392:235 A, B, D).
+        // A made-up team in memory, seen as the owner, a manager and a viewer;
+        // the cloud is not asked. The Leave sheet empty and refused.
+        func member(_ email: String, _ role: String, verified: Bool = true) -> CloudTeam.Member {
+            CloudTeam.Member(email: email, role: role, verified: verified,
+                             canWatchCameras: role == "viewer" ? false : true)
+        }
+        let team = [member("owner@sample.shop", "owner"), member("sara@sample.shop", "manager"),
+                    member("lead@sample.shop", "manager"), member("floor@sample.shop", "operator"),
+                    member("family@sample.shop", "viewer", verified: false)]
+        let teamScenes: [(String, TeamSettings.Staged)] = [
+            ("team-a-owner", .init(members: team, role: "owner", me: "owner@sample.shop")),
+            ("team-b-manager", .init(members: team, role: "manager", me: "sara@sample.shop")),
+            ("team-d-viewer", .init(members: team, role: "viewer", me: "family@sample.shop")),
+        ]
+        for (name, staged) in teamScenes {
+            flat.append((name, CGSize(width: 680, height: 520), AnyView(Form {
+                TeamSettings(shop: shop, staged: staged)
+            }.formStyle(.grouped))))
+        }
+        flat.append(("team-d-leave", CGSize(width: 420, height: 240), AnyView(
+            LeaveShopSheet(shop: shop).background(Khayt.surface))))
+        flat.append(("team-d-leave-wrong", CGSize(width: 420, height: 280), AnyView(
+            LeaveShopSheet(shop: shop, password: "made-up", problem: w.callIt("mac.team_leave_wrong_password"))
+                .background(Khayt.surface))))
         // J11 B2: "May cancel jobs" on the paired phones (Figma 318:310 off,
         // 318:348 on, 318:388 Arabic on). The frames' four phones, made up and
         // in memory; the tick under the manager's row only, as the owner sees it.
