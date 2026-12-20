@@ -1966,6 +1966,9 @@ final class Shop {
         // A phone away from the shop's Wi-Fi asking to pause or stop a print:
         // read on the same sweep that publishes what the printers said.
         await cloudCommands.pollIfDue(shop: self)
+        // A phone away from the shop watching a printer's camera: this Mac sends it,
+        // only while watched, if it is the shop's uploader (`CloudCameraUploader`).
+        await cloudCameras.tick(shop: self)
         await checkShopAlerts()
         WidgetFeed.shared.update(shop: self)
         guard let engine, !machineRows.isEmpty else { return }
@@ -3420,6 +3423,8 @@ final class Shop {
     let livePublisher = LivePrinterPublisher()
     /// Printer commands a phone sent through Khayt Cloud (`CloudPrinterCommands`).
     let cloudCommands = CloudPrinterCommands()
+    /// Printers' cameras sent to phones away from the shop (`CloudCameraUploader`).
+    let cloudCameras = CloudCameraUploader()
     /// Morning digests and low-stock alerts for the shop's phones (`ShopAlerts`).
     let shopAlerts = ShopAlerts()
 

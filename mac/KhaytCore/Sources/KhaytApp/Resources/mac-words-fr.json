@@ -4803,5 +4803,19 @@
  "mac.cdel_err_payment_open": "Un paiement d'abonnement est encore ouvert pour cet atelier : terminez-le ou attendez deux heures, puis redemandez.",
  "mac.cdel_err_rate": "Trop de demandes de suppression pour cet atelier aujourd'hui.",
  "mac.cdel_err_deleting_now": "La suppression a déjà commencé.",
- "mac.cdel_err_not_pending": "Aucune suppression n'attend pour cet atelier : elle a peut-être déjà été annulée."
+ "mac.cdel_err_not_pending": "Aucune suppression n'attend pour cet atelier : elle a peut-être déjà été annulée.",
+ "mac.cam_up_title": "Caméras hors de l’atelier",
+ "mac.cam_up_switch": "Utiliser ce Mac pour les caméras",
+ "mac.cam_up_this": "Les téléphones hors du Wi‑Fi de l’atelier voient les caméras des imprimantes via ce Mac, seulement pendant que quelqu’un regarde. Chaque image est scellée avec la clé de l’atelier, Khayt Cloud ne peut donc pas la voir.",
+ "mac.cam_up_nobody_auto": "Aucun ordinateur n’envoie encore les caméras. Ce Mac le fera la première fois qu’un téléphone hors de l’atelier en regarde une.",
+ "mac.cam_up_nobody": "Aucun ordinateur n’envoie les caméras, les téléphones hors de l’atelier n’en voient donc aucune. Activez ceci pour les envoyer depuis ce Mac.",
+ "mac.cam_up_another": "Un autre ordinateur envoie les caméras en ce moment (depuis {since}). Activez ceci pour les envoyer depuis ce Mac à la place.",
+ "mac.cam_up_member_off": "Seul le propriétaire de l’atelier choisit l’ordinateur qui envoie les caméras. Demandez-lui d’autoriser ce Mac.",
+ "mac.cam_up_member_on": "Le propriétaire a choisi ce Mac pour envoyer les caméras aux téléphones hors de l’atelier.",
+ "mac.cam_up_sending": "Envoi en cours : {machines}.",
+ "mac.cam_up_owner_only": "Seul le propriétaire de l’atelier peut modifier ceci. Connectez-vous avec son compte pour le faire.",
+ "mac.cam_up_taken": "Un autre ordinateur envoie maintenant les caméras. Ce Mac s’est arrêté.",
+ "mac.cam_up_sign_in": "Votre connexion à Khayt Cloud a expiré. Reconnectez-vous pour modifier ceci.",
+ "mac.cam_up_offline": "Khayt Cloud est injoignable. Rien n’a changé.",
+ "mac.cam_up_failed": "Khayt Cloud n’a pas accepté cette modification. Rien n’a changé ; réessayez."
 }

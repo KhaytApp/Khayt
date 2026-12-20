@@ -4803,5 +4803,19 @@
  "mac.cdel_err_payment_open": "此店铺仍有未完成的套餐付款：请完成付款，或等待两小时后再申请。",
  "mac.cdel_err_rate": "今天对此店铺的删除申请过多。",
  "mac.cdel_err_deleting_now": "删除已经开始。",
- "mac.cdel_err_not_pending": "此店铺没有等待中的删除：可能已被取消。"
+ "mac.cdel_err_not_pending": "此店铺没有等待中的删除：可能已被取消。",
+ "mac.cam_up_title": "店铺外的摄像头",
+ "mac.cam_up_switch": "用这台 Mac 传送摄像头",
+ "mac.cam_up_this": "不在店铺 Wi‑Fi 上的手机通过这台 Mac 查看打印机摄像头，仅在有人观看时。每张画面都用店铺的密钥封存，Khayt Cloud 无法查看。",
+ "mac.cam_up_nobody_auto": "目前没有电脑传送摄像头。店铺外的手机第一次观看时，这台 Mac 会开始传送。",
+ "mac.cam_up_nobody": "没有电脑传送摄像头，所以店铺外的手机看不到。打开后由这台 Mac 传送。",
+ "mac.cam_up_another": "另一台电脑正在传送摄像头（自 {since} 起）。打开后改由这台 Mac 传送。",
+ "mac.cam_up_member_off": "只有店铺所有者能选择由哪台电脑传送摄像头。请让所有者允许这台 Mac。",
+ "mac.cam_up_member_on": "所有者已选择这台 Mac 向店铺外的手机传送摄像头。",
+ "mac.cam_up_sending": "正在传送：{machines}。",
+ "mac.cam_up_owner_only": "只有店铺所有者能更改此项。请用所有者的账户登录后更改。",
+ "mac.cam_up_taken": "另一台电脑现在传送摄像头。这台 Mac 已停止。",
+ "mac.cam_up_sign_in": "你的 Khayt Cloud 登录已结束。请重新登录后更改此项。",
+ "mac.cam_up_offline": "无法连接 Khayt Cloud。没有任何更改。",
+ "mac.cam_up_failed": "Khayt Cloud 未接受此更改。没有任何更改，请重试。"
 }

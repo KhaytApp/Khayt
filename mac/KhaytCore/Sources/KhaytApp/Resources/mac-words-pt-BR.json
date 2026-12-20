@@ -4803,5 +4803,19 @@
  "mac.cdel_err_payment_open": "Ainda há um pagamento do plano em aberto para esta oficina: conclua-o ou espere duas horas e peça de novo.",
  "mac.cdel_err_rate": "Pedidos de exclusão demais para esta oficina hoje.",
  "mac.cdel_err_deleting_now": "A exclusão já começou.",
- "mac.cdel_err_not_pending": "Não há exclusão aguardando para esta oficina: ela pode já ter sido cancelada."
+ "mac.cdel_err_not_pending": "Não há exclusão aguardando para esta oficina: ela pode já ter sido cancelada.",
+ "mac.cam_up_title": "Câmeras fora da oficina",
+ "mac.cam_up_switch": "Usar este Mac para as câmeras",
+ "mac.cam_up_this": "Celulares fora do Wi‑Fi da oficina veem as câmeras das impressoras por este Mac, só enquanto alguém está assistindo. Cada imagem é selada com a chave da oficina, então o Khayt Cloud não consegue vê-la.",
+ "mac.cam_up_nobody_auto": "Nenhum computador envia as câmeras ainda. Este Mac enviará na primeira vez que um celular fora da oficina assistir a uma.",
+ "mac.cam_up_nobody": "Nenhum computador envia as câmeras, então celulares fora da oficina não veem nenhuma. Ative para enviá-las deste Mac.",
+ "mac.cam_up_another": "Outro computador está enviando as câmeras agora (desde {since}). Ative para enviá-las deste Mac.",
+ "mac.cam_up_member_off": "Só o dono da oficina escolhe qual computador envia as câmeras. Peça ao dono para permitir este Mac.",
+ "mac.cam_up_member_on": "O dono escolheu este Mac para enviar as câmeras aos celulares fora da oficina.",
+ "mac.cam_up_sending": "Enviando agora: {machines}.",
+ "mac.cam_up_owner_only": "Só o dono da oficina pode mudar isso. Entre com a conta do dono para mudar.",
+ "mac.cam_up_taken": "Outro computador agora envia as câmeras. Este Mac parou.",
+ "mac.cam_up_sign_in": "Sua sessão no Khayt Cloud terminou. Entre novamente para mudar isso.",
+ "mac.cam_up_offline": "Não foi possível acessar o Khayt Cloud. Nada mudou.",
+ "mac.cam_up_failed": "O Khayt Cloud não aceitou essa mudança. Nada mudou; tente de novo."
 }
