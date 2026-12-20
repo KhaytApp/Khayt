@@ -127,7 +127,13 @@ function ensureNumberOnDisk(orderId) {
       }
       const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
       if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
-      if (order && order.numberOwed && r.number) { delete order.numberOwed; saveAll(); }   // a phone job, numbered
+      // A phone job, numbered: main's flag with it, or this window's save would drop it and the paper
+      // would print the phone's id again (lib/invoice-document.js documentNumber).
+      if (order && order.numberOwed && r.number) {
+        delete order.numberOwed;
+        if (r.fields && r.fields.numberedOnArrival === true) order.numberedOnArrival = true;
+        saveAll();
+      }
       if (order && r.number && !(order.invoiceNumber || order.invoiceNum)) {
         for (const [k, v] of Object.entries(r.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
         // Its first number: main's issue stamp, whole. Filling the gaps only kept an early stamp this
@@ -160,6 +166,28 @@ function ensureNumberOnDisk(orderId) {
  * The moment an invoice is issued (its number given): stamp what it says about the buyer and its
  * kind on the job (lib/invoice-document.js stampInvoiceParty), so a reprint prints what was issued.
  */
+/**
+ * A PHONE JOB STILL WAITING FOR ITS NUMBER IS NOT INVOICED (Fable, #3493 review). A job a phone made
+ * offline is numbered by the computer it names (lib/order-new.js owedTo); one that reaches this computer
+ * through the cloud before that computer has numbered it would print under its long id, with a ZATCA QR.
+ * The Mac (Shop+Jobs.swift invoiceNumbering, `.notIssued`) and the phone refuse it; so does this. It is
+ * asked of main first, as the Mac asks issueInvoiceNumberIfOwed: main numbers it only when this computer
+ * is the one named. Still owed, it is refused in the Mac's words. True when refused.
+ */
+function invoiceWaitsForNumber(order) {
+  const N = OrderNew();
+  return !!order && !!N && typeof N.owedTo === 'function' && typeof N.invoiceNumberOwed === 'function'
+    && N.owedTo(order) != null && N.invoiceNumberOwed(order, settings);
+}
+async function refuseInvoiceWithoutNumber(order, { quiet = false } = {}) {
+  if (!invoiceWaitsForNumber(order)) return false;
+  try { await ensureNumberOnDisk(order.id); } catch (_) { /* left owed: refused below */ }
+  const now = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && o.id === order.id) || order;
+  if (!invoiceWaitsForNumber(now)) return false;
+  if (!quiet && typeof toast === 'function') toast(t('inv.not_issued'), 'warning');
+  return true;
+}
+
 function stampIssuedInvoice(order) {
   if (!order) return;
   // lib/order-new.js stampIssued: the buyer only from a customer FOUND, never an empty one that would
@@ -276,7 +304,7 @@ async function exportClientInvoices(clientId) {
     // sends the owner to their accountant a document short, with no way to tell which.
     const failedIds = [];
     for (let i = 0; i < orders.length; i++) {
-      await renderInvoiceForOrder(orders[i]);
+      if (await renderInvoiceForOrder(orders[i], { quiet: true }) === false) { failedIds.push(orders[i].id); continue; }
       await new Promise(r => setTimeout(r, 60));
       try {
         const r = await window.hubAPI.exportPDF({ filename: `${orders[i].id}.pdf`, askWhere: i === 0, openAfter: false });
@@ -301,7 +329,7 @@ async function exportClientInvoices(clientId) {
   area.innerHTML = '';
   const pages = [];
   for (const order of orders) {
-    await renderInvoiceForOrder(order);
+    if (await renderInvoiceForOrder(order, { quiet: true }) === false) continue;
     pages.push(area.innerHTML);
     area.innerHTML = '';
   }
@@ -652,8 +680,8 @@ async function exportInvoicePDF(orderId, { askWhere = true, openAfter = true } =
   const btn = document.querySelector(`[data-act="inv-pdf"][data-id="${orderId}"]`);
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
   try {
-    // Render invoice into print area, then call printToPDF via IPC
-    await renderInvoiceForOrder(order);
+    // Render invoice into print area, then call printToPDF via IPC (refused: a phone job not yet numbered)
+    if (await renderInvoiceForOrder(order) === false) return null;
     await new Promise(r => setTimeout(r, 60)); // let layout settle
     if (!window.hubAPI?.exportPDF) return null;
     const finalPath = await window.hubAPI.exportPDF({
@@ -679,7 +707,7 @@ async function shareInvoiceWhatsApp(orderId) {
   if (!order) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   // Save PDF to default location (not the dialog) so we have a file path to attach
-  await renderInvoiceForOrder(order);
+  if (await renderInvoiceForOrder(order) === false) return;
   await new Promise(r => setTimeout(r, 60));
   let pdfPath = null;
   if (window.hubAPI?.exportPDF) {
@@ -934,6 +962,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   const order = printLog.find(o => o.id === orderId);
   if (!order) return { ok: false, error: 'Order not found' };
   if (order.voidedAt) return { ok: false, error: 'Invoice voided' };
+  if (invoiceWaitsForNumber(order)) return { ok: false, error: 'Invoice number not issued yet' };
   if (!zatcaPhase2Ready()) return { ok: false, error: 'ZATCA Phase 2 not configured' };
   // `orderEligibleForZatcaSubmit` is the same two conditions, named — and the
   // named one is what the tests exercise. The messages stay separate so a shop
@@ -1041,6 +1070,11 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // single tax invoice stays the job's; a milestone never takes an invoice
   // number or a ZATCA QR. lib/invoice-document.js prints it as one line.
   const milestone = proforma && opts.milestone ? opts.milestone : null;
+  if (!proforma && await refuseInvoiceWithoutNumber(order, { quiet: opts.quiet === true })) {
+    const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
+    if (area) area.innerHTML = '';
+    return false;
+  }
   // AN ISSUED INVOICE IS DRAWN AS ISSUED (lib/invoice-document.js issuedSettings): the tax profile,
   // the VAT number and the seller's name and address stamped when its number was given, laid over
   // today's settings; a job issued before the stamp draws live, as before. A proforma is not issued.
@@ -1410,7 +1444,7 @@ async function buildZatcaPhase2TLV({ sellerName, vatNumber, timestamp, total, va
 async function generateInvoice(id) {
   const order = printLog.find(o => o.id === id);
   if (!order) return;
-  await renderInvoiceForOrder(order);
+  if (await renderInvoiceForOrder(order) === false) return;
   setTimeout(() => window.print(), 80);
 }
 
@@ -2011,6 +2045,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     reviseQuote,
     openQuoteRevisionsModal,
     exportInvoicePDF,
+    refuseInvoiceWithoutNumber,
     shareInvoiceWhatsApp,
     sendStatusWhatsApp,
     sendPaymentReminder,

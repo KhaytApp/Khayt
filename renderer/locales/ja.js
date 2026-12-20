@@ -2687,6 +2687,7 @@
   "inv.void_reason": "理由（任意）",
   "inv.void_reason_ph": "例：顧客がキャンセル、重複請求書…",
   "inv.already_voided": "この請求書はすでに無効化されています。",
+  "inv.not_issued": "請求書番号はまだ発行されていません",
   "inv.paid_after_void": "取り消しまたは返金済みの請求書に対して入金がありました。記録済みです。お客様へ返金するか、新しい請求書を発行してください。",
   "jp.pav_before_line": "請求書の取り消し前に {amount} 支払い済み",
   "jp.pav_line": "この請求書の取り消し後に {amount} が支払われました（{date}）。",

@@ -2687,6 +2687,7 @@
   "inv.void_reason": "Neden (isteğe bağlı)",
   "inv.void_reason_ph": "ör. müşteri iptal etti, mükerrer fatura…",
   "inv.already_voided": "Bu fatura zaten iptal edilmiş.",
+  "inv.not_issued": "Fatura numarası henüz verilmedi",
   "inv.paid_after_void": "İptal edilmiş veya alacak dekontu kesilmiş bir fatura için ödeme geldi. Kaydedildi; müşteriye iade yapın veya yeni fatura kesin.",
   "jp.pav_before_line": "Fatura iptal edilmeden önce {amount} ödendi",
   "jp.pav_line": "Bu fatura iptal edildikten sonra {amount} ödendi ({date}).",

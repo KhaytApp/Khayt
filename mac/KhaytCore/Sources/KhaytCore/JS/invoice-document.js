@@ -58,6 +58,7 @@
    *     `hasQuote` alone) prints its invoice number, `invoiceNumber`, else the
    *     older `invoiceNum`, else its id — because its id is still `QUO-…`, and
    *     that is no number for a tax invoice;
+   *   - a phone job NUMBERED ON ARRIVAL (`numberedOnArrival`) prints its invoice number the same way;
    *   - anything else prints its id, as it always has — or, for a job made
    *     since ids carry a random tag, its `jobNumber`, which is that id
    *     without the tag.
@@ -88,7 +89,12 @@
     if (!O || typeof O.beganAsQuote !== 'function') {
       throw new Error('KhaytInvoiceDocument needs KhaytOrderNew to number a document');
     }
-    if (!O.beganAsQuote(order, settings || {})) return id;
+    // A PHONE JOB NUMBERED ON ARRIVAL prints the number it was given, as an accepted quote does
+    // (`numberedOnArrival`, set by KhaytOrderNew.ensureInvoiceNumber when it numbers a marked job):
+    // its id is the phone's, which no counter made. Keyed on the flag, not the id's shape: a phone
+    // job can carry a counter number by other routes (moved out of the quote column, the ATH rule
+    // below), and its paper already went out under its id.
+    if (!O.beganAsQuote(order, settings || {}) && order.numberedOnArrival !== true) return id;
     return String(order.invoiceNumber || order.invoiceNum || id);
   }
 

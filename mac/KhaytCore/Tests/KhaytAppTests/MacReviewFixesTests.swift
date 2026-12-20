@@ -89,6 +89,27 @@ struct MacReviewFixesTests {
         #expect(Self.counter(root) == .number(2))
     }
 
+    @Test("a phone job numbered by a move here keeps its flag through the undo, and is owed nothing (Fable, #3493)")
+    func undoKeepsNumberedOnArrival() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        var root = Self.quoteBook(extra: ["numberOwed": .string(Shop.linkedComputerId())])
+        let out = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
+                                           engine: engine, words: words)
+        let moved = try #require(Self.job(root))
+        #expect(moved["numberedOnArrival"] == .bool(true), "numbered here as the computer it names")
+        #expect(moved["numberOwed"] == nil)
+        let number = moved["invoiceNumber"]
+
+        _ = Shop.undoing(out.undo, in: &root)
+        let undone = try #require(Self.job(root))
+        #expect(undone["status"] == .string("quote"), "the undo put the status back")
+        #expect(undone["invoiceNumber"] == number, "and left the number")
+        #expect(undone["numberedOnArrival"] == .bool(true), "and the flag the paper prints by")
+        #expect(undone["numberOwed"] == nil, "and owes nothing: no marker put back on a numbered job")
+    }
+
     @Test("approving on the board stamps the buyer and the kind; undoing keeps them (#2930 third read)")
     func boardApprovalStampsTheBuyer() async throws {
         let engine = try KhaytEngine()

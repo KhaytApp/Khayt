@@ -60,7 +60,7 @@ public enum AccountingRows {
     /// Not a QUOTE (nor one on hold awaiting its answer), not a CANCELLED job, not a VOIDED invoice, not one CREDITED
     /// IN FULL, not a print marked NOT BUSINESS, and not a SPLIT PARENT — its
     /// sub-orders carry its price between them, so exporting it as well
-    /// invoiced the job twice.
+    /// invoiced the job twice; nor a phone job still owed its number.
     public static func isInvoice(_ o: [String: JSONValue]) -> Bool {
         let status: String? = { if case .string(let s)? = o["status"] { return s }; return nil }()
         if status == "quote" || status == "cancelled" { return false }
@@ -73,6 +73,9 @@ public enum AccountingRows {
         if JSSemantics.truthy(o["voidedAt"]) || JSSemantics.truthy(o["creditedAt"]) { return false }
         if case .bool(true)? = o["nonBusiness"] { return false }
         if status == "split", case .array(let into)? = o["splitInto"], !into.isEmpty { return false }
+        // A phone job still owed its number: no invoice is issued until the computer it
+        // names numbers it (Fable, #3493).
+        if InvoiceNumberOwed.owedTo(o) != nil, !InvoiceNumberOwed.hasNumber(o) { return false }
         return true
     }
 
@@ -99,13 +102,20 @@ public enum AccountingRows {
     /// .documentNumber`, with `KhaytOrderNew.beganAsQuote` inside it.
     ///
     /// A job that began as a quote (accepted, or still carrying a `QUO-` id)
-    /// is invoiced under the number it was given when the customer said yes;
-    /// every other job's id IS its invoice number.
+    /// is invoiced under the number it was given when the customer said yes,
+    /// and so is a phone job numbered on arrival (`numberedOnArrival`); every
+    /// other job's id IS its invoice number.
     public static func documentNumber(_ o: [String: JSONValue], settings: [String: JSONValue]) -> String {
+        // A job made since ids carry a random tag prints its `jobNumber` (the id without
+        // the tag), as lib/invoice-document.js reads it; an older job's id IS its number.
         let id: String
-        switch o["id"] {
-        case .none, .null?: id = ""
-        case let value?: id = JSSemantics.text(value)
+        if case .string(let n)? = o["jobNumber"], !n.isEmpty {
+            id = n
+        } else {
+            switch o["id"] {
+            case .none, .null?: id = ""
+            case let value?: id = JSSemantics.text(value)
+            }
         }
         if o["status"] == .string("quote") { return id }
         var began = JSSemantics.truthy(o["quoteAcceptedAt"]) || JSSemantics.truthy(o["clientApprovedAt"])
@@ -114,7 +124,7 @@ public enum AccountingRows {
                           ? JSSemantics.text(settings["quotePrefix"]) : "QUO") + "-"
             if case .string(let s)? = o["id"], s.hasPrefix(prefix) { began = true }
         }
-        guard began else { return id }
+        guard began || o["numberedOnArrival"] == .bool(true) else { return id }
         if JSSemantics.truthy(o["invoiceNumber"]) { return JSSemantics.text(o["invoiceNumber"]) }
         if JSSemantics.truthy(o["invoiceNum"]) { return JSSemantics.text(o["invoiceNum"]) }
         return id

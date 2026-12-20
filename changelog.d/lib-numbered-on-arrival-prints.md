@@ -1,0 +1,2 @@
+- Invoices: a job made on a phone and numbered when it reached the shop's computer now prints that invoice number on its paper, PDF name, accounting rows and duplicate check on every app. Before, it kept printing the phone's long id, so the number given was used up and never shown.
+- Invoices: no invoice already issued changes. The rule follows a new `numberedOnArrival` flag that the computer sets as it numbers the job, not the shape of its id, and the flag is kept across sync with the number.

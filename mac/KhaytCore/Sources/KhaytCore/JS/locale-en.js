@@ -2688,6 +2688,7 @@
   "inv.void_reason": "Reason (optional)",
   "inv.void_reason_ph": "e.g. customer cancelled, duplicate invoice…",
   "inv.already_voided": "This invoice has already been voided.",
+  "inv.not_issued": "Invoice number not issued yet",
   "inv.paid_after_void": "A payment came in for an invoice that was voided or credited. It has been recorded; refund the customer or issue a new invoice.",
   "jp.pav_before_line": "{amount} paid before the invoice was voided",
   "jp.pav_line": "Paid {amount} after this invoice was voided ({date}).",
