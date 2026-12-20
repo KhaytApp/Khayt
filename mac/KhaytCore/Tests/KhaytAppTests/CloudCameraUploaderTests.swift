@@ -39,6 +39,8 @@ import KhaytCore
         u.fetch = { r in await cloud.fetch(r) }
         // No stream is ever opened: /live is refused at once.
         u.lines = { _ in throw URLError(.cancelled) }
+        // This Mac holds the place unless a test says otherwise.
+        u.holderForTesting(.thisComputer(since: "2026-12-18T14:05:00.000Z"))
         return u
     }
 
@@ -53,6 +55,14 @@ import KhaytCore
         }
         let image = try #require(ctx.makeImage())
         return try #require(ProductPhotos.jpeg(image, maxDim: w, quality: 0.95))
+    }
+
+    /// Holds one request until the test lets it go.
+    @MainActor final class Gate {
+        var inFlight = false
+        private var waiting: CheckedContinuation<Void, Never>?
+        func hold() async { inFlight = true; await withCheckedContinuation { waiting = $0 } }
+        func open() { waiting?.resume(); waiting = nil }
     }
 
     static let shopId = "shop_1"
@@ -76,7 +86,7 @@ import KhaytCore
         let jpeg = try Self.jpeg()
         shop.cameras.setFrameForTesting("MACH-u1", .picture(jpeg))
         let now = Date()
-        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(60))
+        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(60), shop: shop)
         await u.sendDue(shop: shop, now: now)
         let put = try #require(cloud.puts.first)
         #expect(put.url!.path == "/v1/shops/shop_1/camera/MACH-u1")
@@ -105,7 +115,7 @@ import KhaytCore
         let u = Self.uploader(cloud)
         shop.cameras.setFrameForTesting("MACH-u1", .picture(try Self.jpeg()))
         let now = Date()
-        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(60))
+        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(60), shop: shop)
         await u.sendDue(shop: shop, now: now)
         #expect(u.watched.isEmpty && u.sending.isEmpty)
         await u.sendDue(shop: shop, now: now.addingTimeInterval(5))
@@ -119,7 +129,7 @@ import KhaytCore
         let u = Self.uploader(cloud)
         shop.cameras.setFrameForTesting("MACH-u1", .picture(try Self.jpeg()))
         let now = Date()
-        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(-1))
+        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(-1), shop: shop)
         await u.sendDue(shop: shop, now: now)
         #expect(cloud.asked.isEmpty && u.watched.isEmpty)
     }
@@ -136,7 +146,7 @@ import KhaytCore
         }
         let u = Self.uploader(cloud)
         shop.cameras.setFrameForTesting("MACH-u1", .picture(try Self.jpeg()))
-        u.watchForTesting("MACH-u1", until: Date().addingTimeInterval(60))
+        u.watchForTesting("MACH-u1", until: Date().addingTimeInterval(60), shop: shop)
         await u.sendDue(shop: shop)
         #expect(u.watched.isEmpty && u.problem == "mac.cam_up_taken")
         #expect(u.holder == .another(device: "a1b2c3d4e5f6", since: "2026-12-18T14:05:00.000Z"))
@@ -180,6 +190,113 @@ import KhaytCore
         #expect(!cloud.asked.contains { $0.httpMethod == "PUT" })
         let viewer = await Self.shop(role: "viewer")
         #expect(CloudCameraUploader.ready(viewer) == nil)
+    }
+
+    @Test("switched off while a frame is on its way: the DELETE goes after it, and nothing is sent again (Fable, #3484)")
+    func offWhileSending() async throws {
+        Self.clean()
+        defer { Self.clean() }
+        let shop = await Self.shop()
+        let cloud = Cloud()
+        let gate = Gate()
+        cloud.answer = { r in
+            r.httpMethod == "DELETE" ? (200, #"{"ok":true,"uploader":null}"#)
+                                     : (200, #"{"ok":true,"watching":true,"until":null,"roles":["operator"]}"#)
+        }
+        let u = Self.uploader(cloud)
+        u.fetch = { r in
+            if r.httpMethod == "PUT", r.url!.path.contains("/camera/") {
+                await gate.hold()
+            }
+            return cloud.fetch(r)
+        }
+        shop.cameras.setFrameForTesting("MACH-u1", .picture(try Self.jpeg()))
+        u.watchForTesting("MACH-u1", until: Date().addingTimeInterval(60), shop: shop)
+        u.startSendingForTesting(shop: shop)
+        while !gate.inFlight { await Task.yield() }
+        let off = Task { await u.setUsed(false, shop: shop) }
+        // The switch waits for the frame on its way before it clears the place.
+        for _ in 0..<50 { await Task.yield() }
+        #expect(!cloud.asked.contains { $0.httpMethod == "DELETE" })
+        gate.open()
+        await off.value
+        let put = try #require(cloud.asked.firstIndex { $0.httpMethod == "PUT" })
+        let delete = try #require(cloud.asked.firstIndex { $0.httpMethod == "DELETE" })
+        #expect(put < delete)
+        #expect(u.watched.isEmpty && shop.cameras.shown["MACH-u1"] == nil, "the camera goes back to its own rate")
+        // The frame landed before the DELETE; had it taken the place back, the next tick gives it up.
+        u.holderForTesting(.thisComputer(since: "2026-12-20T10:00:00.000Z"))
+        await u.sendDue(shop: shop)
+        #expect(cloud.puts.count == 1, "declined: nothing more is sent, even holding the place")
+    }
+
+    @Test("holding the place though switched off here: the next tick gives it up")
+    func declinedHolderGivesUp() async throws {
+        Self.clean()
+        defer { Self.clean() }
+        UserDefaults.standard.set(true, forKey: CloudCameraUploader.declinedKey(Self.shopId))
+        let shop = await Self.shop()
+        let cloud = Cloud()
+        cloud.answer = { r in
+            r.httpMethod == "DELETE" ? (200, #"{"ok":true,"uploader":null}"#)
+                                     : (200, #"{"uploader":{"device":"shop","since":"2026-12-18T14:05:00.000Z","you":true}}"#)
+        }
+        let u = Self.uploader(cloud)
+        await u.tick(shop: shop)
+        #expect(cloud.asked.contains { $0.httpMethod == "DELETE" && $0.url!.path.hasSuffix("/camera-uploader") })
+        #expect(u.holder == .nobody)
+        u.stop()
+    }
+
+    @Test("a stop gives the camera back: its shown count comes down")
+    func stopGivesBackShown() async throws {
+        let shop = await Self.shop()
+        let u = Self.uploader(Cloud())
+        u.watchForTesting("MACH-u1", until: Date().addingTimeInterval(60), shop: shop)
+        #expect(shop.cameras.shown["MACH-u1"] == 1)
+        u.stop()
+        #expect(shop.cameras.shown["MACH-u1"] == nil)
+    }
+
+    @Test("a picture frozen for 20 s is not sent again; a new one is")
+    func frozenPicture() async throws {
+        let shop = await Self.shop()
+        let cloud = Cloud()
+        let u = Self.uploader(cloud)
+        let jpeg = try Self.jpeg()
+        shop.cameras.setFrameForTesting("MACH-u1", .picture(jpeg))
+        let now = Date()
+        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(120), shop: shop)
+        for t in stride(from: 0.0, through: 18.0, by: 3.0) {
+            await u.sendDue(shop: shop, now: now.addingTimeInterval(t))
+        }
+        let sent = cloud.puts.count
+        #expect(sent == 7, "the same picture is sent while it is under 20 s old")
+        await u.sendDue(shop: shop, now: now.addingTimeInterval(21))
+        #expect(cloud.puts.count == sent, "frozen at 21 s: not live, not sent")
+        shop.cameras.setFrameForTesting("MACH-u1", .picture(try Self.jpeg(1200, 900)))
+        await u.sendDue(shop: shop, now: now.addingTimeInterval(24))
+        #expect(cloud.puts.count == sent + 1)
+    }
+
+    @Test("a refused sign-in is asked again after a while, not only when Settings opens")
+    func refusedIsRetried() async throws {
+        let shop = await Self.shop()
+        let cloud = Cloud()
+        cloud.answer = { _ in (401, "{}") }
+        let u = Self.uploader(cloud)
+        shop.cameras.setFrameForTesting("MACH-u1", .picture(try Self.jpeg()))
+        let now = Date()
+        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(60), shop: shop)
+        await u.sendDue(shop: shop, now: now)
+        #expect(u.problem == "mac.cam_up_sign_in")
+        let asked = cloud.asked.count
+        await u.tick(shop: shop, now: now.addingTimeInterval(60))
+        #expect(cloud.asked.count == asked, "inside the wait: not asked")
+        cloud.answer = { _ in (200, #"{"uploader":{"device":"shop","since":"2026-12-18T14:05:00.000Z","you":true}}"#) }
+        await u.tick(shop: shop, now: now.addingTimeInterval(CloudCameraUploader.refusedFor + 1))
+        #expect(cloud.asked.count > asked && u.problem == nil)
+        u.stop()
     }
 
     @Test("the ladder makes a large still small enough to seal")

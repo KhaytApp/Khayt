@@ -39,10 +39,14 @@ public enum CameraUpload {
         }
     }
 
-    /// What is sealed: `{ v: 1, machine, at, w, h, jpeg }`, the JPEG in base64.
+    /// What the sealed JSON says it is, so no other envelope sealed with the same key
+    /// (the printer snapshot) can be opened and shown as a camera frame.
+    public static let kind = "cam"
+
+    /// What is sealed: `{ v: 1, kind: "cam", machine, at, w, h, jpeg }`, the JPEG in base64.
     public static func plaintext(machine: String, at: String, width: Int, height: Int,
                                  jpegBase64: String) -> [String: JSONValue] {
-        ["v": .number(1), "machine": .string(machine), "at": .string(at),
+        ["v": .number(1), "kind": .string(kind), "machine": .string(machine), "at": .string(at),
          "w": .number(Double(width)), "h": .number(Double(height)), "jpeg": .string(jpegBase64)]
     }
 
@@ -118,13 +122,34 @@ public enum CameraUpload {
     /// owner's computer sends into a free place unless the owner switched it off HERE
     /// (`declined`): otherwise switching off would undo itself at the next watch. A
     /// viewer never uploads; an unknown holder is not guessed at.
+    ///
+    /// DECLINED WINS EVEN OVER THE PLACE ITSELF (Fable, #3484): a frame that was already
+    /// on its way when the owner switched off can land after the DELETE and take the
+    /// free place back. Holding it while declined, this computer sends nothing and gives
+    /// it up again (`mustGiveUp`).
     public static func maySend(holder: Holder?, role: String?, declined: Bool) -> Bool {
         guard role != "viewer", let holder else { return false }
         switch holder {
-        case .thisComputer: return true
+        case .thisComputer: return !declined
         case .nobody: return role == "owner" && !declined
         case .another: return false
         }
+    }
+
+    /// Holding the place though switched off here: give it up (DELETE …/camera-uploader).
+    public static func mustGiveUp(holder: Holder?, role: String?, declined: Bool) -> Bool {
+        guard declined, mayChange(role: role), case .thisComputer? = holder else { return false }
+        return true
+    }
+
+    /// The longest lease end believed from the cloud: a lease is 75 s and is renewed
+    /// every 30 s, so anything past this is a wrong clock or a wrong answer.
+    public static let maxLease: TimeInterval = 120
+
+    /// `until` as this computer will act on it: never past `now + maxLease`.
+    public static func leaseEnd(_ until: String?, now: Date) -> Date? {
+        guard let until, let d = date(until) else { return nil }
+        return min(d, now.addingTimeInterval(maxLease))
     }
 
     /// The Settings switch, which says what this computer will do: the same rule.
@@ -217,7 +242,7 @@ public enum CameraUpload {
     /// for; `bodyAt`: the reply's `at`, outside the seal. `receivedAt` is never used.
     public static func read(_ plain: JSONValue, urlMachine: String, bodyAt: String, now: Date) -> Seen {
         let o = object(plain)
-        guard o["v"] == .number(1), string(o["machine"]) == urlMachine,
+        guard o["v"] == .number(1), o["kind"] == .string(kind), string(o["machine"]) == urlMachine,
               let at = string(o["at"]), at == bodyAt,
               case .string(let jpeg)? = o["jpeg"], !jpeg.isEmpty,
               let when = date(at) else { return .refused }

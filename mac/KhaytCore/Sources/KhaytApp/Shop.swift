@@ -1824,6 +1824,9 @@ final class Shop {
             // shop, whose printers are somebody else's addresses on somebody
             // else's network.
             printers.source = next.build
+            // Whatever the last book was sending to Khayt Cloud stops with it; the next
+            // printer sweep starts this book's, if its owner allows (Fable, #3484).
+            cloudCameras.stop()
             if reachesOut {
                 printers.start(shop: self)
                 cameras.start(shop: self)
@@ -1949,6 +1952,7 @@ final class Shop {
             owner = nil
             facts = nil
             printers.stop()
+            cloudCameras.stop()
             problem = self.said(error)
         }
     }

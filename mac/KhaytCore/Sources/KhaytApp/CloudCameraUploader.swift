@@ -16,7 +16,8 @@ import os
 /// `Camera.lease`, and a `shown` count), and sends the newest still, sealed with
 /// the shop's key, at most every 2 s. Nothing is sent when nobody watches: the
 /// watch ends with the `camera` stop, with an upload answered `watching: false`,
-/// or when the lease's `until` passes, whichever comes first.
+/// or when the lease's `until` passes, whichever comes first. A picture that has
+/// not changed for 20 s is not sent again: it is not live.
 ///
 /// ── ONE COMPUTER SENDS ───────────────────────────────────────────────────
 ///
@@ -24,7 +25,8 @@ import os
 /// is taken by itself by the first owner's computer that sends; the owner moves it
 /// with the switch in Settings › Khayt Cloud (`setUsed`). Switched off here, this
 /// Mac also remembers not to take a free place by itself (`declined`), or the next
-/// watch would undo the switch. The rule is `CameraUpload.maySend`.
+/// watch would undo the switch; and if a frame already on its way took the place
+/// back, the next tick gives it up again. The rule is `CameraUpload.maySend`.
 ///
 /// Never logged: the shop's key, a token, a frame or its plaintext. A machine's id
 /// and a status code are all that is ever said.
@@ -44,14 +46,23 @@ final class CloudCameraUploader {
     @ObservationIgnored var fetch: (URLRequest) async throws -> (Data, URLResponse) = { request in
         try await CloudReader.session.data(for: request)
     }
-    /// The `/live` stream's lines. A seam: the tests hand it lines, never a socket.
+    /// The `/live` stream's lines, blank ones included (a blank line is what sends an
+    /// event). A seam: the tests hand it lines, never a socket.
     @ObservationIgnored var lines: (URLRequest) async throws -> AsyncThrowingStream<String, Error> = { request in
         let (bytes, response) = try await CloudReader.session.bytes(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return AsyncThrowingStream { continuation in
             let task = Task {
+                var line = Data()
                 do {
-                    for try await line in bytes.lines { continuation.yield(line) }
+                    for try await byte in bytes {
+                        if byte == 0x0A {
+                            continuation.yield(String(decoding: line, as: UTF8.self))
+                            line.removeAll(keepingCapacity: true)
+                        } else if line.count < 1_048_576 {
+                            line.append(byte)
+                        }
+                    }
                     continuation.finish()
                 } catch { continuation.finish(throwing: error) }
             }
@@ -67,20 +78,32 @@ final class CloudCameraUploader {
     @ObservationIgnored private var sendTask: Task<Void, Never>?
     @ObservationIgnored private var lastSent: [String: Date] = [:]
     @ObservationIgnored private var sentFrame: [String: Data] = [:]
+    /// When the picture now being sent was first sent: a frozen camera stops being sent.
+    @ObservationIgnored private var sentFrameSince: [String: Date] = [:]
     @ObservationIgnored private var notBefore: [String: Date] = [:]
     /// How many steps down the size ladder a machine's frames start.
     @ObservationIgnored private var step: [String: Int] = [:]
     @ObservationIgnored private var holderAskedAt: Date?
     @ObservationIgnored private var liveShop: String?
-    /// The owner-only switch was refused this session: not asked again until it changes.
-    @ObservationIgnored private var signInEnded = false
+    /// The shop the watches were begun for, so a stop can give back what they took.
+    @ObservationIgnored private weak var shop: Shop?
+    /// Every stop moves this on: a send already under way checks it after each wait.
+    @ObservationIgnored private var generation = 0
+    /// Khayt Cloud refused this sign-in (401, or a 403 on an upload): not asked again
+    /// until the token changes, or `refusedFor` has passed.
+    @ObservationIgnored private var refusedToken: String?
+    @ObservationIgnored private var refusedAt: Date?
 
     /// How long a holder answer is believed before it is asked again.
     nonisolated static let holderFor: TimeInterval = 300
+    /// After a refusal, how long until the holder is asked again with the same token.
+    nonisolated static let refusedFor: TimeInterval = 600
     /// How often the send loop wakes: well inside the 2 s per frame.
     nonisolated static let wake: Duration = .milliseconds(500)
-    /// A frame unchanged for this long is not sent again: it is not "live".
+    /// A picture unchanged for this long is not sent again: it is not "live".
     nonisolated static let sameFrameFor: TimeInterval = 20
+    /// How often a failed `GET …/camera` is tried again while `/live` is open.
+    nonisolated static let seedEvery: TimeInterval = 10
     /// The size ladder: longest side, JPEG quality. The first that seals under the
     /// server's line is sent; a 413 starts the next frame one step down.
     nonisolated static let ladder: [(Int, Double)] = [(960, 0.6), (800, 0.5), (640, 0.45), (480, 0.4), (360, 0.35)]
@@ -131,20 +154,41 @@ final class CloudCameraUploader {
         return request
     }
 
+    /// Refused this sign-in: remember which token, and when.
+    private func refused(_ r: Ready, now: Date = Date()) {
+        refusedToken = r.connection.storedToken
+        refusedAt = now
+    }
+
+    /// Still refused: the same token, inside `refusedFor`. A new sign-in clears it at once.
+    private func stillRefused(_ r: Ready, now: Date) -> Bool {
+        guard let token = refusedToken, let at = refusedAt else { return false }
+        if token != r.connection.storedToken || now.timeIntervalSince(at) >= Self.refusedFor {
+            refusedToken = nil
+            refusedAt = nil
+            if problem == "mac.cam_up_sign_in" { problem = nil }
+            return false
+        }
+        return true
+    }
+
     /// `GET …/camera-uploader`.
     func readHolder(_ shop: Shop, now: Date = Date()) async {
         guard let r = Self.ready(shop), let request = await request(r, "GET", "/camera-uploader") else { return }
         holderAskedAt = now
         guard let (data, response) = try? await fetch(request),
               let http = response as? HTTPURLResponse else { return }
-        if http.statusCode == 401 { signInEnded = true; problem = "mac.cam_up_sign_in"; return }
+        if http.statusCode == 401 { refused(r, now: now); problem = "mac.cam_up_sign_in"; return }
         guard http.statusCode == 200 else { return }
         holder = CameraUpload.holder(try? JSONDecoder().decode(JSONValue.self, from: data))
-        signInEnded = false
+        refusedToken = nil
+        refusedAt = nil
     }
 
     /// The owner's switch: on registers this Mac (PUT) and forgets "declined"; off
-    /// clears the place if this Mac holds it (DELETE) and remembers "declined".
+    /// remembers "declined", stops, waits for any frame already on its way, and only
+    /// then clears the place (DELETE) if this Mac holds it. In that order, no frame
+    /// of ours can land after the DELETE and take the place back (Fable, #3484).
     func setUsed(_ on: Bool, shop: Shop) async {
         guard let r = Self.ready(shop), CameraUpload.mayChange(role: r.role), !changing else { return }
         changing = true
@@ -153,11 +197,13 @@ final class CloudCameraUploader {
         let shopId = r.connection.shopId
         if !on {
             UserDefaults.standard.set(true, forKey: Self.declinedKey(shopId))
+            let pending = sendTask
+            stop()
+            await pending?.value
             if case .thisComputer = holder {
                 guard let ask = await request(r, "DELETE", "/camera-uploader") else { return }
                 await change(ask, shop: shop)
             }
-            stop()
             return
         }
         guard var ask = await request(r, "PUT", "/camera-uploader") else { return }
@@ -193,23 +239,35 @@ final class CloudCameraUploader {
 
     /// Called after every printer sweep: start or stop, as the rule says.
     func tick(shop: Shop, now: Date = Date()) async {
-        guard let r = Self.ready(shop), !signInEnded else { stop(); return }
+        guard let r = Self.ready(shop), !stillRefused(r, now: now) else { stop(); return }
         if holder == nil || holderAskedAt.map({ now.timeIntervalSince($0) > Self.holderFor }) ?? true {
             await readHolder(shop, now: now)
         }
-        guard CameraUpload.maySend(holder: holder, role: r.role, declined: Self.declined(r.connection.shopId)) else {
+        let declined = Self.declined(r.connection.shopId)
+        // Holding the place though switched off here (a frame that was on its way took it
+        // back): give it up.
+        if CameraUpload.mustGiveUp(holder: holder, role: r.role, declined: declined) {
+            stop()
+            if let ask = await request(r, "DELETE", "/camera-uploader") { await change(ask, shop: shop) }
+            return
+        }
+        guard CameraUpload.maySend(holder: holder, role: r.role, declined: declined) else {
             stop()
             return
         }
         if liveShop != r.connection.shopId { stop() }
+        self.shop = shop
         if liveTask == nil { startLive(shop: shop, shopId: r.connection.shopId) }
     }
 
+    /// Stop everything, and give back what the watches took: the camera's `shown`
+    /// count, so it goes back to asking at its own rate.
     func stop() {
+        generation += 1
         liveTask?.cancel()
         liveTask = nil
         liveShop = nil
-        for id in Array(watched.keys) { end(id, shop: nil) }
+        for id in Array(watched.keys) { end(id, shop: shop) }
         sendTask?.cancel()
         sendTask = nil
     }
@@ -224,15 +282,23 @@ final class CloudCameraUploader {
                     var ask = request
                     ask.timeoutInterval = 120
                     ask.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                    await self.seed(shop)
+                    // Connected first, then what is watched now: a start that comes between
+                    // the two is heard on the stream, never lost between them.
                     if let stream = try? await self.lines(ask) {
                         wait = .seconds(5)
+                        var seeded = await self.seed(shop)
+                        var nextSeed = Date().addingTimeInterval(Self.seedEvery)
                         var parser = CameraUpload.EventLines()
                         do {
                             for try await line in stream {
                                 if Task.isCancelled { return }
                                 if let event = parser.feed(line), let w = CameraUpload.watch(event) {
                                     self.heard(w, shop: shop)
+                                }
+                                // A failed seed is tried again (the 25 s ping keeps lines coming).
+                                if !seeded, Date() >= nextSeed {
+                                    seeded = await self.seed(shop)
+                                    nextSeed = Date().addingTimeInterval(Self.seedEvery)
                                 }
                             }
                         } catch {}
@@ -246,32 +312,47 @@ final class CloudCameraUploader {
         }
     }
 
-    /// `GET …/camera` on (re)connect: every machine watched now.
-    private func seed(_ shop: Shop) async {
+    /// `GET …/camera` on (re)connect: every machine watched now. False: not read.
+    @discardableResult
+    func seed(_ shop: Shop, now: Date = Date()) async -> Bool {
         guard let r = Self.ready(shop), let request = await request(r, "GET", "/camera"),
               let (data, response) = try? await fetch(request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
-        let now = CameraUpload.watched(try? JSONDecoder().decode(JSONValue.self, from: data))
-        for id in Array(watched.keys) where now[id] == nil { end(id, shop: shop) }
-        for (id, until) in now { begin(id, until: CameraUpload.date(until), shop: shop) }
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
+        let watchedNow = CameraUpload.watched(try? JSONDecoder().decode(JSONValue.self, from: data))
+        for id in Array(watched.keys) where watchedNow[id] == nil { end(id, shop: shop) }
+        for (id, until) in watchedNow { begin(id, until: CameraUpload.leaseEnd(until, now: now), shop: shop) }
+        return true
     }
 
-    func heard(_ w: CameraUpload.Watch, shop: Shop) {
-        if w.watching { begin(w.machine, until: w.until.flatMap(CameraUpload.date), shop: shop) }
+    func heard(_ w: CameraUpload.Watch, shop: Shop, now: Date = Date()) {
+        if w.watching { begin(w.machine, until: CameraUpload.leaseEnd(w.until, now: now), shop: shop) }
         else { end(w.machine, shop: shop) }
     }
 
     /// A watch, as the send loop sees one, without the camera lease (tests: the
-    /// sample's printers have no camera).
-    func watchForTesting(_ id: String, until: Date) { watched[id] = until; sending = watched.keys.sorted() }
+    /// sample's printers have no camera). Counted as shown, as a real one is.
+    func watchForTesting(_ id: String, until: Date, shop: Shop) {
+        if watched[id] == nil { shop.cameras.shown[id, default: 0] += 1 }
+        watched[id] = until
+        self.shop = shop
+        sending = watched.keys.sorted()
+    }
+
+    /// Who holds the place, as if Khayt Cloud had said so (tests).
+    func holderForTesting(_ h: CameraUpload.Holder?) { holder = h; holderAskedAt = Date() }
+
+    /// The send loop, as `begin` starts it (tests).
+    func startSendingForTesting(shop: Shop) { if sendTask == nil { startSending(shop: shop) } }
 
     private func begin(_ id: String, until: Date?, shop: Shop) {
         guard let machine = shop.machinesInUse.first(where: { $0.id == id }), machine.hasCamera else { return }
-        let end = until ?? Date().addingTimeInterval(75)
-        guard end > Date() else { return }
+        let now = Date()
+        let end = until ?? now.addingTimeInterval(75)
+        guard end > now else { return }
         let fresh = watched[id] == nil
         watched[id] = max(watched[id] ?? .distantPast, end)
         guard fresh else { return }
+        self.shop = shop
         shop.cameras.shown[id, default: 0] += 1
         shop.cameras.lease(machine, until: end, shop: shop)
         shop.cameras.askSoon(id)
@@ -284,6 +365,7 @@ final class CloudCameraUploader {
         if let shop, let n = shop.cameras.shown[id] { shop.cameras.shown[id] = n > 1 ? n - 1 : nil }
         lastSent[id] = nil
         sentFrame[id] = nil
+        sentFrameSince[id] = nil
         notBefore[id] = nil
         sending = watched.keys.sorted()
     }
@@ -299,24 +381,40 @@ final class CloudCameraUploader {
         }
     }
 
+    /// Still the same run, and still allowed to send: checked after every wait, so a
+    /// switch turned off (or a stop) while a send waited sends nothing more.
+    private func mayGoOn(_ run: Int, shop: Shop) -> Ready? {
+        guard run == generation, !Task.isCancelled, let r = Self.ready(shop),
+              CameraUpload.maySend(holder: holder, role: r.role, declined: Self.declined(r.connection.shopId))
+        else { return nil }
+        return r
+    }
+
     /// One pass: every watched machine whose next frame is due.
     func sendDue(shop: Shop, now: Date = Date()) async {
-        guard let r = Self.ready(shop) else { stop(); return }
+        let run = generation
+        guard mayGoOn(run, shop: shop) != nil else { return }
         for (id, until) in watched {
+            guard let r = mayGoOn(run, shop: shop) else { return }
             // The lease's end passed with no stop heard: stop on our own.
             if until <= now { end(id, shop: shop); continue }
             if let t = notBefore[id], t > now { continue }
             if let t = lastSent[id], now.timeIntervalSince(t) < CameraUpload.minInterval { continue }
             guard case .picture(let jpeg)? = shop.cameras.frames[id] else { continue }
-            if sentFrame[id] == jpeg, let t = lastSent[id], now.timeIntervalSince(t) >= Self.sameFrameFor { continue }
-            await send(id, jpeg: jpeg, ready: r, shop: shop, now: now)
+            // The same picture for 20 s: frozen, not live. Not sent again until it changes.
+            if sentFrame[id] == jpeg, let since = sentFrameSince[id],
+               now.timeIntervalSince(since) >= Self.sameFrameFor { continue }
+            await send(id, jpeg: jpeg, ready: r, run: run, shop: shop, now: now)
         }
     }
 
-    private func send(_ id: String, jpeg: Data, ready r: Ready, shop: Shop, now: Date) async {
+    private func send(_ id: String, jpeg: Data, ready r: Ready, run: Int, shop: Shop, now: Date) async {
         let at = StoreWriter.iso(now)
-        guard let (body, used) = Self.sealed(machine: id, jpeg: jpeg, at: at, dek: r.dek, from: step[id] ?? 0),
-              var ask = await request(r, "PUT", "/camera/" + id) else { return }
+        guard let (body, used) = await Self.sealedOffMain(machine: id, jpeg: jpeg, at: at, dek: r.dek,
+                                                          from: step[id] ?? 0),
+              mayGoOn(run, shop: shop) != nil,
+              var ask = await request(r, "PUT", "/camera/" + id),
+              mayGoOn(run, shop: shop) != nil, watched[id] != nil else { return }
         ask.setValue("application/json", forHTTPHeaderField: "Content-Type")
         ask.httpBody = body
         lastSent[id] = now
@@ -326,10 +424,11 @@ final class CloudCameraUploader {
         }
         switch CameraUpload.answer(status: http.statusCode, body: try? JSONDecoder().decode(JSONValue.self, from: data)) {
         case .sent(let until, _):
+            if sentFrame[id] != jpeg { sentFrameSince[id] = now }
             sentFrame[id] = jpeg
             step[id] = used
-            if let u = until.flatMap(CameraUpload.date), u > (watched[id] ?? .distantPast), watched[id] != nil,
-               let machine = shop.machinesInUse.first(where: { $0.id == id }) {
+            if let u = CameraUpload.leaseEnd(until, now: now), let was = watched[id], u > was,
+               let machine = shop.machinesInUse.first(where: { $0.id == id }), machine.hasCamera {
                 watched[id] = u
                 shop.cameras.lease(machine, until: u, shop: shop)
             }
@@ -343,11 +442,11 @@ final class CloudCameraUploader {
             await readHolder(shop, now: now)
         case .refused(let reason):
             Self.log.info("camera upload refused: \(reason, privacy: .public)")
+            refused(r, now: now)
             stop()
-            signInEnded = true
         case .signIn:
             problem = "mac.cam_up_sign_in"
-            signInEnded = true
+            refused(r, now: now)
             stop()
         case .slowDown(let wait):
             notBefore[id] = now.addingTimeInterval(wait)
@@ -355,6 +454,17 @@ final class CloudCameraUploader {
             step[id] = min(used + 1, Self.ladder.count - 1)
         case .later:
             notBefore[id] = now.addingTimeInterval(10)
+        }
+    }
+
+    /// `sealed`, off the main actor: decoding, shrinking, compressing and sealing a
+    /// still is too much work for the thread that draws the window.
+    nonisolated static func sealedOffMain(machine: String, jpeg: Data, at: String, dek: Data,
+                                          from: Int) async -> (Data, Int)? {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                continuation.resume(returning: sealed(machine: machine, jpeg: jpeg, at: at, dek: dek, from: from))
+            }
         }
     }
 

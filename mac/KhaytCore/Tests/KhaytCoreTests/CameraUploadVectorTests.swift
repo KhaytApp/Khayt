@@ -117,8 +117,18 @@ struct CameraUploadVectorTests {
             let label = Comment(rawValue: "\(Self.str(v["holder"]) ?? "?") \(role ?? "nil") \(declined)")
             #expect(CameraUpload.maySend(holder: holder, role: role, declined: declined) == (v["send"] == .bool(true)), label)
             #expect(CameraUpload.switchOn(holder: holder, role: role, declined: declined) == (v["on"] == .bool(true)), label)
+            #expect(CameraUpload.mustGiveUp(holder: holder, role: role, declined: declined) == (v["giveUp"] == .bool(true)), label)
         }
         #expect(CameraUpload.mayChange(role: "owner") && !CameraUpload.mayChange(role: "manager"))
+    }
+
+    @Test func leaseEnd() throws {
+        #expect(!Self.section("leaseEnd").isEmpty)
+        for v in Self.section("leaseEnd") {
+            let now = try #require(CameraUpload.date(Self.str(v["now"]) ?? ""))
+            let want = Self.str(v["expected"]).flatMap(CameraUpload.date)
+            #expect(CameraUpload.leaseEnd(Self.str(v["until"]), now: now) == want, Self.name(v))
+        }
     }
 
     @Test func sse() {
