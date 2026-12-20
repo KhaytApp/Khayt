@@ -1,5 +1,6 @@
 import Foundation
 import KhaytCore
+import os
 
 /// PHONE JOBS NUMBERED ON ARRIVAL, on this Mac (Dev Hub, Dec 18; PR B).
 ///
@@ -25,8 +26,16 @@ extension Shop {
         var kept: [String] = []
         /// Jobs numbered here, oldest first.
         var given: [String] = []
-        var stamped: [String] { kept + given.filter { !kept.contains($0) } }
+        /// Jobs whose ADDED marker was dropped (`dropAddedMarkers`). Stamped too: at the
+        /// same rev the phone would keep its marked copy for ever (Fable, #3481).
+        var unmarked: [String] = []
+        var stamped: [String] {
+            var seen = Set<String>()
+            return (kept + given + unmarked).filter { seen.insert($0).inserted }
+        }
     }
+
+    nonisolated static let numberingLog = Logger(subsystem: "app.khayt.mac", category: "invoice-numbering")
 
     /// `held`: the log before the copy was taken in. `markersAlreadyDropped` and
     /// `numbersAlreadyKept`: the cloud merge (`KhaytCloudInbox.merge`) does steps 1
@@ -39,13 +48,16 @@ extension Shop {
             if let alreadyKept {
                 out.kept = alreadyKept
             } else {
-                InvoiceNumberOwed.dropAddedMarkers(&log, held: held)
+                out.unmarked = InvoiceNumberOwed.dropAddedMarkers(&log, held: held)
                 out.kept = InvoiceNumberOwed.keepNumbers(&log, held: held)
                 book["printLog"] = .array(log)
             }
         }
-        out.given = try await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer) {
-            order, settings, year, orders, clients in
+        // A job that cannot be numbered now stays marked for the next fold or pull; the
+        // write it rides in still lands. Its id only: never the job or the book.
+        out.given = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer, failed: { id in
+            Self.numberingLog.error("job \(id, privacy: .public) not numbered on arrival; left for the next pass")
+        }) { order, settings, year, orders, clients in
             try await engine.ensureInvoiceNumber(order: order, settings: settings, year: year,
                                                  orders: orders, clients: clients, computer: computer)
         }

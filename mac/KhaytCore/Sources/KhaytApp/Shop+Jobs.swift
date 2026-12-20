@@ -2010,7 +2010,7 @@ extension Shop {
                 let numbered = try await engine.ensureInvoiceNumber(
                     order: orders[at], settings: Self.settings(root),
                     year: Calendar.book.component(.year, from: Date()), orders: orders,
-                    clients: Self.rows(root, "clients"))
+                    clients: Self.rows(root, "clients"), computer: Self.linkedComputerId())
                 guard numbered.number != nil, case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
@@ -2882,7 +2882,7 @@ extension Shop {
             let numbered = try await engine.ensureInvoiceNumber(
                 order: .object(changedOrder), settings: settings,
                 year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"),
-                clients: Self.rows(root, "clients"))
+                clients: Self.rows(root, "clients"), computer: Self.linkedComputerId())
             if numbered.number != nil, case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o

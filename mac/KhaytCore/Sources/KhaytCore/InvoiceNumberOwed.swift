@@ -73,8 +73,13 @@ public enum InvoiceNumberOwed {
     /// is newest first), so the numbers follow the order the jobs were made in. Run
     /// INSIDE the write, on the newest book: `book["settings"]` is advanced and each
     /// numbered job replaced. Returns the ids numbered, in that order.
+    ///
+    /// ONE JOB THAT CANNOT BE NUMBERED STOPS NOTHING ELSE: a throw from `number` leaves
+    /// that job marked and unnumbered for the next pass, says its id to `failed`, and
+    /// the walk goes on. The fold or pull it runs inside still lands.
     public static func numberOnArrival(_ book: inout [String: JSONValue], year: Int, computer: String,
-                                       number: Numberer) async throws -> [String] {
+                                       failed: (String) -> Void = { _ in },
+                                       number: Numberer) async -> [String] {
         guard isComputerId(computer), case .array(var log)? = book["printLog"],
               case .object(var settings)? = book["settings"] else { return [] }
         let clients: [JSONValue] = { if case .array(let c)? = book["clients"] { return c }; return [] }()
@@ -82,7 +87,13 @@ public enum InvoiceNumberOwed {
         for i in log.indices.reversed() {
             guard case .object(let o) = log[i], owedTo(o) == computer,
                   owed(log[i], settings: settings) else { continue }
-            let out = try await number(log[i], settings, year, log, clients)
+            let out: KhaytEngine.InvoiceNumbered
+            do {
+                out = try await number(log[i], settings, year, log, clients)
+            } catch {
+                failed(idKey(o) ?? "")
+                continue
+            }
             guard out.number != nil, case .object(let next) = out.order,
                   case .object(let s) = out.settings, case .string(let id)? = next["id"] else { continue }
             log[i] = .object(next)

@@ -77,6 +77,7 @@ extension LibraryEditPerfTests {
             let (_, root) = try StoreWriter.readBook(url)
             let j = try #require(Self.numberedJob(root, "INV-2026-1766000000001-aaaa"))
             #expect(j["numberOwed"] == nil && j["invoiceNumber"] == nil, "its id stays its invoice number")
+            #expect(j["rev"] == .number(3), "stamped above the phone's marked copy, so the phone takes the cleared one")
             guard case .object(let s)? = root["settings"] else { Issue.record("no settings"); return }
             #expect(s["invNumNext"] == .number(7))
         }
@@ -111,13 +112,65 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("the signed devices/self answer names this Mac's computer id, and the fold uses the same id")
-    func deviceSelfNamesTheComputer() throws {
-        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "Sources/KhaytApp/LanServer.swift"), encoding: .utf8)
-        #expect(src.contains(#""computer": .string(Shop.linkedComputerId())"#))
-        #expect(src.contains("computer: Self.linkedComputerId(),"), "the fold numbers with the same id")
-        #expect(InvoiceNumberOwed.isComputerId(Shop.linkedComputerId()))
+    // The devices/self answer's `computer` is checked on the real route, signed, in
+    // PhoneRolesTests.deviceSelf.
+
+    @Test("a marked quote approved on the Mac it names is numbered, and so is a marked job restored here")
+    @MainActor func markedQuoteOnItsOwnerIsNumbered() async throws {
+        let y = Self.year()
+        let me = Shop.linkedComputerId()
+        let quote: JSONValue = .object(["id": .string("Q1"), "status": .string("quote"), "rev": .number(1),
+                                        "numberOwed": .string(me)])
+        let restored: JSONValue = .object(["id": .string("R1"), "status": .string("pending"), "rev": .number(1),
+                                           "numberOwed": .string(me)])
+        try await withPerfBook(Self.numberingBook(held: [quote, restored])) { shop, url in
+            await shop.moveJob("Q1", to: .pending)
+            await shop.issueInvoiceNumberIfOwed("R1")
+            let (_, root) = try StoreWriter.readBook(url)
+            let q = try #require(Self.numberedJob(root, "Q1"))
+            #expect(q["status"] == .string("pending"))
+            #expect(q["invoiceNumber"] == .string("INV-\(y)-0007") && q["numberOwed"] == nil,
+                    "the quote's owner numbers it as it is approved")
+            let r = try #require(Self.numberedJob(root, "R1"))
+            #expect(r["invoiceNumber"] == .string("INV-\(y)-0008") && r["numberOwed"] == nil)
+            guard case .object(let s)? = root["settings"] else { Issue.record("no settings"); return }
+            #expect(s["invNumNext"] == .number(9))
+        }
+    }
+
+    @Test("the cloud half: the real merge keeps J1's number, P1 is numbered, both stamped, one number taken")
+    func cloudMergeThenNumberArrivals() async throws {
+        let y = Self.year()
+        let me = Shop.linkedComputerId()
+        let engine = try KhaytEngine()
+        let local: [String: JSONValue] = [
+            "settings": .object(["invNumNext": .number(7), "invNumYear": .number(Double(y))]),
+            "printLog": .array([.object(["id": .string("J1"), "status": .string("pending"), "rev": .number(2),
+                                         "invoiceNumber": .string("INV-\(y)-0005"),
+                                         "invoiceNum": .string("INV-\(y)-0005")])]),
+        ]
+        // Another device edited J1 before the number reached it, and a phone made P1 offline naming this Mac.
+        let server: [String: JSONValue] = [
+            "printLog": .array([
+                .object(["id": .string("J1"), "status": .string("printing"), "rev": .number(3)]),
+                .object(["id": .string("P1"), "status": .string("pending"), "rev": .number(1),
+                         "numberOwed": .string(me)]),
+            ]),
+        ]
+        let merged = try await engine.mergeFromCloud(local: local, server: server)
+        #expect(merged.keptNumberIds == ["J1"])
+        var store = merged.store
+        let out = try await Shop.numberArrivals(&store, held: [], computer: me, engine: engine, year: y,
+                                                alreadyKept: merged.keptNumberIds)
+        #expect(out.kept == ["J1"] && out.given == ["P1"])
+
+        let j1 = try #require(Self.numberedJob(store, "J1"))
+        #expect(j1["status"] == .string("printing") && j1["invoiceNumber"] == .string("INV-\(y)-0005"))
+        #expect(j1["rev"] == .number(4), "raised above the server's copy")
+        let p1 = try #require(Self.numberedJob(store, "P1"))
+        #expect(p1["invoiceNumber"] == .string("INV-\(y)-0007") && p1["numberOwed"] == nil)
+        #expect(p1["rev"] == .number(2), "raised above the server's copy")
+        guard case .object(let s)? = store["settings"] else { Issue.record("no settings"); return }
+        #expect(s["invNumNext"] == .number(8), "exactly one number taken")
     }
 }

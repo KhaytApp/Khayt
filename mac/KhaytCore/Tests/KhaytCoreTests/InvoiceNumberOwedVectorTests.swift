@@ -60,7 +60,7 @@ struct InvoiceNumberOwedVectorTests {
             var book = Self.obj(v["book"])
             let year = Int(JSSemantics.number(v["year"]))
             let computer = Self.str(v["computer"]) ?? ""
-            let given = try await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer,
+            let given = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer,
                                                                     number: Self.numberer(engine, computer: computer))
             #expect(given == Self.arr(v["numbered"]).compactMap(Self.str), Comment(rawValue: name))
             let log = Self.arr(book["printLog"])
@@ -70,10 +70,39 @@ struct InvoiceNumberOwedVectorTests {
                 #expect(o["numberOwed"] == nil, "the marker goes with the number")
             }
             #expect(Self.obj(book["settings"])["invNumNext"] == v["invNumNext"], Comment(rawValue: name))
-            let again = try await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer,
+            let again = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer,
                                                                     number: Self.numberer(engine, computer: computer))
             #expect(again.isEmpty, "a second pass gives nothing: \(name)")
         }
+    }
+
+    struct Refused: Error {}
+
+    @Test("a job that cannot be numbered is left marked for the next pass; the walk goes on")
+    func aThrowLeavesThatJobForTheNextPass() async throws {
+        let engine = try KhaytEngine()
+        let me = "pc-0a1b2c3d4e5f6a7b"
+        let year = 2026
+        // Newest first: P2 is newer, so P1 is asked first, and refused.
+        var book: [String: JSONValue] = [
+            "settings": .object(["invNumNext": .number(7), "invNumYear": .number(Double(year))]),
+            "printLog": .array([
+                .object(["id": .string("P2"), "status": .string("pending"), "numberOwed": .string(me)]),
+                .object(["id": .string("P1"), "status": .string("pending"), "numberOwed": .string(me)]),
+            ]),
+        ]
+        let real = Self.numberer(engine, computer: me)
+        var failed: [String] = []
+        let given = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: me,
+                                                            failed: { failed.append($0) }) { o, s, y, log, c in
+            if case .object(let job) = o, job["id"] == .string("P1") { throw Refused() }
+            return try await real(o, s, y, log, c)
+        }
+        #expect(failed == ["P1"] && given == ["P2"])
+        let log = Self.arr(book["printLog"])
+        #expect(Self.byId(log, "P1")?["numberOwed"] == .string(me), "still marked, for the next pass")
+        #expect(Self.byId(log, "P1")?["invoiceNumber"] == nil)
+        #expect(Self.byId(log, "P2")?["invoiceNumber"] == .string("INV-2026-0007"))
     }
 
     @Test func keep() {
