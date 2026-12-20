@@ -541,6 +541,8 @@
 "po.title" = "Bons de commande";
 "po.unsafe_id" = "L’identifiant de ce bon de commande ne peut pas être envoyé à l’ordinateur : rien n’a été réceptionné. Marquez-le comme reçu sur l’ordinateur.";
 "po.weight_received" = "Poids reçu (g)";
+"po.wifi.draft" = "Connectez-vous au Wi-Fi de l'atelier pour préparer des bons de commande.";
+"po.wifi.receive" = "Connectez-vous au Wi-Fi de l'atelier pour réceptionner la marchandise.";
 "common.clear" = "Effacer";
 /* Add spool: colour */
 "spool.form.colour" = "Couleur";

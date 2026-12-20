@@ -227,4 +227,71 @@ final class PurchaseOrderTests: XCTestCase {
         XCTAssertEqual(body["handlesStale"], .bool(true))
         XCTAssertEqual(body["handlesRefused"], .bool(true))
     }
+
+    // MARK: - On the shop's Wi-Fi only (Dev Hub, Dec 20)
+
+    /// A phone paired by PIN (book:write) whose Mac does not answer: port 9
+    /// on this machine refuses at once.
+    private func awayFromTheShop(_ book: CompanionBook) -> (KhaytAPIClient, () -> Void) {
+        let s = ConnectionSettings()
+        let saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        s.host = "127.0.0.1"; s.port = 9; s.pin = "12345678"; s.isPaired = true
+        s.isSampleShop = false; s.pairedByCode = false; s.deviceRole = nil
+        return (KhaytAPIClient(settings: s, book: book), {
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved
+        })
+    }
+
+    func testAwayFromTheShopNothingIsWrittenOrQueued() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "po-away-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        try book.replace(with: try topUpBook(), scope: nil)
+        let was = try book.read()
+        let (api, restore) = awayFromTheShop(book)
+        defer { restore() }
+        XCTAssertTrue(api.mayOrderStock, "the buttons stay; they say why they wait")
+        do {
+            try await api.receiveGoods(orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init())
+            XCTFail("received away from the shop")
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("po.wifi.receive")) }
+        do {
+            try await api.draftOrder(spoolId: "INV-1")
+            XCTFail("drafted away from the shop")
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("po.wifi.draft")) }
+        do { try await api.closeOrder("PO-1"); XCTFail() } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("po.wifi.receive"))
+        }
+        XCTAssertEqual(try book.read(), was, "nothing written, so nothing to queue")
+        XCTAssertFalse(EditJournal.read(book).contains { $0.kind.hasPrefix("receive") || $0.kind.hasSuffix("Order") })
+    }
+
+    /// The cloud chain never carries a PO edit: every record a PO edit wrote
+    /// (its journal entry: the spool too), and any order or PO expense that
+    /// differs from the baseline even without one.
+    func testTheCloudLeavesPurchaseOrderEditsForTheMac() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "po-cloud-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        let baseline = try topUpBook()
+        try book.replace(with: baseline, scope: nil)
+        var after = baseline
+        _ = try await PurchaseOrderBook.receive(
+            &after, orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init(), engine: try engine(),
+            today: Self.today, ids: .init(expense: "EXP-1", newSpool: "INV-x"), expenseLabel: "PO receive")
+        XCTAssertTrue(try book.swap(from: baseline, to: after, as: BookEdit(.receiveGoods, "PO-1")))
+        let keys = PurchaseOrderBook.lanOnlyKeys(local: after, baseline: baseline, journal: EditJournal.read(book))
+        XCTAssertTrue(keys.isSuperset(of: ["purchaseOrders/PO-1", "inventory/INV-1", "expenses/EXP-1"]), "\(keys)")
+        let unjournalled = PurchaseOrderBook.lanOnlyKeys(local: after, baseline: baseline, journal: [])
+        XCTAssertTrue(unjournalled.isSuperset(of: ["purchaseOrders/PO-1", "expenses/EXP-1"]), "\(unjournalled)")
+        // An edit that is not a PO's still goes.
+        var other = baseline
+        other["inventory"] = .array(arr(baseline["inventory"]).map { row in
+            guard case .object(var o) = row else { return row }
+            o["weight"] = .number(1); return .object(o)
+        })
+        XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: other, baseline: baseline, journal: []), [])
+    }
 }

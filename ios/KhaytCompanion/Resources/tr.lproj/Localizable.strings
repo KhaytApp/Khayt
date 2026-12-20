@@ -541,6 +541,8 @@
 "po.title" = "Satın Alma Siparişleri";
 "po.unsafe_id" = "Bu satın alma siparişinin kimliği bilgisayara gönderilemiyor, bu yüzden hiçbir şey teslim alınmadı. Bilgisayarda teslim alındı olarak işaretleyin.";
 "po.weight_received" = "Teslim alınan ağırlık (g)";
+"po.wifi.draft" = "Satın alma siparişi taslağı için dükkânın Wi-Fi ağına bağlanın.";
+"po.wifi.receive" = "Mal kabulü için dükkânın Wi-Fi ağına bağlanın.";
 "common.clear" = "Temizle";
 /* Add spool: colour */
 "spool.form.colour" = "Renk";

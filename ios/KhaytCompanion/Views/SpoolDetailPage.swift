@@ -8,6 +8,8 @@ struct SpoolDetailPage: View {
     var onChanged: () async -> Void = {}
 
     @EnvironmentObject private var api: KhaytAPIClient
+    @EnvironmentObject private var health: ConnectionHealth
+    @EnvironmentObject private var settings: ConnectionSettings
     @Environment(\.dismiss) private var dismiss
     @State private var remaining: Int
     @State private var showWriteNFC = false
@@ -62,8 +64,14 @@ struct SpoolDetailPage: View {
                             .frame(maxWidth: .infinity, minHeight: 48)
                     }
                     .buttonStyle(.plain)
-                    .disabled(isWorking)
+                    .disabled(isWorking || !onWifi)
                     .padding(.top, 8)
+                    if !onWifi {
+                        Text(L10n.tr("po.wifi.draft"))
+                            .font(.khayt(12.5, relativeTo: .footnote))
+                            .foregroundStyle(KhaytDesign.note)
+                            .frame(maxWidth: .infinity)
+                    }
                     if let orderNote {
                         Text(orderNote)
                             .font(.khayt(13, relativeTo: .footnote))
@@ -273,6 +281,9 @@ struct SpoolDetailPage: View {
             CompanionHaptics.warning()
         }
     }
+
+    /// PO writes are LAN-only in v1 (Dev Hub, Dec 20).
+    private var onWifi: Bool { settings.isSampleShop || health.macInReach }
 
     private func draftOrder() async {
         isWorking = true

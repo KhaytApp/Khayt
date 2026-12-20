@@ -541,6 +541,8 @@
 "po.title" = "采购订单";
 "po.unsafe_id" = "这张采购订单的编号无法发送到电脑，因此没有收货。请在电脑上标记为已收货。";
 "po.weight_received" = "收货重量（克）";
+"po.wifi.draft" = "请连接店铺的 Wi-Fi 以起草采购单。";
+"po.wifi.receive" = "请连接店铺的 Wi-Fi 以收货。";
 "common.clear" = "清除";
 /* Add spool: colour */
 "spool.form.colour" = "颜色";

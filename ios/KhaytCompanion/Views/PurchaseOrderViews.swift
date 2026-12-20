@@ -9,6 +9,9 @@ import KhaytCore
 struct OnOrderCard: View {
     let orders: [PhonePurchaseOrder]
     let mayChange: Bool
+    /// On the shop's Wi-Fi (the Mac answers): PO writes are LAN-only in v1.
+    /// Away, the buttons stay and say why they wait (Figma 558:3 · D).
+    var onWifi = true
     var receive: (PhonePurchaseOrder) -> Void
     var close: (PhonePurchaseOrder) -> Void
 
@@ -29,6 +32,13 @@ struct OnOrderCard: View {
                 if order.id != orders.last?.id {
                     Rectangle().fill(KhaytDesign.hairline).frame(height: 1)
                 }
+            }
+            if mayChange, !onWifi {
+                Label(L10n.tr("po.wifi.receive"), systemImage: "wifi")
+                    .font(.khayt(12.5, .medium, relativeTo: .footnote))
+                    .foregroundStyle(KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
@@ -58,6 +68,7 @@ struct OnOrderCard: View {
                         .font(.khayt(13, .semibold, relativeTo: .footnote))
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .disabled(!onWifi)
                 }
             }
         }
@@ -66,11 +77,12 @@ struct OnOrderCard: View {
         .contextMenu {
             if mayChange {
                 Button(L10n.tr("po.close_po"), systemImage: "checkmark.circle") { close(order) }
+                    .disabled(!onWifi)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityActions {
-            if mayChange { Button(L10n.tr("po.close_po")) { close(order) } }
+            if mayChange, onWifi { Button(L10n.tr("po.close_po")) { close(order) } }
         }
     }
 
@@ -138,18 +150,18 @@ struct ReceiveGoodsSheet: View {
                                        value: PhonePurchaseOrder.say(order.receivedSoFar, unit: order.unit))
                     }
                     LabeledContent(receivedCaption) {
-                        TextField("0", text: $amountText)
+                        TextField(receivedCaption, text: $amountText, prompt: Text("0"))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()
                     }
                     if consumable == false {
                         LabeledContent(L10n.tr("po.lot")) {
-                            TextField("", text: $lot).multilineTextAlignment(.trailing)
+                            TextField(L10n.tr("po.lot"), text: $lot, prompt: Text("")).multilineTextAlignment(.trailing)
                         }
                     }
                     LabeledContent(L10n.tr("po.notes")) {
-                        TextField("", text: $notes).multilineTextAlignment(.trailing)
+                        TextField(L10n.tr("po.notes"), text: $notes, prompt: Text("")).multilineTextAlignment(.trailing)
                     }
                 } header: {
                     Text(order.itemName)
@@ -158,10 +170,10 @@ struct ReceiveGoodsSheet: View {
                 }
                 Section {
                     LabeledContent(L10n.tr("po.sup_inv_num")) {
-                        TextField("", text: $billNumber).multilineTextAlignment(.trailing)
+                        TextField(L10n.tr("po.sup_inv_num"), text: $billNumber, prompt: Text("")).multilineTextAlignment(.trailing)
                     }
                     LabeledContent(L10n.tr("po.sup_inv_amount")) {
-                        TextField("", text: $billAmountText)
+                        TextField(L10n.tr("po.sup_inv_amount"), text: $billAmountText, prompt: Text("0"))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .monospacedDigit()

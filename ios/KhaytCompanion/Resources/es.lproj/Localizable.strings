@@ -541,6 +541,8 @@
 "po.title" = "Órdenes de compra";
 "po.unsafe_id" = "El identificador de esta orden de compra no se puede enviar al ordenador, así que no se recibió nada. Márcala como recibida en el ordenador.";
 "po.weight_received" = "Peso recibido (g)";
+"po.wifi.draft" = "Conéctate al Wi-Fi del taller para crear órdenes de compra.";
+"po.wifi.receive" = "Conéctate al Wi-Fi del taller para recibir mercancía.";
 "common.clear" = "Borrar";
 /* Add spool: colour */
 "spool.form.colour" = "Color";

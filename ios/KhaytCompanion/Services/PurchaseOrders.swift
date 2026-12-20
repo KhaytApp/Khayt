@@ -305,6 +305,33 @@ enum PurchaseOrderBook {
         return record.invoiceDiscrepancy ? "mismatch" : "matched"
     }
 
+    // MARK: - On the shop's Wi-Fi only
+
+    /// The edits the cloud chain never carries (Dev Hub, Dec 20: every PO
+    /// write is LAN-only in v1): every record a purchase-order edit wrote (its
+    /// journal entry: the order, the spool or new lot, the consumable, the
+    /// expense), and, should the journal not say, any order or PO expense
+    /// that differs from the baseline. They stay pending until the Mac's own
+    /// route takes them, where its gate (#3500) judges the batch whole.
+    nonisolated static func lanOnlyKeys(local: [String: JSONValue], baseline: [String: JSONValue],
+                                        journal: [EditJournal.Entry]) -> Set<String> {
+        let kinds: Set<String> = [BookEdit.Kind.draftOrder.rawValue, BookEdit.Kind.closeOrder.rawValue,
+                                  BookEdit.Kind.receiveGoods.rawValue]
+        var keys = Set<String>()
+        for entry in journal where kinds.contains(entry.kind) { keys.formUnion(entry.keys) }
+        func changed(_ collection: String, _ pick: ([String: JSONValue]) -> Bool) {
+            var was: [String: JSONValue] = [:]
+            for row in rows(baseline, collection) { if let id = recordId(row) { was[id] = row } }
+            for row in rows(local, collection) {
+                guard case .object(let o) = row, pick(o), let id = recordId(row), was[id] != row else { continue }
+                keys.insert(collection + "/" + id)
+            }
+        }
+        changed("purchaseOrders") { _ in true }
+        changed("expenses") { o in if case .string(let po)? = o["poId"], !po.isEmpty { return true }; return false }
+        return keys
+    }
+
     // MARK: - Close
 
     /// Close an order by hand: the goods are all in, whatever was counted.

@@ -541,6 +541,8 @@
 "po.title" = "Bestellungen";
 "po.unsafe_id" = "Die Kennung dieser Bestellung kann nicht an den Computer gesendet werden, daher wurde nichts erhalten. Markiere sie am Computer als erhalten.";
 "po.weight_received" = "Empfangenes Gewicht (g)";
+"po.wifi.draft" = "Verbinde dich mit dem WLAN des Shops, um Bestellungen zu entwerfen.";
+"po.wifi.receive" = "Verbinde dich mit dem WLAN des Shops, um Ware zu erhalten.";
 "common.clear" = "Löschen";
 /* Add spool: colour */
 "spool.form.colour" = "Farbe";

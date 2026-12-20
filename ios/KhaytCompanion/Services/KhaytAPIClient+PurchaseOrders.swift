@@ -84,6 +84,12 @@ extension KhaytAPIClient {
         guard mayOrderStock, let book = writableBook, let reader else {
             throw KhaytAPIError.server(L10n.tr("role.needs_owner_phone"))
         }
+        // On the shop's Wi-Fi only (Dev Hub, Dec 20): a purchase order is
+        // written where the Mac answers and its LAN gate (#3500) judges the
+        // batch whole. Away from the shop nothing is written or queued.
+        guard settings.isSampleShop || (await macAnswersSoon()) else {
+            throw KhaytAPIError.server(L10n.tr(edit.kind == .draftOrder ? "po.wifi.draft" : "po.wifi.receive"))
+        }
         let engine = try await reader.sharedEngine()
         for _ in 0..<Self.stampTries {
             let store = try book.read()
@@ -95,7 +101,9 @@ extension KhaytAPIClient {
             }
             if try book.swap(from: store, to: copy, as: edit) {
                 await refreshPendingCount()
-                await deliverPending()
+                // The Mac's own route; the cloud chain withholds these
+                // (`PurchaseOrderBook.lanOnlyKeys`) whatever it is asked.
+                await deliverPending(throughCloud: false)
                 return
             }
         }

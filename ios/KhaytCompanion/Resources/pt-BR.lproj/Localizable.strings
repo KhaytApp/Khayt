@@ -541,6 +541,8 @@
 "po.title" = "Pedidos de compra";
 "po.unsafe_id" = "O identificador deste pedido de compra não pode ser enviado ao computador, então nada foi recebido. Marque como recebido no computador.";
 "po.weight_received" = "Peso recebido (g)";
+"po.wifi.draft" = "Conecte-se ao Wi-Fi da loja para criar pedidos de compra.";
+"po.wifi.receive" = "Conecte-se ao Wi-Fi da loja para receber mercadorias.";
 "common.clear" = "Limpar";
 /* Add spool: colour */
 "spool.form.colour" = "Cor";

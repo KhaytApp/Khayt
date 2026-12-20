@@ -571,7 +571,13 @@ struct CloudSync {
             // Held for the owner (item 12): measured as the baseline has them,
             // so the cloud never carries them and `markSynced` keeps them pending.
             let mine = try book.read(), held = try ImportHold.read(book)
-            let measured = ImportHold.sendable(mine, baseline: baseline, held: held)
+            var measured = ImportHold.sendable(mine, baseline: baseline, held: held)
+            // Purchase orders go by the Mac's own route only (Dev Hub, Dec 20):
+            // measured at the baseline, as a held edit is, so they are not
+            // sent and `markSynced` leaves them pending for the LAN send.
+            let lanOnly = PurchaseOrderBook.lanOnlyKeys(local: measured, baseline: baseline,
+                                                        journal: EditJournal.read(book))
+            if !lanOnly.isEmpty { measured = ImportHold.overlay(measured, from: baseline, keys: lanOnly) }
             let outbox = try await BookReader.outbox(engine, local: measured, server: baseline)
             guard !outbox.isEmpty else { return (s, .nothingToSend) }
             guard let base = s.seenRev else { return (s, .needsTheMac) }

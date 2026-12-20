@@ -541,6 +541,8 @@
 "po.title" = "購買注文";
 "po.unsafe_id" = "この発注書のIDはコンピュータに送れないため、何も入荷されていません。コンピュータで入荷済みにしてください。";
 "po.weight_received" = "受領重量（g）";
+"po.wifi.draft" = "発注書を作成するにはショップのWi-Fiに接続してください。";
+"po.wifi.receive" = "入荷を記録するにはショップのWi-Fiに接続してください。";
 "common.clear" = "消去";
 /* Add spool: colour */
 "spool.form.colour" = "色";

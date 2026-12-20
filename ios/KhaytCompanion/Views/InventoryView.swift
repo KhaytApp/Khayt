@@ -11,6 +11,7 @@ struct InventoryView: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var ordersNav: OrdersNavigationState
     @EnvironmentObject private var settings: ConnectionSettings
+    @EnvironmentObject private var health: ConnectionHealth
 
     @State private var spools: [InventorySpool] = []
     @State private var loaded = false
@@ -109,6 +110,7 @@ struct InventoryView: View {
                 // is being searched (the Mac's place for it).
                 if !orders.isEmpty, searchText.isEmpty {
                     OnOrderCard(orders: orders, mayChange: api.mayOrderStock,
+                                onWifi: settings.isSampleShop || health.macInReach,
                                 receive: { receiving = $0 },
                                 close: { order in Task { await closeOrder(order) } })
                         .padding(.horizontal, 16).padding(.bottom, 12)
@@ -140,6 +142,8 @@ struct InventoryView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button(L10n.tr("po.batch_gen"), systemImage: "cart.badge.plus") { askDraftLow = true }
+                            .disabled(!(settings.isSampleShop || health.macInReach))
+                        if !(settings.isSampleShop || health.macInReach) { Text(L10n.tr("po.wifi.draft")) }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .accessibilityLabel(L10n.tr("po.title"))
                 }

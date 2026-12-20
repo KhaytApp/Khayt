@@ -541,6 +541,8 @@
 "po.title" = "Purchase orders";
 "po.unsafe_id" = "This purchase order's id can't be sent to the computer, so nothing was received. Mark it received on the computer.";
 "po.weight_received" = "Weight received (g)";
+"po.wifi.draft" = "Connect to the shop's Wi-Fi to draft purchase orders.";
+"po.wifi.receive" = "Connect to the shop's Wi-Fi to receive goods.";
 "common.clear" = "Clear";
 /* Add spool: colour */
 "spool.form.colour" = "Colour";
