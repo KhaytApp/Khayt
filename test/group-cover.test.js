@@ -39,6 +39,30 @@ for (const v of V.pick) {
   });
 }
 
+test('files: a new name for each picture, from the group\'s last level and the moment', () => {
+  for (const v of V.files) assert.equal(G.filename(v.path, v.ms), v.name, JSON.stringify(v));
+  assert.notEqual(G.filename('Kings', 1766000000000), G.filename('Kings', 1766000000001), 'a replaced picture is a different file');
+  for (const v of V.files) assert.equal(G.leaf(G.FOLDER + '/' + v.name), v.name, 'every name written is one the reader takes');
+});
+
+for (const v of V.sets) {
+  test(`sets: ${v.name}`, () => {
+    const before = JSON.stringify(v.root);
+    const r = G.setCover(v.root, v.path, v.cover);
+    assert.equal(r.changed, v.changed);
+    assert.deepEqual(JSON.parse(JSON.stringify(r.settings)), v.settings);
+    assert.deepEqual(r.had, v.had);
+    assert.equal(JSON.stringify(v.root), before, 'the book given is not changed');
+    if (!r.changed) assert.equal(r.settings, v.root.settings || r.settings, 'unchanged: the book\'s own settings');
+  });
+}
+
+for (const v of V.candidates) {
+  test(`candidates: ${v.name}`, () => {
+    assert.deepEqual(G.candidates(v.path, v.models, v.limit).map((m) => m.id), v.expect);
+  });
+}
+
 test('a path key is read in either Unicode form', () => {
   const covers = G.covers({ libraryGroups: { 'Café': { cover: { model: 'PF-1' } } } });
   assert.deepEqual(covers['Café'], { model: 'PF-1' });

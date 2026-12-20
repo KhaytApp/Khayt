@@ -5258,6 +5258,15 @@ ipcMain.handle('hub:printlib-group-pictures', async (_e, rels) => {
   return require('./lib/main/group-pictures').readGroupPictures(rels, printLibRoots().roots);
 });
 
+// Set Group Picture… (C2b): the window's JPEG, decoded and encoded again here under the Mac's limits,
+// written under a new name into group-pictures/ of the library's CURRENT folder only. Deletes nothing.
+ipcMain.handle('hub:printlib-group-picture-write', async (_e, req) => {
+  const GP = require('./lib/main/group-pictures');
+  const { nativeImage } = require('electron');
+  return GP.writeGroupPicture({ path: req && req.path, bytes: req && req.bytes,
+    root: printLibRoots().primary, encode: GP.encodeWith(nativeImage) });
+});
+
 // Load a saved image back as a data URL for display.
 ipcMain.handle('hub:printlib-load-image', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
