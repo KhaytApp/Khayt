@@ -228,6 +228,13 @@ final class LanServer {
         /// Unset, the route is not here and the phone reads the 404 as "this
         /// Mac predates it".
         var bedClear: (@MainActor (_ machineId: String) async -> (Int, String))? = nil
+        /// Send to printer from a paired phone (`Shop+PhonePrinterSend`): the
+        /// files a job could send, the send, and how it went. Unset, the routes
+        /// are not here, `/api/devices/self` does not say `printer-send`, and
+        /// the phone hides the button.
+        var printerFiles: (@MainActor (_ machineId: String, _ jobId: String?) async -> (Int, String))? = nil
+        var printerSend: (@MainActor (_ machineId: String, _ body: JSONValue?) async -> (Int, String))? = nil
+        var printerSendStatus: (@MainActor (_ sendId: String) async -> (Int, String))? = nil
         /// A paired phone keeping a printer's camera awake for 90 s
         /// (`Shop.phoneCameraAwake`). Unset, the route is not here and the
         /// phone reads the 404 as "this Mac predates it".
@@ -1991,6 +1998,31 @@ final class LanServer {
             }
             return signedForPhone(answer, request)
 
+        // ── A PHONE SENDS A JOB'S FILE TO A PRINTER (`Shop+PhonePrinterSend`) ──
+        //
+        // SIGNED PHONES ONLY, like the commands below: a send may start a
+        // print. The gate runs first (host, PIN, and the device's ROLE:
+        // `machines:control` and the shop's per-printer "send"); an API token
+        // skips the signature check there, so it is refused here.
+        case (_, true) where host.printerFiles != nil && Self.printerFilesPath(path) != nil,
+             (_, false) where host.printerSend != nil && request.method == "POST" && Self.printerSendPath(path) != nil,
+             (_, true) where host.printerSendStatus != nil && Self.printerSendStatusPath(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body): (Int, String)
+            if let id = Self.printerFilesPath(path) {
+                (status, body) = await host.printerFiles!(id, request.query["job"])
+            } else if let id = Self.printerSendPath(path) {
+                // At most 4 KB, read as one JSON value; `readBody` does the rest.
+                let value = request.body.count <= 4096 ? Self.body(request.body) : nil
+                (status, body) = await host.printerSend!(id, value)
+            } else {
+                (status, body) = await host.printerSendStatus!(Self.printerSendStatusPath(path)!)
+            }
+            return signedForPhone(.json(status, body), request)
+
         // ── A PHONE TELLS A PRINTER WHAT TO DO ───────────────────────────
         //
         // SIGNED PHONES ONLY. Every other phone route also opens to the owner
@@ -3404,7 +3436,8 @@ final class LanServer {
             var limits: JSONValue?
             if case .object(let settings)? = host.store()["settings"] { limits = settings["roleLimits"] }
             guard let role = try? await host.engine.deviceRole(device),
-                  (try? await host.engine.rbacCanPrinter(role: role, verb: "control", lockEnabled: true, limits: limits)) == true else {
+                  (try? await host.engine.rbacCanPrinter(role: role, verb: Self.printerVerb(forPath: request.path),
+                                                          lockEnabled: true, limits: limits)) == true else {
                 return signedForPhone(.json(403, #"{"reason":"role-scope","required":"machines:control"}"#), request)
             }
             return nil
@@ -3577,6 +3610,8 @@ final class LanServer {
         if scopes.contains("orders:write") { can.append(.string("mark-delivered")) }
         // Fail QC at the bench (`Shop+PhoneQcFail`): whoever moves jobs, as the desktop says it.
         if host.qcFail != nil, scopes.contains("orders:write") { can.append(.string("qc-fail")) }
+        // Send to printer (`Shop+PhonePrinterSend`): all three routes and the relay verbs are served.
+        if host.printerSend != nil, scopes.contains("machines:control") { can.append(.string("printer-send")) }
         // `computer`: this Mac's own id (`linkedComputerId`), which a phone names on the jobs it
         // makes offline so that only this Mac numbers them (InvoiceNumberOwed; the desktop's same
         // field, #3446). Signed, and to a paired device only: this route is past the device check.
@@ -4414,6 +4449,15 @@ extension Shop {
         }
         host.bedClear = { [weak self] id in
             await self?.phoneBedClear(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.printerFiles = { [weak self] id, job in
+            await self?.phonePrinterFiles(id, jobId: job) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.printerSend = { [weak self] id, body in
+            await self?.phonePrinterSend(id, body: body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.printerSendStatus = { [weak self] id in
+            self?.phonePrinterSendStatus(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
         host.timelapse = { [weak self] id in
             await self?.phoneTimelapse(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)

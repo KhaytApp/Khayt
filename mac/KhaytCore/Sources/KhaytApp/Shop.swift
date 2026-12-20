@@ -2404,6 +2404,8 @@ final class Shop {
     /// When THIS Mac first saw each phone job waiting on another computer (adopt,
     /// `OwedAdopt.markSeen`), as read beside the book on load; `Shop+Adopt.swift`.
     var owedSeen: [String: Double] = [:]
+    /// The sends phones asked for, by `sendId` (`Shop+PhonePrinterSend`).
+    @ObservationIgnored var phoneSends = PhoneSendLog()
     /// The system and private folders no link may touch. A test hands in its
     /// own: a temporary folder is under `/private/var`, which this guards.
     @ObservationIgnored var linkedSystemFolders: LinkedFolderGuard.Folders = Shop.macSystemFolders()

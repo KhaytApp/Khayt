@@ -70,7 +70,26 @@ final class CloudPrinterCommands {
     struct Command: Equatable {
         let id: String
         let machineId: String
-        let verb: PrinterVerb
+        let action: Action
+
+        init(id: String, machineId: String, action: Action) {
+            self.id = id; self.machineId = machineId; self.action = action
+        }
+        init(id: String, machineId: String, verb: PrinterVerb) {
+            self.init(id: id, machineId: machineId, action: .control(verb))
+        }
+    }
+
+    /// What a command asks. Send to printer (docs/LAN_API.md, "the same away
+    /// from the shop") adds `files`, `send` and `send-status`, answered with
+    /// the LAN route's own body (`Shop+PhonePrinterSend`).
+    enum Action: Equatable {
+        case control(PrinterVerb)
+        case files(jobId: String?)
+        /// `body`: the four fields `PhonePrinterSend.readBody` reads; `at`: when
+        /// the phone said it, for the 60 s rule on a relayed start.
+        case send(body: JSONValue, at: Date)
+        case sendStatus(sendId: String)
     }
 
     /// The commands in `events` that should run now: `cmd-printer`, opened
@@ -87,17 +106,31 @@ final class CloudPrinterCommands {
                   case .string(let id)? = o["id"], !id.isEmpty, !seen.contains(id),
                   case .string(let machineId)? = o["machineId"], !machineId.isEmpty,
                   case .string(let word)? = o["verb"] else { continue }
-            let verb: PrinterVerb
+            let action: Action
             switch word {
-            case "pause": verb = .pause
-            case "resume": verb = .resume
-            case "stop": verb = .cancel
+            case "pause": action = .control(.pause)
+            case "resume": action = .control(.resume)
+            case "stop": action = .control(.cancel)
+            case "files":
+                if case .string(let job)? = o["jobId"] { action = .files(jobId: job) } else { action = .files(jobId: nil) }
+            case "send":
+                // Only the send's own fields: `id`, `verb`, `at` are the relay's.
+                var body: [String: JSONValue] = [:]
+                for (k, v) in o where !["id", "machineId", "verb", "at"].contains(k) { body[k] = v }
+                // The phone's own `at`, else the event's: when the start was meant.
+                var said = Calendar.instant(event.at)
+                if case .string(let at)? = o["at"] { said = Calendar.instant(at) }
+                guard let said else { continue }
+                action = .send(body: .object(body), at: said)
+            case "send-status":
+                guard case .string(let sendId)? = o["sendId"] else { continue }
+                action = .sendStatus(sendId: sendId)
             default: continue
             }
             guard fresh(event.at, now: now) else { continue }
             if case .string(let said)? = o["at"], !fresh(said, now: now) { continue }
             seen.insert(id)
-            out.append(Command(id: id, machineId: machineId, verb: verb))
+            out.append(Command(id: id, machineId: machineId, action: action))
         }
         return out
     }
@@ -143,15 +176,24 @@ final class CloudPrinterCommands {
         for command in toRun { handled[command.id] = now }
         remember()
         for command in toRun {
-            let (_, body) = await shop.phonePrinterCommand(command.machineId, command.verb)
+            let body: String
+            switch command.action {
+            case .control(let verb): body = await shop.phonePrinterCommand(command.machineId, verb).1
+            case .files(let job): body = await shop.phonePrinterFiles(command.machineId, jobId: job).1
+            case .send(let send, let at):
+                // The same route, with the 60 s rule on a start (`relayedAt`).
+                body = await shop.phonePrinterSend(command.machineId, body: send, relayedAt: at, now: Date()).1
+            case .sendStatus(let sendId): body = shop.phonePrinterSendStatus(sendId).1
+            }
             var answer: [String: JSONValue] = [:]
             if case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: Data(body.utf8)) { answer = o }
             // Not this Mac's printer to answer for: with two Macs in a shop the
             // phone keeps the first answer, and "not connected" from the Mac
             // that cannot see the printer must not beat "stopped" from the one
-            // that can. Stay quiet and let the other answer.
+            // that can. Stay quiet and let the other answer. A send another Mac
+            // made (`unknown-send` here) is that Mac's to report.
             if case .string(let reason)? = answer["reason"],
-               ["not-found", "not-connected", "not-watched"].contains(reason) { continue }
+               ["not-found", "not-connected", "not-watched", "unknown-send"].contains(reason) { continue }
             answer["id"] = .string(command.id)
             _ = try? await ShopEventPublisher.send(connection, token: token, dek: dek, kind: "cmd-result",
                                                    at: ShopEventPublisher.stamp(Date()), payload: answer,

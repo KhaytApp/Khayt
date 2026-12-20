@@ -45,7 +45,7 @@ enum PrinterSend {
                      engine: KhaytEngine, now: Date = Date(),
                      fetch: ((URLRequest) async throws -> (Data, URLResponse))? = nil) async throws -> Sent {
         guard let type = machine.printerApi?.type, !type.isEmpty else { throw Problem.noConnection }
-        let fit = try await engine.printerUploadCheck(type: type, fileName: file.lastPathComponent)
+        let fit = try await Self.fit(type: type, name: file.lastPathComponent, engine: engine)
         guard fit.ok else {
             switch fit.code {
             case "not_sliced": throw Problem.notSliced
@@ -78,6 +78,13 @@ enum PrinterSend {
         try await PrinterWatch.upload(base, path: request.path, method: request.method,
                                       headers: headers, body: body, fetch: fetch)
         return Sent(remoteName: name, started: startPrint)
+    }
+
+    /// Whether a printer of `type` can be sent a file named `name`: the shared rule
+    /// (`lib/printer-upload.js check`), the one door every send and the phone's
+    /// files list (`Shop+PhonePrinterSend`) ask.
+    static func fit(type: String, name: String, engine: KhaytEngine) async throws -> KhaytEngine.UploadFit {
+        try await engine.printerUploadCheck(type: type, fileName: name)
     }
 
     /// `multipart/form-data`, the file part first and then each field in

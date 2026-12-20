@@ -52,6 +52,9 @@ struct LanServerTests {
         let photoCalls = PrinterCalls()
         /// What `/api/printer/{id}/bed-clear` handed the stubbed hook, in order.
         let bedCalls = PrinterCalls()
+        /// What the Send-to-printer routes handed their stubbed hooks
+        /// ("files M1 S-1", "send M1 <body>", "status <sendId>"), in order.
+        let sendCalls = PrinterCalls()
         /// What `/api/machines/{id}/camera/awake` handed the stubbed hook, in order.
         let awakeCalls = PrinterCalls()
         /// What `/api/orders/{id}/qc-fail` handed the stubbed hook ("<id> <body>"), in order.
@@ -242,6 +245,20 @@ struct LanServerTests {
             host.bedClear = { id in
                 bedCalls.calls.append(id)
                 return (200, #"{"ok":true,"bedClearedAt":"2026-11-22T10:00:00.000Z"}"#)
+            }
+            let sendCalls = self.sendCalls
+            host.printerFiles = { id, job in
+                sendCalls.calls.append("files \(id) \(job ?? "-")")
+                return (200, #"{"ok":true,"files":[],"printer":{"state":"IDLE","mayStart":true,"why":null}}"#)
+            }
+            host.printerSend = { id, body in
+                let text = body.flatMap { try? String(decoding: JSONEncoder().encode($0), as: UTF8.self) } ?? "nil"
+                sendCalls.calls.append("send \(id) \(text)")
+                return (202, #"{"ok":true,"sendId":"x","state":"sending"}"#)
+            }
+            host.printerSendStatus = { sendId in
+                sendCalls.calls.append("status \(sendId)")
+                return (200, #"{"ok":true,"sendId":"x","state":"sent"}"#)
             }
             let lapseCalls = self.lapseCalls
             host.timelapse = { id in
