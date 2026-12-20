@@ -2324,6 +2324,18 @@
 /* The printer camera, larger and live (Figma 413:3 · C). */
 "camera.live.label" = "Caméra de %@";
 "camera.live.hint" = "L’ouvre en plus grand, en direct";
+"camera.away.live.mac" = "En direct depuis votre Mac · %@ · touchez pour agrandir";
+"camera.away.live.computer" = "En direct depuis votre ordinateur · %@ · touchez pour agrandir";
+"camera.away.stale.mac" = "Dernière image de votre Mac · %@ · pas de mise à jour";
+"camera.away.stale.computer" = "Dernière image de votre ordinateur · %@ · pas de mise à jour";
+"camera.away.not_sending.mac" = "Votre Mac n’envoie pas la caméra pour le moment. Ouvrez Khayt sur le Mac, ou regardez de nouveau sur le Wi‑Fi de l’atelier.";
+"camera.away.not_sending.computer" = "Votre ordinateur n’envoie pas la caméra pour le moment. Ouvrez Khayt sur l’ordinateur, ou regardez de nouveau sur le Wi‑Fi de l’atelier.";
+"camera.away.asking" = "Nouvelle demande toutes les 30 s";
+"camera.away.not_for_you" = "Le propriétaire de l’atelier n’a pas activé les caméras pour vous hors de l’atelier.";
+"camera.away.busy" = "Les caméras de l’atelier sont occupées pour le moment. Réessayez dans un petit moment.";
+"camera.away.try_again" = "Réessayer";
+"camera.away.on_wifi" = "Sur le Wi‑Fi de l’atelier, la caméra s’affiche comme d’habitude.";
+"camera.away.unreachable" = "Khayt Cloud n’a pas répondu : la caméra ne peut pas être affichée hors de l’atelier pour le moment.";
 
 /* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
 "ends_at.when" = "Se termine %@";

@@ -2514,6 +2514,8 @@ final class KhaytAPIClient: ObservableObject {
     /// set, the round's session is NOT saved, so a test never writes over the
     /// simulator's own sign-in (Keychain and shared defaults).
     var cloudFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
+    /// The remote camera's cloud calls, faked (RemoteCameraTests).
+    var remoteCameraFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
     /// Tests that check the session is NOT saved again (#3029 race) let the
     /// faked round save, on a simulator whose sign-in they set aside first.
     var cloudSavesForTesting = false

@@ -27,6 +27,7 @@ enum CameraPoll {
 /// kept awake meanwhile by asking the Mac (`KhaytAPIClient.cameraAwake`).
 struct MachineCameraPage: View {
     @EnvironmentObject private var api: KhaytAPIClient
+    @EnvironmentObject private var printers: LivePrinters
     let name: String
     let source: KhaytAPIClient.CameraSource
     /// The machine, for keeping its camera awake through the Mac. Nil: not asked.
@@ -41,6 +42,22 @@ struct MachineCameraPage: View {
     @State private var at: Date?
     @State private var showingLive = false
 
+    /// Off the shop's Wi-Fi with a sign-in: the cloud's way.
+    private var away: Bool {
+        #if DEBUG
+        if source.url.scheme == "sample", UserDefaults.standard.string(forKey: "KhaytCameraAway") != nil { return true }
+        #endif
+        return RemoteCamera.away(liveSource: printers.source, signedIn: api.cloud != nil, machineId: machineId)
+    }
+
+    /// The machine the cloud is asked about (the drawn sample's own, for screenshots).
+    private var awayMachine: String? {
+        #if DEBUG
+        if source.url.scheme == "sample" { return "sample" }
+        #endif
+        return machineId
+    }
+
     /// The camera box's tallest on the page: 60% of the screen.
     static var maxFrameHeight: CGFloat {
         let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 844
@@ -48,6 +65,24 @@ struct MachineCameraPage: View {
     }
 
     var body: some View {
+        Group {
+            if away, let machine = awayMachine {
+                RemoteCameraPage(name: name, source: source,
+                                 watch: RemoteCameraWatch(machine: machine, key: api.cameraKey, calls: .cloud(api)))
+            } else { shopPage }
+        }
+        .background(KhaytDesign.ground.ignoresSafeArea())
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $showingLive) {
+            CameraLiveView(name: name, rotate: source.rotate, flipH: source.flipH, flipV: source.flipV,
+                           frame: $frame, at: $at) { await fetch() }
+        }
+    }
+
+    // MARK: - On the shop's Wi-Fi (A)
+
+    private var shopPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // The frame's own ratio, whole (Figma 413:3 · A, B): never a
@@ -75,13 +110,6 @@ struct MachineCameraPage: View {
                 }
             }
             .padding(16)
-        }
-        .background(KhaytDesign.ground.ignoresSafeArea())
-        .navigationTitle(name)
-        .navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(isPresented: $showingLive) {
-            CameraLiveView(name: name, rotate: source.rotate, flipH: source.flipH, flipV: source.flipV,
-                           frame: $frame, at: $at) { await fetch() }
         }
         .task {
             // While the page is open; SwiftUI cancels the task when it closes.
