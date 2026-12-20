@@ -61,7 +61,8 @@ extension KhaytAPIClient {
         if let book = writableBook, book.exists {
             let out: DuplicateJob.Outcome
             do {
-                out = try await BookWriter(book: book).duplicate(id, body: bytes, engine: BookReader.appWideEngine())
+                out = try await BookWriter(book: book).duplicate(id, body: bytes, engine: BookReader.appWideEngine(),
+                                                                  owner: invoiceNumberOwner)
             } catch BookWriter.Refusal.noSuchOrder {
                 // Gone from the book between the rule and the write: nothing was added.
                 throw DuplicateProblem.refused(L10n.tr("dup.gone"))

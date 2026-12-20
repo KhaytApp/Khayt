@@ -1,0 +1,2 @@
+- iPhone: a job made on the phone (new job, duplicate, QC reprint) now names the paired Mac or PC that numbers it, so it gets the shop's next sequential invoice number when that computer receives it. The phone never numbers a job itself.
+- iPhone: until that number arrives, the job's invoice can't be shared or printed, and the page says it gets its number once the shop's computer has the job.

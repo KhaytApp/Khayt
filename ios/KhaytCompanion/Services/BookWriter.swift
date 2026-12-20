@@ -1990,7 +1990,11 @@ struct BookWriter {
     /// Written at the FRONT of `printLog`, as the endpoint does. The fold on
     /// the Mac appends a record it has not seen, so there it lands at the end;
     /// screens order by date and `queuePos`, not by position in the array.
-    func addOrder(_ draft: NewOrderDraft, machines: [MachineInfo], now: Date = Date()) throws -> [String: JSONValue] {
+    ///
+    /// `owner`: the computer that numbers it (InvoiceOwner), named on the job
+    /// unless it is a quote. Nil marks nothing: its id stays its number.
+    func addOrder(_ draft: NewOrderDraft, machines: [MachineInfo], owner: String? = nil,
+                  now: Date = Date()) throws -> [String: JSONValue] {
         var made: [String: JSONValue] = [:]
         var settings: [String: JSONValue] = [:]
         var clients: [JSONValue] = []
@@ -1998,8 +2002,9 @@ struct BookWriter {
         if case .object(let s)? = store["settings"] { settings = s }
         if case .array(let c)? = store["clients"] { clients = c }
         try book.insertRecord(BookEdit(.newJob), collection: "printLog", atFront: true) { rows in
-            made = try Self.orderRecord(from: draft, settings: settings, machines: machines,
-                                        existing: rows, clients: clients, now: now)
+            made = InvoiceOwner.mark(try Self.orderRecord(from: draft, settings: settings, machines: machines,
+                                                          existing: rows, clients: clients, now: now),
+                                     owner: owner)
             return made
         }
         return made

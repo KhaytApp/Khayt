@@ -25,6 +25,7 @@ extension BookWriter {
     func duplicate(_ id: String, body: Data, engine: KhaytEngine, now: Date = Date(),
                    language: String = Locale.current.language.languageCode?.identifier ?? "en",
                    zone: TimeZone = .current,
+                   owner: String? = nil,
                    overheadPerHour: ((_ settings: [String: JSONValue], _ machines: [JSONValue],
                                       _ orders: [JSONValue], _ today: String) async throws -> Double)? = nil)
         async throws -> DuplicateJob.Outcome {
@@ -73,7 +74,7 @@ extension BookWriter {
                 if case .object(let o) = $0 { return o["id"] == .string(id) }
                 return false
             }) else { throw Refusal.noSuchOrder }
-        }, make: { _ in order })
+        }, make: { _ in InvoiceOwner.mark(order, owner: owner) })
         return out
     }
 

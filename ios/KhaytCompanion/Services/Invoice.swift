@@ -35,7 +35,8 @@ enum InvoiceRefusal: Equatable {
     case quote
     /// A cancelled job is never invoiced.
     case cancelled
-    /// An accepted quote the Mac or the PC has not numbered yet.
+    /// Owed a number the Mac or the PC has not given yet: an accepted quote,
+    /// or a job this phone made (InvoiceOwner). Never shared or printed so.
     case notNumbered
     /// The shared document could not be built.
     case failed
@@ -215,6 +216,8 @@ extension BookReader {
     /// asking; a finished job gets its invoice.
     nonisolated static func offersProforma(_ order: [String: JSONValue]) -> Bool {
         guard number(order["price"]) > 0 else { return false }
+        // Owed its number: no paper at all until the computer numbers it (Fable, #3493 PR C LOW 8).
+        if InvoiceOwner.owesNumber(order) { return false }
         return offersProforma(status: text(order["status"]) ?? "")
     }
 

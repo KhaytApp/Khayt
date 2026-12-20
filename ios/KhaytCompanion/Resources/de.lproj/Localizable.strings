@@ -928,7 +928,7 @@
 "invoice.refused.missing" = "Dieser Auftrag ist nicht in der Kopie des Buchs auf dem iPhone. Hole das Buch im WLAN des Shops erneut.";
 "invoice.refused.quote" = "Das ist noch ein Angebot. Eine Rechnung gibt es, sobald der Kunde zustimmt.";
 "invoice.refused.cancelled" = "Ein stornierter Auftrag hat keine Rechnung.";
-"invoice.refused.not_numbered" = "Diese Rechnung braucht zuerst ihre Nummer. Öffne sie einmal auf dem Mac oder PC, wo sie nummeriert wird, dann erscheint sie hier.";
+"invoice.refused.not_numbered" = "Diese Rechnung bekommt ihre Nummer vom Computer des Shops, sobald er diesen Auftrag hat. Teile oder drucke sie danach.";
 "invoice.refused.failed" = "Die Rechnung konnte nicht erstellt werden. Versuche es erneut oder öffne sie auf dem Mac oder PC.";
 
 "api.request_failed" = "Anfrage fehlgeschlagen (HTTP %lld)";
