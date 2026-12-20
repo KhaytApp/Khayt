@@ -13,7 +13,8 @@
   "waitingListHistory",
   "consumables",
   "stockMoves",
-  "stockSuperseded"
+  "stockSuperseded",
+  "purchaseOrders"
  ],
  "ledger": [
   "stockMoves",

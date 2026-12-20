@@ -3067,10 +3067,15 @@ final class LanServer {
     /// them yet, but one will in Phase 1, and an older Mac that dropped them with a 200 would let the
     /// phone count its batch delivered while the records never landed. Carried from now; the
     /// winner fold is 0.3, and their tombstones are dropped (above).
+    /// `purchaseOrders` (Dec 2026): the phone lists, raises and receives orders. A Receive
+    /// sends the order, the spool or consumable and the expense, whole, in one batch
+    /// (`test/fixtures/po-phone-write-vectors.json`); the phone applies the rule
+    /// (`lib/purchase-orders.js receive`) and this Mac folds what arrives.
     nonisolated static let phoneWritable: Set<String> = [
         "printLog", "inventory", "waitingList", "expenses", "wasteLog", "clients", "suppliers",
         "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables",
         "stockMoves", "stockSuperseded",
+        "purchaseOrders",
     ]
 
     nonisolated static let storefrontHookPath = "/api/webhook/"
