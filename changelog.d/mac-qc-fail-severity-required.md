@@ -1,0 +1,1 @@
+- **Fail QC from a phone needs a severity.** The desktop and the Mac now refuse a phone's Fail QC that names no severity (`400 severity_required`) instead of filing it as Major. The iPhone app already asks for one before it sends.

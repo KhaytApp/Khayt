@@ -1874,7 +1874,7 @@ Body (all optional):
 | Status | Body |
 |---|---|
 | 200 | `{"ok":true,"ending":"scrap"\|"requeue","order":{id,status,qcStatus,scrapped},"waste":{…},"deducted":<g>}` |
-| 400 | `code`: `idempotency_key_required` (no `Idempotency-Key` header), `bad_body`, `cancel_not_an_outcome`, `bad_outcome`, `bad_weight` (past the cap: with `params.max`), `bad_severity`, `unknown_inspector` (an `inspector` who is not one of the book's active `operators`, by id) |
+| 400 | `code`: `idempotency_key_required` (no `Idempotency-Key` header), `bad_body`, `cancel_not_an_outcome`, `bad_outcome`, `bad_weight` (past the cap: with `params.max`), `severity_required` (no `severity`: missing, `null` or empty; it is never assumed), `bad_severity`, `unknown_inspector` (an `inspector` who is not one of the book's active `operators`, by id) |
 | 404 | `{"error":"Order not found","code":"gone"}` |
 | 409 | `code`: `not_in_qc` or `scrapped` (`lib/qc-failure.js` `check`); `outcome_changed` with `params.ending`, the ending the setting gives now; `inspector_required`; or the status rule's own code (`wip_blocked`, …) with its `params`, when QC is off and the move back to Pending is refused |
 | 503 | `{"ok":false,"reason":"busy"}`, `Retry-After: 2`: the book is not read yet |
