@@ -68,6 +68,11 @@ public enum PhonePrinterSend {
         public let sendable: Bool
         public let code: String?
 
+        public init(id: String, name: String, kind: String?, slicedAt: String?, sendable: Bool, code: String?) {
+            self.id = id; self.name = name; self.kind = kind; self.slicedAt = slicedAt
+            self.sendable = sendable; self.code = code
+        }
+
         public var json: JSONValue {
             var o: [String: JSONValue] = ["id": .string(id), "name": .string(name), "kind": kind.map(JSONValue.string) ?? .null,
                                           "slicedAt": slicedAt.map(JSONValue.string) ?? .null, "sendable": .bool(sendable)]
@@ -197,12 +202,31 @@ public enum PhonePrinterSend {
         return out
     }
 
+    /// When a print was last STARTED on each machine (`lastStartedByMachine`): the
+    /// jobs' print runs the printer was told to start, latest per machine.
+    public static func lastStartedByMachine(_ orders: [JSONValue]) -> [String: Double] {
+        var out: [String: Double] = [:]
+        for case .object(let o) in orders {
+            guard case .array(let runs)? = o["printRuns"] else { continue }
+            for case .object(let r) in runs {
+                guard r["started"] == .bool(true), let id = string(r["machineId"]), !id.isEmpty,
+                      let at = parseMs(string(r["at"])) else { continue }
+                if !(out[id].map { $0 >= at } ?? false) { out[id] = at }
+            }
+        }
+        return out
+    }
+
     /// `startGate`: nil when a phone may start a print on this printer now;
     /// otherwise the `why` of a `409 start-refused`: `not-idle`, `bed-not-clear`
     /// or `bed-unknown`. The bed rule is auto-dispatch `bedState`; a printer that
-    /// clears its own bed passes it.
+    /// clears its own bed passes it. `busy`: the computer is sending to or
+    /// commanding it now (`not-idle`). A print STARTED after the last clear is on
+    /// the bed (`lastStartedByMachine`), finished or not.
     public static func startGate(machine: [String: JSONValue], live: [String: JSONValue],
-                                 lastFinishedByMachine: [String: Double]) -> String? {
+                                 lastFinishedByMachine: [String: Double],
+                                 lastStartedByMachine: [String: Double] = [:], busy: Bool = false) -> String? {
+        if busy { return "not-idle" }
         guard let state = string(live["state"]), !state.isEmpty, idleWords.contains(word(state)) else { return "not-idle" }
         if machine["clearsOwnBed"] == .bool(true) { return nil }
         // An idle printer is never "finished", so bedState's ended-print branch does not apply.
@@ -211,6 +235,7 @@ public enum PhonePrinterSend {
         if let t = parseMs(string(live["lastFinishedAt"])) { finished.append(t) }
         if let t = parseMs(string(machine["lastFinishedAt"])) { finished.append(t) }
         if let id = string(machine["id"]), let t = lastFinishedByMachine[id] { finished.append(t) }
+        if let id = string(machine["id"]), let t = lastStartedByMachine[id] { finished.append(t) }
         if let last = finished.max(), cleared < last { return "bed-not-clear" }
         return nil
     }

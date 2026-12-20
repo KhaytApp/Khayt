@@ -25,7 +25,8 @@ struct PhonePrinterSendVectorTests {
     @Test func theFileIsTheOneLibIsHeldTo() {
         #expect(Self.section("files").count == 5)
         #expect(Self.section("body").count == 10)
-        #expect(Self.section("start").count == 10)
+        #expect(Self.section("start").count == 16)
+        #expect(Self.section("lastStarted").count == 2)
         #expect(Self.section("replies").count == 29)
     }
 
@@ -71,11 +72,26 @@ struct PhonePrinterSendVectorTests {
     @Test func startGate() {
         for v in Self.section("start") {
             let why = Self.str(v["why"]) ?? "?"
-            var last: [String: Double] = [:]
-            for (k, t) in Self.obj(Self.obj(v["opts"])["lastFinishedByMachine"]) { if case .number(let n) = t { last[k] = n } }
+            let opts = Self.obj(v["opts"])
             let got = PhonePrinterSend.startGate(machine: Self.obj(v["machine"]), live: Self.obj(v["live"]),
-                                                 lastFinishedByMachine: last)
+                                                 lastFinishedByMachine: Self.ms(opts["lastFinishedByMachine"]),
+                                                 lastStartedByMachine: Self.ms(opts["lastStartedByMachine"]),
+                                                 busy: opts["busy"] == .bool(true))
             #expect(got == Self.str(v["expect"]), Comment(rawValue: why))
+        }
+    }
+
+    static func ms(_ v: JSONValue?) -> [String: Double] {
+        var out: [String: Double] = [:]
+        for (k, t) in obj(v) { if case .number(let n) = t { out[k] = n } }
+        return out
+    }
+
+    @Test func lastStarted() {
+        for v in Self.section("lastStarted") {
+            var orders: [JSONValue] = []
+            if case .array(let list)? = v["orders"] { orders = list }
+            #expect(PhonePrinterSend.lastStartedByMachine(orders) == Self.ms(v["expect"]), Comment(rawValue: Self.str(v["why"]) ?? "?"))
         }
     }
 

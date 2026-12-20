@@ -251,12 +251,12 @@ struct LanServerTests {
                 sendCalls.calls.append("files \(id) \(job ?? "-")")
                 return (200, #"{"ok":true,"files":[],"printer":{"state":"IDLE","mayStart":true,"why":null}}"#)
             }
-            host.printerSend = { id, body in
+            host.printerSend = { id, body, _ in
                 let text = body.flatMap { try? String(decoding: JSONEncoder().encode($0), as: UTF8.self) } ?? "nil"
                 sendCalls.calls.append("send \(id) \(text)")
                 return (202, #"{"ok":true,"sendId":"x","state":"sending"}"#)
             }
-            host.printerSendStatus = { sendId in
+            host.printerSendStatus = { sendId, _ in
                 sendCalls.calls.append("status \(sendId)")
                 return (200, #"{"ok":true,"sendId":"x","state":"sent"}"#)
             }

@@ -17,11 +17,14 @@ import KhaytCore
 ///
 /// The cloud keeps a shop's last 50 events for a day, and `GET /events` hands
 /// back whatever is newer than `since`, so a restarted Mac would otherwise
-/// see every command again. A command is run only when both the event's `at`
-/// and the phone's own `at` are within `maxAge` of now (and not from the
-/// future beyond a small skew), and only once per command `id`: a replayed,
-/// backfilled or doubly-delivered event never stops a second print. The first
-/// poll after launch starts `maxAge` ago, so nothing older is even fetched.
+/// see every command again. A command is run only when the event's `at`, the
+/// phone's own sealed `at` (required) and the server's `receivedAt` (when
+/// sent) are all within `maxAge` of now (and not from the future beyond a
+/// small skew), and only once per command `id`: a replayed, backfilled or
+/// doubly-delivered event never stops a second print. "Now" is the server's
+/// `now` when `GET /events` sends one (khayt-cloud #301), else this Mac's
+/// clock; the first poll asks with no cursor, so a Mac whose clock runs ahead
+/// skips nothing.
 ///
 /// Who may command: whoever can post a shop event (the cloud asks for a write
 /// role) AND holds the shop's key (or the ciphertext does not open). This Mac
@@ -64,19 +67,54 @@ final class CloudPrinterCommands {
         let kind: String
         let at: String
         let ciphertext: SyncCrypto.Blob?
+        /// Who posted it, stamped by the server from the posting token and never
+        /// read from the body (khayt-cloud api-contract, "`by` on every `cmd-*`
+        /// event", live since Dec 6). `role`: owner, manager or operator, never
+        /// empty (a viewer cannot post); `account`: the account id, or "shop" for
+        /// the shop's own token and an email-less device token.
+        var by: By? = nil
+        /// The server's clock when it accepted the event (coming, Dec 2026). The
+        /// phone's `at` and the event's `at` are the phone's clock.
+        var receivedAt: String? = nil
     }
-    private struct Events: Decodable { let events: [Event] }
+    struct By: Decodable, Equatable {
+        let role: String?
+        let account: String?
+    }
+    private struct Events: Decodable {
+        let events: [Event]
+        /// The server's clock when it answered (khayt-cloud #301). Ages and the
+        /// `since` cursor are judged against it when it is there, so a Mac whose
+        /// clock is wrong neither skips commands nor runs old ones.
+        var now: String? = nil
+    }
+
+    /// The clock a poll judges by: the server's `now` when it sent one and it
+    /// reads, else this Mac's.
+    nonisolated static func clock(serverNow: String?, local: Date) -> Date {
+        serverNow.flatMap { Calendar.instant($0) } ?? local
+    }
 
     struct Command: Equatable {
         let id: String
         let machineId: String
         let action: Action
+        /// The poster's role, as the server stamped it.
+        var role: String = "owner"
+        /// The poster's account (`by.account`): a send is answered only to it.
+        var account: String = ""
 
-        init(id: String, machineId: String, action: Action) {
-            self.id = id; self.machineId = machineId; self.action = action
+        init(id: String, machineId: String, action: Action, role: String = "owner", account: String = "") {
+            self.id = id; self.machineId = machineId; self.action = action; self.role = role; self.account = account
         }
-        init(id: String, machineId: String, verb: PrinterVerb) {
-            self.init(id: id, machineId: machineId, action: .control(verb))
+        init(id: String, machineId: String, verb: PrinterVerb, role: String = "owner", account: String = "") {
+            self.init(id: id, machineId: machineId, action: .control(verb), role: role, account: account)
+        }
+
+        /// The per-printer verb the shop's limits are asked for (`rbac canPrinter`).
+        var printerVerb: String {
+            if case .control = action { return "control" }
+            return "send"
         }
     }
 
@@ -86,26 +124,64 @@ final class CloudPrinterCommands {
     enum Action: Equatable {
         case control(PrinterVerb)
         case files(jobId: String?)
-        /// `body`: the four fields `PhonePrinterSend.readBody` reads; `at`: when
-        /// the phone said it, for the 60 s rule on a relayed start.
-        case send(body: JSONValue, at: Date)
+        /// `body`: the four fields `PhonePrinterSend.readBody` reads.
+        /// `at`: when it was said, for the 60 s rule on a relayed start: the
+        /// OLDEST of the server's `receivedAt`, the event's `at` and the phone's
+        /// `at`, so no one clock alone can make a start look fresh; `distantPast`
+        /// when any of them is more than `startAhead` in the future.
+        /// `computer`: the Mac the phone meant (`/api/devices/self` `computer`);
+        /// another Mac stays quiet, so two Macs watching one printer never both send.
+        case send(body: JSONValue, at: Date, computer: String?)
         case sendStatus(sendId: String)
     }
 
+    /// How far ahead of this Mac's clock a relayed START may be stamped (Fable, #3504).
+    nonisolated static let startAhead: TimeInterval = 5
+    /// The roles a stamped `by` may carry; anything else is not run.
+    nonisolated static let roles: Set<String> = ["owner", "manager", "operator"]
+
     /// The commands in `events` that should run now: `cmd-printer`, opened
-    /// with the shop key, fresh, of a known verb, and not already handled.
-    /// Pure, for the tests.
+    /// with the shop key, STAMPED by the server (`by`), fresh, of a known verb,
+    /// and not already handled. Pure, for the tests.
     nonisolated static func commands(_ events: [Event], dek: Data, now: Date,
                                      handled: Set<String>) -> [Command] {
+        read(events, dek: dek, now: now, handled: handled).run
+    }
+
+    /// `commands`, and `spent`: the id of every `cmd-printer` that opened, run
+    /// or not. All of them are recorded as handled, so a command refused now (too
+    /// old, stamped in the future, unstamped, unknown) is never run later, when
+    /// its clock has caught up.
+    nonisolated static func read(_ events: [Event], dek: Data, now: Date,
+                                 handled: Set<String>) -> (run: [Command], spent: [String]) {
         var out: [Command] = []
+        var spent: [String] = []
         var seen = handled
         for event in events where event.kind == "cmd-printer" {
             guard let blob = event.ciphertext,
                   let plain = try? SyncCrypto.openStore(blob, dek: dek),
                   case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: plain),
-                  case .string(let id)? = o["id"], !id.isEmpty, !seen.contains(id),
+                  case .string(let id)? = o["id"], !id.isEmpty, !seen.contains(id) else { continue }
+            seen.insert(id)
+            spent.append(id)
+            // Unstamped: a server before `by`, or an event stored before it. Not
+            // run: who sent it is the whole question (Fable, #3504 review).
+            guard let by = event.by else { continue }
+            // Never empty on the wire: the server writes "owner" for an owner
+            // (khayt-cloud server.js, POST /events: `role: who.role || 'owner'`;
+            // #301 "by.role is never empty"). An empty, missing or unknown role
+            // is carried through and REFUSED in `answer` (`role-scope`), never
+            // read as the owner.
+            let role = by.role ?? ""
+            guard
                   case .string(let machineId)? = o["machineId"], !machineId.isEmpty,
                   case .string(let word)? = o["verb"] else { continue }
+            // The phone's own `at`, sealed with the command, is REQUIRED: a
+            // ciphertext posted again gets a fresh server time and a fresh event
+            // `at`, but not a fresh sealed one, so a replay is bounded by
+            // `maxAge`, inside the time a handled id is remembered.
+            guard fresh(event.at, now: now), case .string(let said)? = o["at"], fresh(said, now: now) else { continue }
+            if let received = event.receivedAt, !fresh(received, now: now) { continue }
             let action: Action
             switch word {
             case "pause": action = .control(.pause)
@@ -114,25 +190,27 @@ final class CloudPrinterCommands {
             case "files":
                 if case .string(let job)? = o["jobId"] { action = .files(jobId: job) } else { action = .files(jobId: nil) }
             case "send":
-                // Only the send's own fields: `id`, `verb`, `at` are the relay's.
+                // Only the send's own fields: `id`, `machineId`, `verb`, `at` and
+                // `computer` are the relay's.
                 var body: [String: JSONValue] = [:]
-                for (k, v) in o where !["id", "machineId", "verb", "at"].contains(k) { body[k] = v }
-                // The phone's own `at`, else the event's: when the start was meant.
-                var said = Calendar.instant(event.at)
-                if case .string(let at)? = o["at"] { said = Calendar.instant(at) }
-                guard let said else { continue }
-                action = .send(body: .object(body), at: said)
+                for (k, v) in o where !["id", "machineId", "verb", "at", "computer"].contains(k) { body[k] = v }
+                var stamps = [Calendar.instant(event.at)]
+                if case .string(let at)? = o["at"] { stamps.append(Calendar.instant(at)) }
+                if let received = event.receivedAt { stamps.append(Calendar.instant(received)) }
+                let known = stamps.compactMap { $0 }
+                guard known.count == stamps.count, let oldest = known.min(), let newest = known.max() else { continue }
+                let said = newest.timeIntervalSince(now) > startAhead ? Date.distantPast : oldest
+                var computer: String?
+                if case .string(let c)? = o["computer"] { computer = c }
+                action = .send(body: .object(body), at: said, computer: computer)
             case "send-status":
                 guard case .string(let sendId)? = o["sendId"] else { continue }
                 action = .sendStatus(sendId: sendId)
             default: continue
             }
-            guard fresh(event.at, now: now) else { continue }
-            if case .string(let said)? = o["at"], !fresh(said, now: now) { continue }
-            seen.insert(id)
-            out.append(Command(id: id, machineId: machineId, action: action))
+            out.append(Command(id: id, machineId: machineId, action: action, role: role, account: by.account ?? ""))
         }
-        return out
+        return (out, spent)
     }
 
     nonisolated static func fresh(_ stamp: String, now: Date) -> Bool {
@@ -153,8 +231,10 @@ final class CloudPrinterCommands {
         defer { inFlight = false }
         lastPoll = now
         guard let token = try? await Secrets.open(connection.storedToken, for: build), !token.isEmpty else { return }
-        let from = since ?? now.addingTimeInterval(-Self.maxAge)
-        let tail = "/events?since=" + ShopEventPublisher.stamp(from)
+        // The first poll asks with no cursor: this Mac's clock may be ahead of
+        // the server's, and a cursor from it would skip commands. What is too old
+        // is left out by the server's `now` below, and what ran is remembered.
+        let tail = since.map { "/events?since=" + ShopEventPublisher.stamp($0) } ?? "/events"
         guard var request = try? CloudReader.request(connection, token: token, method: "GET", tail: tail) else { return }
         request.timeoutInterval = 15
         guard let (data, response) = try? await fetch(request),
@@ -166,25 +246,54 @@ final class CloudPrinterCommands {
         // Capped at now + skew: one event stamped in the future (a wrong
         // clock anywhere in the shop) must not move `since` past every later
         // command and silence the relay until the app restarts.
+        let serverClock = Self.clock(serverNow: list.now, local: now)
+        let from = since ?? serverClock.addingTimeInterval(-Self.maxAge)
         if let newest = list.events.compactMap({ Calendar.instant($0.at) }).max() {
-            since = max(from, min(newest, now.addingTimeInterval(Self.skew)).addingTimeInterval(-1))
+            since = max(from, min(newest, serverClock.addingTimeInterval(Self.skew)).addingTimeInterval(-1))
         } else {
             since = from
         }
-        handled = handled.filter { now.timeIntervalSince($0.value) < Self.maxAge * 5 }
-        let toRun = Self.commands(list.events, dek: dek, now: now, handled: Set(handled.keys))
-        for command in toRun { handled[command.id] = now }
+        handled = handled.filter { serverClock.timeIntervalSince($0.value) < Self.maxAge * 5 }
+        let read = Self.read(list.events, dek: dek, now: serverClock, handled: Set(handled.keys))
+        // Every command that opened is spent, run or not: one refused as too old
+        // or stamped ahead is never run once its clock catches up.
+        for id in read.spent { handled[id] = serverClock }
         remember()
-        for command in toRun {
-            let body: String
-            switch command.action {
-            case .control(let verb): body = await shop.phonePrinterCommand(command.machineId, verb).1
-            case .files(let job): body = await shop.phonePrinterFiles(command.machineId, jobId: job).1
-            case .send(let send, let at):
-                // The same route, with the 60 s rule on a start (`relayedAt`).
-                body = await shop.phonePrinterSend(command.machineId, body: send, relayedAt: at, now: Date()).1
-            case .sendStatus(let sendId): body = shop.phonePrinterSendStatus(sendId).1
+        for command in read.run {
+            if let answer = await Self.answer(command, shop: shop, now: serverClock) {
+                var reply = answer
+                reply["id"] = .string(command.id)
+                _ = try? await ShopEventPublisher.send(connection, token: token, dek: dek, kind: "cmd-result",
+                                                       at: ShopEventPublisher.stamp(Date()), payload: reply,
+                                                       fetch: fetch)
             }
+        }
+    }
+
+    /// What this Mac answers `command`, or nil to stay quiet. The poster's
+    /// stamped role is asked first, against the shop's own per-printer limits
+    /// (`rbac canPrinter`, the rule the LAN gate asks of a phone's role): pause,
+    /// resume and stop need "control", the Send-to-printer verbs "send".
+    static func answer(_ command: Command, shop: Shop, now: Date = Date()) async -> [String: JSONValue]? {
+        guard Self.roles.contains(command.role), shop.relayedRoleAllows(command.role, verb: command.printerVerb) else {
+            return ["ok": .bool(false), "reason": .string("role-scope"), "required": .string("machines:control")]
+        }
+        let who = "account:" + command.account
+        let body: String
+        switch command.action {
+        case .control(let verb): body = await shop.phonePrinterCommand(command.machineId, verb).1
+        case .files(let job): body = await shop.phonePrinterFiles(command.machineId, jobId: job).1
+        case .send(let send, let at, let computer):
+            // Meant for another Mac: its to answer, not this one's.
+            if let computer, computer != Shop.linkedComputerId() { return nil }
+            guard computer != nil else {
+                return ["ok": .bool(false), "reason": .string("bad-body"), "field": .string("computer")]
+            }
+            // The same route, with the 60 s rule on a start (`relayedAt`).
+            body = await shop.phonePrinterSend(command.machineId, body: send, who: who, relayedAt: at, now: now).1
+        case .sendStatus(let sendId): body = shop.phonePrinterSendStatus(sendId, who: who, now: now).1
+        }
+        do {
             var answer: [String: JSONValue] = [:]
             if case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: Data(body.utf8)) { answer = o }
             // Not this Mac's printer to answer for: with two Macs in a shop the
@@ -193,11 +302,8 @@ final class CloudPrinterCommands {
             // that can. Stay quiet and let the other answer. A send another Mac
             // made (`unknown-send` here) is that Mac's to report.
             if case .string(let reason)? = answer["reason"],
-               ["not-found", "not-connected", "not-watched", "unknown-send"].contains(reason) { continue }
-            answer["id"] = .string(command.id)
-            _ = try? await ShopEventPublisher.send(connection, token: token, dek: dek, kind: "cmd-result",
-                                                   at: ShopEventPublisher.stamp(Date()), payload: answer,
-                                                   fetch: fetch)
+               ["not-found", "not-connected", "not-watched", "unknown-send"].contains(reason) { return nil }
+            return answer
         }
     }
 }

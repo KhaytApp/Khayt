@@ -12,6 +12,7 @@ import KhaytCore
 @Suite(.serialized)
 struct LanPhonePrinterSendTests {
     static let sendId = "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11"
+    static let me = "device:phone-1"
 
     static func body(start: JSONValue? = nil, file: String = "f3", sendId: String = sendId) -> JSONValue {
         var o: [String: JSONValue] = ["sendId": .string(sendId), "jobId": .string("S-1041"), "file": .string(file)]
@@ -149,28 +150,28 @@ struct LanPhonePrinterSendTests {
     func refusals() async throws {
         let starting = Shop()
         if starting.engine == nil {
-            #expect(await starting.phonePrinterSend("M1", body: Self.body()).0 == 503)
+            #expect(await starting.phonePrinterSend("M1", body: Self.body(), who: Self.me).0 == 503)
             #expect(await starting.phonePrinterFiles("M1", jobId: "S-1").0 == 503)
         }
         let shop = await Self.sampleShop()
         let now = Date()
         // start as a string is never read as true.
-        let loose = await shop.phonePrinterSend("no-such", body: Self.body(start: .string("true")))
+        let loose = await shop.phonePrinterSend("no-such", body: Self.body(start: .string("true")), who: Self.me)
         #expect(loose.0 == 400 && Self.json(loose.1)["field"] == .string("start"))
         // A stale relayed START sends nothing; an upload-only one is not refused for age.
-        let stale = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)),
+        let stale = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
                                                 relayedAt: now.addingTimeInterval(-61), now: now)
         #expect(stale.0 == 409 && Self.json(stale.1)["reason"] == .string("stale"))
-        let fresh = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)),
+        let fresh = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
                                                 relayedAt: now.addingTimeInterval(-59), now: now)
         #expect(Self.json(fresh.1)["reason"] == .string("not-found"))
-        let uploadOnly = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(false)),
+        let uploadOnly = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(false)), who: Self.me,
                                                      relayedAt: now.addingTimeInterval(-600), now: now)
         #expect(Self.json(uploadOnly.1)["reason"] == .string("not-found"))
         #expect(shop.phoneSends.entries.isEmpty, "nothing refused is held as a send")
         // A machine the book has: refused before any file is looked at, sending nothing.
         if let machine = shop.machinesInUse.first {
-            let (status, text) = await shop.phonePrinterSend(machine.id, body: Self.body(start: .bool(true)))
+            let (status, text) = await shop.phonePrinterSend(machine.id, body: Self.body(start: .bool(true)), who: Self.me)
             let reason = Self.json(text)["reason"]
             #expect(status == 409, "\(text)")
             #expect([.string("not-connected"), .string("not-watched"), .string("read-only")].contains(reason))
@@ -184,22 +185,22 @@ struct LanPhonePrinterSendTests {
         let shop = await Self.sampleShop()
         let now = Date()
         let body = try #require({ if case .ok(let b) = PhonePrinterSend.readBody(Self.body(start: .bool(true))) { return b }; return nil }())
-        shop.phoneSends.put(Self.sendId, .init(machineId: "M1", body: body, state: "sending", at: now))
+        shop.phoneSends.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
         shop.phoneSends.finish(Self.sendId, .sent(started: true))
         // Answered from the log, whatever the machine is now (it is not in this book).
-        let again = await shop.phonePrinterSend("M1", body: Self.body(start: .bool(true)), now: now)
+        let again = await shop.phonePrinterSend("M1", body: Self.body(start: .bool(true)), who: Self.me, now: now)
         #expect(again.0 == 200)
         #expect(Self.json(again.1)["state"] == .string("printing"))
         for other in [Self.body(start: .bool(false)), Self.body(start: .bool(true), file: "f4")] {
-            let changed = await shop.phonePrinterSend("M1", body: other, now: now)
+            let changed = await shop.phonePrinterSend("M1", body: other, who: Self.me, now: now)
             #expect(changed.0 == 409 && Self.json(changed.1)["reason"] == .string("changed"))
         }
-        let elsewhere = await shop.phonePrinterSend("M2", body: Self.body(start: .bool(true)), now: now)
+        let elsewhere = await shop.phonePrinterSend("M2", body: Self.body(start: .bool(true)), who: Self.me, now: now)
         #expect(Self.json(elsewhere.1)["reason"] == .string("changed"))
         // The status route reads the same entry; a day later it is gone.
-        #expect(shop.phonePrinterSendStatus(Self.sendId, now: now).0 == 200)
-        #expect(shop.phonePrinterSendStatus(Self.sendId, now: now.addingTimeInterval(24 * 3600 + 1)).0 == 404)
-        #expect(shop.phonePrinterSendStatus("not-a-send-id", now: now).1.contains("unknown-send"))
+        #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now).0 == 200)
+        #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now.addingTimeInterval(24 * 3600 + 1)).0 == 404)
+        #expect(shop.phonePrinterSendStatus("not-a-send-id", who: Self.me, now: now).1.contains("unknown-send"))
     }
 
     // MARK: - The send log
@@ -212,7 +213,7 @@ struct LanPhonePrinterSendTests {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
         let log = PhoneSendLog(defaults: defaults)
-        log.put(Self.sendId, .init(machineId: "M1", body: body, state: "sending", at: now))
+        log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
         let restarted = PhoneSendLog(defaults: defaults)
         #expect(restarted.entry(Self.sendId, now: now)?.body == body)
         #expect(restarted.entry(Self.sendId, now: now.addingTimeInterval(24 * 3600)) == nil)
@@ -224,15 +225,15 @@ struct LanPhonePrinterSendTests {
         ]
         for (outcome, state, reason) in cases {
             let l = PhoneSendLog(defaults: nil)
-            l.put(Self.sendId, .init(machineId: "M1", body: body, state: "sending", at: now))
+            l.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
             l.finish(Self.sendId, outcome)
             let e = try #require(l.entry(Self.sendId, now: now))
             #expect(e.state == state && e.reason == reason, "\(outcome)")
         }
         // An old entry is dropped when the next is written.
         let l = PhoneSendLog(defaults: nil)
-        l.put("old-send-id-0000000", .init(machineId: "M1", body: body, state: "sent", at: now))
-        l.put(Self.sendId, .init(machineId: "M1", body: body, state: "sending", at: now.addingTimeInterval(25 * 3600)))
+        l.put("old-send-id-0000000", .init(machineId: "M1", body: body, who: Self.me, state: "sent", at: now))
+        l.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now.addingTimeInterval(25 * 3600)))
         #expect(Array(l.entries.keys) == [Self.sendId])
     }
 
@@ -252,9 +253,9 @@ struct LanPhonePrinterSendTests {
         #expect(mine.contains("await self.sendToPrinter(url, machineId: machine.id, startPrint: start, jobId: jobId,"))
         #expect(mine.contains("startGate: gate)"))
         let server = try #require(all.first { $0.name == "LanServer.swift" }?.text)
-        #expect(server.contains("await self?.phonePrinterSend(id, body: body)"))
+        #expect(server.contains("await self?.phonePrinterSend(id, body: body, who: who)"))
         #expect(server.contains("await self?.phonePrinterFiles(id, jobId: job)"))
-        #expect(server.contains("self?.phonePrinterSendStatus(id)"))
+        #expect(server.contains("self?.phonePrinterSendStatus(id, who: who)"))
     }
 
     @Test("a file id is never a path, and is stable for one file")
@@ -269,13 +270,16 @@ struct LanPhonePrinterSendTests {
 
     // MARK: - The relay
 
-    static func event(_ id: String, _ payload: [String: JSONValue], ago: TimeInterval = 10) throws -> CloudPrinterCommands.Event {
+    static func event(_ id: String, _ payload: [String: JSONValue], ago: TimeInterval = 10,
+                      by: CloudPrinterCommands.By? = .init(role: "operator", account: "acct-1"),
+                      receivedAgo: TimeInterval? = nil) throws -> CloudPrinterCommands.Event {
         var p = payload
         p["id"] = .string(id)
         p["machineId"] = .string("M1")
         if p["at"] == nil { p["at"] = .string(CloudPrinterCommandsTests.stamp(ago)) }
         let blob = try SyncCrypto.seal(p, dek: CloudPrinterCommandsTests.dek)
-        return .init(id: "ev-" + id, kind: "cmd-printer", at: CloudPrinterCommandsTests.stamp(ago), ciphertext: blob)
+        return .init(id: "ev-" + id, kind: "cmd-printer", at: CloudPrinterCommandsTests.stamp(ago), ciphertext: blob,
+                     by: by, receivedAt: receivedAgo.map { CloudPrinterCommandsTests.stamp($0) })
     }
 
     @Test("the relay reads files, send and send-status; a send carries only its own fields and when it was said")
@@ -292,7 +296,7 @@ struct LanPhonePrinterSendTests {
                                                 now: CloudPrinterCommandsTests.now, handled: [])
         #expect(run.map(\.id) == ["c1", "c2", "c3"])
         #expect(run.first?.action == .files(jobId: "S-1"))
-        guard case .send(let body, let at)? = run.dropFirst().first?.action else {
+        guard case .send(let body, let at, _)? = run.dropFirst().first?.action else {
             Issue.record("no send"); return
         }
         #expect(body == Self.body(start: .bool(true), file: "f3").replacingJob("S-1"))
@@ -302,18 +306,263 @@ struct LanPhonePrinterSendTests {
         let old = CloudPrinterCommands.commands([try CloudPrinterCommandsTests.event("c9", verb: "stop")],
                                                 dek: CloudPrinterCommandsTests.dek, now: CloudPrinterCommandsTests.now,
                                                 handled: [])
-        #expect(old == [.init(id: "c9", machineId: "M1", verb: .cancel)])
+        #expect(old == [.init(id: "c9", machineId: "M1", verb: .cancel, role: "operator", account: "acct-1")])
     }
 
     @Test("a relayed start 70 s old is stale on the Mac and sends nothing")
     func relayedStale() async throws {
         let shop = await Self.sampleShop()
         let now = Date()
-        let (status, text) = await shop.phonePrinterSend("M1", body: Self.body(start: .bool(true)),
+        let (status, text) = await shop.phonePrinterSend("M1", body: Self.body(start: .bool(true)), who: Self.me,
                                                          relayedAt: now.addingTimeInterval(-70), now: now)
         #expect(status == 409 && Self.json(text)["reason"] == .string("stale"))
         #expect(PhonePrinterSend.replyKey(.object(Self.json(text))) == "send.why.stale")
         #expect(shop.phoneSends.entries.isEmpty)
+    }
+}
+
+/// Fable's review of #3504: the relay's role, once per sendId under a race,
+/// a busy printer, a future stamp, and who may read a send.
+@MainActor
+@Suite(.serialized)
+struct PhonePrinterSendReviewTests {
+    typealias T = LanPhonePrinterSendTests
+    static let dek = CloudPrinterCommandsTests.dek
+    static let now = CloudPrinterCommandsTests.now
+
+    static func send(_ id: String, start: Bool = true, ago: TimeInterval = 10, saidAhead: TimeInterval? = nil,
+                     receivedAgo: TimeInterval? = nil, computer: String? = "mac-1",
+                     by: CloudPrinterCommands.By? = .init(role: "operator", account: "acct-1")) throws -> CloudPrinterCommands.Event {
+        var p: [String: JSONValue] = ["verb": .string("send"), "sendId": .string(T.sendId), "jobId": .string("S-1"),
+                                      "file": .string("f3"), "start": .bool(start)]
+        if let saidAhead { p["at"] = .string(CloudPrinterCommandsTests.stamp(-saidAhead)) }
+        if let computer { p["computer"] = .string(computer) }
+        return try T.event(id, p, ago: ago, by: by, receivedAgo: receivedAgo)
+    }
+
+    static func sealedWithoutAt(_ id: String) throws -> CloudPrinterCommands.Event {
+        let p: [String: JSONValue] = ["id": .string(id), "machineId": .string("M1"), "verb": .string("pause")]
+        let blob = try SyncCrypto.seal(p, dek: dek)
+        return .init(id: "ev-" + id, kind: "cmd-printer", at: CloudPrinterCommandsTests.stamp(5), ciphertext: blob,
+                     by: .init(role: "owner", account: "shop"))
+    }
+
+    // MARK: 1. The relay asks who sent it
+
+    @Test("an unstamped command is never run, pause included, and is spent so it never runs later")
+    func unstamped() throws {
+        let events = [try CloudPrinterCommandsTests.event("p1", verb: "pause", by: nil),
+                      try Self.send("s1", by: nil),
+                      try CloudPrinterCommandsTests.event("p2", verb: "stop")]
+        let read = CloudPrinterCommands.read(events, dek: Self.dek, now: Self.now, handled: [])
+        #expect(read.run.map(\.id) == ["p2"])
+        #expect(read.spent == ["p1", "s1", "p2"])
+        // A role the cloud should never stamp (a viewer cannot post) is carried to
+        // `answer`, which refuses it role-scope before anything runs (roleAsked).
+        let viewer = try CloudPrinterCommandsTests.event("v1", verb: "pause", by: .init(role: "viewer", account: "a"))
+        #expect(CloudPrinterCommands.commands([viewer], dek: Self.dek, now: Self.now, handled: []).map(\.role) == ["viewer"])
+        // The server never stamps an empty role (it writes "owner"): an empty or
+        // missing one is answered role-scope, never read as the owner (roleAsked).
+        let blank = try CloudPrinterCommandsTests.event("o1", verb: "pause", by: .init(role: "", account: "shop"))
+        let missing = try CloudPrinterCommandsTests.event("o2", verb: "pause", by: .init(role: nil, account: "shop"))
+        #expect(CloudPrinterCommands.commands([blank, missing], dek: Self.dek, now: Self.now, handled: []).map(\.role) == ["", ""])
+        let owner = try CloudPrinterCommandsTests.event("o3", verb: "pause", by: .init(role: "owner", account: "shop"))
+        #expect(CloudPrinterCommands.commands([owner], dek: Self.dek, now: Self.now, handled: []).first?.role == "owner")
+        // No sealed `at`: a replay could not be bounded, so it is not run.
+        let unsaid = try Self.sealedWithoutAt("u1")
+        #expect(CloudPrinterCommands.read([unsaid], dek: Self.dek, now: Self.now, handled: []).run.isEmpty)
+    }
+
+    @Test("the stamped role is asked against the shop's own per-printer limits, before any command runs")
+    func roleAsked() async throws {
+        let shop = await T.sampleShop()
+        let rbac = try #require(shop.rbac)
+        let noSend: JSONValue = .object(["operator": .object(["printers": .object(["send": .bool(false)])])])
+        #expect(!rbac.canPrinter(role: "operator", verb: "send", lockEnabled: true, limits: noSend))
+        #expect(rbac.canPrinter(role: "operator", verb: "control", lockEnabled: true, limits: noSend))
+        #expect(rbac.canPrinter(role: "owner", verb: "send", lockEnabled: true, limits: noSend))
+        // An empty, missing or unknown role is refused before anything is asked.
+        for role in ["", "viewer", "admin"] {
+            let c = CloudPrinterCommands.Command(id: "r", machineId: "M1", verb: .pause, role: role, account: "shop")
+            let a = await CloudPrinterCommands.answer(c, shop: shop)
+            #expect(a?["reason"] == .string("role-scope"), Comment(rawValue: role))
+        }
+        // The server's clock, when it sends one, is the poll's clock.
+        let server = "2026-12-20T10:00:00Z"
+        #expect(CloudPrinterCommands.clock(serverNow: server, local: Date(timeIntervalSince1970: 0)) == Calendar.instant(server))
+        #expect(CloudPrinterCommands.clock(serverNow: nil, local: Self.now) == Self.now)
+        #expect(CloudPrinterCommands.clock(serverNow: "nonsense", local: Self.now) == Self.now)
+        // The verb each command is asked for.
+        #expect(CloudPrinterCommands.Command(id: "a", machineId: "M1", verb: .pause).printerVerb == "control")
+        #expect(CloudPrinterCommands.Command(id: "a", machineId: "M1", action: .sendStatus(sendId: T.sendId)).printerVerb == "send")
+        #expect(CloudPrinterCommands.Command(id: "a", machineId: "M1", action: .files(jobId: nil)).printerVerb == "send")
+        // Asked first, in the one place every relayed command is answered.
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appending(path: "../../Sources/KhaytApp/CloudPrinterCommands.swift").standardizedFileURL, encoding: .utf8)
+        let answer = try #require(src.range(of: "static func answer(_ command: Command"))
+        let body = String(src[answer.lowerBound...].prefix(1400))
+        let role = try #require(body.range(of: "guard Self.roles.contains(command.role), shop.relayedRoleAllows(command.role, verb: command.printerVerb)"))
+        let firstRun = try #require(body.range(of: "await shop.phonePrinterCommand("))
+        #expect(role.lowerBound < firstRun.lowerBound)
+        #expect(src.contains("if let answer = await Self.answer(command, shop: shop, now: serverClock)"))
+    }
+
+    // MARK: 2. Once per sendId, under a race; and one Mac per send
+
+    @Test("nothing awaits between the repeat check and the claim, and every refusal after gives it back")
+    func claimBeforeAwait() throws {
+        let all = try SendPathsAreCheckedTests.sources()
+        let src = try #require(all.first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        let fn = try #require(src.range(of: "    func phonePrinterSend("))
+        let body = String(src[fn.lowerBound...])
+        let check = try #require(body.range(of: "if let held = phoneSends.entry(body.sendId, now: now)"))
+        let claim = try #require(body.range(of: "phoneSends.put(sendId, .init(machineId: machineId"))
+        // Code only: the comments there say "await" on purpose.
+        let code = body[check.lowerBound..<claim.lowerBound].split(separator: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        #expect(!code.contains { $0.contains("await") }, "an await here lets a second send in")
+        let task = try #require(body.range(of: "Task { @MainActor"))
+        let after = body[claim.upperBound..<task.lowerBound]
+        // The one `Self.refuse` left is inside the releasing `refuse` itself.
+        #expect(after.components(separatedBy: "return Self.refuse(").count == 2, "a refusal after the claim must give it back")
+        #expect(after.contains("phoneSends.release(sendId)"))
+    }
+
+    @Test("a repeat that arrives while the first is in flight is told sending, and sends nothing")
+    func inFlightRepeat() async throws {
+        let shop = await T.sampleShop()
+        let now = Date()
+        // The first request has claimed it and is awaiting its checks.
+        guard case .ok(let body) = PhonePrinterSend.readBody(T.body(start: .bool(true))) else { Issue.record("body"); return }
+        shop.phoneSends.put(T.sendId, .init(machineId: "M1", body: body, who: T.me, state: "sending", at: now))
+        async let a = shop.phonePrinterSend("M1", body: T.body(start: .bool(true)), who: T.me, now: now)
+        async let b = shop.phonePrinterSend("M1", body: T.body(start: .bool(true)), who: T.me, now: now)
+        let (ra, rb) = await (a, b)
+        for r in [ra, rb] {
+            #expect(r.0 == 200 && T.json(r.1)["state"] == .string("sending"), "\(r.1)")
+        }
+        #expect(shop.printerBusy.isEmpty, "no send was started")
+        // Another device, or the relay's account, is not the one who made it.
+        let other = await shop.phonePrinterSend("M1", body: T.body(start: .bool(true)), who: "device:phone-2", now: now)
+        #expect(other.0 == 409 && T.json(other.1)["reason"] == .string("changed"))
+        // A refusal gives the claim back: the same sendId may then be used.
+        _ = await shop.phonePrinterSend("no-such", body: T.body(start: .bool(false), sendId: "aaaaaaaa-bbbb-cccc-dddd"),
+                                        who: T.me, now: now)
+        #expect(shop.phoneSends.entry("aaaaaaaa-bbbb-cccc-dddd", now: now) == nil)
+    }
+
+    @Test("a relayed send names its Mac: another Mac stays quiet, a send naming none is refused")
+    func oneMacPerSend() async throws {
+        let shop = await T.sampleShop()
+        let mine = Shop.linkedComputerId()
+        let run = CloudPrinterCommands.commands([try Self.send("x1", start: false, computer: "some-other-mac"),
+                                                 try Self.send("x2", start: false, computer: nil),
+                                                 try Self.send("x3", start: false, computer: mine)],
+                                                dek: Self.dek, now: Self.now, handled: [])
+        #expect(run.count == 3)
+        if case .send(let body, _, _) = run[0].action, case .object(let o) = body {
+            #expect(o["computer"] == nil && o["at"] == nil && o["id"] == nil, "only the send's own fields reach readBody")
+        }
+        #expect(await CloudPrinterCommands.answer(run[0], shop: shop) == nil)
+        let none = await CloudPrinterCommands.answer(run[1], shop: shop)
+        #expect(none?["reason"] == .string("bad-body") && none?["field"] == .string("computer"))
+        // Mine: it reaches the route (no machine M1 in the sample book: quiet, as for pause).
+        #expect(await CloudPrinterCommands.answer(run[2], shop: shop) == nil)
+    }
+
+    // MARK: 3. A start never lands on a busy bed
+
+    @Test("a printer this Mac is sending to is not idle, whatever it reports")
+    func busyIsNotIdle() async throws {
+        let shop = await T.sampleShop()
+        let machine = try #require(shop.machinesInUse.first)
+        let before = shop.phoneStartGate(machine)
+        shop.printerBusy.insert(machine.id)
+        defer { shop.printerBusy.remove(machine.id) }
+        #expect(shop.phoneStartGate(machine) == "not-idle")
+        _ = before
+        // The bed rule reads the print runs the book holds (vectors: lastStarted, start).
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        #expect(src.contains("lastStartedByMachine: PhonePrinterSend.lastStartedByMachine(book)"))
+        #expect(src.contains("busy: printerBusy.contains(machine.id)"))
+    }
+
+    // MARK: 4. No clock alone makes a start fresh
+
+    @Test("a start stamped ahead is stale and spent; a fresh phone clock cannot hide an old server time")
+    func futureStamp() async throws {
+        let shop = await T.sampleShop()
+        let mine = Shop.linkedComputerId()
+        // The phone says 20 s ahead: inside the old 30 s skew, past the 5 s a start is allowed.
+        let ahead = try Self.send("f1", saidAhead: 20, computer: mine)
+        let read = CloudPrinterCommands.read([ahead], dek: Self.dek, now: Self.now, handled: [])
+        #expect(read.spent == ["f1"])
+        guard case .send(_, let at, _)? = read.run.first?.action else { Issue.record("not read"); return }
+        #expect(at == .distantPast)
+        let (status, text) = await shop.phonePrinterSend("M1", body: T.body(start: .bool(true)), who: "account:acct-1",
+                                                         relayedAt: at, now: Date())
+        #expect(status == 409 && T.json(text)["reason"] == .string("stale"))
+        // Spent: read again once the clocks agree, it does not run.
+        #expect(CloudPrinterCommands.commands([ahead], dek: Self.dek, now: Self.now.addingTimeInterval(30),
+                                              handled: Set(read.spent)).isEmpty)
+        // 4 s ahead is the phone's clock being a little fast: allowed.
+        let near = CloudPrinterCommands.commands([try Self.send("f2", saidAhead: 4, computer: mine)],
+                                                 dek: Self.dek, now: Self.now, handled: [])
+        if case .send(_, let at, _)? = near.first?.action { #expect(at != .distantPast) } else { Issue.record("near") }
+        // The server received it 70 s ago, whatever the phone's clocks say: the oldest wins.
+        let late = CloudPrinterCommands.commands([try Self.send("f3", ago: 5, receivedAgo: 130, computer: mine)],
+                                                 dek: Self.dek, now: Self.now, handled: [])
+        #expect(late.isEmpty, "a server time past the relay's own two minutes is not even run")
+        let slow = CloudPrinterCommands.commands([try Self.send("f4", ago: 5, receivedAgo: 65, computer: mine)],
+                                                 dek: Self.dek, now: Self.now, handled: [])
+        if case .send(_, let at, _)? = slow.first?.action {
+            #expect(Self.now.timeIntervalSince(at) > Shop.relayedStartMaxAge, "65 s by the server's clock: stale")
+        } else { Issue.record("slow") }
+    }
+
+    // MARK: 5. Who may read a send, and who is offered one
+
+    @Test("a clean check is findings [], a check not asked leaves findings out, a model never has them")
+    func findingsEmptyVsAbsent() throws {
+        let row = PhonePrinterSend.Row(id: "f3", name: "a.gcode", kind: "gcode", slicedAt: nil, sendable: true, code: nil)
+        let clean = Shop.fileRowJSON(row, findings: [])
+        guard case .object(let c) = clean else { Issue.record("row"); return }
+        #expect(c["findings"] == .array([]))
+        guard case .object(let n) = Shop.fileRowJSON(row, findings: nil) else { Issue.record("row"); return }
+        #expect(n["findings"] == nil)
+        let warn = try JSONDecoder().decode(KhaytEngine.SendFinding.self, from: Data(#"{"code":"bed-unknown","severity":"info"}"#.utf8))
+        guard case .object(let w) = Shop.fileRowJSON(row, findings: [warn]) else { Issue.record("row"); return }
+        #expect(w["findings"] == .array([.object(["code": .string("bed-unknown"), "severity": .string("info")])]))
+        let model = PhonePrinterSend.Row(id: "f2", name: "a.stl", kind: nil, slicedAt: nil, sendable: false, code: "not_sliced")
+        guard case .object(let m) = Shop.fileRowJSON(model, findings: []) else { Issue.record("row"); return }
+        #expect(m["findings"] == nil)
+    }
+
+    @Test("a send's state is told only to whoever made it")
+    func statusByWho() async throws {
+        let shop = await T.sampleShop()
+        let now = Date()
+        guard case .ok(let body) = PhonePrinterSend.readBody(T.body()) else { Issue.record("body"); return }
+        shop.phoneSends.put(T.sendId, .init(machineId: "M1", body: body, who: T.me, state: "sent", at: now))
+        #expect(shop.phonePrinterSendStatus(T.sendId, who: T.me, now: now).0 == 200)
+        let other = shop.phonePrinterSendStatus(T.sendId, who: "device:phone-2", now: now)
+        #expect(other.0 == 404 && other.1.contains("unknown-send"))
+    }
+
+    @Test("a shop that took Send away from operators does not offer it to an operator's phone")
+    func notAdvertised() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = bench.book.value["settings"] { settings = s }
+        settings["roleLimits"] = .object(["operator": .object(["printers": .object(["send": .bool(false)])])])
+        bench.book.value["settings"] = .object(settings)
+        let op = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "O")
+        let manager = try PhoneRolesTests.codePaired(bench.devices, role: "manager", name: "M")
+        let opSelf = try await PhoneRolesTests.status(bench, op, "GET", "/api/devices/self")
+        #expect(!((opSelf.1["can"] as? [String]) ?? []).contains("printer-send"))
+        let mSelf = try await PhoneRolesTests.status(bench, manager, "GET", "/api/devices/self")
+        #expect(((mSelf.1["can"] as? [String]) ?? []).contains("printer-send"))
     }
 }
 
