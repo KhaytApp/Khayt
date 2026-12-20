@@ -37,16 +37,19 @@ extension Shop {
 
     nonisolated static let numberingLog = Logger(subsystem: "app.khayt.mac", category: "invoice-numbering")
 
-    /// `held`: the log before the copy was taken in. `markersAlreadyDropped` and
-    /// `numbersAlreadyKept`: the cloud merge (`KhaytCloudInbox.merge`) does steps 1
-    /// and 2 itself, and says which numbers it kept (`keptNumbers`).
+    /// `held`: the log before the copy was taken in. `alreadyKept` and `alreadyDropped`:
+    /// the cloud merge (`KhaytCloudInbox.merge`) does steps 1 and 2 itself, and says
+    /// which numbers it kept (`keptNumbers`) and which markers it dropped
+    /// (`droppedMarkers`, #3482); both are stamped here, as the LAN fold stamps its own.
     nonisolated static func numberArrivals(_ book: inout [String: JSONValue], held: [JSONValue],
                                            computer: String, engine: KhaytEngine, year: Int,
-                                           alreadyKept: [String]? = nil) async throws -> Arrivals {
+                                           alreadyKept: [String]? = nil,
+                                           alreadyDropped: [String] = []) async throws -> Arrivals {
         var out = Arrivals()
         if case .array(var log)? = book["printLog"] {
             if let alreadyKept {
                 out.kept = alreadyKept
+                out.unmarked = alreadyDropped
             } else {
                 out.unmarked = InvoiceNumberOwed.dropAddedMarkers(&log, held: held)
                 out.kept = InvoiceNumberOwed.keepNumbers(&log, held: held)

@@ -911,7 +911,8 @@ extension Shop {
                 // and each kept or given number is stamped so it goes on up to the cloud.
                 _ = try await Self.numberArrivals(
                     &store, held: [], computer: Self.linkedComputerId(), engine: engine,
-                    year: Calendar.book.component(.year, from: Date()), alreadyKept: merged.keptNumberIds)
+                    year: Calendar.book.component(.year, from: Date()), alreadyKept: merged.keptNumberIds,
+                    alreadyDropped: merged.droppedMarkerIds)
                 giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                                            now: Date(), today: shopToday)
                 root = store
@@ -1006,7 +1007,8 @@ extension Shop {
             // Phone jobs naming this Mac numbered on arrival, as on a pull (`numberArrivals`).
             _ = try await Self.numberArrivals(
                 &store, held: [], computer: Self.linkedComputerId(), engine: engine,
-                year: Calendar.book.component(.year, from: Date()), alreadyKept: out.keptNumberIds)
+                year: Calendar.book.component(.year, from: Date()), alreadyKept: out.keptNumberIds,
+                alreadyDropped: out.droppedMarkerIds)
             giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                                        now: Date(), today: shopToday)
             root = store
