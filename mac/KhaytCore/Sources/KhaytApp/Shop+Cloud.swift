@@ -906,6 +906,12 @@ extension Shop {
                 losses = overridden + taken
                 try SyncLosses.keep(losses, at: keepAt)
                 var store = merged.store
+                // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): the merge kept every number the
+                // book held (write-once); a phone's job naming THIS Mac is numbered here, on arrival,
+                // and each kept or given number is stamped so it goes on up to the cloud.
+                _ = try await Self.numberArrivals(
+                    &store, held: [], computer: Self.linkedComputerId(), engine: engine,
+                    year: Calendar.book.component(.year, from: Date()), alreadyKept: merged.keptNumberIds)
                 giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                                            now: Date(), today: shopToday)
                 root = store
@@ -997,6 +1003,10 @@ extension Shop {
             losses = try Self.keepLosses(before: before, merged: out, at: keepAt)
             // The gift-card money for a job reversed elsewhere goes back here too (#3243), and is sent.
             var store = out.store
+            // Phone jobs naming this Mac numbered on arrival, as on a pull (`numberArrivals`).
+            _ = try await Self.numberArrivals(
+                &store, held: [], computer: Self.linkedComputerId(), engine: engine,
+                year: Calendar.book.component(.year, from: Date()), alreadyKept: out.keptNumberIds)
             giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                                        now: Date(), today: shopToday)
             root = store

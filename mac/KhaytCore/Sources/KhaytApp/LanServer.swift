@@ -3562,9 +3562,13 @@ final class LanServer {
         if scopes.contains("orders:write") { can.append(.string("mark-delivered")) }
         // Fail QC at the bench (`Shop+PhoneQcFail`): whoever moves jobs, as the desktop says it.
         if host.qcFail != nil, scopes.contains("orders:write") { can.append(.string("qc-fail")) }
+        // `computer`: this Mac's own id (`linkedComputerId`), which a phone names on the jobs it
+        // makes offline so that only this Mac numbers them (InvoiceNumberOwed; the desktop's same
+        // field, #3446). Signed, and to a paired device only: this route is past the device check.
         let answer: JSONValue = .object(["deviceId": .string(id), "role": .string(role),
                                          "scopes": .array(scopes.map(JSONValue.string)),
-                                         "can": .array(can)])
+                                         "can": .array(can),
+                                         "computer": .string(Shop.linkedComputerId())])
         // Signed back: the phone draws its screens, and keeps or drops its
         // copy of the book, on this answer.
         return signedForPhone(.json(200, Self.jsonText(answer)), request)
@@ -4889,6 +4893,13 @@ extension Shop {
             losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
             var after = folded.store
+            // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): a number the book held is never
+            // dropped by the phone's stale copy, and a job a phone made offline naming THIS Mac is
+            // numbered here, on arrival, from this Mac's counter, inside this write.
+            let arrivals = try await Self.numberArrivals(
+                &after, held: Self.rows(before, "printLog"), computer: Self.linkedComputerId(),
+                engine: engine, year: Calendar.book.component(.year, from: Date()))
+            losses = Self.dropNumberOnlyLosses(losses, kept: arrivals.kept, book: after)
             if !unheard.isEmpty {
                 let seen = Set(losses.map { $0.collection + ":" + $0.recordId })
                 // Only what the fold actually changed: a delta the Mac's newer
