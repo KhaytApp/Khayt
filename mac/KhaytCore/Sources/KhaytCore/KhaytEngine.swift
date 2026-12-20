@@ -14080,6 +14080,24 @@ public actor KhaytEngine {
             }
         }
 
+        /// Jobs whose ADDED `numberOwed` marker the merge dropped (lib/cloud-inbox.js
+        /// `droppedMarkers`, ids). The cloud and the phones hold the marked copy, so the
+        /// host stamps them and the cleared copy goes back up (#3482). Absent before #3482.
+        public var droppedMarkers: [JSONValue]? = nil
+
+        /// `droppedMarkers` as ids, as JavaScript's `String(id)` reads them.
+        public var droppedMarkerIds: [String] { Self.ids(droppedMarkers) }
+
+        static func ids(_ list: [JSONValue]?) -> [String] {
+            (list ?? []).compactMap { v -> String? in
+                switch v {
+                case .string(let s): return s
+                case .number(let n): return JSSemantics.string(n)
+                default: return nil
+                }
+            }
+        }
+
         public var changed: Int { applied + removed }
     }
 
