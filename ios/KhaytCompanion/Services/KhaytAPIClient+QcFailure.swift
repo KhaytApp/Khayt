@@ -343,7 +343,7 @@ extension KhaytAPIClient {
         case (409, "already_failed"): return .server(L10n.tr("qcfail.already_failed"))
         case (409, "outcome_changed"): return .server(L10n.tr("qcfail.settings_changed"))
         case (409, "inspector_required"): return .server(L10n.tr("qcfail.inspector_required"))
-        case (400, "bad_severity"): return .server(L10n.tr("qcfail.severity_required"))
+        case (400, "bad_severity"), (400, "severity_required"): return .server(L10n.tr("qcfail.severity_required"))
         case (400, "unknown_inspector"): return .server(L10n.tr("qcfail.inspector_gone"))
         case (400, "bad_weight"):
             var cap = 0.0

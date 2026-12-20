@@ -4,7 +4,8 @@ import KhaytCore
 @testable import KhaytCompanion
 
 /// Settings › Team, rendered with stub members, to put beside Figma 540:3
-/// and 542:3 (invite, a row swiped to Remove, devices, Leave).
+/// and 542:3 (invite, a row swiped to Remove, devices, Leave), and 546:5
+/// (the role menus, and the owner-told footer on a manager's phone).
 /// There's no test owner account on Khayt Cloud, so the screen is drawn
 /// here, in a window so the switch is the real one. Run with `TEST_RUNNER_KHAYT_SHOTS=<dir>` to write the PNGs: the
 /// owner's phone (A) and a manager's phone (B), in English and Arabic, light
@@ -17,6 +18,8 @@ final class TeamScreenLookTests: XCTestCase {
     private let members: [CloudTeam.Member] = [
         .init(email: "guest@sample.shop", role: "viewer", verified: true, canWatchCameras: true),
         .init(email: "owner@sample.shop", role: "owner", verified: true, canWatchCameras: true),
+        .init(email: "sara@sample.shop", role: "manager", verified: true, canWatchCameras: true),
+        .init(email: "floor@sample.shop", role: "operator", verified: true, canWatchCameras: true),
         .init(email: "family@sample.shop", role: "viewer", verified: false, canWatchCameras: nil),
     ]
 
@@ -38,7 +41,9 @@ final class TeamScreenLookTests: XCTestCase {
             SettingsPieces.eyebrow(L10n.tr("cloud.team.title"))
             SettingsTeamCard(rows: rows, mayEdit: PhoneTeam.mayEdit(cloudRole: myRole),
                              canRemove: { PhoneTeam.mayRemove($0, myRole: myRole) },
-                             openRow: manages ? "family@sample.shop" : nil)
+                             openRow: manages ? "family@sample.shop" : nil,
+                             roleChoices: { PhoneTeam.roleChoices(for: $0, myRole: myRole) },
+                             ownerTold: PhoneTeam.ownerIsTold(cloudRole: myRole))
             if manages {
                 SettingsTeamInviteCard(email: .constant(""), role: .constant("operator")) {}
                     .padding(.top, 20)

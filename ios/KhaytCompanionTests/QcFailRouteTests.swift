@@ -239,6 +239,7 @@ final class QcFailRouteTests: XCTestCase {
             (409, #"{"error":"x","code":"outcome_changed","params":{"ending":"requeue"}}"#, L10n.tr("qcfail.settings_changed")),
             (409, #"{"error":"x","code":"inspector_required"}"#, L10n.tr("qcfail.inspector_required")),
             (400, #"{"error":"x","code":"bad_severity"}"#, L10n.tr("qcfail.severity_required")),
+            (400, #"{"error":"x","code":"severity_required"}"#, L10n.tr("qcfail.severity_required")),
             (400, #"{"error":"x","code":"unknown_inspector"}"#, L10n.tr("qcfail.inspector_gone")),
             (400, #"{"error":"x","code":"bad_weight","params":{"max":76}}"#, L10n.format("qcfail.too_heavy", "76")),
             (409, #"{"error":"x","code":"production_paused","params":{}}"#, L10n.tr("move.refused.production_paused")),
