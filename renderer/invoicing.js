@@ -392,7 +392,9 @@ function renderInvoiceNumberingSection() {
       <button class="btn small ghost" id="btnInvNumReset">${escapeHtml(t('set.inv_num_reset'))}</button>
       <button class="btn small ghost" id="btnInvNumDetectGaps">${escapeHtml(t('set.inv_num_detect_gaps'))}</button>
     </div>
-    <div id="invNumGapsResult" style="margin-top:8px; font-size:12.5px;"></div>`;
+    <div id="invNumGapsResult" style="margin-top:8px; font-size:12.5px;"></div>
+    <div id="invAdoptBlock"></div>`;
+  renderAdoptBlock();
 
   // lib/settings-edit.js `invoiceNumbering` / `invoiceNumberGaps`: the Mac's
   // numbering section sets and audits the counter through the same rules.
@@ -433,6 +435,123 @@ function renderInvoiceNumberingSection() {
       res.style.color = gaps.length === 0 ? 'var(--success)' : 'var(--warning)';
     }
   });
+}
+
+/* ============================================================
+   PHONE JOBS WAITING FOR A NUMBER, NUMBERED HERE INSTEAD (adopt; Dev Hub for Turki, Dec 20,
+   Figma 396-151). A job a phone made offline waits for the computer it names; when that computer
+   is no longer used, the shop may number them here. The rule (which jobs, a day's wait, oldest
+   first, the computer's name) is lib/order-new.js adoptable / adopt, held to
+   test/fixtures/order-adopt-vectors.json; main gives the numbers in its write (op 'adopt').
+   Settings/edit only: it spends this computer's counter on another computer's jobs.
+   ============================================================ */
+let _adoptSelf;            // this computer's id (hub:linked-computer), asked once
+let _adoptLine = null;     // { kind: 'good' | 'bad', text } after a run, until the next one
+let _adoptBusy = false;
+async function adoptSelf() {
+  if (_adoptSelf !== undefined) return _adoptSelf;
+  try {
+    const r = window.hubAPI && typeof window.hubAPI.linkedComputer === 'function' ? await window.hubAPI.linkedComputer() : null;
+    _adoptSelf = r && typeof r.id === 'string' && r.id ? r.id : null;
+  } catch (_) { _adoptSelf = null; }
+  return _adoptSelf;
+}
+/** Why this operator may not number them here, in the Mac's words; null when they may. */
+function adoptRefusal() {
+  if (typeof operatorCan !== 'function' || operatorCan('settings', 'edit')) return null;
+  return t(settings.operatorLockEnabled && !settings.activeOperatorId ? 'plib.lock_sign_in_first' : 'plib.lock_not_allowed');
+}
+function adoptName(row) {
+  return row.label || t('inv.adopt_unknown', { id: String(row.computer).slice(0, 6) });
+}
+/** The numbers these jobs would be given now: the rule run on a copy, for the ask to name. */
+function adoptPreview(row, self) {
+  const book = JSON.parse(JSON.stringify({ settings, printLog, clients }));
+  return OrderNew().adopt(book, self, row.computer, row.ready, new Date().getFullYear(), new Date()).map((g) => g.number);
+}
+function adoptRange(numbers) {
+  if (!numbers.length) return '';
+  return numbers.length === 1 ? numbers[0] : t('inv.adopt_range', { first: numbers[0], last: numbers[numbers.length - 1] });
+}
+async function renderAdoptBlock() {
+  const host = typeof document !== 'undefined' ? document.querySelector('#invAdoptBlock') : null;
+  if (!host) return;
+  const N = OrderNew();
+  const self = await adoptSelf();
+  if (!N || typeof N.adoptable !== 'function' || !self || !hasMainNumbers()) { host.innerHTML = ''; return; }
+  const rows = N.adoptable({ settings, printLog }, self, new Date());
+  if (!rows.length && !_adoptLine) { host.innerHTML = ''; return; }
+  const refused = adoptRefusal();
+  const html = (globalThis.KhaytHtml || require('../lib/html-tag.js')).html;
+  const line = _adoptLine
+    ? html`<p class="inv-adopt-line ${_adoptLine.kind === 'good' ? 'is-good' : 'is-bad'}" role="status">${_adoptLine.text}</p>` : '';
+  const rowHtml = rows.map((row) => {
+    const since = row.since ? t('inv.adopt_since', { date: formatPrintDate(row.since.slice(0, 10)) }) : '';
+    const young = row.waiting - row.ready.length;
+    const sub = [t('inv.adopt_jobs', { n: String(row.waiting) }), since, young > 0 ? t('inv.adopt_young', { n: String(young) }) : '']
+      .filter(Boolean).join(' · ');
+    const btn = !refused && row.ready.length
+      ? html`<button class="btn small ghost" data-act="inv-adopt" data-computer="${row.computer}" ${_adoptBusy ? 'disabled' : ''}>${t('inv.adopt_btn')}</button>` : '';
+    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${adoptName(row)}</div><div class="inv-adopt-sub">${sub}</div></div>${btn}</div>`;
+  });
+  host.innerHTML = html`
+    <div class="inv-adopt">
+      <h4 class="inv-adopt-title">${t('inv.adopt_title')}</h4>
+      ${rows.length ? html`<p class="inv-adopt-intro">${t('inv.adopt_intro')}</p>` : ''}
+      ${line}
+      ${rowHtml}
+      ${refused && rows.length ? html`<p class="inv-adopt-refused">${refused}</p>` : ''}
+      ${!refused && rows.some((r) => r.ready.length) ? html`<p class="inv-adopt-hint">${t('inv.adopt_hint')}</p>` : ''}
+    </div>`;
+  host.querySelectorAll('[data-act="inv-adopt"]').forEach((b) => b.addEventListener('click', () => adoptFrom(b.dataset.computer)));
+}
+/** Ask, then have main number that computer's waiting jobs here. Returns how many were numbered. */
+async function adoptFrom(computer) {
+  if (_adoptBusy) return 0;
+  const refused = adoptRefusal();
+  if (refused) { _adoptLine = { kind: 'bad', text: refused }; await renderAdoptBlock(); return 0; }
+  const self = await adoptSelf();
+  const N = OrderNew();
+  const row = self && N ? N.adoptable({ settings, printLog }, self, new Date()).find((r) => r.computer === computer) : null;
+  if (!row || !row.ready.length) { await renderAdoptBlock(); return 0; }
+  const name = adoptName(row);
+  const numbers = adoptPreview(row, self);
+  const message = t('inv.adopt_ask_body', { n: String(row.ready.length), computer: name, numbers: adoptRange(numbers) })
+    + '\n\n' + t('inv.adopt_ask_warn', { computer: name });
+  const yes = await confirmModal(message, { title: t('inv.adopt_ask_title'), okText: t('inv.adopt_ok'), focusCancel: true });
+  if (!yes) return 0;
+  _adoptBusy = true;
+  let given = [];
+  try {
+    if (typeof flushSave === 'function') await flushSave();
+    const r = await numbersFromMain({ op: 'adopt', computer: row.computer, ids: row.ready.slice() });
+    given = Array.isArray(r.given) ? r.given : [];
+    for (const g of given) {
+      const order = printLog.find((o) => o && String(o.id) === String(g.id));
+      if (!order || !g.number || order.invoiceNumber || order.invoiceNum) continue;
+      for (const [k, v] of Object.entries(g.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
+      OrderNew().takeIssueStamp(order, g.fields);
+      order.invoiceNum = g.number;
+      order.invoiceNumber = g.number;
+      delete order.numberOwed;
+      if (order.pendingNumber) delete order.pendingNumber;
+    }
+    _adoptLine = given.length
+      ? { kind: 'good', text: t('inv.adopt_done', { n: String(given.length), numbers: adoptRange(given.map((g) => g.number)) }) }
+      : { kind: 'bad', text: t('inv.adopt_none') };
+    if (given.length) {
+      saveAll();
+      if (typeof renderLogs === 'function') renderLogs();
+      if (typeof renderKanban === 'function') renderKanban();
+    }
+  } catch (e) {
+    console.warn('[numbers] adopt failed', e && e.message);
+    _adoptLine = { kind: 'bad', text: t('inv.adopt_failed') };
+  } finally {
+    _adoptBusy = false;
+  }
+  await renderAdoptBlock();
+  return given.length;
 }
 
 /* ============================================================
@@ -1860,6 +1979,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     approveQuote,
     rejectQuote,
     renderInvoiceNumberingSection,
+    renderAdoptBlock, adoptFrom,
     reviseQuote,
     openQuoteRevisionsModal,
     exportInvoicePDF,
