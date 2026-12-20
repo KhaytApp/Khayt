@@ -178,7 +178,7 @@ final class RemoteCameraTests: XCTestCase {
     }
 
     /// A real 640×480 JPEG, or one of the given size.
-    private static func jpeg(_ w: Int = 640, _ h: Int = 480) -> Data {
+    nonisolated private static func jpeg(_ w: Int = 640, _ h: Int = 480) -> Data {
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format)
             .jpegData(withCompressionQuality: 0.5) { ctx in UIColor.gray.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h)) }
