@@ -7523,6 +7523,8 @@
   "plib.sort_title": "Verknüpfte Ordner sortieren",
   "plib.sort_button": "Verknüpfte Ordner sortieren …",
   "plib.sort_help_groups": "Die Drucke in Ihren verknüpften Ordnern finden und jeden zu einer Gruppe machen. Zeigt, was sich ändern würde, bevor etwas verschoben wird.",
+  "plib.lock_sign_in_first": "Melden Sie sich zuerst an.",
+  "plib.lock_not_allowed": "Ihre Zugriffsstufe erlaubt dies nicht.",
   "plib.sort_summary": "Gefundene Drucke: {prints}. Sammlungen, aus denen sie stammen: {collections}.",
   "plib.sort_moved": "Modelle, die in die Gruppe ihres Drucks wandern: {n}.",
   "plib.sort_loose": "Lose Modelle oben im Ordner: {n} von {total} kommen in {prints} Drucke.",

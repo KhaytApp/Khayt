@@ -1,0 +1,1 @@
+- Print library: Apply in Sort linked folders now needs permission to edit the library, as on the Mac. Without it, nothing is refiled and the card says "Sign in first." or "Your access level does not allow this." The preview stays open to everyone.

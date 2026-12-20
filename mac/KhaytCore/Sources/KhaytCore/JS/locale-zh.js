@@ -7523,6 +7523,8 @@
   "plib.sort_title": "整理已关联文件夹",
   "plib.sort_button": "整理已关联文件夹…",
   "plib.sort_help_groups": "在已关联的文件夹中查找打印成品，并将每个设为一个分组。在移动任何内容之前，会先显示将发生的更改。",
+  "plib.lock_sign_in_first": "请先登录。",
+  "plib.lock_not_allowed": "你的访问级别不允许此操作。",
   "plib.sort_summary": "找到的打印成品：{prints}。其来源合集：{collections}。",
   "plib.sort_moved": "移入其打印成品分组的模型：{n}。",
   "plib.sort_loose": "文件夹顶层的零散模型：{total} 个中有 {n} 个归入 {prints} 件打印成品。",
