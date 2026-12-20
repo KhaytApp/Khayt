@@ -1,0 +1,692 @@
+{
+  "about": "Remote camera frames (khayt-cloud docs/api-contract.md, Remote camera). The Mac seals a still for a phone away from the shop; the phone opens it. KhaytCore CameraUpload is held to this file; the iPhone reader reads the same 'read' section. machineId: the URL's {machine} set. plaintext: the sealed JSON, exactly these keys; kind \"cam\" so no other envelope sealed with the shop's key reads as a frame. answer: what an upload's reply means. holder: GET …/camera-uploader. maySend and switchOn: the Mac's own rule (an owner's computer takes a free place by itself unless the owner switched it off here). sse: the /live stream's lines, one event per blank line. watch: a camera event. watched: GET …/camera. read: the phone's check of an opened frame, at its own clock. leaseEnd: a lease's until as the Mac acts on it, never past now + 120 s. giveUp: holding the place though switched off here, the Mac gives it up.",
+  "machineId": [
+    {
+      "id": "m-1a2b",
+      "ok": true
+    },
+    {
+      "id": "Prusa.CORE_One:1~a",
+      "ok": true
+    },
+    {
+      "id": "",
+      "ok": false
+    },
+    {
+      "id": "a b",
+      "ok": false
+    },
+    {
+      "id": "a/b",
+      "ok": false
+    },
+    {
+      "id": "ماكينة",
+      "ok": false
+    },
+    {
+      "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ok": true
+    },
+    {
+      "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ok": false
+    }
+  ],
+  "plaintext": [
+    {
+      "name": "a still",
+      "machine": "m-1a2b",
+      "at": "2026-12-20T10:00:00.000Z",
+      "w": 640,
+      "h": 480,
+      "jpegBase64": "/9j/4AAQ",
+      "expected": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m-1a2b",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/4AAQ"
+      }
+    }
+  ],
+  "answer": [
+    {
+      "name": "accepted",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "watching": true,
+        "until": "2026-12-20T10:01:15.000Z",
+        "roles": [
+          "operator"
+        ]
+      },
+      "expected": {
+        "kind": "sent",
+        "until": "2026-12-20T10:01:15.000Z",
+        "roles": [
+          "operator"
+        ]
+      }
+    },
+    {
+      "name": "accepted, no roles said",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "watching": true,
+        "until": "2026-12-20T10:01:15.000Z"
+      },
+      "expected": {
+        "kind": "sent",
+        "until": "2026-12-20T10:01:15.000Z",
+        "roles": []
+      }
+    },
+    {
+      "name": "nobody watches",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "watching": false
+      },
+      "expected": {
+        "kind": "notWatched"
+      }
+    },
+    {
+      "name": "another computer holds the place",
+      "status": 403,
+      "body": {
+        "reason": "not-uploader",
+        "registered": true
+      },
+      "expected": {
+        "kind": "notUploader",
+        "registered": true
+      }
+    },
+    {
+      "name": "nobody holds it and this token may not take it",
+      "status": 403,
+      "body": {
+        "reason": "not-uploader",
+        "registered": false
+      },
+      "expected": {
+        "kind": "notUploader",
+        "registered": false
+      }
+    },
+    {
+      "name": "a viewer",
+      "status": 403,
+      "body": {
+        "reason": "role"
+      },
+      "expected": {
+        "kind": "refused",
+        "reason": "role"
+      }
+    },
+    {
+      "name": "403 with no reason",
+      "status": 403,
+      "body": null,
+      "expected": {
+        "kind": "refused",
+        "reason": ""
+      }
+    },
+    {
+      "name": "sign-in ended",
+      "status": 401,
+      "body": {
+        "reason": "token"
+      },
+      "expected": {
+        "kind": "signIn"
+      }
+    },
+    {
+      "name": "too soon",
+      "status": 429,
+      "body": {
+        "retryAfter": 2
+      },
+      "expected": {
+        "kind": "slowDown",
+        "seconds": 2
+      }
+    },
+    {
+      "name": "too soon, no figure",
+      "status": 429,
+      "body": {},
+      "expected": {
+        "kind": "slowDown",
+        "seconds": 2
+      }
+    },
+    {
+      "name": "too soon, a silly figure is held to a minute",
+      "status": 429,
+      "body": {
+        "retryAfter": 99999
+      },
+      "expected": {
+        "kind": "slowDown",
+        "seconds": 60
+      }
+    },
+    {
+      "name": "too large",
+      "status": 413,
+      "body": {
+        "error": "Camera frame too large"
+      },
+      "expected": {
+        "kind": "tooLarge"
+      }
+    },
+    {
+      "name": "a deploy",
+      "status": 502,
+      "body": null,
+      "expected": {
+        "kind": "later"
+      }
+    }
+  ],
+  "holder": [
+    {
+      "name": "nobody",
+      "body": {
+        "uploader": null
+      },
+      "expected": {
+        "kind": "nobody"
+      }
+    },
+    {
+      "name": "this computer",
+      "body": {
+        "uploader": {
+          "device": "shop",
+          "since": "2026-12-18T14:05:00.000Z",
+          "you": true
+        }
+      },
+      "expected": {
+        "kind": "this",
+        "since": "2026-12-18T14:05:00.000Z"
+      }
+    },
+    {
+      "name": "another computer",
+      "body": {
+        "uploader": {
+          "device": "a1b2c3d4e5f6",
+          "since": "2026-12-18T14:05:00.000Z",
+          "you": false
+        }
+      },
+      "expected": {
+        "kind": "another",
+        "device": "a1b2c3d4e5f6",
+        "since": "2026-12-18T14:05:00.000Z"
+      }
+    },
+    {
+      "name": "unreadable",
+      "body": {
+        "nope": 1
+      },
+      "expected": null
+    },
+    {
+      "name": "not an object",
+      "body": "x",
+      "expected": null
+    }
+  ],
+  "maySend": [
+    {
+      "holder": "this",
+      "role": "owner",
+      "declined": false,
+      "send": true,
+      "on": true,
+      "giveUp": false
+    },
+    {
+      "holder": "this",
+      "role": "operator",
+      "declined": false,
+      "send": true,
+      "on": true,
+      "giveUp": false
+    },
+    {
+      "holder": "this",
+      "role": "owner",
+      "declined": true,
+      "send": false,
+      "on": false,
+      "giveUp": true
+    },
+    {
+      "holder": "nobody",
+      "role": "owner",
+      "declined": false,
+      "send": true,
+      "on": true,
+      "giveUp": false
+    },
+    {
+      "holder": "nobody",
+      "role": "owner",
+      "declined": true,
+      "send": false,
+      "on": false,
+      "giveUp": false
+    },
+    {
+      "holder": "nobody",
+      "role": "manager",
+      "declined": false,
+      "send": false,
+      "on": false,
+      "giveUp": false
+    },
+    {
+      "holder": "nobody",
+      "role": null,
+      "declined": false,
+      "send": false,
+      "on": false,
+      "giveUp": false
+    },
+    {
+      "holder": "another",
+      "role": "owner",
+      "declined": false,
+      "send": false,
+      "on": false,
+      "giveUp": false
+    },
+    {
+      "holder": "unknown",
+      "role": "owner",
+      "declined": false,
+      "send": false,
+      "on": false,
+      "giveUp": false
+    },
+    {
+      "holder": "this",
+      "role": "viewer",
+      "declined": false,
+      "send": false,
+      "on": false,
+      "giveUp": false
+    },
+    {
+      "holder": "this",
+      "role": "operator",
+      "declined": true,
+      "send": false,
+      "on": false,
+      "giveUp": false
+    }
+  ],
+  "sse": [
+    {
+      "name": "two events, a comment and a ping",
+      "lines": [
+        ": hello",
+        "event: camera",
+        "data: {\"machine\":\"m1\",\"watching\":true,\"until\":\"2026-12-20T10:01:15.000Z\",\"role\":\"operator\"}",
+        "",
+        ":ping",
+        "",
+        "event: camera-frame",
+        "data: {\"machine\":\"m1\"}",
+        ""
+      ],
+      "events": [
+        {
+          "event": "camera",
+          "data": "{\"machine\":\"m1\",\"watching\":true,\"until\":\"2026-12-20T10:01:15.000Z\",\"role\":\"operator\"}"
+        },
+        {
+          "event": "camera-frame",
+          "data": "{\"machine\":\"m1\"}"
+        }
+      ]
+    },
+    {
+      "name": "no event line is a message; data over two lines is joined; a space after the colon is optional",
+      "lines": [
+        "data:a",
+        "data: b",
+        ""
+      ],
+      "events": [
+        {
+          "event": "message",
+          "data": "a\nb"
+        }
+      ]
+    },
+    {
+      "name": "a blank line with nothing gathered sends nothing; a carriage return is dropped",
+      "lines": [
+        "",
+        "event: camera\r",
+        "data: {}\r",
+        "\r"
+      ],
+      "events": [
+        {
+          "event": "camera",
+          "data": "{}"
+        }
+      ]
+    }
+  ],
+  "watch": [
+    {
+      "name": "start",
+      "event": "camera",
+      "data": "{\"machine\":\"m1\",\"watching\":true,\"until\":\"2026-12-20T10:01:15.000Z\",\"role\":\"viewer\"}",
+      "expected": {
+        "machine": "m1",
+        "watching": true,
+        "until": "2026-12-20T10:01:15.000Z",
+        "role": "viewer"
+      }
+    },
+    {
+      "name": "stop",
+      "event": "camera",
+      "data": "{\"machine\":\"m1\",\"watching\":false,\"until\":null,\"role\":null}",
+      "expected": {
+        "machine": "m1",
+        "watching": false,
+        "until": null,
+        "role": null
+      }
+    },
+    {
+      "name": "another kind",
+      "event": "printers",
+      "data": "{\"machine\":\"m1\",\"watching\":true}",
+      "expected": null
+    },
+    {
+      "name": "a machine id outside the set",
+      "event": "camera",
+      "data": "{\"machine\":\"a/b\",\"watching\":true}",
+      "expected": null
+    },
+    {
+      "name": "not JSON",
+      "event": "camera",
+      "data": "{",
+      "expected": null
+    }
+  ],
+  "watched": [
+    {
+      "name": "two machines",
+      "body": {
+        "machines": [
+          {
+            "machine": "m1",
+            "until": "2026-12-20T10:01:15.000Z",
+            "roles": [
+              "operator"
+            ],
+            "frameAt": null
+          },
+          {
+            "machine": "m2",
+            "until": "2026-12-20T10:01:00.000Z",
+            "roles": [
+              "viewer"
+            ],
+            "frameAt": "2026-12-20T10:00:58.000Z"
+          }
+        ]
+      },
+      "expected": {
+        "m1": "2026-12-20T10:01:15.000Z",
+        "m2": "2026-12-20T10:01:00.000Z"
+      }
+    },
+    {
+      "name": "a bad id is left out",
+      "body": {
+        "machines": [
+          {
+            "machine": "a b",
+            "until": "2026-12-20T10:01:15.000Z"
+          }
+        ]
+      },
+      "expected": {}
+    },
+    {
+      "name": "unreadable",
+      "body": null,
+      "expected": {}
+    }
+  ],
+  "read": [
+    {
+      "name": "fresh",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:10.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "live"
+    },
+    {
+      "name": "thirty seconds is still live",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:30.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "live"
+    },
+    {
+      "name": "older is stale, never live",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:31.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "stale"
+    },
+    {
+      "name": "a Mac clock a few seconds ahead is allowed",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:05.000Z",
+      "now": "2026-12-20T10:00:00.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:05.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "live"
+    },
+    {
+      "name": "far ahead is stale",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:01:00.000Z",
+      "now": "2026-12-20T10:00:00.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:01:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "stale"
+    },
+    {
+      "name": "another machine's frame",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:01.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m2",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "refused"
+    },
+    {
+      "name": "the sealed time is not the body's",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:09.000Z",
+      "now": "2026-12-20T10:00:10.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "refused"
+    },
+    {
+      "name": "another version",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:01.000Z",
+      "plain": {
+        "v": 2,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "refused"
+    },
+    {
+      "name": "no picture",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:01.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "cam",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480
+      },
+      "expected": "refused"
+    },
+    {
+      "name": "a printer snapshot sealed with the same key is not a frame",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:01.000Z",
+      "plain": {
+        "v": 1,
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "refused"
+    },
+    {
+      "name": "another kind",
+      "urlMachine": "m1",
+      "bodyAt": "2026-12-20T10:00:00.000Z",
+      "now": "2026-12-20T10:00:01.000Z",
+      "plain": {
+        "v": 1,
+        "kind": "printers",
+        "machine": "m1",
+        "at": "2026-12-20T10:00:00.000Z",
+        "w": 640,
+        "h": 480,
+        "jpeg": "/9j/"
+      },
+      "expected": "refused"
+    }
+  ],
+  "leaseEnd": [
+    {
+      "name": "within two minutes",
+      "until": "2026-12-20T10:01:15.000Z",
+      "now": "2026-12-20T10:00:00.000Z",
+      "expected": "2026-12-20T10:01:15.000Z"
+    },
+    {
+      "name": "a day ahead is held to two minutes",
+      "until": "2026-12-21T10:00:00.000Z",
+      "now": "2026-12-20T10:00:00.000Z",
+      "expected": "2026-12-20T10:02:00.000Z"
+    },
+    {
+      "name": "none",
+      "until": null,
+      "now": "2026-12-20T10:00:00.000Z",
+      "expected": null
+    },
+    {
+      "name": "not a time",
+      "until": "soon",
+      "now": "2026-12-20T10:00:00.000Z",
+      "expected": null
+    }
+  ]
+}

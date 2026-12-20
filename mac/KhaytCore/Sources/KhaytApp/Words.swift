@@ -438,6 +438,7 @@ final class Words {
             .merging(ApiTokenWords.table) { mine, _ in mine }
             .merging(ParityWords.table) { mine, _ in mine }
             .merging(MakerRunWords.table) { mine, _ in mine }
+            .merging(CameraUploadWords.table) { mine, _ in mine }
             .merging(OrderFlowWords.table) { mine, _ in mine }
             .merging(ImportReviewWords.table) { mine, _ in mine }
 

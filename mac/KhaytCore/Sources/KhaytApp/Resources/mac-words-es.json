@@ -4803,5 +4803,19 @@
  "mac.cdel_err_payment_open": "Hay un pago del plan pendiente para este taller: termínalo o espera dos horas y vuelve a pedirlo.",
  "mac.cdel_err_rate": "Demasiadas solicitudes de eliminación para este taller hoy.",
  "mac.cdel_err_deleting_now": "La eliminación ya ha empezado.",
- "mac.cdel_err_not_pending": "No hay ninguna eliminación en espera para este taller: puede que ya se haya cancelado."
+ "mac.cdel_err_not_pending": "No hay ninguna eliminación en espera para este taller: puede que ya se haya cancelado.",
+ "mac.cam_up_title": "Cámaras fuera del taller",
+ "mac.cam_up_switch": "Usar este Mac para las cámaras",
+ "mac.cam_up_this": "Los teléfonos fuera del Wi‑Fi del taller ven las cámaras de las impresoras a través de este Mac, solo mientras alguien mira. Cada imagen va sellada con la clave del taller, así que Khayt Cloud no puede verla.",
+ "mac.cam_up_nobody_auto": "Ningún ordenador envía las cámaras todavía. Este Mac lo hará la primera vez que un teléfono fuera del taller mire una.",
+ "mac.cam_up_nobody": "Ningún ordenador envía las cámaras, así que los teléfonos fuera del taller no ven ninguna. Actívalo para enviarlas desde este Mac.",
+ "mac.cam_up_another": "Otro ordenador envía las cámaras ahora (desde {since}). Actívalo para enviarlas desde este Mac en su lugar.",
+ "mac.cam_up_member_off": "Solo el dueño del taller elige qué ordenador envía las cámaras. Pide al dueño que permita este Mac.",
+ "mac.cam_up_member_on": "El dueño eligió este Mac para enviar las cámaras a los teléfonos fuera del taller.",
+ "mac.cam_up_sending": "Enviando ahora: {machines}.",
+ "mac.cam_up_owner_only": "Solo el dueño del taller puede cambiar esto. Inicia sesión con la cuenta del dueño para cambiarlo.",
+ "mac.cam_up_taken": "Otro ordenador envía ahora las cámaras. Este Mac se ha detenido.",
+ "mac.cam_up_sign_in": "Tu sesión en Khayt Cloud ha terminado. Vuelve a iniciar sesión para cambiar esto.",
+ "mac.cam_up_offline": "No se pudo conectar con Khayt Cloud. No ha cambiado nada.",
+ "mac.cam_up_failed": "Khayt Cloud no aceptó ese cambio. No ha cambiado nada; inténtalo de nuevo."
 }

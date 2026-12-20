@@ -4803,5 +4803,19 @@
  "mac.cdel_err_payment_open": "Bu atölye için açık bir plan ödemesi var: tamamlayın ya da iki saat bekleyip yeniden isteyin.",
  "mac.cdel_err_rate": "Bugün bu atölye için çok fazla silme isteği yapıldı.",
  "mac.cdel_err_deleting_now": "Silme zaten başladı.",
- "mac.cdel_err_not_pending": "Bu atölye için bekleyen bir silme yok: zaten iptal edilmiş olabilir."
+ "mac.cdel_err_not_pending": "Bu atölye için bekleyen bir silme yok: zaten iptal edilmiş olabilir.",
+ "mac.cam_up_title": "Atölye dışından kameralar",
+ "mac.cam_up_switch": "Kameralar için bu Mac'i kullan",
+ "mac.cam_up_this": "Atölyenin Wi‑Fi ağı dışındaki telefonlar yazıcıların kameralarını bu Mac üzerinden, yalnızca biri izlerken görür. Her görüntü atölyenin anahtarıyla mühürlenir; Khayt Cloud onu göremez.",
+ "mac.cam_up_nobody_auto": "Henüz hiçbir bilgisayar kameraları göndermiyor. Atölye dışındaki bir telefon ilk kez izlediğinde bu Mac gönderecek.",
+ "mac.cam_up_nobody": "Hiçbir bilgisayar kameraları göndermiyor, bu yüzden atölye dışındaki telefonlar hiçbirini görmüyor. Bu Mac'ten göndermek için açın.",
+ "mac.cam_up_another": "Kameraları şu anda başka bir bilgisayar gönderiyor ({since} tarihinden beri). Bunun yerine bu Mac'ten göndermek için açın.",
+ "mac.cam_up_member_off": "Kameraları hangi bilgisayarın göndereceğini yalnızca atölye sahibi seçer. Sahibinden bu Mac'e izin vermesini isteyin.",
+ "mac.cam_up_member_on": "Sahip, kameraları atölye dışındaki telefonlara göndermek için bu Mac'i seçti.",
+ "mac.cam_up_sending": "Şu anda gönderiliyor: {machines}.",
+ "mac.cam_up_owner_only": "Bunu yalnızca atölye sahibi değiştirebilir. Değiştirmek için sahibin hesabıyla oturum açın.",
+ "mac.cam_up_taken": "Kameraları artık başka bir bilgisayar gönderiyor. Bu Mac durdu.",
+ "mac.cam_up_sign_in": "Khayt Cloud oturumunuz sona erdi. Bunu değiştirmek için yeniden oturum açın.",
+ "mac.cam_up_offline": "Khayt Cloud'a ulaşılamadı. Hiçbir şey değişmedi.",
+ "mac.cam_up_failed": "Khayt Cloud bu değişikliği kabul etmedi. Hiçbir şey değişmedi; yeniden deneyin."
 }

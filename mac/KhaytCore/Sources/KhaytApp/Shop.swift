@@ -1824,6 +1824,9 @@ final class Shop {
             // shop, whose printers are somebody else's addresses on somebody
             // else's network.
             printers.source = next.build
+            // Whatever the last book was sending to Khayt Cloud stops with it; the next
+            // printer sweep starts this book's, if its owner allows (Fable, #3484).
+            cloudCameras.stop()
             if reachesOut {
                 printers.start(shop: self)
                 cameras.start(shop: self)
@@ -1949,6 +1952,7 @@ final class Shop {
             owner = nil
             facts = nil
             printers.stop()
+            cloudCameras.stop()
             problem = self.said(error)
         }
     }
@@ -1966,6 +1970,9 @@ final class Shop {
         // A phone away from the shop's Wi-Fi asking to pause or stop a print:
         // read on the same sweep that publishes what the printers said.
         await cloudCommands.pollIfDue(shop: self)
+        // A phone away from the shop watching a printer's camera: this Mac sends it,
+        // only while watched, if it is the shop's uploader (`CloudCameraUploader`).
+        await cloudCameras.tick(shop: self)
         await checkShopAlerts()
         WidgetFeed.shared.update(shop: self)
         guard let engine, !machineRows.isEmpty else { return }
@@ -3420,6 +3427,8 @@ final class Shop {
     let livePublisher = LivePrinterPublisher()
     /// Printer commands a phone sent through Khayt Cloud (`CloudPrinterCommands`).
     let cloudCommands = CloudPrinterCommands()
+    /// Printers' cameras sent to phones away from the shop (`CloudCameraUploader`).
+    let cloudCameras = CloudCameraUploader()
     /// Morning digests and low-stock alerts for the shop's phones (`ShopAlerts`).
     let shopAlerts = ShopAlerts()
 
