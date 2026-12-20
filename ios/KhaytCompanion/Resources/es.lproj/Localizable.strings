@@ -1838,6 +1838,7 @@
 "send.file.model" = "Un modelo: lamínalo antes en el Mac";
 "send.file.sliced" = "Laminado %@";
 "send.checks.warn" = "El Mac marcó este archivo para esta impresora. Revísalo antes de enviarlo.";
+"send.checks.ok" = "✓ No se encontraron problemas para esta impresora";
 "send.sending" = "Enviando a %@…";
 "send.done.sent" = "Enviado a %@. Inícialo desde la impresora cuando esté lista.";
 "send.done.printing" = "Enviado a %@, e imprimiendo.";

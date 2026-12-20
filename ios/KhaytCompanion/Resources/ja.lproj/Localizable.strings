@@ -1838,6 +1838,7 @@
 "send.file.model" = "モデル：先に Mac でスライスしてください";
 "send.file.sliced" = "スライス %@";
 "send.checks.warn" = "Mac がこのプリンタ向けにこのファイルを警告しています。送信前に確認してください。";
+"send.checks.ok" = "✓ このプリンタでの問題は見つかりませんでした";
 "send.sending" = "%@ に送信中…";
 "send.done.sent" = "%@ に送信しました。準備ができたらプリンタから開始してください。";
 "send.done.printing" = "%@ に送信し、印刷中です。";

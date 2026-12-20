@@ -1838,6 +1838,7 @@
 "send.file.model" = "这是模型：请先在 Mac 上切片";
 "send.file.sliced" = "切片于 %@";
 "send.checks.warn" = "Mac 对此打印机上的这个文件有提示。发送前请检查。";
+"send.checks.ok" = "✓ 未发现此打印机的问题";
 "send.sending" = "正在发送到 %@…";
 "send.done.sent" = "已发送到 %@。准备好后请在打印机上开始。";
 "send.done.printing" = "已发送到 %@，正在打印。";

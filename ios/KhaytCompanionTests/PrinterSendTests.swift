@@ -106,6 +106,21 @@ final class PrinterSendTests: XCTestCase {
         XCTAssertNil(PrinterSend.opening(machineId: "M-1", among: []))
     }
 
+    func testNoFindingsFromACheckThatRanIsSaidButNoCheckSaysNothing() throws {
+        func row(_ findings: String) throws -> PrinterSend.FileRow {
+            try JSONDecoder().decode(PrinterSend.FileRow.self, from: Data(
+                #"{"id":"f1","name":"a.gcode","kind":"gcode","slicedAt":null,"sendable":true\#(findings)}"#.utf8))
+        }
+        XCTAssertTrue(try row(#","findings":[]"#).checkedClean)
+        XCTAssertFalse(try row("").checkedClean)
+        XCTAssertFalse(try row(#","findings":null"#).checkedClean)
+        // An info finding is not "no problems", and not a warning either.
+        let info = try row(#","findings":[{"code":"bed-unknown","severity":"info"}]"#)
+        XCTAssertFalse(info.checkedClean)
+        XCTAssertTrue(info.warnings.isEmpty)
+        XCTAssertFalse(info.blocked)
+    }
+
     func testTheStartSwitchSaysWhyItIsOff() {
         XCTAssertNil(PrinterSend.startNote(.init(state: "IDLE", mayStart: true, why: nil)))
         XCTAssertEqual(PrinterSend.startNote(.init(state: "RUNNING", mayStart: false, why: "not-idle")), L10n.tr("send.why.not_idle"))

@@ -1838,6 +1838,7 @@
 "send.file.model" = "A model: slice it on the Mac first";
 "send.file.sliced" = "Sliced %@";
 "send.checks.warn" = "The Mac flagged this file for this printer. Check it before you send.";
+"send.checks.ok" = "✓ No problems found for this printer";
 "send.sending" = "Sending to %@…";
 "send.done.sent" = "Sent to %@. Start it from the printer when ready.";
 "send.done.printing" = "Sent to %@, and printing.";

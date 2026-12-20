@@ -1838,6 +1838,7 @@
 "send.file.model" = "Ein Modell: zuerst auf dem Mac slicen";
 "send.file.sliced" = "Geslict %@";
 "send.checks.warn" = "Der Mac hat diese Datei für diesen Drucker markiert. Prüfen Sie sie vor dem Senden.";
+"send.checks.ok" = "✓ Keine Probleme für diesen Drucker gefunden";
 "send.sending" = "Wird an %@ gesendet…";
 "send.done.sent" = "An %@ gesendet. Starten Sie den Druck am Drucker, wenn bereit.";
 "send.done.printing" = "An %@ gesendet, Druck läuft.";

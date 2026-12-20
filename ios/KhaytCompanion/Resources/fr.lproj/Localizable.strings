@@ -1838,6 +1838,7 @@
 "send.file.model" = "Un modèle : tranchez-le d’abord sur le Mac";
 "send.file.sliced" = "Tranché %@";
 "send.checks.warn" = "Le Mac a signalé ce fichier pour cette imprimante. Vérifiez-le avant d’envoyer.";
+"send.checks.ok" = "✓ Aucun problème trouvé pour cette imprimante";
 "send.sending" = "Envoi à %@…";
 "send.done.sent" = "Envoyé à %@. Lancez l’impression depuis l’imprimante quand elle est prête.";
 "send.done.printing" = "Envoyé à %@, impression en cours.";

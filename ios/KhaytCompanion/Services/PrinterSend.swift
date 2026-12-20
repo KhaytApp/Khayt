@@ -39,6 +39,10 @@ enum PrinterSend {
 
         /// A `block` finding: the Mac will refuse it (`422 blocked`).
         var blocked: Bool { findings?.contains { $0.severity == "block" } ?? false }
+        /// The Mac's check ran for this printer and found nothing at all: a
+        /// positive answer (Dev Hub, Dec 20). Nil findings is a check that
+        /// did not run, which says nothing.
+        var checkedClean: Bool { findings?.isEmpty == true }
         /// Warnings to show before Send ("Send anyway").
         var warnings: [Finding] { findings?.filter { $0.severity == "warn" } ?? [] }
     }

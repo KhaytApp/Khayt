@@ -151,6 +151,10 @@ struct SendToPrinterSheet: View {
                     } else if !chosen.warnings.isEmpty {
                         Label(L10n.tr("send.checks.warn"), systemImage: "exclamationmark.triangle")
                             .foregroundStyle(KhaytDesign.attention)
+                    } else if chosen.checkedClean {
+                        Text(L10n.tr("send.checks.ok"))
+                            .font(.khayt(14, .medium, relativeTo: .subheadline))
+                            .foregroundStyle(KhaytDesign.done)
                     }
                 }
             }

@@ -1838,6 +1838,7 @@
 "send.file.model" = "Bir model: önce Mac’te dilimleyin";
 "send.file.sliced" = "Dilimlendi %@";
 "send.checks.warn" = "Mac bu dosyayı bu yazıcı için işaretledi. Göndermeden önce kontrol edin.";
+"send.checks.ok" = "✓ Bu yazıcı için sorun bulunmadı";
 "send.sending" = "%@ yazıcısına gönderiliyor…";
 "send.done.sent" = "%@ yazıcısına gönderildi. Hazır olunca yazıcıdan başlatın.";
 "send.done.printing" = "%@ yazıcısına gönderildi ve yazdırılıyor.";

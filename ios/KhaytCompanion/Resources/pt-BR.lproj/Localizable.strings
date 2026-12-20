@@ -1838,6 +1838,7 @@
 "send.file.model" = "Um modelo: fatie no Mac primeiro";
 "send.file.sliced" = "Fatiado %@";
 "send.checks.warn" = "O Mac sinalizou este arquivo para esta impressora. Confira antes de enviar.";
+"send.checks.ok" = "✓ Nenhum problema encontrado para esta impressora";
 "send.sending" = "Enviando para %@…";
 "send.done.sent" = "Enviado para %@. Inicie pela impressora quando estiver pronta.";
 "send.done.printing" = "Enviado para %@, e imprimindo.";
