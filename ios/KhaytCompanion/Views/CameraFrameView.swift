@@ -45,6 +45,10 @@ struct CameraLiveView: View {
     let flipV: Bool
     @Binding var frame: UIImage?
     @Binding var at: Date?
+    /// Away from the shop (Fable, #3499 1): a frame that is not updating stays dimmed
+    /// here as on the page, and the page's own line replaces the bare time.
+    var dimmed = false
+    var line: String? = nil
     /// Fetches the next frame into the bindings (the page's own fetch).
     let refresh: () async -> Void
 
@@ -54,7 +58,11 @@ struct CameraLiveView: View {
                 Spacer(minLength: 0)
                 CameraFrameView(image: frame, rotate: rotate, flipH: flipH, flipV: flipV, corner: 0, ground: .black)
                     .accessibilityLabel(L10n.format("camera.live.label", name))
-                if let at {
+                    .opacity(dimmed ? 0.45 : 1)
+                if let line {
+                    Text(line).font(.khayt(12, relativeTo: .caption)).foregroundStyle(.white.opacity(0.75))
+                        .multilineTextAlignment(.center)
+                } else if let at {
                     Text(name + " · " + at.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale).gregorian()))
                         .font(.khayt(12, relativeTo: .caption)).foregroundStyle(.white.opacity(0.75))
                 }

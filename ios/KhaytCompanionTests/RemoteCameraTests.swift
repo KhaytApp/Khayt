@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 import KhaytCore
 @testable import KhaytCompanion
 
@@ -154,13 +155,189 @@ final class RemoteCameraTests: XCTestCase {
         XCTAssertNil(reply)
     }
 
-    /// The page ends its watch when it closes, and renews it while open.
-    func testThePageEndsItsWatchOnLeaving() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "KhaytCompanion/Views/MachineCameraPage.swift")
-        let page = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertTrue(page.contains("api.unwatchCamera(machineId)"))
-        XCTAssertTrue(page.contains("RemoteCamera.renewEvery"))
-        XCTAssertTrue(page.contains("RemoteCamera.away(liveSource: printers.source"))
+    // MARK: - The watch, as behaviour (Fable, #3499)
+
+    /// A cloud that answers as told and records what it was asked.
+    private final class Cloud {
+        var asked: [String] = []
+        var watchReply: RemoteCamera.WatchReply? = .watching
+        var frames: [RemoteCamera.FrameReply?] = []
+        var holdWatch: (() async -> Void)?
+        func calls() -> RemoteCameraWatch.Calls {
+            .init(watch: { [self] _ in asked.append("POST"); if let h = holdWatch { await h() }; return watchReply },
+                  unwatch: { [self] _ in asked.append("DELETE") },
+                  frame: { [self] _ in asked.append("GET"); return frames.isEmpty ? .noFrameYet : frames.removeFirst() })
+        }
+    }
+
+    private final class Clock { var now = Date(timeIntervalSince1970: 1_800_000_000) }
+
+    private static func iso(_ d: Date) -> String {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.string(from: d)
+    }
+
+    /// A real 640×480 JPEG, or one of the given size.
+    private static func jpeg(_ w: Int = 640, _ h: Int = 480) -> Data {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format)
+            .jpegData(withCompressionQuality: 0.5) { ctx in UIColor.gray.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h)) }
+    }
+
+    private func frame(at: Date, jpeg: Data = RemoteCameraTests.jpeg(), machine: String = "m1") throws -> RemoteCamera.FrameReply {
+        let s = Self.iso(at)
+        let plain = CameraUpload.plaintext(machine: machine, at: s, width: 640, height: 480,
+                                           jpegBase64: jpeg.base64EncodedString())
+        return .frame(at: s, ciphertext: try SyncCrypto.seal(plain, dek: Self.dek))
+    }
+
+    private func watch(_ cloud: Cloud, _ clock: Clock) -> RemoteCameraWatch {
+        RemoteCameraWatch(machine: "m1", key: Self.dek, calls: cloud.calls(), now: { clock.now })
+    }
+
+    /// 1: the full screen follows the page's state, never live over a stale or frozen frame.
+    func testTheFullScreenDimsAStaleFrameAndClosesOnAMessage() {
+        let at = Date()
+        XCTAssertEqual(RemoteCamera.cover(for: .live(jpeg: Data(), at: at)), .live)
+        XCTAssertEqual(RemoteCamera.cover(for: .notUpdating(jpeg: Data(), at: at)), .dimmed)
+        for s: RemoteCamera.Shown in [.notForYou, .busy, .signIn, .notSending, .unreachable] {
+            XCTAssertEqual(RemoteCamera.cover(for: s), .close, "\(s)")
+        }
+    }
+
+    func testAFrozenFrameTurnsNotUpdatingAndIsDimmedFullScreen() async throws {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        await w.renew()
+        cloud.frames = [try frame(at: clock.now)]
+        await w.poll()
+        guard case .live = w.shown else { return XCTFail("\(w.shown)") }
+        // The same frame for 11 s more: frozen.
+        clock.now += 11
+        await w.poll()
+        guard case .notUpdating = w.shown else { return XCTFail("\(w.shown)") }
+        XCTAssertEqual(RemoteCamera.cover(for: w.shown), .dimmed)
+        // The full screen carries the page's "not updating" line, not a bare time.
+        let line = try XCTUnwrap(RemoteCameraPage.footer(w.shown, mac: true))
+        XCTAssertNotEqual(line, RemoteCameraPage.footer(.live(jpeg: Data(), at: clock.now - 11), mac: true))
+    }
+
+    /// 2: leaving or the background ends the lease, even with the first POST on its way.
+    func testTheBackgroundEndsTheLeaseAndTheForegroundWatchesAgain() async throws {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        await w.renew()
+        await w.pause()
+        XCTAssertEqual(cloud.asked, ["POST", "DELETE"])
+        // Paused: neither loop asks anything.
+        await w.renew(); await w.poll()
+        XCTAssertEqual(cloud.asked, ["POST", "DELETE"])
+        await w.resume()
+        XCTAssertEqual(cloud.asked, ["POST", "DELETE", "POST"])
+    }
+
+    func testLeavingWhileTheFirstWatchIsOnItsWayStillEndsIt() async {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        var release: CheckedContinuation<Void, Never>?
+        cloud.holdWatch = { await withCheckedContinuation { release = $0 } }
+        let first = Task { await w.renew() }
+        while release == nil { await Task.yield() }
+        await w.pause()            // the POST has not answered yet
+        cloud.holdWatch = nil
+        release?.resume()
+        await first.value
+        XCTAssertEqual(cloud.asked.filter { $0 == "DELETE" }.count, 2,
+                       "DELETE when leaving, and again for the lease the late POST made: \(cloud.asked)")
+        XCTAssertEqual(cloud.asked.last, "DELETE")
+    }
+
+    /// 3: an older frame after a newer one is never shown; a frame minutes old is refused.
+    func testAnOlderFrameNeverReplacesANewerOne() async throws {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        let newer = Self.jpeg(640, 480), older = Self.jpeg(320, 240)
+        cloud.frames = [try frame(at: clock.now, jpeg: newer), try frame(at: clock.now - 3, jpeg: older)]
+        await w.poll(); await w.poll()
+        XCTAssertEqual(w.image?.size.width, 640)
+        guard case .live(let shown, _) = w.shown else { return XCTFail("\(w.shown)") }
+        XCTAssertEqual(shown, newer)
+    }
+
+    func testAFrameMinutesOldIsNotShown() async throws {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        cloud.frames = [try frame(at: clock.now - RemoteCamera.tooOld - 1)]
+        await w.poll()
+        XCTAssertNil(w.image)
+        XCTAssertFalse(RemoteCamera.accepts(clock.now - 301, over: nil, now: clock.now))
+        XCTAssertTrue(RemoteCamera.accepts(clock.now - 2, over: clock.now - 3, now: clock.now))
+        XCTAssertFalse(RemoteCamera.accepts(clock.now - 3, over: clock.now - 3, now: clock.now))
+    }
+
+    func testAShownFrameThatGrowsMinutesOldLeavesTheScreen() async throws {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        cloud.frames = [try frame(at: clock.now)]
+        await w.poll()
+        clock.now += RemoteCamera.tooOld + 1
+        await w.poll()
+        XCTAssertEqual(w.shown, .notSending)
+        XCTAssertNil(w.image)
+    }
+
+    /// 4: a body over the cap, a picture that is not a JPEG, or one too large is never decoded.
+    func testOversizedOrForeignPicturesAreNeverDecoded() {
+        XCTAssertNil(RemoteCamera.image(Data([0x89, 0x50, 0x4E, 0x47] + Array(repeating: 0, count: 64))))
+        XCTAssertNil(RemoteCamera.image(Self.jpeg(RemoteCamera.maxPixels + 8, 8)))
+        XCTAssertNotNil(RemoteCamera.image(Self.jpeg()))
+        let big = Data(repeating: 0x20, count: RemoteCamera.maxBody + 1)
+        guard case .failed = RemoteCamera.frameReply(status: 200, body: big) else { return XCTFail("a body over the cap was read") }
+    }
+
+    func testAnOversizedPictureLeavesTheScreenAsItWas() async throws {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        cloud.frames = [try frame(at: clock.now, jpeg: Self.jpeg(RemoteCamera.maxPixels + 8, 8))]
+        await w.poll()
+        XCTAssertNil(w.image)
+    }
+
+    /// 5: one re-watch after a 409, then busy, and nothing more is asked.
+    func testOneRewatchAfterNotWatchingThenBusy() async {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        cloud.frames = [.notWatching, .notWatching]
+        await w.poll()
+        XCTAssertEqual(cloud.asked, ["GET", "POST"])
+        XCTAssertNotEqual(w.shown, .busy)
+        await w.poll()
+        XCTAssertEqual(w.shown, .busy)
+        await w.poll(); await w.renew()
+        XCTAssertEqual(cloud.asked, ["GET", "POST", "GET"], "busy is final until Try again")
+        await w.tryAgain()
+        XCTAssertEqual(cloud.asked.suffix(2), ["POST", "GET"])
+    }
+
+    func testRoleAndSignInRepliesAreFinal() async {
+        for (reply, shown) in [(RemoteCamera.WatchReply.notForYou, RemoteCamera.Shown.notForYou), (.busy, .busy), (.signIn, .signIn)] {
+            let cloud = Cloud(), clock = Clock()
+            cloud.watchReply = reply
+            let w = watch(cloud, clock)
+            await w.renew()
+            XCTAssertEqual(w.shown, shown)
+            await w.poll(); await w.renew()
+            XCTAssertEqual(cloud.asked, ["POST"], "\(reply)")
+        }
+    }
+
+    func testNoFirstFrameAfterTenSecondsIsNotSending() async {
+        let cloud = Cloud(), clock = Clock()
+        let w = watch(cloud, clock)
+        await w.renew(); await w.poll()
+        XCTAssertEqual(w.shown, .waiting)
+        clock.now += RemoteCamera.noFrameAfter + 1
+        await w.poll()
+        XCTAssertEqual(w.shown, .notSending)
     }
 }

@@ -42,20 +42,20 @@ struct MachineCameraPage: View {
     @State private var at: Date?
     @State private var showingLive = false
 
-    // Away from the shop (Figma 539:2 · B–F): watched through Khayt Cloud.
-    @State private var shown: RemoteCamera.Shown = .waiting
-    /// The newest frame opened, with its sealed time and how the seal judged it.
-    @State private var newest: (jpeg: Data, at: Date, seen: CameraUpload.Seen)?
-    @State private var watchSince: Date?
-    /// A watch is held: Leave ends it.
-    @State private var watching = false
-
     /// Off the shop's Wi-Fi with a sign-in: the cloud's way.
     private var away: Bool {
         #if DEBUG
         if source.url.scheme == "sample", UserDefaults.standard.string(forKey: "KhaytCameraAway") != nil { return true }
         #endif
         return RemoteCamera.away(liveSource: printers.source, signedIn: api.cloud != nil, machineId: machineId)
+    }
+
+    /// The machine the cloud is asked about (the drawn sample's own, for screenshots).
+    private var awayMachine: String? {
+        #if DEBUG
+        if source.url.scheme == "sample" { return "sample" }
+        #endif
+        return machineId
     }
 
     /// The camera box's tallest on the page: 60% of the screen.
@@ -66,14 +66,17 @@ struct MachineCameraPage: View {
 
     var body: some View {
         Group {
-            if away { awayPage } else { shopPage }
+            if away, let machine = awayMachine {
+                RemoteCameraPage(name: name, source: source,
+                                 watch: RemoteCameraWatch(machine: machine, key: api.cameraKey, calls: .cloud(api)))
+            } else { shopPage }
         }
         .background(KhaytDesign.ground.ignoresSafeArea())
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $showingLive) {
             CameraLiveView(name: name, rotate: source.rotate, flipH: source.flipH, flipV: source.flipV,
-                           frame: $frame, at: $at) { if away { await fetchAway() } else { await fetch() } }
+                           frame: $frame, at: $at) { await fetch() }
         }
     }
 
@@ -125,177 +128,6 @@ struct MachineCameraPage: View {
                 guard answer.asksAgain else { return }
                 try? await Task.sleep(for: CameraPoll.awakeEvery)
             }
-        }
-    }
-
-    // MARK: - Away from the shop (B–F)
-
-    private var awayPage: some View {
-        let mac = api.camerasFromAMac
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                switch shown {
-                case .live, .notUpdating:
-                    Button { showingLive = true } label: {
-                        CameraFrameView(image: frame, rotate: source.rotate, flipH: source.flipH, flipV: source.flipV)
-                            .frame(maxHeight: Self.maxFrameHeight)
-                            .frame(maxWidth: .infinity)
-                            .background(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).fill(KhaytDesign.sunk))
-                            // C: the last frame stays, dimmed, never shown as live.
-                            .opacity(isNotUpdating ? 0.45 : 1)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.format("camera.live.label", name))
-                    .accessibilityHint(L10n.tr("camera.live.hint"))
-                default:
-                    awayMessage(mac: mac)
-                }
-                if let line = awayFooter(mac: mac) {
-                    Text(line).font(.khayt(12, relativeTo: .caption)).foregroundStyle(KhaytDesign.note)
-                }
-            }
-            .padding(16)
-        }
-        .task {
-            // The lease: renewed every 30 s while the page is open, never after a
-            // refusal (E, F: Try again asks once).
-            watchSince = Date()
-            while !Task.isCancelled {
-                if !isFinal { await watch() }
-                try? await Task.sleep(for: RemoteCamera.renewEvery)
-            }
-        }
-        .task {
-            while !Task.isCancelled {
-                if !showingLive, !isFinal { await fetchAway() }
-                try? await Task.sleep(for: RemoteCamera.pageEvery)
-            }
-        }
-        .onDisappear {
-            // Leaving ends the watch, so the Mac stops at once.
-            guard watching, let machineId else { return }
-            watching = false
-            Task { await api.unwatchCamera(machineId) }
-        }
-    }
-
-    private var isNotUpdating: Bool { if case .notUpdating = shown { return true }; return false }
-
-    /// E, F and a lost sign-in: nothing more is asked until the person does.
-    private var isFinal: Bool {
-        switch shown {
-        case .notForYou, .busy, .signIn: return true
-        default: return false
-        }
-    }
-
-    @ViewBuilder
-    private func awayMessage(mac: Bool) -> some View {
-        VStack(spacing: 10) {
-            switch shown {
-            case .waiting:
-                ProgressView()
-            case .notSending:
-                messageText(L10n.tr(mac ? "camera.away.not_sending.mac" : "camera.away.not_sending.computer"))
-            case .notForYou:
-                messageText(L10n.tr("camera.away.not_for_you"))
-            case .busy:
-                messageText(L10n.tr("camera.away.busy"))
-                Button(L10n.tr("camera.away.try_again")) { Task { await tryAgain() } }
-                    .buttonStyle(.bordered)
-            case .signIn:
-                messageText(L10n.tr("cloud.signed_out"))
-            case .unreachable:
-                messageText(L10n.tr("camera.away.unreachable"))
-            case .live, .notUpdating:
-                EmptyView()
-            }
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 200)
-        .background(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).fill(KhaytDesign.sunk))
-    }
-
-    private func messageText(_ s: String) -> some View {
-        Text(s).font(.khayt(15, relativeTo: .body)).foregroundStyle(KhaytDesign.ink)
-            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func awayFooter(mac: Bool) -> String? {
-        func time(_ d: Date) -> String {
-            d.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(L10n.locale).gregorian())
-        }
-        switch shown {
-        case .live(_, let at): return L10n.format(mac ? "camera.away.live.mac" : "camera.away.live.computer", time(at))
-        case .notUpdating(_, let at): return L10n.format(mac ? "camera.away.stale.mac" : "camera.away.stale.computer", time(at))
-        case .notSending: return L10n.tr("camera.away.asking")
-        case .notForYou, .busy: return L10n.tr("camera.away.on_wifi")
-        default: return nil
-        }
-    }
-
-    /// Start or renew the lease, and say what a refusal means.
-    private func watch() async {
-        #if DEBUG
-        if source.url.scheme == "sample" { showSample(); return }
-        #endif
-        guard let machineId else { return }
-        switch await api.watchCamera(machineId) {
-        case .watching?: watching = true
-        case .notForYou?: shown = .notForYou
-        case .busy?: shown = .busy
-        case .signIn?: shown = .signIn
-        case .failed?, nil: if newest == nil, shown == .waiting, waitedLong { shown = .unreachable }
-        }
-    }
-
-    /// F's Try again: one watch, then the frames as usual.
-    private func tryAgain() async {
-        shown = .waiting
-        watchSince = Date()
-        await watch()
-        if !isFinal { await fetchAway() }
-    }
-
-    private var waitedLong: Bool {
-        Date().timeIntervalSince(watchSince ?? Date()) > RemoteCamera.noFrameAfter
-    }
-
-    /// Read the newest frame and show it, or say why there is none.
-    private func fetchAway() async {
-        #if DEBUG
-        if source.url.scheme == "sample" { showSample(); return }
-        #endif
-        guard let machineId, !isFinal else { return }
-        let reply = await api.cameraFrame(machineId)
-        switch reply {
-        case .frame(let bodyAt, let ciphertext)?:
-            if let key = api.cameraKey,
-               let opened = RemoteCamera.open(ciphertext, bodyAt: bodyAt, machine: machineId, dek: key, now: Date()) {
-                if opened.at != newest?.at, let image = UIImage(data: opened.jpeg) {
-                    frame = image
-                    at = opened.at
-                    newest = opened
-                } else if opened.at == newest?.at {
-                    newest = opened
-                }
-            }
-        case .notWatching?:
-            // The lease ran out, or staff took a viewer's place: asked once more.
-            await watch()
-        case .notForYou?: shown = .notForYou; return
-        case .signIn?: shown = .signIn; return
-        case .noFrameYet?, .tooSoon?:
-            break
-        case .failed?, nil:
-            // No answer at all, and nothing to show: say so rather than spin.
-            if newest == nil, waitedLong { shown = .unreachable; return }
-        }
-        guard !isFinal else { return }
-        if let newest {
-            shown = RemoteCamera.shown(jpeg: newest.jpeg, at: newest.at, seen: newest.seen, now: Date())
-        } else if waitedLong, shown == .waiting || shown == .notSending {
-            shown = .notSending
         }
     }
 
@@ -353,22 +185,6 @@ struct MachineCameraPage: View {
 
 #if DEBUG
 extension MachineCameraPage {
-    /// `-KhaytCameraAway live|stale|sending|you|busy`: a state of the away page, on the
-    /// drawn frame (Figma 539:2 · B–F screenshots).
-    fileprivate func showSample() {
-        let image = Self.sampleFrame()
-        let jpeg = image.jpegData(compressionQuality: 0.7) ?? Data()
-        let now = Date()
-        frame = image
-        switch UserDefaults.standard.string(forKey: "KhaytCameraAway") {
-        case "stale": at = now.addingTimeInterval(-17); shown = .notUpdating(jpeg: jpeg, at: now.addingTimeInterval(-17))
-        case "sending": shown = .notSending
-        case "you": shown = .notForYou
-        case "busy": shown = .busy
-        default: at = now; shown = .live(jpeg: jpeg, at: now)
-        }
-    }
-
     /// A 16:9 frame, drawn: a dark bed with its top and bottom edges marked.
     static var liveShown = false
 
