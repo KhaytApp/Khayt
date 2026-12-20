@@ -1711,6 +1711,88 @@ A paired phone saying a machine's plate is empty: the phone's **"Bed is clear"**
 
 It is not refused while the printer is printing: a stamp made before a print ends is simply older than that print's end, and the rules ignore it. Sending it twice writes a newer stamp and changes nothing else.
 
+### Send to printer from a phone: `GET /api/printer/{machineId}/files`, `POST /api/printer/{machineId}/send`, `GET /api/printer/sends/{sendId}`
+
+> **Contract, Dec 2026 (Dev Hub).** The native Mac serves it first; `lib/lan-server.js` does not yet, and answers `404`, which the phone reads as "this computer cannot do it" (`not-offered`). The rules both ends hold are `lib/phone-printer-send.js`, held to `test/fixtures/phone-printer-send-vectors.json`. The Mac does not run that file: it holds itself to the vectors natively, as the iPhone does. iPhone frame: R9W19Jakt19nKs1yM5GEde 563:3 (approved Dec 20).
+
+A paired phone sends a job's sliced file to a printer, the Mac's **Send to printer** sheet (`SendToPrinterSheet`, `Shop.sendToPrinter`) asked from the phone. **The phone never holds the file and never talks to the printer.** It names a printer, a job and a file id from the list below. The Mac checks the file with the shared rules (`printer-upload check`, `send-checks sendChecks`) and sends its own bytes over its own connection, exactly as its own button would. The phone does not slice: a model is listed, but it is never sendable from a phone.
+
+**Who.** A **signed**, enrolled phone. The PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`. **Role:** `machines:control` in `lib/device-roles.js`, as Pause/Resume/Stop (operator, manager, owner). A viewer is `403 role-scope`, signed back. The Mac's operator lock applies too (`printerAllows("send")`): a printer the lock does not let this person send to is `403 role-scope`. The sample book is `409 read-only`. Every answer to a request whose signature verified carries `x-khayt-reply-mac`. A phone believes a send happened only from a verified answer.
+
+#### `GET /api/printer/{machineId}/files?job=<jobId>`
+
+The files beside the job's models that this printer could be sent, in the phone's order (`fileRows`): sliced files first, newest first, then models, each by name. Each row is judged for **this** printer.
+
+```json
+{ "ok": true,
+  "files": [
+    { "id": "f3", "name": "Dragon_0.2mm_PLA.gcode.3mf", "kind": "3mf", "slicedAt": "2026-12-20T09:48:00Z", "sendable": true,
+      "findings": [{ "code": "bed-unknown", "severity": "info" }] },
+    { "id": "f4", "name": "Dragon_plate.bgcode", "kind": "bgcode", "slicedAt": "2026-12-20T08:00:00Z", "sendable": false, "code": "wrong_kind" },
+    { "id": "f2", "name": "Dragon.stl", "kind": null, "slicedAt": null, "sendable": false, "code": "not_sliced" }
+  ],
+  "printer": { "state": "IDLE", "mayStart": true, "why": null } }
+```
+
+- `id` is the Mac's own handle for the file, `[A-Za-z0-9_-]{1,64}`, stable while the file is there. **It is never a path.** The phone sends it back as-is, and the Mac sends only a file it listed for that job. A file id the Mac did not hand out for that job is `404 no-file`, whatever it looks like.
+- `slicedAt` is when the file was written (ISO 8601), or `null` for a model.
+- `code` (when `sendable` is false): `not_sliced` (a model), `wrong_kind` (this printer cannot run it), `unsupported` (this kind of printer can't be sent files yet). These are `printer-upload check`'s codes.
+- `findings` (sendable rows only, optional): `sendChecks` for this file on this printer, for the phone to show before Send. A `block` finding means the send will be refused (`422 blocked`). `warn` and `info` are the phone's to show; Send anyway is the phone's choice, as on the Mac.
+- `printer.mayStart` / `printer.why`: `startGate` now, so the phone can say why the Start switch is off before anyone taps it (`not-idle`, `bed-not-clear`, `bed-unknown`). It is advice: the send route asks again.
+
+Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no such job), `409 not-connected` / `not-watched`, `503 busy`.
+
+#### `POST /api/printer/{machineId}/send`
+
+**Body** (JSON, at most 4 KB, read by `readBody`; any other field is `400 bad-body`):
+
+```json
+{ "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11", "jobId": "S-1041", "file": "f3", "start": false }
+```
+
+- `sendId` (required, `[A-Za-z0-9-]{16,64}`): made by the phone **once per tap**, and sent again unchanged on a retry. **A send is done at most once per `sendId`.** The Mac keeps each `sendId` for 24 hours. A repeat gets that send's current state and never sends or starts again. A repeat with a different body is `409 changed`.
+- `start`: **false unless the body says JSON `true`.** Left out means false. A non-boolean (`"true"`, `1`) is `400 bad-body field:"start"`, never read as true.
+
+**Starting is gated; uploading is not.** With `start: true`, the Mac asks `startGate` at the moment it would send. It refuses the whole request, sending nothing, unless the printer is **idle** and its **bed was said clear after its last print** (auto-dispatch `bedState`; a printer that clears its own bed passes). That holds on both roads. A start is never queued for "when it's free". With `start: false` there is no such gate: a busy printer can take a file.
+
+**Response 202** (checks passed; the upload has begun): `{"ok":true,"sendId":"…","state":"sending"}`. An upload can take minutes (a Bambu over FTPS), so the answer does not wait for it.
+
+**Refusals** (`{"ok":false,"reason":…}`; nothing was sent):
+
+| Status | `reason` |
+|---|---|
+| 400 | `bad-body`, with `field` |
+| 403 | `device-key-required`, `role-scope` |
+| 404 | `not-found` (machine), `no-job`, `no-file` |
+| 409 | `start-refused` with `why`: `not-idle`, `bed-not-clear`, `bed-unknown`. `not-connected`, `not-watched`. `changed` (the `sendId` was used for another body). `read-only` |
+| 422 | `not_sliced`, `wrong_kind` (with `kind`), `unsupported`; `blocked` with `findings` (a `block` finding) |
+| 503 | `busy`: the app is starting |
+
+#### `GET /api/printer/sends/{sendId}`
+
+The state of one send, for the phone to poll (every 2 s while its sheet waits, then on demand): `{"ok":true,"sendId":"…","state":…,"reason"?:…,"message"?:…}`.
+
+| `state` | Meaning |
+|---|---|
+| `sending` | still uploading |
+| `sent` | on the printer, not started (`start` was false) |
+| `printing` | on the printer and the printer said it started |
+| `failed` | `reason`: `send-failed` (the upload failed; `message` says how) or `refused` (the printer said no; `message` is what it said). **A failed upload never starts anything** |
+
+`404 unknown-send` is a `sendId` this Mac does not hold (never sent, or over 24 hours old). The phone's words for every answer are `replyKey`.
+
+#### The same away from the shop: Khayt Cloud's relay
+
+Three more `cmd-printer` verbs, sealed with the shop's key exactly as Pause/Resume/Stop (`{id, machineId, verb, at}`, answered by a sealed `cmd-result` with the same `id` whose body is the LAN answer above):
+
+- `files`: plus `jobId`. The answer is the `GET …/files` body.
+- `send`: plus `sendId`, `jobId`, `file`, `start`. The answer is the `POST …/send` body.
+- `send-status`: plus `sendId`. The answer is the `GET …/sends/{sendId}` body.
+
+The same reading, roles, gate and once-per-`sendId` rule apply. On top of them, **a relayed `send` with `start: true` whose sealed `at` is more than 60 s before the Mac's clock is refused with `409 stale`**, sending nothing. A start must never arrive later than the person meant it. An upload-only `send` is not refused for age. A Mac that predates these verbs answers `cmd-result` `{"ok":false,"reason":"not-offered"}`, or nothing, which the phone shows as "Update Khayt on the Mac".
+
+**How a phone knows the route is there.** `GET /api/devices/self` carries `"can": ["printer-send"]` on a computer that serves all three routes and the relay verbs. Without it, the phone hides Send to printer.
+
 ### `POST /api/machines/{machineId}/camera/awake`
 
 > **Mac only** (Dec 2026). `lib/lan-server.js` does not serve it: the desktop answers `404`, which the phone reads as "not supported" and goes on reading the still by itself.
