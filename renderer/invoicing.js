@@ -479,6 +479,11 @@ function renderInvoiceNumberingSection() {
 let _adoptSelf;            // this computer's id (hub:linked-computer), asked once
 let _adoptLine = null;     // { kind: 'good' | 'bad', text } after a run, until the next one
 let _adoptBusy = false;
+/** The shop's linked folders, whose entries name each computer (the label in the list and the ask). */
+function adoptLinked() {
+  const lib = settings && settings.printLibrary;
+  return lib && typeof lib === 'object' && Array.isArray(lib.linked) ? lib.linked : [];
+}
 /** This computer's first sight of each job waiting on another (main, hub:owed-seen); {} when not known. */
 async function adoptSeen() {
   try {
@@ -517,7 +522,7 @@ async function renderAdoptBlock() {
   const N = OrderNew();
   const self = await adoptSelf();
   if (!N || typeof N.adoptable !== 'function' || !self || !hasMainNumbers()) { host.innerHTML = ''; return; }
-  const rows = N.adoptable({ settings, printLog }, self, new Date(), await adoptSeen());
+  const rows = N.adoptable({ settings, printLog }, self, new Date(), await adoptSeen(), adoptLinked());
   if (!rows.length && !_adoptLine) { host.innerHTML = ''; return; }
   const refused = adoptRefusal();
   const html = (globalThis.KhaytHtml || require('../lib/html-tag.js')).html;
@@ -561,7 +566,7 @@ async function adoptFrom(computer) {
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const seen = await adoptSeen();
-      const row = N.adoptable({ settings, printLog }, self, new Date(), seen).find((r) => r.computer === computer);
+      const row = N.adoptable({ settings, printLog }, self, new Date(), seen, adoptLinked()).find((r) => r.computer === computer);
       if (!row || !row.ready.length) { _adoptLine = asked ? { kind: 'bad', text: t('inv.adopt_none') } : _adoptLine; break; }
       const name = adoptName(row);
       const numbers = adoptPreview(row, self, seen);

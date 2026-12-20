@@ -1,5 +1,5 @@
 {
-  "about": "lib/order-new.js adoptable / adopt / markSeen / isoMs / dateMs (adopt: Dev Hub for Turki, Dec 20; Figma 396-151; gate on first sight: Fable on #3497). Generated from the JS by a script; the Mac ports these. Times in `seen` are ms since 1970.",
+  "about": "lib/order-new.js adoptable (linked: the shop's linked-folder entries, handed in) / adopt / markSeen / isoMs / dateMs (adopt: Dev Hub for Turki, Dec 20; Figma 396-151; gate on first sight: Fable on #3497). Generated from the JS by a script; the Mac ports these. Times in `seen` are ms since 1970.",
   "now": "2026-12-20T12:00:00.000Z",
   "isoMs": [
     {
@@ -361,6 +361,7 @@
         "P1": 1797422400000,
         "X1": 1797660000000
       },
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -424,6 +425,7 @@
       "seen": {
         "late": 1797764400000
       },
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -455,6 +457,7 @@
       "self": "pc-this",
       "now": "2026-12-20T12:00:00.000Z",
       "seen": {},
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -489,6 +492,7 @@
         "young": 1797681600001,
         "day": 1797681600000
       },
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -531,6 +535,7 @@
         "c": 1797595200000,
         "d": 1797595200000
       },
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -587,6 +592,7 @@
       "seen": {
         "n": 1797678000000
       },
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -625,6 +631,7 @@
         "quote": 1797411600000,
         "plain": 1797411600000
       },
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -685,37 +692,35 @@
         "A": 1797660000000,
         "C": 1797660000000
       },
+      "linked": [
+        {
+          "path": "/a",
+          "computer": "pc-a",
+          "label": "Old name"
+        },
+        "/plain/string",
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-a",
+          "label": "  Workshop PC  "
+        },
+        {
+          "path": "/b",
+          "computer": "pc-a",
+          "label": "   "
+        },
+        {
+          "path": "/c",
+          "computer": "pc-b",
+          "label": "Front desk"
+        }
+      ],
       "book": {
         "settings": {
           "invNumPrefix": "INV",
           "invNumNext": 42,
           "invNumFormat": "{prefix}-{year}-{seq4}",
-          "invNumYear": 2026,
-          "printLibrary": {
-            "linked": [
-              {
-                "path": "/a",
-                "computer": "pc-a",
-                "label": "Old name"
-              },
-              "/plain/string",
-              {
-                "path": "C:\\Prints",
-                "computer": "pc-a",
-                "label": "  Workshop PC  "
-              },
-              {
-                "path": "/b",
-                "computer": "pc-a",
-                "label": "   "
-              },
-              {
-                "path": "/c",
-                "computer": "pc-b",
-                "label": "Front desk"
-              }
-            ]
-          }
+          "invNumYear": 2026
         },
         "printLog": [
           {
@@ -752,6 +757,49 @@
       ]
     },
     {
+      "name": "linked folders are handed in, never read from the book's settings; not a list, no labels",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "A": 1797660000000
+      },
+      "linked": {
+        "pc-a": "Workshop PC"
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026,
+          "linkedFolders": [
+            {
+              "computer": "pc-a",
+              "label": "From settings"
+            }
+          ]
+        },
+        "printLog": [
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 1,
+          "ready": [
+            "A"
+          ],
+          "since": null
+        }
+      ]
+    },
+    {
       "name": "seen values that are not times are not a day old",
       "self": "pc-this",
       "now": "2026-12-20T12:00:00.000Z",
@@ -762,6 +810,7 @@
           "t": 1
         }
       },
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -804,6 +853,7 @@
       "seen": {
         "old": 0
       },
+      "linked": null,
       "book": {
         "settings": {
           "invNumPrefix": "INV",
@@ -834,6 +884,7 @@
       "self": "pc-this",
       "now": "2026-12-20T12:00:00.000Z",
       "seen": {},
+      "linked": null,
       "book": null,
       "expect": []
     }

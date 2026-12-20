@@ -530,13 +530,15 @@
    * the shop may number them here (`ensureInvoiceNumber` `opts.adopt`). One row per computer named
    * that is not `self`, in the order the log first reaches it, oldest job first:
    *   { computer, label, waiting, ready, since }
-   * `label` what that computer called itself on its linked folders (`settings.printLibrary.linked`
+   * `label` what that computer called itself on its linked folders (`linked`, the shop's linked-folder
    * entries `{ path, computer, label }`, the last one that names it), else null; `waiting` the jobs
    * still owed by it; `ready` the ids among them this computer first saw (`seen`, from `markSeen`) a
    * day or more before `now`, oldest first, as `numberOnArrival` numbers (a job not in `seen` has not
    * been seen yet, so is not ready); `since` the oldest time a job was made (`madeAt`, ISO) or null.
+   * `linked` is handed in by the caller, not read from `book.settings`: the linked folders sit in a
+   * settings key the Mac keeps out of its rules (RuleSettingsGuardTests), and only the label needs it.
    */
-  function adoptable(book, self, now, seen) {
+  function adoptable(book, self, now, seen, linked) {
     const log = book && typeof book === 'object' && Array.isArray(book.printLog) ? book.printLog : [];
     const settings = book && book.settings && typeof book.settings === 'object' ? book.settings : {};
     const at = msOf(now);
@@ -555,11 +557,10 @@
       const s = firstSeen[String(o.id)];
       if (typeof s === 'number' && Number.isFinite(s) && Number.isFinite(at) && at - s >= ADOPT_AFTER_MS) row.ready.push(o.id);
     }
-    const linked = settings.printLibrary && typeof settings.printLibrary === 'object' && Array.isArray(settings.printLibrary.linked)
-      ? settings.printLibrary.linked : [];
+    const folders = Array.isArray(linked) ? linked : [];
     for (const row of rows.values()) {
       row.since = first.has(row.computer) ? new Date(first.get(row.computer)).toISOString() : null;
-      for (const e of linked) {
+      for (const e of folders) {
         if (e && typeof e === 'object' && e.computer === row.computer && typeof e.label === 'string' && e.label.trim() !== '') row.label = e.label.trim();
       }
     }

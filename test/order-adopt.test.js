@@ -51,7 +51,7 @@ for (const v of V.markSeen) {
 
 for (const v of V.adoptable) {
   test(`adoptable: ${v.name}`, () => {
-    assert.deepEqual(N.adoptable(clone(v.book), v.self == null ? undefined : v.self, at(v.now), clone(v.seen)), v.expect);
+    assert.deepEqual(N.adoptable(clone(v.book), v.self == null ? undefined : v.self, at(v.now), clone(v.seen), clone(v.linked)), v.expect);
   });
 }
 
@@ -65,6 +65,11 @@ for (const v of V.adopt) {
     assert.equal(book.settings.invNumNext, v.expect.invNumNext);
   });
 }
+
+test('order-new.js never names a settings key the Mac keeps out of its rules (RuleSettingsGuardTests)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'order-new.js'), 'utf8');
+  for (const k of ['bizLogo', 'printLibrary', 'libraryGroups']) assert.ok(!src.includes(k), k);
+});
 
 test('a numbered job is a new object; the others are the same objects', () => {
   const v = V.adopt[0];
