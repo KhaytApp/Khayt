@@ -1468,6 +1468,10 @@ final class KhaytAPIClient: ObservableObject {
         // the Mac's copy) and said by name with its reason; stale ones in the
         // same answer are taken as for a stale 409; the rest goes again.
         if let (refused, alsoStale) = Self.refusedRecords(data, status: http.statusCode) {
+            // A receive is one edit: its expense refused, the order and the
+            // spool or consumable it wrote go back with it, never a delivery
+            // landing without its cost (#3500, PO phone writes).
+            let refused = Self.withTheirPurchaseOrderEdit(refused, journal: EditJournal.read(book))
             // A strict send (a void, a credit note) is one change; refused, it
             // is handed back whole for its caller to undo, said with the reason.
             if strict { throw KhaytAPIError.server(refused.first.map { Self.notSavedLine(Self.refusedName($0.key, in: (try? book.read()) ?? [:]), $0) }
@@ -1483,6 +1487,37 @@ final class KhaytAPIClient: ObservableObject {
             if strict { throw ChangedOnMac() }
             return try await rebaseStale(stale, sent: BookReader.sentKeys(of: outbox), in: book, reader: reader,
                                          round: staleRound, holder: holder)
+        }
+        // THE PO GATE (#3500), NOTHING APPLIED. A batch that writes a purchase
+        // order is checked whole: `po_unchecked` `no_base_rev` names records
+        // this phone sent without the rev it started from, which the Mac reads
+        // as changed there since (taken as stale: the Mac's copy, said by
+        // name, the rest again); `no_handles` is never this phone's (every
+        // send says it handles both), so read as no answer and kept;
+        // `unsafe_id` names ids no Mac can carry: set aside with the rest of
+        // their PO edit, by name, only when SIGNED, and the rest goes again.
+        if let po = Self.poUnchecked(data, status: http.statusCode) {
+            guard let keys = po else {
+                await refreshPendingCount()
+                throw unreadableReply()
+            }
+            if strict { throw ChangedOnMac() }
+            return try await rebaseStale(keys.map { StaleRecord(key: $0, gone: false) }, sent: BookReader.sentKeys(of: outbox),
+                                         in: book, reader: reader, round: staleRound, holder: holder)
+        }
+        if http.statusCode == 409, Self.errorCode(data) == "unsafe_id", !strict {
+            let named = signed ? Self.doorRefusedKeys(data, sent: BookReader.sentKeys(of: outbox)) : [:]
+            guard !named.isEmpty, staleRound < Self.staleRoundsCap else {
+                await refreshPendingCount()
+                throw unreadableReply()
+            }
+            let whole = Self.withTheirPurchaseOrderEdit(
+                named.map { RefusedRecord(key: $0.key, reason: $0.value, period: nil) }, journal: EditJournal.read(book))
+            try setAside(Dictionary(whole.map { ($0.key, $0.reason) }, uniquingKeysWith: { a, _ in a }),
+                         measured: &measured, in: book)
+            await refreshPendingCount()
+            return try await sendPendingChanges(staleRound: staleRound + 1, holder: holder, strict: strict,
+                                                withholding: withholding, batch: batch)
         }
         // 413, NOTHING APPLIED (M3, #3237). Two kinds. The Mac's ledger door,
         // SIGNED, `ledger-too-large`: one ledger collection carried more than
@@ -1801,6 +1836,38 @@ final class KhaytAPIClient: ObservableObject {
         // a refused expense and keeps a sync loss instead.
         body["handlesRefused"] = .bool(true)
         return body
+    }
+
+    /// The PO gate's 409 `po_unchecked` (#3500): the keys `no_base_rev`
+    /// names, or nil inside for any other reason (`no_handles`). Nil: not one.
+    nonisolated static func poUnchecked(_ data: Data, status: Int) -> [String]?? {
+        guard status == 409, errorCode(data) == "po_unchecked",
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+        guard o["reason"] == .string("no_base_rev"), case .array(let rows)? = o["records"] else { return .some(nil) }
+        var keys: [String] = []
+        for case .object(let r) in rows {
+            guard case .string(let c)? = r["collection"], case .string(let id)? = r["id"], !c.isEmpty, !id.isEmpty else { continue }
+            keys.append(c + "/" + id)
+        }
+        return keys.isEmpty ? .some(nil) : .some(keys)
+    }
+
+    /// Refused records and, for any a purchase-order edit wrote (a receive's
+    /// expense), every other record of that edit, refused for the same reason:
+    /// one delivery is undone or set aside whole.
+    nonisolated static func withTheirPurchaseOrderEdit(_ refused: [RefusedRecord], journal: [EditJournal.Entry]) -> [RefusedRecord] {
+        let kinds: Set<String> = [BookEdit.Kind.draftOrder.rawValue, BookEdit.Kind.closeOrder.rawValue,
+                                  BookEdit.Kind.receiveGoods.rawValue]
+        var out = refused
+        var seen = Set(refused.map(\.key))
+        for r in refused {
+            for entry in journal where kinds.contains(entry.kind) && entry.keys.contains(r.key) {
+                for key in entry.keys.sorted() where !key.hasPrefix("@") && seen.insert(key).inserted {
+                    out.append(RefusedRecord(key: key, reason: r.reason, period: r.period))
+                }
+            }
+        }
+        return out
     }
 
     /// A strict send the Mac refused `stale`: the records changed there since

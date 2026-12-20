@@ -42,10 +42,10 @@ final class PurchaseOrderTests: XCTestCase {
     func testEveryReceiveCaseWritesTheBatchTheMacFolds() async throws {
         let engine = try engine()
         var ran = 0
-        for c in try vectors() where str(c["name"]) != "raise" {
+        for c in try vectors() where !["raise", "delete"].contains(str(c["name"])) {
             let name = str(c["name"])
             var book = obj(c["book"])
-            book["settings"] = .object([:])
+            if book["settings"] == nil { book["settings"] = .object([:]) }
             let po = try XCTUnwrap(deltas(c, "purchaseOrders").first, name)
             let before = arr(book["purchaseOrders"]).map(obj).first { $0["id"] == po["id"] } ?? [:]
             let quantity = num(po["receivedSoFar"]) - num(before["receivedSoFar"])
@@ -327,5 +327,105 @@ final class PurchaseOrderTests: XCTestCase {
         try book.markSynced(after)
         XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: try book.read(), baseline: try XCTUnwrap(book.baseline()),
                                                     journal: EditJournal.read(book)), [])
+    }
+
+    // MARK: - The Mac's PO gate (#3500): the batch the phone sends, and its answers
+
+    private func keyed(_ deltas: [JSONValue]) -> [String: JSONValue] {
+        var out: [String: JSONValue] = [:]
+        for case .object(var d) in deltas {
+            if case .object(var r)? = d["record"] { r.removeValue(forKey: "updatedAt"); d["record"] = .object(r) }
+            out[str(d["collection"]) + "/" + str(obj(d["record"])["id"])] = .object(d)
+        }
+        return out
+    }
+
+    /// Book → the phone's own receive → the engine's outbox → `deltaBody`:
+    /// the deltas, their baseRev, and both handles equal the Mac's batch, and
+    /// the Mac's own gate (`PurchaseOrderBatch.refusal`) takes it.
+    func testThePhoneSendsTheBatchTheMacsGateTakes() async throws {
+        let engine = try engine()
+        var ran = 0
+        for c in try vectors() where !["raise", "delete"].contains(str(c["name"])) {
+            let name = str(c["name"])
+            let book = obj(c["book"])
+            var after = book
+            let po = try XCTUnwrap(deltas(c, "purchaseOrders").first, name)
+            let before = arr(book["purchaseOrders"]).map(obj).first { $0["id"] == po["id"] } ?? [:]
+            let held = Set(arr(book["inventory"]).compactMap { PurchaseOrderBook.recordId($0) })
+            let spool = deltas(c, "inventory").first
+            let fresh = deltas(c, "inventory").first { !held.contains(str($0["id"])) }
+            let expense = try XCTUnwrap(deltas(c, "expenses").first, name)
+            _ = try await PurchaseOrderBook.receive(
+                &after, orderId: str(po["id"]), quantity: num(po["receivedSoFar"]) - num(before["receivedSoFar"]),
+                notes: str(expense["note"]).components(separatedBy: " — ").dropFirst().first ?? "",
+                lot: spool.flatMap { arr($0["usageHistory"]).last }.map { str(obj($0)["lot"]) } ?? "",
+                bill: .init(), engine: engine, today: Self.today,
+                ids: .init(expense: str(expense["id"]), newSpool: fresh.map { str($0["id"]) } ?? "INV-unused"),
+                expenseLabel: "PO receive")
+            let outbox = try await BookReader.outbox(engine, local: after, server: book)
+            let revs = BookReader.baseRevs(of: outbox, baseline: book, held: [:])
+            let body = KhaytAPIClient.deltaBody(outbox, baseRevs: revs)
+            let batch = obj(c["batch"])
+            XCTAssertEqual(body["handlesStale"], .bool(true), name)
+            XCTAssertEqual(body["handlesRefused"], .bool(true), name)
+            XCTAssertEqual(keyed(arr(body["deltas"])), keyed(arr(batch["deltas"])), name)
+            XCTAssertNil(PurchaseOrderBatch.refusal(body, root: book), "\(name): the Mac's gate refuses it")
+            ran += 1
+        }
+        XCTAssertEqual(ran, 4)
+    }
+
+    private func refusal(_ name: String) throws -> Data {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "test/fixtures/po-phone-write-vectors.json")
+        guard case .object(let root) = try JSONValue.parse(Data(contentsOf: url)) else { throw CocoaError(.fileReadCorruptFile) }
+        let r = try XCTUnwrap(arr(root["refusals"]).map(obj).first { str($0["name"]) == name }, name)
+        XCTAssertEqual(r["status"], .number(409), name)
+        return try JSONEncoder().encode(r["body"] ?? .null)
+    }
+
+    /// Each of the Mac's eight refusal bodies is read for what it is.
+    func testEveryRefusalTheMacSendsIsRead() throws {
+        XCTAssertEqual(KhaytAPIClient.poUnchecked(try refusal("no-handles"), status: 409), .some(nil),
+                       "no_handles: never this phone's; read as no answer")
+        XCTAssertEqual(KhaytAPIClient.poUnchecked(try refusal("no-base-rev"), status: 409), .some(["inventory/INV-1"]))
+        XCTAssertEqual(KhaytAPIClient.poUnchecked(try refusal("order-deleted-no-base"), status: 409), .some(["purchaseOrders/PO-1"]))
+        XCTAssertEqual(KhaytAPIClient.poUnchecked(try refusal("delete-no-base"), status: 409), .some(["purchaseOrders/PO-1"]))
+        XCTAssertNil(KhaytAPIClient.poUnchecked(try refusal("stale-spool"), status: 409))
+        XCTAssertEqual(KhaytAPIClient.staleRecords(try refusal("stale-spool"), status: 409),
+                       [.init(key: "inventory/INV-1", gone: false)])
+        XCTAssertEqual(KhaytAPIClient.staleRecords(try refusal("order-deleted"), status: 409),
+                       [.init(key: "purchaseOrders/PO-1", gone: true)])
+        let (refused, _) = try XCTUnwrap(KhaytAPIClient.refusedRecords(try refusal("filed-expense"), status: 409))
+        XCTAssertEqual(refused, [.init(key: "expenses/EXP-9", reason: "filed_period", period: "2026-Q3")])
+        let unsafe = try refusal("unsafe-id")
+        XCTAssertEqual(KhaytAPIClient.errorCode(unsafe), "unsafe_id")
+        XCTAssertEqual(KhaytAPIClient.doorRefusedKeys(unsafe, sent: ["expenses/EXP'1", "inventory/INV-1"]),
+                       ["expenses/EXP'1": "unsafe_id"])
+    }
+
+    /// A receive's expense refused: the order and the spool it wrote go back
+    /// with it, so a delivery never lands without its cost.
+    func testARefusedReceiveExpenseTakesTheWholeReceiveBack() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "po-refused-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        let baseline = try topUpBook()
+        try book.replace(with: baseline, scope: nil)
+        var after = baseline
+        _ = try await PurchaseOrderBook.receive(
+            &after, orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init(), engine: try engine(),
+            today: Self.today, ids: .init(expense: "EXP-1", newSpool: "INV-x"), expenseLabel: "PO receive")
+        XCTAssertTrue(try book.swap(from: baseline, to: after, as: BookEdit(.receiveGoods, "PO-1")))
+        let whole = KhaytAPIClient.withTheirPurchaseOrderEdit(
+            [.init(key: "expenses/EXP-1", reason: "filed_period", period: "2026-Q4")], journal: EditJournal.read(book))
+        XCTAssertEqual(Set(whole.map(\.key)), ["expenses/EXP-1", "purchaseOrders/PO-1", "inventory/INV-1"])
+        XCTAssertTrue(whole.allSatisfy { $0.reason == "filed_period" && $0.period == "2026-Q4" })
+        // Not a PO edit's: refused alone, as before.
+        let alone = KhaytAPIClient.withTheirPurchaseOrderEdit(
+            [.init(key: "expenses/EXP-7", reason: "filed_period", period: nil)], journal: EditJournal.read(book))
+        XCTAssertEqual(alone.map(\.key), ["expenses/EXP-7"])
     }
 }
