@@ -278,6 +278,7 @@ struct InventoryView: View {
             #if DEBUG
             if let id = KhaytCompanionApp.ScreenshotOpen.take("spool:") { openSpool = spools.first { $0.id == id } }
             if KhaytCompanionApp.ScreenshotOpen.take("shopping") != nil { showShopping = true }
+            if let id = KhaytCompanionApp.ScreenshotOpen.take("receive:") { receiving = orders.first { $0.id == id } }
             #endif
         } catch {
             spools = []

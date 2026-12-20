@@ -679,6 +679,33 @@ enum SampleShop {
     }
 
     /// A supplier in the shape every app writes one (`BookWriter.addSupplier`).
+    #if DEBUG
+    /// The book with three purchase orders on it, for `-KhaytOrderShot`
+    /// (frame 558:3): one placed, one part received, one draft.
+    static func withPurchaseOrders(_ store: [String: JSONValue]) -> [String: JSONValue] {
+        func order(_ id: String, _ item: String, _ name: String, _ supplier: String, received: Double,
+                   price: JSONValue, status: String, at: String, due: JSONValue) -> JSONValue {
+            let row: [String: JSONValue] = [
+                "id": .string(id), "itemId": .string(item), "itemName": .string(name),
+                "supplierName": .string(supplier), "qty": .number(1000), "receivedSoFar": .number(received),
+                "unit": .string("g"), "unitPrice": price, "status": .string(status),
+                "orderedAt": .string(at), "estimatedDelivery": due, "rev": .number(1),
+            ]
+            return .object(row)
+        }
+        var next = store
+        next["purchaseOrders"] = .array([
+            order("PO-S1", "SP-201", "Bambu PLA Basic · Black", "Bambu Lab Store", received: 0,
+                  price: .number(0.08), status: "ordered", at: "2026-12-14", due: .string("2026-12-22")),
+            order("PO-S2", "SP-204", "eSun ABS · White", "Filament Depot", received: 500,
+                  price: .number(0.018), status: "partial", at: "2026-12-09", due: .null),
+            order("PO-S3", "SP-205", "Elegoo Resin · Grey", "Elegoo Official", received: 0,
+                  price: .null, status: "draft", at: "2026-12-18", due: .null),
+        ])
+        return next
+    }
+    #endif
+
     private static func supplier(_ id: String, _ name: String, prices: [(String, Double)], leadDays: Double) -> JSONValue {
         .object(["id": .string(id), "name": .string(name), "vat": .string(""), "category": .string("filament"),
                  "phone": .string(""), "website": .string(""), "notes": .string(""),
