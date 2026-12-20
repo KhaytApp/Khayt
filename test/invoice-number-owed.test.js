@@ -75,6 +75,42 @@ for (const v of V.keep) {
   });
 }
 
+// A marker dropped by the merge or the fold is named, so the host stamps the job and the cleared copy
+// reaches the phones (Fable, Mac #3481 review).
+for (const v of V.dropMarkers) {
+  const check = (log, where) => {
+    for (const [id, want] of Object.entries(v.expect)) {
+      const o = byId(log, id);
+      assert.ok(o, `${where}: ${id} is in the book`);
+      for (const [k, x] of Object.entries(want)) assert.deepEqual(o[k] === undefined ? null : o[k], x, `${where}: ${id}.${k}`);
+    }
+  };
+  test(`dropMarkers (cloud merge): ${v.name}`, () => {
+    const m = Inbox.merge({ printLog: copy(v.book) }, { printLog: copy(v.incoming) });
+    assert.deepEqual(m.droppedMarkers, v.droppedMarkers);
+    assert.deepEqual(m.keptNumbers, v.keptNumbers);
+    check(m.store.printLog, 'merge');
+  });
+  test(`dropMarkers (LAN fold): ${v.name}`, () => {
+    const r = Deltas.fold({ settings: { invNumNext: 9, invNumYear: 2026 }, printLog: copy(v.book) },
+      { deltas: v.incoming.map((record) => ({ collection: 'printLog', record: copy(record) })), tombstones: [] },
+      { now: '2026-12-18T09:00:00Z', computer: 'mac-0000000000000001' });
+    assert.equal(r.status, undefined);
+    assert.deepEqual(r.droppedMarkers, v.droppedMarkers);
+    assert.deepEqual(r.numbered, v.stamp, 'the jobs the window stamps and sends on');
+    if (v.stamp.length) assert.ok(r.collections.includes('printLog'));
+    check(r.store.printLog, 'fold');
+  });
+}
+
+test('the cloud pull stamps a job whose marker the merge dropped (renderer/cloud-sync.js)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../renderer/cloud-sync.js'), 'utf8');
+  const at = src.indexOf("markChanged('printLog', merged.droppedMarkers)");
+  assert.ok(at > 0, 'droppedMarkers are marked changed');
+  assert.ok(at > src.indexOf('seedIndex(deps.buildSnapshot())') && at < src.indexOf('deps.save();', at),
+    'after the baseline is seeded and before the save, so the save gives them a new rev');
+});
+
 test('an offline job is marked only on the phone\'s say, and never a quote', () => {
   const ctx = (extra) => Object.assign({ settings: { invNumNext: 3, invNumYear: 2026 }, orders: [], now: new Date('2026-12-18T09:00:00Z'),
     tokens: { id: new Uint8Array(8).fill(7) }, offline: true }, extra);
