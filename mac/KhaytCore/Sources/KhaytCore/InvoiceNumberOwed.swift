@@ -170,6 +170,8 @@ public enum InvoiceNumberOwed {
         next["invoiceNumber"] = pick("invoiceNumber", "invoiceNum")
         next["invoiceNum"] = pick("invoiceNum", "invoiceNumber")
         next.removeValue(forKey: "numberOwed")
+        // Numbered on arrival: the flag the paper prints by comes back with the number.
+        if disk["numberedOnArrival"] == .bool(true) { next["numberedOnArrival"] = .bool(true) }
         for k in issueStampFields {
             if let v = disk[k], v != .null { next[k] = v } else { next.removeValue(forKey: k) }
         }
@@ -181,7 +183,7 @@ public enum InvoiceNumberOwed {
     /// replaced (`lib/lan-store-deltas.js` fold). Compared whole, nested values included.
     public static func onlyTheNumberDiffers(_ a: JSONValue, _ b: JSONValue) -> Bool {
         guard case .object(var x) = a, case .object(var y) = b else { return false }
-        for k in ["rev", "updatedAt", "numberOwed", "invoiceNumber", "invoiceNum"] {
+        for k in ["rev", "updatedAt", "numberOwed", "numberedOnArrival", "invoiceNumber", "invoiceNum"] {
             x.removeValue(forKey: k); y.removeValue(forKey: k)
         }
         return x == y

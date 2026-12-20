@@ -99,8 +99,9 @@ public enum AccountingRows {
     /// .documentNumber`, with `KhaytOrderNew.beganAsQuote` inside it.
     ///
     /// A job that began as a quote (accepted, or still carrying a `QUO-` id)
-    /// is invoiced under the number it was given when the customer said yes;
-    /// every other job's id IS its invoice number.
+    /// is invoiced under the number it was given when the customer said yes,
+    /// and so is a phone job numbered on arrival (`numberedOnArrival`); every
+    /// other job's id IS its invoice number.
     public static func documentNumber(_ o: [String: JSONValue], settings: [String: JSONValue]) -> String {
         let id: String
         switch o["id"] {
@@ -114,7 +115,7 @@ public enum AccountingRows {
                           ? JSSemantics.text(settings["quotePrefix"]) : "QUO") + "-"
             if case .string(let s)? = o["id"], s.hasPrefix(prefix) { began = true }
         }
-        guard began else { return id }
+        guard began || o["numberedOnArrival"] == .bool(true) else { return id }
         if JSSemantics.truthy(o["invoiceNumber"]) { return JSSemantics.text(o["invoiceNumber"]) }
         if JSSemantics.truthy(o["invoiceNum"]) { return JSSemantics.text(o["invoiceNum"]) }
         return id

@@ -124,7 +124,13 @@ function ensureNumberOnDisk(orderId) {
       }
       const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
       if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
-      if (order && order.numberOwed && r.number) { delete order.numberOwed; saveAll(); }   // a phone job, numbered
+      // A phone job, numbered: main's flag with it, or this window's save would drop it and the paper
+      // would print the phone's id again (lib/invoice-document.js documentNumber).
+      if (order && order.numberOwed && r.number) {
+        delete order.numberOwed;
+        if (r.fields && r.fields.numberedOnArrival === true) order.numberedOnArrival = true;
+        saveAll();
+      }
       if (order && r.number && !(order.invoiceNumber || order.invoiceNum)) {
         for (const [k, v] of Object.entries(r.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
         // Its first number: main's issue stamp, whole. Filling the gaps only kept an early stamp this

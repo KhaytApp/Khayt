@@ -20,6 +20,8 @@ const N = require('../lib/order-new.js');
 const Reprint = require('../lib/reprint.js');
 const Deltas = require('../lib/lan-store-deltas.js');
 const Inbox = require('../lib/cloud-inbox.js');
+global.KhaytOrderNew = global.KhaytOrderNew || N;
+const Doc = require('../lib/invoice-document.js');
 const { numbersOp } = require('../lib/main/invoice-numbers.js');
 
 const V = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/invoice-number-owed-vectors.json'), 'utf8'));
@@ -44,6 +46,7 @@ for (const v of V.arrival) {
       assert.equal(o.invoiceNumber, n);
       assert.equal(o.invoiceNum, n);
       assert.equal(o.numberOwed, undefined, 'the marker goes with the number');
+      assert.equal(o.numberedOnArrival, true, 'and the flag the paper prints by stays');
       assert.equal(o.id, id, 'the id never changes');
     }
     assert.equal(book.settings.invNumNext, v.invNumNext);
@@ -61,8 +64,48 @@ for (const v of V.ensure) {
     assert.equal(order.invoiceNumber, v.number || undefined);
     assert.equal(settings.invNumNext, v.number ? 4 : 3, 'the counter moves only with a number');
     if (v.number) assert.equal(order.numberOwed, undefined);
+    assert.equal(order.numberedOnArrival === true, v.numberedOnArrival, 'numberedOnArrival');
   });
 }
+
+// What the paper prints (PR C found the gap): a phone job numbered on arrival prints that number.
+for (const v of V.document) {
+  test(`document: ${v.name}`, () => {
+    assert.equal(Doc.documentNumber(copy(v.order), copy(v.settings)), v.prints);
+  });
+}
+
+test('renumber: a job numbered on arrival is renumbered by its invoice number only, flag kept', () => {
+  const order = { id: 'INV-2026-1766000000001-aaaa', status: 'pending', invoiceNumber: 'INV-2026-0012',
+                  invoiceNum: 'INV-2026-0012', numberedOnArrival: true };
+  const settings = { invPrefix: 'ATH', invNumNext: 20, invNumYear: 2026 };
+  const given = N.renumber(order, settings, [order], 2026, []);
+  assert.equal(given, 'INV-2026-0020');
+  assert.equal(order.invoiceNumber, 'INV-2026-0020');
+  assert.equal(order.jobNumber, undefined, 'no ATH- job number: the paper prints the invoice number');
+  assert.equal(order.numberedOnArrival, true);
+  assert.equal(Doc.documentNumber(order, settings), 'INV-2026-0020', 'the paper prints what renumber gave');
+  assert.equal(order.renumberedFrom, 'INV-2026-0012');
+});
+
+test('renumber: a marked job numbered there is numbered on arrival, and the undo takes the flag back', () => {
+  const order = { id: 'INV-2026-1766000000001-aaaa', status: 'pending', numberOwed: OWN };
+  const settings = { invNumNext: 5, invNumYear: 2026 };
+  const before = N.renumberSnapshot(order, settings);
+  assert.equal(N.renumber(order, settings, [order], 2026, []), 'INV-2026-0005');
+  assert.equal(order.numberedOnArrival, true);
+  assert.equal(order.numberOwed, undefined);
+  N.undoRenumber(order, settings, before, N.renumberSnapshot(order, settings));
+  assert.equal(order.numberedOnArrival, undefined, 'back as it was');
+  assert.equal(order.numberOwed, OWN);
+});
+
+test('renumber: a plain phone job without the flag keeps the ATH rule', () => {
+  const order = { id: 'ATH-2026-1766000000002-bbbb', status: 'pending' };
+  const settings = { invPrefix: 'ATH', invNumNext: 7, invNumYear: 2026 };
+  assert.equal(N.renumber(order, settings, [order], 2026, []), 'ATH-2026-0007');
+  assert.equal(order.numberedOnArrival, undefined);
+});
 
 for (const v of V.keep) {
   test(`keep: ${v.name}`, () => {

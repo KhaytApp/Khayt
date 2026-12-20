@@ -41,8 +41,9 @@ struct InvoiceNumberOwedVectorTests {
     @Test func theFileIsTheOneLibIsHeldTo() {
         #expect(Self.section("owed").count == 10)
         #expect(Self.section("arrival").count == 4)
-        #expect(Self.section("keep").count == 5)
+        #expect(Self.section("keep").count == 6)
         #expect(Self.section("ensure").count == 6)
+        #expect(Self.section("document").count == 7)
     }
 
     @Test func owed() {
@@ -68,6 +69,7 @@ struct InvoiceNumberOwedVectorTests {
                 let o = try #require(Self.byId(log, id), Comment(rawValue: name))
                 #expect(o["invoiceNumber"] == n && o["invoiceNum"] == n, Comment(rawValue: "\(name): \(id)"))
                 #expect(o["numberOwed"] == nil, "the marker goes with the number")
+                #expect(o["numberedOnArrival"] == .bool(true), "and the flag the paper prints by stays")
             }
             #expect(Self.obj(book["settings"])["invNumNext"] == v["invNumNext"], Comment(rawValue: name))
             let again = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer,
@@ -133,6 +135,23 @@ struct InvoiceNumberOwedVectorTests {
             #expect(Self.obj(out.settings)["invNumNext"] == .number(out.number == nil ? 3 : 4),
                     "the counter moves only with a number: \(name)")
             if out.number != nil { #expect(Self.obj(out.order)["numberOwed"] == nil, Comment(rawValue: name)) }
+            #expect((Self.obj(out.order)["numberedOnArrival"] == .bool(true)) == (v["numberedOnArrival"] == .bool(true)),
+                    "numberedOnArrival: \(name)")
+        }
+    }
+
+    /// What the paper prints (PR C found the gap): natively (`AccountingRows.documentNumber`)
+    /// and by the one rule the sheet and the PDF ask (`KhaytEngine.documentNumber`).
+    @Test func document() async throws {
+        let engine = try KhaytEngine()
+        for v in Self.section("document") {
+            let name = Self.str(v["name"]) ?? "?"
+            let order = Self.obj(v["order"])
+            let settings = Self.obj(v["settings"])
+            let prints = Self.str(v["prints"])
+            #expect(AccountingRows.documentNumber(order, settings: settings) == prints, Comment(rawValue: "native: \(name)"))
+            #expect(try await engine.documentNumber(order: .object(order), settings: settings) == prints,
+                    Comment(rawValue: "engine: \(name)"))
         }
     }
 
@@ -153,7 +172,7 @@ struct InvoiceNumberOwedVectorTests {
     @Test func onlyTheNumberDiffersComparesNestedValues() {
         let a: JSONValue = .object(["id": .string("J1"), "rev": .number(2), "parts": .array([.object(["qty": .number(2)])])])
         let b: JSONValue = .object(["id": .string("J1"), "rev": .number(3), "invoiceNumber": .string("INV-2026-0008"),
-                                    "parts": .array([.object(["qty": .number(2)])])])
+                                    "numberedOnArrival": .bool(true), "parts": .array([.object(["qty": .number(2)])])])
         let c: JSONValue = .object(["id": .string("J1"), "parts": .array([.object(["qty": .number(1)])])])
         #expect(InvoiceNumberOwed.onlyTheNumberDiffers(a, b))
         #expect(!InvoiceNumberOwed.onlyTheNumberDiffers(a, c), "an older qty is a real loss")
