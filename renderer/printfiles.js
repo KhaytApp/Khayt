@@ -534,6 +534,12 @@
     return `<span class="pf-gpic pf-gpic-${size}${got.pick.kind === 'none' ? ' pf-gpic-none' : ''}" data-gpath="${escapeHtml(name)}" aria-hidden="true">${inner}</span>`;
   }
 
+  function hideGroupPicMenus() {
+    for (const id of ['pfGroupPicModels', 'pfGroupPicMenu']) {
+      try { const m = document.getElementById(id); if (m && m.matches(':popover-open')) m.hidePopover(); } catch (_) { /* no popover support */ }
+    }
+  }
+
   /** A count in the language's plural form (`key_one`, `_two`, … else `key`), as kanban.js does. */
   function countedWords(key, n) {
     let form = 'other';
@@ -557,7 +563,113 @@
     const kind = _GC().kindOf(_settingsNow(), name) === 'collection' ? 'plib.group_kind_collection' : 'plib.group_kind_parts';
     return `<div class="pf-group-head">${groupPictureHtml(name, 'head', index, covers)}`
       + `<div class="pf-group-head-text"><div class="pf-group-head-name"><bdi>${escapeHtml(name)}</bdi></div>`
-      + `<div class="pf-group-head-sub">${escapeHtml(countedWords('plib.group_models', n))} · ${escapeHtml(t(kind))}</div></div></div>`;
+      + `<div class="pf-group-head-sub">${escapeHtml(countedWords('plib.group_models', n))} · ${escapeHtml(t(kind))}</div></div>`
+      + groupPictureMenuHtml(name, covers) + `</div>`;
+  }
+
+  /* ── SETTING ONE (C2b; Figma 390:317 / 390:404) ────────────────────────────────────────────────
+   *
+   * The Mac's three items, in its words: Set Group Picture… (a picture file from this computer),
+   * Use a Model's Picture (one of the group's models that has one, by title), Remove Group Picture
+   * (back to the borrowed one). Written through lib/group-cover.js setCover, the Mac's round trip.
+   * Nothing is deleted: a replaced picture stays in group-pictures/ (Dev Hub for Turki, Dec 20). */
+  const mayEditGroups = () => !(typeof operatorCan === 'function') || operatorCan('inventory', 'edit');
+
+  /** The group's models that can lend their picture, for the submenu. */
+  function groupPictureCandidates(name) {
+    const G = _GC();
+    if (!G) return [];
+    const models = pool().map((r) => ({ id: r.id, title: r.name || r.originalName || '', group: groupOf(r), picture: recHasPicture(r) }));
+    return G.candidates(name, models, 20);
+  }
+
+  function groupPictureMenuHtml(name, covers) {
+    const G = _GC();
+    if (!G) return '';
+    const can = mayEditGroups();
+    const cover = covers[String(name).normalize('NFC')] || null;
+    const models = groupPictureCandidates(name);
+    const item = (act, label, on, extra) => `<button type="button" class="pf-sf-item" role="menuitem" data-act="${act}"${on ? '' : ' disabled'}${extra || ''}>${escapeHtml(label)}</button>`;
+    return `<button type="button" class="btn ghost small pf-gp-btn" popovertarget="pfGroupPicMenu" aria-haspopup="menu">${escapeHtml(t('plib.group_picture'))} ▾</button>`
+      + `<div id="pfGroupPicMenu" class="pf-ranges-pop pf-sf-menu pf-gp-menu" popover="auto" role="menu">`
+      + item('pf-gp-set', t('plib.group_picture_set'), can)
+      + item('pf-gp-models', t('plib.group_picture_use_model'), can && models.length > 0, ' popovertarget="pfGroupPicModels" aria-haspopup="menu"')
+      + item('pf-gp-remove', t('plib.group_picture_remove'), can && !!cover)
+      + `</div>`
+      + `<div id="pfGroupPicModels" class="pf-ranges-pop pf-sf-menu pf-gp-menu" popover="auto" role="menu">`
+      + models.map((m) => {
+        const r = (printFiles || []).find((x) => x && x.id === m.id);
+        const src = recPictureSrc(r);
+        const on = !!(cover && cover.model === m.id);
+        return `<button type="button" class="pf-sf-item pf-gp-model" role="menuitemradio" aria-checked="${on}" data-act="pf-gp-model" data-id="${escapeHtml(m.id)}">`
+          + `<span class="pf-gp-tick" aria-hidden="true">${on ? _bi('check', '', 12) : ''}</span>`
+          + `<span class="pf-gpic pf-gpic-row" aria-hidden="true">${src ? `<img src="${safeImageSrc(src)}" alt="">` : ''}</span>`
+          + `<bdi>${escapeHtml(m.title)}</bdi></button>`;
+      }).join('')
+      + `</div>`;
+  }
+
+  /** Write one group's cover into settings (the Mac's setCover), save, and draw it. */
+  function applyGroupCover(name, cover) {
+    const G = _GC();
+    if (!G || typeof settings === 'undefined' || !settings) return false;
+    const r = G.setCover({ settings, printFiles }, name, cover);
+    if (!r.changed) return false;
+    if (Object.prototype.hasOwnProperty.call(r.settings, G.KEY)) settings[G.KEY] = r.settings[G.KEY];
+    if (typeof saveAll === 'function') saveAll();
+    renderPrintFiles();
+    return true;
+  }
+
+  /** The Mac's limits for a picked file: 8 MB to read; written at most 600 px, JPEG 0.85, onto white. */
+  const GP_MAX_SOURCE = 8 * 1024 * 1024;
+  const GP_MAX_SIDE = 600;
+
+  /** A picked file as an upright JPEG on white, at most 600 px. → Uint8Array, or null when it is not a picture. */
+  async function groupPictureJpeg(file) {
+    let bmp = null;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { return null; }
+    try {
+      const scale = Math.min(1, GP_MAX_SIDE / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, w, h);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+      return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+    } catch (_) { return null; } finally { try { bmp.close(); } catch (_) { /* gone */ } }
+  }
+
+  /** Set Group Picture…: pick a file, make it, have main write it, then name it in settings. */
+  function chooseGroupPicture(name) {
+    const hub = api();
+    if (!hub || !hub.printLibGroupPictureWrite || !mayEditGroups()) return;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (file.size > GP_MAX_SOURCE) {
+        toast(t('plib.group_picture_too_big', { n: String(Math.floor(file.size / 1048576)) }), 'error', 6000);
+        return;
+      }
+      const bytes = await groupPictureJpeg(file);
+      if (!bytes) { toast(t('plib.group_picture_unreadable'), 'error', 6000); return; }
+      let r = null;
+      try { r = await hub.printLibGroupPictureWrite({ path: name, bytes }); } catch (_) { r = null; }
+      if (!r || r.ok !== true || typeof r.rel !== 'string') {
+        toast(t(r && r.reason === 'not-an-image' ? 'plib.group_picture_unreadable' : 'plib.group_picture_failed'), 'error', 6000);
+        return;
+      }
+      _groupPics.delete(r.rel);                       // read back from the library, as every picture is
+      applyGroupCover(name, { image: r.rel });
+    }, { once: true });
+    input.click();
   }
 
   /**
@@ -2410,6 +2522,9 @@
       case 'pf-slice': openInSlicer(id); break;
       case 'pf-view3d': view3d(id); break;
       case 'pf-edit':  editPrintFile(id); break;
+      case 'pf-gp-set': hideGroupPicMenus(); if (_folderFilter && _folderFilter !== UNFILED) chooseGroupPicture(_folderFilter); break;
+      case 'pf-gp-model': hideGroupPicMenus(); if (_folderFilter && _folderFilter !== UNFILED && mayEditGroups()) applyGroupCover(_folderFilter, { model: id }); break;
+      case 'pf-gp-remove': hideGroupPicMenus(); if (_folderFilter && _folderFilter !== UNFILED && mayEditGroups()) applyGroupCover(_folderFilter, null); break;
       case 'pf-mr-publish': { const mr = _MR(); if (mr) mr.publish(id); break; }
       case 'pf-del':   deletePrintFile(id); break;
       case 'pf-fav':   toggleFav(id); break;

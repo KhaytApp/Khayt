@@ -24,3 +24,12 @@
 .pf-group-head-text { min-width: 0; }
 .pf-group-head-name { font-size: var(--fs-head, 18px); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .pf-group-head-sub { font-size: var(--fs-meta, 12px); color: var(--text-muted); }
+
+/* The Group Picture menu (C2b; Figma 390:317 / 390:404). The popovers are the library's own
+   (.pf-ranges-pop .pf-sf-menu); this adds the button's place and the model rows. */
+.pf-gp-btn { margin-inline-start: auto; flex: none; }
+.pf-gp-menu { inline-size: min(280px, calc(100vw - 32px)); }
+.pf-sf-item:disabled { opacity: 0.45; cursor: default; background: transparent; }
+.pf-gp-model { display: flex; align-items: center; gap: 8px; }
+.pf-gp-tick { inline-size: 1em; flex: none; color: var(--accent); font-weight: 600; }
+.pf-gpic-row { width: 20px; height: 20px; border-radius: 4px; }

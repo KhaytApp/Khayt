@@ -48,13 +48,14 @@ const SETTINGS = { libraryGroups: {
   Lamps: { cover: { image: 'group-pictures/Lamps-b2.jpg' } },   // not on this computer
 } };
 
-function boot({ lang = 'en', filter = '', here = { 'group-pictures/Rings-a1.jpg': 'data:image/jpeg;base64,UklOR1M=' }, thumbs = { 'PF-1': 'data:image/jpeg;base64,UklORzE=' } } = {}) {
+function boot({ lang = 'en', filter = '', here = { 'group-pictures/Rings-a1.jpg': 'data:image/jpeg;base64,UklOR1M=' }, thumbs = { 'PF-1': 'data:image/jpeg;base64,UklORzE=' }, settings = SETTINGS, may = true, write = null } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="pfList"></div></body></html>');
   const w = dom.window;
   const words = strings(lang);
-  const calls = { pictures: [], thumbs: [] };
+  const calls = { pictures: [], thumbs: [], writes: [], saves: 0, renders: 0, toasts: [] };
   const hub = {
     printLibGroupPictures: async (rels) => { calls.pictures.push(rels); const o = {}; for (const r of rels) if (here[r]) o[r] = here[r]; return o; },
+    printLibGroupPictureWrite: async (req) => { calls.writes.push(req); return write ? write(req) : { ok: true, rel: 'group-pictures/Rings-new.jpg' }; },
     printLibLoadThumbs: async (wanted) => { calls.thumbs.push(wanted); const o = {}; for (const x of wanted) if (thumbs[x.id]) o[x.id] = thumbs[x.id]; return o; },
   };
   const ctx = vm.createContext(w);
@@ -63,7 +64,11 @@ function boot({ lang = 'en', filter = '', here = { 'group-pictures/Rings-a1.jpg'
   vm.runInContext('window.KhaytGroupCover = globalThis.KhaytGroupCover', ctx);
   assert.ok(w.KhaytGroupCover && typeof w.KhaytGroupCover.pick === 'function');
   Object.assign(w, {
-    settings: SETTINGS, printFiles: LIB, UNFILED: '\u0000unfiled', _folderFilter: filter,
+    settings: JSON.parse(JSON.stringify(settings)), printFiles: LIB,
+    operatorCan: (area, what) => may && area === 'inventory' && what === 'edit',
+    saveAll: () => { calls.saves++; },
+    renderPrintFiles: () => { calls.renders++; },
+    toast: (msg, kind) => { calls.toasts.push([msg, kind]); }, UNFILED: '\u0000unfiled', _folderFilter: filter,
     t: (k, vars) => { let s = words[k] || k; for (const [a, b] of Object.entries(vars || {})) s = s.split('{' + a + '}').join(String(b)); return s; },
     localeTag: () => lang,
     escapeHtml: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
@@ -74,9 +79,11 @@ function boot({ lang = 'en', filter = '', here = { 'group-pictures/Rings-a1.jpg'
     const _thumbCache = new Map(); const _thumbUnavailable = new Set();
     const cacheThumb = (id, src) => _thumbCache.set(id, src);
     const pool = () => printFiles;
+    const _bi = (name) => '<span class="pf-ico" data-icon="' + name + '"></span>';
     const groupOf = (r) => String((r && (r.group || r.folder)) || '').trim();
     ${BLOCK}
-    window.__gp = { groupIndex, groupPictureHtml, groupHeadHtml, warmGroupPictures, countedWords, covers: () => KhaytGroupCover.covers(settings) };
+    window.__gp = { groupIndex, groupPictureHtml, groupHeadHtml, warmGroupPictures, countedWords, covers: () => KhaytGroupCover.covers(settings),
+      applyGroupCover, chooseGroupPicture, groupPictureJpeg, settingsNow: () => settings };
   `, ctx, { filename: 'printfiles-group-pictures.js' });
   const gp = w.__gp;
   const bar = (names) => {
@@ -168,6 +175,110 @@ test('plural words exist for every form the header can ask', () => {
       assert.ok(gp.countedWords('plib.group_models', n).includes(String(n)) || !/\{n\}/.test(gp.countedWords('plib.group_models', n)), `${lang} ${n}`);
     }
   }
+});
+
+// ── C2b: the Group Picture menu ────────────────────────────────────────────────────────────────
+
+test('the menu: the Mac\'s three items, Remove only when a picture is chosen, the models by title with a tick', () => {
+  const { bar, w } = boot({ filter: 'Gears' });
+  bar([]);
+  const d = w.document;
+  const btn = d.querySelector('.pf-gp-btn');
+  assert.equal(btn.textContent, 'Group Picture ▾');
+  assert.equal(btn.getAttribute('popovertarget'), 'pfGroupPicMenu');
+  const items = [...d.querySelectorAll('#pfGroupPicMenu .pf-sf-item')].map((b) => [b.dataset.act, b.textContent, b.disabled]);
+  assert.deepEqual(items, [['pf-gp-set', 'Set Group Picture…', false], ['pf-gp-models', 'Use a Model’s Picture', false], ['pf-gp-remove', 'Remove Group Picture', false]]);
+  const models = [...d.querySelectorAll('#pfGroupPicModels .pf-gp-model')].map((b) => [b.dataset.id, b.textContent.trim(), b.getAttribute('aria-checked'), !!b.querySelector('.pf-gp-tick [data-icon=check]')]);
+  assert.deepEqual(models, [['PF-5', 'Gear a', 'false', false], ['PF-6', 'Gear b', 'true', true]]);
+});
+
+test('the menu without a chosen picture, or without models to lend one, or without the right to edit', () => {
+  let b = boot({ filter: 'Vases' }); b.bar([]);
+  const st = (w) => [...w.document.querySelectorAll('#pfGroupPicMenu .pf-sf-item')].map((x) => x.disabled);
+  assert.deepEqual(st(b.w), [false, true, true], 'Vases: no model has a picture, and none is chosen');
+  b = boot({ filter: 'Rings', may: false }); b.bar([]);
+  assert.deepEqual(st(b.w), [true, true, true], 'a role that may not edit the library sees them all off');
+});
+
+test('Use a Model\'s Picture and Remove: written through setCover, the kind kept, saved once and drawn', () => {
+  const { gp, calls } = boot();
+  assert.equal(gp.applyGroupCover('Rings', { model: 'PF-2' }), true);
+  assert.deepEqual(plain(gp.settingsNow().libraryGroups.Rings), { kind: 'collection', cover: { model: 'PF-2' } });
+  assert.deepEqual([calls.saves, calls.renders], [1, 1]);
+  assert.equal(gp.applyGroupCover('Rings', { model: 'PF-2' }), false, 'the same again writes nothing');
+  assert.equal(calls.saves, 1);
+  assert.equal(gp.applyGroupCover('Gears', null), true);
+  assert.equal(plain(gp.settingsNow().libraryGroups).Gears, undefined, 'an entry left empty goes');
+  assert.equal(plain(gp.settingsNow().libraryGroups).Rings.kind, 'collection', 'other groups untouched');
+});
+
+/** Drive Set Group Picture… with a picked file, a decoder and a canvas the test controls. */
+async function pick(env, file, { bitmap = { width: 1200, height: 800 }, decodes = true } = {}) {
+  const { w, gp } = env;
+  const drawn = [];
+  w.createImageBitmap = async () => { if (!decodes) throw new Error('not a picture'); return Object.assign({ close() {} }, bitmap); };
+  const make = w.document.createElement.bind(w.document);
+  w.document.createElement = (tag) => {
+    const el = make(tag);
+    if (tag === 'canvas') {
+      el.getContext = () => ({ set fillStyle(v) { drawn.push(['fill', v]); }, fillRect: (...a) => drawn.push(['rect', ...a]), drawImage: (_b, ...a) => drawn.push(['draw', ...a]) });
+      el.toBlob = (done, type, q) => { drawn.push(['blob', type, q, el.width, el.height]); done({ arrayBuffer: async () => new Uint8Array([0xff, 0xd8, 0xff, 1]).buffer }); };
+    }
+    if (tag === 'input') el.click = () => { Object.defineProperty(el, 'files', { value: [file] }); el.dispatchEvent(new w.Event('change')); };
+    return el;
+  };
+  gp.chooseGroupPicture('Rings');
+  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+  return drawn;
+}
+
+test('Set Group Picture…: made upright on white at 600 px, JPEG 0.85, written by main, then named in settings', async () => {
+  const env = boot();
+  const drawn = await pick(env, { size: 3e6 });
+  assert.deepEqual(drawn, [['fill', '#ffffff'], ['rect', 0, 0, 600, 400], ['draw', 0, 0, 600, 400], ['blob', 'image/jpeg', 0.85, 600, 400]]);
+  assert.equal(env.calls.writes.length, 1);
+  assert.equal(env.calls.writes[0].path, 'Rings');
+  assert.deepEqual([...env.calls.writes[0].bytes], [0xff, 0xd8, 0xff, 1]);
+  assert.deepEqual(plain(env.gp.settingsNow().libraryGroups.Rings), { kind: 'collection', cover: { image: 'group-pictures/Rings-new.jpg' } });
+  assert.equal(env.calls.saves, 1);
+  assert.deepEqual(env.calls.toasts, []);
+});
+
+test('Set Group Picture…: a small picture is never made bigger, and a tall one is fitted by its height', async () => {
+  let drawn = await pick(boot(), { size: 10 }, { bitmap: { width: 300, height: 200 } });
+  assert.deepEqual(drawn[drawn.length - 1], ['blob', 'image/jpeg', 0.85, 300, 200]);
+  drawn = await pick(boot(), { size: 10 }, { bitmap: { width: 900, height: 1800 } });
+  assert.deepEqual(drawn[drawn.length - 1], ['blob', 'image/jpeg', 0.85, 300, 600]);
+});
+
+test('Set Group Picture…: too big, not a picture, or main refusing: said, and settings untouched', async () => {
+  const before = JSON.stringify(SETTINGS);
+  let env = boot();
+  await pick(env, { size: 9 * 1048576 });
+  assert.deepEqual(plain(env.calls.toasts), [['The picture is 9 MB; the limit is 8 MB.', 'error']]);
+  assert.equal(env.calls.writes.length, 0);
+  env = boot();
+  await pick(env, { size: 10 }, { decodes: false });
+  assert.deepEqual(plain(env.calls.toasts), [['That file is not a picture Khayt can read.', 'error']]);
+  assert.equal(env.calls.writes.length, 0);
+  env = boot({ write: () => ({ ok: false, reason: 'no-library' }) });
+  await pick(env, { size: 10 });
+  assert.deepEqual(plain(env.calls.toasts), [['The picture could not be saved in the library folder.', 'error']]);
+  assert.equal(JSON.stringify(env.gp.settingsNow()), before);
+  assert.equal(env.calls.saves, 0);
+  env = boot({ may: false });
+  await pick(env, { size: 10 });
+  assert.equal(env.calls.writes.length, 0, 'no right to edit: nothing is even asked');
+});
+
+test('wiring: the menu\'s three acts reach the open group only', () => {
+  for (const act of ['pf-gp-set', 'pf-gp-model', 'pf-gp-remove']) {
+    const at = PF.indexOf(`case '${act}':`);
+    assert.ok(at > 0, act);
+    assert.ok(PF.slice(at, PF.indexOf('\n', at)).includes('_folderFilter !== UNFILED'), act + ' never on Ungrouped');
+  }
+  assert.match(read('main.js'), /ipcMain\.handle\('hub:printlib-group-picture-write', async \(_e, req\) => \{[\s\S]{0,200}root: printLibRoots\(\)\.primary, encode: GP\.encodeWith\(nativeImage\) \}\);\s*\}\);/);
+  assert.match(read('preload.js'), /printLibGroupPictureWrite: \(req\)\s*=> ipcRenderer\.invoke\('hub:printlib-group-picture-write', req\)/);
 });
 
 test('wiring: main reads only from the library folders, preload exposes it, both windows load the rule', () => {
