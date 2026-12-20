@@ -498,6 +498,7 @@ test('sort listing: the Mac\'s kinds, relative paths, births at the top only; hi
     assert.equal(f.root, w.nas);
     assert.deepEqual(f.models.slice().sort(), ['Dragon/body.step', 'Dragon/head.3mf', 'loose.stl']);
     assert.deepEqual(f.images, ['Dragon/Images/hero.heic']);
+    assert.deepEqual(f.sizes, { 'Dragon/Images/hero.heic': fs.statSync(path.join(w.nas, 'Dragon/Images/hero.heic')).size }, 'each picture\'s size on disk; no model\'s');
     assert.deepEqual(Object.keys(f.births), ['loose.stl'], 'births for the files at the top only');
     assert.ok(f.births['loose.stl'] > 1e9 && f.births['loose.stl'] < 1e11, 'in seconds');
   } finally { w.done(); }

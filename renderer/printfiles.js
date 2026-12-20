@@ -626,11 +626,18 @@
   const GP_MAX_SIDE = 600;
 
   /** A picked file as an upright JPEG on white, at most 600 px. → Uint8Array, or null when it is not a picture. */
-  async function groupPictureJpeg(file) {
+  const groupPictureJpeg = (file) => pictureJpeg(file, GP_MAX_SIDE, 0.85);
+
+  /**
+   * A picture (a File or Blob) as an upright JPEG on white, its longest side at most `maxSide`, at
+   * `quality`. The Mac's two: a group picture 600 px at 0.85 (GroupPictures), a model's photo 480 px
+   * at 0.82 (LibraryPhoto). → Uint8Array, or null when it is not a picture.
+   */
+  async function pictureJpeg(file, maxSide, quality) {
     let bmp = null;
     try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { return null; }
     try {
-      const scale = Math.min(1, GP_MAX_SIDE / Math.max(bmp.width, bmp.height));
+      const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
       const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
@@ -639,7 +646,7 @@
       g.fillRect(0, 0, w, h);
       g.imageSmoothingQuality = 'high';
       g.drawImage(bmp, 0, 0, w, h);
-      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
       return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
     } catch (_) { return null; } finally { try { bmp.close(); } catch (_) { /* gone */ } }
   }
@@ -4275,7 +4282,7 @@
     if (hub && typeof hub.onPrintLibBroughtDown === 'function') hub.onPrintLibBroughtDown((d) => { onBroughtDown(d).catch(() => {}); });
   }
 
-  const pub = { renderPrintFiles, enrichPrintFile, migrateThumbsToDisk, addPrintFile, addFromPath, openInSlicer, editPrintFile, deletePrintFile, attachConverted, importConvertedAsNew, warnIfAlreadyHave, identifyPrintFile, onBroughtDown };
+  const pub = { renderPrintFiles, enrichPrintFile, pictureJpeg, migrateThumbsToDisk, addPrintFile, addFromPath, openInSlicer, editPrintFile, deletePrintFile, attachConverted, importConvertedAsNew, warnIfAlreadyHave, identifyPrintFile, onBroughtDown };
   Object.assign(global, pub);
   global.KhaytPrintFiles = pub;
   if (typeof module !== 'undefined' && module.exports) module.exports = pub;

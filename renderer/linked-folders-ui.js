@@ -332,7 +332,7 @@
   // assistant answers already in the book laid over, never asked here — and the sheet says what
   // would change before anything moves. Apply refiles through the same rule as the Mac (a group
   // the shop chose stays), judged again on the book as it is at that moment. Pressed by hand
-  // only: nothing refiles at launch. Pictures come in a later part. Figma CEN1–CEN4 (AR CAR1–4).
+  // only: nothing refiles at launch. Then the prints' pictures (C2c, below). Figma CEN1–CEN4 (AR CAR1–4).
 
   const RG = () => global.KhaytLinkedRegroup || null;
   let sortBusy = false;
@@ -351,14 +351,13 @@
     return v && v !== k ? v : tr(key, { n: count(n) });
   }
 
-  // The Mac's help line promises a picture; C1 adds none, so the desktop says less until C2.
   function sortRowHtml() {
     if (!RG() || !state.here.length) return html``;
     return html`<div class="lf-sort">
       ${sortedLine ? html`<div class="lf-sort-done" role="status">${sortedLine}</div>` : ''}
       <div class="lf-sort-row">
         <div class="lf-sort-text"><div class="lf-sort-title">${tr('plib.sort_title')}</div>
-          <div class="lf-sort-help">${tr('plib.sort_help_groups')}</div></div>
+          <div class="lf-sort-help">${tr('plib.sort_help')}</div></div>
         <button type="button" class="btn" data-lf="sort" ${scanning || sortBusy ? html`disabled` : ''}>${tr('plib.sort_button')}</button>
       </div></div>`;
   }
@@ -372,7 +371,7 @@
     const R = RG();
     const plat = (walk && walk.platform) || platform();
     const list = ((walk && walk.folders) || []).map((f) => ({
-      root: f.root, platform: plat,
+      root: f.root, platform: plat, sizes: f.sizes || {},
       plan: R.sortedPlan({ models: f.models || [], images: f.images || [], births: f.births || {} },
         (book && book.settings) || {}, { root: f.root, platform: plat }),
     }));
@@ -438,6 +437,145 @@
     return changes.length;
   }
 
+  // ── The prints' pictures (C2c): the Mac's Shop.fetchPrintPictures ─────────────────────────────
+  //
+  // lib/print-photos.js decides, before a byte is read, what this pass fetches (at most 40). Each
+  // picture is read through main's checked reader (hub:printlib-load-image: this computer's own
+  // linked folders, PNG/JPEG/WebP, no links), made upright on white here, and then:
+  //   - a group's picture is written by main into the library's group-pictures/ (C2b's writer:
+  //     re-encoded, a new name, never over a file) and named in the settings, never over one the
+  //     shop chose;
+  //   - a print of one model, or a model with a picture of its own name, gets it as its photo
+  //     (480 px, as LibraryPhoto), never over a photo it has or one the shop took off.
+  // The prints settled are remembered (settings.printLibrary.printPhotos, shared with the Mac) and
+  // not looked at again. A group picture that turned out not to be needed stays in group-pictures/:
+  // the desktop deletes nothing (Dev Hub for Turki, Dec 20); the Mac's settle clears it.
+  const PP = () => global.KhaytPrintPhotos || null;
+  const GC = () => global.KhaytGroupCover || null;
+  /** What this computer's checked reader will read: hub:printlib-load-image takes these only. */
+  const READABLE_PICTURE = /\.(png|jpe?g|webp)$/i;
+  const MODEL_SIDE = 480, MODEL_QUALITY = 0.82, GROUP_SIDE = 600, GROUP_QUALITY = 0.85;
+
+  /** A data URL as a Blob, for the decoder. */
+  function blobOf(dataUrl) {
+    const m = /^data:([^;,]+);base64,(.*)$/s.exec(String(dataUrl || ''));
+    if (!m) return null;
+    const bin = atob(m[2]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: m[1] });
+  }
+
+  /** One linked picture, read by main and made a JPEG here. → Uint8Array | null */
+  async function jpegOf(file, side, quality) {
+    const h = hub(), PF = global.KhaytPrintFiles;
+    if (!h || typeof h.printLibLoadImage !== 'function' || !PF || typeof PF.pictureJpeg !== 'function') return null;
+    let url = null;
+    try { url = await h.printLibLoadImage(file); } catch (_) { url = null; }
+    const blob = url ? blobOf(url) : null;
+    return blob ? PF.pictureJpeg(blob, side, quality) : null;
+  }
+
+  function dataUrlOf(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return 'data:image/jpeg;base64,' + btoa(bin);
+  }
+
+  /**
+   * The pass, after Apply. Returns how many pictures went on. Writes the book once, judged again on
+   * the book as it is after the pictures were read.
+   */
+  async function sortPictures(p) {
+    const P = PP(), G = GC(), h = hub();
+    if (!P || !G || !h || !p || !Array.isArray(p.list) || typeof printFiles === 'undefined' || !Array.isArray(printFiles)) return 0;
+    if (typeof h.printLibGroupPictureWrite !== 'function' || typeof h.printLibLoadImage !== 'function') return 0;
+    // The Mac's applyLinkedSort asks permitted("inventory", "edit"), as Set Group Picture… does here.
+    if (typeof operatorCan === 'function' && !operatorCan('inventory', 'edit')) return 0;
+    const book = () => ({ printFiles, settings: typeof settings !== 'undefined' && settings ? settings : {} });
+    const sizes = new Map();
+    for (const w of p.list) for (const rel of Object.keys(w.sizes || {})) sizes.set(P.at(w.root, rel, w.platform).normalize('NFC'), w.sizes[rel]);
+    const size = (file) => (READABLE_PICTURE.test(file) ? sizes.get(String(file).normalize('NFC')) || 0 : 0);
+    const jobs = P.jobs(p.list, P.looked(book().settings), Infinity);
+    if (!jobs.length) return 0;
+    const plat = (p.list[0] && p.list[0].platform) || platform();
+    const photoless = new Set(), indexed = new Set();
+    for (const o of printFiles) {
+      if (!o || typeof o.externalPath !== 'string' || !o.externalPath) continue;
+      const at = P.standard(o.externalPath, plat);
+      indexed.add(at);
+      if (!o.userPhoto && o.userPhotoRemoved !== true) photoless.add(at);
+    }
+    const steps = P.pass(jobs, new Set(Object.keys(G.covers(book().settings))), new Set(G.groupPaths(printFiles)),
+      photoless, indexed, P.PER_PASS, (c) => P.pick(c, size));
+    if (!steps.length) return 0;
+    const groupPictures = [];
+    const modelPhotos = new Map();
+    const done = [];
+    for (const one of steps) {
+      const step = Object.assign({}, one);
+      if (step.group && step.groupPick) {
+        const bytes = await jpegOf(step.groupPick, GROUP_SIDE, GROUP_QUALITY);
+        let r = null;
+        try { r = bytes ? await h.printLibGroupPictureWrite({ path: step.group, bytes }) : null; } catch (_) { r = null; }
+        if (r && r.ok === true && typeof r.rel === 'string') groupPictures.push([step.group, r.rel]);
+        else step.settled = false;
+      }
+      const photos = [];
+      if (step.only && step.onlyPick) photos.push([step.only, step.onlyPick]);
+      for (const model of Object.keys(step.models || {}).sort()) photos.push([model, step.models[model]]);
+      for (const [model, file] of photos) {
+        const bytes = await jpegOf(file, MODEL_SIDE, MODEL_QUALITY);
+        if (bytes) modelPhotos.set(model.normalize('NFC'), dataUrlOf(bytes));
+      }
+      done.push(step);
+    }
+    // The write: judged again on the book as it is now.
+    let put = 0;
+    let changedRows = false;
+    const now = Date.now();
+    printFiles = printFiles.map((o) => {
+      if (!o || typeof o.externalPath !== 'string' || !o.externalPath) return o;
+      const uri = modelPhotos.get(P.standard(o.externalPath, plat).normalize('NFC'));
+      if (!uri || o.userPhoto || o.userPhotoRemoved === true) return o;
+      put += 1;
+      changedRows = true;
+      return Object.assign({}, o, { userPhoto: uri, updatedAt: now });
+    });
+    let s = book().settings;
+    const notWorn = new Set();
+    for (const [group, rel] of groupPictures) {
+      const has = G.covers(s)[String(group).normalize('NFC')];
+      const live = G.groupPaths(printFiles).some((g) => G.isUnder(g, group));
+      if (has || !live) {
+        // Nobody wears it. It stays in group-pictures/: the desktop deletes nothing.
+        if (!has) notWorn.add(group);
+        continue;
+      }
+      const r = G.setCover({ settings: s, printFiles }, group, { image: rel });
+      if (r.changed) { s = r.settings; put += 1; }
+    }
+    s = P.markLooked(s, P.settled(done, notWorn));
+    const target = typeof settings !== 'undefined' && settings ? settings : null;
+    let changedSettings = false;
+    if (target && s !== target) {
+      for (const k of [G.KEY, 'printLibrary']) {
+        if (Object.prototype.hasOwnProperty.call(s, k) && s[k] !== target[k]) { target[k] = s[k]; changedSettings = true; }
+      }
+    }
+    if ((changedRows || changedSettings) && typeof saveAll === 'function') saveAll();
+    if (put > 0 && typeof renderPrintFiles === 'function') renderPrintFiles();
+    return put;
+  }
+
+  /** After Apply, the Mac's lines: how many were refiled (unless only pictures went on), then the pictures. */
+  function sortDoneLine(n, pictures) {
+    const lines = [];
+    if (n > 0 || pictures === 0) lines.push(counted('plib.sort_done', n));
+    if (pictures > 0) lines.push(tr('plib.sort_pictures_added', { n: count(pictures) }));
+    return lines.join(' ');
+  }
+
   async function openSort() {
     const h = hub();
     if (!h || !RG() || typeof h.linkedSortWalk !== 'function' || sortBusy || scanning) return;
@@ -455,7 +593,12 @@
       onClose() { closed = true; if (!preview) stop(); },
       async onSave() {
         if (!preview || preview.empty) return false;
-        applySort(preview);
+        const n = applySort(preview);
+        sortBusy = true;
+        draw();
+        let pictures = 0;
+        try { pictures = await sortPictures(preview); } catch (_) { pictures = 0; } finally { sortBusy = false; }
+        sortedLine = sortDoneLine(n, pictures);
         await renderCard();
         return true;
       },
@@ -500,7 +643,7 @@
   if (typeof document !== 'undefined') document.addEventListener('click', onClick);
 
   const pub = { renderCard, refresh, isHere, pathHere, whereLines, badgeHtml, recordFor, cardHtml, link, confirmEntry, unlink, scan,
-    openSort, sortPreview, sortSheetHtml, applySort, counted, _setState: (s) => { state = s; }, _setNote: (n) => { note = n; }, _setScanning: (s) => { scanning = s; } };
+    openSort, sortPreview, sortSheetHtml, applySort, sortPictures, sortDoneLine, counted, _setState: (s) => { state = s; }, _setNote: (n) => { note = n; }, _setScanning: (s) => { scanning = s; } };
   global.KhaytLinkedUI = pub;
   if (typeof module !== 'undefined' && module.exports) module.exports = pub;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
