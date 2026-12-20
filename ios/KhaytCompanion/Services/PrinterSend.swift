@@ -178,7 +178,7 @@ enum PrinterSend {
             }
         }
         guard let at = r.slicedAt, let date = Self.date(at) else { return "" }
-        return L10n.format("send.file.sliced", date.formatted(.relative(presentation: .named)))
+        return L10n.format("send.file.sliced", date.formatted(.relative(presentation: .named).locale(L10n.locale)))
     }
 
     /// An ISO 8601 stamp, with or without its milliseconds.
