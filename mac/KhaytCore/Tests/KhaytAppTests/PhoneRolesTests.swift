@@ -285,6 +285,11 @@ struct PhoneRolesTests {
         let (status, json) = try await Self.status(bench, op, "GET", "/api/devices/self")
         #expect(status == 200)
         #expect(json["deviceId"] as? String == op.id && json["role"] as? String == "operator")
+        // The computer a phone names on the jobs it makes offline (PR B, #3481): this Mac's own
+        // id, the same one its fold numbers with, and one the shared rule accepts.
+        let computer = json["computer"] as? String
+        #expect(computer == Shop.linkedComputerId())
+        #expect(InvoiceNumberOwed.isComputerId(computer ?? ""))
         let scopes = (json["scopes"] as? [String]) ?? []
         #expect(scopes.contains("machines:control") && !scopes.contains("book:read"))
         // The owner PIN is not a device; no headers is nobody.

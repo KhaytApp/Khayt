@@ -8758,18 +8758,28 @@ public actor KhaytEngine {
     /// `orders`, the book, moves the counter past every number already in
     /// it — settings do not sync, so a number another computer issued is only
     /// known from the jobs it wrote.
+    ///
+    /// `computer`: this Mac's own id (`linkedComputerId`). A job a phone marked
+    /// `numberOwed` is numbered only by the computer it names (InvoiceNumberOwed);
+    /// a caller that names none (an approval, an invoice drawn) never numbers one.
+    /// `adopt`: the shop chose this computer to number it instead.
     public func ensureInvoiceNumber(order: JSONValue, settings: [String: JSONValue],
                                     year: Int, orders: [JSONValue] = [],
-                                    clients: [JSONValue] = []) throws -> InvoiceNumbered {
+                                    clients: [JSONValue] = [],
+                                    computer: String? = nil, adopt: Bool = false) throws -> InvoiceNumbered {
         // `clients`: the book's customers, so the invoice is stamped with its buyer's numbers as
         // issued (lib/order-new.js stampIssued). Without them only its kind is stamped.
-        try runtime.call2("""
-            (function (o, s, y, book, people) {
+        var opts: [String: JSONValue] = [:]
+        if let computer { opts["computer"] = .string(computer) }
+        if adopt { opts["adopt"] = .bool(true) }
+        return try runtime.call2("""
+            (function (o, s, y, book, people, opts) {
               var order = Object.assign({}, o), settings = Object.assign({}, s);
-              var n = KhaytOrderNew.ensureInvoiceNumber(order, settings, y, book, people);
+              var n = KhaytOrderNew.ensureInvoiceNumber(order, settings, y, book, people, opts);
               return { order: order, settings: settings, number: n };
-            })(ARG0, ARG1, ARG2, ARG3, ARG4)
-            """, [order, .object(settings), .number(Double(year)), .array(orders), .array(clients)], as: InvoiceNumbered.self)
+            })(ARG0, ARG1, ARG2, ARG3, ARG4, ARG5)
+            """, [order, .object(settings), .number(Double(year)), .array(orders), .array(clients), .object(opts)],
+            as: InvoiceNumbered.self)
     }
 
     /// Documents in the book that print one number
@@ -8844,9 +8854,10 @@ public actor KhaytEngine {
     }
 
     /// `lib/order-new.js`'s `invoiceNumberOwed`, asked before a write is opened.
+    /// Native now (`InvoiceNumberOwed.owed`, held to invoice-number-owed-vectors.json);
+    /// kept here, with its signature, for the iPhone's callers.
     public func invoiceNumberOwed(order: JSONValue, settings: [String: JSONValue]) throws -> Bool {
-        try runtime.call2("KhaytOrderNew.invoiceNumberOwed(ARG0, ARG1)",
-                          [order, .object(settings)], as: Bool.self)
+        InvoiceNumberOwed.owed(order, settings: settings)
     }
 
     /// `lib/invoice-document.js`'s `documentNumber`: the number a document
@@ -14052,6 +14063,21 @@ public actor KhaytEngine {
             self.skipped = skipped
             self.removed = removed
             self.conflicts = conflicts
+        }
+
+        /// Jobs whose invoice number the merge would have dropped, kept (lib/cloud-inbox.js
+        /// `keptNumbers`, ids). Absent from an inbox before #3446.
+        public var keptNumbers: [JSONValue]? = nil
+
+        /// `keptNumbers` as ids, as JavaScript's `String(id)` reads them.
+        public var keptNumberIds: [String] {
+            (keptNumbers ?? []).compactMap { v -> String? in
+                switch v {
+                case .string(let s): return s
+                case .number(let n): return JSSemantics.string(n)
+                default: return nil
+                }
+            }
         }
 
         public var changed: Int { applied + removed }
