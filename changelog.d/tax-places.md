@@ -1,0 +1,1 @@
+- Invoices: tax is worked to the job's own currency's decimals. A KWD job of 1.234 with 15% tax on top is billed 1.419 (it was 1.42), before and after its invoice is issued; a JPY job's tax is whole yen. An invoice issued now records its decimals, so it always reprints the same; invoices issued before stay at two decimals. Two-decimal currencies are unchanged.

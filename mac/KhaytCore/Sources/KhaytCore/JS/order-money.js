@@ -327,6 +327,39 @@
   }
 
   /**
+   * The places of a job's own currency (its, else its customer's, else the shop's: orderCurrency),
+   * 0 to 3, from lib/currencies.js minorDigits; 2 when that module is not loaded.
+   */
+  function currencyPlaces(o, ctx) {
+    const Cur = (typeof globalThis !== 'undefined') ? globalThis.KhaytCurrencies : undefined;
+    const d = Cur && typeof Cur.minorDigits === 'function' ? Cur.minorDigits(orderCurrency(o, ctx)) : 2;
+    return Number.isInteger(d) && d >= 0 && d <= 3 ? d : 2;
+  }
+
+  /**
+   * THE TAX PROFILE A JOB IS BILLED AND PRINTED IN, WITH ITS PLACES (Dev Hub for Turki, Dec 21): what
+   * it owes (orderGrossRaw) and what its invoice says (lib/invoice-document.js, renderer/invoicing.js)
+   * are worked from this one profile, so a KWD job is owed 1.419 and its invoice says 1.419, never
+   * 1.42 on one and 1.419 on the other.
+   *   - Stamped (issued): the stamp's own profile, and its places only if the stamp says (one written
+   *     before places were stamped was worked to two, and is never re-worked).
+   *   - Not stamped but issued (numbered before stamps, held while settings were lost, or carrying a
+   *     credit note): two, as it was printed.
+   *   - Not issued: today's settings, in the places of the job's own currency (currencyPlaces).
+   * `profile.places` is left off for two, so a two-place shop's profile is the one it always had.
+   */
+  function orderTaxProfile(o, ctx) {
+    const p = taxProfileOf(ctx, o);
+    if (!p) return null;
+    const T = globalThis.KhaytTax;
+    if (typeof T.issuedProfile === 'function' && T.issuedProfile(o && o.invoiceTax)) return p;
+    // Numbered, or issued with no number (a credit note against it: lib/order-new.js issuedWithoutNumber).
+    if (o && (o.invoiceNumber || o.invoiceNum || (Array.isArray(o.creditNotes) && o.creditNotes.length))) return p;
+    const d = currencyPlaces(o, ctx);
+    return d === 2 ? p : Object.assign({}, p, { places: d });
+  }
+
+  /**
    * What the customer is asked to pay for this order, in its OWN currency.
    *
    * MODE-AWARE. An inclusive shop's price already holds the tax, so the price is
@@ -341,7 +374,7 @@
    */
   function orderGrossRaw(o, ctx) {
     const price = +((o && o.price)) || 0;
-    const profile = taxProfileOf(ctx, o);
+    const profile = orderTaxProfile(o, ctx);
     if (!profile || profile.mode !== 'exclusive' || !(profile.rates || []).length) return price;
     return globalThis.KhaytTax.computeTax(price, profile).total;
   }
@@ -516,7 +549,7 @@
     convertToBase, clientCurrency, orderCurrency, pinCurrenciesOf,
     orderRevenueBase, orderCreditedRaw, orderCreditedBase,
     orderNetRevenueBase, orderOwedRaw, orderOwedBase, underHalfUnit,
-    orderGrossRaw, orderDueRaw, settledBeforeTaxOnTop, orderEarnedBase,
+    orderGrossRaw, orderDueRaw, settledBeforeTaxOnTop, orderEarnedBase, orderTaxProfile, currencyPlaces,
     owesAtAll, orderCreditedDueRaw, orderToBase, earnedTotalBase,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

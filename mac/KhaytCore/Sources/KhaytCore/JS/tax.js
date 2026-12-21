@@ -35,6 +35,21 @@ const MODES = Object.freeze(['inclusive', 'exclusive']);
 const DEFAULT_MODE = 'inclusive';
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+/**
+ * THE PLACES A PROFILE IS WORKED TO (`profile.places`): a job's currency's minor unit, 0 to 3 (KWD 3,
+ * JPY 0), set by lib/order-money.js orderTaxProfile and written on a new invoice's stamp. Anything
+ * else is 2, the places every profile was worked to before, so a profile without it (every two-place
+ * shop, every invoice stamped before) gives the same figures as ever. Two places IS round2.
+ */
+function placesOf(profile) {
+  const d = profile && profile.places;
+  return Number.isInteger(d) && d >= 0 && d <= 3 ? d : 2;
+}
+function rounder(places) {
+  if (places === 2) return round2;
+  const u = Math.pow(10, places);
+  return (n) => Math.round((n + Number.EPSILON) * u) / u;
+}
 
 /** Normalise one rate entry, dropping anything unusable. */
 function normalizeRate(r, i) {
@@ -80,12 +95,14 @@ function grossFactor(rates) {
  * @param {object} profile  { mode, rates: [{id,label,percent,compound}] }
  * @returns {{subtotal:number, taxes:Array<{id,label,percent,amount}>, taxTotal:number, total:number, mode:string}}
  *
- * The guarantee: `subtotal + taxTotal === total`, exactly, at 2dp — in BOTH
+ * The guarantee: `subtotal + taxTotal === total`, exactly, at the profile's places
+ * (`placesOf`: 2 unless the profile says the job's currency has others) — in BOTH
  * modes. Callers put these three numbers on an invoice next to each other, and a
  * penny that does not add up is a support ticket.
  */
 function computeTax(amount, profile = {}) {
   const mode = MODES.includes(profile.mode) ? profile.mode : DEFAULT_MODE;
+  const round2 = rounder(placesOf(profile));
   const rates = normalizeRates(profile.rates);
   const amt = Number(amount);
   const base0 = Number.isFinite(amt) ? amt : 0;
@@ -281,12 +298,16 @@ function issuedProfile(stamp) {
     });
   }
   if (sum > 100) return null;
-  return {
+  const out = {
     name: String(stamp.name == null ? 'Tax' : stamp.name).slice(0, 60) || 'Tax',
     mode: stamp.mode,
     registration: String(stamp.registration == null ? '' : stamp.registration).slice(0, 60),
     rates: normalizeRates(rates),
   };
+  // The places the invoice was issued in, when its stamp says (a stamp written before this does not:
+  // that invoice was worked to two, and stays so).
+  if (Number.isInteger(stamp.places) && stamp.places >= 0 && stamp.places <= 3) out.places = stamp.places;
+  return out;
 }
 
 /** The tax profile ONE job is read in: its invoice's stamp when it has a usable one, else today's. */
@@ -298,7 +319,7 @@ function profileForOrder(order, settings) {
 const api = {
   MODES, DEFAULT_MODE, PRESETS, GENERIC,
   computeTax, grossFactor, normalizeRates, presetFor, profileFromSettings,
-  netOfTax, issuedProfile, profileForOrder,
+  netOfTax, issuedProfile, profileForOrder, placesOf,
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
