@@ -1,0 +1,757 @@
+{
+ "about": "The desktop's recovery key rules (lib/sync-crypto.js, lib/cloud-client.js keysetVersionOf), written by scripts/gen-sync-recovery-vectors.js and re-checked by test/sync-recovery-vectors.test.js. The Mac (mac/KhaytCore SyncRecovery) is held to them.",
+ "passphraseMin": 6,
+ "encode": [
+  {
+   "name": "zeros",
+   "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+   "key": "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA"
+  },
+  {
+   "name": "counting",
+   "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "key": "AAAQ-EAYE-AUDA-OCAJ-BIFQ-YDIO-B4IB-CEQT-CQKR-MFYY-DENB-WHA5-DYPQ"
+  },
+  {
+   "name": "all ff",
+   "hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "key": "7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-777Q"
+  },
+  {
+   "name": "mixed",
+   "hex": "0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186",
+   "key": "BMYF-K6U7-YTUQ-4M2Y-PWRM-P3AR-GZNY-BJOK-54KD-SXUD-VDG7-EFZ4-MGDA"
+  }
+ ],
+ "decode": [
+  {
+   "name": "zeros, as shown",
+   "key": "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA",
+   "hex": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "zeros, lower case with spaces",
+   "key": "aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa aaaa",
+   "hex": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "zeros, no dashes",
+   "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "hex": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "counting, as shown",
+   "key": "AAAQ-EAYE-AUDA-OCAJ-BIFQ-YDIO-B4IB-CEQT-CQKR-MFYY-DENB-WHA5-DYPQ",
+   "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  },
+  {
+   "name": "counting, lower case with spaces",
+   "key": "aaaq eaye auda ocaj bifq ydio b4ib ceqt cqkr mfyy denb wha5 dypq",
+   "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  },
+  {
+   "name": "counting, no dashes",
+   "key": "AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYPQ",
+   "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  },
+  {
+   "name": "all ff, as shown",
+   "key": "7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-7777-777Q",
+   "hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "name": "all ff, lower case with spaces",
+   "key": "7777 7777 7777 7777 7777 7777 7777 7777 7777 7777 7777 7777 777q",
+   "hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "name": "all ff, no dashes",
+   "key": "777777777777777777777777777777777777777777777777777Q",
+   "hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  {
+   "name": "mixed, as shown",
+   "key": "BMYF-K6U7-YTUQ-4M2Y-PWRM-P3AR-GZNY-BJOK-54KD-SXUD-VDG7-EFZ4-MGDA",
+   "hex": "0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186"
+  },
+  {
+   "name": "mixed, lower case with spaces",
+   "key": "bmyf k6u7 ytuq 4m2y pwrm p3ar gzny bjok 54kd sxud vdg7 efz4 mgda",
+   "hex": "0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186"
+  },
+  {
+   "name": "mixed, no dashes",
+   "key": "BMYFK6U7YTUQ4M2YPWRMP3ARGZNYBJOK54KDSXUDVDG7EFZ4MGDA",
+   "hex": "0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186"
+  },
+  {
+   "name": "outside the alphabet: \"ab0c-1d8e-9f\"",
+   "key": "ab0c-1d8e-9f",
+   "hex": "004432"
+  },
+  {
+   "name": "outside the alphabet: \"MZXW 6YTB . OI==\"",
+   "key": "MZXW 6YTB . OI==",
+   "hex": "666f6f626172"
+  },
+  {
+   "name": "outside the alphabet: \"\"",
+   "key": "",
+   "hex": ""
+  },
+  {
+   "name": "outside the alphabet: \"ſıßﬁ-abcd\"",
+   "key": "ſıßﬁ-abcd",
+   "hex": "922522a00110"
+  }
+ ],
+ "recover": [
+  {
+   "name": "the right key opens it; a new passphrase wraps it",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "new-passphrase-1",
+   "expect": {
+    "dek": "9e3d73d8fd86ec400e0b5c1561dcddb8e1754179387ef8ea0221bb7141817672"
+   }
+  },
+  {
+   "name": "typed in lower case with spaces",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "k3fq h33q ztyj zrhs v7hn 7ysv tksm oo6z d5cl xir7 uiph zilm gwpa",
+   "newPassphrase": "new-passphrase-2",
+   "expect": {
+    "dek": "9e3d73d8fd86ec400e0b5c1561dcddb8e1754179387ef8ea0221bb7141817672"
+   }
+  },
+  {
+   "name": "exactly six characters",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "six6ch",
+   "expect": {
+    "dek": "9e3d73d8fd86ec400e0b5c1561dcddb8e1754179387ef8ea0221bb7141817672"
+   }
+  },
+  {
+   "name": "six characters of Arabic (UTF-16 length, as JS counts)",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "عبارةس",
+   "expect": {
+    "dek": "9e3d73d8fd86ec400e0b5c1561dcddb8e1754179387ef8ea0221bb7141817672"
+   }
+  },
+  {
+   "name": "the other slots are kept",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    },
+    "wrappedByOrg": {
+     "kek": "direct",
+     "iv": "AAAAAAAAAAAAAAAA",
+     "ct": "AAAA",
+     "tag": "AAAAAAAAAAAAAAAAAAAAAA=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "new-passphrase-3",
+   "expect": {
+    "dek": "9e3d73d8fd86ec400e0b5c1561dcddb8e1754179387ef8ea0221bb7141817672"
+   }
+  },
+  {
+   "name": "another shop's recovery key",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "4P3Z-W2Z3-PBXC-SVEY-EZAC-6CI7-FXMH-GOZI-JKSQ-35SV-YBCG-E3TH-7BIA",
+   "newPassphrase": "new-passphrase-4",
+   "expect": {
+    "error": "wrong_key"
+   }
+  },
+  {
+   "name": "a key with a letter changed",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "A3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "new-passphrase-5",
+   "expect": {
+    "error": "wrong_key"
+   }
+  },
+  {
+   "name": "a short key",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-",
+   "newPassphrase": "new-passphrase-6",
+   "expect": {
+    "error": "wrong_key"
+   }
+  },
+  {
+   "name": "five characters is too short, even with the right key",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "12345",
+   "expect": {
+    "error": "too_short"
+   }
+  },
+  {
+   "name": "three emoji are six units: long enough",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "😀😀😀",
+   "expect": {
+    "dek": "9e3d73d8fd86ec400e0b5c1561dcddb8e1754179387ef8ea0221bb7141817672"
+   }
+  },
+  {
+   "name": "five letters and a combining accent are six units: long enough",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "abcdé",
+   "expect": {
+    "dek": "9e3d73d8fd86ec400e0b5c1561dcddb8e1754179387ef8ea0221bb7141817672"
+   }
+  },
+  {
+   "name": "three Arabic letters are three units (six UTF-8 bytes): too short",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "عبا",
+   "expect": {
+    "error": "too_short"
+   }
+  },
+  {
+   "name": "a recovery slot with no base64 padding, URL-safe",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn-BfzsV6N6F8QPPdQm2pForhdPPRynE",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog"
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "new-passphrase-10",
+   "expect": {
+    "dek": "9e3d73d8fd86ec400e0b5c1561dcddb8e1754179387ef8ea0221bb7141817672"
+   }
+  },
+  {
+   "name": "a recovery slot marked kek: direct is refused",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog==",
+     "kek": "direct"
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "new-passphrase-11",
+   "expect": {
+    "error": "wrong_key"
+   }
+  },
+  {
+   "name": "too short is said before a wrong key",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": "EDuDGgIuxv3MmvytBn5Uog=="
+    }
+   },
+   "recoveryKey": "4P3Z-W2Z3-PBXC-SVEY-EZAC-6CI7-FXMH-GOZI-JKSQ-35SV-YBCG-E3TH-7BIA",
+   "newPassphrase": "abc",
+   "expect": {
+    "error": "too_short"
+   }
+  },
+  {
+   "name": "no recovery slot",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "new-passphrase-7",
+   "expect": {
+    "error": "no_recovery"
+   }
+  },
+  {
+   "name": "a broken recovery slot (no tag)",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    },
+    "wrappedByRecovery": {
+     "salt": "PaC22nYMbDbCl6WlodvrOw==",
+     "iv": "ujHCvCRW7CcfuQZM",
+     "ct": "7969fqE12y7wn+BfzsV6N6F8QPPdQm2pForhdPPRynE=",
+     "tag": ""
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "new-passphrase-8",
+   "expect": {
+    "error": "no_recovery"
+   }
+  },
+  {
+   "name": "too short is said before a missing recovery slot",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 1024,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "wrXZzVtXkZdQ7/bprhUtNA==",
+     "iv": "pTohsQ4oVpCpyYog",
+     "ct": "ZrsmKWORvRXSk68ZqfBUYFY1hWJls0bJZMKR+I+QZTI=",
+     "tag": "aqAoFTTsvwylams7u4FFEw=="
+    }
+   },
+   "recoveryKey": "K3FQ-H33Q-ZTYJ-ZRHS-V7HN-7YSV-TKSM-OO6Z-D5CL-XIR7-UIPH-ZILM-GWPA",
+   "newPassphrase": "123",
+   "expect": {
+    "error": "too_short"
+   }
+  },
+  {
+   "name": "the default scrypt cost (every real keyset)",
+   "keyset": {
+    "version": 2,
+    "kdf": {
+     "algo": "scrypt",
+     "N": 32768,
+     "r": 8,
+     "p": 1,
+     "keyLen": 32
+    },
+    "wrappedByPassphrase": {
+     "salt": "jub37wm69GrvqGCckqe/Lw==",
+     "iv": "WHLfq8ExNm1KOj7G",
+     "ct": "PwwP8oCy4xFjfVp2Rf5N1qqP9SPwFNDpn0QsT/o39Vk=",
+     "tag": "7H03vjGr0twKmlv+ukzBEg=="
+    },
+    "wrappedByRecovery": {
+     "salt": "IoZ2XH2T+fGtmJNcFAQhSg==",
+     "iv": "RWGt35XCILsi+GO7",
+     "ct": "MG4QUiV9kH+8aWUBcCitFCIaQ4dJFpGhlw1vNjGcS8g=",
+     "tag": "wPARmR1f8nnLS1dSXDbQYQ=="
+    }
+   },
+   "recoveryKey": "ADWW-BBYA-3EBP-FWRD-5NBZ-GFAB-XRQW-YGXA-EXZK-JSPS-6YPP-OTZJ-3V7A",
+   "newPassphrase": "new-passphrase-9",
+   "expect": {
+    "dek": "23cf95a849d7236c695aab50d9237f95ff1ad786ab538cdff658baaef47ce5bc"
+   }
+  }
+ ],
+ "version": [
+  {
+   "name": "a strong ETag",
+   "etag": "\"v12\"",
+   "body": {},
+   "expect": "v12"
+  },
+  {
+   "name": "a weak ETag",
+   "etag": "W/\"abc\"",
+   "body": {
+    "version": "ignored"
+   },
+   "expect": "abc"
+  },
+  {
+   "name": "no ETag: the body's version (a number)",
+   "etag": null,
+   "body": {
+    "version": 7
+   },
+   "expect": "7"
+  },
+  {
+   "name": "no ETag: the body's version (a string)",
+   "etag": "",
+   "body": {
+    "version": "k9"
+   },
+   "expect": "k9"
+  },
+  {
+   "name": "then updatedAt",
+   "etag": null,
+   "body": {
+    "updatedAt": "2026-12-21T09:00:00Z"
+   },
+   "expect": "2026-12-21T09:00:00Z"
+  },
+  {
+   "name": "then updated_at",
+   "etag": null,
+   "body": {
+    "updated_at": "2026-12-20T09:00:00Z"
+   },
+   "expect": "2026-12-20T09:00:00Z"
+  },
+  {
+   "name": "version before updatedAt",
+   "etag": null,
+   "body": {
+    "version": "a",
+    "updatedAt": "b"
+   },
+   "expect": "a"
+  },
+  {
+   "name": "an empty version is skipped",
+   "etag": null,
+   "body": {
+    "version": "",
+    "updatedAt": "b"
+   },
+   "expect": "b"
+  },
+  {
+   "name": "a microsecond stamp is written in full, not 1.7e+15",
+   "etag": null,
+   "body": {
+    "updatedAt": 1766307600000000
+   },
+   "expect": "1766307600000000"
+  },
+  {
+   "name": "none: an unconditional write",
+   "etag": null,
+   "body": {
+    "keyset": {}
+   },
+   "expect": null
+  }
+ ]
+}

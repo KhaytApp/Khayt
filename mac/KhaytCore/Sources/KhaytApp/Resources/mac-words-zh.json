@@ -4869,5 +4869,6 @@
  "mac.adopt_range": "{first} 至 {last}",
  "mac.adopt_done": "已编号的订单：{n}。{numbers}。",
  "mac.adopt_none": "未编号：这些订单在此期间已被编号或更改。",
- "mac.adopt_failed": "无法为这些订单编号。未做任何更改。"
+ "mac.adopt_failed": "无法为这些订单编号。未做任何更改。",
+ "mac.cloud_recover_saved_not_here": "Khayt Cloud 已保存你的新同步密码，但这台 Mac 未能完成登录。请用新的同步密码登录。"
 }

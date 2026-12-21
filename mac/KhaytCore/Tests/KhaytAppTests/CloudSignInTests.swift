@@ -57,13 +57,19 @@ struct CloudSignInTests {
             Issue.record("signInToCloud is gone"); return
         }
         let body = source[fn.lowerBound...].prefix(4000)
+        // The write is `completeCloudSignIn`, shared with the recovery key (recoverCloud).
         guard let unwrap = body.range(of: "SyncCrypto.unwrapDek("),
-              let seal = body.range(of: "Secrets.seal("),
-              let write = body.range(of: "StoreWriter.update") else {
-            Issue.record("sign-in no longer unwraps, seals and writes"); return
+              let complete = body.range(of: "try await completeCloudSignIn("),
+              let helper = source.range(of: "private func completeCloudSignIn(") else {
+            Issue.record("sign-in no longer unwraps, then completes"); return
         }
-        #expect(unwrap.lowerBound < write.lowerBound,
+        #expect(unwrap.lowerBound < complete.lowerBound,
                 "a wrong passphrase must change nothing")
+        let written = source[helper.lowerBound...].prefix(4000)
+        guard let seal = written.range(of: "Secrets.seal("),
+              let write = written.range(of: "StoreWriter.update") else {
+            Issue.record("the completion no longer seals and writes"); return
+        }
         #expect(seal.lowerBound < write.lowerBound,
                 "the token must be sealed before the book is touched")
     }
@@ -77,8 +83,9 @@ struct CloudSignInTests {
                 .deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent()
                 .appending(path: "Sources/KhaytApp/Shop.swift"))
-        guard let fn = mac.range(of: "func signInToCloud(") else {
-            Issue.record("signInToCloud is gone"); return
+        // Written by the completion both sign-ins share (passphrase, recovery key).
+        guard let fn = mac.range(of: "private func completeCloudSignIn(") else {
+            Issue.record("completeCloudSignIn is gone"); return
         }
         let body = String(mac[fn.lowerBound...].prefix(4000))
         for key in ["enabled", "url", "email", "shopId", "token", "keyset",

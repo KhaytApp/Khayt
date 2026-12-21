@@ -4869,5 +4869,6 @@
  "mac.adopt_range": "{first} – {last}",
  "mac.adopt_done": "Numaralandırılan işler: {n}. {numbers}.",
  "mac.adopt_none": "Hiçbir şey numaralandırılmadı: bu işler bu arada numaralandırıldı ya da değişti.",
- "mac.adopt_failed": "Bu işler numaralandırılamadı. Hiçbir şey değişmedi."
+ "mac.adopt_failed": "Bu işler numaralandırılamadı. Hiçbir şey değişmedi.",
+ "mac.cloud_recover_saved_not_here": "Khayt Cloud yeni eşitleme parolanızı kaydetti, ancak bu Mac oturum açmayı tamamlayamadı. Yeni eşitleme parolasıyla oturum açın."
 }

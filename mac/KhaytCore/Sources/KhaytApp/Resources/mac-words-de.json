@@ -4869,5 +4869,6 @@
  "mac.adopt_range": "{first} bis {last}",
  "mac.adopt_done": "Nummerierte Aufträge: {n}. {numbers}.",
  "mac.adopt_none": "Nichts wurde nummeriert: Diese Aufträge wurden inzwischen nummeriert oder geändert.",
- "mac.adopt_failed": "Diese Aufträge konnten nicht nummeriert werden. Nichts wurde geändert."
+ "mac.adopt_failed": "Diese Aufträge konnten nicht nummeriert werden. Nichts wurde geändert.",
+ "mac.cloud_recover_saved_not_here": "Khayt Cloud hat deine neue Sync-Passphrase gespeichert, aber dieser Mac konnte die Anmeldung nicht abschließen. Melde dich mit der neuen Sync-Passphrase an."
 }
