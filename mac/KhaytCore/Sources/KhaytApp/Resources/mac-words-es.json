@@ -4869,5 +4869,6 @@
  "mac.adopt_range": "{first} a {last}",
  "mac.adopt_done": "Trabajos numerados: {n}. {numbers}.",
  "mac.adopt_none": "No se numeró nada: estos trabajos se numeraron o cambiaron mientras tanto.",
- "mac.adopt_failed": "No se pudieron numerar estos trabajos. No se cambió nada."
+ "mac.adopt_failed": "No se pudieron numerar estos trabajos. No se cambió nada.",
+ "mac.cloud_recover_saved_not_here": "Khayt Cloud guardó tu nueva frase de sincronización, pero este Mac no pudo terminar de iniciar sesión. Inicia sesión con la nueva frase de sincronización."
 }

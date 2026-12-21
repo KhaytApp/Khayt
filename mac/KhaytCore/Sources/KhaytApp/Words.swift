@@ -5194,6 +5194,9 @@ final class Words {
                                     "ar": "تم تسجيل الدخول. يستطيع هذا الماك الوصول إلى سحابة الورشة."],
         "mac.cloud_signin_failed": ["en": "Could not sign in:",
                                     "ar": "تعذّر تسجيل الدخول:"],
+        "mac.cloud_recover_saved_not_here": [
+            "en": "Khayt Cloud saved your new sync passphrase, but this Mac could not finish signing in. Sign in with the new sync passphrase.",
+            "ar": "حفظت سحابة خيط عبارة مرور المزامنة الجديدة، لكن هذا الماك لم يُكمل تسجيل الدخول. سجّل الدخول بعبارة مرور المزامنة الجديدة."],
         "mac.cloud_wrong_passphrase": [
             "en": "Signed in, but that sync passphrase does not open this shop's key — nothing was saved.",
             "ar": "تم تسجيل الدخول، لكن عبارة المزامنة لا تفتح مفتاح هذه الورشة — لم يُحفظ شيء."],

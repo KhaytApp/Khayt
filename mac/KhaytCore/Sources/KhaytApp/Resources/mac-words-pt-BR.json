@@ -4869,5 +4869,6 @@
  "mac.adopt_range": "{first} a {last}",
  "mac.adopt_done": "Pedidos numerados: {n}. {numbers}.",
  "mac.adopt_none": "Nada foi numerado: estes pedidos foram numerados ou alterados nesse meio-tempo.",
- "mac.adopt_failed": "Não foi possível numerar estes pedidos. Nada foi alterado."
+ "mac.adopt_failed": "Não foi possível numerar estes pedidos. Nada foi alterado.",
+ "mac.cloud_recover_saved_not_here": "O Khayt Cloud salvou sua nova frase de sincronização, mas este Mac não conseguiu concluir o login. Entre com a nova frase de sincronização."
 }

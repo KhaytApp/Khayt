@@ -4869,5 +4869,6 @@
  "mac.adopt_range": "{first}〜{last}",
  "mac.adopt_done": "番号を付けた注文：{n}。{numbers}。",
  "mac.adopt_none": "番号は付きませんでした：その間にこれらの注文に番号が付いたか、変更されました。",
- "mac.adopt_failed": "これらの注文に番号を付けられませんでした。何も変更されていません。"
+ "mac.adopt_failed": "これらの注文に番号を付けられませんでした。何も変更されていません。",
+ "mac.cloud_recover_saved_not_here": "Khayt Cloud に新しい同期パスフレーズが保存されましたが、この Mac ではサインインを完了できませんでした。新しい同期パスフレーズでサインインしてください。"
 }
