@@ -140,6 +140,9 @@ const KNOWN_ABSENT = {
     // USB printers (item 103) are a desktop preview behind a switch only index.html draws; every read in
     // machines.js is guarded, so Bed Ready shows no USB section until its lane decides (bedready-hobbyist).
     ['KhaytMarlinUsbUi', 'renderer/machines.js'],
+    // "Use this computer for cameras" (renderer/cloud-cameras.js, Figma 403:151) is Khayt's: Bed Ready
+    // never shows it (frame G). Both reads in renderCloudSettings are guarded, so the row is simply absent.
+    ['KhaytCloudCameras', 'renderer/settings.js'],
   ],
 };
 

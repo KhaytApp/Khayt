@@ -8175,18 +8175,19 @@ const networkSwitchSync = require('./lib/main/network-switch-sync.js').createNet
  * (lib/main/live-printer-publisher.js, lib/live-snapshot.js). Only while Khayt
  * Cloud is unlocked here for the book's OWN shop, the role may write, and the
  * gate allows `cloud`. Started at unlock; stopped at lock and at quit. */
+function livePrinterPublisherSession() {
+  if (!cloudBackend || !cloudDek || !cloudSessionInfo) return null;
+  // The book in memory, not a decrypt from disk every 15 s.
+  const cloud = lanServerStore && lanServerStore.settings && lanServerStore.settings.cloud;
+  if (!cloud || typeof cloud !== 'object' || cloud.enabled === false) return null;
+  const NSS = require('./lib/main/network-switch-sync.js');
+  const scope = NSS.scopeOf(cloudSessionInfo.url, cloudSessionInfo.shopId);
+  if (!scope || scope !== NSS.scopeOf(cloud.url, cloud.shopId)) return null;
+  return { url: cloudSessionInfo.url, shopId: cloudSessionInfo.shopId, token: cloudSessionInfo.token, dek: cloudDek,
+    role: typeof cloud.role === 'string' ? cloud.role : null, scope };
+}
 const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').createLivePrinterPublisher({
-  session: () => {
-    if (!cloudBackend || !cloudDek || !cloudSessionInfo) return null;
-    // The book in memory, not a decrypt from disk every 15 s.
-    const cloud = lanServerStore && lanServerStore.settings && lanServerStore.settings.cloud;
-    if (!cloud || typeof cloud !== 'object' || cloud.enabled === false) return null;
-    const NSS = require('./lib/main/network-switch-sync.js');
-    const scope = NSS.scopeOf(cloudSessionInfo.url, cloudSessionInfo.shopId);
-    if (!scope || scope !== NSS.scopeOf(cloud.url, cloud.shopId)) return null;
-    return { url: cloudSessionInfo.url, shopId: cloudSessionInfo.shopId, token: cloudSessionInfo.token, dek: cloudDek,
-      role: typeof cloud.role === 'string' ? cloud.role : null, scope };
-  },
+  session: () => livePrinterPublisherSession(),
   rows: () => require('./lib/live-snapshot.js').liveRows(lanServerStore || {}, printerStatusCache),
   allowed: () => outboundGate.check('cloud').allowed === true,
   put: (s, body) => cloudClient.putLivePrinters(s.url, s.shopId, s.token, body),
@@ -8194,6 +8195,52 @@ const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').cre
   log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
 });
 app.on('will-quit', () => { try { livePrinterPublisher.stop(); } catch (_) { /* quitting */ } });
+
+/* "Use this computer for cameras" (Settings › Khayt Cloud; Figma 403:151): a printer's
+ * camera to a phone away from the shop's Wi-Fi, sealed with the shop's key, only while
+ * someone watches (lib/main/cloud-camera-uploader.js; the Mac's CloudCameraUploader).
+ * The same session rule as the publisher above. Started at unlock; stopped at lock and
+ * at quit. The camera's address, the key, the token and the frames are never logged. */
+const cloudCameraUploader = require('./lib/main/cloud-camera-uploader.js').createCloudCameraUploader({
+  session: () => livePrinterPublisherSession(),
+  allowed: () => outboundGate.check('cloud').allowed === true,
+  client: {
+    getUploader: (s) => cloudClient.getCameraUploader(s.url, s.shopId, s.token),
+    setUploader: (s, on) => cloudClient.setCameraUploader(s.url, s.shopId, s.token, on),
+    getWatched: (s) => cloudClient.getCameraWatched(s.url, s.shopId, s.token),
+    putFrame: (s, machine, body) => cloudClient.putCameraFrame(s.url, s.shopId, s.token, machine, body),
+    openLive: (s, o) => cloudClient.openLiveLines(s.url, s.shopId, s.token, o),
+  },
+  machines: () => (lanServerStore && Array.isArray(lanServerStore.machines) ? lanServerStore.machines : []),
+  hasCamera: (m) => require('./lib/webcam.js').hasCamera(m),
+  still: (id) => require('./lib/main/webcam-proxy.js').fetchStill(lanServerStore, id),
+  shrink: (buf, side, quality) => {
+    const { nativeImage } = require('electron');
+    const img = nativeImage.createFromBuffer(buf);
+    if (img.isEmpty()) return null;
+    const s = img.getSize();
+    const small = Math.max(s.width, s.height) > side
+      ? img.resize(s.width >= s.height ? { width: side, quality: 'good' } : { height: side, quality: 'good' })
+      : img;
+    const z = small.getSize();
+    return { jpeg: small.toJPEG(quality), w: z.width, h: z.height };
+  },
+  seal: (plain, dek) => require('./lib/sync-crypto.js').encryptStore(plain, dek),
+  keepAwake: require('./lib/main/camera-keep-awake.js').createCameraKeepAwake(),
+  declined: require('./lib/main/cloud-camera-uploader.js').createDeclinedMemory({
+    fs, path: path.join(app.getPath('userData'), 'cloud-camera-declined.json') }),
+  changed: () => {
+    try { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('hub:cloud-cameras-changed'); } catch (_) { /* no window */ }
+  },
+  log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
+});
+app.on('will-quit', () => { try { cloudCameraUploader.shutdown(); } catch (_) { /* quitting */ } });
+ipcMain.handle('hub:cloud-cameras-state', async () => {
+  try { return await cloudCameraUploader.refresh(); } catch (_) { return { shown: false }; }
+});
+ipcMain.handle('hub:cloud-cameras-set', async (_e, on) => {
+  try { return await cloudCameraUploader.setUsed(on === true); } catch (_) { return { ok: false, why: 'error' }; }
+});
 ipcMain.handle('hub:network-switch-state', () => networkSwitchSync.state());
 ipcMain.handle('hub:network-switch-share', (_e, on) => networkSwitchSync.setShare(on === true));
 ipcMain.handle('hub:network-switch-answer', (_e, apply) => networkSwitchSync.answerPending(apply === true));
@@ -9038,7 +9085,7 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
     const dek = cloudClient.unlockWithPassphrase(String(passphrase || ''), keyset);
     startCloudSession(url, shopId, token, dek);
     return { ok: true };
-  } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
+  } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
 });
 
 /**
@@ -9105,6 +9152,8 @@ function startCloudSession(url, shopId, token, dek) {
   });
   // This computer's printers, to the phone away from the shop (a new unlock
   // forgets what the last session learned, a 401 included).
+  cloudCameraUploader.shutdown();
+  cloudCameraUploader.start();
   livePrinterPublisher.stop();
   livePrinterPublisher.start();
   // The key exists now: hear the switch at once, then every 15 minutes.
@@ -9297,6 +9346,8 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
         try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
       },
     });
+    cloudCameraUploader.shutdown();
+    cloudCameraUploader.start();
     livePrinterPublisher.stop();
     livePrinterPublisher.start();
     networkSwitchSync.start();
@@ -9304,7 +9355,7 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
+ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
 ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
