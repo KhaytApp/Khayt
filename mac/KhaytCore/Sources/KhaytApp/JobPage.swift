@@ -262,29 +262,23 @@ struct NextStepBar: View {
         let offered = ([steps?.primary].compactMap { $0 } + (steps?.secondary ?? []))
             .filter { Shop.stepTitleKey($0.code) != nil }
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                if offered.isEmpty {
-                    Text(shop.words.callIt("mac.jp_nothing_next"))
-                        .font(TypeScale.body()).foregroundStyle(.secondary)
+            // One row where it fits (C4). Narrower, the menus go to a line of
+            // their own, and narrower still the steps stand one under another:
+            // a squeezed row broke "Start printing" into one letter per line
+            // at a 1024 pt window (help shot order-flow/stages, Dec 20).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    stepButtons(offered)
+                    Spacer(minLength: 0)
+                    menus
                 }
-                ForEach(Array(offered.enumerated()), id: \.offset) { index, step in
-                    let first = index == 0 && step == steps?.primary
-                    let button = Button(shop.words.callIt(Shop.stepTitleKey(step.code) ?? "")) {
-                        shop.takeStep(step, on: job)
-                    }
-                    .disabled(shop.stepRefusal(step) != nil)
-                    if first {
-                        button.buttonStyle(StepButtonStyle(primary: true))
-                            .keyboardShortcut(.defaultAction)
-                    } else {
-                        button.buttonStyle(StepButtonStyle(primary: false))
-                    }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { stepButtons(offered) }
+                    HStack(spacing: 8) { menus }
                 }
-                Spacer(minLength: 0)
-                // Invoice, Documents, More (UI review C4, Figma 410:327): what
-                // the money section listed as links, a click away from the step.
-                ForEach(JobActionMenu.allCases, id: \.self) { menu in
-                    JobActionMenuButton(menu: menu, job: job, shop: shop)
+                VStack(alignment: .leading, spacing: 8) {
+                    stepButtons(offered)
+                    HStack(spacing: 8) { menus }
                 }
             }
             // Why the first step cannot be done, said at the control.
@@ -293,6 +287,36 @@ struct NextStepBar: View {
                     .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    /// The steps, the first one primary; or that nothing is next.
+    @ViewBuilder
+    private func stepButtons(_ offered: [KhaytEngine.NextSteps.Step]) -> some View {
+        if offered.isEmpty {
+            Text(shop.words.callIt("mac.jp_nothing_next"))
+                .font(TypeScale.body()).foregroundStyle(.secondary)
+        }
+        ForEach(Array(offered.enumerated()), id: \.offset) { index, step in
+            let first = index == 0 && step == steps?.primary
+            let button = Button(shop.words.callIt(Shop.stepTitleKey(step.code) ?? "")) {
+                shop.takeStep(step, on: job)
+            }
+            .disabled(shop.stepRefusal(step) != nil)
+            if first {
+                button.buttonStyle(StepButtonStyle(primary: true))
+                    .keyboardShortcut(.defaultAction)
+            } else {
+                button.buttonStyle(StepButtonStyle(primary: false))
+            }
+        }
+    }
+
+    /// Invoice, Documents, More (UI review C4, Figma 410:327): what the money
+    /// section listed as links, a click away from the step.
+    private var menus: some View {
+        ForEach(JobActionMenu.allCases, id: \.self) { menu in
+            JobActionMenuButton(menu: menu, job: job, shop: shop)
         }
     }
 }
@@ -390,6 +414,10 @@ struct StepButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(TypeScale.body(weight: primary ? .semibold : .regular))
+            // A step's name is never broken: the bar lays itself out again
+            // instead (NextStepBar), so it is never one letter a line.
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(primary ? Khayt.onBrand : Color.primary)
             .padding(.horizontal, 14)
             .frame(minHeight: 28)

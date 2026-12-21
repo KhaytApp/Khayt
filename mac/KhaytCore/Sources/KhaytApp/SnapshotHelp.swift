@@ -62,13 +62,15 @@ extension Snapshot {
                  caption: "Settings \u{25B8} Khayt Cloud: Back up the book off this Mac every night"),
     ]
 
-    /// The website's two Mac windows (khaytapp.com, Dec 14), taken in the same run and listed in the same
-    /// manifest with `"article": "site"`. Kept apart from `helpSlots`, which are the twelve the help articles
+    /// The website's Mac windows (khaytapp.com: hero and board Dec 14, calculator and inventory Dec 21),
+    /// taken in the same run and listed in the same manifest with `"article": "site"`. Kept apart from `helpSlots`, which are the twelve the help articles
     /// have room for. Both are the REAL main window photographed by `screencapture`, never an offscreen
     /// render: the old hero was one, and its selected sidebar row came out blue with no icon and no label.
     static let siteSlots: [HelpSlot] = [
         HelpSlot(key: "site/home-hero", caption: "The main window on Today, with the sample shop"),
         HelpSlot(key: "site/board", caption: "The production board, with the sample shop's jobs"),
+        HelpSlot(key: "site/calculator", caption: "The calculator, pricing a 120 g, 4.5-hour print"),
+        HelpSlot(key: "site/inventory", caption: "Inventory: what to order, consumables and the price on the shelf"),
     ]
 
     /// The main window's size for the website's pictures, in points: the hero's 1920 × 1172 shape.
@@ -286,6 +288,19 @@ extension Snapshot {
                     shop.selectJobs([])
                 }
                 note(slot, "every job, laid out as the board")
+
+            case "site/calculator":
+                // The sample's own presets, a part filled in, so the price is worked out.
+                Calculator.pretendOpening = (presetId: shop.presets.first?.id ?? "", grams: "120", hours: "4.5")
+                ok = await siteWindow(to: url) { shop.shelf = .calculator }
+                Calculator.pretendOpening = nil
+                shop.shelf = .jobs(nil)
+                if shop.presets.isEmpty { note(slot, "the sample has no preset; the calculator's own rates") }
+
+            case "site/inventory":
+                ok = await siteWindow(to: url) { shop.shelf = .inventory }
+                shop.shelf = .jobs(nil)
+                note(slot, "the Inventory page from its top; the sample's \(shop.spools.count) spools")
 
             case "backup/offsite":
                 ok = await host(Form { OffsiteBackupSettings(shop: shop) }.formStyle(.grouped),
