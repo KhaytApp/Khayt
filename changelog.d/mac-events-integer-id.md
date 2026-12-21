@@ -1,1 +1,0 @@
-- Mac: printer commands relayed through Khayt Cloud are more robust. One event the Mac cannot read no longer hides every other event on the same page, so a pause or stop sent from the phone is not lost behind it.

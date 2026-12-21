@@ -1,2 +1,0 @@
-- Print library: each group chip now shows the group's picture, the one chosen on the Mac or else a picture borrowed from one of its models, as on the Mac. A chosen picture is only read from this computer's library folder and never downloaded.
-- Print library: an open group now has a header with its picture, name, number of models and kind ("One print in parts" or "Separate prints").

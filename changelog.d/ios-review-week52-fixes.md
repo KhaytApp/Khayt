@@ -1,4 +1,0 @@
-- iPhone: a phone the Mac paired below the owner can't manage the Team or change the payment link, even when it is signed in to Khayt Cloud with the owner's account.
-- iPhone: the camera away from the shop no longer freezes after you leave its page and come back.
-- iPhone: a goods receipt's stock waits for the shop's Wi-Fi along with its purchase order, so stock never reaches the Mac without its receipt.
-- iPhone: a viewer's job list no longer offers Move to; purchase order dates and the Today card's finish time read as on the other screens; the swipe hint points the right way in Arabic.

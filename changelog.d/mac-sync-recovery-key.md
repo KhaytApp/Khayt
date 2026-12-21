@@ -1,1 +1,0 @@
-- Mac: forgot your sync passphrase? The cloud sign-in sheet now has "Use your recovery key": the recovery key you saved when the account was made opens your data, and you choose a new sync passphrase. Your data in the cloud is unchanged and the recovery key keeps working, as on Windows and Linux. Nothing changes on the Mac unless Khayt Cloud saves the new passphrase first.

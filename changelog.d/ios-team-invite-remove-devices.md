@@ -1,1 +1,0 @@
-- iPhone: Settings › Team now lets the owner and a manager invite members, remove them (swipe the row), and sign out devices; anyone but the owner can leave the shop with their own password.
