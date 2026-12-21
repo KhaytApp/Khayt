@@ -1131,6 +1131,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       const numbered = Array.isArray(payload && payload.numbered) ? payload.numbered.filter((x) => typeof x === 'string') : [];
       if (numbered.length && window.KhaytSync && typeof KhaytSync.markChanged === 'function'
         && KhaytSync.markChanged('printLog', numbered) > 0 && typeof saveAll === 'function') saveAll();
+      // ONE JOB, TWO NUMBERS settled in a phone's write: the same notice as a cloud merge's (Fable L11).
+      const settled = Array.isArray(payload && payload.settled) ? payload.settled.filter((x) => typeof x === 'string') : [];
+      if (settled.length) {
+        toast(t('inv.twice_toast', { where: t('set.inv_num_title') }), 'warning', 12000);
+        if (typeof renderVoidedBlock === 'function') renderVoidedBlock();
+      }
     } catch (e) { console.error('lan-book-updated:', e); }
   });
 

@@ -468,10 +468,22 @@ function renderInvoiceNumberingSection() {
   el.querySelector('#btnInvNumDetectGaps').addEventListener('click', () => {
     const gaps = KhaytSettingsEdit.invoiceNumberGaps(printLog);
     const res = el.querySelector('#invNumGapsResult');
+    // A gap that is a number VOIDED as a duplicate (lib/order-new.js voidedNumbersIn) says so, and
+    // whether the owner has OK'd it (Fable M6 on #3520).
+    const N = OrderNew();
+    const voided = new Map();
+    for (const v of (N && typeof N.voidedNumbersIn === 'function' ? N.voidedNumbersIn(printLog) : [])) {
+      const m = /(\d+)$/.exec(v.number);
+      if (m) voided.set(parseInt(m[1], 10), v);
+    }
+    const label = (g) => {
+      const v = voided.get(g);
+      return v ? `${g} (${t(v.ok ? 'inv.twice_gap_ok' : 'inv.twice_gap_waiting', { kept: v.kept })})` : String(g);
+    };
     if (res) {
       res.textContent = gaps.length === 0
         ? t('set.inv_num_no_gaps')
-        : t('set.inv_num_gaps_found', { n: gaps.length }) + ': ' + gaps.slice(0, 20).join(', ');
+        : t('set.inv_num_gaps_found', { n: gaps.length }) + ': ' + gaps.slice(0, 20).map(label).join(', ');
       res.style.color = gaps.length === 0 ? 'var(--success)' : 'var(--warning)';
     }
   });
@@ -1680,7 +1692,10 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
     shopName: String(sellerField('biz') || ''),
-    invoiceDate: String(order.date || ''),
+    // The day the invoice PRINTS (lib/payment-terms.js paperDate: a late-numbered phone job's issueDate,
+    // an accepted quote's acceptance), so the note names the invoice as it was issued (Dev Hub, Dec 21).
+    invoiceDate: String((window.KhaytPaymentTerms && typeof window.KhaytPaymentTerms.paperDate === 'function'
+      ? window.KhaytPaymentTerms.paperDate(order) : '') || order.date || ''),
     secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
     vatNumber: String(S.vat || '').trim(),
     shopAddress: String(sellerField('addr') || '').trim(),

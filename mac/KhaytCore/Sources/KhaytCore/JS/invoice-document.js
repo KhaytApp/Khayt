@@ -903,7 +903,12 @@ function invoiceHtml(order, ctx) {
   const PTerms = (typeof global.KhaytPaymentTerms !== 'undefined')
     ? global.KhaytPaymentTerms
     : (function () { try { return require('./payment-terms.js'); } catch (e) { return null; } })();
-  const issuedDay = (PTerms && typeof PTerms.invoiceDate === 'function') ? PTerms.invoiceDate(order) : '';
+  // The PRINTED day (paperDate): a phone job numbered late prints the day it was numbered (issueDate);
+  // its tax period is not moved by it (lib/payment-terms.js).
+  const issuedDay = (PTerms && typeof PTerms.paperDate === 'function') ? PTerms.paperDate(order)
+    : ((PTerms && typeof PTerms.invoiceDate === 'function') ? PTerms.invoiceDate(order) : '');
+  const lateNumber = !!issuedDay && typeof order.issueDate === 'string' && issuedDay === order.issueDate.slice(0, 10)
+    && typeof order.issuedAt === 'string' && !isNaN(new Date(order.issuedAt).getTime());
   const issuedMoved = !!issuedDay && issuedDay !== String(order.date || '').slice(0, 10);
   const issuedOn = issuedMoved ? issuedDay : order.date;
   const issuedDate = formatPrintDate(issuedOn);
@@ -913,7 +918,7 @@ function invoiceHtml(order, ctx) {
   // never happened.
   const acceptedStamp = String(order.quoteAcceptedAt || order.clientApprovedAt || '');
   const acceptedAt = /^\d{4}-\d{2}-\d{2}T/.test(acceptedStamp) ? new Date(acceptedStamp) : null;
-  const issuedTime = !issuedMoved
+  const issuedTime = lateNumber && issuedMoved ? new Date(order.issuedAt).toTimeString().slice(0, 5) : !issuedMoved
     ? (order.timestamp ? new Date(order.timestamp).toTimeString().slice(0, 5) : '')
     : (acceptedStamp
       ? ((acceptedAt && !isNaN(acceptedAt.getTime())) ? acceptedAt.toTimeString().slice(0, 5) : '')

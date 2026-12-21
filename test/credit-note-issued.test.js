@@ -128,7 +128,9 @@ test('the desktop freezes shop, invoice date and second language too', () => {
   const fn = src.slice(src.indexOf('function creditNoteIssuedNow('), src.indexOf('function generateDeliveryNote('));
   // The seller as the INVOICE was issued (#3119: lib/invoice-document.js issuedSettings), with its VAT
   // number and address frozen too.
-  assert.match(fn, /shopName: String\(sellerField\('biz'\) \|\| ''\),\s*invoiceDate: String\(order\.date \|\| ''\),\s*secondLang: R\.creditNoteSecondLanguage\(settings, i18n\.current\),\s*vatNumber: String\(S\.vat \|\| ''\)\.trim\(\),\s*shopAddress: String\(sellerField\('addr'\) \|\| ''\)\.trim\(\),/);
+  // The invoice's PRINTED day (lib/payment-terms.js paperDate: a late-numbered phone job's issueDate),
+  // else the job's own date (Dev Hub, Dec 21).
+  assert.match(fn, /shopName: String\(sellerField\('biz'\) \|\| ''\),[\s\S]{0,400}?invoiceDate: String\(\(window\.KhaytPaymentTerms && typeof window\.KhaytPaymentTerms\.paperDate === 'function'\s*\? window\.KhaytPaymentTerms\.paperDate\(order\) : ''\) \|\| order\.date \|\| ''\),\s*secondLang: R\.creditNoteSecondLanguage\(settings, i18n\.current\),\s*vatNumber: String\(S\.vat \|\| ''\)\.trim\(\),\s*shopAddress: String\(sellerField\('addr'\) \|\| ''\)\.trim\(\),/);
   assert.match(fn, /const S = InvoiceDocument\(\)\.issuedSettings\(order, settings\);/);
   assert.match(fn, /shopName: issued\.shopName, logo: safeBizLogo\(\)/);
 });

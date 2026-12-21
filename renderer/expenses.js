@@ -914,6 +914,13 @@ function exportAccounting() {
       }
       downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), name);
       toast(t('maint.saved') || 'Exported', 'success');
+      // NUMBERS VOIDED AS DUPLICATES (Fable M6 on #3520) are in no row: the accountant is told which,
+      // so a gap in the sequence is explained. The file's columns are the accounting system's.
+      const NV = window.KhaytOrderNew;
+      const voided = dataset !== 'expenses' && NV && typeof NV.voidedNumbersIn === 'function' ? NV.voidedNumbersIn(printLog) : [];
+      if (voided.length) {
+        toast(t('inv.twice_export', { list: voided.map((v) => `${v.number} → ${v.kept}${v.ok ? '' : ' (' + t('inv.twice_gap_waiting_short') + ')'}`).join(', ') }), 'warning', 15000);
+      }
       return true;
     },
   });

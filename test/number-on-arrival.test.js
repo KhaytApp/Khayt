@@ -32,15 +32,35 @@ const OE = L('order-edit.js');
 const V = require('./fixtures/number-on-arrival-vectors.json');
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const FIELDS = ['invoiceNumber', 'invoiceNum', 'numberOwed', 'numberedOnArrival', 'issueDate', 'numberedBy', 'voidedNumbers', 'renumberedFrom'];
-const view = (o) => { const out = { id: o.id }; for (const k of FIELDS) if (o[k] !== undefined) out[k] = o[k]; return out; };
+const FIELDS = ['invoiceNumber', 'invoiceNum', 'numberOwed', 'numberedOnArrival', 'issueDate', 'issuedAt', 'numberedBy', 'voidedNumbers', 'renumberedFrom'];
+const view = (o, noIssuedAt) => { const out = { id: o.id }; for (const k of FIELDS) if (o[k] !== undefined && !(noIssuedAt && k === 'issuedAt')) out[k] = o[k]; return out; };
+const m = (held, inc) => { const l = [clone(inc)]; N.keepNumbers(l, [clone(held)]); return l[0]; };
+for (const [g, f] of [['KhaytSync', 'sync.js'], ['KhaytStockLedger', 'stock-ledger.js'], ['KhaytStoreValidate', 'store-validate.js'], ['KhaytExpenseBook', 'expense-book.js']]) {
+  try { global[g] = global[g] || L(f); } catch (_) { /* optional */ }
+}
+const SD = L('lan-store-deltas.js');
 
 for (const c of V.cases) {
   test(`${c.kind}: ${c.name}`, () => {
     if (c.kind === 'merge') {
       const log = [clone(c.incoming)];
-      assert.deepEqual(N.keepNumbers(log, [clone(c.held)]), c.expect.kept);
+      const settled = [];
+      const opts = { settled };
+      if (c.brought) opts.incoming = clone(c.brought);
+      assert.deepEqual(N.keepNumbers(log, [clone(c.held)], opts), c.expect.kept);
+      assert.deepEqual(settled, c.expect.settled);
       assert.deepEqual(view(log[0]), c.expect.job);
+    } else if (c.kind === 'merge3') {
+      const [a, b, d] = c.copies;
+      for (const [x, y, z] of [[a, b, d], [a, d, b], [b, a, d], [b, d, a], [d, a, b], [d, b, a]]) {
+        assert.deepEqual(view(m(m(x, y), z)), c.expect.job);
+        assert.deepEqual(view(m(x, m(y, z))), c.expect.job);
+      }
+    } else if (c.kind === 'allocate') {
+      const b = clone(c.book);
+      assert.equal(N.allocateInvoice(b.settings, c.year, b.printLog).number, c.expect.number);
+      assert.equal(b.settings.invNumNext, c.expect.invNumNext);
+      assert.equal(b.settings.invNumYear, c.expect.invNumYear);
     } else if (c.kind === 'arrival') {
       const b = clone(c.book);
       const opts = {};
@@ -50,8 +70,9 @@ for (const c of V.cases) {
       assert.deepEqual(N.numberOnArrival(b, c.year, c.computer, opts), c.expect.again, 'a second run numbers nothing');
       assert.equal(b.settings.invNumNext, c.expect.invNumNext);
       assert.equal(b.settings.invNumYear, c.expect.invNumYear);
-      assert.deepEqual(b.printLog.map(view), c.expect.jobs);
-      assert.deepEqual(b.printLog.map((o) => PT.invoiceDate(o)), c.expect.invoiceDates);
+      assert.deepEqual(b.printLog.map((o) => view(o, c.localNow)), c.expect.jobs);
+      assert.deepEqual(b.printLog.map((o) => PT.invoiceDate(o)), c.expect.taxDates);
+      assert.deepEqual(b.printLog.map((o) => PT.paperDate(o)), c.expect.paperDates);
       for (const o of b.printLog) {
         if (c.expect.given.includes(o.id)) assert.equal(o.issuedAt, new Date(c.now).toISOString(), 'issuedAt is the moment');
       }
@@ -67,6 +88,15 @@ for (const c of V.cases) {
       assert.deepEqual(view(two[0]), c.expect.mergedAintoB);
       assert.deepEqual(view(one[0]), c.expect.mergedBintoA);
       assert.deepEqual(N.voidedToCheck(one), c.expect.toCheck);
+      assert.equal(N.allocateInvoice(clone(bookA.settings), 2026, [one[0]]).number, c.expect.nextOnA);
+    } else if (c.kind === 'phone_write') {
+      const g = { deltas: [{ collection: 'printLog', record: clone(c.record), baseRev: 3 }] };
+      SD.phoneNeverNumbers(g, { printLog: c.held ? [clone(c.held)] : [] });
+      assert.deepEqual(g.deltas[0].record, c.expect.record);
+    } else if (c.kind === 'dates') {
+      assert.equal(PT.invoiceDate(c.order), c.expect.taxDate);
+      assert.equal(Pnl.taxPointDate ? Pnl.taxPointDate(c.order) : PT.invoiceDate(c.order), c.expect.taxPointDate);
+      assert.equal(PT.paperDate(c.order), c.expect.paperDate);
     } else if (c.kind === 'tax_point') {
       assert.equal(Pnl.isTaxPoint(c.order), c.expect.isTaxPoint);
       assert.equal(AR.isInvoice(c.order), c.expect.isInvoice);
@@ -85,16 +115,13 @@ test('the headlines: 0042 survives either way; the year boundary; owed is no tax
   assert.equal(ar.toCheck.length, 1);
   const yb = V.cases.find((c) => /made Dec 30/.test(c.name)).expect;
   assert.equal(yb.jobs[0].invoiceNumber, 'INV-2027-0001');
-  assert.deepEqual(yb.invoiceDates, ['2027-01-02']);
+  assert.deepEqual(yb.paperDates, ['2027-01-02'], 'printed the day it was numbered');
+  assert.deepEqual(yb.taxDates, ['2026-12-30'], 'the tax period does NOT follow issueDate in this release');
   assert.equal(V.cases.find((c) => c.kind === 'tax_point' && /^owed its number/.test(c.name)).expect.isTaxPoint, false);
 });
 
 // The 4.16 reviewer's script, as a test: the real fold, a phone's write about Y on a stale computer A.
 test('the reviewer\'s race: a phone\'s write about Y no longer numbers X, which waits in a stale book', () => {
-  for (const [g, f] of [['KhaytSync', 'sync.js'], ['KhaytStockLedger', 'stock-ledger.js'], ['KhaytStoreValidate', 'store-validate.js'], ['KhaytExpenseBook', 'expense-book.js']]) {
-    try { global[g] = global[g] || L(f); } catch (_) { /* optional */ }
-  }
-  const SD = L('lan-store-deltas.js');
   const X = { id: 'PX0000000001', status: 'completed', price: 50, date: '2026-12-10', timestamp: '2026-12-10T09:00:00Z', numberOwed: 'compA', rev: 3, updatedAt: '2026-12-10T09:00:00Z' };
   const Y = { id: 'PY0000000002', status: 'pending', price: 20, date: '2026-12-20', timestamp: '2026-12-20T09:00:00Z', rev: 1, updatedAt: '2026-12-20T09:00:00Z' };
   const book = { settings: { invPrefix: 'INV', invNumNext: 9, invNumYear: 2026, currency: 'SAR' }, printLog: [Y, X], clients: [], tombstones: [] };
@@ -162,4 +189,63 @@ test('the window numbers only what a merge brought, owed to this computer; and s
   const dict = en && (en.default || en.en || en);
   const has = (k) => JSON.stringify(dict).includes(`"${k}"`) || fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', 'en.js'), 'utf8').includes(`"${k}"`);
   for (const k of ['inv.twice_title', 'inv.twice_hint', 'inv.twice_row', 'inv.twice_ok']) assert.ok(has(k), k);
+});
+
+test('a phone never numbers: the real fold takes a phone\'s copy with the book\'s number, and a new job with none (L7)', () => {
+  const held = { id: 'PQ1', status: 'completed', price: 50, date: '2026-12-10', timestamp: '2026-12-10T09:00:00Z', rev: 3, updatedAt: '2026-12-10T09:00:00Z',
+    invoiceNumber: 'INV-2026-0042', invoiceNum: 'INV-2026-0042', numberedOnArrival: true, issueDate: '2026-12-20', issuedAt: '2026-12-20T08:00:00.000Z', numberedBy: 'compB' };
+  const book = { settings: { invPrefix: 'INV', invNumNext: 43, invNumYear: 2026, currency: 'SAR' }, printLog: [held], clients: [], tombstones: [] };
+  const forged = Object.assign({}, held, { rev: 4, updatedAt: '2026-12-21T09:00:00Z', notes: 'x', invoiceNumber: 'INV-2026-0001', invoiceNum: 'INV-2026-0001',
+    issuedAt: '2099-01-01T00:00:00.000Z', numberedBy: 'compZ' });
+  const fresh = { id: 'PQ2', status: 'pending', price: 9, date: '2026-12-21', timestamp: '2026-12-21T09:00:00Z', rev: 1, updatedAt: '2026-12-21T09:00:00Z',
+    invoiceNumber: 'INV-2026-0999', issuedAt: '2099-01-01T00:00:00.000Z' };
+  const out = SD.fold(clone(book), { deltas: [{ collection: 'printLog', record: forged, baseRev: 3 }, { collection: 'printLog', record: fresh }], tombstones: [], handlesStale: true, handlesRefused: true },
+    { computer: 'compA', now: '2026-12-21T10:00:00Z', uid: () => 'AL3' });
+  assert.ok(!out.status, 'the write is taken');
+  const a = out.store.printLog.find((o) => o.id === 'PQ1');
+  assert.equal(a.notes, 'x', 'the phone\'s edit lands');
+  assert.equal(a.invoiceNumber, 'INV-2026-0042');
+  assert.equal(a.issuedAt, '2026-12-20T08:00:00.000Z');
+  assert.equal(a.numberedBy, 'compB');
+  const b = out.store.printLog.find((o) => o.id === 'PQ2');
+  assert.equal(b.invoiceNumber, undefined);
+  assert.equal(b.issuedAt, undefined);
+  assert.deepEqual(out.settled, []);
+});
+
+test('the reports name a voided number (M6): voidedNumbersIn, the gap list and the accountant\'s export', () => {
+  const log = [{ id: 'P1', invoiceNumber: 'INV-2026-0042', voidedNumbers: [{ number: 'INV-2026-0009', reason: 'duplicate', ok: true }, { number: 'INV-2026-0011', reason: 'duplicate', used: true }] }];
+  assert.deepEqual(N.voidedNumbersIn(log), [
+    { number: 'INV-2026-0009', id: 'P1', kept: 'INV-2026-0042', ok: true, used: false },
+    { number: 'INV-2026-0011', id: 'P1', kept: 'INV-2026-0042', ok: false, used: true },
+  ]);
+  const inv = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'invoicing.js'), 'utf8');
+  assert.match(inv, /N\.voidedNumbersIn\(printLog\)/);
+  assert.match(inv, /gaps\.slice\(0, 20\)\.map\(label\)/);
+  const exp = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'expenses.js'), 'utf8');
+  assert.match(exp, /NV\.voidedNumbersIn\(printLog\)/);
+  assert.match(exp, /t\('inv\.twice_export'/);
+  for (const loc of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', loc + '.js'), 'utf8');
+    for (const k of ['inv.twice_gap_ok', 'inv.twice_gap_waiting', 'inv.twice_gap_waiting_short', 'inv.twice_export']) assert.ok(src.includes(`"${k}"`), `${loc} ${k}`);
+  }
+});
+
+test('the paper prints paperDate; the tax period keeps invoiceDate (Fable #12, parked)', () => {
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'invoice-document.js'), 'utf8');
+  assert.match(doc, /PTerms\.paperDate\(order\)/);
+  const inv = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'invoicing.js'), 'utf8');
+  assert.match(inv, /invoiceDate: String\(\(window\.KhaytPaymentTerms && typeof window\.KhaytPaymentTerms\.paperDate === 'function'/);
+  const pt = fs.readFileSync(path.join(__dirname, '..', 'lib', 'payment-terms.js'), 'utf8');
+  const body = pt.slice(pt.indexOf('function invoiceDate('), pt.indexOf('function paperDate('));
+  assert.ok(!/order\.issueDate/.test(body.replace(/\/\/.*$/gm, '')), 'invoiceDate never reads issueDate');
+});
+
+test('a cloud merge compares the copies it brought and reports what it settled (L9, L11)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'cloud-inbox.js'), 'utf8');
+  assert.match(src, /N\.keepNumbers\(local\.printLog, numbered, \{ incoming: brought, settled: settledNumbers \}\)/);
+  const boot = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-boot.js'), 'utf8');
+  assert.match(boot, /payload\.settled/);
+  const lan = fs.readFileSync(path.join(__dirname, '..', 'lib', 'lan-server.js'), 'utf8');
+  assert.match(lan, /settled: folded\.settled/);
 });
