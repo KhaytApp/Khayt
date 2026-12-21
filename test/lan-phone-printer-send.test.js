@@ -33,7 +33,7 @@ const unseal = (b) => Buffer.from(b.map((x) => x ^ 0x5a)).toString('utf8');
 const fresh = (state) => ({ state, lastUpdated: Date.now() });
 const x25519Public = (raw) => crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b656e032100', 'hex'), raw]), format: 'der', type: 'spki' });
 
-let tmp, filesDir, handlers, store, sent, uploads, live, uploadGate, factsRead = 0;
+let tmp, filesDir, handlers, store, sent, uploads, live, uploadGate, factsRead = 0, host = null, commands = [], commandAnswer = null;
 const roles = new Map();
 
 before(async () => {
@@ -107,6 +107,9 @@ before(async () => {
         uploads.push({ machineId: machine.id, fullPath, start });
         return { ok: true, started: !!start, filename: 'khayt-abc.gcode' };
       },
+      command: async (machine, verb) => { commands.push([machine.id, verb]); return commandAnswer || { ok: true, command: verb }; },
+      fresh: async (machine) => ({ ...(live[machine.id] || {}), lastUpdated: Date.now() }),
+      ready: (h) => { host = h; },
       busy: () => false,
       readOnly: () => false,
       logPath: path.join(tmp, 'phone-sends.json'),
@@ -198,7 +201,7 @@ test('wiring: lan-server itself loads the send host and the shared rules, and an
   assert.ok(body.indexOf('lastLookNow') < body.indexOf('await bambuFtpUpload(') && body.lastIndexOf('await bambuFtpUpload(') < body.indexOf('lastLookNow', body.indexOf('await bambuFtpUpload(')),
     'a Bambu is looked at again after the file lands');
   assert.ok(body.lastIndexOf('lastLookNow') < body.indexOf('await fetch(`http://${printerHost}'), 'looked at before the request goes');
-  has(/async function lastLookNow\(machine, lastLook\) \{[\s\S]{0,200}if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*return lastLook\(await freshPrinterReading\(machine\)\);/,
+  has(/async function lastLookNow\(machine, lastLook\) \{[\s\S]{0,200}if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*const reading = await freshPrinterReading\(machine\);/,
     'refused while another upload goes to the printer, else judged on a fresh reading');
 });
 
@@ -439,4 +442,79 @@ test('Fable L-3: the files list reads a file\'s facts once while it is unchanged
   fs.utimesSync(path.join(filesDir, 'J1-abc.gcode'), later, later);
   await call(owner, 'GET', '/api/printer/M1/files?job=J1');
   assert.equal(factsRead, before + 1, 'changed on disk: read again');
+});
+
+test('pause, resume and stop from a phone: the printer card\'s own command, the printer read again; "control" is what decides', async () => {
+  const operator = await enrolPhone('operator');   // control on, send off
+  commands = [];
+  live.M1 = fresh('paused');
+  try {
+    const p = await call(operator, 'POST', '/api/printer/M1/pause');
+    assert.equal(p.res.status, 200, p.text);
+    assert.deepEqual(p.json, { ok: true, state: 'paused' });
+    assert.ok(signedFor(operator, p));
+    assert.equal((await call(operator, 'POST', '/v1/printer/M1/resume/')).res.status, 200);
+    assert.equal((await call(operator, 'POST', '/api/printer/M1/stop')).res.status, 200);
+    assert.equal((await call(operator, 'POST', '/api/printer/M1/cancel')).res.status, 200);
+    assert.deepEqual(commands, [['M1', 'pause'], ['M1', 'resume'], ['M1', 'cancel'], ['M1', 'cancel']]);
+    // A manager whose per-printer "control" is off is refused, on every spelling.
+    const manager = await enrolPhone('manager');
+    for (const target of ['/api/printer/M1/stop', '/v1/printer/M1/stop/']) {
+      const r = await call(manager, 'POST', target);
+      assert.equal(r.res.status, 403, target);
+      assert.deepEqual(r.json, { reason: 'role-scope', required: 'machines:control', limit: 'printers.control' });
+    }
+    const viewer = await enrolPhone('viewer');
+    assert.equal((await call(viewer, 'POST', '/api/printer/M1/pause')).res.status, 403);
+    assert.equal((await call(null, 'POST', '/api/printer/M1/pause')).json.reason, 'device-key-required');
+    assert.equal(commands.length, 4, 'no refused request reached the printer');
+    // The printer saying no is 502 refused, with what it said; an unknown or retired printer is 404.
+    commandAnswer = { ok: false, error: 'Printer responded 409' };
+    const no = await call(operator, 'POST', '/api/printer/M1/pause');
+    assert.equal(no.res.status, 502);
+    assert.deepEqual(no.json, { ok: false, reason: 'refused', message: 'Printer responded 409' });
+    assert.equal((await call(operator, 'POST', '/api/printer/M2/pause')).json.reason, 'not-found');
+    assert.equal((await call(operator, 'POST', '/api/printer/M3/pause')).json.reason, 'not-connected');
+  } finally { commandAnswer = null; live.M1 = fresh('ready'); }
+});
+
+test('the relay\'s host is the LAN\'s: a send made on the Wi-Fi is told to the same send over Khayt Cloud; a stale relayed start is refused', async () => {
+  assert.ok(host && typeof host.send === 'function', 'lan-server handed its host to main.js (ready)');
+  const owner = await enrolPhone('owner');
+  const file = await gcodeId(owner);
+  const id = sendId();
+  const body = { sendId: id, jobId: 'J1', file, start: false };
+  assert.equal((await call(owner, 'POST', '/api/printer/M1/send', body)).res.status, 202);
+  await settled(owner, id);
+  const before = uploads.length;
+  // The other road, the same body and printer: the held state, no second send (the phone's PrinterSend.state).
+  const relayed = await host.send('M1', body, 'account:acc-1', { relayedAt: Date.now() });
+  assert.equal(relayed.status, 200);
+  assert.equal(relayed.body.state, 'sent');
+  // The same road, another requester: told nothing (Fable L-1).
+  assert.equal((await host.send('M1', body, 'device:someone-else')).body.reason, 'changed');
+  // The other road with a different body is not the same send.
+  assert.equal((await host.send('M1', { ...body, start: true }, 'account:acc-1', { relayedAt: Date.now() })).body.reason, 'changed');
+  assert.equal(uploads.length, before);
+  // A relayed START said more than 60 s ago, or stamped ahead, is stale; an upload-only one is not.
+  const stale = await host.send('M1', { sendId: sendId(), jobId: 'J1', file, start: true }, 'account:acc-1', { relayedAt: Date.now() - 61000 });
+  assert.deepEqual(stale.body, { ok: false, reason: 'stale' });
+  const ahead = await host.send('M1', { sendId: sendId(), jobId: 'J1', file, start: true }, 'account:acc-1', { relayedAt: -Infinity });
+  assert.equal(ahead.body.reason, 'stale');
+  const judged = await host.send('M1', { sendId: sendId(), jobId: 'J1', file, start: true }, 'account:acc-1', { relayedAt: Date.now() - 30000, now: Date.now() + 31000 });
+  assert.equal(judged.body.reason, 'stale', 'judged on the clock the relay gave');
+  const upOnly = await host.send('M1', { sendId: sendId(), jobId: 'J1', file, start: false }, 'account:acc-1', { relayedAt: Date.now() - 3600000 });
+  assert.equal(upOnly.status, 202);
+});
+
+test('main.js runs the relay through the same host, with the live printers\' session, started and stopped beside them', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+  const has = (re, msg) => assert.ok(re.test(main), msg);
+  has(/ready: \(host\) => \{ phonePrinterHost = host; \}/, 'lan-server\'s host is kept');
+  has(/command: \(machine, verb\) => yieldingFor\(machine, \(\) => sendPrinterCommand\(machine, verb\)\)/, 'the printer card\'s own command, through yieldingFor');
+  has(/createCloudPrinterRelay\(\{[\s\S]{0,400}session: \(\) => livePrinterSession\(\),[\s\S]{0,200}allowed: \(\) => outboundGate\.check\('cloud'\)\.allowed === true,[\s\S]{0,800}host: \(\) => phonePrinterHost,/, 'the relay is built on the same session, gate and host');
+  assert.equal((main.match(/cloudPrinterRelay\.start\(\);/g) || []).length, (main.match(/livePrinterPublisher\.start\(\);/g) || []).length, 'started wherever the live printers are');
+  assert.equal((main.match(/cloudPrinterRelay\.stop\(\);/g) || []).length, (main.match(/livePrinterPublisher\.stop\(\);/g) || []).length, 'and stopped');
+  has(/const reading = await freshPrinterReading\(machine\);\s*\/\/[^\n]*\n\s*if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*return lastLook\(reading\);/, 'asked again after the fresh read');
+  assert.ok(Object.keys(require.cache).some((k) => k.endsWith(path.join('lib', 'cloud-printer-commands.js'))) || require('../lib/main/cloud-printer-relay.js'), 'the relay loads its rule');
 });

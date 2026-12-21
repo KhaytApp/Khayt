@@ -1,0 +1,2 @@
+- Phones away from the shop: a paired phone can now pause, resume or stop a print, and send a job's file to a printer, through Khayt Cloud on Windows and Linux, as it can with the Mac. The computer must be running with Khayt Cloud unlocked; the shop's per-printer limits in Roles ▸ Printers apply, and a start said more than a minute ago is refused.
+- On the shop's Wi-Fi, a phone can now pause, resume or stop a print on Windows and Linux too.
