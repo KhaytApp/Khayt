@@ -1,0 +1,490 @@
+{
+  "about": "lib/invoice-document.js payQrAmount: the amount the invoice's payment QR asks for (Dev Hub for Turki, Dec 21). An invoice asks for what is still owed (lib/order-money.js orderOwedRaw), a proforma for its total, a milestone for its own part; nothing owed, cancelled, voided or credited is null (no QR). Written to the places of the job's own currency. Generated from the JS by a script.",
+  "cases": [
+    {
+      "name": "tax on top: asks for price + tax (was the price alone)",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "115.00"
+    },
+    {
+      "name": "tax on top, part paid: asks for what is still owed",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100,
+        "paidAmount": 40
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "75.00"
+    },
+    {
+      "name": "tax included: asks for the price, which is the bill",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 115
+      },
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "115.00"
+    },
+    {
+      "name": "tax included, part paid",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 115,
+        "paidAmount": 15
+      },
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "100.00"
+    },
+    {
+      "name": "no tax, a gift card taken off",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 50,
+        "giftCardDiscount": 20
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "30.00"
+    },
+    {
+      "name": "paid in full: no QR",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100,
+        "paidAmount": 115
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": null
+    },
+    {
+      "name": "under half a cent left: no QR",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 10,
+        "paidAmount": 9.996
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": null
+    },
+    {
+      "name": "cancelled: no QR",
+      "order": {
+        "id": "o1",
+        "status": "cancelled",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": null
+    },
+    {
+      "name": "voided: no QR",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100,
+        "voidedAt": "2026-12-01T00:00:00Z"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": null
+    },
+    {
+      "name": "credited in full: no QR",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100,
+        "creditedAt": "2026-12-01T00:00:00Z"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": null
+    },
+    {
+      "name": "KWD job: three places",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 1.234,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "1.234"
+    },
+    {
+      "name": "KWD job, part paid to the fils",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 10.345,
+        "currency": "KWD",
+        "paidAmount": 5.1
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "5.245"
+    },
+    {
+      "name": "a KWD customer's job with no currency of its own: three places",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 10.345,
+        "clientId": "c1"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [
+        {
+          "id": "c1",
+          "currency": "KWD"
+        }
+      ],
+      "proforma": false,
+      "milestone": null,
+      "expect": "10.345"
+    },
+    {
+      "name": "JPY job: whole yen",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 1500,
+        "currency": "JPY"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "1500"
+    },
+    {
+      "name": "a job not for the business (the owed rule does not count it): the document total, as the paper ends on Total due",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100,
+        "nonBusiness": true,
+        "paidAmount": 40
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": null,
+      "expect": "115.00"
+    },
+    {
+      "name": "proforma: the document total, price + tax",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "invoiceNumber": null,
+        "invoiceNum": null,
+        "price": 100
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": true,
+      "milestone": null,
+      "expect": "115.00"
+    },
+    {
+      "name": "proforma, already part paid: still the document total",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100,
+        "paidAmount": 40
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": true,
+      "milestone": null,
+      "expect": "115.00"
+    },
+    {
+      "name": "a milestone: its own part, tax on top worked on it",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 100
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": {
+        "amount": 30
+      },
+      "expect": "34.50"
+    },
+    {
+      "name": "a milestone, tax included",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "price": 115
+      },
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [],
+      "proforma": false,
+      "milestone": {
+        "amount": 57.5
+      },
+      "expect": "57.50"
+    }
+  ]
+}

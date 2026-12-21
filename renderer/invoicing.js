@@ -1184,14 +1184,15 @@ async function renderInvoiceForOrder(order, opts = {}) {
 
   // Payment QR — EMVCo-inspired format for GCC banking apps (SARIE/Mada compatible)
   let payQrSvg = '';
-  if (S.iban && window.hubAPI?.generateQR) {
+  // What it asks for: what is still owed (the total on a proforma, a milestone's own part), at the
+  // places of the job's currency; nothing owed, no QR (lib/invoice-document.js payQrAmount).
+  const payAmt = S.iban ? InvoiceDocument().payQrAmount(order, {
+    settings: S, clients: typeof clients !== 'undefined' ? clients : [], orders: typeof printLog !== 'undefined' ? printLog : [],
+    profile: _taxProfile, proforma, milestone,
+  }) : null;
+  if (S.iban && payAmt && window.hubAPI?.generateQR) {
     const iban = S.iban.replace(/\s+/g, '');
     const beneName = sellerName() || '';
-    // A milestone asks for its own part, tax worked out on it the way the
-    // document prints it — not the whole job's price.
-    const payAmt = (milestone
-      ? KhaytTax.computeTax(+milestone.amount || 0, _taxProfile).total
-      : price).toFixed(2);
     const payRef = proforma ? String(order.id) : invoiceDocNumber(order);
     // Structured format: BeneficiaryName\nIBAN\nAmount\nRef
     const payText = `${beneName}\n${iban}\n${payAmt}\n${payRef}`;
