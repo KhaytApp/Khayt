@@ -7,7 +7,7 @@ import XCTest
 final class CreditNoteSheetTests: XCTestCase {
 
     func testSaveWaitsForAnAmountOrCreditInFull() {
-        let may = CreditNoteSheet.mayIssue
+        let may = { (t: Double?, r: Double, f: Bool) in CreditNoteSheet.mayIssue(typed: t, room: r, full: f) }
         XCTAssertFalse(may(nil, 140, false), "opens empty: Save off")
         XCTAssertFalse(may(0, 140, false))
         XCTAssertFalse(may(0.004, 140, false), "below a cent is no amount")
