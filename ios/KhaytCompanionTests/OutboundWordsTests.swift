@@ -60,7 +60,7 @@ final class OutboundWordsTests: XCTestCase {
         let isolates = CharacterSet(charactersIn: "\u{2068}\u{2069}")
         XCTAssertEqual(PhoneOutbound.words(purpose: .cloud, reason: "offline").unicodeScalars.filter { !isolates.contains($0) }
                         .map(String.init).joined(),
-                       "خيط مضبوط على عدم الاتصال بالإنترنت. هذا الإجراء يحتاج إلى سحابة خيط.")
+                       "خيط مضبوط على عدم إجراء أي اتصال بالإنترنت. هذا الإجراء يحتاج إلى سحابة خيط.")
         XCTAssertEqual(PhoneOutbound.words(purpose: .cloud, reason: "settings-unknown"),
                        "خيط قيد التشغيل. حاول مرة أخرى بعد لحظة.")
     }
