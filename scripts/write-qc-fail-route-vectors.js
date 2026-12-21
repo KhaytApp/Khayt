@@ -106,7 +106,7 @@ const cases = [
 // or the move back to Pending).
 const Reprint = require('../lib/reprint.js');
 function afterFirstFailure(order, settings) {
-  const first = Q.plan(order, {}, { settings, gate: () => pass });
+  const first = Q.plan(order, { severity: 'major' }, { settings, gate: () => pass });
   if (!first.ok) throw new Error('the first failure must be allowed: ' + first.code);
   const job = JSON.parse(JSON.stringify(order));
   if (first.ending === 'scrap') Reprint.markScrapped(job, '2026-12-17T09:00:00.000Z');
@@ -121,6 +121,29 @@ cases.push(
   ['failed twice, QC off: the job went back to Pending, so the second is refused not_in_qc', afterFirstFailure(inQc, off), {}, off, pass],
 );
 
+// A SEVERITY IS REQUIRED (#3488): no failure is filed as major unless the phone said so. Every case
+// above is about something else, so each body that is an object and names no severity says major,
+// as the fixture has since #3488. Those that ask about the severity itself follow, as written.
+const withSeverity = (b) => (b && typeof b === 'object' && !Array.isArray(b)
+  && !Object.prototype.hasOwnProperty.call(b, 'severity') ? Object.assign({}, b, { severity: 'major' }) : b);
+for (const c of cases) c[2] = withSeverity(c[2]);
+
+// Asked about the severity (#3488). Written with the input's keys in the order the fixture has them.
+const late = [
+  ['no severity: refused, never filed as major', inQc, {}, on, pass],
+  ['severity null: refused', inQc, { severity: null }, on, pass],
+  ['severity empty: refused', inQc, { severity: '' }, on, pass],
+  ['no severity on a job not in QC: the severity is asked first', { id: 'J-1', status: 'printing' }, {}, on, pass],
+  ['no severity and a bad weight: the weight is asked first', inQc, { weight: -1 }, on, pass],
+];
+// The Mac's beta.48 review (#3519): a job already failed this round, still in QC, is refused
+// already_failed, the code the desktop says it with.
+const failedThisRound = { id: 'J-7', status: 'qc', qcStatus: 'fail', qcFailedAt: '2026-12-17T09:00:00.000Z',
+  statusHistory: [{ status: 'qc', at: '2026-12-17T08:00:00.000Z' }] };
+const mac = [
+  ['already failed this round, still in QC: refused already_failed, as the desktop says it (beta.48 review)', failedThisRound, { severity: 'major' }, on, pass],
+];
+
 const out = {
   note: 'lib/qc-failure.js plan, the rule of POST /api/orders/:id/qc-fail. Input: order, body, settings, gate (the status rule\'s answer for the move back to Pending, used only when QC is off), and roster when given (the shop\'s active operator ids; absent, any inspector name is taken). Written by scripts/write-qc-fail-route-vectors.js.',
   cases: cases.map(([name, order, body, settings, gate, roster]) => {
@@ -128,7 +151,13 @@ const out = {
     const input = { order, body, settings, gate };
     if (roster) input.roster = roster;
     return { name, input, expected };
-  }),
+  }).concat(late.map(([name, order, body, settings, gate]) => {
+    const expected = Q.plan(order, body, { settings, gate: () => gate });
+    return { name, input: { order, settings, gate, body }, expected };
+  }), mac.map(([name, order, body, settings, gate]) => {
+    const expected = Q.plan(order, body, { settings, gate: () => gate });
+    return { name, input: { order, body, settings, gate }, expected };
+  })),
 };
 const file = path.join(__dirname, '..', 'test', 'fixtures', 'qc-fail-route-vectors.json');
 fs.writeFileSync(file, JSON.stringify(out, null, 2) + '\n');
