@@ -197,9 +197,11 @@ extension ManagerWritesTests {
     func testAManagersPaymentIsTheMoneyReceived() async throws {
         let api = client(role: "manager")
         RoleMac.answers["POST /api/orders/J-1/payment"] = (200, #"{"ok":true,"paymentId":"pay_1"}"#)
-        try await api.recordPaymentReceived(orderId: "J-1", amount: 20.004, method: "card")
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 20.0044, method: "card")
         let paid = RoleMac.sent.last { $0.name == "POST /api/orders/J-1/payment" }
-        XCTAssertEqual(paid?.body, ["amount": .number(20), "method": .string("card")])
+        // Thousandths, not cents (#3509, lan-payment-places-vectors): the Mac
+        // keeps it to the job currency's places.
+        XCTAssertEqual(paid?.body, ["amount": .number(20.004), "method": .string("card")])
         XCTAssertNil(paid?.body["totalPaid"])
         XCTAssertTrue(RoleMac.asked.contains("GET /api/store"), "the Mac's copy was not pulled after")
         // #2975 read (LOW): the pull after did not come back (this stub has no
@@ -209,6 +211,18 @@ extension ManagerWritesTests {
         do {
             try await api.recordPaymentReceived(orderId: "J-1", amount: 0, method: "cash")
             XCTFail("nothing received was sent")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("pay.positive_only"))
+        }
+        XCTAssertFalse(RoleMac.sent.contains { $0.name == "POST /api/orders/J-1/payment" })
+        // A fils is money: the KWD vector's whole 10.345 goes as 10.345.
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 10.345, method: "cash", currency: "KWD")
+        XCTAssertEqual(RoleMac.sent.last { $0.name == "POST /api/orders/J-1/payment" }?.body["amount"], .number(10.345))
+        // Under half a fils is nothing received.
+        RoleMac.sent = []
+        do {
+            try await api.recordPaymentReceived(orderId: "J-1", amount: 0.0004, method: "cash")
+            XCTFail("under half a fils was sent")
         } catch {
             XCTAssertEqual(error.localizedDescription, L10n.tr("pay.positive_only"))
         }

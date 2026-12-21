@@ -1,0 +1,1 @@
+- iPhone: a manager's payment on a job in a 3-decimal currency (KWD, BHD, OMR and others) is sent to the fils, so paying 10.345 records 10.345, not 10.35.
