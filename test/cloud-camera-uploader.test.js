@@ -494,6 +494,8 @@ test('L4: sizes from the header; a still over 8000 px a side is never decoded or
   webp.writeUIntLE(719, 27, 3);
   assert.deepEqual(U2.imageSize(webp), { w: 1280, h: 720 });
   assert.equal(U2.imageSize(Buffer.from('not an image at all, really not')), null);
+  assert.equal(U2.imageSize(jpegOf(0, 1080)), null, 'zero wide is no picture');
+  assert.equal(U2.imageSize(jpegOf(1920, 0)), null, 'zero high is no picture');
 
   const huge = rig({ stillBuf: jpegOf(9000, 100) });
   await huge.u.start();
