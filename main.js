@@ -2119,6 +2119,8 @@ const pollYield = require('./lib/poll-yield.js').createPollYield();
 // go after 20 s, so it cannot say "someone else is at this printer"; this can, and a phone's start
 // is refused while it does (Fable M-2 on #3527).
 const printersCommanded = new Map();
+// The phones' printer host lan-server built (lib/phone-printer-send-host.js), for Khayt Cloud's relay.
+let phonePrinterHost = null;
 async function commanding(machine, fn) {
   const id = machine && machine.id ? String(machine.id) : '';
   if (id) printersCommanded.set(id, (printersCommanded.get(id) || 0) + 1);
@@ -2184,7 +2186,10 @@ async function lastLookNow(machine, lastLook) {
   if (typeof lastLook !== 'function') return null;
   const id = machine && machine.id ? String(machine.id) : '';
   if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
-  return lastLook(await freshPrinterReading(machine));
+  const reading = await freshPrinterReading(machine);
+  // Asked again after the read: another send or command may have started while it was out (Fable, #3527).
+  if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
+  return lastLook(reading);
 }
 async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook) {
   machine = machineSecrets.fill(machine);  // the window holds the mask (lib/main/machine-secrets.js)
@@ -6366,6 +6371,11 @@ registerLanServer({
     jobFiles: (job) => require('./lib/phone-printer-send-host.js').attachedFiles(job, { dir: orderFilesDir(), fs, path }),
     facts: (fullPath) => readSendFacts(fullPath),
     upload: (machine, fullPath, start, lastLook) => yieldingFor(machine, () => uploadGcodeToPrinter(machine, fullPath, start, lastLook)),
+    // Pause, resume, stop: the printer card's own command, then the printer read again for the answer.
+    command: (machine, verb) => yieldingFor(machine, () => sendPrinterCommand(machine, verb)),
+    fresh: (machine) => freshPrinterReading(machine),
+    // The host lan-server built: Khayt Cloud's relay answers through the very same one.
+    ready: (host) => { phonePrinterHost = host; },
     busy: (id) => pollYield.yielding(id, Date.now()) || printersCommanded.has(String(id)),
     readOnly: () => typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION,
     logPath: path.join(app.getPath('userData'), 'khayt-phone-sends.json'),
@@ -8175,8 +8185,7 @@ const networkSwitchSync = require('./lib/main/network-switch-sync.js').createNet
  * (lib/main/live-printer-publisher.js, lib/live-snapshot.js). Only while Khayt
  * Cloud is unlocked here for the book's OWN shop, the role may write, and the
  * gate allows `cloud`. Started at unlock; stopped at lock and at quit. */
-const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').createLivePrinterPublisher({
-  session: () => {
+function livePrinterSession() {
     if (!cloudBackend || !cloudDek || !cloudSessionInfo) return null;
     // The book in memory, not a decrypt from disk every 15 s.
     const cloud = lanServerStore && lanServerStore.settings && lanServerStore.settings.cloud;
@@ -8186,7 +8195,9 @@ const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').cre
     if (!scope || scope !== NSS.scopeOf(cloud.url, cloud.shopId)) return null;
     return { url: cloudSessionInfo.url, shopId: cloudSessionInfo.shopId, token: cloudSessionInfo.token, dek: cloudDek,
       role: typeof cloud.role === 'string' ? cloud.role : null, scope };
-  },
+}
+const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').createLivePrinterPublisher({
+  session: () => livePrinterSession(),
   rows: () => require('./lib/live-snapshot.js').liveRows(lanServerStore || {}, printerStatusCache),
   allowed: () => outboundGate.check('cloud').allowed === true,
   put: (s, body) => cloudClient.putLivePrinters(s.url, s.shopId, s.token, body),
@@ -8194,6 +8205,28 @@ const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').cre
   log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
 });
 app.on('will-quit', () => { try { livePrinterPublisher.stop(); } catch (_) { /* quitting */ } });
+// Khayt Cloud's printer relay: a phone away from the shop's Wi-Fi pausing, stopping or sending to a
+// printer through this computer (lib/main/cloud-printer-relay.js; the Mac's CloudPrinterCommands).
+// The same session and gate as the live printers above; the same host as the LAN routes.
+const cloudPrinterRelay = require('./lib/main/cloud-printer-relay.js').createCloudPrinterRelay({
+  session: () => livePrinterSession(),
+  allowed: () => outboundGate.check('cloud').allowed === true,
+  list: (s, afterId) => cloudClient.getShopEvents(s.url, s.shopId, s.token, afterId),
+  post: (s, event) => cloudClient.postShopEvent(s.url, s.shopId, s.token, event),
+  open: (blob, dek) => require('./lib/sync-crypto.js').decryptStore(blob, dek),
+  seal: (plain, dek) => require('./lib/sync-crypto.js').encryptStore(plain, dek),
+  host: () => phonePrinterHost,
+  roleAllows: (role, verb) => require('./lib/rbac.js').canPrinter(role, verb, {
+    lockEnabled: true, limits: lanServerStore && lanServerStore.settings ? lanServerStore.settings.roleLimits : undefined,
+  }) === true,
+  computer: () => linkedFolders.computerId(),
+  memory: require('./lib/main/cloud-printer-relay.js').createRelayMemory({
+    fs, path: path.join(app.getPath('userData'), 'khayt-cloud-printer-relay.json'),
+    log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
+  }),
+  log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
+});
+app.on('will-quit', () => { try { cloudPrinterRelay.stop(); } catch (_) { /* quitting */ } });
 ipcMain.handle('hub:network-switch-state', () => networkSwitchSync.state());
 ipcMain.handle('hub:network-switch-share', (_e, on) => networkSwitchSync.setShare(on === true));
 ipcMain.handle('hub:network-switch-answer', (_e, apply) => networkSwitchSync.answerPending(apply === true));
@@ -9038,7 +9071,7 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
     const dek = cloudClient.unlockWithPassphrase(String(passphrase || ''), keyset);
     startCloudSession(url, shopId, token, dek);
     return { ok: true };
-  } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
+  } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
 });
 
 /**
@@ -9105,6 +9138,8 @@ function startCloudSession(url, shopId, token, dek) {
   });
   // This computer's printers, to the phone away from the shop (a new unlock
   // forgets what the last session learned, a 401 included).
+  cloudPrinterRelay.stop();
+  cloudPrinterRelay.start();
   livePrinterPublisher.stop();
   livePrinterPublisher.start();
   // The key exists now: hear the switch at once, then every 15 minutes.
@@ -9297,6 +9332,8 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
         try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
       },
     });
+    cloudPrinterRelay.stop();
+    cloudPrinterRelay.start();
     livePrinterPublisher.stop();
     livePrinterPublisher.start();
     networkSwitchSync.start();
@@ -9304,7 +9341,7 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
+ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
 ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
