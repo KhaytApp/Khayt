@@ -65,6 +65,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      release: ${{ steps.decide.outputs.release }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -75,9 +76,16 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
-          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then printf 'run=true\nrelease=true\n' >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only "$BASE"...HEAD)
           echo "$files"
+          # The App Store build (`release` below) compiles only the app and the
+          # package it links, so it runs on those paths alone, on PRs too.
+          if grep -qE '^(ios/|mac/KhaytCore/Package\.(swift|resolved)$|mac/KhaytCore/Sources/(KhaytCore|KhaytWebSave)/|\.github/workflows/ios-contract\.yml$)' <<< "$files"; then
+            echo "release=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "release=false" | tee -a "$GITHUB_OUTPUT"
+          fi
           # IPHONE-RELEVANT PATHS: only what the phone builds from, or a test or
           # the contract reads. Until Dec 2026 this matched all of lib/ and all
           # of mac/KhaytCore/, so the iOS job ran on 268 of main's last 300
@@ -523,3 +531,64 @@ jobs:
           path: ${{ runner.temp }}/keep
           retention-days: 7
           if-no-files-found: ignore
+
+  # THE APP STORE BUILD (Release). Every other build here, and every local
+  # gate, is Debug, so code that reads a `#if DEBUG`-only name compiles and
+  # tests green while the archive fails. That is how #3499 reached main and
+  # broke the week-52 TestFlight cut (Dec 21 2026, fixed in #3511). This job
+  # builds the companion, its widget and its extension as the archive does,
+  # unsigned, with no simulator, so runner-images#15553 (the hanging unit
+  # tests) does not touch it. One job, on iPhone and KhaytCore paths only.
+  release:
+    name: Companion builds for the App Store (Release)
+    needs: ios-relevant
+    if: needs.ios-relevant.outputs.release == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same package cache and three-try resolve as the contract job:
+      # SwiftPM resolves Sparkle too, and a download blip must retry.
+      - name: Hash the package pins
+        id: keys
+        run: echo "packages=$(cat mac/KhaytCore/Package.resolved ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum -a 256 | cut -c1-64)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Swift packages
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/spm
+          key: ios-spm-${{ steps.keys.outputs.packages }}
+          restore-keys: ios-spm-
+
+      - name: Resolve Swift packages (three tries)
+        timeout-minutes: 15
+        run: |
+          for try in 1 2 3; do
+            if xcodebuild -resolvePackageDependencies \
+                 -project ios/KhaytCompanion.xcodeproj -scheme KhaytCompanion \
+                 -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"; then exit 0; fi
+            [ "$try" = 3 ] && break
+            echo "::warning::Resolving packages failed (try $try); retrying in $((try * 20)) s."
+            sleep $((try * 20))
+          done
+          echo "::error::Could not resolve Swift packages after three tries."; exit 1
+
+      - name: Build the companion in Release, as the archive does
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/KhaytCompanion.xcodeproj -scheme KhaytCompanion \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -derivedDataPath "$RUNNER_TEMP/dd-release" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/release.log" | tail -40 || {
+              echo "::error::The App Store (Release) build failed. A name declared only under #if DEBUG used outside it is the usual cause."
+              grep -E 'error:' "$RUNNER_TEMP/release.log" | sort -u | head -20
+              exit 1
+            }
