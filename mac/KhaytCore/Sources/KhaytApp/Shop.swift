@@ -1504,6 +1504,7 @@ final class Shop {
             }
             if case .array(let jobs)? = root["printLog"] { orderRows = jobs } else { orderRows = [] }
             lastLoadReadBook = true
+            noteOwedSeen(root, build: next.build)
             await readSimpleFiling()
             if overtaken() { return }
             let twice = (try? await engine?.duplicateNumbers(orders: orderRows, settings: Self.settings(root))) ?? []
@@ -2400,6 +2401,11 @@ final class Shop {
     @ObservationIgnored var linkedTrustCache: (book: String, trust: LinkedTrust)?
     /// Bumped on every write of that file, so a view showing it draws again.
     var linkedTrustRevision = 0
+    /// When THIS Mac first saw each phone job waiting on another computer (adopt,
+    /// `OwedAdopt.markSeen`), as read beside the book on load; `Shop+Adopt.swift`.
+    var owedSeen: [String: Double] = [:]
+    /// The sends phones asked for, by `sendId` (`Shop+PhonePrinterSend`).
+    @ObservationIgnored var phoneSends = PhoneSendLog()
     /// The system and private folders no link may touch. A test hands in its
     /// own: a temporary folder is under `/private/var`, which this guards.
     @ObservationIgnored var linkedSystemFolders: LinkedFolderGuard.Folders = Shop.macSystemFolders()
@@ -2608,6 +2614,16 @@ final class Shop {
     /// Machines with a command in flight, so the buttons can say so and cannot
     /// be pressed twice.
     var printerBusy: Set<String> = []
+    /// Uploads in flight, by machine, COUNTED (`sendToPrinter`). Not
+    /// `printerBusy`: a pause or stop during a long upload removes the machine
+    /// from that set while the upload still runs, and a phone's start must not
+    /// pass then (Fable, #3504 re-check). Read by `phoneStartGate`.
+    @ObservationIgnored private(set) var sendingTo: [String: Int] = [:]
+    func beginSending(_ id: String) { sendingTo[id, default: 0] += 1 }
+    func endSending(_ id: String) {
+        let left = (sendingTo[id] ?? 1) - 1
+        sendingTo[id] = left > 0 ? left : nil
+    }
     /// Which of pause/resume/cancel each protocol can take, learned from
     /// `lib/printer-commands.js` the first time a card for that protocol is
     /// drawn (`learnPrinterVerbs`). Absent until then, and a card draws no

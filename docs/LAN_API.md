@@ -1753,7 +1753,7 @@ Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no suc
 - `sendId` (required, `[A-Za-z0-9-]{16,64}`): made by the phone **once per tap**, and sent again unchanged on a retry. **A send is done at most once per `sendId`.** The Mac keeps each `sendId` for 24 hours. A repeat gets that send's current state and never sends or starts again. A repeat with a different body is `409 changed`.
 - `start`: **false unless the body says JSON `true`.** Left out means false. A non-boolean (`"true"`, `1`) is `400 bad-body field:"start"`, never read as true.
 
-**Starting is gated; uploading is not.** With `start: true`, the Mac asks `startGate` at the moment it would send. It refuses the whole request, sending nothing, unless the printer is **idle** and its **bed was said clear after its last print** (auto-dispatch `bedState`; a printer that clears its own bed passes). That holds on both roads. A start is never queued for "when it's free". With `start: false` there is no such gate: a busy printer can take a file.
+**Starting is gated; uploading is not.** With `start: true`, the Mac asks `startGate` at the moment it would send. It refuses the whole request, sending nothing, unless the printer is **idle** and its **bed was said clear after its last print** (auto-dispatch `bedState`; a printer that clears its own bed passes). A printer the Mac is already sending to or commanding is not idle, whatever it reports. A print **started** on it after the last clear (a job's `printRuns`, `started: true`) is on the bed until someone says otherwise, finished or not (`startGate` `busy`, `lastStartedByMachine`). That holds on both roads. A start is never queued for "when it's free". With `start: false` there is no such gate: a busy printer can take a file.
 
 **Response 202** (checks passed; the upload has begun): `{"ok":true,"sendId":"…","state":"sending"}`. An upload can take minutes (a Bambu over FTPS), so the answer does not wait for it.
 
@@ -1786,10 +1786,12 @@ The state of one send, for the phone to poll (every 2 s while its sheet waits, t
 Three more `cmd-printer` verbs, sealed with the shop's key exactly as Pause/Resume/Stop (`{id, machineId, verb, at}`, answered by a sealed `cmd-result` with the same `id` whose body is the LAN answer above):
 
 - `files`: plus `jobId`. The answer is the `GET …/files` body.
-- `send`: plus `sendId`, `jobId`, `file`, `start`. The answer is the `POST …/send` body.
+- `send`: plus `sendId`, `jobId`, `file`, `start`, and `computer`: the Mac it is for (`/api/devices/self` `computer`). Another Mac stays quiet, so two Macs watching one printer never both send. Without `computer` the answer is `400 bad-body field:"computer"`. The answer is the `POST …/send` body.
 - `send-status`: plus `sendId`. The answer is the `GET …/sends/{sendId}` body.
 
-The same reading, roles, gate and once-per-`sendId` rule apply. On top of them, **a relayed `send` with `start: true` whose sealed `at` is more than 60 s before the Mac's clock is refused with `409 stale`**, sending nothing. A start must never arrive later than the person meant it. An upload-only `send` is not refused for age. A Mac that predates these verbs answers `cmd-result` `{"ok":false,"reason":"not-offered"}`, or nothing, which the phone shows as "Update Khayt on the Mac".
+The same reading, gate and once-per-`sendId` rule apply. **Who:** the Mac runs a `cmd-printer` only when the cloud stamped it (`by: {role, account}`, server-set from the posting token, Khayt Cloud since Dec 6). An unstamped command is never run, Pause/Resume/Stop included. The stamped role is asked against the shop's rule with its per-printer limits: `control` for Pause/Resume/Stop, `send` for `files`, `send` and `send-status`; refused is `403 role-scope`. A send's state is answered only to the account that made it.
+
+**When:** **a relayed `send` with `start: true` is `409 stale` when the OLDEST of its stamps (the cloud's `receivedAt` when present, the event's `at`, the phone's sealed `at`) is more than 60 s before the Mac's clock, or when any of them is more than 5 s ahead of it**, sending nothing. No one clock can make a start look fresh. A start must never arrive later than the person meant it. Every command the Mac opens is spent, run or not, so one refused for its time never runs later. An upload-only `send` is not refused for age. A Mac that predates these verbs answers `cmd-result` `{"ok":false,"reason":"not-offered"}`, or nothing, which the phone shows as "Update Khayt on the Mac".
 
 **How a phone knows the route is there.** `GET /api/devices/self` carries `"can": ["printer-send"]` on a computer that serves all three routes and the relay verbs. Without it, the phone hides Send to printer.
 

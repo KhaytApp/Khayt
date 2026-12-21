@@ -685,6 +685,121 @@
     }
    },
    "expect": null
+  },
+  {
+   "why": "idle, but the computer is sending to it right now",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "busy": true
+   },
+   "expect": "not-idle"
+  },
+  {
+   "why": "idle, but a print was started on it after the bed was said clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-1": 1797760200000
+    }
+   },
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "idle, the last start was before the bed was said clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-1": 1797757200000
+    }
+   },
+   "expect": null
+  },
+  {
+   "why": "idle, a start on another machine says nothing about this one",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-2": 1797760200000
+    }
+   },
+   "expect": null
+  },
+  {
+   "why": "idle, a print started after the clear and finished after that: still not clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-1": 1797760200000
+    },
+    "lastFinishedByMachine": {
+     "M-1": 1797761000000
+    }
+   },
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "clears its own bed: a start after the clear does not matter",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "clearsOwnBed": true
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-1": 1797760200000
+    }
+   },
+   "expect": null
   }
  ],
  "replies": [
@@ -913,6 +1028,61 @@
     "state": "warming"
    },
    "expect": "send.why.unreadable"
+  }
+ ],
+ "lastStarted": [
+  {
+   "why": "only runs the printer was told to start, latest per machine; bad rows skipped",
+   "orders": [
+    {
+     "printRuns": [
+      {
+       "machineId": "M-1",
+       "at": "2026-12-20T08:00:00Z",
+       "started": true
+      },
+      {
+       "machineId": "M-1",
+       "at": "2026-12-20T10:00:00Z",
+       "started": false
+      }
+     ]
+    },
+    {
+     "printRuns": [
+      {
+       "machineId": "M-1",
+       "at": "2026-12-20T09:00:00Z",
+       "started": true
+      },
+      {
+       "machineId": "M-2",
+       "at": "not a time",
+       "started": true
+      },
+      {
+       "machineId": "",
+       "at": "2026-12-20T09:00:00Z",
+       "started": true
+      }
+     ]
+    },
+    {
+     "printRuns": "nope"
+    },
+    null,
+    {
+     "id": "S-1"
+    }
+   ],
+   "expect": {
+    "M-1": 1797757200000
+   }
+  },
+  {
+   "why": "nothing",
+   "orders": [],
+   "expect": {}
   }
  ]
 }

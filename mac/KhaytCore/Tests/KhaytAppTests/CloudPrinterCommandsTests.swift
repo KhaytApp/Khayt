@@ -17,11 +17,13 @@ struct CloudPrinterCommandsTests {
 
     static func event(_ id: String, verb: String = "pause", machine: String = "M1",
                       ago: TimeInterval = 10, saidAgo: TimeInterval? = nil, kind: String = "cmd-printer",
-                      key: Data = dek) throws -> CloudPrinterCommands.Event {
+                      key: Data = dek, by: CloudPrinterCommands.By? = .init(role: "operator", account: "acct-1"),
+                      receivedAgo: TimeInterval? = nil) throws -> CloudPrinterCommands.Event {
         let payload: [String: JSONValue] = ["id": .string(id), "machineId": .string(machine),
                                             "verb": .string(verb), "at": .string(stamp(saidAgo ?? ago))]
         let blob = try SyncCrypto.seal(payload, dek: key)
-        return .init(id: "ev-" + id, kind: kind, at: stamp(ago), ciphertext: blob)
+        return .init(id: "ev-" + id, kind: kind, at: stamp(ago), ciphertext: blob, by: by,
+                     receivedAt: receivedAgo.map { stamp($0) })
     }
 
     @Test("a fresh command runs, with stop meaning cancel")
@@ -29,9 +31,9 @@ struct CloudPrinterCommandsTests {
         let run = CloudPrinterCommands.commands(
             [try Self.event("c1"), try Self.event("c2", verb: "stop", machine: "M2"), try Self.event("c3", verb: "resume")],
             dek: Self.dek, now: Self.now, handled: [])
-        #expect(run == [.init(id: "c1", machineId: "M1", verb: .pause),
-                        .init(id: "c2", machineId: "M2", verb: .cancel),
-                        .init(id: "c3", machineId: "M1", verb: .resume)])
+        #expect(run == [.init(id: "c1", machineId: "M1", verb: .pause, role: "operator", account: "acct-1"),
+                        .init(id: "c2", machineId: "M2", verb: .cancel, role: "operator", account: "acct-1"),
+                        .init(id: "c3", machineId: "M1", verb: .resume, role: "operator", account: "acct-1")])
     }
 
     @Test("stale, from the future, or stamped stale by the phone: not run")

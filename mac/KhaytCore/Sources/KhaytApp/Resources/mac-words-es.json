@@ -4853,5 +4853,21 @@
  "mac.mcam_err_no_member": "Esa persona ya no está en el equipo. Se actualizó la lista.",
  "mac.mcam_err_offline": "No se pudo conectar con Khayt Cloud. No cambió nada.",
  "mac.mcam_err_server": "Khayt Cloud tuvo un problema. No cambió nada; inténtalo en un momento.",
- "mac.mcam_err_unexpected": "Khayt Cloud dio una respuesta que Khayt no entiende. No cambió nada."
+ "mac.mcam_err_unexpected": "Khayt Cloud dio una respuesta que Khayt no entiende. No cambió nada.",
+ "mac.adopt_title": "Trabajos del teléfono esperando un número",
+ "mac.adopt_intro": "Un teléfono creó estos trabajos sin conexión. Cada uno recibe su número de factura del ordenador con el que está emparejado el teléfono, y no se puede facturar hasta entonces.",
+ "mac.adopt_unknown": "Un ordenador no vinculado a este taller ({id})",
+ "mac.adopt_jobs": "Trabajos: {n}",
+ "mac.adopt_since": "esperando desde el {date}",
+ "mac.adopt_young": "esperando menos de un día: {n}",
+ "mac.adopt_btn": "Numerarlos aquí…",
+ "mac.adopt_hint": "Numérelos aquí solo si ese ordenador ya no se usa. Si todavía se usa, abra Khayt en él y los numerará él mismo.",
+ "mac.adopt_ask_title": "¿Numerar estos trabajos en este Mac?",
+ "mac.adopt_ask_body": "Trabajos: {n}. Hágalo solo si {computer} ya no se usa. Recibirán los siguientes números de factura de este Mac: {numbers}. Un número de factura, una vez dado, se mantiene.",
+ "mac.adopt_ask_warn": "Si {computer} todavía se usa, puede numerar estos trabajos él mismo antes de ver esto.",
+ "mac.adopt_ok": "Numerarlos aquí",
+ "mac.adopt_range": "{first} a {last}",
+ "mac.adopt_done": "Trabajos numerados: {n}. {numbers}.",
+ "mac.adopt_none": "No se numeró nada: estos trabajos se numeraron o cambiaron mientras tanto.",
+ "mac.adopt_failed": "No se pudieron numerar estos trabajos. No se cambió nada."
 }

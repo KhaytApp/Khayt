@@ -413,17 +413,24 @@ extension Shop {
     /// job records the machine (`recordPrintRun`) — so its hours, wear and
     /// depreciation go to the printer that ran it, with nobody picking it by
     /// hand. A send that failed records nothing.
-    func sendToPrinter(_ file: URL, machineId: String, startPrint: Bool, jobId: String? = nil) async {
-        guard let engine else { return }
+    ///
+    /// `startGate` (a phone's send, `Shop+PhonePrinterSend`): asked after the
+    /// checks and immediately before the upload, on this actor, so a start is
+    /// judged against the printer as it is at the moment it would go; a reason
+    /// returned sends nothing. The answer says how it went, for the phone.
+    @discardableResult
+    func sendToPrinter(_ file: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
+                       startGate: (@MainActor () -> String?)? = nil) async -> SendOutcome {
+        guard let engine else { return .notSent }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             // Put under service or retired while the sheet was open: said,
             // not a send that silently did nothing (alpha.82 review).
             if let gone = machines.first(where: { $0.id == machineId }) {
                 moveProblem = words.callIt("mac.life_send_refused", ["name": .string(gone.name)])
             }
-            return
+            return .notSent
         }
-        guard permittedPrinter("send") else { printerProblem[machine.id] = moveProblem; return }
+        guard permittedPrinter("send") else { printerProblem[machine.id] = moveProblem; return .notSent }
         // ── THE CHECKS, ON EVERY SEND ────────────────────────────────────
         //
         // P0, Nov 29: Slice & print reached the printer with NO check — a
@@ -435,12 +442,16 @@ extension Shop {
         if let refused = await blockingCheck(file, on: machine, engine: engine) {
             printerProblem[machine.id] = refused
             sendNote = refused
-            return
+            return .blocked(refused)
         }
+        if let why = startGate?() { return .startRefused(why) }
         sendNote = nil
         printerProblem[machine.id] = nil
         printerBusy.insert(machine.id)
         defer { printerBusy.remove(machine.id) }
+        // Counted apart from printerBusy, which a pause mid-upload clears.
+        beginSending(machine.id)
+        defer { endSending(machine.id) }
         do {
             let key = await PrinterControl.key(for: machine, build: source.build)
             let sent = try await printers.commanding(machine, shop: self) {
@@ -454,11 +465,27 @@ extension Shop {
                                      file: file.lastPathComponent, sentAs: sent.remoteName)
             }
             await printers.refresh(machine, shop: self)
+            return .sent(started: sent.started)
         } catch {
             let said = (error as? LocalizedError)?.errorDescription ?? self.said(error)
             printerProblem[machine.id] = said
             sendNote = said
+            return .failed(said)
         }
+    }
+
+    /// How a `sendToPrinter` went.
+    enum SendOutcome: Equatable {
+        /// Not tried: the app is starting, the machine left service, or the lock said no.
+        case notSent
+        /// The shared checks found a blocking finding; in the shop's words.
+        case blocked(String)
+        /// `startGate` said no (`not-idle`, `bed-not-clear`, `bed-unknown`).
+        case startRefused(String)
+        /// On the printer; `started` when the printer was told to start and did.
+        case sent(started: Bool)
+        /// The upload failed; in the shop's words.
+        case failed(String)
     }
 
     /// Why `file` may not go to `machine`, in the shop's words, or nil: the
@@ -467,16 +494,23 @@ extension Shop {
     /// what the shop recorded on the machine. The same question the Send sheet
     /// asks before it lets the button go.
     func blockingCheck(_ file: URL, on machine: Machine, engine: KhaytEngine) async -> String? {
+        guard let findings = await sendFindings(file, on: machine, engine: engine),
+              let worst = findings.first(where: \.blocks) else { return nil }
+        let line = SendChecks.line(worst, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine),
+                                   words: words)
+        return [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
+    }
+
+    /// The shared rule's findings for `file` on `machine` (`lib/send-checks.js`): what
+    /// `blockingCheck` and the phone's files list (`Shop+PhonePrinterSend`) read. Nil
+    /// when the machine is not in the book or the rule could not be asked.
+    func sendFindings(_ file: URL, on machine: Machine, engine: KhaytEngine) async -> [KhaytEngine.SendFinding]? {
         guard let row = machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else { return nil }
         let read = await SendChecks.gcode(file)
         let loaded = SendToPrinterSheet.loaded(live: printers.readings[machine.id]?.status?.loaded,
                                                record: Shop.asObject(row)?["loaded"])
-        guard let found = try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
-                                                      wholeFile: read?.whole ?? false, machine: row, loaded: loaded),
-              let worst = found.findings.first(where: \.blocks) else { return nil }
-        let line = SendChecks.line(worst, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine),
-                                   words: words)
-        return [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
+        return (try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
+                                            wholeFile: read?.whole ?? false, machine: row, loaded: loaded))?.findings
     }
 
     /// Write onto a job that it went to `machineId` — `lib/print-runs.js`
