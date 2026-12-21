@@ -194,7 +194,12 @@ extension KhaytAPIClient {
                 token: cloud.token, method: method, tail: tail) else { return nil }
         request.timeoutInterval = 10
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        let fetch = remoteCameraFetchForTesting ?? { try await CloudReader.session.data(for: $0) }
+        // The test hook exists only in DEBUG (KhaytAPIClient): referenced
+        // bare, the Release archive did not compile (week-52 cut).
+        var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await CloudReader.session.data(for: $0) }
+        #if DEBUG
+        if let fake = remoteCameraFetchForTesting { fetch = fake }
+        #endif
         guard let (data, response) = try? await fetch(request) else { return nil }
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
     }

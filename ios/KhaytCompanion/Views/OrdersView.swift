@@ -448,12 +448,12 @@ struct OrdersView: View {
             .padding(.vertical, 44)
             .cardRow()
         } else if simpleBoard && segment == .active {
-            SwipeHint().cardRow(edges: 0, bottom: 8)
+            if api.canWrite { SwipeHint().cardRow(edges: 0, bottom: 8) }
             ForEach(boardRows) { row in
                 jobRow(row.order, filing: row.filing)
             }
         } else {
-            if segment == .active { SwipeHint().cardRow(edges: 0, bottom: 8) }
+            if segment == .active, api.canWrite { SwipeHint().cardRow(edges: 0, bottom: 8) }
             ForEach(rows) { order in
                 jobRow(order, filing: nil)
             }
@@ -477,8 +477,10 @@ struct OrdersView: View {
             .opacity(isSplit && openOrder?.id == order.id ? 1 : 0))
         // FORWARD, as the card's own drag was: trailing in English, leading
         // in Arabic, so the swipe hint stays true.
+        // Only a phone that may write moves a job (week-52 review: a viewer
+        // saw "moves to Printing · Undo", then a refusal).
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if let next, !busy {
+            if let next, !busy, api.canWrite {
                 Button { Task { await advance(order) } } label: {
                     Label(L10n.format("order.detail.move_to", next.localizedLabel), systemImage: "arrow.forward")
                 }
@@ -486,7 +488,7 @@ struct OrdersView: View {
             }
         }
         .contextMenu {
-            if let next, !busy {
+            if let next, !busy, api.canWrite {
                 Button { Task { await advance(order) } } label: {
                     Label(L10n.format("order.detail.move_to", next.localizedLabel), systemImage: "arrow.forward")
                 }
@@ -639,7 +641,7 @@ struct OrdersView: View {
 
     /// A swipe: the move waits 5 s under Undo, then is written (`DeferredMove`).
     private func advance(_ order: QueueOrder) async {
-        guard let next = OrderStatus(rawValue: order.status)?.nextInQueue else { return }
+        guard api.canWrite, let next = OrderStatus(rawValue: order.status)?.nextInQueue else { return }
         SwipeHint.swiped()
         await moves.start(.init(orderId: order.id, reference: order.reference, to: next.rawValue)) {
             await move(order, to: next)

@@ -340,6 +340,24 @@ enum PurchaseOrderBook {
         }
         changed("purchaseOrders") { _ in true }
         changed("expenses") { o in if case .string(let po)? = o["poId"], !po.isEmpty { return true }; return false }
+        // And the spool, new lot or consumable a waiting order received into:
+        // without its journal entry (an unreadable journal, an app killed
+        // before the append) a receive's stock would otherwise go up the
+        // chain while its order and expense wait for the Wi-Fi (week-52 review).
+        var stock = Set<String>()
+        for key in keys where key.hasPrefix("purchaseOrders/") {
+            let id = String(key.dropFirst("purchaseOrders/".count))
+            guard let row = rows(local, "purchaseOrders").first(where: { recordId($0) == id }),
+                  case .object(let o) = row else { continue }
+            if case .string(let item)? = o["itemId"], !item.isEmpty { stock.insert(item) }
+            if case .array(let made)? = o["receivedInto"] {
+                for case .string(let lot) in made where !lot.isEmpty { stock.insert(lot) }
+            }
+        }
+        if !stock.isEmpty {
+            changed("inventory") { o in if case .string(let id)? = o["id"] { return stock.contains(id) }; return false }
+            changed("consumables") { o in if case .string(let id)? = o["id"] { return stock.contains(id) }; return false }
+        }
         return keys
     }
 
