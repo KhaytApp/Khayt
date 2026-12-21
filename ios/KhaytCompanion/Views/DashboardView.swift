@@ -402,7 +402,7 @@ struct DashboardView: View {
         let project: String? = order.project?.isEmpty == false ? order.project : nil
         let progress: Double? = reading?.progress.map { Double($0) / 100 }
         return TodayRunningJob(id: order.id, machine: name, job: project ?? order.reference,
-                               progress: progress, ends: TodayRunningJob.ends(secondsLeft: reading?.timeRemaining))
+                               progress: progress, ends: TodayRunningJob.ends(secondsLeft: reading?.timeRemaining, estimate: !printers.isLive))
     }
 
     private func amount(_ value: Double) -> String {

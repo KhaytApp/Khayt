@@ -44,7 +44,9 @@ struct SettingsTeamPage: View {
     @State private var leavePassword = ""
     @State private var leavingNow = false
 
-    private var myRole: String? { api.cloud?.role }
+    /// The cloud account's role, capped at this phone's own (`PhoneTeam.gateRole`):
+    /// what the page lets this phone do.
+    private var myRole: String? { PhoneTeam.gateRole(cloudRole: api.cloud?.role, acting: api.settings.effectiveRole) }
     private var mayEdit: Bool { PhoneTeam.mayEdit(cloudRole: myRole) }
     private var manages: Bool { PhoneTeam.manages(cloudRole: myRole) }
     private var rows: [PhoneTeam.Row] {
@@ -87,7 +89,7 @@ struct SettingsTeamPage: View {
                                             signOut: { signingOut = $0 })
                 }
             }
-            if loaded && PhoneTeam.mayLeave(cloudRole: myRole) {
+            if loaded && PhoneTeam.mayLeave(cloudRole: api.cloud?.role) {
                 Button { leavePassword = ""; askingLeave = true } label: {
                     HStack {
                         Text(L10n.tr("cloud.team.leave")).font(.khayt(15, .semibold, relativeTo: .body))

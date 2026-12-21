@@ -71,6 +71,10 @@ struct RemoteCameraPage: View {
             #if DEBUG
             if sample { showSample(); return }
             #endif
+            // Back on the page (another tab and back, the full screen closed):
+            // `end()` paused the watch, and nothing else resumes it while the
+            // app stayed in front, so the page froze (week-52 review).
+            await watch.resume()
             // The lease: renewed every 30 s while the page is open and the app in front.
             while !Task.isCancelled {
                 await watch.renew()
@@ -87,7 +91,8 @@ struct RemoteCameraPage: View {
         .onChange(of: phase) { _, now in
             if now == .active { Task { await watch.resume() } } else { end() }
         }
-        .onDisappear { end() }
+        // Opening the full screen is not leaving: its view polls the same watch.
+        .onDisappear { if !showingLive { end() } }
     }
 
     private func poll() async { if !sample { await watch.poll() } }

@@ -90,9 +90,9 @@ struct OnOrderCard: View {
     /// or "Draft · Supplier" for a draft (the Mac's line).
     static func said(_ order: PhonePurchaseOrder) -> String {
         var parts = order.isDraft ? [L10n.tr("po.status.draft")]
-            : [L10n.tr("po.ordered_at") + " " + order.orderedAt]
+            : [L10n.tr("po.ordered_at") + " " + (DueDateParser.display(order.orderedAt) ?? order.orderedAt)]
         if !order.supplierName.isEmpty { parts.append(order.supplierName) }
-        if let due = order.estimatedDelivery { parts.append(L10n.tr("po.est_delivery") + " " + due) }
+        if let due = order.estimatedDelivery { parts.append(L10n.tr("po.est_delivery") + " " + (DueDateParser.display(due) ?? due)) }
         if order.receivedSoFar > 0 {
             parts.append(L10n.tr("po.received_so_far") + " " + PhonePurchaseOrder.say(order.receivedSoFar, unit: order.unit))
         }

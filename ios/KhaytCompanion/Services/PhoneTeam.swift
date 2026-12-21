@@ -44,6 +44,21 @@ enum PhoneTeam {
         cloudRole != nil && !sample
     }
 
+    /// The role the Team and Payment link screens act on: the cloud account's,
+    /// but never above the role this phone acts on (`effectiveRole`). A phone
+    /// the Mac paired as an operator but signed in with the owner's account
+    /// would otherwise remove managers, change roles, sign out devices and
+    /// replace the shop's payment link (week-52 review; the beta sheet's
+    /// `BetaThanks.mayUseCloud` rule). The lower of the two, by the ladder;
+    /// an unknown acting role is a viewer, an unknown cloud role the owner's.
+    static func gateRole(cloudRole: String?, acting: String) -> String? {
+        guard let cloudRole else { return nil }
+        let ladder = DeviceRole.ladder
+        let held = ladder.firstIndex(of: acting) ?? (ladder.count - 1)
+        let account = ladder.firstIndex(of: cloudRole) ?? 0
+        return ladder[max(held, account)]
+    }
+
     /// The owner or a manager: who may invite, remove and see the devices.
     static func manages(cloudRole: String?) -> Bool { cloudRole == "owner" || cloudRole == "manager" }
 
