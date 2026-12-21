@@ -548,6 +548,51 @@ struct PhonePrinterSendReviewTests {
         #expect(src.contains("busy: printerBusy.contains(machine.id)"))
     }
 
+    @Test("a completed or cancelled job offers no files and takes no send: 404 no-job, as on the desktop")
+    func closedJobIsNoJob() async throws {
+        let shop = await T.sampleShop()
+        // The statuses print-runs.js writes no run on: the same list, or a send
+        // lands on a printer and the job never says so.
+        let lib = try String(contentsOf: LibraryLocationParityTests.repoRoot.appending(path: "lib/print-runs.js"), encoding: .utf8)
+        #expect(lib.contains("const CLOSED = ['completed', 'cancelled'];"), "lib/print-runs.js CLOSED moved: update phoneSendClosed")
+        #expect(Shop.phoneSendClosed == ["completed", "cancelled"])
+        // The sample book holds every kind: each closed one refused, each other one found.
+        for status in ["completed", "cancelled", "pending", "printing", "quote", "delivered"] {
+            let job = try #require(shop.orders.first { $0.status == status }, "the sample book has a \(status) job")
+            if Shop.phoneSendClosed.contains(status) {
+                #expect(shop.phoneSendJob(job.id) == nil, "\(status)")
+            } else {
+                #expect(shop.phoneSendJob(job.id)?.id == job.id, "\(status)")
+            }
+        }
+        #expect(shop.phoneSendJob("no-such") == nil)
+        // Both routes ask it, and no other door to a job is left in the file.
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        #expect(src.components(separatedBy: "let job = phoneSendJob(").count == 3)
+        #expect(src.components(separatedBy: "orders.first(where:").count == 2, "only inside phoneSendJob")
+    }
+
+    @Test("a quote-form visitor's machine file is never offered: the list reads only library models and their slices")
+    func visitorMachineFileNeverOffered() async throws {
+        // QuoteFormFile keeps a visitor's G-code, *.gcode.3mf and a renamed
+        // sliced plate OUT of the library (QuoteFormTests: heldFolder,
+        // slicedPlateIsHeld), with no printFileId on the job. The phone's list
+        // is built only from the job's library files, so a held file cannot
+        // reach it. Pin both halves of that.
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        let fn = try #require(src.range(of: "func phoneSendFiles(for job: Order)"))
+        let body = String(src[fn.lowerBound...].prefix(400))
+        #expect(body.contains("var urls = slicedFiles(for: job)"))
+        #expect(body.contains("for model in modelFiles(for: job)"))
+        #expect(!src.contains("heldFolder") && !src.contains("heldAt"))
+        let prep = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PrintPrep.swift" }?.text)
+        #expect(prep.contains("guard let id = part.printFileId, let file = libraryFile(id: id)"))
+        // The filing rule itself: a machine file is never a model kind, by name or by content.
+        #expect(!QuoteFormFile.modelKinds.contains("gcode") && !QuoteFormFile.modelKinds.contains("bgcode"))
+        #expect(QuoteFormFile.isSlicedPlate(name: "Benchy.gcode.3mf", data: Data()))
+        #expect(QuoteFormFile.isSlicedPlate(name: "BENCHY.GCODE.3MF", data: Data()))
+    }
+
     @Test("an unknown printer is not idle: a failed poll, a refused one, or an answer over 90 s old")
     func unknownIsNotIdle() async throws {
         let shop = await T.sampleShop()

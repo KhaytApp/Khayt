@@ -127,6 +127,17 @@ extension Shop {
         return rbac.canPrinter(role: role, verb: verb, lockEnabled: true, limits: settingsDict["roleLimits"])
     }
 
+    /// The statuses no print run is written on (`lib/print-runs.js` CLOSED):
+    /// a send there would reach the printer and leave the job no record of it.
+    nonisolated static let phoneSendClosed: Set<String> = ["completed", "cancelled"]
+
+    /// The job a phone named, or nil when there is none or it is closed. Both
+    /// are `404 no-job`, as on the desktop (Fable review, Dec 21).
+    func phoneSendJob(_ id: String) -> Order? {
+        guard let job = orders.first(where: { $0.id == id }), !Self.phoneSendClosed.contains(job.status) else { return nil }
+        return job
+    }
+
     // MARK: - GET /api/printer/{machineId}/files?job=
 
     func phonePrinterFiles(_ machineId: String, jobId: String?) async -> (Int, String) {
@@ -137,7 +148,7 @@ extension Shop {
         case .success(let m): machine = m
         }
         guard let engine, let jobId, PhonePrinterSend.isJobId(jobId),
-              let job = orders.first(where: { $0.id == jobId }) else { return Self.refuse(404, "no-job") }
+              let job = phoneSendJob(jobId) else { return Self.refuse(404, "no-job") }
         let type = machine.printerApi?.type ?? ""
         var urls: [String: URL] = [:]
         var files: [PhonePrinterSend.File] = []
@@ -228,7 +239,7 @@ extension Shop {
         // pause and stop. A shop whose Mac sits at its lock screen still takes a
         // send from the owner's phone (beta.48 review, M4, decided for Turki).
         // The start gates (start literally true, idle, bed cleared) still hold.
-        guard let engine, let job = orders.first(where: { $0.id == body.jobId }) else { return refuse(404, "no-job") }
+        guard let engine, let job = phoneSendJob(body.jobId) else { return refuse(404, "no-job") }
         guard let url = phoneSendFiles(for: job).first(where: { $0.id == body.file })?.url else {
             return refuse(404, "no-file")
         }
