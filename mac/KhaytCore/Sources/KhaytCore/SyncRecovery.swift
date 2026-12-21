@@ -212,7 +212,7 @@ public enum SyncRecovery {
     /// microsecond stamp in full, not 1.7e+15). Exact to 2^53, where every
     /// integer is a double and both print the same digits; above it JS prints
     /// the shortest round-trip digits, which Swift does not, so a version that
-    /// large may not match (khayt-cloud sends no version at all today).
+    /// large may not match (khayt-cloud's version is a quoted ETag string, #258).
     static func numberText(_ n: Double) -> String {
         if n == n.rounded(), abs(n) < 9_007_199_254_740_992 { return String(Int64(n)) }
         return String(n)

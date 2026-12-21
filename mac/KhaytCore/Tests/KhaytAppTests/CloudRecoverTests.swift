@@ -216,7 +216,7 @@ struct CloudRecoverTests {
         #expect(busy.requests.filter { $0.httpMethod == "PUT" }.count <= 1)
     }
 
-    @Test("no version from the server (khayt-cloud today): read again before the PUT, and a slot added meanwhile is kept")
+    @Test("no version from the server (an older or self-hosted one): read again before the PUT, and a slot added meanwhile is kept")
     func noVersionReadsAgain() async throws {
         var added = Self.sample.keyset
         added["wrappedByDevice2"] = .object(["iv": .string("aXY="), "ct": .string("Y3Q="), "tag": .string("dGFn")])
@@ -229,6 +229,46 @@ struct CloudRecoverTests {
         #expect(Self.putKeyset(try #require(Self.put(log).first))["wrappedByDevice2"] == added["wrappedByDevice2"])
         #expect(next.fromServer)
         #expect(Self.put(log).first?.value(forHTTPHeaderField: "If-Match") == nil)
+    }
+
+    @Test("khayt-cloud's own answer (#258): a quoted 32-hex ETag beside a body version, sent back as If-Match")
+    func productionETag() async throws {
+        let tag = "0123456789abcdef0123456789abcdef"
+        let page = try JSONEncoder().encode(JSONValue.object(["keyset": .object(Self.sample.keyset), "version": .number(3)]))
+        let log = Log()
+        _ = try await Shop.recoverKeyset(Self.connection, token: "tok", bookKeyset: nil, recoveryKey: Self.sample.key,
+                                         newPassphrase: "brand-new-pass",
+                                         fetch: Self.script(log, reads: [Read(code: 200, body: page, etag: "\"\(tag)\"")])).get()
+        #expect(log.requests.map(\.httpMethod) == ["GET", "PUT"], "a version: no extra read")
+        #expect(Self.put(log).first?.value(forHTTPHeaderField: "If-Match") == "\"\(tag)\"")
+    }
+
+    @Test("a refused recovery ends the session its login opened (POST /v1/logout, #271)")
+    func revokesOnRefusal() async throws {
+        let request = try Shop.revokeRequest(CloudReader.Connection(url: "https://cloud.khaytapp.com/", shopId: "shop_1",
+                                                                    storedToken: ""), token: "fresh-tok")
+        #expect(request.url?.absoluteString == "https://cloud.khaytapp.com/v1/logout")
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh-tok")
+        let sent = try JSONDecoder().decode(JSONValue.self, from: try #require(request.httpBody))
+        #expect(sent == .object(["shopId": .string("shop_1")]), "the shop id and nothing else")
+        #expect(throws: (any Error).self) {
+            try Shop.revokeRequest(CloudReader.Connection(url: "http://cloud.example", shopId: "s", storedToken: ""), token: "t")
+        }
+        let log = Log()
+        await Shop.revokeSession(Self.connection, token: "fresh-tok", fetch: Self.server(log))
+        #expect(log.requests.count == 1)
+        // A refusal ends it; success and offline do not (the token is kept, or nothing can be reached).
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appending(path: "../../Sources/KhaytApp/Shop+Cloud.swift").standardizedFileURL, encoding: .utf8)
+        let start = try #require(src.range(of: "    func recoverCloud("))
+        let end = try #require(src.range(of: "    /// What a sign-in does once the data key is open", range: start.upperBound..<src.endIndex))
+        let body = String(src[start.lowerBound..<end.lowerBound])
+        #expect(body.components(separatedBy: "Self.endRefusedSession(connection, token: session.token)").count == 2)
+        let refused = try #require(body.range(of: "        case .failure(let refused):"))
+        let ends = try #require(body.range(of: "Self.endRefusedSession("))
+        let success = try #require(body.range(of: "        case .success(let next):"))
+        #expect(refused.upperBound < ends.lowerBound && ends.upperBound < success.lowerBound)
     }
 
     @Test("odd answers from the server: junk, keyset null, a keyset that is not an object")
@@ -315,7 +355,7 @@ struct CloudRecoverTests {
         #expect(src.contains("Button(shop.words.callIt(\"cloud.recover_link\")) { recovering = true }"))
         // Closed on the recovery's own answer, never on an empty cloudProblem (a second Return returns at once).
         #expect(src.contains("let done = await shop.recoverCloud("))
-        #expect(src.contains(".disabled(!recoveryReady || shop.cloudBusy)"))
+        #expect(src.contains(".disabled(!ready || shop.cloudBusy)"))
     }
 }
 

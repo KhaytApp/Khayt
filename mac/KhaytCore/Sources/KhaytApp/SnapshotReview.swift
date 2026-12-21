@@ -487,6 +487,29 @@ extension Snapshot {
             if ok { files[name] = "\(lang)/review-\(name).png" }
             notes.append("[\(lang)] \(name): the sample shop's settings")
         }
+        // Unlock with the recovery key (Figma 402:151 frames 2 and 3): the form
+        // filled in, then refused with the wrong key. Made-up text in fields that
+        // show only dots; nothing is sent, and the refusal is put back after.
+        let recoverScenes: [(String, String?)] = [
+            ("recover-a-filled", nil),
+            ("recover-b-wrong-key", shop.words.callIt(Shop.RecoverRefusal.wrongKey.wordKey)),
+        ]
+        for (name, problem) in recoverScenes {
+            shop.cloudProblem = problem
+            let url = langDir.appending(path: "review-\(name).png")
+            // lock: system — the DEBUG-only review runner's own picture in KHAYT_SNAPSHOT_DIR.
+            try? FileManager.default.removeItem(at: url)
+            let form = CloudRecoverForm(shop: shop, email: .constant("owner@sample.shop"), password: .constant("sample-pass"),
+                                        recoveryKey: .constant("SAMP-LEKE-YNOT-REAL"), newPassphrase: .constant("sample-new"),
+                                        newPassphraseAgain: .constant("sample-new"), ready: true, cancel: {}, save: {},
+                                        clearsProblem: false)
+                .environment(\.photographFlat, true).background(Khayt.surface)
+            let ok = await helpHosted(AnyView(form), shop: shop, rtl: rtl, size: CGSize(width: 480, height: problem == nil ? 420 : 460), to: url)
+            say("\(name) \(ok ? "ok" : "FAILED")")
+            if ok { files[name] = "\(lang)/review-\(name).png" }
+            notes.append("[\(lang)] \(name): Figma 402:151, made-up fields, nothing sent")
+        }
+        shop.cloudProblem = nil
 
         let url = dir.appending(path: "manifest.json")
         var manifest = (try? Data(contentsOf: url))

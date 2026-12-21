@@ -45,7 +45,7 @@ struct CloudSignInSheet: View {
     @AppStorage(Shop.rememberCloudKeyDefault) private var remember = true
     @FocusState private var focused: Field?
 
-    private enum Field { case url, email, password, passphrase, code, newPassword, recoveryKey }
+    private enum Field { case url, email, password, passphrase, code, newPassword }
 
     /// Everything except the passwords is already in the book when a shop has
     /// synced before — which is the case this sheet exists for, a book carried
@@ -216,76 +216,21 @@ struct CloudSignInSheet: View {
     /// Unlocking with the recovery key (Figma 402:151 frames 2, 3 and 5). The
     /// account's email and password carry over from the sign-in sheet.
     private var recovery: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("cloud.recover_title")).font(TypeScale.title())
-
-            Text(shop.words.callIt("cloud.recover_body"))
-                .font(TypeScale.body()).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-                GridRow {
-                    Text(shop.words.callIt("mac.cloud_email"))
-                    TextField("", text: $email).textFieldStyle(.roundedBorder)
+        CloudRecoverForm(shop: shop, email: $email, password: $password, recoveryKey: $recoveryKey,
+                         newPassphrase: $newPassphrase, newPassphraseAgain: $newPassphraseAgain,
+                         ready: recoveryReady, cancel: { recovering = false }) {
+            Task {
+                // Closed only when the recovery itself says it succeeded: a second
+                // Return, or a send problem after it, never reads as success.
+                let done = await shop.recoverCloud(url: Self.signInURL(ownServer: ownServer, typed: url),
+                                                   email: email, password: password, recoveryKey: recoveryKey,
+                                                   newPassphrase: newPassphrase, again: newPassphraseAgain)
+                if done {
+                    recovering = false
+                    dismiss()
                 }
-                GridRow {
-                    Text(shop.words.callIt("mac.cloud_password"))
-                    SecureField("", text: $password).textFieldStyle(.roundedBorder)
-                }
-                GridRow {
-                    Text(shop.words.callIt("cloud.recover_key"))
-                    // Secure, and marked a one-time code, so macOS neither shows it
-                    // nor offers to save it as a password.
-                    SecureField(shop.words.callIt("cloud.recover_key_ph"), text: $recoveryKey)
-                        .textFieldStyle(.roundedBorder)
-                        .textContentType(.oneTimeCode)
-                        .autocorrectionDisabled()
-                        .focused($focused, equals: .recoveryKey)
-                }
-                GridRow {
-                    Text(shop.words.callIt("cloud.recover_new"))
-                    SecureField("", text: $newPassphrase).textFieldStyle(.roundedBorder)
-                }
-                GridRow {
-                    Text(shop.words.callIt("cloud.recover_again"))
-                    SecureField("", text: $newPassphraseAgain).textFieldStyle(.roundedBorder)
-                }
-            }
-
-            Text(shop.words.callIt("cloud.recover_keeps"))
-                .font(TypeScale.caption()).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if let problem = shop.cloudProblem {
-                Text(problem)
-                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            HStack {
-                Spacer()
-                Button(shop.words.callIt("common.cancel")) { recovering = false }
-                    .keyboardShortcut(.cancelAction)
-                Button(shop.words.callIt("cloud.recover_save")) {
-                    Task {
-                        // Closed only when the recovery itself says it succeeded: a second
-                        // Return, or a send problem after it, never reads as success.
-                        let done = await shop.recoverCloud(url: Self.signInURL(ownServer: ownServer, typed: url),
-                                                           email: email, password: password, recoveryKey: recoveryKey,
-                                                           newPassphrase: newPassphrase, again: newPassphraseAgain)
-                        if done {
-                            recovering = false
-                            dismiss()
-                        }
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!recoveryReady || shop.cloudBusy)
             }
         }
-        .padding(18)
-        .frame(width: 480)
-        .onAppear { shop.cloudProblem = nil; focused = .recoveryKey }
     }
 
     /// Resetting the account password, with the emailed code.
@@ -376,4 +321,83 @@ extension Shop {
     /// its own. The desktop's default (renderer/app-state.js) and the phone's
     /// (`CloudSession.defaultURL`) are the same.
     nonisolated static let defaultCloudURL = "https://cloud.khaytapp.com"
+}
+
+/// The recovery sheet's form (Figma 402:151 frames 2, 3 and 5), apart from
+/// `CloudSignInSheet` so the review pass can draw it with a refusal showing.
+/// It holds nothing: every field is the sheet's, which clears them on close.
+struct CloudRecoverForm: View {
+    let shop: Shop
+    @Binding var email: String
+    @Binding var password: String
+    @Binding var recoveryKey: String
+    @Binding var newPassphrase: String
+    @Binding var newPassphraseAgain: String
+    let ready: Bool
+    let cancel: () -> Void
+    let save: () -> Void
+    /// The review pass shows a refusal; the sheet starts with none.
+    var clearsProblem = true
+    @FocusState private var keyFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(shop.words.callIt("cloud.recover_title")).font(TypeScale.title())
+
+            Text(shop.words.callIt("cloud.recover_body"))
+                .font(TypeScale.body()).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+                GridRow {
+                    Text(shop.words.callIt("mac.cloud_email"))
+                    TextField("", text: $email).textFieldStyle(.roundedBorder)
+                }
+                GridRow {
+                    Text(shop.words.callIt("mac.cloud_password"))
+                    SecureField("", text: $password).textFieldStyle(.roundedBorder)
+                }
+                GridRow {
+                    Text(shop.words.callIt("cloud.recover_key"))
+                    // Secure, and marked a one-time code, so macOS neither shows it
+                    // nor offers to save it as a password.
+                    SecureField(shop.words.callIt("cloud.recover_key_ph"), text: $recoveryKey)
+                        .textFieldStyle(.roundedBorder)
+                        .textContentType(.oneTimeCode)
+                        .autocorrectionDisabled()
+                        .focused($keyFocused)
+                }
+                GridRow {
+                    Text(shop.words.callIt("cloud.recover_new"))
+                    SecureField("", text: $newPassphrase).textFieldStyle(.roundedBorder)
+                }
+                GridRow {
+                    Text(shop.words.callIt("cloud.recover_again"))
+                    SecureField("", text: $newPassphraseAgain).textFieldStyle(.roundedBorder)
+                }
+            }
+
+            Text(shop.words.callIt("cloud.recover_keeps"))
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let problem = shop.cloudProblem {
+                Text(problem)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack {
+                Spacer()
+                Button(shop.words.callIt("common.cancel"), action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                Button(shop.words.callIt("cloud.recover_save"), action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!ready || shop.cloudBusy)
+            }
+        }
+        .padding(18)
+        .frame(width: 480)
+        .onAppear { if clearsProblem { shop.cloudProblem = nil; keyFocused = true } }
+    }
 }

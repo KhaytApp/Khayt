@@ -472,8 +472,9 @@ extension Shop {
             case .failure(let refused): return .failure(refused)
             case .success(let r): next = r
             }
-            // With no version to put in If-Match (khayt-cloud sends none, and
-            // its PUT has no condition), the keyset is read once more right
+            // khayt-cloud sends a version (an ETag, #258) and honours If-Match,
+            // so this is for a server that does not (an older or self-hosted
+            // one): with no version to send, the keyset is read once more right
             // before the write: one that changed meanwhile (a slot another
             // device added, or a keyset where there was none) is taken as a
             // 412 would be, never overwritten.
@@ -540,6 +541,42 @@ extension Shop {
         }
     }
 
+    /// `POST /v1/logout` (khayt-cloud #271): the request that ends the
+    /// session a refused recovery opened. `{ shopId }` and the fresh token.
+    /// The gate is asked here, as for every signed request.
+    nonisolated static func revokeRequest(_ connection: CloudReader.Connection, token: String) throws -> URLRequest {
+        var base = connection.url
+        while base.hasSuffix("/") { base.removeLast() }
+        guard let url = URL(string: base + "/v1/logout"), url.scheme == "https" else {
+            throw CloudReader.Failure.badAddress(connection.url)
+        }
+        try OutboundGate.shared.require(.cloud)
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(JSONValue.object(["shopId": .string(connection.shopId)]))
+        return request
+    }
+
+    /// Ends the session, once and quietly: what was refused is already said,
+    /// and a session the cloud could not end still expires on its own. The
+    /// token goes nowhere else and is not kept.
+    static func revokeSession(_ connection: CloudReader.Connection, token: String,
+                              fetch: (URLRequest) async throws -> (Data, URLResponse)) async {
+        guard let request = try? revokeRequest(connection, token: token) else { return }
+        _ = try? await fetch(request)
+    }
+
+    /// `revokeSession` without holding up the refusal on the sheet.
+    static func endRefusedSession(_ connection: CloudReader.Connection, token: String) {
+        let web = CloudReader.session
+        Task(priority: .utility) {
+            await revokeSession(connection, token: token) { try await web.data(for: $0) }
+        }
+    }
+
     /// `SyncRecovery.recover` off the main actor: it runs scrypt twice, and a
     /// server may set its cost up to `Kdf`'s ceiling, so the sheet would freeze.
     nonisolated static func recoverOffMain(keyset: [String: JSONValue], recoveryKey: String,
@@ -568,8 +605,9 @@ extension Shop {
     /// The key and the passphrases are used and not kept, logged or counted:
     /// they are never put in `cloudProblem`, `moveNotices` or telemetry.
     ///
-    /// The session the login opened is not closed on a refusal: the cloud has
-    /// no route to end one, and the token is never stored.
+    /// A refusal after the login ends the session it opened (`revokeSession`,
+    /// POST /v1/logout, khayt-cloud #271): its token was never stored, and is
+    /// not left live on the server either.
     ///
     /// → true only when this Mac is signed in with the new passphrase: the
     /// sheet closes on that, never on `cloudProblem` being empty.
@@ -606,6 +644,7 @@ extension Shop {
         switch await Self.recoverKeyset(connection, token: session.token, bookKeyset: book, recoveryKey: recoveryKey,
                                         newPassphrase: newPassphrase, fetch: { try await web.data(for: $0) }) {
         case .failure(.offline):
+            // Offline: nothing can reach the cloud, so there is no session to end from here.
             // Asked again for the switch's own reason (off here, opted out, still starting).
             do {
                 try OutboundGate.shared.require(.cloud)
@@ -618,6 +657,7 @@ extension Shop {
             return false
         case .failure(let refused):
             cloudProblem = words.callIt(refused.wordKey)
+            Self.endRefusedSession(connection, token: session.token)
             return false
         case .success(let next):
             do {
