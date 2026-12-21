@@ -20,28 +20,45 @@ function rig(opts = {}) {
   let page = opts.page || { events: [], now: SERVER_NOW };
   let status = 200;
   const memFile = opts.memFile || null;
+  const logs = [];
+  const timers = [];
+  let clock = typeof opts.localNow === 'number' ? opts.localNow : T + 1000;
+  const postStatuses = (opts.postStatuses || []).slice();
+  let relay;
   const host = {
-    control: async (machineId, verb) => { calls.push(['control', machineId, verb]); if (opts.throwControl) throw new Error('printer gone'); return opts.controlAnswer || { status: 200, body: { ok: true, state: 'paused' } }; },
-    files: async (machineId, jobId) => { calls.push(['files', machineId, jobId]); return { status: 200, body: { ok: true, files: [] } }; },
+    control: async (machineId, verb) => {
+      calls.push(['control', machineId, verb]);
+      if (opts.onControl) return opts.onControl(relay, calls.length);
+      if (opts.throwControl) throw new Error('printer gone');
+      return opts.controlAnswer || { status: 200, body: { ok: true, state: 'paused' } };
+    },
+    files: async (machineId, jobId) => { calls.push(['files', machineId, jobId]); return { status: 200, body: { ok: true, files: opts.files || [] } }; },
     send: async (machineId, body, who, o) => { calls.push(['send', machineId, body, who, o]); return { status: 202, body: { ok: true, sendId: body.sendId, state: 'sending' } }; },
     status: (sendId, who) => { calls.push(['status', sendId, who]); return opts.statusAnswer || { status: 404, body: { ok: false, reason: 'unknown-send' } }; },
   };
-  const relay = R.createCloudPrinterRelay({
+  relay = R.createCloudPrinterRelay({
     session: () => (opts.session === undefined ? { url: 'https://cloud.test', shopId: 'S1', token: 'tok', dek: 'K', role: 'owner', scope: 'cloud.test|S1' } : opts.session),
     allowed: () => opts.allowed !== false,
     list: async (s, afterId) => { asked.push(afterId); return { status, body: page }; },
-    post: async (s, event) => { posted.push(event); return { status: 200, body: { ok: true } }; },
+    post: async (s, event) => { posted.push(event); return { status: postStatuses.length ? postStatuses.shift() : 200, body: {} }; },
     open: (blob) => (blob && blob.sealed ? blob.sealed : null),
     seal: (plain) => ({ sealed: plain }),
     host: () => host,
     roleAllows: (role, verb) => !(opts.limits && opts.limits[role] && opts.limits[role][verb] === false),
     computer: () => 'PC-1',
-    memory: R.createRelayMemory({ fs: memFile ? fs : null, path: memFile }),
-    now: () => (typeof opts.localNow === 'number' ? opts.localNow : T + 1000),
+    memory: opts.memory || R.createRelayMemory({ fs: memFile ? fs : null, path: memFile }),
+    now: () => clock,
+    log: (m) => logs.push(m),
     setInterval: () => ({ unref() {} }),
     clearInterval: () => {},
+    // The retry's pause passes at once; the answer's deadline waits until a test fires it.
+    setTimeout: (fn, ms) => { if (ms === R.RETRY_MS) { Promise.resolve().then(fn); return 0; } timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = () => {}; },
   });
-  return { relay, posted, asked, calls, setPage: (p) => { page = p; }, setStatus: (s) => { status = s; } };
+  return {
+    relay, posted, asked, calls, logs, timers,
+    setPage: (p) => { page = p; }, setStatus: (s) => { status = s; }, setNow: (ms) => { clock = ms; },
+  };
 }
 const ev = (id, plain, extra = {}) => Object.assign({ id, kind: 'cmd-printer', at: at(-5), receivedAt: at(-4), ciphertext: { sealed: plain }, by: { role: 'owner', account: 'acc-1' } }, extra);
 const cmd = (o) => Object.assign({ id: 'c1', machineId: 'M1', at: at(-5) }, o);
@@ -151,4 +168,147 @@ test('commands are judged on the server\'s clock, not this computer\'s, which ma
   assert.equal((await fast.relay.start()).ran, 1, 'a computer 10 minutes ahead still runs a fresh command');
   const old = rig({ localNow: T - 10 * 60 * 1000, page: { events: [ev(1, cmd({ verb: 'pause', at: at(-300) }), { at: at(-300) })], now: SERVER_NOW } });
   assert.equal((await old.relay.start()).ran, 0, 'a computer 10 minutes behind does not run one the server says is old');
+});
+
+test('ids: __proto__ is an ordinary id, run once and remembered; an id outside the cloud\'s alphabet is never run', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpr-proto-'));
+  const memFile = path.join(dir, 'relay.json');
+  const page = { events: [ev(1, cmd({ id: '__proto__', verb: 'pause' })), ev(2, cmd({ id: 'a/b', verb: 'pause' })), ev(3, cmd({ id: 'x'.repeat(65), verb: 'pause' }))], now: SERVER_NOW };
+  const a = rig({ page, memFile });
+  assert.deepEqual(await a.relay.start(), { polled: true, ran: 1, answered: 1 });
+  assert.equal(a.posted[0].ciphertext.sealed.id, '__proto__');
+  assert.equal(a.posted[0].id, 'r.__proto__');
+  // A restart reads it back from the file, as an id, and does not run it again.
+  const b = rig({ page, memFile });
+  assert.deepEqual(await b.relay.start(), { polled: true, ran: 0, answered: 0 });
+  assert.equal(Object.getPrototypeOf({}), Object.prototype);
+  // A file carrying odd keys loads only the ids that fit.
+  fs.writeFileSync(memFile, '{"v":2,"scopes":{"cloud.test|S1":{"afterId":null,"handled":{"__proto__":' + T + ',"a/b":' + T + ',"ok.1":"x"}}}}');
+  const m = R.createRelayMemory({ fs, path: memFile }).get('cloud.test|S1');
+  assert.deepEqual([...m.handled.keys()], ['__proto__']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('an answer the cloud did not take: a control or send answer is posted once more on 429, 5xx or no answer, under the same id; others are not', async () => {
+  const c = rig({ page: { events: [ev(1, cmd({ verb: 'pause' }))], now: SERVER_NOW }, postStatuses: [503, 200] });
+  assert.deepEqual(await c.relay.start(), { polled: true, ran: 1, answered: 1 });
+  assert.equal(c.posted.length, 2);
+  assert.equal(c.posted[0].id, 'r.c1');
+  assert.equal(c.posted[1].id, 'r.c1');
+  assert.ok(c.logs.some((l) => l.includes('(503)')));
+  assert.ok(c.logs.every((l) => !l.includes('paused')), 'the body is never logged');
+  // Twice refused: given up after the second.
+  const twice = rig({ page: { events: [ev(1, cmd({ verb: 'stop' }))], now: SERVER_NOW }, postStatuses: [429, 500] });
+  assert.deepEqual(await twice.relay.start(), { polled: true, ran: 1, answered: 0 });
+  assert.equal(twice.posted.length, 2);
+  // A 400 is not retried; nor is a files answer.
+  const bad = rig({ page: { events: [ev(1, cmd({ verb: 'pause' }))], now: SERVER_NOW }, postStatuses: [400] });
+  assert.deepEqual(await bad.relay.start(), { polled: true, ran: 1, answered: 0 });
+  assert.equal(bad.posted.length, 1);
+  const files = rig({ page: { events: [ev(1, cmd({ verb: 'files', jobId: 'J1' }))], now: SERVER_NOW }, postStatuses: [503] });
+  assert.deepEqual(await files.relay.start(), { polled: true, ran: 1, answered: 0 });
+  assert.equal(files.posted.length, 1);
+});
+
+test('a file list past the cloud\'s 3 KB is cut from the end and says how many it left out', async () => {
+  const rows = Array.from({ length: 80 }, (_, i) => ({ id: 'f' + i, name: 'part-' + i + '.gcode', sendable: true, findings: [] }));
+  const r = rig({ page: { events: [ev(1, cmd({ verb: 'files', jobId: 'J1' }))], now: SERVER_NOW }, files: rows });
+  assert.deepEqual(await r.relay.start(), { polled: true, ran: 1, answered: 1 });
+  const sent = r.posted[0].ciphertext;
+  assert.ok(JSON.stringify(sent).length <= R.EVENT_CIPHERTEXT_MAX);
+  const kept = sent.sealed.files.length;
+  assert.ok(kept > 0 && kept < 80);
+  assert.equal(sent.sealed.filesLeftOut, 80 - kept);
+  assert.deepEqual(sent.sealed.files, rows.slice(0, kept));
+  // One more row would not have fit.
+  const more = { sealed: Object.assign({}, sent.sealed, { files: rows.slice(0, kept + 1), filesLeftOut: 80 - kept - 1 }) };
+  assert.ok(JSON.stringify(more).length > R.EVENT_CIPHERTEXT_MAX);
+  // A short list goes whole, with no count.
+  const small = rig({ page: { events: [ev(1, cmd({ verb: 'files', jobId: 'J1' }))], now: SERVER_NOW }, files: rows.slice(0, 3) });
+  await small.relay.start();
+  assert.equal(small.posted[0].ciphertext.sealed.files.length, 3);
+  assert.equal('filesLeftOut' in small.posted[0].ciphertext.sealed, false);
+});
+
+test('memory: kept per shop, written only on a change, and a failed write is logged once', async () => {
+  let writes = 0;
+  let fail = false;
+  const files = new Map();
+  const fakeFs = {
+    readFileSync: (p) => { if (!files.has(p)) throw Object.assign(new Error('no'), { code: 'ENOENT' }); return files.get(p); },
+    writeFileSync: (p, text) => { if (fail) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); writes += 1; files.set(p, text); },
+    renameSync: (a, b) => { files.set(b, files.get(a)); files.delete(a); },
+  };
+  const logs = [];
+  const memory = R.createRelayMemory({ fs: fakeFs, path: '/m.json', log: (m) => logs.push(m) });
+  memory.set('A', { afterId: 3, handled: new Map([['c1', T]]) });
+  memory.set('B', { afterId: 9, handled: new Map([['c2', T]]) });
+  assert.equal(writes, 2);
+  // Back to A: its ids are still there.
+  assert.deepEqual([...memory.get('A').handled.keys()], ['c1']);
+  assert.equal(memory.get('A').afterId, 3);
+  // A becomes the most recent once; the same state again is not written.
+  memory.set('A', { afterId: 3, handled: new Map([['c1', T]]) });
+  assert.equal(writes, 3);
+  memory.set('A', { afterId: 3, handled: new Map([['c1', T]]) });
+  assert.equal(writes, 3);
+  // A failing disk: said once, not every 15 s.
+  fail = true;
+  memory.set('A', { afterId: 4, handled: new Map() });
+  memory.set('A', { afterId: 5, handled: new Map() });
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /ENOSPC/);
+  assert.equal(memory.get('A').afterId, 5, 'kept in memory');
+  // A polling relay with nothing new writes at most once, then nothing.
+  fail = false;
+  const quiet = rig({ memory, page: { events: [], now: SERVER_NOW } });
+  await quiet.relay.start();
+  const settled = writes;
+  await quiet.relay.tick();
+  await quiet.relay.tick();
+  assert.equal(writes, settled);
+});
+
+test('a command that never answers is given up after 60 s, and the relay goes on', async () => {
+  const r = rig({ page: { events: [ev(1, cmd({ id: 'c1', verb: 'pause' })), ev(2, cmd({ id: 'c2', verb: 'resume' }))], now: SERVER_NOW },
+    onControl: (_relay, n) => (n === 1 ? new Promise(() => {}) : { status: 200, body: { ok: true, state: 'printing' } }) });
+  const p = r.relay.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  const deadline = r.timers.find((x) => x.ms === R.ANSWER_MS);
+  assert.ok(deadline, 'the first command has a deadline');
+  deadline.fn();
+  assert.deepEqual(await p, { polled: true, ran: 2, answered: 1 });
+  assert.equal(r.posted[0].ciphertext.sealed.id, 'c2');
+  assert.ok(r.logs.some((l) => l.includes('over 60 s')));
+});
+
+test('a 403 is asked again after 30 minutes, not never', async () => {
+  const r = rig();
+  r.setStatus(403);
+  assert.equal((await r.relay.start()).why, 'refused');
+  r.setStatus(200);
+  r.setNow(T + 1000 + R.REFUSED_RETRY_MS - 1);
+  assert.equal((await r.relay.tick()).why, 'refused');
+  assert.equal(r.asked.length, 1);
+  assert.equal(r.relay.state().refused, true);
+  r.setNow(T + 1000 + R.REFUSED_RETRY_MS);
+  assert.equal((await r.relay.tick()).polled, true);
+  assert.equal(r.asked.length, 2);
+  assert.equal(r.relay.state().refused, false);
+});
+
+test('a stop mid-page loses no command: the rest of the page is fetched again and run after a start', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpr-stop-'));
+  const memFile = path.join(dir, 'relay.json');
+  const page = { events: [ev(7, cmd({ id: 'c1', verb: 'pause' })), ev(8, cmd({ id: 'c2', verb: 'resume' }))], now: SERVER_NOW };
+  const r = rig({ page, memFile, onControl: (relay, n) => { if (n === 1) relay.stop(); return { status: 200, body: { ok: true, state: 'x' } }; } });
+  const first = await r.relay.start();
+  assert.equal(first.ran, 1);
+  assert.deepEqual(r.calls.map((c) => c[2]), ['pause']);
+  // The cursor stopped at the command that ran, on disk.
+  assert.equal(R.createRelayMemory({ fs, path: memFile }).get('cloud.test|S1').afterId, 7);
+  await r.relay.start();
+  assert.deepEqual(r.asked, [null, 7]);
+  assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'resume'], 'c1 is not run again; c2 runs');
+  fs.rmSync(dir, { recursive: true, force: true });
 });

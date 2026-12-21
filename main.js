@@ -8220,7 +8220,10 @@ const cloudPrinterRelay = require('./lib/main/cloud-printer-relay.js').createClo
     lockEnabled: true, limits: lanServerStore && lanServerStore.settings ? lanServerStore.settings.roleLimits : undefined,
   }) === true,
   computer: () => linkedFolders.computerId(),
-  memory: require('./lib/main/cloud-printer-relay.js').createRelayMemory({ fs, path: path.join(app.getPath('userData'), 'khayt-cloud-printer-relay.json') }),
+  memory: require('./lib/main/cloud-printer-relay.js').createRelayMemory({
+    fs, path: path.join(app.getPath('userData'), 'khayt-cloud-printer-relay.json'),
+    log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
+  }),
   log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
 });
 app.on('will-quit', () => { try { cloudPrinterRelay.stop(); } catch (_) { /* quitting */ } });
