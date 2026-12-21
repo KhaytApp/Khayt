@@ -1,0 +1,277 @@
+{
+  "about": "lib/order-edit.js applyEdit: an edited price is kept at the places of the job's own currency (lib/order-payment.js minorDigitsOf: the job's currency, its customer's, the shop's; KWD/BHD/OMR 3, JPY 0, else 2), as its payments are. It was always rounded to the cent, so a KWD price edited to 1.234 was saved as 1.23. Each case: `order`, `settings`, `clients`, `typed` (the price box), and `expect` {price (as saved), changed (whether the price changed)}. Generated from the JS by a script.",
+  "cases": [
+    {
+      "name": "KWD job: 1.234 is kept to the fils (it was saved as 1.23)",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 1.234,
+      "expect": {
+        "price": 1.234,
+        "changed": true
+      }
+    },
+    {
+      "name": "KWD job: past the fils (1.23456) is kept at 1.235",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 1.23456,
+      "expect": {
+        "price": 1.235,
+        "changed": true
+      }
+    },
+    {
+      "name": "BHD job: 7.777",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "currency": "BHD"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 7.777,
+      "expect": {
+        "price": 7.777,
+        "changed": true
+      }
+    },
+    {
+      "name": "OMR job: 0.001, one baisa",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "currency": "OMR"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 0.001,
+      "expect": {
+        "price": 0.001,
+        "changed": true
+      }
+    },
+    {
+      "name": "a KWD shop, a job with no currency of its own: to the fils",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10
+      },
+      "settings": {
+        "currency": "KWD"
+      },
+      "clients": [],
+      "typed": 1.234,
+      "expect": {
+        "price": 1.234,
+        "changed": true
+      }
+    },
+    {
+      "name": "a KWD customer's job with no currency of its own: to the fils",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "clientId": "c1"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [
+        {
+          "id": "c1",
+          "currency": "KWD"
+        }
+      ],
+      "typed": 1.234,
+      "expect": {
+        "price": 1.234,
+        "changed": true
+      }
+    },
+    {
+      "name": "JPY job: whole yen (1500.4 is 1500)",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 1000,
+        "currency": "JPY"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 1500.4,
+      "expect": {
+        "price": 1500,
+        "changed": true
+      }
+    },
+    {
+      "name": "JPY job: 1500.5 is 1501",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 1000,
+        "currency": "JPY"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 1500.5,
+      "expect": {
+        "price": 1501,
+        "changed": true
+      }
+    },
+    {
+      "name": "SAR job: to the cent, as before (10.005 is 10.01)",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 10.005,
+      "expect": {
+        "price": 10.01,
+        "changed": true
+      }
+    },
+    {
+      "name": "SAR job: 1.234 is 1.23, as before",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 1.234,
+      "expect": {
+        "price": 1.23,
+        "changed": true
+      }
+    },
+    {
+      "name": "USD job in a SAR shop: to the cent",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "currency": "USD"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 99.999,
+      "expect": {
+        "price": 100,
+        "changed": true
+      }
+    },
+    {
+      "name": "KWD job, the same price typed again: no change",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 1.234,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": 1.234,
+      "expect": {
+        "price": 1.234,
+        "changed": false
+      }
+    },
+    {
+      "name": "KWD job, negative: the price is left alone",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": -1,
+      "expect": {
+        "price": 10,
+        "changed": false
+      }
+    },
+    {
+      "name": "KWD job, empty: the price is left alone",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": "",
+      "expect": {
+        "price": 10,
+        "changed": false
+      }
+    },
+    {
+      "name": "KWD job, not a number: the price is left alone",
+      "order": {
+        "id": "o1",
+        "status": "pending",
+        "price": 10,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "typed": "abc",
+      "expect": {
+        "price": 10,
+        "changed": false
+      }
+    }
+  ]
+}

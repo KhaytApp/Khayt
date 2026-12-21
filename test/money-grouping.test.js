@@ -76,7 +76,8 @@ test('papers and number boxes get the ungrouped figure', () => {
   assert.ok(exp.includes("fmtPrice: has('fmtPricePlain') ? fmtPricePlain :"), 'statements print ungrouped');
   assert.ok(exp.includes(`amtEl.value = ${P}(`), 'a number box value');
   const flows = read('renderer/order-flows.js');
-  assert.ok(flows.includes(`placeholder="\${escapeHtml(${P}(+order.price || 0))}"`));
+  // The edit sheet's price box: ungrouped, at the job's own places (lib/order-edit.js pricePlaces, Dec 21).
+  assert.ok(flows.includes('placeholder="${escapeHtml((+order.price || 0).toFixed(editPricePlaces(order)))}"'));
   assert.ok(flows.includes(`placeholder="\${${P}(order.price)}">`));
 });
 

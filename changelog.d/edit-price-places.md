@@ -1,0 +1,1 @@
+- Jobs: an edited price is kept in the currency's own decimals. Editing a Kuwaiti, Bahraini or Omani dinar job's price to 1.234 saved 1.23; it now saves 1.234, and a yen price is whole yen. The price box steps in the job's decimals. Two-decimal currencies are unchanged.

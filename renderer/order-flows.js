@@ -2017,6 +2017,18 @@ function suggestDueDate() {
   return localDateStr(suggested);
 }
 
+/**
+ * The places a job's price is typed and kept at: its currency's (KWD 3, JPY 0, else 2), as the rule keeps
+ * it (lib/order-edit.js pricePlaces, lib/order-payment.js minorDigitsOf). The box stepped in cents, so a
+ * KWD price of 1.234 read as invalid there and was saved as 1.23.
+ */
+function editPricePlaces(order) {
+  const Pay = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment : null;
+  const d = Pay && typeof Pay.minorDigitsOf === 'function'
+    ? Pay.minorDigitsOf(order, { settings, clients: typeof clients !== 'undefined' ? clients : [] }) : 2;
+  return Number.isInteger(d) && d >= 0 && d <= 3 ? d : 2;
+}
+
 function openOrderEditor(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
@@ -2167,7 +2179,7 @@ function openOrderEditor(orderId) {
       </div>
       <div>
         <label style="margin-top:0;">${escapeHtml(t('pe.price_override'))} (${currencySymbol()})</label>
-        <input type="number" data-f="priceOverride" min="0" step="0.01" placeholder="${escapeHtml((typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney)(+order.price || 0))}"
+        <input type="number" data-f="priceOverride" min="0" step="${1 / Math.pow(10, editPricePlaces(order))}" placeholder="${escapeHtml((+order.price || 0).toFixed(editPricePlaces(order)))}"
                title="${escapeHtml(t('pe.price_override_hint') || '')}">
       </div>
     </div>
@@ -2740,7 +2752,7 @@ function openOrderEditor(orderId) {
         const next = { discountPct: draft.discountPct, shippingCost: draft.shippingCost, extraLines: draft.extraLines };
         if (typed !== '') next.price = Math.max(0, +typed || 0);
         const trial = JSON.parse(JSON.stringify(order));
-        const verdict = EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings });
+        const verdict = EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings, clients: typeof clients !== 'undefined' ? clients : [] });
         if (!verdict.ok && verdict.reason === 'paid_exceeds_price') {
           const code = KhaytOrderMoney.orderCurrency ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
           oeShowRefusal(t('oe.paid_exceeds_price', { paid: fmtMoneyIn(+order.paidAmount || 0, code) }));
@@ -2869,7 +2881,7 @@ function openOrderEditor(orderId) {
       if (typedPrice !== '') {
         // Its effects are the editor's own (save, render, toast) plus a republish, which the
         // editor's save below does for any money change.
-        EditRules().applyEdit(order, { price: Math.max(0, +typedPrice || 0) }, { now: Date.now(), id: uid('edit'), settings });
+        EditRules().applyEdit(order, { price: Math.max(0, +typedPrice || 0) }, { now: Date.now(), id: uid('edit'), settings, clients: typeof clients !== 'undefined' ? clients : [] });
       }
       // Persist extra lines (after price recalculation to use correct prev
       // values). A reprice has already written them with each percentage
