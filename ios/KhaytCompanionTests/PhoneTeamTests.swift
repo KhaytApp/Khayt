@@ -22,6 +22,20 @@ final class PhoneTeamTests: XCTestCase {
         XCTAssertFalse(PhoneTeam.shows(cloudRole: "owner", sample: true), "the sample shop")
     }
 
+    /// The Team and Payment link screens act on the cloud role capped at the
+    /// phone's own: an operator's phone signed in as the owner manages nothing
+    /// (week-52 review). Never raised above the cloud account either.
+    func testTheCloudRoleIsCappedAtThePhonesOwn() {
+        XCTAssertEqual(PhoneTeam.gateRole(cloudRole: "owner", acting: "operator"), "operator")
+        XCTAssertFalse(PhoneTeam.manages(cloudRole: PhoneTeam.gateRole(cloudRole: "owner", acting: "operator")))
+        XCTAssertFalse(PhoneTeam.mayEdit(cloudRole: PhoneTeam.gateRole(cloudRole: "owner", acting: "manager")))
+        XCTAssertEqual(PhoneTeam.gateRole(cloudRole: "manager", acting: "owner"), "manager")
+        XCTAssertEqual(PhoneTeam.gateRole(cloudRole: "owner", acting: "owner"), "owner")
+        XCTAssertEqual(PhoneTeam.gateRole(cloudRole: "owner", acting: "nonsense"), "viewer", "an unknown acting role is a viewer")
+        XCTAssertEqual(PhoneTeam.gateRole(cloudRole: "future", acting: "manager"), "manager")
+        XCTAssertNil(PhoneTeam.gateRole(cloudRole: nil, acting: "owner"))
+    }
+
     func testOnlyTheOwnerMayFlipTheSwitch() {
         XCTAssertTrue(PhoneTeam.mayEdit(cloudRole: "owner"))
         for role in ["manager", "operator", "viewer", nil] { XCTAssertFalse(PhoneTeam.mayEdit(cloudRole: role)) }

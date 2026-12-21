@@ -15,10 +15,12 @@ extension KhaytAPIClient {
     }
 
     /// The Mac's rule (`cloudCanManageEmbed`): the owner or a manager edits,
-    /// anyone signed in reads, and the cloud checks either way.
+    /// anyone signed in reads, and the cloud checks either way. The cloud
+    /// role is capped at this phone's own (`PhoneTeam.gateRole`).
     var payLinkAccess: PayLinkAccess {
         guard let cloud else { return .signedOut }
-        return ["owner", "manager"].contains(cloud.role) ? .canEdit : .readOnly
+        let role = PhoneTeam.gateRole(cloudRole: cloud.role, acting: settings.effectiveRole)
+        return ["owner", "manager"].contains(role ?? "") ? .canEdit : .readOnly
     }
 
     private func payLinkCall<T>(_ body: (CloudReader.Connection, String, @escaping S3.Fetch) async throws -> T) async throws -> T {

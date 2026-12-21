@@ -206,9 +206,11 @@ final class PurchaseOrderTests: XCTestCase {
         let po = try! XCTUnwrap(PhonePurchaseOrder(row: row))
         XCTAssertEqual(po.outstanding, 750)
         let line = OnOrderCard.said(po)
-        XCTAssertTrue(line.contains("2026-12-10") && line.contains("Filament Co"), line)
+        XCTAssertTrue(!line.contains("2026-12-10") && line.contains("Filament Co"), line)
         let draft = PhonePurchaseOrder(row: .object(["id": .string("PO-2"), "status": .string("draft")]))!
         XCTAssertTrue(OnOrderCard.said(draft).hasPrefix(L10n.tr("po.status.draft")))
+        // The order day in the phone's words, never the stored ISO string.
+        XCTAssertEqual(OnOrderCard.said(po).contains(DueDateParser.display("2026-12-10")!), true)
         XCTAssertEqual(PhonePurchaseOrder.say(12, unit: "pcs"), 12.formatted(.number.locale(L10n.locale)) + " pcs")
     }
 
@@ -285,7 +287,9 @@ final class PurchaseOrderTests: XCTestCase {
         let keys = PurchaseOrderBook.lanOnlyKeys(local: after, baseline: baseline, journal: EditJournal.read(book))
         XCTAssertTrue(keys.isSuperset(of: ["purchaseOrders/PO-1", "inventory/INV-1", "expenses/EXP-1"]), "\(keys)")
         let unjournalled = PurchaseOrderBook.lanOnlyKeys(local: after, baseline: baseline, journal: [])
-        XCTAssertTrue(unjournalled.isSuperset(of: ["purchaseOrders/PO-1", "expenses/EXP-1"]), "\(unjournalled)")
+        // The spool it received into too: no journal must not let the stock
+        // go up the chain without its order and expense (week-52 review).
+        XCTAssertTrue(unjournalled.isSuperset(of: ["purchaseOrders/PO-1", "expenses/EXP-1", "inventory/INV-1"]), "\(unjournalled)")
         // An edit that is not a PO's still goes.
         var other = baseline
         other["inventory"] = .array(arr(baseline["inventory"]).map { row in

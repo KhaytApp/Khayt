@@ -132,7 +132,7 @@ struct SwipeHint: View {
     var body: some View {
         if !seen {
             HStack(spacing: 8) {
-                Image(systemName: "arrow.right")
+                Image(systemName: "arrow.forward")
                     .font(.khayt(12, .semibold, relativeTo: .caption))
                     .accessibilityHidden(true)
                 Text(L10n.tr("pulse.swipe_hint"))
