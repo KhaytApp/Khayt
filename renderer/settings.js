@@ -2546,7 +2546,15 @@ function cloudSyncDeps() {
       if (!swept && typeof P.settingsAreTheShops === 'function' && P.settingsAreTheShops(settings)) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
       restoreGiftCardsAfterMerge(merged);
       // A phone's offline jobs, numbered by main once this merge is saved (renderer/invoicing.js).
-      if (typeof numberArrivedPhoneJobs === 'function') Promise.resolve().then(() => numberArrivedPhoneJobs()).catch(() => {});
+      // Only the jobs this merge applied, owed to this computer (Dev Hub for Turki, Dec 21).
+      if (typeof numberArrivedPhoneJobs === 'function') Promise.resolve().then(() => numberArrivedPhoneJobs([...ids])).catch(() => {});
+      // ONE JOB, TWO NUMBERS (lib/order-new.js keepNumbers): the merge kept the first issued and voided
+      // the other; the owner is told once per merge that leaves one waiting for an OK.
+      const NV = window.KhaytOrderNew;
+      if (NV && typeof NV.voidedToCheck === 'function' && NV.voidedToCheck(printLog).some((v) => ids.has(String(v.id)))) {
+        toast(t('inv.twice_toast', { where: t('set.inv_num_title') }), 'warning', 12000);
+        if (typeof renderVoidedBlock === 'function') renderVoidedBlock();
+      }
     },
     onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
     // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,

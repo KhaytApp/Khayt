@@ -91,17 +91,24 @@ async function sweepUnnumbered() {
  * marker names it, lib/order-new.js owedTo); another computer's job comes back unnumbered, and nothing
  * is written for it. A LAN phone's jobs are numbered in main's fold.
  */
-async function numberArrivedPhoneJobs() {
+async function numberArrivedPhoneJobs(ids) {
   if (!hasMainNumbers()) return 0;
   const N = OrderNew();
-  if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
+  if (!N || typeof N.invoiceNumberOwed !== 'function' || typeof N.owedTo !== 'function') return 0;
   const log = typeof printLog !== 'undefined' ? printLog : [];
-  const owed = log.filter((o) => o && o.id != null && typeof N.owedTo === 'function' && N.owedTo(o) != null && N.invoiceNumberOwed(o, settings)).reverse();
+  const waiting = log.filter((o) => o && o.id != null && N.owedTo(o) != null && N.invoiceNumberOwed(o, settings));
+  // ONLY the jobs THIS merge brought in, and only those owed to THIS computer (Dev Hub for Turki,
+  // Dec 21). Every waiting job was asked of main before: one owed elsewhere was refused, and after
+  // three failed asks marked for the launch sweep, every launch; and a job this computer held waiting
+  // while away may meanwhile have been numbered by the computer that stood in for it (adopt).
+  const self = await adoptSelf();
+  const brought = new Set((Array.isArray(ids) ? ids : []).map((x) => String(x)));
+  const owed = self ? waiting.filter((o) => N.owedTo(o) === self && brought.has(String(o.id))).reverse() : [];
   let n = 0;
   for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
   // The ones another computer is to number: this computer notes when it first saw them (adopt waits
   // a day from then, lib/main/owed-seen.js). Asked here, as they arrive, not only when Settings opens.
-  if (owed.length > n) await adoptSeen();
+  if (waiting.length > n) await adoptSeen();
   return n;
 }
 function ensureNumberOnDisk(orderId) {
@@ -424,8 +431,10 @@ function renderInvoiceNumberingSection() {
       <button class="btn small ghost" id="btnInvNumDetectGaps">${escapeHtml(t('set.inv_num_detect_gaps'))}</button>
     </div>
     <div id="invNumGapsResult" style="margin-top:8px; font-size:12.5px;"></div>
-    <div id="invAdoptBlock"></div>`;
+    <div id="invAdoptBlock"></div>
+    <div id="invVoidedBlock"></div>`;
   renderAdoptBlock();
+  renderVoidedBlock();
 
   // lib/settings-edit.js `invoiceNumbering` / `invoiceNumberGaps`: the Mac's
   // numbering section sets and audits the counter through the same rules.
@@ -459,13 +468,59 @@ function renderInvoiceNumberingSection() {
   el.querySelector('#btnInvNumDetectGaps').addEventListener('click', () => {
     const gaps = KhaytSettingsEdit.invoiceNumberGaps(printLog);
     const res = el.querySelector('#invNumGapsResult');
+    // A gap that is a number VOIDED as a duplicate (lib/order-new.js voidedNumbersIn) says so, and
+    // whether the owner has OK'd it (Fable M6 on #3520).
+    const N = OrderNew();
+    const voided = new Map();
+    for (const v of (N && typeof N.voidedNumbersIn === 'function' ? N.voidedNumbersIn(printLog) : [])) {
+      const m = /(\d+)$/.exec(v.number);
+      if (m) voided.set(parseInt(m[1], 10), v);
+    }
+    const label = (g) => {
+      const v = voided.get(g);
+      return v ? `${g} (${t(v.ok ? 'inv.twice_gap_ok' : 'inv.twice_gap_waiting', { kept: v.kept })})` : String(g);
+    };
     if (res) {
       res.textContent = gaps.length === 0
         ? t('set.inv_num_no_gaps')
-        : t('set.inv_num_gaps_found', { n: gaps.length }) + ': ' + gaps.slice(0, 20).join(', ');
+        : t('set.inv_num_gaps_found', { n: gaps.length }) + ': ' + gaps.slice(0, 20).map(label).join(', ');
       res.style.color = gaps.length === 0 ? 'var(--success)' : 'var(--warning)';
     }
   });
+}
+
+/* ============================================================
+   ONE JOB, TWO NUMBERS (Dev Hub for Turki, Dec 21). Two computers each numbered a phone job (one
+   stood in for the other, which came back): the first issued stands, the other is voided on the job
+   (lib/order-new.js keepNumbers), never given again, so it shows as a gap. Each waits here for the
+   owner's OK (voidedToCheck / okVoided). Settings/edit only.
+   ============================================================ */
+function renderVoidedBlock() {
+  const host = typeof document !== 'undefined' ? document.querySelector('#invVoidedBlock') : null;
+  if (!host) return;
+  const N = OrderNew();
+  const rows = N && typeof N.voidedToCheck === 'function' ? N.voidedToCheck(typeof printLog !== 'undefined' ? printLog : []) : [];
+  if (!rows.length) { host.innerHTML = ''; return; }
+  const refused = adoptRefusal();
+  const html = (globalThis.KhaytHtml || require('../lib/html-tag.js')).html;
+  // The adopt block's look (renderer/css/invoice-adopt.css): the same section, the same rows.
+  const rowHtml = rows.map((r, i) => {
+    const btn = !refused ? html`<button class="btn small ghost" data-act="inv-voided-ok" data-i="${String(i)}">${t('inv.twice_ok')}</button>` : '';
+    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${t('inv.twice_row', { kept: r.kept, number: r.number })}</div></div>${btn}</div>`;
+  });
+  host.innerHTML = html`
+    <div class="inv-adopt">
+      <h4 class="inv-adopt-title">${t('inv.twice_title')}</h4>
+      <p class="inv-adopt-intro">${t('inv.twice_hint')}</p>
+      ${rowHtml}
+      ${refused ? html`<p class="inv-adopt-refused">${refused}</p>` : ''}
+    </div>`;
+  host.querySelectorAll('[data-act="inv-voided-ok"]').forEach((b) => b.addEventListener('click', () => {
+    if (adoptRefusal() != null) return;
+    const r = rows[Number(b.dataset.i)];
+    const order = r && printLog.find((o) => o && String(o.id) === String(r.id));
+    if (order && N.okVoided(order, r.number)) { saveAll(); renderVoidedBlock(); }
+  }));
 }
 
 /* ============================================================
@@ -1646,7 +1701,10 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
     shopName: String(sellerField('biz') || ''),
-    invoiceDate: String(order.date || ''),
+    // The day the invoice PRINTS (lib/payment-terms.js paperDate: a late-numbered phone job's issueDate,
+    // an accepted quote's acceptance), so the note names the invoice as it was issued (Dev Hub, Dec 21).
+    invoiceDate: String((window.KhaytPaymentTerms && typeof window.KhaytPaymentTerms.paperDate === 'function'
+      ? window.KhaytPaymentTerms.paperDate(order) : '') || order.date || ''),
     secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
     vatNumber: String(S.vat || '').trim(),
     shopAddress: String(sellerField('addr') || '').trim(),
@@ -2052,7 +2110,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     ensureNumberOnDisk,
     reprintCreditNote,
     sendCreditNote,
-    ensureOrderInvoiceNumber, numberArrivedPhoneJobs,
+    ensureOrderInvoiceNumber, numberArrivedPhoneJobs, renderVoidedBlock,
     invoiceDocNumber,
     nextQuoteSeq,
     generateClientStatement,

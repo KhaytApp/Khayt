@@ -125,6 +125,19 @@
     return max;
   }
 
+  /** Every number voided on a job (`voidedNumbers`, and what each replaced), as `{ invoiceNumber }` records for the scan. */
+  function spentNumbers(orders) {
+    const out = [];
+    for (const o of arrayOf(orders)) {
+      if (!o || typeof o !== 'object' || !Array.isArray(o.voidedNumbers)) continue;
+      for (const v of o.voidedNumbers) {
+        if (v && typeof v.number === 'string' && v.number) out.push({ invoiceNumber: v.number });
+        if (v && typeof v.replaced === 'string' && v.replaced) out.push({ invoiceNumber: v.replaced });
+      }
+    }
+    return out;
+  }
+
   /** `{prefix}-{year}-{seq4}` as a regex capturing the sequence, or null. */
   function formatPattern(fmt, prefix, year) {
     const pieces = String(fmt).split(/(\{prefix\}|\{year\}|\{seq4\})/);
@@ -158,7 +171,9 @@
     // is one series that never restarts (`allocateInvoice`), so every year's
     // numbers count: limiting it to this year handed 2027 INV-0001 when 2026
     // had already printed INV-0001 … INV-0057.
-    let seen = numbered ? highestSeq(orders, [numbered], ['invoiceNumber', 'invoiceNum']) : 0;
+    // A number VOIDED as a duplicate, or REPLACED by the renumber tool, was given once: it is never
+    // given again (Fable H1 on #3520: a voided INV-2027-0001 was handed to the next job).
+    let seen = numbered ? highestSeq(arrayOf(orders).concat(spentNumbers(orders)), [numbered], ['invoiceNumber', 'invoiceNum', 'renumberedFrom']) : 0;
     // A plain job's id and job number carry the same sequence under the
     // shop's own prefix (`invPrefix`), which differs from `invNumPrefix` the
     // moment a shop changes one of them.
@@ -369,6 +384,16 @@
         && hasInvoiceNumber(order)) stampIssued(order, settings, clients);
       return null;
     }
+    // A PHONE JOB NUMBERED LATE IS ISSUED THE DAY IT IS NUMBERED (Dev Hub for Turki, Dec 21): its
+    // number's year is that day's, never the day the phone made it, so a job made Dec 30 and numbered
+    // Jan 2 is INV-2027-…, dated Jan 2 (lib/payment-terms.js invoiceDate reads `issueDate`), and never
+    // lands in a quarter already filed. `opts.now` is the moment (ms or ISO); the clock without one.
+    // Without a moment (an older caller) the caller's year stands, and the day is the clock's.
+    let at = null;
+    if (owner != null) {
+      at = issueMoment(o.now);
+      if (o.now != null && o.now !== '') year = at.getFullYear();
+    }
     const n = allocateInvoiceNumber(settings, year, orders);
     order.invoiceNum = n;
     order.invoiceNumber = n;
@@ -378,8 +403,32 @@
     if (owner != null) order.numberedOnArrival = true;
     delete order.numberOwed;
     stampNewlyIssued(order, settings, clients);
+    if (at) {
+      // When, and by which computer: what decides between two numbers given to one job by two
+      // computers (keepNumbers), the first issued being the one that stands.
+      order.issueDate = localDay(at);
+      order.issuedAt = at.toISOString();
+      const by = typeof o.by === 'string' && COMPUTER_ID_RE.test(o.by) ? o.by
+        : (typeof o.computer === 'string' && COMPUTER_ID_RE.test(o.computer) ? o.computer : null);
+      if (by) order.numberedBy = by; else delete order.numberedBy;
+    }
     return n;
   }
+
+  /** `now` (ms, ISO or Date) as a Date; the clock when it is missing or not a time. */
+  function issueMoment(now) {
+    const d = now instanceof Date ? new Date(now.getTime()) : (now != null && now !== '' ? new Date(now) : null);
+    return d && Number.isFinite(d.getTime()) ? d : new Date();
+  }
+
+  /** The shop's own calendar day of `d`, YYYY-MM-DD (local time, as every day in the book). */
+  function localDay(d) {
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  /** What a late number carries about its issue: the day, the moment, the computer. */
+  const ISSUE_DATE_FIELDS = ['issueDate', 'issuedAt', 'numberedBy'];
 
   /**
    * PHONE JOBS NUMBERED ON ARRIVAL (Dev Hub, Dec 18). A job a phone made offline carries
@@ -389,18 +438,26 @@
    * that owns the counter: `book.settings` is advanced in place and `book.printLog` gets the numbered
    * jobs as new objects. Oldest first (the log is newest first), so the numbers follow the order the
    * jobs were made in. Returns the ids numbered, in that order.
+   *
+   * `opts.only` (ids): number ONLY these, the jobs this write brought in (Dev Hub for Turki, Dec 21).
+   * Swept over the whole book, a phone's edit to one job numbered every job there waiting on this
+   * computer, among them one a computer that stood in for it (adopt) had numbered meanwhile, while
+   * this one was away and its book stale. `opts.now`: the moment of the write (the issue day).
    */
-  function numberOnArrival(book, year, computer) {
+  function numberOnArrival(book, year, computer, opts) {
     if (typeof computer !== 'string' || !COMPUTER_ID_RE.test(computer)) return [];
     if (!book || typeof book !== 'object' || !Array.isArray(book.printLog)) return [];
     if (!book.settings || typeof book.settings !== 'object') return [];
+    const op = opts && typeof opts === 'object' ? opts : {};
+    const only = Array.isArray(op.only) || op.only instanceof Set ? new Set([...op.only].map((x) => String(x))) : null;
     const log = book.printLog;
     const given = [];
     for (let i = log.length - 1; i >= 0; i--) {
       const o = log[i];
       if (!o || typeof o !== 'object' || owedTo(o) !== computer || !invoiceNumberOwed(o, book.settings)) continue;
+      if (only && !only.has(String(o.id))) continue;
       const next = Object.assign({}, o);
-      if (ensureInvoiceNumber(next, book.settings, year, log, book.clients, { computer }) == null) continue;
+      if (ensureInvoiceNumber(next, book.settings, year, log, book.clients, { computer, now: op.now }) == null) continue;
       log[i] = next;
       given.push(next.id);
     }
@@ -589,7 +646,7 @@
       const o = log[i];
       if (!o || typeof o !== 'object' || o.id == null || !pick.has(String(o.id))) continue;
       const next = Object.assign({}, o);
-      if (ensureInvoiceNumber(next, book.settings, year, log, book.clients, { adopt: true }) == null) continue;
+      if (ensureInvoiceNumber(next, book.settings, year, log, book.clients, { adopt: true, by: self, now }) == null) continue;
       log[i] = next;
       pick.delete(String(o.id));
       given.push({ id: next.id, number: next.invoiceNumber || next.invoiceNum });
@@ -606,33 +663,283 @@
    * (Dev Hub for Turki, #3446 re-review: write-once): a stale unmarked copy dropped INV-0008 and left
    * a gap. A number another computer CHANGED (the renumber tool) arrives as a number and is taken as
    * it comes. Returns the ids kept.
+   *
+   * TWO NUMBERS FOR ONE PHONE JOB (Dev Hub for Turki, Dec 21; Fable on #3520). Both copies numbered
+   * on arrival, with different numbers: two computers each numbered it (one stood in for the other,
+   * adopt, and the other came back). One stands on every computer, whichever copy arrives first
+   * (`settleTwoNumbers`), and the other is written down on the job, VOIDED as a duplicate
+   * (`voidedNumbers`), never given again (`catchUpInvoiceCounter` reads it), so it shows as a gap; it
+   * waits for the owner's OK (`voidedToCheck`). Not settled (`twoNumbers`): one copy is the other
+   * RENUMBERED (its `renumberedFrom` names the other's number), or one computer's own two numbers
+   * (the same `issuedAt` and `numberedBy`, which the renumber tool keeps); those are taken as they
+   * come, as before. A renumbered copy meeting ANOTHER computer's number is settled like any other
+   * (Fable's re-check on #3520: skipping every renumbered copy lost numbers unrecorded).
+   *
+   * A VOIDED NUMBER NEVER COMES BACK, on any path (Fable L10): a copy carrying a number voided on
+   * either copy is settled, whatever its flag or `renumberedFrom`, so the number not voided stands.
+   *
+   * `opts.incoming`: the records the write brought, as they came. A copy that LOST on rev (the book's
+   * stood) is still compared, so its number is voided here too and not only on a device that still
+   * holds it (Fable L9). `opts.settled`: an array the ids settled are pushed to, for the notice.
+   *
+   * A SAME-NUMBER copy that lacks the flag or the issue fields (an older device's) gets them back from
+   * the book's (Fable L8, #3493).
    */
-  function keepNumbers(log, held) {
+  function keepNumbers(log, held, opts) {
     if (!Array.isArray(log) || !Array.isArray(held)) return [];
+    const op = opts && typeof opts === 'object' ? opts : {};
+    const settled = Array.isArray(op.settled) ? op.settled : [];
+    const incoming = Array.isArray(op.incoming) ? op.incoming.filter((r) => r && typeof r === 'object' && r.id != null) : [];
     const was = new Map();
     for (const o of held) if (o && typeof o === 'object' && o.id != null && hasInvoiceNumber(o) && !was.has(String(o.id))) was.set(String(o.id), o);
-    if (!was.size) return [];
     const kept = [];
+    const keep = (id) => { if (!kept.includes(id)) kept.push(id); };
+    // Reported (for the notice) only when a number is voided that neither copy had voided yet: a
+    // stale copy meeting the settled job again changes nothing the owner has not seen.
+    const settle = (i, other) => {
+      const had = new Set(mergeVoided(log[i].voidedNumbers, other.voidedNumbers).map((v) => v.number));
+      log[i] = settleTwoNumbers(log[i], other);
+      keep(log[i].id);
+      const fresh = (log[i].voidedNumbers || []).some((v) => !had.has(v.number));
+      if (fresh && !settled.includes(log[i].id)) settled.push(log[i].id);
+    };
+    // TWO NUMBERS NOT SETTLED (a renumber and the copy it came from, or one computer's own change) are
+    // taken by rev as before, and the one that does not stand is still WRITTEN DOWN (the gossip check on
+    // #3520): as the standing copy's `renumberedFrom`, or else voided as `renumbered`. An older copy that
+    // wins on rev (an undo, or a settle elsewhere that raised its rev) never loses the newer number
+    // unrecorded; the renumber's own undo leaves the same gap.
+    const record = (i, other) => {
+      const cur = log[i];
+      if (cur.numberedOnArrival !== true || other.numberedOnArrival !== true) return;
+      if (!hasInvoiceNumber(cur) || !hasInvoiceNumber(other) || numberOf(cur) === numberOf(other)) return;
+      if (String(cur.renumberedFrom || '') === numberOf(other)) return;
+      const row = { number: numberOf(other), reason: 'renumbered' };
+      if (typeof other.numberedBy === 'string') row.by = other.numberedBy;
+      if (typeof other.issuedAt === 'string') row.issuedAt = other.issuedAt;
+      if (numberUsed(other)) row.used = true;
+      const had = new Set(mergeVoided(cur.voidedNumbers, other.voidedNumbers).map((v) => v.number));
+      log[i] = Object.assign({}, cur, { voidedNumbers: mergeVoided(cur.voidedNumbers, [row]) });
+      keep(cur.id);
+      if (!had.has(row.number) && !settled.includes(cur.id)) settled.push(cur.id);
+    };
     for (let i = 0; i < log.length; i++) {
       const o = log[i];
       if (!o || typeof o !== 'object' || o.id == null) continue;
       const w = was.get(String(o.id));
       if (!w) continue;
+      if (hasInvoiceNumber(o) && numberOf(o) !== numberOf(w)) {
+        if (toSettle(o, w)) settle(i, w);
+        else record(i, w);   // the renumber tool's: taken as it comes, the other number written down
+        continue;
+      }
       if (hasInvoiceNumber(o)) {
-        // THE SAME NUMBER WITHOUT THE FLAG (a copy from a device that never had it): the flag comes
-        // back, or the paper prints the phone's id again (Fable, #3493). A different number is the
-        // renumber tool's, taken as it comes.
-        if (w.numberedOnArrival === true && o.numberedOnArrival !== true
-          && String(o.invoiceNumber || o.invoiceNum) === String(w.invoiceNumber || w.invoiceNum)) {
-          log[i] = Object.assign({}, o, { numberedOnArrival: true });
-          kept.push(o.id);
+        // THE SAME NUMBER WITHOUT THE FLAG OR THE ISSUE FIELDS (a copy from a device that never had
+        // them): they come back, or the paper prints the phone's id again (Fable, #3493), or the
+        // issue moment that decides between two numbers is lost (Fable L8).
+        let next = null;
+        if (w.numberedOnArrival === true && o.numberedOnArrival !== true) next = Object.assign({}, o, { numberedOnArrival: true });
+        // Both carry an issue moment, and they differ: the first one's, whichever copy arrives first.
+        const both = typeof o.issuedAt === 'string' && o.issuedAt && typeof w.issuedAt === 'string' && w.issuedAt && o.issuedAt !== w.issuedAt;
+        const from = both && issueOrder(w, o) < 0 ? w : null;
+        for (const k of ISSUE_DATE_FIELDS) {
+          if (from) {
+            if (from[k] !== (next || o)[k]) { next = next || Object.assign({}, o); if (from[k] === undefined) delete next[k]; else next[k] = from[k]; }
+          } else if ((next || o)[k] === undefined && typeof w[k] === 'string' && w[k]) { next = next || Object.assign({}, o); next[k] = w[k]; }
         }
+        if (next) { log[i] = next; keep(o.id); }
         continue;
       }
       log[i] = keepIssuedFromDisk(o, w);
-      kept.push(o.id);
+      keep(o.id);
+    }
+    // THE COPY THAT LOST ON REV (Fable L9): the book's job stood, but the edit's copy carried another
+    // number for it; compared all the same, so its number is voided here.
+    const at = new Map();
+    log.forEach((o, i) => { if (o && typeof o === 'object' && o.id != null && !at.has(String(o.id))) at.set(String(o.id), i); });
+    for (const r of incoming) {
+      const i = at.get(String(r.id));
+      if (i === undefined) continue;
+      const cur = log[i];
+      if (toSettle(cur, r)) settle(i, r);
+      else record(i, r);
+    }
+    // A voided number written down on any copy stays written down (the edit's copy may predate it).
+    const voidedFrom = new Map();
+    for (const w of was.values()) if (Array.isArray(w.voidedNumbers) && w.voidedNumbers.length) voidedFrom.set(String(w.id), [w.voidedNumbers]);
+    for (const r of incoming) {
+      if (!Array.isArray(r.voidedNumbers) || !r.voidedNumbers.length) continue;
+      const k = String(r.id);
+      voidedFrom.set(k, (voidedFrom.get(k) || []).concat([r.voidedNumbers]));
+    }
+    for (let i = 0; i < log.length; i++) {
+      const o = log[i];
+      if (!o || typeof o !== 'object' || o.id == null || !hasInvoiceNumber(o)) continue;
+      const lists = voidedFrom.get(String(o.id));
+      if (!lists) continue;
+      let both = o.voidedNumbers || [];
+      for (const l of lists) both = mergeVoided(both, l);
+      // No row is ever dropped here (Fable L10 on the re-check): a number voided anywhere is settled away
+      // above, so the number that stands is in no list unless the data says otherwise, and then it stays.
+      if (JSON.stringify(both) === JSON.stringify(o.voidedNumbers || [])) continue;
+      log[i] = Object.assign({}, o, { voidedNumbers: both });
+      keep(o.id);
     }
     return kept;
+  }
+
+  /** A job's invoice number, either spelling, as text ('' for none). */
+  function numberOf(o) {
+    return String((o && (o.invoiceNumber || o.invoiceNum)) || '');
+  }
+
+  /**
+   * Two copies of one job each numbered on arrival, by two computers, with different numbers: to be
+   * settled. NOT when one is the other renumbered (its `renumberedFrom` names the other's number), nor
+   * when both carry the same `issuedAt` and `numberedBy` (one computer's own change: the renumber tool
+   * keeps both, so a renumber twice in a row is this case). Fable M5, narrowed on the re-check.
+   */
+  function twoNumbers(a, b) {
+    if (!hasInvoiceNumber(a) || !hasInvoiceNumber(b) || numberOf(a) === numberOf(b)) return false;
+    if (a.numberedOnArrival !== true || b.numberedOnArrival !== true) return false;
+    if (String(a.renumberedFrom || '') === numberOf(b) || String(b.renumberedFrom || '') === numberOf(a)) return false;
+    if (typeof a.issuedAt === 'string' && a.issuedAt && a.issuedAt === b.issuedAt
+      && String(a.numberedBy || '') === String(b.numberedBy || '')) return false;
+    return true;
+  }
+
+  /** Two different numbers to settle: `twoNumbers`, or either is voided on either copy (Fable L10). */
+  function toSettle(a, b) {
+    if (!hasInvoiceNumber(a) || !hasInvoiceNumber(b) || numberOf(a) === numberOf(b)) return false;
+    if (twoNumbers(a, b)) return true;
+    const voided = new Set(mergeVoided(a.voidedNumbers, b.voidedNumbers).map((v) => v.number));
+    return voided.has(numberOf(a)) || voided.has(numberOf(b));
+  }
+
+  /**
+   * A number already on paper (Fable M2): its invoice was accepted by ZATCA, or a credit note against
+   * it was issued (a note with `issuedAt` is frozen to that invoice).
+   */
+  function numberUsed(o) {
+    if (!o || typeof o !== 'object') return false;
+    if (o.zatcaSubmission && typeof o.zatcaSubmission === 'object' && o.zatcaSubmission.status === 'accepted') return true;
+    return Array.isArray(o.creditNotes) && o.creditNotes.some((n) => n && typeof n === 'object' && n.issuedAt);
+  }
+
+  /**
+   * Which of two numbered copies of one job was issued first: < 0 when `a`. The earlier `issuedAt`;
+   * a copy without one, or with one that is not a time, was numbered by an older build, BEFORE any
+   * that carries one (Fable M3); then the lower computer id (`numberedBy`, none last); then the lower
+   * number. The same answer on every computer.
+   */
+  function issueOrder(a, b) {
+    const t = (x) => { const ms = typeof x.issuedAt === 'string' ? Date.parse(x.issuedAt) : NaN; return Number.isFinite(ms) ? ms : -Infinity; };
+    const ta = t(a), tb = t(b);
+    if (ta !== tb) return ta < tb ? -1 : 1;
+    const ca = typeof a.numberedBy === 'string' ? a.numberedBy : '￿';
+    const cb = typeof b.numberedBy === 'string' ? b.numberedBy : '￿';
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    const na = numberOf(a), nb = numberOf(b);
+    return na === nb ? 0 : (na < nb ? -1 : 1);
+  }
+
+  /**
+   * Voided numbers from two lists, once each (by number); an OK, or a note that the number was used
+   * on paper, given on either is kept. Sorted by number.
+   */
+  function mergeVoided(a, b) {
+    const by = new Map();
+    for (const v of [].concat(Array.isArray(a) ? a : [], Array.isArray(b) ? b : [])) {
+      if (!v || typeof v !== 'object' || typeof v.number !== 'string' || !v.number) continue;
+      const had = by.get(v.number);
+      if (!had) { by.set(v.number, Object.assign({}, v)); continue; }
+      const next = Object.assign({}, had);
+      if (v.ok === true) next.ok = true;
+      if (v.used === true) next.used = true;
+      by.set(v.number, next);
+    }
+    return [...by.values()].sort((x, y) => (x.number < y.number ? -1 : x.number > y.number ? 1 : 0));
+  }
+
+  /**
+   * `base` (the copy the merge kept) and `other`, each numbered on arrival with its own number: which
+   * stands, on `base` as it otherwise is.
+   *   1. A number already voided on either copy never comes back (Fable L10).
+   *   2. A number already on paper (`numberUsed`) stands over one that is not (Fable M2).
+   *   3. Otherwise, and when both are on paper, the first issued (`issueOrder`). A voided number that
+   *      was on paper says so (`used: true`): the owner has a document to deal with.
+   * The number's own fields come from the one that stands: the flag, the issue day, moment and
+   * computer, `renumberedFrom`, and the issue stamp.
+   */
+  function settleTwoNumbers(base, other) {
+    const voided = new Set(mergeVoided(base.voidedNumbers, other.voidedNumbers).map((v) => v.number));
+    let first;
+    if (voided.has(numberOf(other)) && !voided.has(numberOf(base))) first = base;
+    else if (voided.has(numberOf(base)) && !voided.has(numberOf(other))) first = other;
+    else if (numberUsed(base) !== numberUsed(other)) first = numberUsed(base) ? base : other;
+    else first = issueOrder(base, other) <= 0 ? base : other;
+    const loser = first === base ? other : base;
+    const next = Object.assign({}, base);
+    next.invoiceNumber = first.invoiceNumber || first.invoiceNum;
+    next.invoiceNum = first.invoiceNum || first.invoiceNumber;
+    // Every field of the number from the one that stands, `renumberedFrom` included, so the answer never
+    // hangs on which copy arrived first (Fable L11).
+    for (const k of ['numberedOnArrival'].concat(ISSUE_DATE_FIELDS, ['renumberedFrom'])) { if (first[k] !== undefined) next[k] = first[k]; else delete next[k]; }
+    takeIssueStamp(next, first);
+    const row = { number: numberOf(loser), reason: 'duplicate' };
+    if (typeof loser.numberedBy === 'string') row.by = loser.numberedBy;
+    if (typeof loser.issuedAt === 'string') row.issuedAt = loser.issuedAt;
+    if (numberUsed(loser)) row.used = true;
+    // A voided number that was itself a renumber keeps the number IT replaced, which is written down
+    // nowhere else once it is voided (the gossip check, #3520): never given again either.
+    if (typeof loser.renumberedFrom === 'string' && loser.renumberedFrom && loser.renumberedFrom !== numberOf(first)) row.replaced = loser.renumberedFrom;
+    next.voidedNumbers = mergeVoided(mergeVoided(base.voidedNumbers, other.voidedNumbers), [row])
+      .filter((v) => v.number !== numberOf(next));
+    return next;
+  }
+
+  /**
+   * The numbers voided as duplicates that still wait for the owner's OK: [{ id, kept, number, by }],
+   * newest job first, as the log is.
+   */
+  function voidedToCheck(log) {
+    const out = [];
+    for (const o of Array.isArray(log) ? log : []) {
+      if (!o || typeof o !== 'object' || o.id == null || !Array.isArray(o.voidedNumbers)) continue;
+      for (const v of o.voidedNumbers) {
+        if (v && typeof v === 'object' && typeof v.number === 'string' && v.ok !== true) {
+          out.push({ id: o.id, kept: numberOf(o), number: v.number, by: typeof v.by === 'string' ? v.by : null, used: v.used === true });
+        }
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Every number voided as a duplicate in the book, for the reports (Fable M6): the gap list and the
+   * accountant's export say which gaps these are. [{ number, id, kept, ok, used }], sorted by number.
+   */
+  function voidedNumbersIn(log) {
+    const out = [];
+    for (const o of Array.isArray(log) ? log : []) {
+      if (!o || typeof o !== 'object' || o.id == null || !Array.isArray(o.voidedNumbers)) continue;
+      for (const v of o.voidedNumbers) {
+        if (v && typeof v === 'object' && typeof v.number === 'string' && v.number) {
+          out.push({ number: v.number, id: o.id, kept: numberOf(o), ok: v.ok === true, used: v.used === true });
+        }
+      }
+    }
+    return out.sort((x, y) => (x.number < y.number ? -1 : x.number > y.number ? 1 : 0));
+  }
+
+  /** The owner has seen voided `number` on `order`: marked OK, in place. True when it changed. */
+  function okVoided(order, number) {
+    if (!order || typeof order !== 'object' || !Array.isArray(order.voidedNumbers)) return false;
+    let changed = false;
+    order.voidedNumbers = order.voidedNumbers.map((v) => {
+      if (v && v.number === String(number) && v.ok !== true) { changed = true; return Object.assign({}, v, { ok: true }); }
+      return v;
+    });
+    return changed;
   }
 
   /**
@@ -694,6 +1001,9 @@
       if (v === undefined || v === null) delete order[k];
       else order[k] = typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
     }
+    // The issue day of a late number goes with it; never taken away by a source without one (a
+    // renumber's answer does not carry it).
+    for (const k of ISSUE_DATE_FIELDS) if (typeof f[k] === 'string' && f[k]) order[k] = f[k];
     return order;
   }
 
@@ -714,6 +1024,9 @@
     // A phone job numbered on arrival prints that number (documentNumber): the copy that left the
     // phone before it was numbered never carries the flag, so it comes back with the number.
     if (diskJob.numberedOnArrival === true) next.numberedOnArrival = true;
+    if (Array.isArray(diskJob.voidedNumbers) && diskJob.voidedNumbers.length) {
+      next.voidedNumbers = mergeVoided(next.voidedNumbers, diskJob.voidedNumbers);
+    }
     return takeIssueStamp(next, diskJob);
   }
 
@@ -1450,6 +1763,7 @@
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
     awaitingApproval, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
+    ISSUE_DATE_FIELDS, issueOrder, voidedToCheck, okVoided, numberUsed, twoNumbers, toSettle, spentNumbers, voidedNumbersIn,
     adoptable, adopt, markSeen, madeAt, isoMs, dateMs, ADOPT_AFTER_MS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

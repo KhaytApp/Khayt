@@ -770,6 +770,12 @@
     if (o.status === 'on_hold' && o.hasQuote && !o.quoteAcceptedAt && !o.clientApprovedAt) return false;
     if (o.voidedAt || o.creditedAt) return false;
     if (o.status === 'split' && Array.isArray(o.splitInto) && o.splitInto.length > 0) return false;
+    // A PHONE JOB STILL OWED ITS NUMBER (`KhaytOrderNew.owedTo` and `invoiceNumberOwed`, written
+    // out): no invoice is issued until the computer it names numbers it, so none is issued yet,
+    // as lib/accounting-rows.js isInvoice says (Dev Hub for Turki, Dec 21: the VAT return, the P&L and
+    // the accountant's export counted it differently).
+    if (typeof o.numberOwed === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(o.numberOwed)
+      && !o.invoiceNumber && !o.invoiceNum) return false;
     return true;
   }
 
