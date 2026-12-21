@@ -192,6 +192,20 @@ struct CloudSync {
         let ciphertext: Data?
     }
 
+    /// An event's id as a string. The cloud sends an INTEGER (its events
+    /// table's row id); reading only strings dropped every event, so the feed
+    /// never caught up. A whole number keeps its digits ("7"); a string is
+    /// kept as it is; anything else (a fraction, past 2^53, a bool) is no id.
+    static func eventId(_ value: JSONValue?) -> String? {
+        switch value {
+        case .string(let s)?: return s.isEmpty ? nil : s
+        case .number(let d)?:
+            guard d.isFinite, d == d.rounded(), abs(d) <= 9_007_199_254_740_991 else { return nil }
+            return String(Int64(d))
+        default: return nil
+        }
+    }
+
     /// `GET /v1/shops/{id}/events?since=` — the cloud keeps a shop's newest
     /// fifty for a day ("Shop events" in khayt-cloud's contract).
     static func events(_ session: CloudSession, since: String,
@@ -205,7 +219,7 @@ struct CloudSync {
         guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: data),
               case .array(let rows)? = root["events"] else { return [] }
         return rows.compactMap { row in
-            guard case .object(let e) = row, case .string(let id)? = e["id"],
+            guard case .object(let e) = row, let id = Self.eventId(e["id"]),
                   case .string(let kind)? = e["kind"], case .string(let at)? = e["at"] else { return nil }
             var sealed: Data?
             if let ct = e["ciphertext"], ct != .null { sealed = try? JSONEncoder().encode(ct) }
