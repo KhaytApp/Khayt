@@ -121,6 +121,11 @@
    */
   function invoiceDate(order) {
     if (!order || typeof order !== 'object') return '';
+    // A PHONE JOB NUMBERED LATE (lib/order-new.js ensureInvoiceNumber, Dev Hub for Turki, Dec 21): its
+    // invoice is issued the day it was numbered, `issueDate`, and its number's year is that day's. The
+    // job's own `date` stays the day it was made.
+    if (typeof order.issueDate === 'string' && parts(order.issueDate.slice(0, 10))
+      && (order.invoiceNumber || order.invoiceNum)) return order.issueDate.slice(0, 10);
     const stamp = order.quoteAcceptedAt || order.clientApprovedAt;
     if (stamp) {
       const text = String(stamp);

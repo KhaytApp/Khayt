@@ -243,17 +243,23 @@ test('arrival: when the cloud\'s book brings jobs another computer is to number,
   const c = {
     printLog: [{ id: 'A', status: 'pending', numberOwed: 'pc-other' }, { id: 'M', status: 'pending', numberOwed: 'pc-this' }],
     settings: {}, hasMainNumbers: () => true, OrderNew: () => N,
-    ensureNumberOnDisk: async (id) => (id === 'M' ? 'INV-1' : null),
+    // Only this computer's own jobs are asked of main (Dev Hub for Turki, Dec 21), and only the ones
+    // the merge brought: asking for another computer's failed three times and marked it for every launch.
+    ensureNumberOnDisk: async (id) => { calls.push('ask ' + id); return id === 'M' ? 'INV-1' : null; },
+    adoptSelf: async () => 'pc-this',
     adoptSeen: async () => { calls.push('seen'); return {}; },
   };
   vm.runInNewContext(fn + '\nthis.run = numberArrivedPhoneJobs;', c);
-  assert.equal(await c.run(), 1);
+  assert.equal(await c.run(['A', 'M']), 1);
+  assert.deepEqual(calls, ['ask M', 'seen'], 'pc-other\'s job is never asked of main');
+  calls.length = 0;
+  assert.equal(await c.run(['A']), 0, 'M was not in this merge: not asked');
   assert.deepEqual(calls, ['seen']);
   const only = { ...c, printLog: [{ id: 'M', status: 'pending', numberOwed: 'pc-this' }] };
   const calls2 = [];
   only.adoptSeen = async () => { calls2.push('seen'); return {}; };
   vm.runInNewContext(fn + '\nthis.run = numberArrivedPhoneJobs;', only);
-  await only.run();
+  await only.run(['M']);
   assert.deepEqual(calls2, [], 'all of them numbered here: nothing to note');
 });
 
@@ -284,7 +290,8 @@ test('a second press while it runs does nothing', async () => {
 });
 
 test('wired: the numbering section hosts the block; invoicing.js publishes it; the stylesheet is linked', () => {
-  assert.match(invoicing, /<div id="invAdoptBlock"><\/div>`;\n {2}renderAdoptBlock\(\);/);
+  // With the voided-numbers block under it (Dev Hub for Turki, Dec 21).
+  assert.match(invoicing, /<div id="invAdoptBlock"><\/div>\n {4}<div id="invVoidedBlock"><\/div>`;\n {2}renderAdoptBlock\(\);\n {2}renderVoidedBlock\(\);/);
   assert.match(invoicing, /renderAdoptBlock, adoptFrom,/);
   assert.match(read('renderer/index.html'), /<link rel="stylesheet" href="css\/invoice-adopt.css" \/>/);
 });

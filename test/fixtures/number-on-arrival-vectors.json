@@ -1,0 +1,1149 @@
+{
+  "about": "Invoice numbers given to a phone job (Dev Hub for Turki, Dec 21; lib/order-new.js, lib/pnl-report.js isTaxPoint, lib/accounting-rows.js isInvoice, lib/order-edit.js invoiceIssued, lib/payment-terms.js invoiceDate). Kinds: `merge` (keepNumbers(log=[incoming], held=[held])): two copies numbered on arrival with different numbers keep the FIRST ISSUED (earlier issuedAt; none comes after one; then lower numberedBy; then lower number) and void the other in `voidedNumbers` [{number, reason:\"duplicate\", by, issuedAt, ok?}], sorted by number, union of both copies, an OK on either kept. `arrival` (numberOnArrival(book, year, computer, {only, now})): only the jobs in `only` owed to `computer`; a late number stamps issueDate (local day of `now`), issuedAt (now as ISO; `now` without a zone is the computer's own local time, so compare issuedAt to the same parse) and numberedBy, and its year is issueDate's; `again` is a second run (idempotent); invoiceDates are payment-terms invoiceDate. `adopt_return`: adopt on B, numberOnArrival on A stale, merged both ways. `tax_point`: a job owed its number is neither a tax point, an invoice, nor issued. `expect.job(s)` show only the number fields. Generated from the JS by a script.",
+  "cases": [
+    {
+      "kind": "merge",
+      "name": "B's earlier number held, A's later one arrives: 0042 stands, 0009 voided",
+      "incoming": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0009",
+        "invoiceNum": "INV-2026-0009",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-21T10:00:00.000Z",
+        "issueDate": "2026-12-21"
+      },
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "expect": {
+        "kept": [
+          "PX1"
+        ],
+        "job": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "A's later number held, B's earlier one arrives: 0042 stands, 0009 voided (same answer)",
+      "incoming": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0009",
+        "invoiceNum": "INV-2026-0009",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-21T10:00:00.000Z",
+        "issueDate": "2026-12-21"
+      },
+      "expect": {
+        "kept": [
+          "PX1"
+        ],
+        "job": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "the same moment: the lower computer id stands (compA)",
+      "incoming": {
+        "id": "PX2",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0007",
+        "invoiceNum": "INV-2026-0007",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "held": {
+        "id": "PX2",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0050",
+        "invoiceNum": "INV-2026-0050",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "expect": {
+        "kept": [
+          "PX2"
+        ],
+        "job": {
+          "id": "PX2",
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compA",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0007",
+              "reason": "duplicate",
+              "by": "compB",
+              "issuedAt": "2026-12-20T08:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "the same moment, the other order: compA still stands",
+      "incoming": {
+        "id": "PX2",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0050",
+        "invoiceNum": "INV-2026-0050",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "held": {
+        "id": "PX2",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0007",
+        "invoiceNum": "INV-2026-0007",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "expect": {
+        "kept": [
+          "PX2"
+        ],
+        "job": {
+          "id": "PX2",
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compA",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0007",
+              "reason": "duplicate",
+              "by": "compB",
+              "issuedAt": "2026-12-20T08:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "a number without an issue moment (numbered before it was kept) comes after one with it",
+      "incoming": {
+        "id": "PX3",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0003",
+        "invoiceNum": "INV-2026-0003"
+      },
+      "held": {
+        "id": "PX3",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0060",
+        "invoiceNum": "INV-2026-0060",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-21T08:00:00.000Z",
+        "issueDate": "2026-12-21"
+      },
+      "expect": {
+        "kept": [
+          "PX3"
+        ],
+        "job": {
+          "id": "PX3",
+          "invoiceNumber": "INV-2026-0060",
+          "invoiceNum": "INV-2026-0060",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-21",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0003",
+              "reason": "duplicate"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "the renumber tool's change (renumberedFrom names the old number) is taken, never voided",
+      "incoming": {
+        "id": "PX4",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0070",
+        "invoiceNum": "INV-2026-0070",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-21T08:00:00.000Z",
+        "issueDate": "2026-12-21",
+        "renumberedFrom": "INV-2026-0042"
+      },
+      "held": {
+        "id": "PX4",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "expect": {
+        "kept": [],
+        "job": {
+          "id": "PX4",
+          "invoiceNumber": "INV-2026-0070",
+          "invoiceNum": "INV-2026-0070",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-21",
+          "numberedBy": "compA",
+          "renumberedFrom": "INV-2026-0042"
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "a plain job numbered twice (not on arrival) is the renumber case as before: taken as it comes",
+      "incoming": {
+        "id": "PX5",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "invoiceNumber": "INV-2026-0011",
+        "invoiceNum": "INV-2026-0011"
+      },
+      "held": {
+        "id": "PX5",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "invoiceNumber": "INV-2026-0010",
+        "invoiceNum": "INV-2026-0010"
+      },
+      "expect": {
+        "kept": [],
+        "job": {
+          "id": "PX5",
+          "invoiceNumber": "INV-2026-0011",
+          "invoiceNum": "INV-2026-0011"
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "re-run: the settled copy meets A's again: unchanged, voided once",
+      "incoming": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0009",
+        "invoiceNum": "INV-2026-0009",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-21T10:00:00.000Z",
+        "issueDate": "2026-12-21"
+      },
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "voidedNumbers": [
+          {
+            "number": "INV-2026-0009",
+            "reason": "duplicate",
+            "by": "compA",
+            "issuedAt": "2026-12-21T10:00:00.000Z"
+          }
+        ]
+      },
+      "expect": {
+        "kept": [
+          "PX1"
+        ],
+        "job": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "re-run: A's copy arrives over the settled one: settled again, voided once",
+      "incoming": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0009",
+        "invoiceNum": "INV-2026-0009",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-21T10:00:00.000Z",
+        "issueDate": "2026-12-21"
+      },
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "voidedNumbers": [
+          {
+            "number": "INV-2026-0009",
+            "reason": "duplicate",
+            "by": "compA",
+            "issuedAt": "2026-12-21T10:00:00.000Z"
+          }
+        ]
+      },
+      "expect": {
+        "kept": [
+          "PX1"
+        ],
+        "job": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "the owner's OK on either copy is kept",
+      "incoming": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "voidedNumbers": [
+          {
+            "number": "INV-2026-0009",
+            "reason": "duplicate",
+            "by": "compA",
+            "issuedAt": "2026-12-21T10:00:00.000Z"
+          }
+        ]
+      },
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "voidedNumbers": [
+          {
+            "number": "INV-2026-0009",
+            "reason": "duplicate",
+            "by": "compA",
+            "issuedAt": "2026-12-21T10:00:00.000Z",
+            "ok": true
+          }
+        ]
+      },
+      "expect": {
+        "kept": [
+          "PX1"
+        ],
+        "job": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z",
+              "ok": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "an unnumbered stale copy over the settled job keeps the number and the void",
+      "incoming": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberOwed": "compA"
+      },
+      "held": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "voidedNumbers": [
+          {
+            "number": "INV-2026-0009",
+            "reason": "duplicate",
+            "by": "compA",
+            "issuedAt": "2026-12-21T10:00:00.000Z"
+          }
+        ]
+      },
+      "expect": {
+        "kept": [
+          "PX1"
+        ],
+        "job": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "arrival",
+      "name": "a stale computer: the phone's write brings only Y, so X (adopted elsewhere meanwhile) is NOT numbered",
+      "book": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 9,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        },
+        "printLog": [
+          {
+            "id": "PY2",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-20",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberOwed": "compA"
+          },
+          {
+            "id": "PX1",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-10",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberOwed": "compA"
+          }
+        ],
+        "clients": []
+      },
+      "computer": "compA",
+      "year": 2026,
+      "only": [
+        "PY2"
+      ],
+      "now": "2026-12-21T12:00:00",
+      "expect": {
+        "given": [
+          "PY2"
+        ],
+        "again": [],
+        "invNumNext": 10,
+        "invNumYear": 2026,
+        "jobs": [
+          {
+            "id": "PY2",
+            "invoiceNumber": "INV-2026-0009",
+            "invoiceNum": "INV-2026-0009",
+            "numberedOnArrival": true,
+            "issueDate": "2026-12-21",
+            "numberedBy": "compA"
+          },
+          {
+            "id": "PX1",
+            "numberOwed": "compA"
+          }
+        ],
+        "invoiceDates": [
+          "2026-12-21",
+          "2026-12-10"
+        ]
+      }
+    },
+    {
+      "kind": "arrival",
+      "name": "the batch brings X itself: numbered here (a later merge settles it if another computer numbered it too)",
+      "book": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 9,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        },
+        "printLog": [
+          {
+            "id": "PX1",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-10",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberOwed": "compA"
+          }
+        ],
+        "clients": []
+      },
+      "computer": "compA",
+      "year": 2026,
+      "only": [
+        "PX1"
+      ],
+      "now": "2026-12-21T12:00:00",
+      "expect": {
+        "given": [
+          "PX1"
+        ],
+        "again": [],
+        "invNumNext": 10,
+        "invNumYear": 2026,
+        "jobs": [
+          {
+            "id": "PX1",
+            "invoiceNumber": "INV-2026-0009",
+            "invoiceNum": "INV-2026-0009",
+            "numberedOnArrival": true,
+            "issueDate": "2026-12-21",
+            "numberedBy": "compA"
+          }
+        ],
+        "invoiceDates": [
+          "2026-12-21"
+        ]
+      }
+    },
+    {
+      "kind": "arrival",
+      "name": "a job in the batch owed to ANOTHER computer is never numbered here",
+      "book": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 9,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        },
+        "printLog": [
+          {
+            "id": "PZ1",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-10",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberOwed": "compB"
+          }
+        ],
+        "clients": []
+      },
+      "computer": "compA",
+      "year": 2026,
+      "only": [
+        "PZ1"
+      ],
+      "now": "2026-12-21T12:00:00",
+      "expect": {
+        "given": [],
+        "again": [],
+        "invNumNext": 9,
+        "invNumYear": 2026,
+        "jobs": [
+          {
+            "id": "PZ1",
+            "numberOwed": "compB"
+          }
+        ],
+        "invoiceDates": [
+          "2026-12-10"
+        ]
+      }
+    },
+    {
+      "kind": "arrival",
+      "name": "no batch named (an older caller): every job owed here, as before",
+      "book": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 9,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        },
+        "printLog": [
+          {
+            "id": "PY2",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-10",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberOwed": "compA"
+          },
+          {
+            "id": "PX1",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-10",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberOwed": "compA"
+          }
+        ],
+        "clients": []
+      },
+      "computer": "compA",
+      "year": 2026,
+      "now": "2026-12-21T12:00:00",
+      "expect": {
+        "given": [
+          "PX1",
+          "PY2"
+        ],
+        "again": [],
+        "invNumNext": 11,
+        "invNumYear": 2026,
+        "jobs": [
+          {
+            "id": "PY2",
+            "invoiceNumber": "INV-2026-0010",
+            "invoiceNum": "INV-2026-0010",
+            "numberedOnArrival": true,
+            "issueDate": "2026-12-21",
+            "numberedBy": "compA"
+          },
+          {
+            "id": "PX1",
+            "invoiceNumber": "INV-2026-0009",
+            "invoiceNum": "INV-2026-0009",
+            "numberedOnArrival": true,
+            "issueDate": "2026-12-21",
+            "numberedBy": "compA"
+          }
+        ],
+        "invoiceDates": [
+          "2026-12-21",
+          "2026-12-21"
+        ]
+      }
+    },
+    {
+      "kind": "arrival",
+      "name": "made Dec 30, numbered Jan 2: INV-2027-0001, issued and dated 2027-01-02",
+      "book": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 57,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        },
+        "printLog": [
+          {
+            "id": "PN1",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-30",
+            "timestamp": "2026-12-30T15:00:00Z",
+            "rev": 3,
+            "numberOwed": "compA"
+          }
+        ],
+        "clients": []
+      },
+      "computer": "compA",
+      "year": 2027,
+      "only": [
+        "PN1"
+      ],
+      "now": "2027-01-02T12:00:00",
+      "expect": {
+        "given": [
+          "PN1"
+        ],
+        "again": [],
+        "invNumNext": 2,
+        "invNumYear": 2027,
+        "jobs": [
+          {
+            "id": "PN1",
+            "invoiceNumber": "INV-2027-0001",
+            "invoiceNum": "INV-2027-0001",
+            "numberedOnArrival": true,
+            "issueDate": "2027-01-02",
+            "numberedBy": "compA"
+          }
+        ],
+        "invoiceDates": [
+          "2027-01-02"
+        ]
+      }
+    },
+    {
+      "kind": "arrival",
+      "name": "numbered at 01:00 on Jan 2, the shop's own time: the shop's day (2027-01-02), never the UTC one",
+      "book": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 57,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        },
+        "printLog": [
+          {
+            "id": "PN3",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-30",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberOwed": "compA"
+          }
+        ],
+        "clients": []
+      },
+      "computer": "compA",
+      "year": 2027,
+      "only": [
+        "PN3"
+      ],
+      "now": "2027-01-02T01:00:00",
+      "expect": {
+        "given": [
+          "PN3"
+        ],
+        "again": [],
+        "invNumNext": 2,
+        "invNumYear": 2027,
+        "jobs": [
+          {
+            "id": "PN3",
+            "invoiceNumber": "INV-2027-0001",
+            "invoiceNum": "INV-2027-0001",
+            "numberedOnArrival": true,
+            "issueDate": "2027-01-02",
+            "numberedBy": "compA"
+          }
+        ],
+        "invoiceDates": [
+          "2027-01-02"
+        ]
+      }
+    },
+    {
+      "kind": "arrival",
+      "name": "the caller's year disagrees with the moment: the moment's year wins",
+      "book": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 57,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        },
+        "printLog": [
+          {
+            "id": "PN2",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-30",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberOwed": "compA"
+          }
+        ],
+        "clients": []
+      },
+      "computer": "compA",
+      "year": 2026,
+      "only": [
+        "PN2"
+      ],
+      "now": "2027-01-02T12:00:00",
+      "expect": {
+        "given": [
+          "PN2"
+        ],
+        "again": [],
+        "invNumNext": 2,
+        "invNumYear": 2027,
+        "jobs": [
+          {
+            "id": "PN2",
+            "invoiceNumber": "INV-2027-0001",
+            "invoiceNum": "INV-2027-0001",
+            "numberedOnArrival": true,
+            "issueDate": "2027-01-02",
+            "numberedBy": "compA"
+          }
+        ],
+        "invoiceDates": [
+          "2027-01-02"
+        ]
+      }
+    },
+    {
+      "kind": "adopt_return",
+      "name": "B adopts X (0042); A comes back stale and numbers it (0009); either merge keeps 0042 and voids 0009",
+      "job": {
+        "id": "PX1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberOwed": "compA",
+        "createdAt": "2026-12-10T09:00:00Z"
+      },
+      "bookB": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 42,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        }
+      },
+      "seen": {
+        "PX1": 1796947200000
+      },
+      "adoptAt": "2026-12-20T08:00:00Z",
+      "bookA": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 9,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        }
+      },
+      "arriveAt": "2026-12-21T10:00:00Z",
+      "expect": {
+        "adopted": [
+          {
+            "id": "PX1",
+            "number": "INV-2026-0042"
+          }
+        ],
+        "givenA": [
+          "PX1"
+        ],
+        "atB": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB"
+        },
+        "atA": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0009",
+          "invoiceNum": "INV-2026-0009",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-21",
+          "numberedBy": "compA"
+        },
+        "mergedAintoB": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ]
+        },
+        "mergedBintoA": {
+          "id": "PX1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ]
+        },
+        "toCheck": [
+          {
+            "id": "PX1",
+            "kept": "INV-2026-0042",
+            "number": "INV-2026-0009",
+            "by": "compA"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "tax_point",
+      "name": "owed its number: no tax point, no invoice",
+      "order": {
+        "id": "PT1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberOwed": "compA"
+      },
+      "expect": {
+        "isTaxPoint": false,
+        "isInvoice": false,
+        "invoiceIssued": false
+      }
+    },
+    {
+      "kind": "tax_point",
+      "name": "numbered on arrival: a tax point and an invoice",
+      "order": {
+        "id": "PT2",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001"
+      },
+      "expect": {
+        "isTaxPoint": true,
+        "isInvoice": true,
+        "invoiceIssued": true
+      }
+    },
+    {
+      "kind": "tax_point",
+      "name": "a marker that is not a computer id is no mark: a tax point",
+      "order": {
+        "id": "PT3",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberOwed": "not a computer!"
+      },
+      "expect": {
+        "isTaxPoint": true,
+        "isInvoice": true,
+        "invoiceIssued": true
+      }
+    },
+    {
+      "kind": "tax_point",
+      "name": "owed, but already numbered (a stale marker): a tax point",
+      "order": {
+        "id": "PT4",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberOwed": "compA",
+        "invoiceNumber": "INV-2026-0002"
+      },
+      "expect": {
+        "isTaxPoint": true,
+        "isInvoice": true,
+        "invoiceIssued": true
+      }
+    }
+  ]
+}
