@@ -1,0 +1,1 @@
+- Tests: the QC-fail vectors' generator writes the current fixture again, byte for byte, and a test now holds it to that. It had fallen behind the required severity (#3488).
