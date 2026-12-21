@@ -9901,10 +9901,19 @@ public actor KhaytEngine {
     /// `lib/invoice-reversal.js amountPlaces` (the desktop's `creditAmountPlaces`):
     /// the job's currency, else its customer's, else the shop's; KWD/BHD/OMR 3,
     /// JPY 0, else 2. A sheet that shows these passes them as `seenPlaces`.
+    /// Native (no JS crossing): the order-currency rule (`OrderFiguresRule`)
+    /// and the currencies table (`CurrencyDigits`), held to lib by
+    /// `CreditNotePlacesVectorTests`.
     public func creditPlaces(_ order: JSONValue, settings: [String: JSONValue] = [:],
                              clients: [JSONValue] = []) throws -> Int {
-        try runtime.call2("KhaytInvoiceReversal.amountPlaces(ARG0, { settings: ARG1, clients: ARG2 })",
-                          [order, .object(ruleSettings(settings)), .array(clients)], as: Int.self)
+        Self.creditPlaces(order, settings: settings, clients: clients)
+    }
+
+    public nonisolated static func creditPlaces(_ order: JSONValue, settings: [String: JSONValue] = [:],
+                                                clients: [JSONValue] = []) -> Int {
+        let code = OrderFiguresRule.orderCurrency(order, .init(settings: settings, clients: clients, orders: nil))
+        let d = OrderFiguresRule.minorDigits(code)
+        return (0...3).contains(d) ? d : 2
     }
 
     /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the

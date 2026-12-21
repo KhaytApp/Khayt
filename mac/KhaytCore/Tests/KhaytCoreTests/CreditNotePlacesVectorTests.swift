@@ -24,6 +24,31 @@ struct CreditNotePlacesVectorTests {
     static func str(_ v: JSONValue?) -> String { if case .string(let s)? = v { return s }; return "" }
     static func num(_ v: JSONValue?) -> Double? { if case .number(let n)? = v { return n }; return nil }
 
+    /// The places a sheet types at (`creditPlaces`, native) are lib's `amountPlaces`, the ones the note
+    /// is issued at: with the customers and without, for every book in the vectors, and a few more codes.
+    @Test("creditPlaces is lib's amountPlaces")
+    func places() throws {
+        let f = try Self.fixture()
+        // lib itself, from lib/ (Parity): the specification, not the app's bundle.
+        let js = try Parity.context(loading: ["currencies", "order-money", "invoice-reversal"])
+        var books = Self.arr(f["cases"]).map { Self.obj(Self.obj($0)["book"]) }
+        for code in ["JPY", "KRW", "TND", "jod", "USD", ""] {
+            books.append(["settings": .object(["currency": .string(code)]), "clients": .array([]),
+                          "printLog": .array([.object(["id": .string("o1"), "price": .number(5)])])])
+            books.append(["settings": .object([:]), "clients": .array([.object(["id": .string("c1"), "currency": .string(code)])]),
+                          "printLog": .array([.object(["id": .string("o1"), "price": .number(5), "clientId": .string("c1")])])])
+        }
+        for book in books {
+            let order = Self.arr(book["printLog"]).first ?? .null
+            let settings = Self.obj(book["settings"])
+            for clients in [Self.arr(book["clients"]), []] {
+                let lib = try Parity.run(js, "KhaytInvoiceReversal.amountPlaces(ARG0, { settings: ARG1, clients: ARG2 })",
+                                         [order, .object(settings), .array(clients)])
+                #expect(lib == .number(Double(KhaytEngine.creditPlaces(order, settings: settings, clients: clients))), "\(book)")
+            }
+        }
+    }
+
     @Test("every note, and every note after it, is the lib's answer on the Mac's engine")
     func replay() async throws {
         let f = try Self.fixture()
