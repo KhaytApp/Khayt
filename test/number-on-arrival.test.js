@@ -33,7 +33,12 @@ const V = require('./fixtures/number-on-arrival-vectors.json');
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const FIELDS = ['invoiceNumber', 'invoiceNum', 'numberOwed', 'numberedOnArrival', 'issueDate', 'issuedAt', 'numberedBy', 'voidedNumbers', 'renumberedFrom'];
-const view = (o, noIssuedAt) => { const out = { id: o.id }; for (const k of FIELDS) if (o[k] !== undefined && !(noIssuedAt && k === 'issuedAt')) out[k] = o[k]; return out; };
+const view = (o, noIssuedAt) => {
+  const out = { id: o.id };
+  for (const k of FIELDS) if (o[k] !== undefined && !(noIssuedAt && k === 'issuedAt')) out[k] = o[k];
+  if (noIssuedAt && Array.isArray(out.voidedNumbers)) out.voidedNumbers = out.voidedNumbers.map((v) => { const c = Object.assign({}, v); delete c.issuedAt; return c; });
+  return out;
+};
 const m = (held, inc) => { const l = [clone(inc)]; N.keepNumbers(l, [clone(held)]); return l[0]; };
 for (const [g, f] of [['KhaytSync', 'sync.js'], ['KhaytStockLedger', 'stock-ledger.js'], ['KhaytStoreValidate', 'store-validate.js'], ['KhaytExpenseBook', 'expense-book.js']]) {
   try { global[g] = global[g] || L(f); } catch (_) { /* optional */ }
@@ -81,18 +86,29 @@ for (const c of V.cases) {
       assert.deepEqual(N.adopt(bookB, 'compB', 'compA', [c.job.id], 2026, new Date(c.adoptAt), clone(c.seen)), c.expect.adopted);
       const bookA = { settings: clone(c.bookA.settings), printLog: [clone(c.job)], clients: [] };
       assert.deepEqual(N.numberOnArrival(bookA, 2026, 'compA', { only: [c.job.id], now: c.arriveAt }), c.expect.givenA);
-      assert.deepEqual(view(bookB.printLog[0]), c.expect.atB);
-      assert.deepEqual(view(bookA.printLog[0]), c.expect.atA);
+      assert.deepEqual(view(bookB.printLog[0], c.localNow), c.expect.atB);
+      assert.deepEqual(view(bookA.printLog[0], c.localNow), c.expect.atA);
+      assert.equal(bookA.printLog[0].issuedAt, new Date(c.arriveAt).toISOString());
       const two = [clone(bookB.printLog[0])]; N.keepNumbers(two, [clone(bookA.printLog[0])]);
       const one = [clone(bookA.printLog[0])]; N.keepNumbers(one, [clone(bookB.printLog[0])]);
-      assert.deepEqual(view(two[0]), c.expect.mergedAintoB);
-      assert.deepEqual(view(one[0]), c.expect.mergedBintoA);
+      assert.deepEqual(view(two[0], c.localNow), c.expect.mergedAintoB);
+      assert.deepEqual(view(one[0], c.localNow), c.expect.mergedBintoA);
       assert.deepEqual(N.voidedToCheck(one), c.expect.toCheck);
       assert.equal(N.allocateInvoice(clone(bookA.settings), 2026, [one[0]]).number, c.expect.nextOnA);
     } else if (c.kind === 'phone_write') {
       const g = { deltas: [{ collection: 'printLog', record: clone(c.record), baseRev: 3 }] };
-      SD.phoneNeverNumbers(g, { printLog: c.held ? [clone(c.held)] : [] });
+      assert.deepEqual(SD.phoneNeverNumbers(g, { printLog: c.held ? [clone(c.held)] : [] }), c.expect.stamped);
       assert.deepEqual(g.deltas[0].record, c.expect.record);
+    } else if (c.kind === 'phone_fold') {
+      const book = { settings: { invPrefix: 'INV', invNumNext: 43, invNumYear: 2026, currency: 'SAR' }, printLog: c.held ? [clone(c.held)] : [], clients: [], tombstones: [] };
+      const delta = { collection: 'printLog', record: clone(c.record) };
+      if (c.baseRev !== null) delta.baseRev = c.baseRev;
+      const out = SD.fold(book, { deltas: [delta], tombstones: [], handlesStale: true, handlesRefused: true }, { computer: c.computer, now: c.now, uid: () => 'AL1' });
+      assert.ok(!out.status, 'the write is taken');
+      const j = out.store.printLog.find((x) => x.id === c.record.id);
+      assert.deepEqual(out.numbered, c.expect.numbered, 'stamped: a rev above the phone\'s');
+      assert.deepEqual(view(j, true), c.expect.job);
+      assert.equal(j.rev, c.expect.rev);
     } else if (c.kind === 'dates') {
       assert.equal(PT.invoiceDate(c.order), c.expect.taxDate);
       assert.equal(Pnl.taxPointDate ? Pnl.taxPointDate(c.order) : PT.invoiceDate(c.order), c.expect.taxPointDate);

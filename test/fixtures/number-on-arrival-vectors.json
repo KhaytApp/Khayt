@@ -1,5 +1,5 @@
 {
-  "about": "Invoice numbers given to a phone job (Dev Hub for Turki, Dec 21; Fable on #3520). Generated from the desktop's lib/ by a script; the Mac's Swift port replays it. merge: keepNumbers(log=[incoming], held=[held], {incoming: brought, settled: []}). Two copies numbered on arrival with different numbers settle to one, unless one is the other renumbered (its renumberedFrom names the other's number) or both carry the same issuedAt and numberedBy (one computer's own change); and ANY two different numbers settle when either is voided on either copy (L10, whatever the flag): a number already voided on either copy never comes back; then a number on paper (zatcaSubmission.status \"accepted\", or a credit note with issuedAt) stands; then the first issued (issuedAt earliest, a missing or unparseable one FIRST; then numberedBy lowest, none last; then the lower number). The number, numberedOnArrival, issueDate, issuedAt, numberedBy and renumberedFrom come from the one that stands. voidedNumbers: [{number, reason:\"duplicate\", by?, issuedAt?, used?, replaced?, ok?}] (replaced: the loser's own renumberedFrom), the union of both copies, sorted by number, never the number that stands; used/ok on either is kept. Two different numbers NOT settled (a renumber pair, one computer's own change; both numberedOnArrival) are taken by rev, and the one that does not stand is written down: as the standing copy's renumberedFrom, else a voidedNumbers row with reason \"renumbered\". A same-number copy gets the flag and missing issue fields back, and two different issuedAt settle to the first. `brought`: copies the write brought that lost on rev, compared all the same. merge3: every order and grouping of three copies gives expect.job. allocate: allocateInvoice(settings, year, printLog) reads voidedNumbers[].number, voidedNumbers[].replaced and renumberedFrom too. arrival: numberOnArrival(book, year, computer, {only, now}); `again` is a second run. A late number stamps issueDate (the local day of now), issuedAt (now, ISO) and numberedBy; with `now` its year is issueDate's. localNow: `now` has no zone (the computer's local time); issuedAt is then left out of expect and is new Date(now).toISOString(). taxDates are payment-terms invoiceDate, paperDates paperDate. THE TAX PERIOD DOES NOT FOLLOW issueDate IN THIS RELEASE (Fable #12, parked for Turki): invoiceDate, the VAT return, the P&L and the accountant's export keep the job's day; issueDate drives only the printed day (paperDate), the credit note's snapshot of it, and the number's year. adopt_return: adopt on B, numberOnArrival on A stale, merged both ways, then A's next number. phone_write: lan-store-deltas phoneNeverNumbers: a phone's printLog record carries the book's number fields (invoiceNumber, invoiceNum, numberedOnArrival, issueDate, issuedAt, numberedBy, renumberedFrom, voidedNumbers) or none. dates: invoiceDate / taxPointDate / paperDate / the credit-note snapshot's day. tax_point: a job owed its number is neither a tax point, an invoice, nor issued. expect.job(s) show only the number fields.",
+  "about": "Invoice numbers given to a phone job (Dev Hub for Turki, Dec 21; Fable on #3520). Generated from the desktop's lib/ by a script; the Mac's Swift port replays it. merge: keepNumbers(log=[incoming], held=[held], {incoming: brought, settled: []}). Two copies numbered on arrival with different numbers settle to one, unless one is the other renumbered (its renumberedFrom names the other's number) or both carry the same issuedAt and numberedBy (one computer's own change); and ANY two different numbers settle when either is voided on either copy (L10, whatever the flag): a number already voided on either copy never comes back; then a number on paper (zatcaSubmission.status \"accepted\", or a credit note with issuedAt) stands; then the first issued (issuedAt earliest, a missing or unparseable one FIRST; then numberedBy lowest, none last; then the lower number). The number, numberedOnArrival, issueDate, issuedAt, numberedBy and renumberedFrom come from the one that stands. voidedNumbers: [{number, reason:\"duplicate\", by?, issuedAt?, used?, replaced?, ok?}] (replaced: the loser's own renumberedFrom), the union of both copies, sorted by number, never the number that stands; used/ok on either is kept. Two different numbers NOT settled (a renumber pair, one computer's own change; both numberedOnArrival) are taken by rev, and the one that does not stand is written down: as the standing copy's renumberedFrom, else a voidedNumbers row with reason \"renumbered\". A same-number copy gets the flag and missing issue fields back, and two different issuedAt settle to the first. `brought`: copies the write brought that lost on rev, compared all the same. merge3: every order and grouping of three copies gives expect.job. allocate: allocateInvoice(settings, year, printLog) reads voidedNumbers[].number, voidedNumbers[].replaced and renumberedFrom too. arrival: numberOnArrival(book, year, computer, {only, now}); `again` is a second run. A late number stamps issueDate (the local day of now), issuedAt (now, ISO) and numberedBy; with `now` its year is issueDate's. EVERY `now` (and adoptAt/arriveAt) has no zone: the computer's LOCAL time, so issueDate and the number's year are the same in every zone (CI runs UTC-11 to UTC+14); issuedAt, a UTC instant, is left out of expect (and of void rows there) and is new Date(now).toISOString(). taxDates are payment-terms invoiceDate, paperDates paperDate. THE TAX PERIOD DOES NOT FOLLOW issueDate IN THIS RELEASE (Fable #12, parked for Turki): invoiceDate, the VAT return, the P&L and the accountant's export keep the job's day; issueDate drives only the printed day (paperDate), the credit note's snapshot of it, and the number's year. adopt_return: adopt on B, numberOnArrival on A stale, merged both ways, then A's next number. phone_write: lan-store-deltas phoneNeverNumbers: a phone's printLog record carries the book's number fields (invoiceNumber, invoiceNum, numberedOnArrival, issueDate, issuedAt, numberedBy, renumberedFrom, voidedNumbers) or none; `stamped` = the ids it changed. phone_fold: the real fold (settings S(43), computer compA, now local): a restored id is in `numbered`, which the host stamps with a rev above the phone's (the desktop's window; the Mac in its fold). dates: invoiceDate / taxPointDate / paperDate / the credit-note snapshot's day. tax_point: a job owed its number is neither a tax point, an invoice, nor issued. expect.job(s) show only the number fields.",
   "cases": [
     {
       "kind": "merge",
@@ -2277,7 +2277,8 @@
       "only": [
         "PY2"
       ],
-      "now": "2026-12-21T10:00:00Z",
+      "now": "2026-12-21T10:00:00",
+      "localNow": true,
       "expect": {
         "given": [
           "PY2"
@@ -2292,7 +2293,6 @@
             "invoiceNum": "INV-2026-0009",
             "numberedOnArrival": true,
             "issueDate": "2026-12-21",
-            "issuedAt": "2026-12-21T10:00:00.000Z",
             "numberedBy": "compA"
           },
           {
@@ -2338,7 +2338,8 @@
       "only": [
         "PX1"
       ],
-      "now": "2026-12-21T10:00:00Z",
+      "now": "2026-12-21T10:00:00",
+      "localNow": true,
       "expect": {
         "given": [
           "PX1"
@@ -2353,7 +2354,6 @@
             "invoiceNum": "INV-2026-0009",
             "numberedOnArrival": true,
             "issueDate": "2026-12-21",
-            "issuedAt": "2026-12-21T10:00:00.000Z",
             "numberedBy": "compA"
           }
         ],
@@ -2393,7 +2393,8 @@
       "only": [
         "PZ1"
       ],
-      "now": "2026-12-21T10:00:00Z",
+      "now": "2026-12-21T10:00:00",
+      "localNow": true,
       "expect": {
         "given": [],
         "again": [],
@@ -2447,7 +2448,8 @@
       },
       "computer": "compA",
       "year": 2026,
-      "now": "2026-12-21T10:00:00Z",
+      "now": "2026-12-21T10:00:00",
+      "localNow": true,
       "expect": {
         "given": [
           "PX1",
@@ -2463,7 +2465,6 @@
             "invoiceNum": "INV-2026-0010",
             "numberedOnArrival": true,
             "issueDate": "2026-12-21",
-            "issuedAt": "2026-12-21T10:00:00.000Z",
             "numberedBy": "compA"
           },
           {
@@ -2472,7 +2473,6 @@
             "invoiceNum": "INV-2026-0009",
             "numberedOnArrival": true,
             "issueDate": "2026-12-21",
-            "issuedAt": "2026-12-21T10:00:00.000Z",
             "numberedBy": "compA"
           }
         ],
@@ -2514,7 +2514,8 @@
       "only": [
         "PN1"
       ],
-      "now": "2027-01-02T10:00:00Z",
+      "now": "2027-01-02T10:00:00",
+      "localNow": true,
       "expect": {
         "given": [
           "PN1"
@@ -2529,7 +2530,6 @@
             "invoiceNum": "INV-2027-0001",
             "numberedOnArrival": true,
             "issueDate": "2027-01-02",
-            "issuedAt": "2027-01-02T10:00:00.000Z",
             "numberedBy": "compA"
           }
         ],
@@ -2624,7 +2624,8 @@
       "only": [
         "PN2"
       ],
-      "now": "2027-01-02T10:00:00Z",
+      "now": "2027-01-02T10:00:00",
+      "localNow": true,
       "expect": {
         "given": [
           "PN2"
@@ -2639,7 +2640,6 @@
             "invoiceNum": "INV-2027-0001",
             "numberedOnArrival": true,
             "issueDate": "2027-01-02",
-            "issuedAt": "2027-01-02T10:00:00.000Z",
             "numberedBy": "compA"
           }
         ],
@@ -2675,7 +2675,7 @@
       "seen": {
         "PX1": 1796947200000
       },
-      "adoptAt": "2026-12-20T08:00:00Z",
+      "adoptAt": "2026-12-20T08:00:00",
       "bookA": {
         "settings": {
           "invPrefix": "INV",
@@ -2684,7 +2684,8 @@
           "currency": "SAR"
         }
       },
-      "arriveAt": "2026-12-21T10:00:00Z",
+      "arriveAt": "2026-12-21T10:00:00",
+      "localNow": true,
       "expect": {
         "adopted": [
           {
@@ -2701,7 +2702,6 @@
           "invoiceNum": "INV-2026-0042",
           "numberedOnArrival": true,
           "issueDate": "2026-12-20",
-          "issuedAt": "2026-12-20T08:00:00.000Z",
           "numberedBy": "compB"
         },
         "atA": {
@@ -2710,7 +2710,6 @@
           "invoiceNum": "INV-2026-0009",
           "numberedOnArrival": true,
           "issueDate": "2026-12-21",
-          "issuedAt": "2026-12-21T10:00:00.000Z",
           "numberedBy": "compA"
         },
         "mergedAintoB": {
@@ -2719,14 +2718,12 @@
           "invoiceNum": "INV-2026-0042",
           "numberedOnArrival": true,
           "issueDate": "2026-12-20",
-          "issuedAt": "2026-12-20T08:00:00.000Z",
           "numberedBy": "compB",
           "voidedNumbers": [
             {
               "number": "INV-2026-0009",
               "reason": "duplicate",
-              "by": "compA",
-              "issuedAt": "2026-12-21T10:00:00.000Z"
+              "by": "compA"
             }
           ]
         },
@@ -2736,14 +2733,12 @@
           "invoiceNum": "INV-2026-0042",
           "numberedOnArrival": true,
           "issueDate": "2026-12-20",
-          "issuedAt": "2026-12-20T08:00:00.000Z",
           "numberedBy": "compB",
           "voidedNumbers": [
             {
               "number": "INV-2026-0009",
               "reason": "duplicate",
-              "by": "compA",
-              "issuedAt": "2026-12-21T10:00:00.000Z"
+              "by": "compA"
             }
           ]
         },
@@ -2806,7 +2801,10 @@
           "issuedAt": "2026-12-20T08:00:00.000Z",
           "issueDate": "2026-12-20",
           "notes": "from the phone"
-        }
+        },
+        "stamped": [
+          "PX1"
+        ]
       }
     },
     {
@@ -2852,7 +2850,10 @@
           "issueDate": "2026-12-20",
           "issuedAt": "2026-12-20T08:00:00.000Z",
           "numberedBy": "compB"
-        }
+        },
+        "stamped": [
+          "PX1"
+        ]
       }
     },
     {
@@ -2886,7 +2887,106 @@
           "timestamp": "2026-12-10T09:00:00Z",
           "rev": 3,
           "numberOwed": "compA"
-        }
+        },
+        "stamped": [
+          "PN9"
+        ]
+      }
+    },
+    {
+      "kind": "phone_fold",
+      "name": "a phone's copy without the number (rev 4, from 3): the book's number back, and the job STAMPED so the phone re-reads",
+      "held": {
+        "id": "PF1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "updatedAt": "2026-12-20T08:00:00Z"
+      },
+      "record": {
+        "id": "PF1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 4,
+        "updatedAt": "2026-12-21T09:00:00Z",
+        "notes": "edited"
+      },
+      "baseRev": 3,
+      "computer": "compA",
+      "now": "2026-12-21T10:00:00",
+      "expect": {
+        "numbered": [
+          "PF1"
+        ],
+        "job": {
+          "id": "PF1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB"
+        },
+        "rev": 4
+      }
+    },
+    {
+      "kind": "phone_fold",
+      "name": "a phone's copy carrying the book's number already: nothing restored, not stamped",
+      "held": {
+        "id": "PF1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "updatedAt": "2026-12-20T08:00:00Z"
+      },
+      "record": {
+        "id": "PF1",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 4,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "updatedAt": "2026-12-21T09:00:00Z",
+        "notes": "edited"
+      },
+      "baseRev": 3,
+      "computer": "compA",
+      "now": "2026-12-21T10:00:00",
+      "expect": {
+        "numbered": [],
+        "job": {
+          "id": "PF1",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "numberedBy": "compB"
+        },
+        "rev": 4
       }
     },
     {
