@@ -115,7 +115,13 @@ final class Camera {
     private var inFlight: [String: Task<Void, Never>] = [:]
 
     /// The larger live view opened, or closed, on this machine.
-    func openLive(_ id: String) { live[id, default: 0] += 1; askSoon(id) }
+    func openLive(_ id: String) {
+        live[id, default: 0] += 1
+        // Opening the live view is asking for the stream: a failure from before is tried again.
+        streamFailed.remove(id)
+        streamFailedAt[id] = nil
+        askSoon(id)
+    }
     func closeLive(_ id: String) {
         guard let n = live[id] else { return }
         live[id] = n > 1 ? n - 1 : nil
@@ -144,6 +150,7 @@ final class Camera {
         inFlight = [:]
         for id in Array(streams.keys) { stopStream(id) }
         streamFailed = []
+        streamFailedAt = [:]
     }
 
     // ── A REAL STREAM, WHERE THE SHARED RULE SAYS SO (4b, Dec 19) ───────────
@@ -161,6 +168,23 @@ final class Camera {
     private(set) var streamURLs: [String: String] = [:]
     /// Machines whose stream ended or was refused, on the still until nobody looks.
     private(set) var streamFailed: Set<String> = []
+    /// When each stream failed, so it is tried again while still looked at.
+    @ObservationIgnored private var streamFailedAt: [String: Date] = [:]
+    /// One per stream started: a start still resolving its address when the
+    /// stream was stopped and started again at the SAME address must not play
+    /// a second one beside it, which comparing the address could not tell.
+    @ObservationIgnored private var streamTokens: [String: UUID] = [:]
+    /// Seconds on the still before a failed stream is tried again. Before, a
+    /// stream was retried only once NOBODY looked, and the Machines card keeps
+    /// looking: one Wi-Fi blip left it on stills for good (beta.48 review, M2).
+    nonisolated static let streamRetry: TimeInterval = 20
+
+    /// Whether a failed stream is tried again now.
+    nonisolated static func retryStream(failedAt: Date?, looking: Bool, now: Date) -> Bool {
+        guard looking else { return true }
+        guard let failedAt else { return true }
+        return now.timeIntervalSince(failedAt) >= streamRetry
+    }
 
     /// The camera's record as `lib/webcam.js` reads it: whether a key exists is
     /// all the rule asks of one, so a sealed key is passed as it is stored.
@@ -190,6 +214,8 @@ final class Camera {
         let id = machine.id
         stopStream(id)
         streamURLs[id] = url
+        let token = UUID()
+        streamTokens[id] = token
         inFlight[id] = Task { [weak self] in
             // The poller's whole LAN rule, as the still gets it: a name judged
             // by every address it resolves to, the stream dialled at the
@@ -200,9 +226,9 @@ final class Camera {
             }
             guard let self, !Task.isCancelled else { return }
             self.inFlight[id] = nil
-            guard self.streamURLs[id] == url else { return }
+            guard self.streamTokens[id] == token else { return }
             guard let aimed, OutboundGate.shared.allows(.lan, host: aimed.host()) else {
-                self.streamEnded(id, url: url, reason: "refused")
+                self.streamEnded(id, token: token, reason: "refused")
                 return
             }
             var request = URLRequest(url: aimed)
@@ -212,12 +238,12 @@ final class Camera {
             request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             let stream = MjpegStream(request: request, onFrame: { data in
                 Task { @MainActor [weak self] in
-                    guard let self, self.streamURLs[id] == url else { return }
+                    guard let self, self.streamTokens[id] == token else { return }
                     let frame = Frame.picture(data)
                     if self.frames[id] != frame { self.frames[id] = frame }
                 }
             }, onEnd: { reason in
-                Task { @MainActor [weak self] in self?.streamEnded(id, url: url, reason: reason) }
+                Task { @MainActor [weak self] in self?.streamEnded(id, token: token, reason: reason) }
             })
             self.streams[id] = stream
             stream.start()
@@ -228,12 +254,14 @@ final class Camera {
         streams[id]?.stop()
         streams[id] = nil
         streamURLs[id] = nil
+        streamTokens[id] = nil
     }
 
-    private func streamEnded(_ id: String, url: String, reason: String) {
-        guard streamURLs[id] == url else { return }
+    private func streamEnded(_ id: String, token: UUID, reason: String) {
+        guard streamTokens[id] == token else { return }
         stopStream(id)
         streamFailed.insert(id)
+        streamFailedAt[id] = Date()
         askSoon(id)
         // A camera with no still has nothing to fall back to: said, not left on its last frame.
         frames[id] = .failed(reason == "refused" ? "refused" : "unreachable")
@@ -254,7 +282,11 @@ final class Camera {
             }
             // A stream where the shared rule says so, while someone is looking.
             let looking = place(id)
-            if looking == nil { streamFailed.remove(id) }
+            if streamFailed.contains(id),
+               Self.retryStream(failedAt: streamFailedAt[id], looking: looking != nil, now: Date()) {
+                streamFailed.remove(id)
+                streamFailedAt[id] = nil
+            }
             if let looking, !streamFailed.contains(id),
                case .stream(let url)? = CameraFeed.feed(machine: Self.feedRecord(machine), place: looking) {
                 if streamURLs[id] != url { startStream(machine, url: url, shop: shop) }

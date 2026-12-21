@@ -419,8 +419,11 @@ extension Shop {
     /// judged against the printer as it is at the moment it would go; a reason
     /// returned sends nothing. The answer says how it went, for the phone.
     @discardableResult
+    ///
+    /// `byPhone`: a phone's send, whose role was judged where it arrived (the
+    /// LAN gate, the relay), so this Mac's staff lock is not asked again.
     func sendToPrinter(_ file: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
-                       startGate: (@MainActor () -> String?)? = nil) async -> SendOutcome {
+                       startGate: (@MainActor () -> String?)? = nil, byPhone: Bool = false) async -> SendOutcome {
         guard let engine else { return .notSent }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             // Put under service or retired while the sheet was open: said,
@@ -430,7 +433,7 @@ extension Shop {
             }
             return .notSent
         }
-        guard permittedPrinter("send") else { printerProblem[machine.id] = moveProblem; return .notSent }
+        guard byPhone || permittedPrinter("send") else { printerProblem[machine.id] = moveProblem; return .notSent }
         // ── THE CHECKS, ON EVERY SEND ────────────────────────────────────
         //
         // P0, Nov 29: Slice & print reached the printer with NO check — a

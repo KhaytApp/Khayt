@@ -124,6 +124,61 @@ struct LanPhonePrinterSendTests {
         #expect(try await PhoneRolesTests.status(bench, phone, "POST", "/api/printer/M1/pause").0 == 200)
     }
 
+    @Test("the shop's Send limit holds on every spelling the router takes: /v1, a trailing slash, files and a send's status (beta.48 review, H1)")
+    func shopLimitEverySpelling() async throws {
+        #expect(LanServer.printerVerb(forPath: LanServer.routePath("/v1/printer/M1/send")) == "send")
+        #expect(LanServer.printerVerb(forPath: LanServer.routePath("/api/printer/M1/send/")) == "send")
+        #expect(LanServer.printerVerb(forPath: LanServer.routePath("/v1/printer/M1/pause")) == "control")
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = bench.book.value["settings"] { settings = s }
+        settings["roleLimits"] = .object(["operator": .object(["printers": .object(["send": .bool(false)])])])
+        bench.book.value["settings"] = .object(settings)
+        let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "O")
+        let body = try JSONEncoder().encode(Self.body())
+        for path in ["/v1/printer/M1/send", "/api/printer/M1/send/", "/v1/printer/M1/send/"] {
+            let send = try await LanConnectorRoutesTests.call(bench, phone, "POST", path, body: body)
+            #expect(send.status == 403 && send.json["reason"] as? String == "role-scope", Comment(rawValue: path))
+        }
+        for path in ["/v1/printer/M1/files?job=S-1", "/api/printer/M1/files/?job=S-1",
+                     "/v1/printer/sends/\(Self.sendId)", "/api/printer/sends/\(Self.sendId)/"] {
+            let got = try await LanConnectorRoutesTests.call(bench, phone, "GET", path)
+            #expect(got.status == 403 && got.json["reason"] as? String == "role-scope", Comment(rawValue: path))
+        }
+        #expect(bench.sendCalls.calls.isEmpty, "nothing reached the send hooks")
+        // The same spellings DO route: a manager's phone reaches the send through /v1.
+        let manager = try PhoneRolesTests.codePaired(bench.devices, role: "manager", name: "M")
+        let viaV1 = try await LanConnectorRoutesTests.call(bench, manager, "POST", "/v1/printer/M1/send/", body: body)
+        #expect(viaV1.status == 202)
+        #expect(bench.sendCalls.calls.first?.hasPrefix("send M1") == true)
+    }
+
+    @Test("a phone's send is not asked this Mac's staff lock: the phone's role is (beta.48 review, M4)")
+    func phoneSendSkipsMacLock() async throws {
+        try await withPerfBook(PerfBook.synthesize(models: 1)) { shop, _ in
+            shop.phoneSends = PhoneSendLog(defaults: nil)
+            shop.lockDefaults = UserDefaults(suiteName: "khayt.lock.test.\(UUID().uuidString)")!
+            await shop.useLockFixture(operators: OperatorLockTests.staff(), settings: ["operatorLockEnabled": .bool(true)])
+            // In memory only, and with no address: nothing here can reach a printer.
+            shop.machines = [try MjpegStreamTests.machine(#"{"id":"PM1","name":"P","printerApi":{"type":"moonraker"}}"#)]
+            #expect(shop.lockInForce && shop.signedIn == nil)
+            #expect(!shop.printerAllows("send"), "the Mac's own lock still closes its own Send")
+            // Past every role question, to the job: before, this was 403 role-scope.
+            let (status, text) = await shop.phonePrinterSend("PM1", body: Self.body(), who: Self.me)
+            #expect(status == 404 && Self.json(text)["reason"] == .string("no-job"), "\(text)")
+            // The relayed role is the one asked: an operator with Send, yes; a shop that took it away, no.
+            #expect(shop.relayedRoleAllows("operator", verb: "send"))
+            await shop.useLockFixture(operators: OperatorLockTests.staff(), settings: [
+                "operatorLockEnabled": .bool(true),
+                "roleLimits": .object(["operator": .object(["printers": .object(["send": .bool(false)])])]),
+            ])
+            #expect(!shop.relayedRoleAllows("operator", verb: "send"))
+            let c = CloudPrinterCommands.Command(id: "r", machineId: "PM1", verb: .pause, role: "operator", account: "shop")
+            #expect(c.printerVerb == "control")
+        }
+    }
+
     @Test("a body over 4 KB, or not JSON, reaches the hook as nothing, which readBody refuses")
     func bodyCap() async throws {
         let bench = try await PhoneRolesTests.bench()
@@ -251,7 +306,10 @@ struct LanPhonePrinterSendTests {
         // The phone's send goes through it with the gate, and the real server wires the routes to the shop.
         let mine = try #require(all.first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
         #expect(mine.contains("await self.sendToPrinter(url, machineId: machine.id, startPrint: start, jobId: jobId,"))
-        #expect(mine.contains("startGate: gate)"))
+        #expect(mine.contains("startGate: gate, byPhone: true)"))
+        // byPhone skips only this Mac's staff lock; nothing else in sendToPrinter reads it (beta.48, M4).
+        #expect(body.contains("guard byPhone || permittedPrinter(\"send\")"))
+        #expect(!mine.contains("printerAllows("), "a phone's send is not asked this Mac's lock")
         let server = try #require(all.first { $0.name == "LanServer.swift" }?.text)
         #expect(server.contains("await self?.phonePrinterSend(id, body: body, who: who)"))
         #expect(server.contains("await self?.phonePrinterFiles(id, jobId: job)"))

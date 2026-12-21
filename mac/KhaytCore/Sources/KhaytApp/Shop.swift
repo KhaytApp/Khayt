@@ -1973,7 +1973,7 @@ final class Shop {
         await cloudCommands.pollIfDue(shop: self)
         // A phone away from the shop watching a printer's camera: this Mac sends it,
         // only while watched, if it is the shop's uploader (`CloudCameraUploader`).
-        await cloudCameras.tick(shop: self)
+        cloudCameras.tickInBackground(shop: self)
         await checkShopAlerts()
         WidgetFeed.shared.update(shop: self)
         guard let engine, !machineRows.isEmpty else { return }

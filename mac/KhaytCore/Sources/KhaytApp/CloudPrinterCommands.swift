@@ -40,7 +40,9 @@ final class CloudPrinterCommands {
     /// believed.
     nonisolated static let skew: TimeInterval = 30
 
-    var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+    // The same-host-redirect session: the poll carries the shop's bearer, and a 30x
+    // from the cloud host must not take it anywhere else (beta.48 review).
+    var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await CloudReader.session.data(for: $0) }
     private(set) var since: Date?
     private var lastPoll: Date?
     private var inFlight = false

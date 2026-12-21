@@ -89,6 +89,12 @@ final class CloudCameraUploader {
     @ObservationIgnored private weak var shop: Shop?
     /// Every stop moves this on: a send already under way checks it after each wait.
     @ObservationIgnored private var generation = 0
+    /// A tick under way: the printer sweep does not wait for the cloud, and does
+    /// not start a second one beside it.
+    @ObservationIgnored private var ticking = false
+    /// Moves on with each /live task started, so one that ends on its own clears
+    /// `liveTask` only if it is still the current one.
+    @ObservationIgnored private var liveRun = 0
     /// Khayt Cloud refused this sign-in (401, or a 403 on an upload): not asked again
     /// until the token changes, or `refusedFor` has passed.
     @ObservationIgnored private var refusedToken: String?
@@ -96,6 +102,16 @@ final class CloudCameraUploader {
 
     /// How long a holder answer is believed before it is asked again.
     nonisolated static let holderFor: TimeInterval = 300
+    /// After an ask that brought no answer (offline, a 5xx), how long until it is
+    /// asked again. Before, every printer sweep asked, and the sweep waited for it
+    /// (beta.48 review, M3).
+    nonisolated static let holderRetry: TimeInterval = 60
+
+    /// Whether the holder is asked now.
+    nonisolated static func askHolder(known: Bool, askedAt: Date?, now: Date) -> Bool {
+        guard let askedAt else { return true }
+        return now.timeIntervalSince(askedAt) > (known ? holderFor : holderRetry)
+    }
     /// After a refusal, how long until the holder is asked again with the same token.
     nonisolated static let refusedFor: TimeInterval = 600
     /// How often the send loop wakes: well inside the 2 s per frame.
@@ -240,7 +256,7 @@ final class CloudCameraUploader {
     /// Called after every printer sweep: start or stop, as the rule says.
     func tick(shop: Shop, now: Date = Date()) async {
         guard let r = Self.ready(shop), !stillRefused(r, now: now) else { stop(); return }
-        if holder == nil || holderAskedAt.map({ now.timeIntervalSince($0) > Self.holderFor }) ?? true {
+        if Self.askHolder(known: holder != nil, askedAt: holderAskedAt, now: now) {
             await readHolder(shop, now: now)
         }
         let declined = Self.declined(r.connection.shopId)
@@ -260,6 +276,19 @@ final class CloudCameraUploader {
         if liveTask == nil { startLive(shop: shop, shopId: r.connection.shopId) }
     }
 
+    /// `tick`, off the printer sweep's path: a slow cloud no longer holds up the
+    /// shop's alerts and the widget behind it.
+    func tickInBackground(shop: Shop) {
+        guard !ticking else { return }
+        ticking = true
+        Task { [weak self, weak shop] in
+            guard let self else { return }
+            defer { self.ticking = false }
+            guard let shop else { return }
+            await self.tick(shop: shop)
+        }
+    }
+
     /// Stop everything, and give back what the watches took: the camera's `shown`
     /// count, so it goes back to asking at its own rate.
     func stop() {
@@ -274,10 +303,17 @@ final class CloudCameraUploader {
 
     private func startLive(shop: Shop, shopId: String) {
         liveShop = shopId
+        liveRun += 1
+        let run = liveRun
         liveTask = Task { [weak self, weak shop] in
             var wait: Duration = .seconds(5)
             while !Task.isCancelled {
-                guard let self, let shop, let r = Self.ready(shop) else { return }
+                guard let self, let shop, let r = Self.ready(shop) else {
+                    // Ended on its own (signed out, the shop gone): cleared, so the
+                    // next tick may start one again rather than find it "running".
+                    if let self, self.liveRun == run { self.liveTask = nil; self.liveShop = nil }
+                    return
+                }
                 if let request = await self.request(r, "GET", "/live") {
                     var ask = request
                     ask.timeoutInterval = 120
@@ -292,6 +328,9 @@ final class CloudCameraUploader {
                         do {
                             for try await line in stream {
                                 if Task.isCancelled { return }
+                                // The "no internet calls" switch, or a sign-out, while
+                                // connected: the open stream is let go, not held.
+                                guard OutboundGate.shared.allows(.cloud), Self.ready(shop) != nil else { break }
                                 if let event = parser.feed(line), let w = CameraUpload.watch(event) {
                                     self.heard(w, shop: shop)
                                 }
@@ -418,7 +457,10 @@ final class CloudCameraUploader {
         ask.setValue("application/json", forHTTPHeaderField: "Content-Type")
         ask.httpBody = body
         lastSent[id] = now
-        guard let (data, response) = try? await fetch(ask), let http = response as? HTTPURLResponse else {
+        let fetched = try? await fetch(ask)
+        // Stopped while it was on its way: what it brought back is not this run's to write.
+        guard run == generation else { return }
+        guard let (data, response) = fetched, let http = response as? HTTPURLResponse else {
             notBefore[id] = now.addingTimeInterval(10)
             return
         }
