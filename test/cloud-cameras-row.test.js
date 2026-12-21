@@ -93,4 +93,9 @@ test('wiring: started and stopped with the publisher, gated on cloud, and the ro
   assert.match(read('renderer/index.html'), /<script src="cloud-cameras\.js"><\/script>/);
   assert.doesNotMatch(read('renderer/bedready.html'), /cloud-cameras/);
   assert.match(read('renderer/settings.js'), /window\.KhaytCloudCameras\.wire\(el\)/);
+  // Fable H1 (#3531): only opening the row asks Khayt Cloud; a 'changed' redraw reads main's state.
+  const row = read('renderer/cloud-cameras.js');
+  assert.match(row, /onCloudCamerasChanged\(\(\) => \{ if \(shownIn && shownIn\.isConnected\) draw\(shownIn\); \}\)/);
+  assert.match(row, /if \(!el\) return;\n    draw\(el, true\);/);
+  assert.match(main, /ipcMain\.handle\('hub:cloud-cameras-state', \(\) => \{\n  try \{ return cloudCameraUploader\.state\(\); \}/);
 });

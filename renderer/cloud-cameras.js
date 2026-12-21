@@ -64,11 +64,16 @@
   let listening = false;
   let shownIn = null;
 
-  async function draw(el) {
+  /**
+   * Draws the row. `ask` (only when the row is opened) asks Khayt Cloud who holds the place;
+   * every other redraw, a 'changed' from main included, reads main's state with no network,
+   * or a redraw would ask, the answer would say 'changed', and so on (Fable H1, #3531).
+   */
+  async function draw(el, ask) {
     const a = api();
     if (!a || !a.cloudCamerasState || !el || !el.isConnected) return;
     let s = null;
-    try { s = await a.cloudCamerasState(); } catch (_) { s = null; }
+    try { s = await (ask && a.cloudCamerasRefresh ? a.cloudCamerasRefresh() : a.cloudCamerasState()); } catch (_) { s = null; }
     if (!el.isConnected) return;
     el.innerHTML = html`${rowHtml(s)}`;
     const sw = el.querySelector('[data-cloud-cameras]');
@@ -88,7 +93,7 @@
     const el = root && root.querySelector ? root.querySelector('#cloudCamerasRow') : null;
     shownIn = el;
     if (!el) return;
-    draw(el);
+    draw(el, true);
     const a = api();
     if (!listening && a && a.onCloudCamerasChanged) {
       listening = true;

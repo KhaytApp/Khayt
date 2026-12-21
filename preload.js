@@ -319,6 +319,7 @@ const hubAPI = {
   onNetworkSwitchChanged: (cb) => { ipcRenderer.on('hub:network-switch-changed', () => { try { cb(); } catch { /* noop */ } }); },
   // "Use this computer for cameras" (lib/main/cloud-camera-uploader.js).
   cloudCamerasState: ()        => ipcRenderer.invoke('hub:cloud-cameras-state'),
+  cloudCamerasRefresh: ()      => ipcRenderer.invoke('hub:cloud-cameras-refresh'),
   cloudCamerasSet: (on)        => ipcRenderer.invoke('hub:cloud-cameras-set', on === true),
   onCloudCamerasChanged: (cb)  => { ipcRenderer.on('hub:cloud-cameras-changed', () => { try { cb(); } catch { /* noop */ } }); },
   onNetworkApplied: (cb) => { ipcRenderer.on('hub:network-applied', (_e, n) => { try { cb(n && typeof n === 'object' ? n : null); } catch { /* noop */ } }); },

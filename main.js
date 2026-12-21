@@ -8214,16 +8214,21 @@ const cloudCameraUploader = require('./lib/main/cloud-camera-uploader.js').creat
   machines: () => (lanServerStore && Array.isArray(lanServerStore.machines) ? lanServerStore.machines : []),
   hasCamera: (m) => require('./lib/webcam.js').hasCamera(m),
   still: (id) => require('./lib/main/webcam-proxy.js').fetchStill(lanServerStore, id),
-  shrink: (buf, side, quality) => {
+  // Decoded once per frame (its size already checked from the header), re-encoded per rung.
+  decode: (buf) => {
     const { nativeImage } = require('electron');
     const img = nativeImage.createFromBuffer(buf);
     if (img.isEmpty()) return null;
     const s = img.getSize();
-    const small = Math.max(s.width, s.height) > side
-      ? img.resize(s.width >= s.height ? { width: side, quality: 'good' } : { height: side, quality: 'good' })
-      : img;
-    const z = small.getSize();
-    return { jpeg: small.toJPEG(quality), w: z.width, h: z.height };
+    return {
+      encode: (side, quality) => {
+        const small = Math.max(s.width, s.height) > side
+          ? img.resize(s.width >= s.height ? { width: side, quality: 'good' } : { height: side, quality: 'good' })
+          : img;
+        const z = small.getSize();
+        return { jpeg: small.toJPEG(quality), w: z.width, h: z.height };
+      },
+    };
   },
   seal: (plain, dek) => require('./lib/sync-crypto.js').encryptStore(plain, dek),
   keepAwake: require('./lib/main/camera-keep-awake.js').createCameraKeepAwake(),
@@ -8235,7 +8240,12 @@ const cloudCameraUploader = require('./lib/main/cloud-camera-uploader.js').creat
   log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
 });
 app.on('will-quit', () => { try { cloudCameraUploader.shutdown(); } catch (_) { /* quitting */ } });
-ipcMain.handle('hub:cloud-cameras-state', async () => {
+// The row's state as main knows it: no network, so a redraw on 'changed' costs nothing (Fable H1).
+ipcMain.handle('hub:cloud-cameras-state', () => {
+  try { return cloudCameraUploader.state(); } catch (_) { return { shown: false }; }
+});
+// Asks Khayt Cloud who holds the place: only when the row is opened.
+ipcMain.handle('hub:cloud-cameras-refresh', async () => {
   try { return await cloudCameraUploader.refresh(); } catch (_) { return { shown: false }; }
 });
 ipcMain.handle('hub:cloud-cameras-set', async (_e, on) => {
