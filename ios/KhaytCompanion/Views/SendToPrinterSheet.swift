@@ -1,0 +1,242 @@
+import SwiftUI
+
+/// Send to printer (iPhone frame 563:3, approved Dec 20): the Mac's sheet,
+/// asked from a job's page. It opens on the job's own printer and its newest
+/// sliced file, as the Mac's does.
+///
+/// UNLIKE THE MAC, "Start printing when it arrives" is OFF every time the
+/// sheet opens, and turning it on asks once more before anything goes (the
+/// standing rule: the phone may upload, and never starts a print without an
+/// explicit tap). The Mac refuses a start anyway unless the printer is idle
+/// and its bed was said clear after its last print; the files list says so
+/// before anyone taps, and the switch is disabled then.
+struct SendToPrinterSheet: View {
+    let jobId: String
+    let jobTitle: String
+    let jobMachineId: String?
+    let printers: [MachineInfo]
+    let road: any PrinterSendRoad
+
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var machineId = ""
+    @State private var answer: PrinterSend.FilesAnswer?
+    @State private var fileId: String?
+    /// Off on every open; never carried from the last send.
+    @State private var start = false
+    @State private var loading = false
+    @State private var asking = false
+    /// The send in flight: one id per tap, reused for a retry.
+    @State private var pending: PrinterSend.Body?
+    @State private var sending = false
+    @State private var result: PrinterSend.Answer?
+
+    private var printerName: String {
+        printers.first { $0.id == machineId }?.name ?? machineId
+    }
+    private var rows: [PrinterSend.FileRow] { answer?.files ?? [] }
+    private var chosen: PrinterSend.FileRow? { rows.first { $0.id == fileId } }
+    private var mayStart: Bool { answer?.printer?.mayStart == true }
+    private var canSend: Bool {
+        guard let chosen, chosen.sendable, !chosen.blocked, !sending, !loading else { return false }
+        return result.map { !$0.isDone } ?? true
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(jobTitle)
+                        .font(.khayt(14, .medium, relativeTo: .subheadline))
+                        .foregroundStyle(KhaytDesign.textMuted)
+                        .lineLimit(1)
+                }
+                .listRowBackground(Color.clear)
+                if printers.isEmpty {
+                    Section { Text(L10n.tr("send.no_printers")).foregroundStyle(KhaytDesign.attention) }
+                } else {
+                    choices
+                    if let result { outcome(result) }
+                }
+            }
+            .navigationTitle(L10n.tr("send.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.tr(result?.isDone == true ? "common.done" : "common.cancel")) { dismiss() }
+                }
+                if !printers.isEmpty, result?.isDone != true {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.tr(start ? "send.and_print" : "send.only")) {
+                            if start { asking = true } else { Task { await send(start: false) } }
+                        }
+                        .disabled(!canSend)
+                    }
+                }
+            }
+            // The second explicit tap: nothing starts without it.
+            .alert(L10n.format("send.ask.title", printerName), isPresented: $asking) {
+                Button(L10n.tr("common.cancel"), role: .cancel) {}
+                Button(L10n.tr("send.ask.start")) { Task { await send(start: true) } }
+            } message: {
+                Text(L10n.tr("send.ask.body"))
+            }
+        }
+        .task {
+            guard machineId.isEmpty else { return }
+            machineId = PrinterSend.opening(machineId: jobMachineId, among: printers) ?? ""
+            await load()
+        }
+        .onChange(of: machineId) { _, _ in
+            // Another printer: what it can run and whether it may start are its own.
+            start = false
+            result = nil
+            pending = nil
+            Task { await load() }
+        }
+        .onChange(of: fileId) { _, _ in
+            result = nil
+            pending = nil
+        }
+        .onChange(of: start) { _, _ in pending = nil }
+    }
+
+    // MARK: - The choices
+
+    @ViewBuilder
+    private var choices: some View {
+        Section {
+            Picker(L10n.tr("send.printer"), selection: $machineId) {
+                ForEach(printers) { m in
+                    Text(m.name ?? m.id).tag(m.id)
+                }
+            }
+            .pickerStyle(.navigationLink)
+            .disabled(sending)
+
+            if loading {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(L10n.tr("send.loading")).foregroundStyle(KhaytDesign.textMuted)
+                }
+            } else if let answer, !answer.ok {
+                Text(PrinterSend.sentence(PrinterSend.Answer(ok: false, reason: answer.reason), printer: printerName))
+                    .foregroundStyle(KhaytDesign.attention)
+                Button(L10n.tr("send.try_again")) { Task { await load() } }
+            } else if rows.isEmpty {
+                Text(L10n.tr("send.no_files")).foregroundStyle(KhaytDesign.attention)
+            } else {
+                Picker(L10n.tr("send.file"), selection: $fileId) {
+                    ForEach(rows) { r in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.name).lineLimit(2)
+                            let note = PrinterSend.fileNote(r)
+                            if !note.isEmpty {
+                                Text(note)
+                                    .font(.khayt(12.5, relativeTo: .caption))
+                                    .foregroundStyle(KhaytDesign.textMuted)
+                            }
+                        }
+                        .tag(Optional(r.id))
+                        // A model, or a file this printer can't run: shown, never picked.
+                        .selectionDisabled(!r.sendable)
+                    }
+                }
+                .pickerStyle(.navigationLink)
+                .disabled(sending)
+                if let chosen {
+                    if chosen.blocked {
+                        Label(L10n.tr("send.why.blocked"), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(KhaytDesign.attention)
+                    } else if !chosen.warnings.isEmpty {
+                        Label(L10n.tr("send.checks.warn"), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(KhaytDesign.attention)
+                    } else if chosen.checkedClean {
+                        Text(L10n.tr("send.checks.ok"))
+                            .font(.khayt(14, .medium, relativeTo: .subheadline))
+                            .foregroundStyle(KhaytDesign.done)
+                    }
+                }
+            }
+        }
+        if !loading, answer?.ok == true, !rows.isEmpty {
+            Section {
+                Toggle(L10n.tr("send.start"), isOn: $start)
+                    .disabled(!mayStart || sending)
+            } footer: {
+                // Off: where the file waits. On: what starting means (the ask says it again).
+                Text(PrinterSend.startNote(answer?.printer) ?? L10n.tr(start ? "send.ask.body" : "send.start.off_note"))
+            }
+        }
+    }
+
+    // MARK: - The answer
+
+    @ViewBuilder
+    private func outcome(_ a: PrinterSend.Answer) -> some View {
+        Section {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if a.isSending { ProgressView() }
+                Text(PrinterSend.sentence(a, printer: printerName))
+                    .foregroundStyle(a.ok && a.state != "failed" ? KhaytDesign.ink : KhaytDesign.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // Nothing came back: the same send again (same id), never a new one.
+            if !a.ok, ["no-answer", "unreachable", "unreadable", "busy"].contains(a.reason ?? ""), pending != nil {
+                Button(L10n.tr("send.try_again")) { Task { await send(start: pending?.start ?? false, again: true) } }
+            }
+        }
+    }
+
+    // MARK: - Calls
+
+    private func load() async {
+        guard !machineId.isEmpty else { return }
+        loading = true
+        let got = await road.files(machineId: machineId, jobId: jobId)
+        loading = false
+        answer = got
+        fileId = PrinterSend.openingFile(got.files ?? [])
+        if got.printer?.mayStart != true { start = false }
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "KhaytSendStep") {
+        case "start"?: if mayStart { start = true }
+        case "ask"?: if mayStart { start = true; asking = true }
+        case "sent"?: result = PrinterSend.Answer(ok: true, sendId: "shot", state: "sent")
+        case "printing"?: start = mayStart; result = PrinterSend.Answer(ok: true, sendId: "shot", state: "printing")
+        case "refused"?: start = false; result = PrinterSend.Answer(ok: false, reason: "start-refused", why: "bed-not-clear")
+        default: break
+        }
+        #endif
+    }
+
+    /// One tap: a new send id. `again`: the same body, the same id.
+    private func send(start wanted: Bool, again: Bool = false) async {
+        guard let fileId else { return }
+        let body: PrinterSend.Body
+        if again, let pending { body = pending } else {
+            body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: jobId, file: fileId, start: wanted)
+            pending = body
+        }
+        sending = true
+        defer { sending = false }
+        let printer = machineId
+        var got = await road.send(machineId: printer, body: body)
+        result = got
+        // The upload runs on the Mac: ask how it went, every 2 s, for as long
+        // as the sheet is open (an upload can take minutes).
+        var misses = 0
+        while got.isSending, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(2))
+            let next = await PrinterSend.state(of: body, on: printer, road: road)
+            if !next.ok, next.reason == "no-answer" || next.reason == "unreachable" {
+                misses += 1
+                if misses >= 5 { result = next; return }
+                continue
+            }
+            misses = 0
+            got = next
+            result = got
+        }
+    }
+}

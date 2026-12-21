@@ -147,6 +147,13 @@ struct KhaytCompanionApp: App {
     private static func openForScreenshots(_ api: KhaytAPIClient, settings: ConnectionSettings) {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "KhaytSampleShop") { try? api.openSampleShop() }
+        // `-KhaytSendShot idle|busy|bed` (with the sample shop): Send to printer
+        // answered by a stub (frame 563:3); `-KhaytOpen order:<id>` then
+        // `-KhaytSendStep open|start|ask|sent|printing|refused`.
+        if let scene = defaults.string(forKey: "KhaytSendShot") {
+            KhaytAPIClient.debugSendRoad = SampleSendRoad(scene: scene)
+            KhaytAPIClient.debugSendPrinters = SampleSendRoad.printers
+        }
         // `-KhaytGrants cancel-job,decline-quote,mark-delivered` (with the
         // sample shop): a manager's phone without the book, the Mac listing
         // these in `can` (J11 B2 screenshots).
