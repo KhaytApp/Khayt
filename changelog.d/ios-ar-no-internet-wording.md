@@ -1,0 +1,1 @@
+- iPhone: in Arabic, "Make no internet calls" now reads «عدم إجراء أي اتصال بالإنترنت», as on the Mac and the desktop, on its switch and in the blocked message.
