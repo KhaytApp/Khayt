@@ -58,7 +58,9 @@ struct RuleSettingsGuardTests {
         // the heavy ones). None reads a heavy key or copies settings; it trims for all.
         "refundDoor",
         "aiFeatures", "applyJobEdit", "bnpl", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
-        "contentLanguages", "creditNote", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
+        // creditRoom (#3513): lib/invoice-reversal.js amountPlaces/creditRoom read only the
+        // currency (KhaytOrderMoney.orderCurrency) and the tax keys (orderGrossRaw), and return a number.
+        "contentLanguages", "creditNote", "creditRoom", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderNextSteps", "overhead",
         "owedBackInBase", "owedByOrder", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
