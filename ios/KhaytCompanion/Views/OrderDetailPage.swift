@@ -945,7 +945,7 @@ struct OrderDetailPage: View {
                     Button { crediting = true } label: {
                         Text(L10n.tr("reversal.credit.menu"))
                         Text(reversal.voided ? L10n.tr("reversal.void.already")
-                             : reversal.mayCredit ? L10n.format("reversal.credit.room", Money.text(reversal.room, currency))
+                             : reversal.mayCredit ? L10n.format("reversal.credit.room", Money.text(reversal.room, currency, places: reversal.places))
                              : L10n.tr("reversal.credit.nothing_left"))
                     }
                     .disabled(!reversal.mayCredit || isUpdating)
@@ -1971,7 +1971,7 @@ struct JobMoneyCard: View {
                 Button { onCredit?(credit.id) } label: {
                     line(L10n.tr("reversal.credit.title"),
                          sub: [credit.reason, DueDateParser.display(credit.issuedAt) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")) {
-                        Text("− " + Money.text(credit.amount, currency)).foregroundStyle(KhaytDesign.late)
+                        Text("− " + Money.text(credit.amount, currency, places: reversal.places)).foregroundStyle(KhaytDesign.late)
                     }
                 }
                 .buttonStyle(.plain)

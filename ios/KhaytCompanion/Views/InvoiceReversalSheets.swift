@@ -4,8 +4,10 @@ import KhaytCore
 /// A credit note: how much, and why (signed frame 270:3 · B). The amount opens
 /// EMPTY, "Up to" what is left uncredited, and can be no more; crediting all
 /// of it is its own button, sent by name (`full`), as on the desktop (#3292,
-/// UI review Dec 13 item 7). It is in the job's own currency. The Mac's
-/// `CreditNoteSheet`, on the phone.
+/// UI review Dec 13 item 7). It is in the job's own currency, typed and shown
+/// at its places (a KWD job's fils, JPY's whole yen: `state.places`, after
+/// #3513), and says so to the rule (`seenPlaces`), as the desktop does. The
+/// Mac's `CreditNoteSheet`, on the phone.
 struct CreditNoteSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
@@ -39,26 +41,37 @@ struct CreditNoteSheet: View {
     }
 
     private var typed: Double? { SpoolDraft.price(amount) }
-    private var valid: Bool { Self.mayIssue(typed: typed, room: state.room, full: full) }
-    private var roomText: String { String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), state.room) }
+    private var valid: Bool { Self.mayIssue(typed: typed, room: state.room, full: full, places: state.places) }
+    private var roomText: String { Self.boxText(state.room, places: state.places) }
+    private func money(_ amount: Double) -> String { Money.text(amount, currency, places: state.places) }
 
-    /// Save is on for Credit in full, or a typed amount from one cent up to
-    /// what is left (the rule rounds to the cent: 0.004 is no amount).
-    nonisolated static func mayIssue(typed: Double?, room: Double, full: Bool) -> Bool {
-        if full { return room >= 0.01 }
-        guard let typed else { return false }
-        return (typed * 100).rounded() >= 1 && typed <= room + 0.005
+    /// What Credit in full puts in the box: what is left, at the job's places
+    /// (1.234 for a KWD job, never 1.23).
+    nonisolated static func boxText(_ room: Double, places: Int) -> String {
+        String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), room)
     }
 
-    /// Above what is left: said in red, and Save stays off.
-    nonisolated static func overRoom(typed: Double?, room: Double) -> Bool { (typed ?? 0) > room + 0.005 }
+    /// Save is on for Credit in full, or a typed amount from one unit at the
+    /// job's places (a cent; a KWD job's fils) up to what is left. The rule
+    /// rounds at those places: under half a unit is no amount.
+    nonisolated static func mayIssue(typed: Double?, room: Double, full: Bool, places: Int = 2) -> Bool {
+        let unit = InvoiceReversalState.unit(places)
+        if full { return room >= unit - 1e-9 }
+        guard let typed else { return false }
+        return typed >= unit * 0.5 - 1e-9 && !overRoom(typed: typed, room: room, places: places)
+    }
+
+    /// Above what is left (by half a unit or more): said in red, and Save stays off.
+    nonisolated static func overRoom(typed: Double?, room: Double, places: Int = 2) -> Bool {
+        (typed ?? 0) >= room + 0.5 * InvoiceReversalState.unit(places) - 1e-9
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(L10n.format("reversal.credit.ref", order.reference, order.displayTitle,
-                                     Money.text(state.price, currency)))
+                                     money(state.price)))
                         .font(.khayt(13.5, relativeTo: .subheadline))
                         .foregroundStyle(KhaytDesign.note)
                         .fixedSize(horizontal: false, vertical: true)
@@ -66,13 +79,13 @@ struct CreditNoteSheet: View {
                         V2Note(text: L10n.tr("reversal.credit.voided_meanwhile"))
                     } else if !state.hasInvoice {
                         V2Note(text: L10n.tr("reversal.credit.no_invoice_meanwhile"))
-                    } else if state.room < 0.01 {
+                    } else if state.room < state.unit - 1e-9 {
                         V2Note(text: L10n.tr("reversal.credit.nothing_left"))
                     } else {
                         V2FieldCard {
                             V2Field(label: L10n.format("reversal.credit.amount", currency ?? "")) {
                                 TextField(L10n.tr("reversal.credit.amount.plain"), text: $amount,
-                                          prompt: Text(L10n.format("cn.up_to", Money.text(state.room, currency))))
+                                          prompt: Text(L10n.format("cn.up_to", money(state.room))))
                                     .keyboardType(.decimalPad)
                                     .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                             }
@@ -83,11 +96,11 @@ struct CreditNoteSheet: View {
                                     .font(.khayt(16, relativeTo: .body))
                             }
                         }
-                        if Self.overRoom(typed: typed, room: state.room) {
-                            V2Note(text: L10n.format("cn.over_room", Money.text(state.room, currency)), tone: KhaytDesign.late)
+                        if Self.overRoom(typed: typed, room: state.room, places: state.places) {
+                            V2Note(text: L10n.format("cn.over_room", money(state.room)), tone: KhaytDesign.late)
                                 .accessibilityIdentifier("credit.over_room")
                         } else {
-                            V2Note(text: L10n.format("reversal.credit.room", Money.text(state.room, currency)))
+                            V2Note(text: L10n.format("reversal.credit.room", money(state.room)))
                         }
                         if let error { V2Note(text: error, tone: KhaytDesign.late) }
                         V2PrimaryButton(title: L10n.tr("reversal.credit.generate"), busy: isSaving, disabled: !valid) {
@@ -132,7 +145,8 @@ struct CreditNoteSheet: View {
         do {
             let id = try await api.issueCreditNote(orderId: order.id, amount: min(sent, state.room),
                                                    reason: reason.trimmingCharacters(in: .whitespacesAndNewlines),
-                                                   seenRoom: state.room, full: full, currency: currency)
+                                                   seenRoom: state.room, seenPlaces: state.places,
+                                                   full: full, currency: currency)
             CompanionHaptics.success()
             dismiss()
             await onIssued(id)
@@ -148,7 +162,7 @@ struct CreditNoteSheet: View {
             // The job as the book holds it now. A different room clears the
             // amount: the next note is typed against what is really left.
             if let now = await api.reversalState(orderId: order.id), now != state {
-                if abs(now.room - state.room) > 0.005 { amount = ""; full = false }
+                if abs(now.room - state.room) >= 0.5 * now.unit - 1e-9 || now.places != state.places { amount = ""; full = false }
                 state = now
             }
         }

@@ -50,7 +50,13 @@ struct InvoiceReversalState: Equatable {
     /// A phone job still owed its number: no invoice is issued yet, so none is voided or
     /// credited (Fable, #3493 PR C MED 7).
     var owesNumber: Bool = false
-    var mayCredit: Bool { hasInvoice && !owesNumber && !voided && !fullyCredited && room >= 0.01 }
+    /// The places a note on this job is typed and shown at (`creditPlaces`,
+    /// the desktop's `creditAmountPlaces`): a KWD job's fils, JPY's yen.
+    var places: Int = 2
+    /// One unit at those places: the least a note can be for.
+    var unit: Double { Self.unit(places) }
+    nonisolated static func unit(_ places: Int) -> Double { pow(10, -Double(places)) }
+    var mayCredit: Bool { hasInvoice && !owesNumber && !voided && !fullyCredited && room >= unit - 1e-9 }
     var mayVoid: Bool { hasInvoice && !owesNumber && !voided }
 
     /// The Mac's `Shop.hasInvoice`: not a quote, not cancelled, priced.
@@ -67,7 +73,7 @@ struct InvoiceReversalState: Equatable {
     }
 
     /// Read off the job as the book holds it; `room` is the rule's.
-    nonisolated static func read(_ order: [String: JSONValue], room: Double) -> InvoiceReversalState {
+    nonisolated static func read(_ order: [String: JSONValue], room: Double, places: Int = 2) -> InvoiceReversalState {
         func text(_ v: JSONValue?) -> String? {
             if case .string(let s)? = v, !s.isEmpty { return s }
             return nil
@@ -95,7 +101,8 @@ struct InvoiceReversalState: Equatable {
         return InvoiceReversalState(hasInvoice: hasInvoice(order), voidedAt: voidedAt,
                                     voidedReason: text(order["voidedReason"]) ?? "", credits: credits,
                                     fullyCredited: credited, room: room, price: price,
-                                    giftCardPaid: paidByGiftCard(order), owesNumber: InvoiceOwner.owesNumber(order))
+                                    giftCardPaid: paidByGiftCard(order), owesNumber: InvoiceOwner.owesNumber(order),
+                                    places: places)
     }
 }
 
@@ -153,8 +160,8 @@ extension BookWriter {
     /// typed 40 is never silently issued as 30, nor issued twice.
     func issueCreditNote(orderId: String, amount: Double, reason: String, engine: KhaytEngine,
                          nothingLeft: String, noAmount: String = L10n.tr("cn.no_amount"),
-                         full: Bool = false, seenRoom: Double? = nil, language: String = "en",
-                         now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
+                         full: Bool = false, seenRoom: Double? = nil, seenPlaces: Int? = nil,
+                         language: String = "en", now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
         var issued: JSONValue?
         let written = try await reverse(orderId, as: BookEdit(.creditNote, orderId)) { order, store in
             if case .object(let o) = order, InvoiceReversalState.paidByGiftCard(o) {
@@ -167,9 +174,21 @@ extension BookWriter {
                 if let v = o["voidedAt"], v != .null { throw CreditChanged.voided }
                 guard InvoiceReversalState.hasInvoice(o) else { throw CreditChanged.noInvoice }
             }
+            // The shop's settings and customers (Dec 21, after #3513): a job with
+            // no currency of its own is credited in its customer's or the shop's
+            // places, as the desktop credits it, never read at the cent.
+            var live: [String: JSONValue] = [:]
+            if case .object(let st)? = store["settings"] { live = st }
+            var clients: [JSONValue] = []
+            if case .array(let c)? = store["clients"] { clients = c }
             if let seenRoom {
-                let room = try await engine.creditRoom(order)
-                if abs(room - seenRoom) > 0.005 { throw CreditChanged.room(room) }
+                let room = try await engine.creditRoom(order, settings: live, clients: clients)
+                // A sheet that showed the job's places is judged at them, exactly:
+                // any move of one unit (`seenRoomMoved` with `exact`). One from
+                // before places, at the cent, as it always was.
+                let moved = seenPlaces.map { abs(room - seenRoom) >= 0.5 * InvoiceReversalState.unit($0) - 1e-9 }
+                    ?? (abs(room - seenRoom) > 0.005)
+                if moved { throw CreditChanged.room(room) }
             }
             // Numbered as the desktop and the Mac number it (#3075, #3086):
             // the next CN-{year}-{seq4} past every number in the book. The
@@ -189,8 +208,6 @@ extension BookWriter {
             // what, and the seller and VAT of the invoice it reverses, kept on
             // the note so a reprint is this paper; and what it reverses split
             // in the invoice's own tax (`issuedSettings`), stamped on the note.
-            var live: [String: JSONValue] = [:]
-            if case .object(let st)? = store["settings"] { live = st }
             let context = await BookReader.creditNoteContext(store: store, row: order, engine: engine, language: language)
             // The tax is worked out only from settings that are the shop's
             // (`lib/invoice-document.js invoiceTaxOf`'s rule): from none, or
@@ -212,11 +229,14 @@ extension BookWriter {
                                                   id: Self.creditNoteId(now), issued: snapshot,
                                                   settings: live, language: language, counter: counter,
                                                   year: Self.bookYear(now), book: orders, tax: tax,
-                                                  stampInvoice: true, full: full)
+                                                  stampInvoice: true, full: full, seenRoom: seenRoom,
+                                                  clients: clients, seenPlaces: seenPlaces)
             guard out.ok else {
                 // What is left moved under the note (the rule's `changed`): said with
                 // what is left now, as the desktop's cn.room_changed (#3330 follow-up).
-                if out.error == "changed" { throw CreditChanged.room(try await engine.creditRoom(order)) }
+                if out.error == "changed" {
+                    throw CreditChanged.room(try await engine.creditRoom(order, settings: live, clients: clients))
+                }
                 throw ReversalRefused(sentence: out.error == "no_amount" ? noAmount : nothingLeft)
             }
             // Whether the paper was issued with its ZATCA QR, kept on the
@@ -341,8 +361,15 @@ extension BookReader {
     /// rule's room for another credit note. Nil when the job is not in the book.
     func reversalState(orderId: String) async throws -> InvoiceReversalState? {
         guard let row = Self.orderRow(try wholeBook(), orderId), case .object(let order) = row else { return nil }
-        let room = (try? await sharedEngine().creditRoom(row)) ?? 0
-        return InvoiceReversalState.read(order, room: room)
+        let store = try wholeBook()
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = store["settings"] { settings = s }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        let engine = try sharedEngine()
+        let room = (try? await engine.creditRoom(row, settings: settings, clients: clients)) ?? 0
+        let places = (try? await engine.creditPlaces(row, settings: settings, clients: clients)) ?? 2
+        return InvoiceReversalState.read(order, room: room, places: places)
     }
 
     /// What a void would put on the waste log: the parts' weight and material.
@@ -572,13 +599,14 @@ extension KhaytAPIClient {
 
     /// Issue a credit note, with the Mac, and return its id.
     func issueCreditNote(orderId: String, amount: Double, reason: String, seenRoom: Double,
-                         full: Bool = false, currency: String? = nil) async throws -> String? {
+                         seenPlaces: Int? = nil, full: Bool = false, currency: String? = nil) async throws -> String? {
         var note: JSONValue?
         do {
             try await withTheMac { book, engine in
                 let out = try await BookWriter(book: book).issueCreditNote(orderId: orderId, amount: amount, reason: reason,
                                                                            engine: engine, nothingLeft: L10n.tr("reversal.credit.nothing_left"),
-                                                                           full: full, seenRoom: seenRoom, language: L10n.contentLanguage)
+                                                                           full: full, seenRoom: seenRoom, seenPlaces: seenPlaces,
+                                                                           language: L10n.contentLanguage)
                 note = out.note
                 return out.written
             }
@@ -587,8 +615,9 @@ extension KhaytAPIClient {
         } catch BookWriter.CreditChanged.noInvoice {
             throw KhaytAPIError.server(L10n.tr("reversal.credit.no_invoice_meanwhile"))
         } catch BookWriter.CreditChanged.room(let room) {
-            throw KhaytAPIError.server(room < 0.01 ? L10n.tr("reversal.credit.nothing_left")
-                                                   : L10n.format("cn.room_changed", Money.text(room, currency)))
+            let places = seenPlaces ?? 2
+            throw KhaytAPIError.server(room < InvoiceReversalState.unit(places) - 1e-9 ? L10n.tr("reversal.credit.nothing_left")
+                                                   : L10n.format("cn.room_changed", Money.text(room, currency, places: places)))
         }
         if case .object(let n)? = note, case .string(let id)? = n["id"] { return id }
         return nil

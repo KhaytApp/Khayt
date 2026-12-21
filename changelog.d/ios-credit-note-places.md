@@ -1,0 +1,1 @@
+- iPhone: a credit note is typed and shown at the job's own currency's decimals, as on the desktop. A KWD, BHD or OMR job takes fils (1.234, not 1.23), JPY whole yen, and Credit in full on a KWD job closes it exactly. A job with no currency of its own is credited in its customer's currency, or the shop's.

@@ -9897,6 +9897,25 @@ public actor KhaytEngine {
                           [order, .object(ruleSettings(settings)), .array(clients)], as: Double.self)
     }
 
+    /// The places a credit note on this job is typed, shown and judged at —
+    /// `lib/invoice-reversal.js amountPlaces` (the desktop's `creditAmountPlaces`):
+    /// the job's currency, else its customer's, else the shop's; KWD/BHD/OMR 3,
+    /// JPY 0, else 2. A sheet that shows these passes them as `seenPlaces`.
+    /// Native (no JS crossing): the order-currency rule (`OrderFiguresRule`)
+    /// and the currencies table (`CurrencyDigits`), held to lib by
+    /// `CreditNotePlacesVectorTests`.
+    public func creditPlaces(_ order: JSONValue, settings: [String: JSONValue] = [:],
+                             clients: [JSONValue] = []) throws -> Int {
+        Self.creditPlaces(order, settings: settings, clients: clients)
+    }
+
+    public nonisolated static func creditPlaces(_ order: JSONValue, settings: [String: JSONValue] = [:],
+                                                clients: [JSONValue] = []) -> Int {
+        let code = OrderFiguresRule.orderCurrency(order, .init(settings: settings, clients: clients, orders: nil))
+        let d = OrderFiguresRule.minorDigits(code)
+        return (0...3).contains(d) ? d : 2
+    }
+
     /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the
     /// paper's snapshot AS ISSUED (`note.issued`, #2977), so "Print again"
     /// reprints this paper and not one re-derived from the job, the customer
@@ -9938,7 +9957,7 @@ public actor KhaytEngine {
           // What the sheet showed as "up to" (#3317): lib refuses `changed`, with the room now, if it moved.
           + " if (ARG16 != null) opts.seenRoom = ARG16;"
           // A sheet that showed the job's own places says so (`seenPlaces`): judged exactly, no cent of
-          // grace. The Mac's and the phone's sheets round to the cent today, so they leave it out.
+          // grace. The phone's sheet shows them (`creditPlaces`); the Mac's still rounds to the cent and leaves it out.
           + " if (ARG18 != null) opts.seenPlaces = ARG18;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
