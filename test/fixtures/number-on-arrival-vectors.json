@@ -1,5 +1,5 @@
 {
-  "about": "Invoice numbers given to a phone job (Dev Hub for Turki, Dec 21; Fable on #3520). Generated from the desktop's lib/ by a script; the Mac's Swift port replays it. merge: keepNumbers(log=[incoming], held=[held], {incoming: brought, settled: []}). Two copies numbered on arrival with different numbers, not the renumber tool's (renumberedFrom on either) and not one computer's own (same issuedAt and numberedBy), settle to one: a number already voided on either copy never comes back; then a number on paper (zatcaSubmission.status \"accepted\", or a credit note with issuedAt) stands; then the first issued (issuedAt earliest, a missing or unparseable one FIRST; then numberedBy lowest, none last; then the lower number). The number, numberedOnArrival, issueDate, issuedAt, numberedBy and renumberedFrom come from the one that stands. voidedNumbers: [{number, reason:\"duplicate\", by?, issuedAt?, used?, ok?}], the union of both copies, sorted by number, never the number that stands; used/ok on either is kept. A same-number copy gets the flag and missing issue fields back, and two different issuedAt settle to the first. `brought`: copies the write brought that lost on rev, compared all the same. merge3: every order and grouping of three copies gives expect.job. allocate: allocateInvoice(settings, year, printLog) reads voidedNumbers[].number and renumberedFrom too. arrival: numberOnArrival(book, year, computer, {only, now}); `again` is a second run. A late number stamps issueDate (the local day of now), issuedAt (now, ISO) and numberedBy; with `now` its year is issueDate's. localNow: `now` has no zone (the computer's local time); issuedAt is then left out of expect and is new Date(now).toISOString(). taxDates are payment-terms invoiceDate, paperDates paperDate. THE TAX PERIOD DOES NOT FOLLOW issueDate IN THIS RELEASE (Fable #12, parked for Turki): invoiceDate, the VAT return, the P&L and the accountant's export keep the job's day; issueDate drives only the printed day (paperDate), the credit note's snapshot of it, and the number's year. adopt_return: adopt on B, numberOnArrival on A stale, merged both ways, then A's next number. phone_write: lan-store-deltas phoneNeverNumbers: a phone's printLog record carries the book's number fields (invoiceNumber, invoiceNum, numberedOnArrival, issueDate, issuedAt, numberedBy, renumberedFrom, voidedNumbers) or none. dates: invoiceDate / taxPointDate / paperDate / the credit-note snapshot's day. tax_point: a job owed its number is neither a tax point, an invoice, nor issued. expect.job(s) show only the number fields.",
+  "about": "Invoice numbers given to a phone job (Dev Hub for Turki, Dec 21; Fable on #3520). Generated from the desktop's lib/ by a script; the Mac's Swift port replays it. merge: keepNumbers(log=[incoming], held=[held], {incoming: brought, settled: []}). Two copies numbered on arrival with different numbers settle to one, unless one is the other renumbered (its renumberedFrom names the other's number) or both carry the same issuedAt and numberedBy (one computer's own change); and ANY two different numbers settle when either is voided on either copy (L10, whatever the flag): a number already voided on either copy never comes back; then a number on paper (zatcaSubmission.status \"accepted\", or a credit note with issuedAt) stands; then the first issued (issuedAt earliest, a missing or unparseable one FIRST; then numberedBy lowest, none last; then the lower number). The number, numberedOnArrival, issueDate, issuedAt, numberedBy and renumberedFrom come from the one that stands. voidedNumbers: [{number, reason:\"duplicate\", by?, issuedAt?, used?, replaced?, ok?}] (replaced: the loser's own renumberedFrom), the union of both copies, sorted by number, never the number that stands; used/ok on either is kept. Two different numbers NOT settled (a renumber pair, one computer's own change; both numberedOnArrival) are taken by rev, and the one that does not stand is written down: as the standing copy's renumberedFrom, else a voidedNumbers row with reason \"renumbered\". A same-number copy gets the flag and missing issue fields back, and two different issuedAt settle to the first. `brought`: copies the write brought that lost on rev, compared all the same. merge3: every order and grouping of three copies gives expect.job. allocate: allocateInvoice(settings, year, printLog) reads voidedNumbers[].number, voidedNumbers[].replaced and renumberedFrom too. arrival: numberOnArrival(book, year, computer, {only, now}); `again` is a second run. A late number stamps issueDate (the local day of now), issuedAt (now, ISO) and numberedBy; with `now` its year is issueDate's. localNow: `now` has no zone (the computer's local time); issuedAt is then left out of expect and is new Date(now).toISOString(). taxDates are payment-terms invoiceDate, paperDates paperDate. THE TAX PERIOD DOES NOT FOLLOW issueDate IN THIS RELEASE (Fable #12, parked for Turki): invoiceDate, the VAT return, the P&L and the accountant's export keep the job's day; issueDate drives only the printed day (paperDate), the credit note's snapshot of it, and the number's year. adopt_return: adopt on B, numberOnArrival on A stale, merged both ways, then A's next number. phone_write: lan-store-deltas phoneNeverNumbers: a phone's printLog record carries the book's number fields (invoiceNumber, invoiceNum, numberedOnArrival, issueDate, issuedAt, numberedBy, renumberedFrom, voidedNumbers) or none. dates: invoiceDate / taxPointDate / paperDate / the credit-note snapshot's day. tax_point: a job owed its number is neither a tax point, an invoice, nor issued. expect.job(s) show only the number fields.",
   "cases": [
     {
       "kind": "merge",
@@ -434,6 +434,315 @@
     },
     {
       "kind": "merge",
+      "name": "B renumbered its 0042 to 0050; A returns with 0009: 0050 stands (B issued first), 0009 voided",
+      "incoming": {
+        "id": "PR5",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0009",
+        "invoiceNum": "INV-2026-0009",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-21T10:00:00.000Z",
+        "issueDate": "2026-12-21"
+      },
+      "held": {
+        "id": "PR5",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0050",
+        "invoiceNum": "INV-2026-0050",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "renumberedFrom": "INV-2026-0042"
+      },
+      "expect": {
+        "kept": [
+          "PR5"
+        ],
+        "settled": [
+          "PR5"
+        ],
+        "job": {
+          "id": "PR5",
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "issuedAt": "2026-12-20T08:00:00.000Z",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ],
+          "renumberedFrom": "INV-2026-0042"
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "the same, the other order",
+      "incoming": {
+        "id": "PR5",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0050",
+        "invoiceNum": "INV-2026-0050",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "renumberedFrom": "INV-2026-0042"
+      },
+      "held": {
+        "id": "PR5",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0009",
+        "invoiceNum": "INV-2026-0009",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-21T10:00:00.000Z",
+        "issueDate": "2026-12-21"
+      },
+      "expect": {
+        "kept": [
+          "PR5"
+        ],
+        "settled": [
+          "PR5"
+        ],
+        "job": {
+          "id": "PR5",
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "issuedAt": "2026-12-20T08:00:00.000Z",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ],
+          "renumberedFrom": "INV-2026-0042"
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "the copy a renumber came from wins on rev (an undo, or a settle elsewhere): the renumber's 0050 is voided as renumbered, never lost",
+      "incoming": {
+        "id": "PR7",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "held": {
+        "id": "PR7",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0050",
+        "invoiceNum": "INV-2026-0050",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20",
+        "renumberedFrom": "INV-2026-0042"
+      },
+      "expect": {
+        "kept": [
+          "PR7"
+        ],
+        "settled": [
+          "PR7"
+        ],
+        "job": {
+          "id": "PR7",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "issuedAt": "2026-12-20T08:00:00.000Z",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0050",
+              "reason": "renumbered",
+              "by": "compB",
+              "issuedAt": "2026-12-20T08:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "the same, the book's 0042 stood on rev and the renumbered copy was brought",
+      "incoming": {
+        "id": "PR7",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "held": {
+        "id": "PR7",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0042",
+        "invoiceNum": "INV-2026-0042",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-20T08:00:00.000Z",
+        "issueDate": "2026-12-20"
+      },
+      "brought": [
+        {
+          "id": "PR7",
+          "status": "completed",
+          "price": 50,
+          "date": "2026-12-10",
+          "timestamp": "2026-12-10T09:00:00Z",
+          "rev": 3,
+          "numberedOnArrival": true,
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
+          "numberedBy": "compB",
+          "issuedAt": "2026-12-20T08:00:00.000Z",
+          "issueDate": "2026-12-20",
+          "renumberedFrom": "INV-2026-0042"
+        }
+      ],
+      "expect": {
+        "kept": [
+          "PR7"
+        ],
+        "settled": [
+          "PR7"
+        ],
+        "job": {
+          "id": "PR7",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-20",
+          "issuedAt": "2026-12-20T08:00:00.000Z",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0050",
+              "reason": "renumbered",
+              "by": "compB",
+              "issuedAt": "2026-12-20T08:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
+      "name": "a renumbered copy loses: its void row keeps the number it replaced (replaced)",
+      "incoming": {
+        "id": "PR6",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0050",
+        "invoiceNum": "INV-2026-0050",
+        "numberedBy": "compB",
+        "issuedAt": "2026-12-22T08:00:00.000Z",
+        "issueDate": "2026-12-22",
+        "renumberedFrom": "INV-2026-0042"
+      },
+      "held": {
+        "id": "PR6",
+        "status": "completed",
+        "price": 50,
+        "date": "2026-12-10",
+        "timestamp": "2026-12-10T09:00:00Z",
+        "rev": 3,
+        "numberedOnArrival": true,
+        "invoiceNumber": "INV-2026-0009",
+        "invoiceNum": "INV-2026-0009",
+        "numberedBy": "compA",
+        "issuedAt": "2026-12-21T10:00:00.000Z",
+        "issueDate": "2026-12-21"
+      },
+      "expect": {
+        "kept": [
+          "PR6"
+        ],
+        "settled": [
+          "PR6"
+        ],
+        "job": {
+          "id": "PR6",
+          "invoiceNumber": "INV-2026-0009",
+          "invoiceNum": "INV-2026-0009",
+          "numberedOnArrival": true,
+          "issueDate": "2026-12-21",
+          "issuedAt": "2026-12-21T10:00:00.000Z",
+          "numberedBy": "compA",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0050",
+              "reason": "duplicate",
+              "by": "compB",
+              "issuedAt": "2026-12-22T08:00:00.000Z",
+              "replaced": "INV-2026-0042"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "merge",
       "name": "the renumber tool's change (renumberedFrom names the old number) is taken, never voided",
       "incoming": {
         "id": "PX4",
@@ -529,7 +838,7 @@
     },
     {
       "kind": "merge",
-      "name": "the same issue moment and computer (one computer's own change): taken as it comes",
+      "name": "the same issue moment and computer (one computer's own change): taken by rev, the other number voided as renumbered",
       "incoming": {
         "id": "PX9",
         "status": "completed",
@@ -559,8 +868,12 @@
         "issueDate": "2026-12-21"
       },
       "expect": {
-        "kept": [],
-        "settled": [],
+        "kept": [
+          "PX9"
+        ],
+        "settled": [
+          "PX9"
+        ],
         "job": {
           "id": "PX9",
           "invoiceNumber": "INV-2026-0091",
@@ -568,7 +881,15 @@
           "numberedOnArrival": true,
           "issueDate": "2026-12-21",
           "issuedAt": "2026-12-21T08:00:00.000Z",
-          "numberedBy": "compA"
+          "numberedBy": "compA",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0090",
+              "reason": "renumbered",
+              "by": "compA",
+              "issuedAt": "2026-12-21T08:00:00.000Z"
+            }
+          ]
         }
       }
     },
@@ -1454,7 +1775,7 @@
     },
     {
       "kind": "merge",
-      "name": "the renumber tool gives a job a number voided on it: taken, and no longer listed as voided on itself",
+      "name": "the renumber tool gives a job a number voided on it: refused, the book's number stands (L10 on every path)",
       "incoming": {
         "id": "PX1",
         "status": "completed",
@@ -1493,17 +1814,26 @@
         ]
       },
       "expect": {
-        "kept": [],
+        "kept": [
+          "PX1"
+        ],
         "settled": [],
         "job": {
           "id": "PX1",
-          "invoiceNumber": "INV-2026-0009",
-          "invoiceNum": "INV-2026-0009",
+          "invoiceNumber": "INV-2026-0042",
+          "invoiceNum": "INV-2026-0042",
           "numberedOnArrival": true,
-          "issueDate": "2026-12-22",
-          "issuedAt": "2026-12-22T08:00:00.000Z",
-          "numberedBy": "compA",
-          "renumberedFrom": "INV-2026-0042"
+          "issueDate": "2026-12-20",
+          "issuedAt": "2026-12-20T08:00:00.000Z",
+          "numberedBy": "compB",
+          "voidedNumbers": [
+            {
+              "number": "INV-2026-0009",
+              "reason": "duplicate",
+              "by": "compA",
+              "issuedAt": "2026-12-21T10:00:00.000Z"
+            }
+          ]
         }
       }
     },
@@ -1836,6 +2166,47 @@
       "expect": {
         "number": "INV-2026-0061",
         "invNumNext": 62,
+        "invNumYear": 2026
+      }
+    },
+    {
+      "kind": "allocate",
+      "name": "a voided renumber's replaced number (0070) is never given again either",
+      "book": {
+        "settings": {
+          "invPrefix": "INV",
+          "invNumNext": 43,
+          "invNumYear": 2026,
+          "currency": "SAR"
+        },
+        "printLog": [
+          {
+            "id": "PX1",
+            "status": "completed",
+            "price": 50,
+            "date": "2026-12-10",
+            "timestamp": "2026-12-10T09:00:00Z",
+            "rev": 3,
+            "numberedOnArrival": true,
+            "invoiceNumber": "INV-2026-0042",
+            "invoiceNum": "INV-2026-0042",
+            "numberedBy": "compB",
+            "issuedAt": "2026-12-20T08:00:00.000Z",
+            "issueDate": "2026-12-20",
+            "voidedNumbers": [
+              {
+                "number": "INV-2026-0050",
+                "reason": "duplicate",
+                "replaced": "INV-2026-0070"
+              }
+            ]
+          }
+        ]
+      },
+      "year": 2026,
+      "expect": {
+        "number": "INV-2026-0071",
+        "invNumNext": 72,
         "invNumYear": 2026
       }
     },
