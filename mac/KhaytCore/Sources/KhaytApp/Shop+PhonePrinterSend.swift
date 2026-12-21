@@ -55,11 +55,25 @@ extension Shop {
         return ShopEventPublisher.stamp(date)
     }
 
+    /// How old a printer's answer may be and still let a phone start a print.
+    /// The poll runs every ten seconds, so a good answer is never older than
+    /// that while the watch runs. An older one comes from a stalled loop or a
+    /// Mac just back from sleep, so the printer is unknown.
+    nonisolated static let phoneStartFreshFor: TimeInterval = 90
+
     /// Whether a phone could start a print on `machine` now: nil, or why not.
-    func phoneStartGate(_ machine: Machine) -> String? {
+    ///
+    /// Only a FRESH answer counts. A failed poll (unreachable, 401/403) leaves
+    /// no status, and an answer older than `phoneStartFreshFor` is ignored.
+    /// Either way the printer is unknown, and unknown is `not-idle`: the last
+    /// "idle" heard is never passed on (the desktop's Fable review, Dec 21).
+    func phoneStartGate(_ machine: Machine, now: Date = Date()) -> String? {
         guard case .object(let row)? = machineRow(machine.id) else { return "bed-unknown" }
         var live: [String: JSONValue] = [:]
-        if let state = printers.readings[machine.id]?.status?.state { live["state"] = .string(state) }
+        if let seen = printers.readings[machine.id], let state = seen.status?.state,
+           now.timeIntervalSince(seen.at) <= Self.phoneStartFreshFor {
+            live["state"] = .string(state)
+        }
         // The jobs as the book holds them: their finishes, and the print runs
         // started on this machine (a start after the clear is on the bed).
         var book: [JSONValue] = []
