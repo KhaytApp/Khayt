@@ -6313,6 +6313,22 @@ registerLanServer({
       try { fs.unlinkSync(path.join(orderFilesDir(), name)); } catch (_) { /* already gone */ }
     },
   },
+  // A paired phone's Send to printer (lib/phone-printer-send-host.js; the Mac's Shop+PhonePrinterSend).
+  // The files are the job's attached files, as the window's own Send offers them; the facts and the
+  // upload are the window's own (readSendFacts, uploadGcodeToPrinter through yieldingFor). NOT
+  // printerGate: this computer's staff lock is not asked, the phone's role is (M4, decided for Turki).
+  phonePrinterSend: {
+    jobFiles: (job) => require('./lib/phone-printer-send-host.js').attachedFiles(job, { dir: orderFilesDir(), fs, path }),
+    facts: (fullPath) => readSendFacts(fullPath),
+    upload: (machine, fullPath, start, lastLook) => yieldingFor(machine, async () => {
+      const why = typeof lastLook === 'function' ? lastLook() : null;
+      if (why) return { ok: false, refused: why };
+      return uploadGcodeToPrinter(machine, fullPath, start);
+    }),
+    busy: (id) => pollYield.yielding(id, Date.now()),
+    readOnly: () => typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION,
+    logPath: path.join(app.getPath('userData'), 'khayt-phone-sends.json'),
+  },
   // POST /api/store/deltas (parity item 10, lib/lan-store-deltas.js). The connectors whose signature
   // verifies here (their declared fields are what a phone may change), what the fold replaced kept in
   // sync-conflicts/ beside the book SYNCHRONOUSLY, inside the write and before it (as the Mac's SyncLosses.keep;
