@@ -215,8 +215,12 @@ import KhaytCore
         let cloud = Cloud()
         let gate = Gate()
         cloud.answer = { r in
-            r.httpMethod == "DELETE" ? (200, #"{"ok":true,"uploader":null}"#)
-                                     : (200, #"{"ok":true,"watching":true,"until":null,"roles":["operator"]}"#)
+            if r.httpMethod == "DELETE" { return (200, #"{"ok":true,"uploader":null}"#) }
+            // The switch reads who holds the place before it clears it (L3).
+            if r.httpMethod == "GET", r.url!.path.hasSuffix("/camera-uploader") {
+                return (200, #"{"uploader":{"device":"shop","since":"2026-12-18T14:05:00.000Z","you":true}}"#)
+            }
+            return (200, #"{"ok":true,"watching":true,"until":null,"roles":["operator"]}"#)
         }
         let u = Self.uploader(cloud)
         u.fetch = { r in
@@ -312,6 +316,69 @@ import KhaytCore
         await u.tick(shop: shop, now: now.addingTimeInterval(CloudCameraUploader.refusedFor + 1))
         #expect(cloud.asked.count > asked && u.problem == nil)
         u.stop()
+    }
+
+    @Test("switched off after a frame of ours took a free place: the switch asks who holds it, and clears it (desktop Fable L3, #3531)")
+    func offAfterTakingAFreePlace() async throws {
+        Self.clean()
+        defer { Self.clean() }
+        let shop = await Self.shop()
+        let cloud = Cloud()
+        cloud.answer = { r in
+            switch r.httpMethod {
+            case "DELETE": return (200, #"{"ok":true,"uploader":null}"#)
+            // The cloud now says this Mac holds it: a frame took the free place.
+            default: return (200, #"{"uploader":{"device":"shop","since":"2026-12-22T09:00:00.000Z","you":true}}"#)
+            }
+        }
+        let u = Self.uploader(cloud)
+        // Last read (under five minutes ago): nobody held it.
+        u.holderForTesting(.nobody)
+        await u.setUsed(false, shop: shop)
+        let read = try #require(cloud.asked.firstIndex { $0.httpMethod == "GET" && $0.url!.path.hasSuffix("/camera-uploader") })
+        let delete = try #require(cloud.asked.firstIndex { $0.httpMethod == "DELETE" && $0.url!.path.hasSuffix("/camera-uploader") },
+                                  "not left holding the place for up to five minutes")
+        #expect(read < delete)
+        #expect(u.holder == .nobody && CloudCameraUploader.declined(Self.shopId))
+
+        // Another computer holds it now: nothing to clear, no DELETE.
+        Self.clean()
+        let other = Cloud()
+        other.answer = { _ in (200, #"{"uploader":{"device":"a1b2c3d4e5f6","since":"2026-12-22T09:00:00.000Z","you":false}}"#) }
+        let v = Self.uploader(other)
+        await v.setUsed(false, shop: shop)
+        #expect(!other.asked.contains { $0.httpMethod == "DELETE" })
+    }
+
+    @Test("a lease that lapsed with no stop heard asks what is watched now, once, while /live is open (desktop Fable L5, #3531)")
+    func lapsedLeaseReseeds() async throws {
+        Self.clean()
+        defer { Self.clean() }
+        let shop = await Self.shop()
+        let cloud = Cloud()
+        cloud.answer = { r in
+            if r.url!.path.hasSuffix("/camera") { return (200, #"{"machines":[]}"#) }
+            return (200, #"{"uploader":{"device":"shop","since":"2026-12-18T14:05:00.000Z","you":true}}"#)
+        }
+        let u = Self.uploader(cloud)
+        defer { u.stop() }
+        func seeds() -> Int { cloud.asked.filter { $0.httpMethod == "GET" && $0.url!.path.hasSuffix("/camera") }.count }
+        // /live opens (the test stream is refused, and the loop waits to try again: still open).
+        await u.tick(shop: shop)
+        let now = Date()
+        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(-1), shop: shop)
+        u.watchForTesting("MACH-u2", until: now.addingTimeInterval(-1), shop: shop)
+        await u.sendDue(shop: shop, now: now)
+        #expect(u.watched.isEmpty)
+        #expect(u.reseeds == 1, "two lapses in one pass ask once")
+        for _ in 0..<200 where seeds() == 0 { await Task.yield() }
+        #expect(seeds() == 1)
+
+        // With /live closed, no re-seed: the next connect seeds anyway.
+        u.stop()
+        u.watchForTesting("MACH-u1", until: now.addingTimeInterval(-1), shop: shop)
+        await u.sendDue(shop: shop, now: now)
+        #expect(u.reseeds == 1)
     }
 
     @Test("the ladder makes a large still small enough to seal")

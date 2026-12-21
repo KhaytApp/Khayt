@@ -171,16 +171,26 @@ public enum CameraUpload {
 
     /// Server-sent events, a line at a time: `event:` and `data:` gathered, sent on a
     /// blank line; a `:` line is a comment (the server's ping). Only what this app reads.
+    ///
+    /// What one event's `data:` lines may hold together is capped (`eventDataMax`):
+    /// past it the event is dropped whole, so a stream that never sends a blank line
+    /// cannot grow without end (desktop Fable review, #3531: `lib/camera-upload.js`
+    /// EVENT_DATA_MAX). Counted as the desktop counts, in UTF-16 units, each line
+    /// plus one for its newline.
     public struct EventLines: Sendable {
+        /// The desktop's EVENT_DATA_MAX.
+        public static let eventDataMax = 65_536
         private var name: String?
         private var data: [String] = []
+        private var size = 0
+        private var over = false
         public init() {}
 
         public mutating func feed(_ raw: String) -> Event? {
             let line = raw.hasSuffix("\r") ? String(raw.dropLast()) : raw
             if line.isEmpty {
-                defer { name = nil; data = [] }
-                guard name != nil || !data.isEmpty else { return nil }
+                defer { name = nil; data = []; size = 0; over = false }
+                guard name != nil || !data.isEmpty, !over else { return nil }
                 return Event(name: name ?? "message", data: data.joined(separator: "\n"))
             }
             if line.hasPrefix(":") { return nil }
@@ -190,7 +200,9 @@ public enum CameraUpload {
             if value.hasPrefix(" ") { value.removeFirst() }
             switch field {
             case "event": name = value
-            case "data": data.append(value)
+            case "data" where !over:
+                size += value.utf16.count + 1
+                if size > Self.eventDataMax { over = true; data = [] } else { data.append(value) }
             default: break
             }
             return nil
