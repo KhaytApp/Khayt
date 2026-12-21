@@ -9919,7 +9919,8 @@ public actor KhaytEngine {
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
                            digits: Int? = nil, stampInvoice: Bool = false,
                            liveTax: Bool = false, full: Bool = false,
-                           seenRoom: Double? = nil, clients: [JSONValue] = []) throws -> CreditIssued {
+                           seenRoom: Double? = nil, clients: [JSONValue] = [],
+                           seenPlaces: Int? = nil) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9936,6 +9937,9 @@ public actor KhaytEngine {
           + " if (ARG15) opts.full = true;"
           // What the sheet showed as "up to" (#3317): lib refuses `changed`, with the room now, if it moved.
           + " if (ARG16 != null) opts.seenRoom = ARG16;"
+          // A sheet that showed the job's own places says so (`seenPlaces`): judged exactly, no cent of
+          // grace. The Mac's and the phone's sheets round to the cent today, so they leave it out.
+          + " if (ARG18 != null) opts.seenPlaces = ARG18;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
           // `liveTax` (the Mac, #3132): no stamp, settings that are the
@@ -9964,7 +9968,7 @@ public actor KhaytEngine {
              .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
              try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null,
              .bool(stampInvoice), .bool(liveTax), .bool(full), seenRoom.map { .number($0) } ?? .null,
-             .array(clients)],
+             .array(clients), seenPlaces.map { .number(Double($0)) } ?? .null],
             as: CreditIssued.self)
     }
 

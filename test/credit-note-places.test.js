@@ -25,12 +25,15 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 let n = 0;
 
 /** One note on `store`'s job o1, checked against `expect`. */
-function issue(store, op, expect, at) {
+function issue(store, op, expect, at, noClients) {
   const o = store.printLog.find((x) => x.id === 'o1');
   const before = clone(o.creditNotes || []);
-  const r = R.creditNote(o, Object.assign({ now: V.now, id: 'CN-' + (++n), reason: '', settings: store.settings, clients: store.clients, orders: store.printLog }, op));
+  const r = R.creditNote(o, Object.assign({ now: V.now, id: 'CN-' + (++n), reason: '', settings: store.settings, clients: noClients ? [] : store.clients, orders: store.printLog }, op));
   assert.equal(!!r.ok, expect.ok, at + ': ok');
-  if (r.ok) assert.equal(r.note.amount, expect.amount, at + ': amount');
+  if (r.ok) {
+    assert.equal(r.note.amount, expect.amount, at + ': amount');
+    if (expect.vat) assert.deepEqual({ net: r.note.vat.net, vat: r.note.vat.vat, total: r.note.vat.total }, expect.vat, at + ': its VAT split');
+  }
   else {
     assert.equal(r.error, expect.error, at + ': error');
     assert.equal(typeof r.room === 'number' ? r.room : null, expect.room, at + ': room');
@@ -44,7 +47,7 @@ function issue(store, op, expect, at) {
 for (const v of V.cases) {
   test(v.name, () => {
     const store = clone(v.book);
-    if (!v.steps) { issue(store, v.op, v.expect, v.name); return; }
+    if (!v.steps) { issue(store, v.op, v.expect, v.name, v.noClients); return; }
     v.steps.forEach((s, i) => issue(store, s.op, s.expect, v.name + ' [step ' + i + ']'));
   });
 }
@@ -58,6 +61,39 @@ test('the headline: a full credit on a three-place job closes it exactly, and an
   assert.equal(topUp.owed, 0);
   assert.ok(V.cases.filter((c) => c.steps).length >= 2);
   for (const re of [/KWD shop/, /KWD customer/, /BHD/, /OMR/, /JPY/, /SAR/, /before places/]) assert.ok(V.cases.some((c) => re.test(c.name)), String(re));
+});
+
+test('Fable\'s cases (#3513) are pinned: exact seen, the top-up, never above the price, closed when nothing is left', () => {
+  const at = (re) => { const c = V.cases.find((x) => re.test(x.name)); assert.ok(c, String(re)); return c.expect; };
+  assert.equal(at(/phone has credited 0\.004 since/).error, 'changed', 'MED1');
+  assert.equal(at(/price is now 5\.004/).error, 'changed', 'MED1');
+  assert.equal(at(/typed 1\.23 with 1\.23 seen/).closed, false, 'a typed amount is never raised');
+  assert.deepEqual(at(/^MED2/).vat, { net: 0, vat: 0, total: 0 });
+  assert.equal(at(/^MED2/).amount, 0.004);
+  assert.equal(at(/^LOW3: JPY 1500\.5 credited in full/).amount, 1500);
+  assert.equal(at(/^LOW4: KWD 114\.3885/).amount, 114.388);
+  assert.equal(at(/^LOW4: KWD 114\.3885/).closed, true);
+  assert.equal(at(/SAR 100\.004/).closed, true);
+});
+
+test('the paper of a 0.004 top-up says 0.004, and never prints a credit of nothing as −0.00 (Fable on #3513, MED2)', () => {
+  const c = V.cases.find((x) => /^MED2/.test(x.name));
+  const store = clone(c.book);
+  const o = store.printLog[0];
+  const r = R.creditNote(o, Object.assign({ now: V.now, id: 'CN-paper', reason: '', settings: store.settings, clients: store.clients, orders: store.printLog, number: 'CN-2026-0001' }, c.op));
+  assert.ok(r.ok);
+  const doc = R.creditNoteHtml(o, r.note, { settings: { currency: 'KWD' }, taxProfile: c.op.tax, digits: 2, vatNumber: '300000000000003', t: (k) => k, fmtMoney: (x) => R.roundAt(x, 2).toFixed(2) });
+  const text = String(doc.html || doc).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(text, /−0\.004/, 'the line and the Total are the note\'s amount at the job\'s places');
+  assert.doesNotMatch(text, /−0\.00(?!\d)/, 'no credit of nothing');
+  assert.match(text, /(?<!−)0\.00(?!\d)/, 'the VAT split lines print 0.00');
+  // Two places print as they always did.
+  const sar = { id: 's', status: 'completed', price: 100 };
+  const s = R.creditNote(sar, { amount: 30, now: V.now, id: 'CN-s', settings: { currency: 'SAR' }, tax: c.op.tax, number: 'CN-2026-0002' });
+  const sd = R.creditNoteHtml(sar, s.note, { settings: { currency: 'SAR' }, taxProfile: c.op.tax, digits: 2, vatNumber: '300000000000003', t: (k) => k, fmtMoney: (x) => R.roundAt(x, 2).toFixed(2) });
+  const st = String(sd.html || sd).replace(/<[^>]+>/g, ' ');
+  assert.match(st, /−30\.00/);
+  assert.match(st, /−3\.91/);
 });
 
 test('amountPlaces: the job\'s currency, its customer\'s, the shop\'s; a number given outright; two otherwise', () => {
@@ -86,12 +122,14 @@ test('every judge of a note uses the same places: main\'s numbering, the window,
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const main = read('lib/main/invoice-numbers.js');
   assert.match(main, /const d = R\.amountPlaces\(job, \{ settings, clients \}\);/);
-  assert.match(main, /R\.seenRoomMoved\(room, r\.seenRoom, d\)/);
+  assert.match(main, /R\.seenRoomMoved\(room, r\.seenRoom, d, Number\.isInteger\(r\.seenPlaces\)\)/);
   assert.doesNotMatch(main, /room >= 0\.01/);
   const win = read('renderer/invoicing.js');
   assert.match(win, /function creditAmountPlaces\(order\)/);
   assert.doesNotMatch(win, /creditRoom\(\w+, creditNoteDigits\(/, 'the room is never judged at the VAT\'s two places');
-  assert.match(win, /Reversal\(\)\.seenRoomMoved\(roomNow, seenRoom, places\)/);
+  assert.match(win, /Reversal\(\)\.seenRoomMoved\(roomNow, seenRoom, places, true\)/);
+  assert.match(win, /seenRoom, seenPlaces: places \}/, 'main is told the sheet showed the job\'s places');
+  assert.match(win, /full: full === true, seenRoom, seenPlaces: places,/, 'and so is the rule');
   const mac = read('mac/KhaytCore/Sources/KhaytCore/KhaytEngine.swift');
   assert.match(mac, /R\.amountPlaces\(o, \{ settings: s, clients: ARG17 \}\)/);
   assert.doesNotMatch(mac, /R\.creditRoom\(o\)\) >= 0\.01/);

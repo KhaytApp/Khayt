@@ -58,7 +58,8 @@ test('(2) a credit note\'s negative amounts keep the minus with the number (bdi)
   const src = read('lib/invoice-reversal.js');
   // Every negative figure goes through ONE helper that keeps the minus inside the <bdi> (#3119: the
   // line, the net, the VAT and the total).
-  assert.match(src, /const neg = \(x\) => `<bdi>−\$\{esc\(money\(x\)\)\}<\/bdi>`;/);
+  // A zero prints without the minus (Fable on #3513, MED2), still inside the <bdi>.
+  assert.match(src, /const neg = \(x, fmt\) => \{ const s = \(fmt \|\| money\)\(x\); return \/\[1-9\]\/\.test\(s\) \? `<bdi>−\$\{esc\(s\)\}<\/bdi>` : `<bdi>\$\{esc\(s\)\}<\/bdi>`; \};/);
   assert.equal((src.match(/\$\{neg\(/g) || []).length, 4, 'the line, the net, the VAT and the total');
   assert.doesNotMatch(src, /(?<!<bdi)>−\$\{esc\(/, 'no bare minus left');
   // The name and each part of the contact line too, as the invoice does (lib/invoice-document.js isolate):

@@ -1665,7 +1665,8 @@ function creditNoteStale(order, seenRoom) {
   const places = creditAmountPlaces(live);
   const roomNow = Reversal().creditRoom(live, places);
   if (roomNow < 1 / Math.pow(10, places) - 1e-9) return t('cn.nothing_left');
-  if (Reversal().seenRoomMoved(roomNow, seenRoom, places)) {
+  // This sheet showed the job's own places (exact): no cent of grace (Fable on #3513, MED1).
+  if (Reversal().seenRoomMoved(roomNow, seenRoom, places, true)) {
     return t('cn.room_changed', { amount: fmtOrderPrice(roomNow, live) });
   }
   return null;
@@ -1745,7 +1746,7 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
     // so main mostly judges this window's own copy: it catches what that copy already shows (and anything
     // main wrote that the save kept), not a phone's credit the window has not heard of. The race is caught by
     // the window's re-check after the await (below), which gives the number back (releaseCreditNote).
-    const judge = seenRoom != null ? { orderId: order.id, seenRoom } : {};
+    const judge = seenRoom != null ? { orderId: order.id, seenRoom, seenPlaces: places } : {};
     if (seenRoom != null && typeof flushSave === 'function') { try { await flushSave(); } catch (_) { /* main judges the disk */ } }
     try {
       taken = await numbersFromMain(Object.assign({ op: 'creditNote', year: new Date().getFullYear() }, judge));
@@ -1771,7 +1772,7 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
     order = printLog.find((o) => o && o.id === order.id);
   }
   const out = R.creditNote(order, {
-    amount: creditAmount, full: full === true, seenRoom, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+    amount: creditAmount, full: full === true, seenRoom, seenPlaces: places, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
     tax: taxProfile, digits, settings,
     // The whole book (#3191 review 2): what is due after a carry-in, in the customer's currency.
     orders: typeof printLog !== 'undefined' ? printLog : [], clients: typeof clients !== 'undefined' ? clients : [],
