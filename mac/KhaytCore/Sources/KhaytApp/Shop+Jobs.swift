@@ -2016,10 +2016,11 @@ extension Shop {
             ) { root in
                 var orders = Self.rows(root, "printLog")
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
+                let now = Date()
                 let numbered = try await engine.ensureInvoiceNumber(
                     order: orders[at], settings: Self.settings(root),
-                    year: Calendar.book.component(.year, from: Date()), orders: orders,
-                    clients: Self.rows(root, "clients"), computer: Self.linkedComputerId())
+                    year: Calendar.book.component(.year, from: now), orders: orders,
+                    clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
                 guard numbered.number != nil, case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
@@ -2888,10 +2889,11 @@ extension Shop {
         // this write, on the settings as they are on disk.
         if case .object(let was) = target, plainString(was["status"]) == "quote",
            stage != .quote, stage != .cancelled {
+            let now = Date()
             let numbered = try await engine.ensureInvoiceNumber(
                 order: .object(changedOrder), settings: settings,
-                year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"),
-                clients: Self.rows(root, "clients"), computer: Self.linkedComputerId())
+                year: Calendar.book.component(.year, from: now), orders: Self.rows(root, "printLog"),
+                clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
             if numbered.number != nil, case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o

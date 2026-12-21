@@ -125,12 +125,15 @@ extension Shop {
         let year = Calendar.book.component(.year, from: now)
         let given = try? await OwedAdopt.adopt(&book, me: Self.linkedComputerId(), computer: row.computer,
                                                ids: row.readyIds, year: year, now: Self.nowMs(now), seen: owedSeen,
-                                               number: Self.adoptNumberer(engine))
+                                               number: Self.adoptNumberer(engine, me: Self.linkedComputerId(), now: now))
         return given?.map(\.number) ?? []
     }
 
-    nonisolated static func adoptNumberer(_ engine: KhaytEngine) -> InvoiceNumberOwed.Numberer {
-        invoiceNumberer(engine, adopt: true)
+    /// `by`: this Mac, and `now`: the moment, stamped on each number given (`numberedBy`,
+    /// `issuedAt`, `issueDate`), so a computer that comes back and numbers the same job too
+    /// loses to this one wherever the two meet (InvoiceNumberOwed.keepNumbers, Dec 21).
+    nonisolated static func adoptNumberer(_ engine: KhaytEngine, me: String, now: Date) -> InvoiceNumberOwed.Numberer {
+        invoiceNumberer(engine, adopt: true, now: now, by: me)
     }
 
     enum AdoptOutcome: Equatable {
@@ -177,7 +180,8 @@ extension Shop {
                 let marked = OwedAdopt.markSeen(Self.readOwedSeen(url, computer: me), book: root, me: me, now: at)
                 box.seen = marked.changed || foreign ? marked.seen : nil
                 let given = try await OwedAdopt.adopt(&root, me: me, computer: computer, ids: ids, year: year,
-                                                      now: at, seen: marked.seen, number: Self.adoptNumberer(engine))
+                                                      now: at, seen: marked.seen,
+                                                      number: Self.adoptNumberer(engine, me: me, now: now))
                 guard given.map(\.number) == expect, !given.isEmpty else { throw AdoptChanged() }
                 box.given = given
                 // The ones just numbered are no longer waiting: out of the record in the same pass.

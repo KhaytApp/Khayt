@@ -87,7 +87,7 @@ struct InvoiceBlock: View {
         let number = job.invoiceNumber ?? job.reference
         let label = w.callIt("doc.invoice").uppercased()
         if job.voided { return "\(label)  \(number) · \(w.callIt("mac.inv_void_stamp"))" }
-        guard let day = JobPage.dayText(job.invoiceDay, words: w) else { return "\(label)  \(number)" }
+        guard let day = JobPage.dayText(job.paperDay, words: w) else { return "\(label)  \(number)" }
         return "\(label)  \(number) · " + w.callIt("mac.inv_issued", ["day": .string(day)])
     }
 

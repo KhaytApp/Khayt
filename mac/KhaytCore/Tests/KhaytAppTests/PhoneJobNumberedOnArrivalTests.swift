@@ -56,10 +56,36 @@ extension LibraryEditPerfTests {
             let j1 = try #require(Self.numberedJob(root, "J1"))
             #expect(j1["status"] == .string("printing"), "the phone's edit is taken")
             #expect(j1["invoiceNumber"] == .string("INV-\(y)-0005"), "write-once: the number the book held is kept")
+            // A PHONE NEVER NUMBERS (lib/lan-store-deltas.js phoneNeverNumbers, #3520): the book's
+            // number is put back on the phone's copy, and the job stamped so the phone re-reads it.
             #expect(j1["rev"] == .number(4), "stamped above the phone's copy")
 
             guard case .object(let s)? = root["settings"] else { Issue.record("no settings"); return }
             #expect(s["invNumNext"] == .number(8), "one number taken from this Mac's counter")
+        }
+    }
+
+    @Test("a number voided by a merge is said once, naming which stands; one already OK'd is not")
+    @MainActor func voidedNumbersSaid() async throws {
+        let row: (String, Bool) -> JSONValue = { n, ok in
+            var r: [String: JSONValue] = ["number": .string(n), "reason": .string("duplicate"), "by": .string("compA")]
+            if ok { r["ok"] = .bool(true) }
+            return .object(r)
+        }
+        let p1: JSONValue = .object(["id": .string("P1"), "status": .string("completed"), "rev": .number(3),
+                                     "invoiceNumber": .string("INV-2026-0042"), "invoiceNum": .string("INV-2026-0042"),
+                                     "numberedOnArrival": .bool(true), "voidedNumbers": .array([row("INV-2026-0009", false)])])
+        let p2: JSONValue = .object(["id": .string("P2"), "status": .string("completed"), "rev": .number(3),
+                                     "invoiceNumber": .string("INV-2026-0050"), "invoiceNum": .string("INV-2026-0050"),
+                                     "numberedOnArrival": .bool(true), "voidedNumbers": .array([row("INV-2026-0011", true)])])
+        try await withPerfBook(Self.numberingBook(held: [p1, p2])) { shop, _ in
+            shop.announceVoidedNumbers([])
+            #expect(shop.numbersVoided.isEmpty, "nothing settled, nothing said")
+            shop.announceVoidedNumbers(["P1", "P2", "NOPE"])
+            #expect(shop.numbersVoided.map(\.number) == ["INV-2026-0009"], "the OK'd one and an unknown id are not said")
+            #expect(shop.numbersVoided.first?.kept == "INV-2026-0042")
+            shop.announceVoidedNumbers(["P1"])
+            #expect(shop.numbersVoided.count == 1, "said once")
         }
     }
 
@@ -172,5 +198,45 @@ extension LibraryEditPerfTests {
         #expect(p1["rev"] == .number(2), "raised above the server's copy")
         guard case .object(let s)? = store["settings"] else { Issue.record("no settings"); return }
         #expect(s["invNumNext"] == .number(8), "exactly one number taken")
+    }
+
+    @Test("the reviewer's race (beta.48 HIGH): a write about Y never numbers X, which waits in a stale book; a pull numbers only what it applied")
+    func onlyWhatTheWriteBrought() async throws {
+        let y = Self.year()
+        let me = Shop.linkedComputerId()
+        let engine = try KhaytEngine()
+        let x: JSONValue = .object(["id": .string("PX1"), "status": .string("completed"), "price": .number(50),
+                                    "rev": .number(3), "numberOwed": .string(me)])
+        let yJob: JSONValue = .object(["id": .string("PY2"), "status": .string("pending"), "rev": .number(2)])
+        let settings: JSONValue = .object(["invNumNext": .number(9), "invNumYear": .number(Double(y))])
+        // The LAN fold: a phone's payload about Y alone names only Y.
+        let payload: [String: JSONValue] = ["deltas": .array([
+            .object(["collection": .string("printLog"), "record": yJob, "baseRev": .number(1)]),
+            .object(["collection": .string("clients"), "record": .object(["id": .string("PX1")])]),
+        ])]
+        #expect(Shop.broughtIds(payload) == ["PY2"], "a printLog delta's id only")
+        var book: [String: JSONValue] = ["settings": settings, "printLog": .array([yJob, x])]
+        let now = Date()
+        let lan = try await Shop.numberArrivals(&book, held: Shop.rows(book, "printLog"), computer: me, engine: engine,
+                                                year: y, only: Shop.broughtIds(payload), now: now)
+        #expect(lan.given.isEmpty, "X is not numbered by a write that did not bring it")
+        #expect(Self.numberedJob(book, "PX1")?["numberOwed"] == .string(me))
+        // The same write bringing X: numbered, stamped with the write's moment and this Mac.
+        let withX = try await Shop.numberArrivals(&book, held: Shop.rows(book, "printLog"), computer: me, engine: engine,
+                                                  year: y, only: ["PX1"], now: now)
+        #expect(withX.given == ["PX1"])
+        let px = try #require(Self.numberedJob(book, "PX1"))
+        #expect(px["invoiceNumber"] == .string("INV-\(y)-0009") && px["numberedBy"] == .string(me))
+        #expect(px["issueDate"] == .string(Calendar.book.dayString(now)))
+
+        // A pull: the cloud brings Y only; X held waiting here is left (`touched`).
+        let local: [String: JSONValue] = ["settings": settings, "printLog": .array([x])]
+        let merged = try await engine.mergeFromCloud(local: local, server: ["printLog": .array([yJob])])
+        #expect(merged.touchedJobIds == ["PY2"])
+        var store = merged.store
+        let pulled = try await Shop.numberArrivals(&store, held: [], computer: me, engine: engine, year: y,
+                                                   alreadyKept: merged.keptNumberIds, only: merged.touchedJobIds, now: now)
+        #expect(pulled.given.isEmpty)
+        #expect(Self.numberedJob(store, "PX1")?["invoiceNumber"] == nil)
     }
 }
