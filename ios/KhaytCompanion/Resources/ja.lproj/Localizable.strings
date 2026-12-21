@@ -1837,6 +1837,7 @@
 "send.ask.start" = "印刷を開始";
 "send.file.model" = "モデル：先に Mac でスライスしてください";
 "send.file.sliced" = "スライス %@";
+"send.file.left_out" = "表示されていないファイル：あと %@ 件。すべて見るにはショップのWi-FiでKhaytを開いてください。";
 "send.checks.warn" = "Mac がこのプリンタ向けにこのファイルを警告しています。送信前に確認してください。";
 "send.checks.ok" = "✓ このプリンタでの問題は見つかりませんでした";
 "send.sending" = "%@ に送信中…";

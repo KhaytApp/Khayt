@@ -1837,6 +1837,7 @@
 "send.ask.start" = "Começar a imprimir";
 "send.file.model" = "Um modelo: fatie no Mac primeiro";
 "send.file.sliced" = "Fatiado %@";
+"send.file.left_out" = "Não mostrados: mais %@. Abra o Khayt no Wi-Fi da oficina para ver todos os arquivos.";
 "send.checks.warn" = "O Mac sinalizou este arquivo para esta impressora. Confira antes de enviar.";
 "send.checks.ok" = "✓ Nenhum problema encontrado para esta impressora";
 "send.sending" = "Enviando para %@…";

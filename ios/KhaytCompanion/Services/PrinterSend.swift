@@ -60,6 +60,17 @@ enum PrinterSend {
         var files: [FileRow]?
         var printer: PrinterNow?
         var reason: String?
+        /// Over Khayt Cloud a list too long for the cloud's 3 KB keeps its
+        /// rows from the top and says how many it left out (#3529, #3533).
+        /// Read as a number of any shape, so an odd value never makes the
+        /// whole answer unreadable.
+        var filesLeftOut: Double?
+
+        /// How many files the Mac left out, 0 when it sent them all.
+        var leftOut: Int {
+            guard let n = filesLeftOut, n.isFinite, n >= 1 else { return 0 }
+            return Int(min(n, 1_000_000).rounded(.down))
+        }
 
         static func failed(_ reason: String) -> FilesAnswer { FilesAnswer(ok: false, files: nil, printer: nil, reason: reason) }
     }
@@ -250,6 +261,12 @@ enum PrinterSend {
 
     /// The file the sheet opens on: the newest sendable one (the Mac's list is
     /// newest first), never a model or one the printer can't run.
+    /// The quiet line under the list when the Mac left files out, else nil.
+    static func leftOutNote(_ a: FilesAnswer?) -> String? {
+        guard let a, a.ok, a.leftOut > 0 else { return nil }
+        return L10n.format("send.file.left_out", a.leftOut.formatted())
+    }
+
     static func openingFile(_ rows: [FileRow]) -> String? {
         rows.first { $0.sendable && !$0.blocked }?.id
     }

@@ -1837,6 +1837,7 @@
 "send.ask.start" = "Druck starten";
 "send.file.model" = "Ein Modell: zuerst auf dem Mac slicen";
 "send.file.sliced" = "Geslict %@";
+"send.file.left_out" = "Nicht angezeigt: %@ weitere. Öffne Khayt im WLAN der Werkstatt, um alle Dateien zu sehen.";
 "send.checks.warn" = "Der Mac hat diese Datei für diesen Drucker markiert. Prüfen Sie sie vor dem Senden.";
 "send.checks.ok" = "✓ Keine Probleme für diesen Drucker gefunden";
 "send.sending" = "Wird an %@ gesendet…";

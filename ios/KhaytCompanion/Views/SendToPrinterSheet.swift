@@ -103,6 +103,13 @@ struct SendToPrinterSheet: View {
 
     // MARK: - The choices
 
+    /// Quiet, like a file's note: the list is shorter, nothing is wrong.
+    private func leftOutLine(_ text: String) -> some View {
+        Text(text)
+            .font(.khayt(12.5, relativeTo: .caption))
+            .foregroundStyle(KhaytDesign.textMuted)
+    }
+
     @ViewBuilder
     private var choices: some View {
         Section {
@@ -124,7 +131,11 @@ struct SendToPrinterSheet: View {
                     .foregroundStyle(KhaytDesign.attention)
                 Button(L10n.tr("send.try_again")) { Task { await load() } }
             } else if rows.isEmpty {
-                Text(L10n.tr("send.no_files")).foregroundStyle(KhaytDesign.attention)
+                if let left = PrinterSend.leftOutNote(answer) {
+                    leftOutLine(left)
+                } else {
+                    Text(L10n.tr("send.no_files")).foregroundStyle(KhaytDesign.attention)
+                }
             } else {
                 Picker(L10n.tr("send.file"), selection: $fileId) {
                     ForEach(rows) { r in
@@ -144,6 +155,7 @@ struct SendToPrinterSheet: View {
                 }
                 .pickerStyle(.navigationLink)
                 .disabled(sending)
+                if let left = PrinterSend.leftOutNote(answer) { leftOutLine(left) }
                 if let chosen {
                     if chosen.blocked {
                         Label(L10n.tr("send.why.blocked"), systemImage: "exclamationmark.triangle")
