@@ -264,7 +264,7 @@ enum PrinterSend {
     /// The quiet line under the list when the Mac left files out, else nil.
     static func leftOutNote(_ a: FilesAnswer?) -> String? {
         guard let a, a.ok, a.leftOut > 0 else { return nil }
-        return L10n.format("send.file.left_out", a.leftOut.formatted())
+        return L10n.format("send.file.left_out", String(a.leftOut))
     }
 
     static func openingFile(_ rows: [FileRow]) -> String? {
