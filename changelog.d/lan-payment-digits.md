@@ -1,0 +1,1 @@
+- Phone payments: a payment recorded from the phone is now kept to the job's own currency. A Kuwaiti, Bahraini or Omani job (also Jordanian, Tunisian or Iraqi) owing 10.345 records 10.345, not 10.35, and a payment one fils over what is owed is refused. Yen jobs are kept to whole yen. Two-decimal currencies work exactly as before.

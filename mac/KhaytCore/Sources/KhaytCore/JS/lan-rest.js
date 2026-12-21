@@ -1220,7 +1220,17 @@
   });
 
   const PAYMENT_AUDIT_MAX = 50;
-  const cents = (n) => Math.round(n * 100) / 100;
+  /**
+   * Money to the JOB's own minor unit (iPhone week-52 review): a KWD, BHD or OMR job owing 10.345 is
+   * paid 10.345, not 10.35. The places are the payment rule's (`minorDigitsOf`: the job's currency,
+   * else its customer's, else the shop's), so this route and the owner's sheet agree. Two places, the
+   * same sum as before for every two-place shop.
+   */
+  const placesOf = (P, order, ctx) => {
+    const d = P && typeof P.minorDigitsOf === 'function' ? P.minorDigitsOf(order, ctx) : 2;
+    return Number.isInteger(d) && d >= 0 && d <= 3 ? d : 2;
+  };
+  const toPlaces = (n, d) => { const u = Math.pow(10, d); return Math.round(n * u) / u; };
 
   /**
    * `POST /api/orders/:id/payment` — `{ totalPaid, method }`, `invoicing:write`.
@@ -1248,7 +1258,7 @@
     }
     const added = Number(body.amount);
     if (typeof body.amount !== 'number' || !Number.isFinite(added)) return err(400, 'amount must be a number');
-    if (!(cents(added) > 0)) {
+    if (!(added > 0)) {
       return { status: 400, body: { error: 'A payment adds money. A refund is recorded by the owner.', code: 'positive_only' } };
     }
     const method = str(body.method, 40) || null;
@@ -1259,15 +1269,29 @@
     if (!P) return err(500, 'Payment rules are not loaded');
     const settings = (cur && cur.settings) || {};
     const before = log[idx];
+    // With the customers (#3159 review): a customer-currency job at its own digits, its carry counted.
+    const clients = list(cur, 'clients');
+    const d = placesOf(P, before, { settings, clients });
+    const cents = (n) => toPlaces(n, d);
+    // The payment as recorded, to the job's places: the one figure the total is built from and the
+    // audit says (Fable on #3509, L1).
+    const add = cents(added);
+    if (!(add > 0)) {
+      return { status: 400, body: { error: 'A payment adds money. A refund is recorded by the owner.', code: 'positive_only' } };
+    }
     if (before.voidedAt || before.creditedAt || before.status === 'cancelled') {
       return { status: 409, body: { error: 'This job is cancelled or credited.', code: 'not_payable' } };
     }
-    const paid = cents(Math.max(0, Number(before.paidAmount) || 0));
-    const total = cents(paid + added);
-    // With the customers (#3159 review): a customer-currency job at its own digits, its carry counted.
-    const clients = list(cur, 'clients');
-    const due = P.cashDue(before, { settings, clients, orders: log }).cash;
-    if (cents(total) > cents(due) + 0.005) {
+    // What the job holds, as stored, and only the sum rounded (Fable on #3509, L3): a stored figure off
+    // the grid (JPY 100.4) is not rounded down before the payment is added to it.
+    const paid = Math.max(0, Number(before.paidAmount) || 0);
+    const total = cents(paid + add);
+    // Unrounded (cashDueRaw), then to the job's places: cashDue rounds to two, so a KWD job owing
+    // 10.345 had a ceiling of 10.35 and took a fils more than it was owed.
+    const dueRaw = typeof P.cashDueRaw === 'function' ? P.cashDueRaw(before, { settings, clients, orders: log }).cash
+      : P.cashDue(before, { settings, clients, orders: log }).cash;
+    const due = cents(dueRaw);
+    if (total > due) {
       return { status: 409, body: { error: 'More than is owed on this job.', code: 'over_balance', balance: cents(Math.max(0, due - paid)) } };
     }
     const updated = deepCopy(before);
@@ -1279,7 +1303,8 @@
     const audit = Array.isArray(updated.paymentAudit) ? updated.paymentAudit.slice() : [];
     // Its own id: what the host keys this payment's outward sends on.
     const paymentId = lanId('pay', ctx);
-    audit.push({ id: paymentId, at: isoOf(ctx), device: who.device, role: who.role, added: cents(added), total, method });
+    // `total` what the job now holds, as recorded (Fable on #3509, L2): never above its paidAmount.
+    audit.push({ id: paymentId, at: isoOf(ctx), device: who.device, role: who.role, added: add, total: updated.paidAmount, method });
     updated.paymentAudit = audit.slice(-PAYMENT_AUDIT_MAX);
     log[idx] = updated;
     const changed = {};
