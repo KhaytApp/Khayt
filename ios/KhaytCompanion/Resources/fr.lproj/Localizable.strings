@@ -1837,6 +1837,7 @@
 "send.ask.start" = "Lancer l’impression";
 "send.file.model" = "Un modèle : tranchez-le d’abord sur le Mac";
 "send.file.sliced" = "Tranché %@";
+"send.file.left_out" = "Non affichés : %@ de plus. Ouvrez Khayt sur le Wi-Fi de l'atelier pour voir tous les fichiers.";
 "send.checks.warn" = "Le Mac a signalé ce fichier pour cette imprimante. Vérifiez-le avant d’envoyer.";
 "send.checks.ok" = "✓ Aucun problème trouvé pour cette imprimante";
 "send.sending" = "Envoi à %@…";

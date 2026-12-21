@@ -1837,6 +1837,7 @@
 "send.ask.start" = "Start printing";
 "send.file.model" = "A model: slice it on the Mac first";
 "send.file.sliced" = "Sliced %@";
+"send.file.left_out" = "Not shown: %@ more. Open Khayt on the shop's Wi-Fi to see every file.";
 "send.checks.warn" = "The Mac flagged this file for this printer. Check it before you send.";
 "send.checks.ok" = "✓ No problems found for this printer";
 "send.sending" = "Sending to %@…";

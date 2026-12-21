@@ -1837,6 +1837,7 @@
 "send.ask.start" = "Yazdırmayı başlat";
 "send.file.model" = "Bir model: önce Mac’te dilimleyin";
 "send.file.sliced" = "Dilimlendi %@";
+"send.file.left_out" = "Gösterilmeyen: %@ tane daha. Tüm dosyaları görmek için Khayt'ı atölyenin Wi-Fi ağında açın.";
 "send.checks.warn" = "Mac bu dosyayı bu yazıcı için işaretledi. Göndermeden önce kontrol edin.";
 "send.checks.ok" = "✓ Bu yazıcı için sorun bulunmadı";
 "send.sending" = "%@ yazıcısına gönderiliyor…";
