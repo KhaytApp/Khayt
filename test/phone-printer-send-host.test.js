@@ -57,9 +57,12 @@ test('a phone is offered the job\'s attached files only: never a name that is a 
       { filename: '../J1-a.gcode', originalName: 'escape.gcode' },
       { filename: 'J1-link.gcode', originalName: 'link.gcode' },
       { filename: 'J1-missing.gcode' },
+      { filename: 'J1-a.gcode', originalName: 'sent.gcode', fromVisitor: true },
+      { filename: 'J1-a.gcode', originalName: 'part.stl', fromVisitor: true },
       null,
     ] };
     const out = Host.attachedFiles(job, { dir, fs, path });
+    // A visitor's file is judged on both its names: a G-code stored under a model's name is still kept back.
     assert.deepEqual(out.map((f) => f.name), ['part.gcode']);
     assert.equal(out[0].fullPath, path.join(dir, 'J1-a.gcode'));
     assert.ok(out[0].slicedAt, 'a G-code says when it was written');

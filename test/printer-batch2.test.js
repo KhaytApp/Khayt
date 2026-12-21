@@ -71,9 +71,7 @@ test('each rule loads without require, as JavaScriptCore loads it', () => {
 test('C6 desktop: every send and control path yields, and the poll skips a printer that is yielding', () => {
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const calls = main.match(/(?<!function )\b(uploadGcodeToPrinter|sendPrinterCommand|sendPrinterControl)\(machine/g) || [];
-  // Wrapped directly, or as the one call a short `async () => { … }` body returns (a phone's send asks the
-  // start gate once more inside the yield, then uploads: lib/phone-printer-send-host.js, main.js).
-  const wrapped = main.match(/yieldingFor\(machine, (?:\(\) => |async \(\) => \{[^\n]*\n(?:[^\n]*\n){0,3}?\s*return )(uploadGcodeToPrinter|sendPrinterCommand|sendPrinterControl)\(machine/g) || [];
+  const wrapped = main.match(/yieldingFor\(machine, \(\) => (uploadGcodeToPrinter|sendPrinterCommand|sendPrinterControl)\(machine/g) || [];
   // 5 since Nov 29: slice-and-print and a job file's slice-and-send became
   // hub:slice-for-send + hub:printer-send-sliced (one upload, after the checks).
   assert.ok(calls.length >= 5, `${calls.length} calls`);

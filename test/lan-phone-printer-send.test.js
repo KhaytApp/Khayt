@@ -29,9 +29,11 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const noop = () => {};
 const seal = (s) => Buffer.from(Buffer.from(s, 'utf8').map((b) => b ^ 0x5a));
 const unseal = (b) => Buffer.from(b.map((x) => x ^ 0x5a)).toString('utf8');
+// A printer reading as the poll leaves it (lib/printer-poll-cache.js): a state, and when it was read.
+const fresh = (state) => ({ state, lastUpdated: Date.now() });
 const x25519Public = (raw) => crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b656e032100', 'hex'), raw]), format: 'der', type: 'spki' });
 
-let tmp, filesDir, handlers, store, sent, uploads, live, uploadGate;
+let tmp, filesDir, handlers, store, sent, uploads, live, uploadGate, factsRead = 0;
 const roles = new Map();
 
 before(async () => {
@@ -40,15 +42,24 @@ before(async () => {
   fs.mkdirSync(filesDir);
   fs.writeFileSync(path.join(filesDir, 'J1-abc.gcode'), 'G28\n');
   fs.writeFileSync(path.join(filesDir, 'J1-def.stl'), 'solid x\n');
+  fs.writeFileSync(path.join(filesDir, 'Q-0.gcode'), 'G28\n');        // a quote-form visitor's G-code
+  fs.writeFileSync(path.join(filesDir, 'Q-1.3mf'), 'PK\n');            // a visitor's .gcode.3mf, stored as .3mf
+  fs.writeFileSync(path.join(filesDir, 'J1-mis.stl'), 'solid y\n');    // named as G-code, a model on disk
+  fs.writeFileSync(path.join(filesDir, 'J9-a.gcode'), 'G28\n');
   handlers = new Map();
   sent = [];
   uploads = [];
   uploadGate = null;
-  live = { M1: { state: 'ready' } };
+  live = { M1: fresh('ready') };
   store = {
     printLog: [{ id: 'J1', status: 'printing', project: 'Brackets', parts: [],
-      attachedFiles: [{ filename: 'J1-abc.gcode', originalName: 'bracket.gcode' }, { filename: 'J1-def.stl', originalName: 'bracket.stl' }] }],
+      attachedFiles: [{ filename: 'J1-abc.gcode', originalName: 'bracket.gcode' }, { filename: 'J1-def.stl', originalName: 'bracket.stl' },
+        { filename: 'Q-0.gcode', originalName: 'visitor.gcode', fromVisitor: true },
+        { filename: 'Q-1.3mf', originalName: 'visitor.gcode.3mf', fromVisitor: true },
+        { filename: 'J1-mis.stl', originalName: 'renamed.gcode' }] },
+      { id: 'J9', status: 'completed', project: 'Done', parts: [], attachedFiles: [{ filename: 'J9-a.gcode', originalName: 'done.gcode' }] }],
     machines: [{ id: 'M1', name: 'Voron', printerApi: { type: 'moonraker', host: '192.168.1.50' }, bedClearedAt: '2026-12-21T08:00:00.000Z' },
+      { id: 'M4', name: 'Serviced', isOffline: true, printerApi: { type: 'moonraker', host: '192.168.1.52' } },
       { id: 'M2', name: 'Old', status: 'retired', printerApi: { type: 'moonraker', host: '192.168.1.51' } },
       { id: 'M3', name: 'Bare' }],
     inventory: [], wasteLog: [], clients: [], consumables: [],
@@ -87,10 +98,11 @@ before(async () => {
     // What main.js hands over (main.js registerLanServer phonePrinterSend), with the printer stubbed.
     phonePrinterSend: {
       jobFiles: (job) => Host.attachedFiles(job, { dir: filesDir, fs, path }),
-      facts: async (p) => ({ ok: true, name: path.basename(p), sliced: false }),
+      facts: async (p) => { factsRead++; return { ok: true, name: path.basename(p), sliced: false }; },
       upload: async (machine, fullPath, start, lastLook) => {
         if (uploadGate) await uploadGate;
-        const why = typeof lastLook === 'function' ? lastLook() : null;
+        // main.js lastLookNow: a reading taken now (here, the stand-in printer's), or null if it did not answer.
+        const why = typeof lastLook === 'function' ? lastLook(live.M1 ? { ...live.M1, lastUpdated: Date.now() } : null) : null;
         if (why) return { ok: false, refused: why };
         uploads.push({ machineId: machine.id, fullPath, start });
         return { ok: true, started: !!start, filename: 'khayt-abc.gcode' };
@@ -160,16 +172,34 @@ test('wiring: lan-server itself loads the send host and the shared rules, and an
   assert.equal(r.json.ok, true);
   assert.deepEqual(r.json.printer, { state: 'ready', mayStart: true, why: null });
   // The sliced file first and sendable, with its checks; the model last, not sendable. Ids never paths.
-  assert.deepEqual(r.json.files.map((f) => [f.name, f.sendable]), [['bracket.gcode', true], ['bracket.stl', false]]);
+  // A quote-form visitor's machine files are never listed (Fable H-1); a file named as G-code
+  // that is a model on disk is judged on both, and is not sendable.
+  assert.deepEqual(r.json.files.map((f) => [f.name, f.sendable]).sort(),
+    [['bracket.gcode', true], ['bracket.stl', false], ['renamed.gcode', false]]);
+  assert.ok(!/visitor/.test(r.text), 'no visitor file listed');
+  assert.equal(r.json.files.find((f) => f.name === 'renamed.gcode').code, 'not_sliced');
   for (const f of r.json.files) {
     assert.match(f.id, /^f[0-9a-f]{31}$/);
     assert.ok(!r.text.includes(filesDir), 'no path is ever listed');
   }
-  assert.ok(Array.isArray(r.json.files[0].findings), 'a sendable row says what the checks found');
+  assert.ok(Array.isArray(r.json.files.find((f) => f.name === 'bracket.gcode').findings), 'a sendable row says what the checks found');
   // And the main.js side hands the routes what they need (main.js cannot be started here).
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
-  assert.match(main, /phonePrinterSend:\s*\{[\s\S]{0,1200}upload:\s*\(machine, fullPath, start, lastLook\) => yieldingFor\(machine, async \(\) => \{\s*const why = typeof lastLook === 'function' \? lastLook\(\) : null;\s*if \(why\) return \{ ok: false, refused: why \};\s*return uploadGcodeToPrinter\(machine, fullPath, start\);/,
-    'main.js passes its own upload, with the last look before the bytes go, into registerLanServer');
+  const has = (re, msg) => assert.ok(re.test(main), msg);
+  has(/phonePrinterSend:\s*\{[\s\S]{0,1200}upload:\s*\(machine, fullPath, start, lastLook\) => yieldingFor\(machine, \(\) => uploadGcodeToPrinter\(machine, fullPath, start, lastLook\)\)/,
+    'main.js passes its own upload, with the last look, into registerLanServer');
+  has(/busy:\s*\(id\) => pollYield\.yielding\(id, Date\.now\(\)\) \|\| printersCommanded\.has\(String\(id\)\)/,
+    'a printer any caller is uploading to is busy for a phone\'s start (Fable M-2)');
+  // The last look, on a reading taken now, right before the bytes go; on a Bambu also between the upload and the start.
+  const up = main.slice(main.indexOf('async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook)'));
+  const body = up.slice(0, up.indexOf('\n}\n'));
+  const looks = body.match(/const why = await lastLookNow\(machine, lastLook\);/g) || [];
+  assert.equal(looks.length, 3, 'three last looks: Bambu before and after its upload, the rest before the request');
+  assert.ok(body.indexOf('lastLookNow') < body.indexOf('await bambuFtpUpload(') && body.lastIndexOf('await bambuFtpUpload(') < body.indexOf('lastLookNow', body.indexOf('await bambuFtpUpload(')),
+    'a Bambu is looked at again after the file lands');
+  assert.ok(body.lastIndexOf('lastLookNow') < body.indexOf('await fetch(`http://${printerHost}'), 'looked at before the request goes');
+  has(/async function lastLookNow\(machine, lastLook\) \{[\s\S]{0,200}if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*return lastLook\(await freshPrinterReading\(machine\)\);/,
+    'refused while another upload goes to the printer, else judged on a fresh reading');
 });
 
 test('an owner\'s phone sends and starts a print: 202, then printing; the run written on the job; the window told; the staff lock not asked (M4)', async () => {
@@ -211,7 +241,7 @@ test('an owner\'s phone sends and starts a print: 202, then printing; the run wr
 test('a start is refused, and nothing uploaded, when the printer is not idle; the sendId is given back', async () => {
   const owner = await enrolPhone('owner');
   const file = await gcodeId(owner);
-  live.M1 = { state: 'printing' };
+  live.M1 = fresh('printing');
   try {
     const before = uploads.length;
     const id = sendId();
@@ -223,7 +253,7 @@ test('a start is refused, and nothing uploaded, when the printer is not idle; th
     const up = await call(owner, 'POST', '/api/printer/M1/send', { sendId: id, jobId: 'J1', file, start: false });
     assert.equal(up.res.status, 202, up.text);
     assert.equal((await settled(owner, id)).json.state, 'sent');
-  } finally { live.M1 = { state: 'ready' }; }
+  } finally { live.M1 = fresh('ready'); }
 });
 
 test('a start after the last "Bed is clear" is on the bed: the next start is refused bed-not-clear', async () => {
@@ -333,10 +363,80 @@ test('the start gate is asked once more right before the bytes go: a printer tha
     const id = sendId();
     const r = await call(owner, 'POST', '/api/printer/M1/send', { sendId: id, jobId: 'J1', file, start: true });
     assert.equal(r.res.status, 202, r.text);
-    live.M1 = { state: 'printing' };       // someone started a print at the printer meanwhile
+    live.M1 = fresh('printing');       // someone started a print at the printer meanwhile
     open();
     const s = await settled(owner, id);
     assert.deepEqual(s.json, { ok: true, sendId: id, state: 'failed', reason: 'refused', message: 'not-idle' });
     assert.equal(uploads.length, before, 'nothing uploaded');
-  } finally { uploadGate = null; live.M1 = { state: 'ready' }; open && open(); }
+  } finally { uploadGate = null; live.M1 = fresh('ready'); open && open(); }
+});
+
+test('Fable H-1: a visitor\'s file and a file whose place is not what its name says cannot be sent', async () => {
+  const owner = await enrolPhone('owner');
+  const id = (p) => Host.fileId(path.join(filesDir, p));
+  const visitor = await call(owner, 'POST', '/api/printer/M1/send', { sendId: sendId(), jobId: 'J1', file: id('Q-0.gcode'), start: false });
+  assert.equal(visitor.res.status, 404, visitor.text);
+  assert.equal(visitor.json.reason, 'no-file');
+  const plate = await call(owner, 'POST', '/api/printer/M1/send', { sendId: sendId(), jobId: 'J1', file: id('Q-1.3mf'), start: false });
+  assert.equal(plate.json.reason, 'no-file');
+  const renamed = await call(owner, 'POST', '/api/printer/M1/send', { sendId: sendId(), jobId: 'J1', file: id('J1-mis.stl'), start: false });
+  assert.equal(renamed.res.status, 422, renamed.text);
+  assert.equal(renamed.json.reason, 'not_sliced');
+});
+
+test('Fable M-1: a reading whose poll failed, or that is old, is not an idle printer', async () => {
+  const owner = await enrolPhone('owner');
+  const file = await gcodeId(owner);
+  store.machines = store.machines.map((m) => (m.id === 'M1' ? { ...m, bedClearedAt: new Date(Date.now() + 1000).toISOString() } : m));
+  const readings = [
+    { state: 'ready', lastUpdated: Date.now(), error: 'connect ECONNREFUSED', consecutiveFailures: 40 },
+    { state: 'ready', lastUpdated: Date.now(), error: 'Printer responded 401', httpStatus: 401 },
+    { state: 'ready', lastUpdated: Date.now() - 6 * 60 * 60 * 1000 },
+    { state: 'ready' },
+  ];
+  try {
+    for (const reading of readings) {
+      live.M1 = reading;
+      const list = await call(owner, 'GET', '/api/printer/M1/files?job=J1');
+      assert.deepEqual(list.json.printer, { state: null, mayStart: false, why: 'not-idle' }, JSON.stringify(reading));
+      const r = await call(owner, 'POST', '/api/printer/M1/send', { sendId: sendId(), jobId: 'J1', file, start: true });
+      assert.equal(r.res.status, 409, JSON.stringify(reading));
+      assert.equal(r.json.why, 'not-idle');
+    }
+    live.M1 = fresh('ready');
+    const ok = await call(owner, 'GET', '/api/printer/M1/files?job=J1');
+    assert.equal(ok.json.printer.mayStart, true, 'a current reading is believed');
+  } finally { live.M1 = fresh('ready'); }
+});
+
+test('Fable L-1, L-2: another phone reusing a sendId is told nothing; a closed job takes no send; a serviced printer is not-watched', async () => {
+  const a = await enrolPhone('owner');
+  const b = await enrolPhone('owner');
+  const file = await gcodeId(a);
+  const id = sendId();
+  const body = { sendId: id, jobId: 'J1', file, start: false };
+  assert.equal((await call(a, 'POST', '/api/printer/M1/send', body)).res.status, 202);
+  const other = await call(b, 'POST', '/api/printer/M1/send', body);
+  assert.equal(other.res.status, 409);
+  assert.deepEqual(other.json, { ok: false, reason: 'changed' });
+  await settled(a, id);
+  const done = await call(a, 'POST', '/api/printer/M1/send', { sendId: sendId(), jobId: 'J9', file: Host.fileId(path.join(filesDir, 'J9-a.gcode')) });
+  assert.equal(done.res.status, 404);
+  assert.equal(done.json.reason, 'no-job');
+  assert.equal((await call(a, 'GET', '/api/printer/M1/files?job=J9')).json.reason, 'no-job');
+  const serviced = await call(a, 'GET', '/api/printer/M4/files?job=J1');
+  assert.equal(serviced.res.status, 409);
+  assert.equal(serviced.json.reason, 'not-watched');
+});
+
+test('Fable L-3: the files list reads a file\'s facts once while it is unchanged', async () => {
+  const owner = await enrolPhone('owner');
+  await call(owner, 'GET', '/api/printer/M1/files?job=J1');
+  const before = factsRead;
+  await call(owner, 'GET', '/api/printer/M1/files?job=J1');
+  assert.equal(factsRead, before, 'unchanged: kept');
+  const later = new Date(Date.now() + 5000);
+  fs.utimesSync(path.join(filesDir, 'J1-abc.gcode'), later, later);
+  await call(owner, 'GET', '/api/printer/M1/files?job=J1');
+  assert.equal(factsRead, before + 1, 'changed on disk: read again');
 });

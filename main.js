@@ -2114,8 +2114,23 @@ ipcMain.handle('hub:detect-slicers', async () => {
 // before the command cannot come back after it and undo what the card shows.
 // Every caller below goes through yieldingFor.
 const pollYield = require('./lib/poll-yield.js').createPollYield();
+// Sends and commands in flight, by printer, counted across EVERY caller (the window's Send,
+// slice-and-send, a job file's send, a phone's; pause, stop). pollYield is not exclusive and lets
+// go after 20 s, so it cannot say "someone else is at this printer"; this can, and a phone's start
+// is refused while it does (Fable M-2 on #3527).
+const printersCommanded = new Map();
+async function commanding(machine, fn) {
+  const id = machine && machine.id ? String(machine.id) : '';
+  if (id) printersCommanded.set(id, (printersCommanded.get(id) || 0) + 1);
+  try { return await fn(); } finally {
+    if (id) {
+      const left = (printersCommanded.get(id) || 1) - 1;
+      if (left > 0) printersCommanded.set(id, left); else printersCommanded.delete(id);
+    }
+  }
+}
 const yieldingFor = async (machine, fn) => {
-  try { return await pollYield.around(machine && machine.id, fn); }
+  try { return await pollYield.around(machine && machine.id, () => commanding(machine, fn)); }
   finally { pollPrinterSoon(machine); }
 };
 /* After a command's reply, ask that printer again in a moment rather than
@@ -2153,7 +2168,25 @@ function pollPrinterSoon(machine, tries = 0) {
   }, SETTLE_POLL_MS);
 }
 
-async function uploadGcodeToPrinter(machine, gcodePath, startPrint) {
+/** The printer as it says it is right now, merged as the poll merges it, or null when it did not answer. */
+async function freshPrinterReading(machine) {
+  try {
+    const st = await fetchPrinterStatus(machine);
+    if (!st || st.ok === false) return null;
+    return mergePollSuccess(printerStatusCache[machine.id], st, Date.now());
+  } catch (_) { return null; }
+}
+/**
+ * A phone's start, asked again from inside the upload (lib/phone-printer-send-host.js lastLook):
+ * refused while anything else is uploading to this printer, else judged on a reading taken now.
+ */
+async function lastLookNow(machine, lastLook) {
+  if (typeof lastLook !== 'function') return null;
+  const id = machine && machine.id ? String(machine.id) : '';
+  if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
+  return lastLook(await freshPrinterReading(machine));
+}
+async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook) {
   machine = machineSecrets.fill(machine);  // the window holds the mask (lib/main/machine-secrets.js)
   if (machineSecrets.unsaved(machine)) return { ok: false, error: 'connection_unsaved' };
   const { type, host, port, apiKey, accessCode, serial, printerSlug } = (machine && machine.printerApi) || {};
@@ -2180,8 +2213,16 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint) {
     try {
       // Read before it goes: which plate to start, and what each was sliced to use.
       const plan = bambu.slicedPlan(bytes);
+      if (startPrint) {
+        const why = await lastLookNow(machine, lastLook);
+        if (why) return { ok: false, refused: why };
+      }
       await bambuFtpUpload({ host: printerHost, accessCode, remoteName: name, data: bytes });
       if (startPrint) {
+        // The upload takes a while: a phone's start is asked once more, on a new reading,
+        // between the file landing and the print starting (Fable M-2).
+        const why = await lastLookNow(machine, lastLook);
+        if (why) return { ok: false, refused: why, uploaded: true, filename: name };
         await bambu.bambuSendPrint({ host: printerHost, accessCode, serial: dev, fileName: name, plate: plan.plate });
         if (machine && machine.id) {
           bambuSentJobs.set(machine.id, { remoteName: name, plate: plan.plate, plates: plan.plates, at: Date.now() });
@@ -2198,6 +2239,10 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint) {
     for (const [k, v] of req.body.fields) body.set(k, v);
   } else {
     body = bytes;
+  }
+  if (startPrint) {
+    const why = await lastLookNow(machine, lastLook);
+    if (why) return { ok: false, refused: why };
   }
   try {
     // outbound: lan (a printer: resolvePrinterTarget / isAllowedPrinterHost keep it on the LAN)
@@ -6320,12 +6365,8 @@ registerLanServer({
   phonePrinterSend: {
     jobFiles: (job) => require('./lib/phone-printer-send-host.js').attachedFiles(job, { dir: orderFilesDir(), fs, path }),
     facts: (fullPath) => readSendFacts(fullPath),
-    upload: (machine, fullPath, start, lastLook) => yieldingFor(machine, async () => {
-      const why = typeof lastLook === 'function' ? lastLook() : null;
-      if (why) return { ok: false, refused: why };
-      return uploadGcodeToPrinter(machine, fullPath, start);
-    }),
-    busy: (id) => pollYield.yielding(id, Date.now()),
+    upload: (machine, fullPath, start, lastLook) => yieldingFor(machine, () => uploadGcodeToPrinter(machine, fullPath, start, lastLook)),
+    busy: (id) => pollYield.yielding(id, Date.now()) || printersCommanded.has(String(id)),
     readOnly: () => typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION,
     logPath: path.join(app.getPath('userData'), 'khayt-phone-sends.json'),
   },

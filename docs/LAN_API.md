@@ -1739,8 +1739,9 @@ The files beside the job's models that this printer could be sent, in the phone'
 - `code` (when `sendable` is false): `not_sliced` (a model), `wrong_kind` (this printer cannot run it), `unsupported` (this kind of printer can't be sent files yet). These are `printer-upload check`'s codes.
 - `findings` (sendable rows only): `sendChecks` for this file on this printer, for the phone to show before Send. **Present whenever the check ran; `[]` means it ran and found nothing**, which the phone shows as "No problems found for this printer" (Dev Hub, Dec 20). Absent only when the check could not run, which says nothing either way. A `block` finding means the send will be refused (`422 blocked`). `warn` and `info` are the phone's to show; Send anyway is the phone's choice, as on the Mac.
 - `printer.mayStart` / `printer.why`: `startGate` now, so the phone can say why the Start switch is off before anyone taps it (`not-idle`, `bed-not-clear`, `bed-unknown`). It is advice: the send route asks again.
+- **The desktop's list** (`lib/phone-printer-send-host.js`): the job's attached files, as its own Send to printer offers them. A machine file a quote-form visitor sent (`fromVisitor`; `lib/quote-form-intake.js offeredToPrinter`) is never listed. A row is sendable only when the name it is shown by **and** the file that would go both pass `printer-upload check` as the same kind. A reading whose last poll failed, or older than 90 s, has no `state`, so `mayStart` is false (`not-idle`) until the printer answers again. A start is asked once more from inside the upload, on a reading taken from the printer then (on a Bambu, also between the upload and the start), and is refused while anything else on this computer is uploading to that printer.
 
-Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no such job), `409 not-connected` / `not-watched`, `503 busy`.
+Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no such job; on the desktop, also a job that is completed or cancelled), `409 not-connected` / `not-watched`, `503 busy`.
 
 #### `POST /api/printer/{machineId}/send`
 
