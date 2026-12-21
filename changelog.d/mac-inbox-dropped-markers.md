@@ -1,1 +1,0 @@
-- **Mac: a dropped "number owed" marker reaches the phone from a cloud pull too.** When Khayt Cloud brings an edit that added the marker to an older job, the Mac drops it and now also saves the job with a new revision, so the cleared copy goes back up and the phone stops refusing Share and Print on it. The Mac's LAN fold already did this.

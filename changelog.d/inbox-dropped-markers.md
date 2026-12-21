@@ -1,1 +1,0 @@
-- A phone job whose "number owed" marker the desktop drops (an edit that added it to an older job) is now saved with a new revision and sent on, so the phone gets the cleared copy instead of refusing Share and Print on that job.

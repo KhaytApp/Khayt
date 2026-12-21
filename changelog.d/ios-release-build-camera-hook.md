@@ -1,1 +1,0 @@
-- iPhone: the App Store (Release) build compiles again; a camera test hook was referenced outside its DEBUG block.

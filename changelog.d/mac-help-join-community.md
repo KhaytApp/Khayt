@@ -1,1 +1,0 @@
-- Mac: Help ▸ Join the Khayt community… opens the Khayt community on Discord in your browser, next to Report a problem or idea….

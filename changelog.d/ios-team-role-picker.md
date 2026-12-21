@@ -1,3 +1,0 @@
-- iPhone: Settings › Team changes a member's role from a menu on their row. The owner can give anyone Manager, Operator or Viewer; a manager can switch operators and viewers. Making someone a manager, or a viewer who loses the cameras, asks first. A manager's phone says the owner is told (Khayt Cloud #298).
-- KhaytCore: `CloudTeam.setRole` (`PUT /members/{email}/role`), for the Mac and the iPhone.
-- iPhone: Fail QC over Wi-Fi reads the computer's new `severity_required` refusal in its own words.

@@ -1,1 +1,0 @@
-- Desktop: a phone job still waiting for its invoice number is no longer invoiced under its long id. Print, Save as PDF, WhatsApp, the client's invoice export, ZATCA submission and the pay-later link now refuse it with "Invoice number not issued yet", as the Mac and the phone do. The computer the job names numbers it first when asked.

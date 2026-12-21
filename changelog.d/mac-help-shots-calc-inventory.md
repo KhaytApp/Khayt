@@ -1,1 +1,0 @@
-- Mac: on a narrow window, a job page's step buttons ("Start printing", "Put on hold") no longer break one letter per line; the Invoice, Documents and More menus move to a line of their own instead.

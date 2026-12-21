@@ -1,1 +1,0 @@
-- Mac: the customer, order and import screens set their text in Khayt's five type roles: customers and their records, intake, the orders table and board, bulk actions, templates, ratings, imports and converting, scanning and printed pages.

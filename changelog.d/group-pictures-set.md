@@ -1,1 +1,0 @@
-- Print library: an open group's Group Picture menu sets its picture from a file on this computer, uses one of its models' pictures, or removes it, with the Mac's choices and words. A picture is saved upright, at most 600 px, into the library folder under a new name; nothing already there is replaced or deleted.

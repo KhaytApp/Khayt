@@ -1,1 +1,0 @@
-- Invoice numbers: a job made on a phone while it was offline can now get the next number in your invoice sequence from the computer that keeps the count, as soon as that computer receives it. (The phone starts asking for this in a later update.) A job that already has an invoice number keeps it, even when another device sends an older copy of the job without it.
