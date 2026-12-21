@@ -1203,10 +1203,10 @@ extension Shop {
                 // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): the merge kept every number the
                 // book held (write-once); a phone's job naming THIS Mac is numbered here, on arrival,
                 // and each kept or given number is stamped so it goes on up to the cloud.
-                _ = try await Self.numberArrivals(
-                    &store, held: [], computer: Self.linkedComputerId(), engine: engine,
-                    year: Calendar.book.component(.year, from: Date()), alreadyKept: merged.keptNumberIds,
-                    alreadyDropped: merged.droppedMarkerIds)
+                // Only the jobs THIS merge applied (`touched`), owed to this Mac, as the desktop's
+                // afterMerge: a job this Mac held waiting while away may have been numbered meanwhile
+                // by a computer standing in for it (Dev Hub for Turki, Dec 21). Dated by this moment.
+                try await Self.numberAfterMerge(&store, merged: merged, engine: engine)
                 giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                                            now: Date(), today: shopToday)
                 root = store
@@ -1226,6 +1226,7 @@ extension Shop {
             noteLedgerSkipped(pulledDoor.refused, idRefused: report?.idRefused, shop: connection.shopId)
             await load(source)
             sayGiftHostRestores(giftSaid, book: giftBook)
+            announceVoidedNumbers(report?.settledNumberIds ?? [])
 
             // Say what is true now rather than what was true before: compare
             // the book as it stands against the store that was just folded in.
@@ -1299,10 +1300,7 @@ extension Shop {
             // The gift-card money for a job reversed elsewhere goes back here too (#3243), and is sent.
             var store = out.store
             // Phone jobs naming this Mac numbered on arrival, as on a pull (`numberArrivals`).
-            _ = try await Self.numberArrivals(
-                &store, held: [], computer: Self.linkedComputerId(), engine: engine,
-                year: Calendar.book.component(.year, from: Date()), alreadyKept: out.keptNumberIds,
-                alreadyDropped: out.droppedMarkerIds)
+            try await Self.numberAfterMerge(&store, merged: out, engine: engine)
             giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
                                                        now: Date(), today: shopToday)
             root = store
@@ -1318,6 +1316,7 @@ extension Shop {
         noteLedgerSkipped(door.refused, idRefused: report.idRefused, shop: connection.shopId)
         await load(source)
         sayGiftHostRestores(giftSaid, book: book)
+        announceVoidedNumbers(report.settledNumberIds)
 
         // MASKED, and this is the last thing before it is sealed. The desktop's
         // renderer is handed a store whose secrets are already masks; this app

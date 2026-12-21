@@ -26,12 +26,18 @@ extension Shop {
         var kept: [String] = []
         /// Jobs numbered here, oldest first.
         var given: [String] = []
+        /// Jobs a second number was settled on: the first issued stands, the other voided on
+        /// the job (`InvoiceNumberOwed.keepNumbers` `settled`; a cloud merge's `settledNumbers`).
+        var settled: [String] = []
         /// Jobs whose ADDED marker was dropped (`dropAddedMarkers`). Stamped too: at the
         /// same rev the phone would keep its marked copy for ever (Fable, #3481).
         var unmarked: [String] = []
+        /// Phone copies whose number fields were put back to the book's (`phoneNeverNumbers`).
+        /// Stamped like a kept one, so the phone holds no numberless copy at the book's rev.
+        var restored: [String] = []
         var stamped: [String] {
             var seen = Set<String>()
-            return (kept + given + unmarked).filter { seen.insert($0).inserted }
+            return (kept + given + unmarked + restored).filter { seen.insert($0).inserted }
         }
     }
 
@@ -41,11 +47,25 @@ extension Shop {
     /// for this computer's own jobs on arrival (`computer`) or the shop's choice to number
     /// another computer's here (`adopt`, `Shop+Adopt.swift`).
     nonisolated static func invoiceNumberer(_ engine: KhaytEngine, computer: String? = nil,
-                                            adopt: Bool = false) -> InvoiceNumberOwed.Numberer {
+                                            adopt: Bool = false, now: Date? = nil,
+                                            by: String? = nil) -> InvoiceNumberOwed.Numberer {
         { order, settings, year, orders, clients in
             try await engine.ensureInvoiceNumber(order: order, settings: settings, year: year, orders: orders,
-                                                 clients: clients, computer: computer, adopt: adopt)
+                                                 clients: clients, computer: computer, adopt: adopt,
+                                                 now: now, by: by)
         }
+    }
+
+    /// After a cloud merge (both pulls): the merge's own kept, dropped and settled jobs, and only
+    /// the jobs it applied (`touched`) owed to this Mac numbered, dated by this moment.
+    nonisolated static func numberAfterMerge(_ store: inout [String: JSONValue], merged: KhaytEngine.Merged,
+                                             engine: KhaytEngine) async throws {
+        let now = Date()
+        _ = try await numberArrivals(
+            &store, held: [], computer: linkedComputerId(), engine: engine,
+            year: Calendar.book.component(.year, from: now), alreadyKept: merged.keptNumberIds,
+            alreadyDropped: merged.droppedMarkerIds, alreadySettled: merged.settledNumberIds,
+            only: merged.touchedJobIds, now: now)
     }
 
     /// `held`: the log before the copy was taken in. `alreadyKept` and `alreadyDropped`:
@@ -55,23 +75,34 @@ extension Shop {
     nonisolated static func numberArrivals(_ book: inout [String: JSONValue], held: [JSONValue],
                                            computer: String, engine: KhaytEngine, year: Int,
                                            alreadyKept: [String]? = nil,
-                                           alreadyDropped: [String] = []) async throws -> Arrivals {
+                                           alreadyDropped: [String] = [],
+                                           alreadySettled: [String] = [],
+                                           restored: [String] = [],
+                                           only: Set<String>? = nil,
+                                           now: Date = Date()) async throws -> Arrivals {
         var out = Arrivals()
+        out.restored = restored
         if case .array(var log)? = book["printLog"] {
             if let alreadyKept {
                 out.kept = alreadyKept
                 out.unmarked = alreadyDropped
+                out.settled = alreadySettled
             } else {
                 out.unmarked = InvoiceNumberOwed.dropAddedMarkers(&log, held: held)
-                out.kept = InvoiceNumberOwed.keepNumbers(&log, held: held)
+                var settled: [String] = []
+                out.kept = InvoiceNumberOwed.keepNumbers(&log, held: held, settled: &settled)
+                out.settled = settled
                 book["printLog"] = .array(log)
             }
         }
         // A job that cannot be numbered now stays marked for the next fold or pull; the
         // write it rides in still lands. Its id only: never the job or the book.
-        out.given = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer, failed: { id in
+        // ONLY THE JOBS THIS WRITE BROUGHT IN (`only`, Dev Hub for Turki, Dec 21): a stale Mac
+        // numbered every job in its own book still waiting on it, among them one another
+        // computer had adopted and numbered meanwhile. `now` dates the number and gives its year.
+        out.given = await InvoiceNumberOwed.numberOnArrival(&book, year: year, computer: computer, only: only, failed: { id in
             Self.numberingLog.error("job \(id, privacy: .public) not numbered on arrival; left for the next pass")
-        }, number: Self.invoiceNumberer(engine, computer: computer))
+        }, number: Self.invoiceNumberer(engine, computer: computer, now: now))
         let stamp = Set(out.stamped)
         if !stamp.isEmpty, case .array(var log)? = book["printLog"] {
             for i in log.indices {
@@ -82,6 +113,18 @@ extension Shop {
             book["printLog"] = .array(log)
         }
         return out
+    }
+
+    /// ONE JOB, TWO NUMBERS, SAID (Dev Hub for Turki, Dec 21): a fold or a pull that settled a
+    /// second number on a job says which stands and which is void, so a shop with only this Mac
+    /// knows. The list to check them off comes later (Figma first); this is the notice.
+    func announceVoidedNumbers(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        let wanted = Set(ids)
+        let fresh = InvoiceNumberOwed.voidedToCheck(orderRows).filter { wanted.contains($0.id) }
+        guard !fresh.isEmpty else { return }
+        var seen = Set(numbersVoided.map { $0.id + "|" + $0.number })
+        for v in fresh where seen.insert(v.id + "|" + v.number).inserted { numbersVoided.append(v) }
     }
 
     /// A "replaced" loss on a job whose number was kept, differing from the job now in

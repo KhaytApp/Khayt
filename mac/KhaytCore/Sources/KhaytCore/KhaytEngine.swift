@@ -8766,12 +8766,18 @@ public actor KhaytEngine {
     public func ensureInvoiceNumber(order: JSONValue, settings: [String: JSONValue],
                                     year: Int, orders: [JSONValue] = [],
                                     clients: [JSONValue] = [],
-                                    computer: String? = nil, adopt: Bool = false) throws -> InvoiceNumbered {
+                                    computer: String? = nil, adopt: Bool = false,
+                                    now: Date? = nil, by: String? = nil) throws -> InvoiceNumbered {
         // `clients`: the book's customers, so the invoice is stamped with its buyer's numbers as
         // issued (lib/order-new.js stampIssued). Without them only its kind is stamped.
         var opts: [String: JSONValue] = [:]
         if let computer { opts["computer"] = .string(computer) }
         if adopt { opts["adopt"] = .bool(true) }
+        // The moment of the write (a phone job numbered late is issued, dated and given its
+        // year by it: lib/order-new.js, Dec 21), as epoch ms so the JavaScript reads the same
+        // instant and its local day in this Mac's zone. `by`: who numbered it (adopt).
+        if let now { opts["now"] = .number((now.timeIntervalSince1970 * 1000).rounded()) }
+        if let by { opts["by"] = .string(by) }
         return try runtime.call2("""
             (function (o, s, y, book, people, opts) {
               var order = Object.assign({}, o), settings = Object.assign({}, s);
@@ -9947,7 +9953,10 @@ public actor KhaytEngine {
           + "   Object.keys(kept).forEach(function (k) { issued[k] = kept[k]; });"
           + "   issued.titleKey = R.creditNoteTitleKey(o, s);"
           + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
-          + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
+          // The day the invoice PRINTS (payment-terms paperDate: a late-numbered phone job's
+          // issueDate), as the desktop's renderer/invoicing.js snapshots it (Dev Hub, Dec 21).
+          + "   var pd = (typeof KhaytPaymentTerms !== 'undefined' && typeof KhaytPaymentTerms.paperDate === 'function') ? KhaytPaymentTerms.paperDate(o) : '';"
+          + "   if (pd) issued.invoiceDate = String(pd); else if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
           // At the job's own places (a KWD top-up of 0.004 is numbered too), as the rule judges it.
           + " var places = R.amountPlaces(o, { settings: s, clients: ARG17 });"
           + " if (year && Number(R.creditRoom(o, places)) >= Math.pow(10, -places) - 1e-9) number = R.allocateCreditNoteNumber(c, year, book);"
@@ -14120,6 +14129,31 @@ public actor KhaytEngine {
 
         /// `droppedMarkers` as ids, as JavaScript's `String(id)` reads them.
         public var droppedMarkerIds: [String] { Self.ids(droppedMarkers) }
+
+        /// Jobs that came with a second number, settled to one (lib/cloud-inbox.js
+        /// `settledNumbers`, ids). Absent from an inbox before #3520.
+        public var settledNumbers: [JSONValue]? = nil
+
+        /// `settledNumbers` as ids, as JavaScript's `String(id)` reads them.
+        public var settledNumberIds: [String] { Self.ids(settledNumbers) }
+
+        /// The records the merge applied, `[{collection, id}]` (lib/cloud-inbox.js `touched`,
+        /// #3213 review). Absent from an inbox before it.
+        public var touched: [JSONValue]? = nil
+
+        /// The jobs the merge applied, as JavaScript's `String(x.id)`: what a pull numbers on
+        /// arrival, and nothing else (renderer/settings.js afterMerge, Dev Hub for Turki, Dec 21).
+        public var touchedJobIds: Set<String> {
+            var out = Set<String>()
+            for case .object(let x) in touched ?? [] where x["collection"] == .string("printLog") {
+                switch x["id"] {
+                case .string(let s)?: out.insert(s)
+                case .number(let n)?: out.insert(JSSemantics.string(n))
+                default: continue
+                }
+            }
+            return out
+        }
 
         static func ids(_ list: [JSONValue]?) -> [String] {
             (list ?? []).compactMap { v -> String? in

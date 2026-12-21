@@ -4947,6 +4947,7 @@ extension Shop {
         guard let engine else { throw CocoaError(.fileWriteUnknown) }
         var result: KhaytEngine.Folded?
         var losses: [SyncLoss] = []
+        var settledHere: [String] = []
         let keepAt = SyncLosses.fileURL(for: build.storeURL)
         // lock: system — a paired phone's changes; the LAN server gates them with the owner LAN PIN and the phone-writable allowlist.
         try await StoreWriter.update(
@@ -4962,8 +4963,13 @@ extension Shop {
             // as before, but what it changed against the filed return is kept
             // and logged — never silently (#87).
             let unheard = Self.handlesRefused(payload) ? [] : Self.refusedExpenses(payload, root: root)
-            let guarded = await Self.phoneConnectorValues(payload, root: root, engine: engine)
+            var guarded = await Self.phoneConnectorValues(payload, root: root, engine: engine)
             let before = root
+            // A PHONE NEVER NUMBERS (Fable L7 on #3520; lib/lan-store-deltas.js phoneNeverNumbers): a
+            // phone's copy of a job carries the book's number fields, a new job none. So an issue
+            // moment never comes from a phone, and a number reaches this Mac only from a computer.
+            // The ids it put back are stamped above the phone's rev, so the phone re-reads them.
+            let restored = InvoiceNumberOwed.phoneNeverNumbers(&guarded, before: Self.rows(before, "printLog"))
             let folded = try await engine.foldDeltas(base: root, deltas: [guarded])
             // WHAT THE PHONE'S COPY REPLACED IS KEPT, as a cloud pull keeps it.
             // The Mac records a payment (rev 8); the phone, still holding rev
@@ -4979,10 +4985,15 @@ extension Shop {
             // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): a number the book held is never
             // dropped by the phone's stale copy, and a job a phone made offline naming THIS Mac is
             // numbered here, on arrival, from this Mac's counter, inside this write.
+            // Only the jobs THIS write brought in are numbered (`broughtIds`, lib/lan-store-deltas.js
+            // fold, Dec 21), dated by this write's moment.
+            let now = Date()
             let arrivals = try await Self.numberArrivals(
                 &after, held: Self.rows(before, "printLog"), computer: Self.linkedComputerId(),
-                engine: engine, year: Calendar.book.component(.year, from: Date()))
+                engine: engine, year: Calendar.book.component(.year, from: now),
+                restored: restored, only: Self.broughtIds(guarded), now: now)
             losses = Self.dropNumberOnlyLosses(losses, kept: arrivals.kept, book: after)
+            settledHere = arrivals.settled
             if !unheard.isEmpty {
                 let seen = Set(losses.map { $0.collection + ":" + $0.recordId })
                 // Only what the fold actually changed: a delta the Mac's newer
@@ -5007,8 +5018,24 @@ extension Shop {
         }
         announceSyncLosses(losses, file: keepAt)
         await load(source)
+        announceVoidedNumbers(settledHere)
         guard let result else { throw CocoaError(.fileWriteUnknown) }
         return result
+    }
+
+    /// The ids of the jobs a phone's write brought in: every `printLog` delta's record id, as
+    /// JavaScript's `String(d.record.id)` (lib/lan-store-deltas.js fold). Only these are numbered
+    /// on arrival, so a stale Mac never numbers a job it merely held waiting, which a computer
+    /// standing in for it may have numbered meanwhile (Dev Hub for Turki, Dec 21).
+    nonisolated static func broughtIds(_ payload: [String: JSONValue]) -> Set<String> {
+        guard case .array(let deltas)? = payload["deltas"] else { return [] }
+        var out = Set<String>()
+        for case .object(let d) in deltas {
+            guard d["collection"] == .string("printLog"), case .object(let record)? = d["record"],
+                  let id = InvoiceNumberOwed.idKey(record) else { continue }
+            out.insert(id)
+        }
+        return out
     }
 
     /// A phone's batch with each job's and customer's connector values held to

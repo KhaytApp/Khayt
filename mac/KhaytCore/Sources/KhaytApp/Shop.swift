@@ -374,6 +374,9 @@ final class Shop {
     /// A refusal of something a person asked for, said on every screen with
     /// a way to the setting (page 27, frame D). Nil when closed.
     var outboundNotice: String?
+    /// Invoice numbers a fold or a pull voided as given twice, said until closed
+    /// (`announceVoidedNumbers`).
+    var numbersVoided: [InvoiceNumberOwed.VoidedToCheck] = []
     /// A value from Khayt Cloud's network-switch route that waits for a
     /// person before it is applied (`Shop+NetworkSwitch`). Nil when none.
     var networkSwitchAsk: NetworkSwitchAsk?

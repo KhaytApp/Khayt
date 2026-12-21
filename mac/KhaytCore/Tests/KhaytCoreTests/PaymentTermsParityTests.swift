@@ -109,6 +109,29 @@ struct PaymentTermsParityTests {
         .array([.string("2026-10-03")]), .object([:]),
     ]
 
+    @Test("the printed day (paperDate): a numbered job's issueDate, read the same way in both; the tax day unmoved")
+    func paperDateMatches() throws {
+        let js = try js()
+        let issues: [JSONValue?] = [nil, .null, .string(""), .string("2027-01-02"), .string("2027-01-02T10:00:00.000Z"),
+                                    .string("2027-02-30"), .string("soon"), .number(20270102), .bool(true)]
+        let numbers: [JSONValue?] = [nil, .string(""), .string("INV-2027-0001"), .number(7)]
+        for issue in issues {
+            for number in numbers {
+                for accepted in [nil, JSONValue.string("2026-10-02")] as [JSONValue?] {
+                    var extra: [String: JSONValue] = ["status": .string("completed")]
+                    if let issue { extra["issueDate"] = issue }
+                    if let number { extra["invoiceNumber"] = number }
+                    if let accepted { extra["quoteAcceptedAt"] = accepted }
+                    let o = order(date: .string("2026-12-30"), timestamp: .string("2026-12-30T07:00:00Z"), extra: extra)
+                    let theirs = try js.value("KhaytPaymentTerms.paperDate(ARG0)", [.object(o)])
+                    #expect(theirs == .string(PaymentTerms.paperDate(o)), Comment(rawValue: "paperDate \(o)"))
+                    let tax = try js.value("KhaytPaymentTerms.invoiceDate(ARG0)", [.object(o)])
+                    #expect(tax == .string(PaymentTerms.invoiceDate(o)), Comment(rawValue: "invoiceDate \(o)"))
+                }
+            }
+        }
+    }
+
     @Test("an accepted quote is invoiced on its acceptance, read the same way in both")
     func acceptanceMatches() throws {
         let js = try js()

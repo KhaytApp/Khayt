@@ -78,6 +78,7 @@ public enum InvoiceNumberOwed {
     /// that job marked and unnumbered for the next pass, says its id to `failed`, and
     /// the walk goes on. The fold or pull it runs inside still lands.
     public static func numberOnArrival(_ book: inout [String: JSONValue], year: Int, computer: String,
+                                       only: Set<String>? = nil,
                                        failed: (String) -> Void = { _ in },
                                        number: Numberer) async -> [String] {
         guard isComputerId(computer), case .array(var log)? = book["printLog"],
@@ -87,6 +88,8 @@ public enum InvoiceNumberOwed {
         for i in log.indices.reversed() {
             guard case .object(let o) = log[i], owedTo(o) == computer,
                   owed(log[i], settings: settings) else { continue }
+            // `opts.only`: the ids this write brought in, as JavaScript's `String(o.id)`.
+            if let only, !only.contains(idKey(o) ?? "") { continue }
             let out: KhaytEngine.InvoiceNumbered
             do {
                 out = try await number(log[i], settings, year, log, clients)
@@ -140,35 +143,387 @@ public enum InvoiceNumberOwed {
 
     /// What a job carries about its invoice's issue (`ISSUE_STAMP_FIELDS`).
     static let issueStampFields = ["invoiceBuyer", "invoiceTax", "invoiceType", "invoiceTaxHeld"]
+    /// What a late number carries about its issue: the day, the moment, the computer (`ISSUE_DATE_FIELDS`).
+    static let issueDateFields = ["issueDate", "issuedAt", "numberedBy"]
 
-    /// THE NUMBER IS WRITE-ONCE ACROSS SYNC (`keepNumbers`). A copy of a job WITHOUT a
-    /// number, taken in over one the book held WITH a number, keeps the book's number and
+    /// THE NUMBER IS WRITE-ONCE ACROSS SYNC (`keepNumbers`, lib/order-new.js). A copy of a job
+    /// WITHOUT a number, taken in over one the book held WITH a number, keeps the book's number and
     /// its issue stamp whole (`keepIssuedFromDisk`), marked or not, and drops the marker.
-    /// A number that arrives (another computer's renumber) is taken as it comes.
+    ///
+    /// TWO NUMBERS FOR ONE PHONE JOB (Dev Hub for Turki, Dec 21; Fable on #3520). Both copies
+    /// numbered on arrival with different numbers: one stands on every computer, whichever copy
+    /// arrives first (`settleTwoNumbers`), and the other is written down on the job, VOIDED
+    /// (`voidedNumbers`), never given again. Not settled (`twoNumbers`): one copy is the other
+    /// renumbered, or one computer's own two numbers (the same `issuedAt` and `numberedBy`); those
+    /// are taken by rev, and the number that does not stand is still written down (`record`).
+    /// A VOIDED NUMBER NEVER COMES BACK, on any path (Fable L10).
+    ///
+    /// `incoming`: the records the write brought, as they came: a copy that LOST on rev is still
+    /// compared (Fable L9). `settled`: the ids a number was newly voided on, for the notice.
     /// `held`: the log before the copy was taken in. Returns the ids kept.
     @discardableResult
-    public static func keepNumbers(_ log: inout [JSONValue], held: [JSONValue]) -> [String] {
+    public static func keepNumbers(_ log: inout [JSONValue], held: [JSONValue], incoming: [JSONValue] = []) -> [String] {
+        var settled: [String] = []
+        return keepNumbers(&log, held: held, incoming: incoming, settled: &settled)
+    }
+
+    @discardableResult
+    public static func keepNumbers(_ log: inout [JSONValue], held: [JSONValue], incoming: [JSONValue] = [],
+                                   settled: inout [String]) -> [String] {
+        let brought: [[String: JSONValue]] = incoming.compactMap {
+            if case .object(let o) = $0, idKey(o) != nil { return o }
+            return nil
+        }
         var was: [String: [String: JSONValue]] = [:]
-        for case .object(let o) in held where hasNumber(o) { if let k = idKey(o), was[k] == nil { was[k] = o } }
-        guard !was.isEmpty else { return [] }
+        var wasOrder: [String] = []
+        for case .object(let o) in held where hasNumber(o) {
+            if let k = idKey(o), was[k] == nil { was[k] = o; wasOrder.append(k) }
+        }
         var kept: [String] = []
+        func keep(_ k: String) { if !kept.contains(k) { kept.append(k) } }
+        // Reported only when a number is voided that neither copy had voided yet.
+        func settle(_ i: Int, _ other: [String: JSONValue]) {
+            guard case .object(let cur) = log[i], let k = idKey(cur) else { return }
+            let had = Set(mergeVoided(cur["voidedNumbers"], other["voidedNumbers"]).compactMap(voidedNumber))
+            let next = settleTwoNumbers(cur, other)
+            log[i] = .object(next)
+            keep(k)
+            let fresh = list(next["voidedNumbers"]).contains { v in !had.contains(voidedNumber(v) ?? "") }
+            if fresh, !settled.contains(k) { settled.append(k) }
+        }
+        // Two numbers NOT settled (a renumber and its source, or one computer's own change): taken
+        // by rev, and the one that does not stand is written down, as `renumberedFrom` or voided.
+        func record(_ i: Int, _ other: [String: JSONValue]) {
+            guard case .object(let cur) = log[i], let k = idKey(cur) else { return }
+            guard cur["numberedOnArrival"] == .bool(true), other["numberedOnArrival"] == .bool(true) else { return }
+            guard hasNumber(cur), hasNumber(other), numberOf(cur) != numberOf(other) else { return }
+            if renumberedFrom(cur) == numberOf(other) { return }
+            var row: [String: JSONValue] = ["number": .string(numberOf(other)), "reason": .string("renumbered")]
+            if case .string(let by)? = other["numberedBy"] { row["by"] = .string(by) }
+            if case .string(let at)? = other["issuedAt"] { row["issuedAt"] = .string(at) }
+            if numberUsed(other) { row["used"] = .bool(true) }
+            let had = Set(mergeVoided(cur["voidedNumbers"], other["voidedNumbers"]).compactMap(voidedNumber))
+            var next = cur
+            next["voidedNumbers"] = .array(mergeVoided(cur["voidedNumbers"], .array([.object(row)])))
+            log[i] = .object(next)
+            keep(k)
+            if !had.contains(numberOf(other)), !settled.contains(k) { settled.append(k) }
+        }
         for i in log.indices {
-            guard case .object(var o) = log[i], let k = idKey(o), let w = was[k] else { continue }
+            guard case .object(let o) = log[i], let k = idKey(o), let w = was[k] else { continue }
+            if hasNumber(o), numberOf(o) != numberOf(w) {
+                if toSettle(o, w) { settle(i, w) } else { record(i, w) }
+                continue
+            }
             if hasNumber(o) {
-                // The same number without the flag: the flag comes back (Fable, #3493). A
-                // different number is the renumber tool's, taken as it comes.
-                if w["numberedOnArrival"] == .bool(true), o["numberedOnArrival"] != .bool(true),
-                   numberText(o) == numberText(w) {
-                    o["numberedOnArrival"] = .bool(true)
-                    log[i] = .object(o)
-                    kept.append(k)
+                // THE SAME NUMBER WITHOUT THE FLAG OR THE ISSUE FIELDS (an older device's copy): they
+                // come back (Fable L8, #3493). Both with an issue moment, and different: the first's.
+                var next: [String: JSONValue]?
+                if w["numberedOnArrival"] == .bool(true), o["numberedOnArrival"] != .bool(true) {
+                    var n = o
+                    n["numberedOnArrival"] = .bool(true)
+                    next = n
                 }
+                let both = nonEmptyString(o["issuedAt"]) && nonEmptyString(w["issuedAt"]) && o["issuedAt"] != w["issuedAt"]
+                let from: [String: JSONValue]? = both && issueOrder(w, o) < 0 ? w : nil
+                for f in issueDateFields {
+                    let cur = next ?? o
+                    if let from {
+                        if from[f] != cur[f] {
+                            var n = cur
+                            if let v = from[f] { n[f] = v } else { n.removeValue(forKey: f) }
+                            next = n
+                        }
+                    } else if cur[f] == nil, case .string(let s)? = w[f], !s.isEmpty {
+                        var n = cur
+                        n[f] = .string(s)
+                        next = n
+                    }
+                }
+                if let next { log[i] = .object(next); keep(k) }
                 continue
             }
             log[i] = .object(keepIssued(o, from: w))
-            kept.append(k)
+            keep(k)
+        }
+        // THE COPY THAT LOST ON REV (Fable L9): compared all the same, so its number is voided here.
+        var at: [String: Int] = [:]
+        for i in log.indices { if case .object(let o) = log[i], let k = idKey(o), at[k] == nil { at[k] = i } }
+        for r in brought {
+            guard let k = idKey(r), let i = at[k], case .object(let cur) = log[i] else { continue }
+            if toSettle(cur, r) { settle(i, r) } else { record(i, r) }
+        }
+        // A voided number written down on any copy stays written down; no row is ever dropped.
+        var voidedFrom: [String: [JSONValue]] = [:]
+        for k in wasOrder {
+            if let v = was[k]?["voidedNumbers"], case .array(let a) = v, !a.isEmpty { voidedFrom[k] = [v] }
+        }
+        for r in brought {
+            guard let v = r["voidedNumbers"], case .array(let a) = v, !a.isEmpty, let k = idKey(r) else { continue }
+            voidedFrom[k, default: []].append(v)
+        }
+        for i in log.indices {
+            guard case .object(var o) = log[i], let k = idKey(o), hasNumber(o), let lists = voidedFrom[k] else { continue }
+            let had: JSONValue = JSSemantics.truthy(o["voidedNumbers"]) ? o["voidedNumbers"]! : .array([])
+            var both = had
+            for l in lists { both = .array(mergeVoided(both, l)) }
+            if both == had { continue }
+            o["voidedNumbers"] = both
+            log[i] = .object(o)
+            keep(k)
         }
         return kept
+    }
+
+    static func list(_ v: JSONValue?) -> [JSONValue] { if case .array(let a)? = v { return a }; return [] }
+    static func nonEmptyString(_ v: JSONValue?) -> Bool { if case .string(let s)? = v { return !s.isEmpty }; return false }
+    /// A voided row's number, when it is one (a non-empty string).
+    static func voidedNumber(_ v: JSONValue) -> String? {
+        guard case .object(let o) = v, case .string(let n)? = o["number"], !n.isEmpty else { return nil }
+        return n
+    }
+
+    /// A job's invoice number, either spelling, as text ("" for none): `numberOf`.
+    static func numberOf(_ o: [String: JSONValue]) -> String {
+        if JSSemantics.truthy(o["invoiceNumber"]) { return JSSemantics.text(o["invoiceNumber"]) }
+        if JSSemantics.truthy(o["invoiceNum"]) { return JSSemantics.text(o["invoiceNum"]) }
+        return ""
+    }
+
+    /// `String(o.renumberedFrom || '')`.
+    static func renumberedFrom(_ o: [String: JSONValue]) -> String {
+        JSSemantics.truthy(o["renumberedFrom"]) ? JSSemantics.text(o["renumberedFrom"]) : ""
+    }
+
+    /// JavaScript's `<` on two strings: UTF-16 code units, in order.
+    static func jsLess(_ a: String, _ b: String) -> Bool {
+        a.utf16.lexicographicallyPrecedes(b.utf16)
+    }
+
+    /// Two copies each numbered on arrival by two computers, with different numbers (`twoNumbers`):
+    /// not when one is the other renumbered, nor one computer's own change (the same `issuedAt`
+    /// and `numberedBy`).
+    static func twoNumbers(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
+        guard hasNumber(a), hasNumber(b), numberOf(a) != numberOf(b) else { return false }
+        guard a["numberedOnArrival"] == .bool(true), b["numberedOnArrival"] == .bool(true) else { return false }
+        if renumberedFrom(a) == numberOf(b) || renumberedFrom(b) == numberOf(a) { return false }
+        if nonEmptyString(a["issuedAt"]), a["issuedAt"] == b["issuedAt"],
+           (JSSemantics.truthy(a["numberedBy"]) ? JSSemantics.text(a["numberedBy"]) : "")
+            == (JSSemantics.truthy(b["numberedBy"]) ? JSSemantics.text(b["numberedBy"]) : "") { return false }
+        return true
+    }
+
+    /// Two different numbers to settle: `twoNumbers`, or either is voided on either copy (`toSettle`).
+    static func toSettle(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
+        guard hasNumber(a), hasNumber(b), numberOf(a) != numberOf(b) else { return false }
+        if twoNumbers(a, b) { return true }
+        let voided = Set(mergeVoided(a["voidedNumbers"], b["voidedNumbers"]).compactMap(voidedNumber))
+        return voided.contains(numberOf(a)) || voided.contains(numberOf(b))
+    }
+
+    /// A number already on paper (`numberUsed`): accepted by ZATCA, or a credit note issued against it.
+    static func numberUsed(_ o: [String: JSONValue]) -> Bool {
+        if case .object(let z)? = o["zatcaSubmission"], z["status"] == .string("accepted") { return true }
+        return list(o["creditNotes"]).contains { n in
+            if case .object(let x) = n { return JSSemantics.truthy(x["issuedAt"]) }
+            return false
+        }
+    }
+
+    /// Which of two numbered copies of one job was issued first, < 0 for `a` (`issueOrder`): the
+    /// earlier `issuedAt`, a copy without one (or not a time) FIRST, an older build's number;
+    /// then the lower `numberedBy` (none last); then the lower number.
+    static func issueOrder(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Int {
+        func t(_ x: [String: JSONValue]) -> Double {
+            guard case .string(let s)? = x["issuedAt"], let d = Calendar.instant(s) else { return -.infinity }
+            return (d.timeIntervalSince1970 * 1000).rounded()
+        }
+        let ta = t(a), tb = t(b)
+        if ta != tb { return ta < tb ? -1 : 1 }
+        func c(_ x: [String: JSONValue]) -> String {
+            if case .string(let s)? = x["numberedBy"] { return s }
+            return "\u{FFFF}"
+        }
+        let ca = c(a), cb = c(b)
+        if ca != cb { return jsLess(ca, cb) ? -1 : 1 }
+        let na = numberOf(a), nb = numberOf(b)
+        return na == nb ? 0 : (jsLess(na, nb) ? -1 : 1)
+    }
+
+    /// Voided numbers from two lists, once each by number; an OK, or a note that the number was
+    /// used on paper, given on either is kept. Sorted by number (`mergeVoided`).
+    static func mergeVoided(_ a: JSONValue?, _ b: JSONValue?) -> [JSONValue] {
+        var order: [String] = []
+        var by: [String: [String: JSONValue]] = [:]
+        for source in [a, b] {
+            for case .object(let v) in list(source) {
+                guard case .string(let n)? = v["number"], !n.isEmpty else { continue }
+                if var had = by[n] {
+                    if v["ok"] == .bool(true) { had["ok"] = .bool(true) }
+                    if v["used"] == .bool(true) { had["used"] = .bool(true) }
+                    by[n] = had
+                } else {
+                    by[n] = v
+                    order.append(n)
+                }
+            }
+        }
+        return order.sorted(by: jsLess).map { .object(by[$0]!) }
+    }
+
+    /// `base` (the copy the merge kept) and `other`, each numbered with its own number: which stands,
+    /// on `base` as it otherwise is (`settleTwoNumbers`). A number voided on either copy never comes
+    /// back; one on paper stands over one that is not; otherwise the first issued.
+    static func settleTwoNumbers(_ base: [String: JSONValue], _ other: [String: JSONValue]) -> [String: JSONValue] {
+        let voided = Set(mergeVoided(base["voidedNumbers"], other["voidedNumbers"]).compactMap(voidedNumber))
+        let nb = numberOf(base), no = numberOf(other)
+        let baseFirst: Bool
+        if voided.contains(no) && !voided.contains(nb) { baseFirst = true }
+        else if voided.contains(nb) && !voided.contains(no) { baseFirst = false }
+        else if numberUsed(base) != numberUsed(other) { baseFirst = numberUsed(base) }
+        else { baseFirst = issueOrder(base, other) <= 0 }
+        let first = baseFirst ? base : other
+        let loser = baseFirst ? other : base
+        var next = base
+        func or(_ x: JSONValue?, _ y: JSONValue?) -> JSONValue? { JSSemantics.truthy(x) ? x : y }
+        if let v = or(first["invoiceNumber"], first["invoiceNum"]) { next["invoiceNumber"] = v } else { next.removeValue(forKey: "invoiceNumber") }
+        if let v = or(first["invoiceNum"], first["invoiceNumber"]) { next["invoiceNum"] = v } else { next.removeValue(forKey: "invoiceNum") }
+        // Every field of the number from the one that stands (Fable L11).
+        for k in ["numberedOnArrival"] + issueDateFields + ["renumberedFrom"] {
+            if let v = first[k] { next[k] = v } else { next.removeValue(forKey: k) }
+        }
+        takeIssueStamp(&next, from: first)
+        let kept = numberOf(next)
+        var row: [String: JSONValue] = ["number": .string(numberOf(loser)), "reason": .string("duplicate")]
+        if case .string(let by)? = loser["numberedBy"] { row["by"] = .string(by) }
+        if case .string(let at)? = loser["issuedAt"] { row["issuedAt"] = .string(at) }
+        if numberUsed(loser) { row["used"] = .bool(true) }
+        // A voided number that was itself a renumber keeps the number IT replaced.
+        if case .string(let r)? = loser["renumberedFrom"], !r.isEmpty, r != numberOf(first) { row["replaced"] = .string(r) }
+        let both = mergeVoided(base["voidedNumbers"], other["voidedNumbers"])
+        next["voidedNumbers"] = .array(mergeVoided(.array(both), .array([.object(row)])).filter { voidedNumber($0) != kept })
+        return next
+    }
+
+    /// `takeIssueStamp`: the source's issue stamp WHOLE (a field it lacks is dropped), and its
+    /// issue day, moment and computer when it has them, never taken away by a source without.
+    static func takeIssueStamp(_ order: inout [String: JSONValue], from f: [String: JSONValue]) {
+        for k in issueStampFields {
+            if let v = f[k], v != .null { order[k] = v } else { order.removeValue(forKey: k) }
+        }
+        for k in issueDateFields {
+            if case .string(let s)? = f[k], !s.isEmpty { order[k] = .string(s) }
+        }
+    }
+
+    /// A number voided as a duplicate that still waits for the owner's OK (`voidedToCheck`).
+    public struct VoidedToCheck: Equatable, Sendable {
+        public let id: String
+        public let kept: String
+        public let number: String
+        public let by: String?
+        /// The voided number was already on paper: the owner has a document to deal with.
+        public let used: Bool
+        public init(id: String, kept: String, number: String, by: String?, used: Bool = false) {
+            self.id = id; self.kept = kept; self.number = number; self.by = by; self.used = used
+        }
+    }
+
+    /// Every voided number without the owner's OK, newest job first, as the log is.
+    public static func voidedToCheck(_ log: [JSONValue]) -> [VoidedToCheck] {
+        var out: [VoidedToCheck] = []
+        for case .object(let o) in log {
+            guard let id = idKey(o), case .array(let vs)? = o["voidedNumbers"] else { continue }
+            for case .object(let v) in vs {
+                guard case .string(let n)? = v["number"], v["ok"] != .bool(true) else { continue }
+                var by: String?
+                if case .string(let b)? = v["by"] { by = b }
+                out.append(.init(id: id, kept: numberOf(o), number: n, by: by, used: v["used"] == .bool(true)))
+            }
+        }
+        return out
+    }
+
+    /// One number voided in the book, for the reports (`voidedNumbersIn`).
+    public struct VoidedNumber: Equatable, Sendable {
+        public let number: String
+        public let id: String
+        public let kept: String
+        public let ok: Bool
+        public let used: Bool
+        public init(number: String, id: String, kept: String, ok: Bool, used: Bool) {
+            self.number = number; self.id = id; self.kept = kept; self.ok = ok; self.used = used
+        }
+    }
+
+    /// Every number voided in the book, sorted by number.
+    public static func voidedNumbersIn(_ log: [JSONValue]) -> [VoidedNumber] {
+        var out: [VoidedNumber] = []
+        for case .object(let o) in log {
+            guard let id = idKey(o), case .array(let vs)? = o["voidedNumbers"] else { continue }
+            for case .object(let v) in vs {
+                guard case .string(let n)? = v["number"], !n.isEmpty else { continue }
+                out.append(.init(number: n, id: id, kept: numberOf(o), ok: v["ok"] == .bool(true), used: v["used"] == .bool(true)))
+            }
+        }
+        return out.enumerated().sorted { x, y in
+            x.element.number == y.element.number ? x.offset < y.offset : jsLess(x.element.number, y.element.number)
+        }.map(\.element)
+    }
+
+    /// The owner has seen voided `number` on `order`: marked OK (`okVoided`). True when it changed.
+    @discardableResult
+    public static func okVoided(_ order: inout [String: JSONValue], number: String) -> Bool {
+        guard case .array(let vs)? = order["voidedNumbers"] else { return false }
+        var changed = false
+        let next: [JSONValue] = vs.map { v in
+            guard case .object(var e) = v, e["number"] == .string(number), e["ok"] != .bool(true) else { return v }
+            changed = true
+            e["ok"] = .bool(true)
+            return .object(e)
+        }
+        if changed { order["voidedNumbers"] = .array(next) }
+        return changed
+    }
+
+    /// What a phone may never carry about a number (`PHONE_NEVER`, lib/lan-store-deltas.js).
+    public static let phoneNever = ["invoiceNumber", "invoiceNum", "numberedOnArrival", "issueDate", "issuedAt",
+                                    "numberedBy", "renumberedFrom", "voidedNumbers"]
+
+    /// A PHONE NEVER NUMBERS (Fable L7, `phoneNeverNumbers`): each `printLog` delta's record carries
+    /// the book's number fields for that job, or none for a job new to the book. `numberOwed` is
+    /// left alone. Applied to a phone's payload BEFORE it is folded.
+    ///
+    /// Returns the ids it changed: the phone holds a copy the book does not, so the fold STAMPS
+    /// them (a rev above the phone's) and the phone reads the book's back (Dev Hub for Turki,
+    /// Dec 21: as before #3520, when keepNumbers restored the number after the apply).
+    @discardableResult
+    public static func phoneNeverNumbers(_ payload: inout [String: JSONValue], before: [JSONValue]) -> [String] {
+        var held: [String: [String: JSONValue]] = [:]
+        for case .object(let x) in before { if let k = idKey(x), held[k] == nil { held[k] = x } }
+        guard case .array(var deltas)? = payload["deltas"] else { return [] }
+        var changed = false
+        var restored: [String] = []
+        for i in deltas.indices {
+            guard case .object(var d) = deltas[i], d["collection"] == .string("printLog"),
+                  case .object(var rec)? = d["record"] else { continue }
+            let h = idKey(rec).flatMap { held[$0] }
+            var touched = false
+            for k in phoneNever {
+                let want = h?[k]
+                if rec[k] == want { continue }
+                if let want { rec[k] = want } else { rec.removeValue(forKey: k) }
+                touched = true
+            }
+            if touched {
+                d["record"] = .object(rec)
+                deltas[i] = .object(d)
+                changed = true
+                if let k = idKey(rec), !restored.contains(k) { restored.append(k) }
+            }
+        }
+        if changed { payload["deltas"] = .array(deltas) }
+        return restored
     }
 
     /// The number as JavaScript's `String(o.invoiceNumber || o.invoiceNum)` reads it.
@@ -188,9 +543,10 @@ public enum InvoiceNumberOwed {
         next.removeValue(forKey: "numberOwed")
         // Numbered on arrival: the flag the paper prints by comes back with the number.
         if disk["numberedOnArrival"] == .bool(true) { next["numberedOnArrival"] = .bool(true) }
-        for k in issueStampFields {
-            if let v = disk[k], v != .null { next[k] = v } else { next.removeValue(forKey: k) }
+        if case .array(let dv)? = disk["voidedNumbers"], !dv.isEmpty {
+            next["voidedNumbers"] = .array(mergeVoided(next["voidedNumbers"], disk["voidedNumbers"]))
         }
+        takeIssueStamp(&next, from: disk)
         return next
     }
 
@@ -199,7 +555,7 @@ public enum InvoiceNumberOwed {
     /// replaced (`lib/lan-store-deltas.js` fold). Compared whole, nested values included.
     public static func onlyTheNumberDiffers(_ a: JSONValue, _ b: JSONValue) -> Bool {
         guard case .object(var x) = a, case .object(var y) = b else { return false }
-        for k in ["rev", "updatedAt", "numberOwed", "numberedOnArrival", "invoiceNumber", "invoiceNum"] {
+        for k in ["rev", "updatedAt", "numberOwed"] + phoneNever {
             x.removeValue(forKey: k); y.removeValue(forKey: k)
         }
         return x == y

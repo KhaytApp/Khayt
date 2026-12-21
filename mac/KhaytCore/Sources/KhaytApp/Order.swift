@@ -43,6 +43,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// it was accepted, not on the quote's `date`. What its due date counts
     /// from; "" when the job holds no day at all.
     let invoiceDay: String
+    /// The day its invoice PRINTS — `PaymentTerms.paperDate`: a phone job numbered late
+    /// shows the day it was numbered (`issueDate`); its due date still counts from
+    /// `invoiceDay` in this release (Dev Hub for Turki, Dec 21).
+    let paperDay: String
     let status: String
     let project: String
     let client: String
@@ -283,7 +287,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case voidedAt, creditedAt, paidAfterVoid
         case overpaid, portalPayments, bnplLinks
         case instalments, instalmentBase
-        case invoiceNumber, invoiceNum
+        case invoiceNumber, invoiceNum, issueDate
         case materialDrawn
         case storeLines, reprintOf, reprintedInto
         case qcStatus, qcFailedAt, statusHistory
@@ -375,6 +379,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             if let v = try? c.decodeIfPresent(JSONValue.self, forKey: key) { dated[key.rawValue] = v }
         }
         invoiceDay = PaymentTerms.invoiceDate(dated)
+        for key in [CodingKeys.issueDate, .invoiceNumber, .invoiceNum] {
+            if let v = try? c.decodeIfPresent(JSONValue.self, forKey: key) { dated[key.rawValue] = v }
+        }
+        paperDay = PaymentTerms.paperDate(dated)
         status = try c.decodeIfPresent(String.self, forKey: .status) ?? ""
         project = try c.decodeIfPresent(String.self, forKey: .project) ?? ""
         client = try c.decodeIfPresent(String.self, forKey: .client) ?? ""
