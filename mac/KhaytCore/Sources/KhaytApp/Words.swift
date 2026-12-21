@@ -4431,7 +4431,7 @@ final class Words {
         "mac.net_c_updates_days": ["en": "No security fixes will arrive. Last checked: {date}, {n} days ago.", "ar": "لن تصل إصلاحات أمنية. آخر تحقق: {date}، قبل {n} يومًا."],
         "mac.net_c_updates_never": ["en": "No security fixes will arrive.", "ar": "لن تصل إصلاحات أمنية."],
         "mac.net_banner": ["en": "Khayt has not checked for updates for {n} days, so no security fixes have reached this Mac. Your shop has turned off internet calls.", "ar": "لم يتحقق خيط من التحديثات منذ {n} يومًا، فلم تصل أي إصلاحات أمنية إلى هذا الماك. ورشتك أوقفت الاتصال بالإنترنت."],
-        "mac.net_banner_here": ["en": "Khayt has not checked for updates for {n} days, so no security fixes have reached this Mac. This Mac is set to make no internet calls.", "ar": "لم يتحقق خيط من التحديثات منذ {n} يومًا، فلم تصل أي إصلاحات أمنية إلى هذا الماك. هذا الماك مضبوط على عدم الاتصال بالإنترنت."],
+        "mac.net_banner_here": ["en": "Khayt has not checked for updates for {n} days, so no security fixes have reached this Mac. This Mac is set to make no internet calls.", "ar": "لم يتحقق خيط من التحديثات منذ {n} يومًا، فلم تصل أي إصلاحات أمنية إلى هذا الماك. هذا الماك مضبوط على عدم إجراء أي اتصال بالإنترنت."],
         "mac.net_keep_updates": ["en": "Keep updates", "ar": "إبقاء التحديثات"],
         "mac.net_open_use": ["en": "Open Internet use", "ar": "فتح استخدام الإنترنت"],
         "mac.net_row_on": ["en": "\"Make no internet calls\" is on.", "ar": "«عدم إجراء أي اتصال بالإنترنت» مُشغَّل."],
