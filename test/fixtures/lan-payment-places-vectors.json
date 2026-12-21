@@ -1,0 +1,776 @@
+{
+  "about": "lib/lan-rest.js orderPayment (POST /api/orders/:id/payment, { amount, method }): money to the JOB's own minor unit (iPhone week-52 review, Dev Hub Dec 21). The places are lib/order-payment.js minorDigitsOf (the job's currency, else its customer's, else the shop's; KWD BHD OMR TND IQD JOD 3, JPY KRW 0, else 2). Generated from the JS by a script; the Mac and iPhone hold to it. `expect` is the reply's status and body and, on 200, the job's paidAmount, paymentStatus and the payment audit's added/total.",
+  "ctx": {
+    "nowMs": 1797768000000,
+    "today": "2026-12-21",
+    "rand": "v1",
+    "actor": {
+      "device": "phone-1",
+      "role": "manager"
+    }
+  },
+  "cases": [
+    {
+      "name": "KWD: the whole 10.345 owed is taken to the fils (was 10.35)",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 10.345,
+      "expect": {
+        "status": 200,
+        "paidAmount": 10.345,
+        "paymentStatus": "paid",
+        "added": 10.345,
+        "total": 10.345
+      }
+    },
+    {
+      "name": "KWD: a part payment keeps three places; a fourth is rounded off",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 5.1234,
+      "expect": {
+        "status": 200,
+        "paidAmount": 5.123,
+        "paymentStatus": "partial",
+        "added": 5.123,
+        "total": 5.123
+      }
+    },
+    {
+      "name": "KWD: half a fils rounds up to a whole one",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 5.1235,
+      "expect": {
+        "status": 200,
+        "paidAmount": 5.124,
+        "paymentStatus": "partial",
+        "added": 5.124,
+        "total": 5.124
+      }
+    },
+    {
+      "name": "KWD: one fils is a payment",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 0.001,
+      "expect": {
+        "status": 200,
+        "paidAmount": 0.001,
+        "paymentStatus": "partial",
+        "added": 0.001,
+        "total": 0.001
+      }
+    },
+    {
+      "name": "KWD: under half a fils is no payment",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 0.0004,
+      "expect": {
+        "status": 400,
+        "code": "positive_only",
+        "balance": null
+      }
+    },
+    {
+      "name": "KWD: on top of 5 already paid, the rest to the fils settles it",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 5,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 5.345,
+      "expect": {
+        "status": 200,
+        "paidAmount": 10.345,
+        "paymentStatus": "paid",
+        "added": 5.345,
+        "total": 10.345
+      }
+    },
+    {
+      "name": "KWD overpayment: one fils over is refused with the balance to the fils (this route never credits an overpayment)",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 10.346,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 10.345
+      }
+    },
+    {
+      "name": "KWD overpayment after a part payment: the balance is said to the fils",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 5,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 5.3456,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 5.345
+      }
+    },
+    {
+      "name": "KWD with VAT: 10.000 + 15% is 11.500 owed, taken whole",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "tax": {
+            "name": "VAT",
+            "mode": "exclusive",
+            "registration": "VAT No.",
+            "rates": [
+              {
+                "id": "vat",
+                "label": "VAT",
+                "percent": 15,
+                "compound": false
+              }
+            ]
+          }
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 11.5,
+      "expect": {
+        "status": 200,
+        "paidAmount": 11.5,
+        "paymentStatus": "paid",
+        "added": 11.5,
+        "total": 11.5
+      }
+    },
+    {
+      "name": "KWD with VAT: a fils over 11.500 is refused",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "tax": {
+            "name": "VAT",
+            "mode": "exclusive",
+            "registration": "VAT No.",
+            "rates": [
+              {
+                "id": "vat",
+                "label": "VAT",
+                "percent": 15,
+                "compound": false
+              }
+            ]
+          }
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 11.501,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 11.5
+      }
+    },
+    {
+      "name": "BHD: three places",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 7.125,
+            "total": 7.125,
+            "currency": "BHD"
+          }
+        ]
+      },
+      "amount": 7.125,
+      "expect": {
+        "status": 200,
+        "paidAmount": 7.125,
+        "paymentStatus": "paid",
+        "added": 7.125,
+        "total": 7.125
+      }
+    },
+    {
+      "name": "OMR: three places",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 3.333,
+            "total": 3.333,
+            "currency": "OMR"
+          }
+        ]
+      },
+      "amount": 1.111,
+      "expect": {
+        "status": 200,
+        "paidAmount": 1.111,
+        "paymentStatus": "partial",
+        "added": 1.111,
+        "total": 1.111
+      }
+    },
+    {
+      "name": "JOD: three places",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 2.005,
+            "total": 2.005,
+            "currency": "JOD"
+          }
+        ]
+      },
+      "amount": 2.005,
+      "expect": {
+        "status": 200,
+        "paidAmount": 2.005,
+        "paymentStatus": "paid",
+        "added": 2.005,
+        "total": 2.005
+      }
+    },
+    {
+      "name": "TND: three places",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 12.999,
+            "total": 12.999,
+            "currency": "TND"
+          }
+        ]
+      },
+      "amount": 13,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 12.999
+      }
+    },
+    {
+      "name": "IQD: three places",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 1.234,
+            "total": 1.234,
+            "currency": "IQD"
+          }
+        ]
+      },
+      "amount": 1.234,
+      "expect": {
+        "status": 200,
+        "paidAmount": 1.234,
+        "paymentStatus": "paid",
+        "added": 1.234,
+        "total": 1.234
+      }
+    },
+    {
+      "name": "a job with no currency of its own, for a KWD customer: three places",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [
+          {
+            "id": "c1",
+            "currency": "KWD"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "clientId": "c1"
+          }
+        ]
+      },
+      "amount": 10.345,
+      "expect": {
+        "status": 200,
+        "paidAmount": 10.345,
+        "paymentStatus": "paid",
+        "added": 10.345,
+        "total": 10.345
+      }
+    },
+    {
+      "name": "a job with no currency in a KWD shop: three places",
+      "book": {
+        "settings": {
+          "currency": "KWD"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345
+          }
+        ]
+      },
+      "amount": 10.345,
+      "expect": {
+        "status": 200,
+        "paidAmount": 10.345,
+        "paymentStatus": "paid",
+        "added": 10.345,
+        "total": 10.345
+      }
+    },
+    {
+      "name": "a SAR job in a KWD shop: two places, the job's own",
+      "book": {
+        "settings": {
+          "currency": "KWD"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.35,
+            "total": 10.35,
+            "currency": "SAR"
+          }
+        ]
+      },
+      "amount": 10.345,
+      "expect": {
+        "status": 200,
+        "paidAmount": 10.35,
+        "paymentStatus": "paid",
+        "added": 10.35,
+        "total": 10.35
+      }
+    },
+    {
+      "name": "SAR: 10.345 is taken as 10.35, as before",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.35,
+            "total": 10.35,
+            "currency": "SAR"
+          }
+        ]
+      },
+      "amount": 10.345,
+      "expect": {
+        "status": 200,
+        "paidAmount": 10.35,
+        "paymentStatus": "paid",
+        "added": 10.35,
+        "total": 10.35
+      }
+    },
+    {
+      "name": "SAR: a cent over is refused, as before",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.35,
+            "total": 10.35,
+            "currency": "SAR"
+          }
+        ]
+      },
+      "amount": 10.36,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 10.35
+      }
+    },
+    {
+      "name": "SAR: under half a cent is no payment, as before",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10,
+            "total": 10
+          }
+        ]
+      },
+      "amount": 0.004,
+      "expect": {
+        "status": 400,
+        "code": "positive_only",
+        "balance": null
+      }
+    },
+    {
+      "name": "SAR with VAT: 100 + 15% is 115 owed",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "tax": {
+            "name": "VAT",
+            "mode": "exclusive",
+            "registration": "VAT No.",
+            "rates": [
+              {
+                "id": "vat",
+                "label": "VAT",
+                "percent": 15,
+                "compound": false
+              }
+            ]
+          }
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 100
+          }
+        ]
+      },
+      "amount": 115,
+      "expect": {
+        "status": 200,
+        "paidAmount": 115,
+        "paymentStatus": "paid",
+        "added": 115,
+        "total": 115
+      }
+    },
+    {
+      "name": "SAR with VAT: 10.01 + 15% is 11.5115, owed as 11.51",
+      "book": {
+        "settings": {
+          "currency": "SAR",
+          "tax": {
+            "name": "VAT",
+            "mode": "exclusive",
+            "registration": "VAT No.",
+            "rates": [
+              {
+                "id": "vat",
+                "label": "VAT",
+                "percent": 15,
+                "compound": false
+              }
+            ]
+          }
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.01
+          }
+        ]
+      },
+      "amount": 11.51,
+      "expect": {
+        "status": 200,
+        "paidAmount": 11.51,
+        "paymentStatus": "paid",
+        "added": 11.51,
+        "total": 11.51
+      }
+    },
+    {
+      "name": "USD part payment, as before",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 50,
+            "price": 99.99,
+            "total": 99.99,
+            "currency": "USD"
+          }
+        ]
+      },
+      "amount": 49.99,
+      "expect": {
+        "status": 200,
+        "paidAmount": 99.99,
+        "paymentStatus": "paid",
+        "added": 49.99,
+        "total": 99.99
+      }
+    },
+    {
+      "name": "JPY: whole yen",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 1500,
+            "total": 1500,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "amount": 1500,
+      "expect": {
+        "status": 200,
+        "paidAmount": 1500,
+        "paymentStatus": "paid",
+        "added": 1500,
+        "total": 1500
+      }
+    },
+    {
+      "name": "JPY: a fraction of a yen is rounded to whole yen",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 1500,
+            "total": 1500,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "amount": 499.6,
+      "expect": {
+        "status": 200,
+        "paidAmount": 500,
+        "paymentStatus": "partial",
+        "added": 500,
+        "total": 500
+      }
+    },
+    {
+      "name": "JPY: one yen over is refused",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 1500,
+            "total": 1500,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "amount": 1501,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 1500
+      }
+    }
+  ]
+}
