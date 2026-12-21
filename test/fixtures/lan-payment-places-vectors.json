@@ -1,5 +1,5 @@
 {
-  "about": "lib/lan-rest.js orderPayment (POST /api/orders/:id/payment, { amount, method }): money to the JOB's own minor unit (iPhone week-52 review, Dev Hub Dec 21). The places are lib/order-payment.js minorDigitsOf (the job's currency, else its customer's, else the shop's; KWD BHD OMR TND IQD JOD 3, JPY KRW 0, else 2). Generated from the JS by a script; the Mac and iPhone hold to it. `expect` is the reply's status and body and, on 200, the job's paidAmount, paymentStatus and the payment audit's added/total.",
+  "about": "lib/lan-rest.js orderPayment (POST /api/orders/:id/payment, { amount, method }): money to the JOB's own minor unit (iPhone week-52 review, Dev Hub Dec 21). The places are lib/order-payment.js minorDigitsOf (the job's currency, else its customer's, else the shop's; KWD BHD OMR TND IQD JOD 3, JPY KRW 0, else 2). Generated from the JS by a script; the Mac and iPhone hold to it. `expect` is the reply's status and body and, on 200, the job's paidAmount, paymentStatus and the payment audit's added/total. A case with `steps` is a sequence: each payment on the book the one before it wrote (a refusal writes nothing).",
   "ctx": {
     "nowMs": 1797768000000,
     "today": "2026-12-21",
@@ -771,6 +771,479 @@
         "code": "over_balance",
         "balance": 1500
       }
+    },
+    {
+      "name": "KRW: whole won",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 15000,
+            "total": 15000,
+            "currency": "KRW"
+          }
+        ]
+      },
+      "amount": 14999.6,
+      "expect": {
+        "status": 200,
+        "paidAmount": 15000,
+        "paymentStatus": "paid",
+        "added": 15000,
+        "total": 15000
+      }
+    },
+    {
+      "name": "KWD with a gift card: the rest to the fils settles it",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD",
+            "giftCardDiscount": 2.5
+          }
+        ]
+      },
+      "amount": 7.845,
+      "expect": {
+        "status": 200,
+        "paidAmount": 7.845,
+        "paymentStatus": "paid",
+        "added": 7.845,
+        "total": 7.845
+      }
+    },
+    {
+      "name": "KWD with a gift card: a fils over the rest is refused",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD",
+            "giftCardDiscount": 2.5
+          }
+        ]
+      },
+      "amount": 7.846,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 7.845
+      }
+    },
+    {
+      "name": "KWD with a credit note: what is left to the fils settles it",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD",
+            "creditNotes": [
+              {
+                "id": "CN-1",
+                "amount": 1.111,
+                "at": "2026-12-10T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "amount": 9.234,
+      "expect": {
+        "status": 200,
+        "paidAmount": 9.234,
+        "paymentStatus": "paid",
+        "added": 9.234,
+        "total": 9.234
+      }
+    },
+    {
+      "name": "KWD with a credit note: a fils over what is left is refused",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD",
+            "creditNotes": [
+              {
+                "id": "CN-1",
+                "amount": 1.111,
+                "at": "2026-12-10T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "amount": 9.235,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 9.234
+      }
+    },
+    {
+      "name": "KWD with money carried in from a voided invoice: the rest to the fils settles it",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD",
+            "paidAmount": 0,
+            "clientId": "c1",
+            "carriedFrom": {
+              "jobId": "v1",
+              "amount": 2.5,
+              "currency": "KWD",
+              "at": "2026-12-10T00:00:00.000Z",
+              "id": "carry-1"
+            }
+          },
+          {
+            "id": "v1",
+            "status": "completed",
+            "price": 5,
+            "total": 5,
+            "currency": "KWD",
+            "paidAmount": 5,
+            "clientId": "c1",
+            "voidedAt": "2026-12-09T00:00:00.000Z",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001"
+          }
+        ]
+      },
+      "amount": 7.845,
+      "expect": {
+        "status": 200,
+        "paidAmount": 7.845,
+        "paymentStatus": "paid",
+        "added": 7.845,
+        "total": 7.845
+      }
+    },
+    {
+      "name": "KWD with money carried in: a fils over the rest is refused",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD",
+            "paidAmount": 0,
+            "clientId": "c1",
+            "carriedFrom": {
+              "jobId": "v1",
+              "amount": 2.5,
+              "currency": "KWD",
+              "at": "2026-12-10T00:00:00.000Z",
+              "id": "carry-1"
+            }
+          },
+          {
+            "id": "v1",
+            "status": "completed",
+            "price": 5,
+            "total": 5,
+            "currency": "KWD",
+            "paidAmount": 5,
+            "clientId": "c1",
+            "voidedAt": "2026-12-09T00:00:00.000Z",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001"
+          }
+        ]
+      },
+      "amount": 7.846,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 7.845
+      }
+    },
+    {
+      "name": "KWD bill off the grid (10.3456): 10.346 is taken, the bill (10.3456) is what is recorded, and the audit says that",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.3456,
+            "total": 10.3456,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 10.346,
+      "expect": {
+        "status": 200,
+        "paidAmount": 10.3456,
+        "paymentStatus": "paid",
+        "added": 10.346,
+        "total": 10.3456
+      }
+    },
+    {
+      "name": "KWD bill off the grid: a fils over that is refused",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.3456,
+            "total": 10.3456,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 10.347,
+      "expect": {
+        "status": 409,
+        "code": "over_balance",
+        "balance": 10.346
+      }
+    },
+    {
+      "name": "KWD part payment over-precise (1.23456) on top of 5: 1.235 recorded, the audit says the same",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 5,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "amount": 1.23456,
+      "expect": {
+        "status": 200,
+        "paidAmount": 6.235,
+        "paymentStatus": "partial",
+        "added": 1.235,
+        "total": 6.235
+      }
+    },
+    {
+      "name": "JPY stored off the grid (100.4 paid): the payment is added to it, only the sum rounded",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 100.4,
+            "price": 1000,
+            "total": 1000,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "amount": 50,
+      "expect": {
+        "status": 200,
+        "paidAmount": 150,
+        "paymentStatus": "partial",
+        "added": 50,
+        "total": 150
+      }
+    },
+    {
+      "name": "two calls, KWD: 3.1 then 7.245 settles it, then one fils more is refused",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "amount": 3.1,
+          "expect": {
+            "status": 200,
+            "paidAmount": 3.1,
+            "paymentStatus": "partial",
+            "added": 3.1,
+            "total": 3.1
+          }
+        },
+        {
+          "amount": 7.245,
+          "expect": {
+            "status": 200,
+            "paidAmount": 10.345,
+            "paymentStatus": "paid",
+            "added": 7.245,
+            "total": 10.345
+          }
+        },
+        {
+          "amount": 0.001,
+          "expect": {
+            "status": 409,
+            "code": "over_balance",
+            "balance": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "two calls, SAR: 0.1 then 0.2 settles 0.3",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 0.3,
+            "total": 0.3
+          }
+        ]
+      },
+      "steps": [
+        {
+          "amount": 0.1,
+          "expect": {
+            "status": 200,
+            "paidAmount": 0.1,
+            "paymentStatus": "partial",
+            "added": 0.1,
+            "total": 0.1
+          }
+        },
+        {
+          "amount": 0.2,
+          "expect": {
+            "status": 200,
+            "paidAmount": 0.3,
+            "paymentStatus": "paid",
+            "added": 0.2,
+            "total": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "name": "two calls, KWD: 1.2345 is recorded as 1.235, so 9.1105 (9.111) after it is a fils over and refused, the balance 9.110",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "paidAmount": 0,
+            "price": 10.345,
+            "total": 10.345,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "amount": 1.2345,
+          "expect": {
+            "status": 200,
+            "paidAmount": 1.235,
+            "paymentStatus": "partial",
+            "added": 1.235,
+            "total": 1.235
+          }
+        },
+        {
+          "amount": 9.1105,
+          "expect": {
+            "status": 409,
+            "code": "over_balance",
+            "balance": 9.11
+          }
+        }
+      ]
     }
   ]
 }
