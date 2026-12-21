@@ -548,6 +548,85 @@ struct PhonePrinterSendReviewTests {
         #expect(src.contains("busy: printerBusy.contains(machine.id)"))
     }
 
+    @Test("a completed or cancelled job offers no files and takes no send: 404 no-job, as on the desktop")
+    func closedJobIsNoJob() async throws {
+        let shop = await T.sampleShop()
+        // The statuses print-runs.js writes no run on: the same list, or a send
+        // lands on a printer and the job never says so.
+        let lib = try String(contentsOf: LibraryLocationParityTests.repoRoot.appending(path: "lib/print-runs.js"), encoding: .utf8)
+        #expect(lib.contains("const CLOSED = ['completed', 'cancelled'];"), "lib/print-runs.js CLOSED moved: update phoneSendClosed")
+        #expect(Shop.phoneSendClosed == ["completed", "cancelled"])
+        // The sample book holds every kind: each closed one refused, each other one found.
+        for status in ["completed", "cancelled", "pending", "printing", "quote", "delivered"] {
+            let job = try #require(shop.orders.first { $0.status == status }, "the sample book has a \(status) job")
+            if Shop.phoneSendClosed.contains(status) {
+                #expect(shop.phoneSendJob(job.id) == nil, "\(status)")
+            } else {
+                #expect(shop.phoneSendJob(job.id)?.id == job.id, "\(status)")
+            }
+        }
+        #expect(shop.phoneSendJob("no-such") == nil)
+        // Both routes ask it, and no other door to a job is left in the file.
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        #expect(src.components(separatedBy: "let job = phoneSendJob(").count == 3)
+        #expect(src.components(separatedBy: "orders.first(where:").count == 2, "only inside phoneSendJob")
+    }
+
+    @Test("a quote-form visitor's machine file is never offered: the list reads only library models and their slices")
+    func visitorMachineFileNeverOffered() async throws {
+        // QuoteFormFile keeps a visitor's G-code, *.gcode.3mf and a renamed
+        // sliced plate OUT of the library (QuoteFormTests: heldFolder,
+        // slicedPlateIsHeld), with no printFileId on the job. The phone's list
+        // is built only from the job's library files, so a held file cannot
+        // reach it. Pin both halves of that.
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        let fn = try #require(src.range(of: "func phoneSendFiles(for job: Order)"))
+        let body = String(src[fn.lowerBound...].prefix(400))
+        #expect(body.contains("var urls = slicedFiles(for: job)"))
+        #expect(body.contains("for model in modelFiles(for: job)"))
+        #expect(!src.contains("heldFolder") && !src.contains("heldAt"))
+        let prep = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PrintPrep.swift" }?.text)
+        #expect(prep.contains("guard let id = part.printFileId, let file = libraryFile(id: id)"))
+        // The filing rule itself: a machine file is never a model kind, by name or by content.
+        #expect(!QuoteFormFile.modelKinds.contains("gcode") && !QuoteFormFile.modelKinds.contains("bgcode"))
+        #expect(QuoteFormFile.isSlicedPlate(name: "Benchy.gcode.3mf", data: Data()))
+        #expect(QuoteFormFile.isSlicedPlate(name: "BENCHY.GCODE.3MF", data: Data()))
+    }
+
+    @Test("an unknown printer is not idle: a failed poll, a refused one, or an answer over 90 s old")
+    func unknownIsNotIdle() async throws {
+        let shop = await T.sampleShop()
+        let machine = try #require(shop.machinesInUse.first)
+        let idle = try JSONDecoder().decode(KhaytEngine.PrinterStatus.self, from: Data(#"{"state":"IDLE","progress":0,"filename":"","type":"bambu"}"#.utf8))
+        let now = Date()
+        // Fresh idle: judged by its bed, not refused as busy.
+        shop.printers.setReadingForTesting(machine.id, .init(status: idle, problem: nil, at: now.addingTimeInterval(-10),
+                                                             lastGood: idle, lastOkAt: now.addingTimeInterval(-10)))
+        let fresh = shop.phoneStartGate(machine, now: now)
+        #expect(fresh != "not-idle")
+        // At the limit it still counts; one second past it, it does not.
+        let edge = now.addingTimeInterval(-Shop.phoneStartFreshFor)
+        shop.printers.setReadingForTesting(machine.id, .init(status: idle, problem: nil, at: edge, lastGood: idle, lastOkAt: edge))
+        #expect(shop.phoneStartGate(machine, now: now) == fresh)
+        let stale = now.addingTimeInterval(-Shop.phoneStartFreshFor - 1)
+        shop.printers.setReadingForTesting(machine.id, .init(status: idle, problem: nil, at: stale, lastGood: idle, lastOkAt: stale))
+        #expect(shop.phoneStartGate(machine, now: now) == "not-idle", "a Mac back from sleep holds an idle from before")
+        // A poll that failed just now, after an idle: the last idle is kept as
+        // lastGood for the screens, but the gate does not take it.
+        shop.printers.setReadingForTesting(machine.id, .init(status: nil, problem: "no answer", at: now, consecutiveFailures: 1,
+                                                             lastGood: idle, lastOkAt: now.addingTimeInterval(-10),
+                                                             problemCode: "unreachable"))
+        #expect(shop.phoneStartGate(machine, now: now) == "not-idle")
+        // Refused (401): the same.
+        shop.printers.setReadingForTesting(machine.id, .init(status: nil, problem: "refused", at: now, consecutiveFailures: 1,
+                                                             lastGood: idle, lastOkAt: now.addingTimeInterval(-10),
+                                                             problemCode: "access-refused", httpStatus: 401))
+        #expect(shop.phoneStartGate(machine, now: now) == "not-idle")
+        // Never heard at all.
+        shop.printers.setReadingForTesting(machine.id, .init(status: nil, problem: nil, at: now))
+        #expect(shop.phoneStartGate(machine, now: now) == "not-idle")
+    }
+
     @Test("a pause mid-upload clears printerBusy, and a second start is still refused")
     func pauseMidUpload() async throws {
         let shop = await T.sampleShop()
