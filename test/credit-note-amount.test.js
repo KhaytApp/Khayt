@@ -264,7 +264,8 @@ test('the sheet asks main to judge the job it showed, by id and what was left (#
   const asked = mainNumbers(s);
   s.type(60);
   await s.commit();
-  assert.deepEqual(asked[0], { op: 'creditNote', year: new Date().getFullYear(), orderId: 'J-1', seenRoom: 200 });
+  // And at what places the sheet showed it (`seenPlaces`): main judges it exactly (Fable on #3513, MED1).
+  assert.deepEqual(asked[0], { op: 'creditNote', year: new Date().getFullYear(), orderId: 'J-1', seenRoom: 200, seenPlaces: 2 });
 });
 
 test('main refuses on the disk (a phone credited, this window not told yet): its figure said, no number spent', async () => {

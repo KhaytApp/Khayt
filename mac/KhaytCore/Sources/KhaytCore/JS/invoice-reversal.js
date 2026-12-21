@@ -110,14 +110,55 @@
   }
 
   /**
+   * The places a credit note's AMOUNT is kept at: the job's own currency's (KWD 3, JPY 0, else 2), as
+   * what it owes is (lib/order-payment.js minorDigitsOf: the job's currency, its customer's, the shop's).
+   * `ctx` is `{ settings, clients }`, or a number of places given outright (0 to 3). Without either, the
+   * job's own currency. A KWD job priced 1.234 credited "in full" to the cent was left owing 0.004, open,
+   * with nothing left to credit. The VAT on the note stays at its invoice's places (invoiceSplit).
+   */
+  function amountPlaces(order, ctx) {
+    if (Number.isInteger(ctx)) return ctx >= 0 && ctx <= 3 ? ctx : 2;
+    const load = (g, f) => global[g] || (typeof require === 'function' ? (() => { try { return require(f); } catch (e) { return null; } })() : null);
+    const M = load('KhaytOrderMoney', './order-money.js'), Cur = load('KhaytCurrencies', './currencies.js');
+    const code = M && typeof M.orderCurrency === 'function' ? M.orderCurrency(order, ctx && typeof ctx === 'object' ? ctx : {}) : (order && order.currency);
+    const d = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+    return Number.isInteger(d) && d >= 0 && d <= 3 ? d : 2;
+  }
+
+  /** `n` at `d` places (Math.round, as the cent rounding here always was). */
+  function atPlaces(n, d) {
+    const u = Math.pow(10, d);
+    return Math.round(n * u) / u;
+  }
+
+  /**
    * The most a new credit note can be for: the job's price, less what is
    * already credited. The desktop capped each note at the price alone, so two
    * notes could credit a job twice over; the remainder is the honest ceiling.
+   * At the job's own places (`amountPlaces`): two for a two-place currency, as before.
    */
-  function creditRoom(order) {
-    // To the cent, as the invoice, what is owed, the VAT return and the journal all are today: a
-    // currency's own third digit comes with them all at once (#3122), never here alone (#3132 review).
-    return Math.max(0, Math.round((num(order && order.price) - credited(order)) * 100) / 100);
+  function creditRoom(order, ctx) {
+    const d = amountPlaces(order, ctx);
+    const raw = num(order && order.price) - credited(order);
+    // Off the two-place grid it is rounded DOWN (Fable on #3513, LOW3): a JPY price of 1500.5 has room for
+    // 1500, never 1501, which would credit more than was billed. Two places round as they always did.
+    if (d !== 2) { const u = Math.pow(10, d); return Math.max(0, Math.floor(raw * u + 1e-6) / u); }
+    return Math.max(0, atPlaces(raw, d));
+  }
+
+  /**
+   * Has what is left moved since the sheet showed `seenRoom`? At `d` places: any move of one unit
+   * refuses. `exact` is a sheet that showed the job's own places (the desktop's, main's judge: they pass
+   * `seenPlaces`). Without it, the sheet is one from before places (a phone or Mac showing 1.23 of a KWD
+   * 1.234): it rounded to the cent, so it is read at the cent and not refused for its own rounding.
+   * Only such a sheet gets that cent: a desktop that saw 5.000 while a phone credited 0.004 is refused
+   * (Fable on #3513, MED1), never issued 4.996 for a typed 5.000.
+   */
+  function seenRoomMoved(room, seenRoom, d, exact) {
+    const seen = num(seenRoom);
+    if (Math.abs(room - atPlaces(seen, d)) < 0.5 / Math.pow(10, d)) return false;
+    if (exact === true) return true;
+    return !(d > 2 && Math.abs(atPlaces(room, 2) - atPlaces(seen, 2)) < 0.005 && Math.abs(seen - atPlaces(seen, 2)) < 1e-9);
   }
 
   /**
@@ -233,15 +274,17 @@
   function creditNote(order, opts) {
     const o = opts || {};
     if (!order) return { ok: false, error: 'gone' };
-    const room = creditRoom(order);
-    if (room < 0.01) return { ok: false, error: 'nothing_to_credit' };
+    // At the job's own places (a KWD job's fils), from the shop's settings and the customers.
+    const d = amountPlaces(order, { settings: o.settings, clients: o.clients });
+    const unit = 1 / Math.pow(10, d);
+    const room = creditRoom(order, d);
+    if (room < unit - 1e-9) return { ok: false, error: 'nothing_to_credit' };
     // WHAT THE SHEET SAW (#3317 review; the phone's `seenRoom`, InvoiceReversal.swift): a caller that showed
     // "up to X" passes X as `seenRoom`. If what is left is no longer X, to the cent (a phone or the Mac credited
     // the job, or its price moved), nothing is issued: `changed`, with the room now, so the sheet can say it.
     // Any move refuses, a typed amount within the new room too, as the phone does. Left out, nothing changes.
     if (o.seenRoom != null && o.seenRoom !== '') {
-      const seen = Math.round(num(o.seenRoom) * 100) / 100;
-      if (Math.abs(room - seen) > 0.005) return { ok: false, error: 'changed', room };
+      if (seenRoomMoved(room, o.seenRoom, d, Number.isInteger(o.seenPlaces))) return { ok: false, error: 'changed', room };
     }
     // AN AMOUNT IS REQUIRED (UI review Dec 13): an empty or 0 amount used to credit the WHOLE invoice
     // (`typed || room`), and a negative one a cent. Crediting in full is asked for by name (`full: true`);
@@ -250,8 +293,8 @@
     let amount;
     if (o.full === true) amount = room;
     else {
-      const typed = Math.round(num(o.amount) * 100) / 100;
-      if (!(typed >= 0.01)) return { ok: false, error: 'no_amount', room };
+      const typed = atPlaces(num(o.amount), d);
+      if (!(typed >= unit - 1e-9)) return { ok: false, error: 'no_amount', room };
       amount = Math.min(typed, room);
     }
     if (!Array.isArray(order.creditNotes)) order.creditNotes = [];
@@ -262,7 +305,10 @@
     order.creditNotes.push(note);
     // Credited in full reads as voided for reporting (order-payment statusOf). Compared in thousandths,
     // never as a float sum: two notes for 1038.81 + 351.84 add to 1390.6499999999999 (money fuzz r2).
-    const fullyCredited = Math.round(credited(order) * 1000) >= Math.round(num(order.price) * 1000);
+    // Or nothing left to credit at the job's places (Fable on #3513, LOW4): JPY 1500.4 credited 1500, SAR
+    // 100.004 credited 100.00, KWD 114.3885 credited 114.388 are all of it, and would otherwise stay open.
+    const fullyCredited = Math.round(credited(order) * 1000) >= Math.round(num(order.price) * 1000)
+      || creditRoom(order, d) === 0;
     if (fullyCredited) { keepPaidAtVoid(order); order.creditedAt = o.now; }
     // A NOTE THAT TAKES THE BILL BELOW WHAT WAS PAID (money fuzz r2): the difference was the customer's,
     // and was owed back nowhere (owed back 0, Record refund refused, the job's A/R left in credit). It
@@ -663,9 +709,23 @@
     const regWord = words ? (words.registration || 'VAT') : 'VAT';
     const fig = creditNoteFigures(o, n, c.taxProfile, c.digits);
     const showVat = fig.percent > 0 || !!vatNumber;
-    const neg = (x) => `<bdi>−${esc(money(x))}</bdi>`;
+    // Nothing is never a credit (Fable on #3513, MED2): a zero prints 0.00, not −0.00.
+    const neg = (x, fmt) => { const s = (fmt || money)(x); return /[1-9]/.test(s) ? `<bdi>−${esc(s)}</bdi>` : `<bdi>${esc(s)}</bdi>`; };
     // On a tax-on-top shop the line is the net, as its invoice's lines are; tax-inclusive, the total.
-    const lineAmount = showVat && fig.mode === 'exclusive' ? fig.net : fig.total;
+    let lineAmount = showVat && fig.mode === 'exclusive' ? fig.net : fig.total;
+    let totalAmount = fig.total;
+    // THE NOTE'S OWN AMOUNT AT THE JOB'S PLACES (Fable on #3513, MED2): the VAT split is at its invoice's
+    // two, so a KWD top-up of 0.004 split to 0.00 and printed a credit of nothing. With more than two
+    // places, the line (and, tax inside the price, the Total) is the note's amount at the job's places;
+    // the net and VAT lines stay at the invoice's. Two places, and whole units (a yen is exact at two,
+    // as its invoice prints it), print as they always did.
+    const ap = amountPlaces(o, { settings, clients: c.clients });
+    const amountMoney = (x) => String(roundAt(num(x), ap).toFixed(ap)).replace(/\d+/, (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+    let lineMoney = money, totalMoney = money;
+    if (ap > 2 && Number.isFinite(num(n.amount))) {
+      lineAmount = num(n.amount); lineMoney = amountMoney;
+      if (!(showVat && fig.mode === 'exclusive')) { totalAmount = num(n.amount); totalMoney = amountMoney; }
+    }
     const qr = c.qr && c.qr.show ? c.qr : null;
     const html = `
     <div class="inv-wrap">
@@ -722,7 +782,7 @@
               ${n.reason ? `<div class="meta">${esc(n.reason)}</div>` : ''}
             </td>
             <td class="center">1</td>
-            <td class="amount" style="color:#dc2626;">${neg(lineAmount)} <span style="color:#666; font-weight:500;">${sym}</span></td>
+            <td class="amount" style="color:#dc2626;">${neg(lineAmount, lineMoney)} <span style="color:#666; font-weight:500;">${sym}</span></td>
           </tr>
         </tbody>
       </table>
@@ -746,7 +806,7 @@
           </div>` : ''}
           <div class="row grand">
             <span class="label-en" style="color:#dc2626;">${esc(t('doc.credit_total'))}</span>
-            <span class="v" style="color:#dc2626;">${neg(fig.total)}<span class="unit">${sym}</span></span>
+            <span class="v" style="color:#dc2626;">${neg(totalAmount, totalMoney)}<span class="unit">${sym}</span></span>
           </div>
         </div>
       </div>
@@ -759,7 +819,7 @@
     return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals), selector: '.v, .amount, .meta-row' };
   }
 
-  const api = { roundAt, invoiceSplit, creditNoteSplits, nextNoteFigures, bookedFigures, shareOfBill, ratePercent, creditNoteFigures, creditNoteQr, creditNotePaperFacts, freezeCarriedNote, stampedFigures, creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, ensureCreditNoteNumber, creditNoteHtml };
+  const api = { roundAt, invoiceSplit, creditNoteSplits, nextNoteFigures, bookedFigures, shareOfBill, ratePercent, creditNoteFigures, creditNoteQr, creditNotePaperFacts, freezeCarriedNote, stampedFigures, creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, amountPlaces, seenRoomMoved, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, ensureCreditNoteNumber, creditNoteHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytInvoiceReversal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

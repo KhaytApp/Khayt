@@ -1541,7 +1541,7 @@ function openCreditNoteModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
   // What is left to credit: the price less any earlier credit notes, at the job's currency's digits.
-  const cnDigits = creditNoteDigits(order);
+  const cnDigits = creditAmountPlaces(order);
   const cnStep = 1 / Math.pow(10, cnDigits);
   const creditRoom = Reversal().creditRoom(order, cnDigits);
   if (creditRoom < cnStep) { toast(t('cn.nothing_left'), 'warning'); return; }
@@ -1616,6 +1616,15 @@ function creditNoteDigits() {
 }
 
 /**
+ * The places a credit note's AMOUNT is typed, judged and kept at: the job's own currency's (KWD 3, JPY 0),
+ * as what it owes is (lib/invoice-reversal.js amountPlaces). A KWD job of 1.234 credited in full to the cent
+ * was left owing 0.004 with nothing left to credit. The note's VAT stays at its invoice's (creditNoteDigits).
+ */
+function creditAmountPlaces(order) {
+  return Reversal().amountPlaces(order, { settings, clients: typeof clients !== 'undefined' ? clients : [] });
+}
+
+/**
  * AS ISSUED (lib/invoice-reversal.js `issued`): what a credit note's paper says about whom and what, as
  * things are now. Kept on a new note, so a reprint (the Mac's #2954 "Print again") is that note, not one
  * re-derived from the job and the customer as they are later; a reprint of an older note without one
@@ -1654,9 +1663,11 @@ function creditNoteStale(order, seenRoom) {
   const live = typeof printLog !== 'undefined' ? printLog.find((o) => o && o.id === order.id) : null;
   if (!live) return t('cn.nothing_left');
   if (live.voidedAt) return t('inv.already_voided');
-  const roomNow = Reversal().creditRoom(live, creditNoteDigits(live));
-  if (roomNow < 0.01) return t('cn.nothing_left');
-  if (Math.abs(roomNow - (Math.round((Number(seenRoom) || 0) * 100) / 100)) > 0.005) {
+  const places = creditAmountPlaces(live);
+  const roomNow = Reversal().creditRoom(live, places);
+  if (roomNow < 1 / Math.pow(10, places) - 1e-9) return t('cn.nothing_left');
+  // This sheet showed the job's own places (exact): no cent of grace (Fable on #3513, MED1).
+  if (Reversal().seenRoomMoved(roomNow, seenRoom, places, true)) {
     return t('cn.room_changed', { amount: fmtOrderPrice(roomNow, live) });
   }
   return null;
@@ -1695,7 +1706,9 @@ async function releaseCreditNoteNumber(taken) {
 async function generateCreditNote(order, creditAmount, reason, { full = false, seenRoom = null } = {}) {
   // An amount, or in full by name (lib/invoice-reversal.js creditNote): refused here BEFORE a number is taken,
   // so a note that will not be issued leaves no gap in the sequence.
-  if (full !== true && !(Math.round((Number(creditAmount) || 0) * 100) / 100 >= 0.01)) { toast(t('cn.no_amount'), 'warning'); return; }
+  // At the job's own places: a KWD top-up of 0.004 is an amount, not a cent rounded to nothing.
+  const amtPlaces = creditAmountPlaces(order), amtUnit = Math.pow(10, amtPlaces);
+  if (full !== true && !(Math.round((Number(creditAmount) || 0) * amtUnit) / amtUnit >= 1 / amtUnit - 1e-9)) { toast(t('cn.no_amount'), 'warning'); return; }
   // WHAT IS LEFT MOVED WHILE THE SHEET WAS OPEN (#3292 follow-up, #3317 review; the phone's `seenRoom`,
   // InvoiceReversal.swift): a phone or the Mac credited or voided the job, or its price changed. Judged on the
   // book's own job, before a number is taken (so the usual case uses none), and again after (below).
@@ -1725,7 +1738,8 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
   const issued = creditNoteIssuedNow(order, S, R, linkedClient);
   // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), from main's one
   // allocator (#3166 review), and only once the note can be issued, so a refused one uses no number.
-  const canIssue = R.creditRoom(order, digits) >= 1 / Math.pow(10, digits);
+  const places = creditAmountPlaces(order);
+  const canIssue = R.creditRoom(order, places) >= 1 / Math.pow(10, places) - 1e-9;
   let cnNumber, taken = null;
   if (canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers()) {
     // MAIN CHECKS THE JOB IN THE WRITE THAT NUMBERS IT (#3317 follow-up; lib/main/invoice-numbers.js creditNote
@@ -1733,7 +1747,7 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
     // so main mostly judges this window's own copy: it catches what that copy already shows (and anything
     // main wrote that the save kept), not a phone's credit the window has not heard of. The race is caught by
     // the window's re-check after the await (below), which gives the number back (releaseCreditNote).
-    const judge = seenRoom != null ? { orderId: order.id, seenRoom } : {};
+    const judge = seenRoom != null ? { orderId: order.id, seenRoom, seenPlaces: places } : {};
     if (seenRoom != null && typeof flushSave === 'function') { try { await flushSave(); } catch (_) { /* main judges the disk */ } }
     try {
       taken = await numbersFromMain(Object.assign({ op: 'creditNote', year: new Date().getFullYear() }, judge));
@@ -1759,7 +1773,7 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
     order = printLog.find((o) => o && o.id === order.id);
   }
   const out = R.creditNote(order, {
-    amount: creditAmount, full: full === true, seenRoom, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+    amount: creditAmount, full: full === true, seenRoom, seenPlaces: places, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
     tax: taxProfile, digits, settings,
     // The whole book (#3191 review 2): what is due after a carry-in, in the customer's currency.
     orders: typeof printLog !== 'undefined' ? printLog : [], clients: typeof clients !== 'undefined' ? clients : [],

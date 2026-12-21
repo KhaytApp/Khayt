@@ -610,7 +610,7 @@
     },
     {
       "name": "kwd",
-      "about": "KWD (3 places): 100.125 paid, a 30.25 note: paid 69.875 to the fils, 30.25 kept (a note itself is in cents today, and the journal invoice row rounds a KWD price to 2 places, so its A/R shows 0.003: both #3122, not this rule)",
+      "about": "KWD (3 places): 100.125 paid, a 30.25 note: paid 69.875 to the fils, 30.25 kept (the journal invoice row rounds a KWD price to 2 places, so its A/R shows 0.003: #3122, not this rule)",
       "settings": {
         "currency": "KWD",
         "shopName": "S"
@@ -676,7 +676,7 @@
     },
     {
       "name": "jpy_on_top",
-      "about": "JPY (0 places), 10% on top: 11006 received, a 3000.5 note: paid and kept land on whole yen and add to 11006",
+      "about": "JPY (0 places), 10% on top: 11006 received, a 3000.5 note (issued as 3001: a note is kept in whole yen since Dec 21): paid and kept land on whole yen and add to 11006. The bill holds a half yen (11005.5), so the A/R shows 1: the 0-place fraction class (I5d), not this rule",
       "settings": {
         "currency": "JPY",
         "shopName": "S",
@@ -725,17 +725,17 @@
           "step": "note",
           "ok": true,
           "refused": null,
-          "paid": 7705,
-          "keptIn": 3301,
+          "paid": 7704,
+          "keptIn": 3302,
           "keptKeys": [
             "credit:CN1"
           ],
           "keptRefunded": 0,
-          "owedBack": 3301,
+          "owedBack": 3302,
           "creditedInFull": false,
           "voided": false,
-          "ar": 0,
-          "customerCredit": -3301,
+          "ar": 1,
+          "customerCredit": -3302,
           "journalCash": 11006,
           "cashFlowByMonth": [
             {

@@ -213,7 +213,8 @@ test('a partial refund leaves no marker on the order at all', () => {
   // The credit note's record is lib/invoice-reversal.js now, for both apps.
   const src = read('lib/invoice-reversal.js');
   // Compared in thousandths since money fuzz r2 (a float sum of two notes could miss the price).
-  assert.match(src, /const fullyCredited = Math\.round\(credited\(order\) \* 1000\) >= Math\.round\(num\(order\.price\) \* 1000\);\s*if \(fullyCredited\) \{ keepPaidAtVoid\(order\); order\.creditedAt = o\.now; \}/,
+  // Or nothing left to credit at the job's places (JPY 1500.4 credited 1500; Fable on #3513, LOW4).
+  assert.match(src, /const fullyCredited = Math\.round\(credited\(order\) \* 1000\) >= Math\.round\(num\(order\.price\) \* 1000\)\s*\|\| creditRoom\(order, d\) === 0;\s*if \(fullyCredited\) \{ keepPaidAtVoid\(order\); order\.creditedAt = o\.now; \}/,
     'creditedAt is set only at FULL credit — a partial refund must be caught via creditNotes[]');
 });
 

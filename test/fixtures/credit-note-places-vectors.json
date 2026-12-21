@@ -1,0 +1,1269 @@
+{
+  "about": "lib/invoice-reversal.js creditNote at the job's own places (amountPlaces: the job's currency, its customer's, the shop's; KWD/BHD/OMR 3, JPY 0, else 2). Each case: `book` {settings, clients, printLog with job o1}, `op` the creditNote options (full, amount, seenRoom, seenPlaces: the sheet showed the job's own places, so no cent of grace; tax: the invoice's tax profile), and `expect` {ok, amount | error and room, closed (creditedAt set), room_after (creditRoom with the shop's settings and clients), owed (orderOwedRaw, to 6 places)}. A case with `steps` is a sequence on one book. `noClients`: the call passes no customers (as the Mac and phone do today). `expect.vat` is the split the note was booked with, at its invoice's places. Notes already issued are never rewritten. Generated from the JS by a script.",
+  "now": "2026-12-21T09:00:00.000Z",
+  "cases": [
+    {
+      "name": "KWD 1.234, credited in full: 1.234, the job closed (creditedAt), nothing owed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1.234,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "KWD shop (no currency on the job), credited in full: to the fils",
+      "book": {
+        "settings": {
+          "currency": "KWD"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1.234,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "a KWD customer's job with no currency of its own, credited in full: to the fils",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [
+          {
+            "id": "c1",
+            "currency": "KWD"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "clientId": "c1"
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1.234,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "BHD 10.345, a part of 3.333: kept to the fils, the job still open",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 10.345,
+            "currency": "BHD"
+          }
+        ]
+      },
+      "op": {
+        "amount": 3.333
+      },
+      "expect": {
+        "ok": true,
+        "amount": 3.333,
+        "closed": false,
+        "room_after": 7.012,
+        "owed": 7.012
+      }
+    },
+    {
+      "name": "KWD, a typed amount past the fils (1.23456) is kept at 1.235",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 10,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "amount": 1.23456
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1.235,
+        "closed": false,
+        "room_after": 8.765,
+        "owed": 8.765
+      }
+    },
+    {
+      "name": "KWD, a typed amount above what is left is held to it, and closes the job",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "amount": 5
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1.234,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "KWD, one fils is an amount",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "amount": 0.001
+      },
+      "expect": {
+        "ok": true,
+        "amount": 0.001,
+        "closed": false,
+        "room_after": 1.233,
+        "owed": 1.233
+      }
+    },
+    {
+      "name": "KWD, under half a fils is no amount",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "amount": 0.0004
+      },
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 1.234,
+        "closed": false,
+        "room_after": 1.234,
+        "owed": 1.234
+      }
+    },
+    {
+      "name": "KWD left owing 0.004 by an old note to the cent (1.23): a 0.004 top-up closes it, the old note untouched",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD",
+            "creditNotes": [
+              {
+                "id": "CN-old",
+                "amount": 1.23,
+                "issuedAt": "2026-11-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "amount": 0.004
+      },
+      "expect": {
+        "ok": true,
+        "amount": 0.004,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "KWD left owing 0.004 by an old note: in full closes it too",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD",
+            "creditNotes": [
+              {
+                "id": "CN-old",
+                "amount": 1.23,
+                "issuedAt": "2026-11-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 0.004,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "KWD, the sheet saw 1.234 and it is 1.234: issued",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 1.234
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1.234,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "KWD, the sheet saw 1.233 and it is 1.234: changed, nothing issued",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 1.233
+      },
+      "expect": {
+        "ok": false,
+        "error": "changed",
+        "room": 1.234,
+        "closed": false,
+        "room_after": 1.234,
+        "owed": 1.234
+      }
+    },
+    {
+      "name": "KWD, a sheet from before places showed 1.23 of 1.234: read at the cent, issued in full",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 1.23
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1.234,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "KWD, a sheet from before places showed 1.22 of 1.234: changed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 1.22
+      },
+      "expect": {
+        "ok": false,
+        "error": "changed",
+        "room": 1.234,
+        "closed": false,
+        "room_after": 1.234,
+        "owed": 1.234
+      }
+    },
+    {
+      "name": "JPY 1500, a part of 499.6: whole yen (500)",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1500,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "op": {
+        "amount": 499.6
+      },
+      "expect": {
+        "ok": true,
+        "amount": 500,
+        "closed": false,
+        "room_after": 1000,
+        "owed": 1000
+      }
+    },
+    {
+      "name": "JPY 1500.4 (off the grid), credited in full: 1500 is all of it, the job closed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1500.4,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1500,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "SAR 100, credited in full",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 100
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 100,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "SAR 100, a part of 33.333: 33.33",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 100
+          }
+        ]
+      },
+      "op": {
+        "amount": 33.333
+      },
+      "expect": {
+        "ok": true,
+        "amount": 33.33,
+        "closed": false,
+        "room_after": 66.67,
+        "owed": 66.67
+      }
+    },
+    {
+      "name": "SAR, under half a cent is no amount",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 100
+          }
+        ]
+      },
+      "op": {
+        "amount": 0.004
+      },
+      "expect": {
+        "ok": false,
+        "error": "no_amount",
+        "room": 100,
+        "closed": false,
+        "room_after": 100,
+        "owed": 100
+      }
+    },
+    {
+      "name": "SAR, the sheet saw 99.99 and it is 100: changed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 100
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 99.99
+      },
+      "expect": {
+        "ok": false,
+        "error": "changed",
+        "room": 100,
+        "closed": false,
+        "room_after": 100,
+        "owed": 100
+      }
+    },
+    {
+      "name": "SAR 100.004 (off the grid), credited in full: 100.00, and nothing is left, so it is closed (Fable LOW4)",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 100.004
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 100,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "SAR, nothing left: refused",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 100,
+            "creditNotes": [
+              {
+                "id": "CN-1",
+                "amount": 100,
+                "issuedAt": "2026-11-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": false,
+        "error": "nothing_to_credit",
+        "room": null,
+        "closed": false,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "MED1: a typed 1.23 with 1.23 seen (a sheet from before places) stays a 1.23 note, the job open",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "amount": 1.23,
+        "seenRoom": 1.23
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1.23,
+        "closed": false,
+        "room_after": 0.004,
+        "owed": 0.004
+      }
+    },
+    {
+      "name": "MED1: the desktop saw 5.000 (its own places) and a phone has credited 0.004 since: changed, never 4.996 for a typed 5",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 5,
+            "currency": "KWD",
+            "creditNotes": [
+              {
+                "id": "CN-p",
+                "amount": 0.004,
+                "issuedAt": "2026-12-20T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "amount": 5,
+        "seenRoom": 5,
+        "seenPlaces": 3
+      },
+      "expect": {
+        "ok": false,
+        "error": "changed",
+        "room": 4.996,
+        "closed": false,
+        "room_after": 4.996,
+        "owed": 4.996
+      }
+    },
+    {
+      "name": "MED1: the desktop saw 5.000 and the price is now 5.004: changed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 5.004,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 5,
+        "seenPlaces": 3
+      },
+      "expect": {
+        "ok": false,
+        "error": "changed",
+        "room": 5.004,
+        "closed": false,
+        "room_after": 5.004,
+        "owed": 5.004
+      }
+    },
+    {
+      "name": "MED1: a sheet from before places that saw 5.00 of 4.996 is still read at the cent (no seenPlaces), as shipped",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 5,
+            "currency": "KWD",
+            "creditNotes": [
+              {
+                "id": "CN-p",
+                "amount": 0.004,
+                "issuedAt": "2026-12-20T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 5
+      },
+      "expect": {
+        "ok": true,
+        "amount": 4.996,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "MED2: a 0.004 top-up on a KWD job with VAT inside: the note is 0.004, its VAT split at the invoice's two places is 0.00",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD",
+            "creditNotes": [
+              {
+                "id": "CN-old",
+                "amount": 1.23,
+                "issuedAt": "2026-11-01T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      "op": {
+        "amount": 0.004,
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "amount": 0.004,
+        "vat": {
+          "net": 0,
+          "vat": 0,
+          "total": 0
+        },
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "LOW3: JPY 1500.5 credited in full: 1500, never 1501 (above the price), and closed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1500.5,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1500,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "LOW3: JPY 1500.5, a typed 1501 is held to 1500",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1500.5,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "op": {
+        "amount": 1501
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1500,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "JPY with 10% tax on top, a part of 3000.5: whole yen (3001)",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 10005,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "op": {
+        "amount": 3000.5,
+        "tax": {
+          "name": "Tax",
+          "mode": "exclusive",
+          "registration": "Tax No.",
+          "rates": [
+            {
+              "id": "t",
+              "label": "Tax",
+              "percent": 10
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "amount": 3001,
+        "vat": {
+          "net": 3001,
+          "vat": 300.1,
+          "total": 3301.1
+        },
+        "closed": false,
+        "room_after": 7004,
+        "owed": 7004
+      }
+    },
+    {
+      "name": "JPY with 10% tax on top, in full: 10005, closed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 10005,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "tax": {
+          "name": "Tax",
+          "mode": "exclusive",
+          "registration": "Tax No.",
+          "rates": [
+            {
+              "id": "t",
+              "label": "Tax",
+              "percent": 10
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "amount": 10005,
+        "vat": {
+          "net": 10005,
+          "vat": 1000.5,
+          "total": 11005.5
+        },
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "LOW4: KWD 114.3885 (four places) credited in full: 114.388, never above the price, and closed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 114.3885,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "expect": {
+        "ok": true,
+        "amount": 114.388,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "seen at 0 places: JPY 1500 seen 1500 is issued",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1500,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 1500,
+        "seenPlaces": 0
+      },
+      "expect": {
+        "ok": true,
+        "amount": 1500,
+        "closed": true,
+        "room_after": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "seen at 0 places: JPY 1500 seen 1499 is changed",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1500,
+            "currency": "JPY"
+          }
+        ]
+      },
+      "op": {
+        "full": true,
+        "seenRoom": 1499,
+        "seenPlaces": 0
+      },
+      "expect": {
+        "ok": false,
+        "error": "changed",
+        "room": 1500,
+        "closed": false,
+        "room_after": 1500,
+        "owed": 1500
+      }
+    },
+    {
+      "name": "without the customers (noClients: the Mac and phone today): a KWD customer's job reads at two places: 1.23, and with nothing left at two places it is closed, 0.004 never credited (an under-credit, LOW5: the port passes clients)",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [
+          {
+            "id": "c1",
+            "currency": "KWD"
+          }
+        ],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "clientId": "c1"
+          }
+        ]
+      },
+      "op": {
+        "full": true
+      },
+      "noClients": true,
+      "expect": {
+        "ok": true,
+        "amount": 1.23,
+        "closed": true,
+        "room_after": 0.004,
+        "owed": 0
+      }
+    },
+    {
+      "name": "two notes, KWD: 0.617 then in full closes 1.234 exactly",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1.234,
+            "currency": "KWD"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": {
+            "amount": 0.617
+          },
+          "expect": {
+            "ok": true,
+            "amount": 0.617,
+            "closed": false,
+            "room_after": 0.617,
+            "owed": 0.617
+          }
+        },
+        {
+          "op": {
+            "full": true
+          },
+          "expect": {
+            "ok": true,
+            "amount": 0.617,
+            "closed": true,
+            "room_after": 0,
+            "owed": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "three notes, OMR: 0.333 three times then one fils left, credited in full",
+      "book": {
+        "settings": {
+          "currency": "SAR"
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "o1",
+            "status": "completed",
+            "invoiceNumber": "INV-2026-0001",
+            "invoiceNum": "INV-2026-0001",
+            "price": 1,
+            "currency": "OMR"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": {
+            "amount": 0.333
+          },
+          "expect": {
+            "ok": true,
+            "amount": 0.333,
+            "closed": false,
+            "room_after": 0.667,
+            "owed": 0.667
+          }
+        },
+        {
+          "op": {
+            "amount": 0.333
+          },
+          "expect": {
+            "ok": true,
+            "amount": 0.333,
+            "closed": false,
+            "room_after": 0.334,
+            "owed": 0.334
+          }
+        },
+        {
+          "op": {
+            "amount": 0.333
+          },
+          "expect": {
+            "ok": true,
+            "amount": 0.333,
+            "closed": false,
+            "room_after": 0.001,
+            "owed": 0.001
+          }
+        },
+        {
+          "op": {
+            "full": true
+          },
+          "expect": {
+            "ok": true,
+            "amount": 0.001,
+            "closed": true,
+            "room_after": 0,
+            "owed": 0
+          }
+        },
+        {
+          "op": {
+            "full": true
+          },
+          "expect": {
+            "ok": false,
+            "error": "nothing_to_credit",
+            "room": null,
+            "closed": true,
+            "room_after": 0,
+            "owed": 0
+          }
+        }
+      ]
+    }
+  ]
+}
