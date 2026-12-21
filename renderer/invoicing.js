@@ -1097,7 +1097,11 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // Same engine as zatcaInvoiceXmlFields — see lib/tax.js. Whether the price
   // includes the tax or the tax is added to it is now the shop's setting rather
   // than an assumption baked into this line.
-  const _taxProfile = KhaytTax.profileFromSettings(S);
+  // In the places the job is billed in (lib/invoice-document.js withOrderPlaces): what it owes and what
+  // this paper says are worked to the same places (a KWD job's 1.419, never 1.42 here and 1.419 owed).
+  const _taxProfile = InvoiceDocument().withOrderPlaces(KhaytTax.profileFromSettings(S), order, {
+    settings: S, clients: typeof clients !== 'undefined' ? clients : [],
+  });
   const _tax      = KhaytTax.computeTax(price, _taxProfile);
   const rate      = _taxProfile.rates.reduce((sum, r) => sum + r.percent, 0);
   const vatAmt    = _tax.taxTotal;
