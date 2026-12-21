@@ -1,0 +1,1023 @@
+{
+  "about": "The places an invoice's tax is worked to (Dev Hub for Turki, Dec 21). Before it is issued, lib/order-money.js orderTaxProfile: the job's currency's places (orderCurrency: the job's, its customer's, the shop's; minorDigits), `places` left off for two. A stamp (lib/invoice-document.js stampInvoiceTax, newlyIssued) records `places` when not two; lib/tax.js issuedProfile reads back only an integer 0..3. An invoice issued before (numbered or credited, with no stamp, or a stamp without places) stays at two. lib/tax.js computeTax works subtotal, tax and total to the profile's places. Each case: `order`, `settings`, `clients`; `later` = stamped as an invoice already issued (not newlyIssued); `noIssue` = read as it stands. `expect`: `before` {places, gross, figures} read before issue, `stamp` {places} (null when no stamp is written), `after` {places, gross, figures} read from the stamp. `gross` is orderGrossRaw (what the job is billed in its currency). Generated from the JS by a script.",
+  "cases": [
+    {
+      "name": "SAR shop, tax on top: issued with no places on its stamp (two, as every stamp before)",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 100
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 115,
+          "figures": {
+            "subtotal": 100,
+            "taxTotal": 15,
+            "total": 115
+          }
+        },
+        "stamp": {
+          "places": null
+        },
+        "after": {
+          "places": 2,
+          "gross": 115,
+          "figures": {
+            "subtotal": 100,
+            "taxTotal": 15,
+            "total": 115
+          }
+        }
+      }
+    },
+    {
+      "name": "KWD job, tax on top: worked to the fils before and after issue (1.234 + 15% = 1.419), its stamp says places 3",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "expect": {
+        "before": {
+          "places": 3,
+          "gross": 1.419,
+          "figures": {
+            "subtotal": 1.234,
+            "taxTotal": 0.185,
+            "total": 1.419
+          }
+        },
+        "stamp": {
+          "places": 3
+        },
+        "after": {
+          "places": 3,
+          "gross": 1.419,
+          "figures": {
+            "subtotal": 1.234,
+            "taxTotal": 0.185,
+            "total": 1.419
+          }
+        }
+      }
+    },
+    {
+      "name": "KWD job, tax inside the price: 1.234 is the total, its tax to the fils",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "expect": {
+        "before": {
+          "places": 3,
+          "gross": 1.234,
+          "figures": {
+            "subtotal": 1.073,
+            "taxTotal": 0.161,
+            "total": 1.234
+          }
+        },
+        "stamp": {
+          "places": 3
+        },
+        "after": {
+          "places": 3,
+          "gross": 1.234,
+          "figures": {
+            "subtotal": 1.073,
+            "taxTotal": 0.161,
+            "total": 1.234
+          }
+        }
+      }
+    },
+    {
+      "name": "KWD shop, a job with no currency of its own: places 3",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 10.345
+      },
+      "settings": {
+        "currency": "KWD",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "expect": {
+        "before": {
+          "places": 3,
+          "gross": 11.897,
+          "figures": {
+            "subtotal": 10.345,
+            "taxTotal": 1.552,
+            "total": 11.897
+          }
+        },
+        "stamp": {
+          "places": 3
+        },
+        "after": {
+          "places": 3,
+          "gross": 11.897,
+          "figures": {
+            "subtotal": 10.345,
+            "taxTotal": 1.552,
+            "total": 11.897
+          }
+        }
+      }
+    },
+    {
+      "name": "a KWD customer's job with no currency of its own: places 3",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 10.345,
+        "clientId": "c1"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [
+        {
+          "id": "c1",
+          "currency": "KWD"
+        }
+      ],
+      "expect": {
+        "before": {
+          "places": 3,
+          "gross": 11.897,
+          "figures": {
+            "subtotal": 10.345,
+            "taxTotal": 1.552,
+            "total": 11.897
+          }
+        },
+        "stamp": {
+          "places": 3
+        },
+        "after": {
+          "places": 3,
+          "gross": 11.897,
+          "figures": {
+            "subtotal": 10.345,
+            "taxTotal": 1.552,
+            "total": 11.897
+          }
+        }
+      }
+    },
+    {
+      "name": "BHD job: places 3",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 7.777,
+        "currency": "BHD"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "expect": {
+        "before": {
+          "places": 3,
+          "gross": 8.944,
+          "figures": {
+            "subtotal": 7.777,
+            "taxTotal": 1.167,
+            "total": 8.944
+          }
+        },
+        "stamp": {
+          "places": 3
+        },
+        "after": {
+          "places": 3,
+          "gross": 8.944,
+          "figures": {
+            "subtotal": 7.777,
+            "taxTotal": 1.167,
+            "total": 8.944
+          }
+        }
+      }
+    },
+    {
+      "name": "JPY job, tax on top: whole yen (1005 + 15% = 1155.75 is 1156), its stamp says places 0",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1005,
+        "currency": "JPY"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "expect": {
+        "before": {
+          "places": 0,
+          "gross": 1156,
+          "figures": {
+            "subtotal": 1005,
+            "taxTotal": 151,
+            "total": 1156
+          }
+        },
+        "stamp": {
+          "places": 0
+        },
+        "after": {
+          "places": 0,
+          "gross": 1156,
+          "figures": {
+            "subtotal": 1005,
+            "taxTotal": 151,
+            "total": 1156
+          }
+        }
+      }
+    },
+    {
+      "name": "a stamp written later for an invoice already issued (not newly issued): no places, it was printed to two",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "later": true,
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        },
+        "stamp": {
+          "places": null
+        },
+        "after": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        }
+      }
+    },
+    {
+      "name": "numbered before stamps existed, no stamp: two places, as it was printed (1.42)",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "noIssue": true,
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        },
+        "stamp": null,
+        "after": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        }
+      }
+    },
+    {
+      "name": "issued with no number (a credit note against it), no stamp: two places",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "creditNotes": [
+          {
+            "id": "CN-1",
+            "amount": 0.1,
+            "issuedAt": "2026-12-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "noIssue": true,
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        },
+        "stamp": null,
+        "after": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        }
+      }
+    },
+    {
+      "name": "a stamp from before places (no places key) on a KWD job: two, never re-worked",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "invoiceTax": {
+          "mode": "exclusive",
+          "name": "VAT",
+          "registration": "VAT No.",
+          "vatNumber": "",
+          "seller": {
+            "bizEn": "Shop"
+          },
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "noIssue": true,
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        },
+        "stamp": null,
+        "after": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        }
+      }
+    },
+    {
+      "name": "a stamp that says places 3: read back at three",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "invoiceTax": {
+          "mode": "exclusive",
+          "name": "VAT",
+          "registration": "VAT No.",
+          "vatNumber": "",
+          "seller": {
+            "bizEn": "Shop"
+          },
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ],
+          "places": 3
+        }
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "noIssue": true,
+      "expect": {
+        "before": {
+          "places": 3,
+          "gross": 1.419,
+          "figures": {
+            "subtotal": 1.234,
+            "taxTotal": 0.185,
+            "total": 1.419
+          }
+        },
+        "stamp": null,
+        "after": {
+          "places": 3,
+          "gross": 1.419,
+          "figures": {
+            "subtotal": 1.234,
+            "taxTotal": 0.185,
+            "total": 1.419
+          }
+        }
+      }
+    },
+    {
+      "name": "a stamp with places 4 (not a currency's): ignored, two",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "invoiceTax": {
+          "mode": "exclusive",
+          "name": "VAT",
+          "registration": "VAT No.",
+          "vatNumber": "",
+          "seller": {
+            "bizEn": "Shop"
+          },
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ],
+          "places": 4
+        }
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "noIssue": true,
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        },
+        "stamp": null,
+        "after": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        }
+      }
+    },
+    {
+      "name": "a stamp with places \"3\" (a string): ignored, two",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "invoiceTax": {
+          "mode": "exclusive",
+          "name": "VAT",
+          "registration": "VAT No.",
+          "vatNumber": "",
+          "seller": {
+            "bizEn": "Shop"
+          },
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ],
+          "places": "3"
+        }
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "noIssue": true,
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        },
+        "stamp": null,
+        "after": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        }
+      }
+    },
+    {
+      "name": "a stamp with places -1: ignored, two",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "invoiceTax": {
+          "mode": "exclusive",
+          "name": "VAT",
+          "registration": "VAT No.",
+          "vatNumber": "",
+          "seller": {
+            "bizEn": "Shop"
+          },
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ],
+          "places": -1
+        }
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "noIssue": true,
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        },
+        "stamp": null,
+        "after": {
+          "places": 2,
+          "gross": 1.42,
+          "figures": {
+            "subtotal": 1.23,
+            "taxTotal": 0.19,
+            "total": 1.42
+          }
+        }
+      }
+    },
+    {
+      "name": "KWD stamped at three, the shop's tax since changed to 20%: still its stamp's 15% at three",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 1.234,
+        "currency": "KWD",
+        "invoiceNumber": "INV-2026-0001",
+        "invoiceNum": "INV-2026-0001",
+        "invoiceTax": {
+          "mode": "exclusive",
+          "name": "VAT",
+          "registration": "VAT No.",
+          "vatNumber": "",
+          "seller": {
+            "bizEn": "Shop"
+          },
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ],
+          "places": 3
+        }
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 20,
+              "compound": false
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "noIssue": true,
+      "expect": {
+        "before": {
+          "places": 3,
+          "gross": 1.419,
+          "figures": {
+            "subtotal": 1.234,
+            "taxTotal": 0.185,
+            "total": 1.419
+          }
+        },
+        "stamp": null,
+        "after": {
+          "places": 3,
+          "gross": 1.419,
+          "figures": {
+            "subtotal": 1.234,
+            "taxTotal": 0.185,
+            "total": 1.419
+          }
+        }
+      }
+    },
+    {
+      "name": "SAR, no tax at all: nothing to stamp in places, the price",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 99.99
+      },
+      "settings": {
+        "currency": "SAR"
+      },
+      "clients": [],
+      "expect": {
+        "before": {
+          "places": 2,
+          "gross": 99.99,
+          "figures": {
+            "subtotal": 99.99,
+            "taxTotal": 0,
+            "total": 99.99
+          }
+        },
+        "stamp": {
+          "places": null
+        },
+        "after": {
+          "places": 2,
+          "gross": 99.99,
+          "figures": {
+            "subtotal": 99.99,
+            "taxTotal": 0,
+            "total": 99.99
+          }
+        }
+      }
+    },
+    {
+      "name": "KWD, compound rates at three places",
+      "order": {
+        "id": "o1",
+        "status": "completed",
+        "date": "2026-12-21",
+        "price": 3.333,
+        "currency": "KWD"
+      },
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "Tax",
+          "mode": "exclusive",
+          "registration": "",
+          "rates": [
+            {
+              "id": "a",
+              "label": "A",
+              "percent": 5,
+              "compound": false
+            },
+            {
+              "id": "b",
+              "label": "B",
+              "percent": 10,
+              "compound": true
+            }
+          ]
+        }
+      },
+      "clients": [],
+      "expect": {
+        "before": {
+          "places": 3,
+          "gross": 3.85,
+          "figures": {
+            "subtotal": 3.333,
+            "taxTotal": 0.517,
+            "total": 3.85
+          }
+        },
+        "stamp": {
+          "places": 3
+        },
+        "after": {
+          "places": 3,
+          "gross": 3.85,
+          "figures": {
+            "subtotal": 3.333,
+            "taxTotal": 0.517,
+            "total": 3.85
+          }
+        }
+      }
+    }
+  ]
+}
