@@ -68,6 +68,21 @@ import KhaytCore
     static let shopId = "shop_1"
     static func clean() { UserDefaults.standard.removeObject(forKey: CloudCameraUploader.declinedKey(shopId)) }
 
+    @Test("an unanswered holder ask waits a minute, a known holder five; a failed stream is tried again while looked at (beta.48 review, M2 M3)")
+    func askPacing() {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(CloudCameraUploader.askHolder(known: false, askedAt: nil, now: t))
+        #expect(!CloudCameraUploader.askHolder(known: false, askedAt: t, now: t.addingTimeInterval(10)),
+                "not on every printer sweep")
+        #expect(CloudCameraUploader.askHolder(known: false, askedAt: t, now: t.addingTimeInterval(61)))
+        #expect(!CloudCameraUploader.askHolder(known: true, askedAt: t, now: t.addingTimeInterval(61)))
+        #expect(CloudCameraUploader.askHolder(known: true, askedAt: t, now: t.addingTimeInterval(301)))
+        #expect(Camera.retryStream(failedAt: t, looking: false, now: t))
+        #expect(!Camera.retryStream(failedAt: t, looking: true, now: t.addingTimeInterval(5)))
+        #expect(Camera.retryStream(failedAt: t, looking: true, now: t.addingTimeInterval(20)),
+                "a card still on screen gets its stream back")
+    }
+
     @Test("nobody watches: nothing is sent, whatever the camera shows")
     func nothingWhenNobodyWatches() async throws {
         let shop = await Self.shop()

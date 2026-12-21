@@ -150,7 +150,7 @@ struct TeamSettings: View {
                     .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if MacTeam.mayLeave(myRole) && connected && (staged != nil || shop.permitted("cloud", "edit")) {
+            if MacTeam.mayLeave(myRole) && connected && (staged != nil || shop.lockAllows("cloud", "edit")) {
                 HStack {
                     Button(shop.words.callIt("mac.team_leave_button"), role: .destructive) { leaving = true }
                         .disabled(busy)
@@ -466,12 +466,15 @@ struct LeaveShopSheet: View {
     }
 
     private func leave() async {
+        // Busy BEFORE the first wait: a second tap while the session was read sent
+        // a second leave, answered "not a member" (beta.48 review).
+        guard !busy else { return }
+        busy = true; defer { busy = false }
         guard let (c, t) = await shop.vaultSession() else {
             signedOut = true
             problem = shop.words.callIt("mac.team_leave_signed_out")
             return
         }
-        busy = true; defer { busy = false }
         problem = nil; signedOut = false
         var failure: Error?
         do { try await CloudTeam.leave(password: password, c, token: t, fetch: Shop.plansFetch) }

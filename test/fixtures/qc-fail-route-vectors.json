@@ -2521,6 +2521,39 @@
         "status": 400,
         "code": "bad_weight"
       }
+    },
+    {
+      "name": "already failed this round, still in QC: refused already_failed, as the desktop says it (beta.48 review)",
+      "input": {
+        "order": {
+          "id": "J-7",
+          "status": "qc",
+          "qcStatus": "fail",
+          "qcFailedAt": "2026-12-17T09:00:00.000Z",
+          "statusHistory": [
+            {
+              "status": "qc",
+              "at": "2026-12-17T08:00:00.000Z"
+            }
+          ]
+        },
+        "body": {
+          "severity": "major"
+        },
+        "settings": {
+          "qc": {
+            "enabled": true
+          }
+        },
+        "gate": {
+          "ok": true
+        }
+      },
+      "expected": {
+        "ok": false,
+        "status": 409,
+        "code": "already_failed"
+      }
     }
   ]
 }

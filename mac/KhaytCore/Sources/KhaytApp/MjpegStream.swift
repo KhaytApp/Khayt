@@ -17,6 +17,13 @@ final class MjpegStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
 
     /// The most bytes held while waiting for a frame to end (the still's own cap).
     static let maxHeld = 8 * 1024 * 1024
+    /// The fewest seconds between two frames handed on: about ten a second, and
+    /// only the newest of a burst. Each one handed on is a hop to the main actor
+    /// and a redraw, so a camera (or a device on the Wi-Fi) writing frames as
+    /// fast as it can must not set the pace (beta.48 review, M1).
+    static let minGap: TimeInterval = 0.1
+    /// Fewer bytes than this is not a picture: `FFD8FFD9` repeated is not a stream.
+    static let minFrame = 100
 
     private let request: URLRequest
     private let onFrame: @Sendable (Data) -> Void
@@ -25,6 +32,7 @@ final class MjpegStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var held = Data()
     private var ended = false
     private var session: URLSession?
+    private var lastHanded: Date?
 
     init(request: URLRequest, onFrame: @escaping @Sendable (Data) -> Void, onEnd: @escaping @Sendable (String) -> Void) {
         self.request = request
@@ -35,15 +43,22 @@ final class MjpegStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     func start() {
         // Ephemeral: no cache, no cookies, nothing of the stream kept on disk.
         let s = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
+        lock.lock()
+        if ended { lock.unlock(); s.invalidateAndCancel(); return }
         session = s
+        lock.unlock()
         s.dataTask(with: request).resume()
     }
 
     /// Stop playing. No `onEnd` after this: the caller chose it.
     func stop() {
-        lock.lock(); ended = true; held = Data(); lock.unlock()
-        session?.invalidateAndCancel()
+        lock.lock()
+        ended = true
+        held = Data()
+        let s = session
         session = nil
+        lock.unlock()
+        s?.invalidateAndCancel()
     }
 
     private func end(_ reason: String) {
@@ -51,8 +66,10 @@ final class MjpegStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         let first = !ended
         ended = true
         held = Data()
+        let s = session
+        session = nil
         lock.unlock()
-        session?.invalidateAndCancel()
+        s?.invalidateAndCancel()
         if first { onEnd(reason) }
     }
 
@@ -79,8 +96,10 @@ final class MjpegStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         held.append(data)
         let frames = Self.frames(&held)
         let tooMuch = held.count > Self.maxHeld
+        let handed = Self.newest(frames, last: lastHanded, now: Date())
+        if handed != nil { lastHanded = Date() }
         lock.unlock()
-        for frame in frames { onFrame(frame) }
+        if let handed { onFrame(handed) }
         if tooMuch { end("too_big") }
     }
 
@@ -89,6 +108,13 @@ final class MjpegStream: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     }
 
     // MARK: The pure parts, for the tests
+
+    /// What to hand on of the frames one read cut out: the newest that is a
+    /// picture at all, and nothing within `minGap` of the last one handed on.
+    static func newest(_ frames: [Data], last: Date?, now: Date) -> Data? {
+        if let last, now.timeIntervalSince(last) < minGap { return nil }
+        return frames.last(where: { $0.count >= minFrame })
+    }
 
     /// A 200 that is a stream of pictures: `multipart/x-mixed-replace`, or a
     /// camera that sends `image/jpeg` parts with no multipart header. A 3xx (a

@@ -174,7 +174,7 @@ extension Shop {
     /// nil on the LAN).
     func phonePrinterSend(_ machineId: String, body value: JSONValue?, who: String, relayedAt: Date? = nil,
                           now: Date = Date()) async -> (Int, String) {
-        // lock: system — a paired phone's send; the LAN route takes a signed enrolled device whose role allows machines:control and the shop's per-printer "send", the relay a sealed command from a write-role member holding the shop key; sendToPrinter asks printerAllows("send") itself
+        // lock: system — a paired phone's send; the LAN route takes a signed enrolled device whose role allows machines:control and the shop's per-printer "send", the relay a sealed command from a write-role member holding the shop key; the phone's role is the authority, so this Mac's staff lock is not asked (sendToPrinter byPhone)
         guard engine != nil else { return Self.refuse(503, "busy") }
         let body: PhonePrinterSend.Body
         switch PhonePrinterSend.readBody(value) {
@@ -209,7 +209,11 @@ extension Shop {
         case .success(let m): machine = m
         }
         guard source.build != nil else { return refuse(409, "read-only") }
-        guard printerAllows("send") else { return refuse(403, "role-scope", ["required": .string("machines:control")]) }
+        // Not this Mac's staff lock: the PHONE's role is the authority, already
+        // judged by the LAN gate or the relay (`relayedRoleAllows`), as for its
+        // pause and stop. A shop whose Mac sits at its lock screen still takes a
+        // send from the owner's phone (beta.48 review, M4, decided for Turki).
+        // The start gates (start literally true, idle, bed cleared) still hold.
         guard let engine, let job = orders.first(where: { $0.id == body.jobId }) else { return refuse(404, "no-job") }
         guard let url = phoneSendFiles(for: job).first(where: { $0.id == body.file })?.url else {
             return refuse(404, "no-file")
@@ -237,7 +241,7 @@ extension Shop {
             var gate: (@MainActor () -> String?)?
             if start { gate = { [weak self] in self?.phoneStartGate(machine) ?? "not-idle" } }
             let outcome = await self.sendToPrinter(url, machineId: machine.id, startPrint: start, jobId: jobId,
-                                                   startGate: gate)
+                                                   startGate: gate, byPhone: true)
             self.phoneSends.finish(sendId, outcome)
         }
         return (202, Self.jsonText(["ok": .bool(true), "sendId": .string(sendId), "state": .string("sending")]))

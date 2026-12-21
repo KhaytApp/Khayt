@@ -38,6 +38,18 @@ import KhaytCore
         #expect(MjpegStream.frames(&held) == [Data([0xFF, 0xD8, 9, 0xFF, 0xD9])])
     }
 
+    @Test("only the newest picture of a read is handed on, at most ten a second, and a marker pair is no picture")
+    func paced() {
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        let small = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        let a = Self.jpeg(1, 200), b = Self.jpeg(2, 200)
+        #expect(MjpegStream.newest([a, b], last: nil, now: t) == b)
+        #expect(MjpegStream.newest([a, small], last: nil, now: t) == a, "the newest PICTURE, not the newest bytes")
+        #expect(MjpegStream.newest(Array(repeating: small, count: 5000), last: nil, now: t) == nil)
+        #expect(MjpegStream.newest([b], last: t, now: t.addingTimeInterval(0.05)) == nil)
+        #expect(MjpegStream.newest([b], last: t, now: t.addingTimeInterval(0.1)) == b)
+    }
+
     @Test("bytes with no frame in them are not held")
     func noise() {
         var held = Data("--frame\r\nContent-Type: text/plain\r\n\r\nhello".utf8)

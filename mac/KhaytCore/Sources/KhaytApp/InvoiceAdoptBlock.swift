@@ -138,6 +138,9 @@ struct InvoiceAdoptBlock: View {
     }
 
     private func run(_ a: Ask) async {
+        // A second click before the sheet went: one adopt, not a second that finds
+        // nothing ready and writes "nothing was numbered" over the first's line.
+        guard !busy else { return }
         asking = nil
         busy = true
         defer { busy = false; now = Date() }

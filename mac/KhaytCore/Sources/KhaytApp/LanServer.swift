@@ -3436,7 +3436,10 @@ final class LanServer {
             // (`printerRoleHas`): the same rule, `KhaytRbac.canPrinter`.
             guard answer.required == "machines:control" else { return nil }
             guard let role = try? await host.engine.deviceRole(device),
-                  await printerRoleAllows(role, verb: Self.printerVerb(forPath: request.path)) else {
+                  // The route's own spelling (`/v1` as `/api`, no trailing slash): judged
+                  // on the raw path, `/v1/printer/M1/send` read as "control" and was
+                  // then ROUTED as a send, past a shop that took Send away (beta.48 review, H1).
+                  await printerRoleAllows(role, verb: Self.printerVerb(forPath: Self.routePath(request.path))) else {
                 return signedForPhone(.json(403, #"{"reason":"role-scope","required":"machines:control"}"#), request)
             }
             return nil

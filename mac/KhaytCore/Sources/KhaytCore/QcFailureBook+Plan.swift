@@ -192,6 +192,9 @@ extension QcFailureBook {
         if let refused = check(o) {
             switch refused {
             case .scrapped: return no(409, "scrapped")
+            // As lib/qc-failure.js answers it (`allowed.refusal`): the phone has its own
+            // sentence for this, and "not in QC" was wrong for a job that visibly is.
+            case .alreadyFailed: return no(409, "already_failed")
             default: return no(409, "not_in_qc")
             }
         }
