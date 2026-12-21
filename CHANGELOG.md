@@ -4,6 +4,7 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 
 ## [Unreleased]
 
+- iPhone: a credit note is typed and shown at the job's own currency's decimals, as on the desktop. A KWD, BHD or OMR job takes fils (1.234, not 1.23), JPY whole yen, and Credit in full on a KWD job closes it exactly. A job with no currency of its own is credited in its customer's currency, or the shop's.
 - Tests: the QC-fail vectors' generator writes the current fixture again, byte for byte, and a test now holds it to that. It had fallen behind the required severity (#3488).
 - Mac, security: a shop that took Send away from operators (Roles ▸ Printers) is now obeyed on every spelling of a phone's printer route. A request to `/v1/printer/…/send`, or one with a trailing slash, was read as "control" and then sent the file anyway.
 - Mac: a phone's Send to printer no longer asks this Mac's staff lock. The phone's own role, checked on the Wi-Fi or by Khayt Cloud, is the authority, as for its Pause and Stop. An owner's phone is no longer refused while the Mac sits at its lock screen. The start checks are unchanged: start must be asked for, the printer idle and the bed cleared.
