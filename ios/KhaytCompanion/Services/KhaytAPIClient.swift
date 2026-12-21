@@ -3737,7 +3737,10 @@ final class KhaytAPIClient: ObservableObject {
     /// phones holding stale copies would each overwrite the other's.
     func recordPaymentReceived(orderId: String, amount: Double, method: String,
                                currency: String? = nil) async throws {
-        let cents = (amount * 100).rounded() / 100
+        // On lib's thousandths grid, not cents (#3509): the Mac keeps the money
+        // to the job currency's own places, so a KWD job owing 10.345 takes
+        // 10.345 (cents sent 10.35, a fils over). The Mac rounds the rest.
+        let cents = (amount * 1000).rounded() / 1000
         guard cents > 0 else { throw KhaytAPIError.server(L10n.tr("pay.positive_only")) }
         // What this phone saw paid before it sent: "Check" reads a landing by it.
         let paidBefore = await paymentState(orderId: orderId)?.paid ?? 0
