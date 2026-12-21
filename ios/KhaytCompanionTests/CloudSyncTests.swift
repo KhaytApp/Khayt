@@ -523,13 +523,30 @@ final class ShopEventsFetchTests: XCTestCase {
     func testEventsParseWithAndWithoutSealedDetails() async throws {
         let session = CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
                                    dek: Data(count: 32), role: "owner", seenRev: nil)
-        let body = #"{"events":[{"id":"7","kind":"intake","at":"2026-09-26T10:00:00Z","ciphertext":null},{"id":"8","kind":"print-finished","at":"2026-09-26T10:05:00Z","ciphertext":{"v":1,"iv":"a","ct":"b","tag":"c"}}]}"#
+        // The server's real reply: `id` is an INTEGER (khayt-cloud's events
+        // table). A phone that read only string ids dropped every event.
+        let body = #"{"events":[{"id":7,"kind":"intake","at":"2026-09-26T10:00:00Z","ciphertext":null},{"id":8,"kind":"print-finished","at":"2026-09-26T10:05:00Z","ciphertext":{"v":1,"iv":"a","ct":"b","tag":"c"}}]}"#
         let events = try await CloudSync.events(session, since: "2026-09-25T10:00:00Z") { request in
             XCTAssertTrue(request.url!.absoluteString.contains("/events?since="))
             return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
         XCTAssertEqual(events.map(\.kind), ["intake", "print-finished"])
-        XCTAssertNil(events[0].ciphertext)
-        XCTAssertNotNil(events[1].ciphertext)
+        XCTAssertEqual(events.map(\.id), ["7", "8"], "an integer id is kept as its digits")
+        XCTAssertEqual(events.count, 2)
+        XCTAssertNil(events.first?.ciphertext)
+        XCTAssertNotNil(events.last?.ciphertext)
+    }
+
+    /// A string id still reads, and one that is neither a string nor a whole
+    /// number is the only row set aside.
+    @MainActor
+    func testEventIdsAsStringsOrIntegers() async throws {
+        let session = CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                   dek: Data(count: 32), role: "owner", seenRev: nil)
+        let body = #"{"events":[{"id":"evt-9","kind":"intake","at":"2026-09-26T10:00:00Z","ciphertext":null},{"id":9007199254740991,"kind":"intake","at":"2026-09-26T10:01:00Z","ciphertext":null},{"id":1.5,"kind":"intake","at":"2026-09-26T10:02:00Z","ciphertext":null},{"id":true,"kind":"intake","at":"2026-09-26T10:03:00Z","ciphertext":null}]}"#
+        let events = try await CloudSync.events(session, since: "2026-09-25T10:00:00Z") { request in
+            (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        XCTAssertEqual(events.map(\.id), ["evt-9", "9007199254740991"])
     }
 }

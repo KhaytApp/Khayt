@@ -1,0 +1,1 @@
+- iPhone: alerts that came in while the phone wasn't listening now show in the feed. The cloud sends event ids as numbers, and the phone read only text ids, so it dropped every one.
