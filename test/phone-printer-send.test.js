@@ -26,6 +26,10 @@ test('every answer has the phone\u2019s words, and one it does not know is unrea
   for (const c of V.replies) assert.equal(P.replyKey(c.answer), c.expect, JSON.stringify(c.answer));
 });
 
+test('when a print was last started on each machine: started runs only, the latest', () => {
+  for (const c of V.lastStarted) assert.deepEqual(P.lastStartedByMachine(c.orders), c.expect, c.why);
+});
+
 test('the vectors cover every start-gate answer and every send state', () => {
   const gates = new Set(V.start.map((c) => c.expect));
   for (const g of [null, 'not-idle', 'bed-not-clear', 'bed-unknown']) assert.ok(gates.has(g), String(g));
