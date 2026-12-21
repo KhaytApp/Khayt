@@ -9887,9 +9887,14 @@ public actor KhaytEngine {
         try runtime.call2("KhaytInvoiceReversal.materialOf(ARG0)", [order], as: VoidMaterial.self)
     }
 
-    /// The most a new credit note can be for — the price less earlier credit.
-    public func creditRoom(_ order: JSONValue) throws -> Double {
-        try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0)", [order], as: Double.self)
+    /// The most a new credit note can be for — the price less earlier credit,
+    /// at the job's own currency's places (a KWD job's fils). With the shop's
+    /// `settings` (and `clients`), a job with no currency of its own is read in
+    /// its customer's or the shop's; without them, in its own or at two.
+    public func creditRoom(_ order: JSONValue, settings: [String: JSONValue] = [:],
+                           clients: [JSONValue] = []) throws -> Double {
+        try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0, { settings: ARG1, clients: ARG2 })",
+                          [order, .object(ruleSettings(settings)), .array(clients)], as: Double.self)
     }
 
     /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the
@@ -9914,7 +9919,7 @@ public actor KhaytEngine {
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
                            digits: Int? = nil, stampInvoice: Bool = false,
                            liveTax: Bool = false, full: Bool = false,
-                           seenRoom: Double? = nil) throws -> CreditIssued {
+                           seenRoom: Double? = nil, clients: [JSONValue] = []) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9923,7 +9928,9 @@ public actor KhaytEngine {
           + "   issued.titleKey = R.creditNoteTitleKey(o, s);"
           + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
           + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
-          + " if (year && Number(R.creditRoom(o)) >= 0.01) number = R.allocateCreditNoteNumber(c, year, book);"
+          // At the job's own places (a KWD top-up of 0.004 is numbered too), as the rule judges it.
+          + " var places = R.amountPlaces(o, { settings: s, clients: ARG17 });"
+          + " if (year && Number(R.creditRoom(o, places)) >= Math.pow(10, -places) - 1e-9) number = R.allocateCreditNoteNumber(c, year, book);"
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
           // Credit in full BY NAME (#3292): an empty or 0 amount no longer means the whole invoice.
           + " if (ARG15) opts.full = true;"
@@ -9940,6 +9947,8 @@ public actor KhaytEngine {
           // the phone write it. The rule leaves the mark unset when these
           // are not the shop's (lost, or the counters alone).
           + " opts.settings = s;"
+          // The customers (Dec 21): a job with no currency of its own is credited in its customer's places.
+          + " opts.clients = ARG17;"
           + " var r = R.creditNote(o, opts);"
           // An invoice from before stamps is stamped once its first note is
           // issued (lib/invoice-document.js stampInvoiceTax; held, not
@@ -9954,7 +9963,8 @@ public actor KhaytEngine {
              .object(ruleSettings(settings)), .string(language), kept,
              .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
              try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null,
-             .bool(stampInvoice), .bool(liveTax), .bool(full), seenRoom.map { .number($0) } ?? .null],
+             .bool(stampInvoice), .bool(liveTax), .bool(full), seenRoom.map { .number($0) } ?? .null,
+             .array(clients)],
             as: CreditIssued.self)
     }
 

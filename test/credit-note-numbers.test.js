@@ -51,7 +51,8 @@ test('the desktop numbers a note only when it can be issued, from the book', () 
   const inv = read('renderer/invoicing.js');
   // Only when the note can be issued (no gap for a refused one), and from main's one allocator (#3166
   // review); the shared rule on this window's copy only with no main at all.
-  assert.match(inv, /const canIssue = R\.creditRoom\(order, digits\) >= 1 \/ Math\.pow\(10, digits\);/);
+  // At the job's own places (a KWD top-up of 0.004 is numbered too; test/credit-note-places.test.js).
+  assert.match(inv, /const canIssue = R\.creditRoom\(order, places\) >= 1 \/ Math\.pow\(10, places\) - 1e-9;/);
   assert.match(inv, /if \(canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers\(\)\) \{[\s\S]{0,900}?taken = await numbersFromMain\(Object\.assign\(\{ op: 'creditNote'/);
   assert.match(inv, /\} else if \(canIssue\) \{\s*const before = \{ cnNumYear: settings\.cnNumYear, cnNumNext: settings\.cnNumNext \};\s*cnNumber = R\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), typeof printLog !== 'undefined' \? printLog : \[\]\);/);
   assert.match(inv, /number: cnNumber,/);
