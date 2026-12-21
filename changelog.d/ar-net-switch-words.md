@@ -1,0 +1,1 @@
+- Arabic: "Make no internet calls" now reads «عدم إجراء أي اتصال بالإنترنت», as on the Mac, on its switch and in every message that names it.
