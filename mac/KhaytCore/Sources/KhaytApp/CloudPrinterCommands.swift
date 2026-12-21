@@ -63,6 +63,11 @@ final class CloudPrinterCommands {
     }
 
     struct Event: Decodable {
+        /// The server's own row id. khayt-cloud sends an INTEGER (`id: Number(r.id)`
+        /// in listShopEvents); kept as its text, and read from a string too (read
+        /// explicitly here, not through LenientDecoding's overload). Not
+        /// what a command is deduped by: that is the id inside the seal, which a
+        /// replay keeps while the server gives it a new row id.
         let id: String?
         let kind: String
         let at: String
@@ -81,12 +86,21 @@ final class CloudPrinterCommands {
         let role: String?
         let account: String?
     }
-    private struct Events: Decodable {
+    struct Events: Decodable {
         let events: [Event]
         /// The server's clock when it answered (khayt-cloud #301). Ages and the
         /// `since` cursor are judged against it when it is there, so a Mac whose
         /// clock is wrong neither skips commands nor runs old ones.
         var now: String? = nil
+    }
+
+    /// A `GET /events` answer. Each row is read on its own: one the Mac cannot
+    /// read (a ciphertext or `by` of the wrong shape, a row with no kind) is
+    /// skipped, never the page. Before Dec 21 one such row dropped the WHOLE
+    /// page, and with it every command on it. nil only when the answer is no
+    /// page at all.
+    nonisolated static func decodePage(_ data: Data) -> Events? {
+        try? JSONDecoder().decode(Events.self, from: data)
     }
 
     /// The clock a poll judges by: the server's `now` when it sent one and it
@@ -239,7 +253,7 @@ final class CloudPrinterCommands {
         request.timeoutInterval = 15
         guard let (data, response) = try? await fetch(request),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let list = try? JSONDecoder().decode(Events.self, from: data) else { return }
+              let list = Self.decodePage(data) else { return }
         // `since` is "after", at second precision: step back one second so a
         // second event in the same second as the last is not skipped. The
         // handled ids keep it from running twice.
@@ -309,5 +323,42 @@ final class CloudPrinterCommands {
                ["not-found", "not-connected", "not-watched", "unknown-send"].contains(reason) { return nil }
             return answer
         }
+    }
+}
+
+extension CloudPrinterCommands.Event {
+    private enum CodingKeys: String, CodingKey { case id, kind, at, ciphertext, by, receivedAt }
+
+    /// Lenient where the server's shape is not this Mac's business: `id` as an
+    /// integer or a string, and a `ciphertext` or `by` that does not read is
+    /// nil (the command is then not run, as for any unreadable one). `kind` and
+    /// `at` are required: without them the row is skipped.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let n = try? c.decode(Int.self, forKey: .id) {
+            id = String(n)
+        } else {
+            id = try? c.decode(String.self, forKey: .id)
+        }
+        kind = try c.decode(String.self, forKey: .kind)
+        at = try c.decode(String.self, forKey: .at)
+        ciphertext = try? c.decode(SyncCrypto.Blob.self, forKey: .ciphertext)
+        by = try? c.decode(CloudPrinterCommands.By.self, forKey: .by)
+        receivedAt = try? c.decode(String.self, forKey: .receivedAt)
+    }
+}
+
+extension CloudPrinterCommands.Events {
+    private enum CodingKeys: String, CodingKey { case events, now }
+    /// One row that does not read is left out, not the page.
+    private struct Row: Decodable {
+        let event: CloudPrinterCommands.Event?
+        init(from decoder: Decoder) throws { event = try? CloudPrinterCommands.Event(from: decoder) }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        events = try c.decode([Row].self, forKey: .events).compactMap(\.event)
+        now = try? c.decode(String.self, forKey: .now)
     }
 }
