@@ -9897,6 +9897,16 @@ public actor KhaytEngine {
                           [order, .object(ruleSettings(settings)), .array(clients)], as: Double.self)
     }
 
+    /// The places a credit note on this job is typed, shown and judged at —
+    /// `lib/invoice-reversal.js amountPlaces` (the desktop's `creditAmountPlaces`):
+    /// the job's currency, else its customer's, else the shop's; KWD/BHD/OMR 3,
+    /// JPY 0, else 2. A sheet that shows these passes them as `seenPlaces`.
+    public func creditPlaces(_ order: JSONValue, settings: [String: JSONValue] = [:],
+                             clients: [JSONValue] = []) throws -> Int {
+        try runtime.call2("KhaytInvoiceReversal.amountPlaces(ARG0, { settings: ARG1, clients: ARG2 })",
+                          [order, .object(ruleSettings(settings)), .array(clients)], as: Int.self)
+    }
+
     /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the
     /// paper's snapshot AS ISSUED (`note.issued`, #2977), so "Print again"
     /// reprints this paper and not one re-derived from the job, the customer
@@ -9938,7 +9948,7 @@ public actor KhaytEngine {
           // What the sheet showed as "up to" (#3317): lib refuses `changed`, with the room now, if it moved.
           + " if (ARG16 != null) opts.seenRoom = ARG16;"
           // A sheet that showed the job's own places says so (`seenPlaces`): judged exactly, no cent of
-          // grace. The Mac's and the phone's sheets round to the cent today, so they leave it out.
+          // grace. The phone's sheet shows them (`creditPlaces`); the Mac's still rounds to the cent and leaves it out.
           + " if (ARG18 != null) opts.seenPlaces = ARG18;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
