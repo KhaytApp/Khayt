@@ -99,6 +99,10 @@ try {
   // the courier/tracking block, so an order handed over in person listed
   // nothing — and every unit test still passed.
   const docs = await window.evaluate(async () => {
+    // No print dialog: both documents call window.print() 80 ms later, and it holds the window
+    // until the dialog closes (scripts/e2e-invoice-language.mjs; very likely the macOS close
+    // hang scripts/e2e-all.mjs skips this suite for).
+    window.print = () => {};
     settings.invoiceBilingual = 'single';
     settings.enableZatca = false;
     products.length = 0;
