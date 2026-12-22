@@ -279,12 +279,15 @@ extension KhaytAPIClient {
     }
 
     /// Leave the shop with the member's own password, then sign this phone out
-    /// of Khayt Cloud: the cloud has revoked its token. The password is passed
-    /// straight to the request and kept nowhere.
+    /// as Sign out does (`leaveCloud`): with no Mac paired the shop's book,
+    /// pictures and traces go too. Signing out alone left all of it on a phone
+    /// whose person had just left, with Settings out of reach (review of Dec
+    /// 22, M6). The page has said what is unsent before asking. The password
+    /// is passed straight to the request and kept nowhere.
     func teamLeave(password: String) async throws {
         guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
         try await CloudTeam.leave(password: password, connection, token: token, fetch: teamFetch)
-        signOutOfCloud()
+        leaveCloud()
     }
 
     func setCameras(email: String, allowed: Bool) async -> MemberCameras.Answer {

@@ -43,6 +43,7 @@ struct SettingsTeamPage: View {
     /// Never stored, never logged.
     @State private var leavePassword = ""
     @State private var leavingNow = false
+    @State private var unsentAtLeave: Int? = 0
 
     /// The cloud account's role, capped at this phone's own (`PhoneTeam.gateRole`):
     /// what the page lets this phone do.
@@ -90,7 +91,14 @@ struct SettingsTeamPage: View {
                 }
             }
             if loaded && PhoneTeam.mayLeave(cloudRole: api.cloud?.role) {
-                Button { leavePassword = ""; askingLeave = true } label: {
+                Button {
+                    leavePassword = ""
+                    Task {
+                        // What leaving deletes that has not reached the shop.
+                        unsentAtLeave = await api.unsentBeforeSignOut()
+                        askingLeave = true
+                    }
+                } label: {
                     HStack {
                         Text(L10n.tr("cloud.team.leave")).font(.khayt(15, .semibold, relativeTo: .body))
                             .foregroundStyle(KhaytDesign.late)
@@ -145,7 +153,7 @@ struct SettingsTeamPage: View {
             .disabled(leavePassword.isEmpty)
             Button(L10n.tr("common.cancel"), role: .cancel) { leavePassword = "" }
         } message: {
-            Text(L10n.tr("cloud.team.leave_body"))
+            Text(Self.leaveMessage(wipes: api.cloudSignOutLeavesShop, unsent: unsentAtLeave, held: api.heldAtSignOut))
         }
     }
 
@@ -275,6 +283,13 @@ struct SettingsTeamPage: View {
             refused(error)
         }
         await load()
+    }
+
+    /// What Leave says first. With no Mac paired (`wipes`) the shop's book goes
+    /// from this phone too, and any unsent changes with it: said as Sign out says it.
+    static func leaveMessage(wipes: Bool, unsent: Int?, held: Int) -> String {
+        let what = L10n.tr("cloud.team.leave_body")
+        return wipes ? what + "\n\n" + SettingsCloudPage.leaveMessage(unsent: unsent, held: held) : what
     }
 
     private func leave(password: String) async {

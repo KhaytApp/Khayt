@@ -5217,12 +5217,30 @@ final class KhaytAPIClient: ObservableObject {
                     throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
                 }
             }
-            settings.forgetMac(keepShop: cloud != nil)
+            await signedOutByTheMac(device)
             enrolNotBefore = nil
             throw KhaytAPIError.server(L10n.tr("pair.signed_out"))
         case nil:
             return (data, response)
         }
+    }
+
+    /// The Mac's verified word that it signed this phone out. With Khayt Cloud
+    /// signed in, the phone keeps the shop through it. Without, the shop leaves
+    /// this phone as Sign out would take it: the owner removed it, and Settings,
+    /// where "Sign out" is, cannot be reached any more (review of Dec 22, M7).
+    /// Changes that never reached the Mac are not thrown away unasked: then
+    /// everything stays, and the pairing screen offers both ways on.
+    private func signedOutByTheMac(_ device: DeviceKey.Credential) async {
+        let unsent = cloud == nil ? await unsentBeforeSignOut() : nil
+        // Answered twice, or paired again while that was counted: not this pairing.
+        guard settings.device == device else { return }
+        guard cloud == nil, unsent == 0, !settings.isSampleShop else {
+            settings.forgetMac(keepShop: cloud != nil)
+            return
+        }
+        unpair()
+        settings.signedOutByMac = true
     }
 
     private enum Revocation { case revoked, notRevoked, noSignedAnswer }

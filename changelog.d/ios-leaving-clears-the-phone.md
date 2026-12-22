@@ -1,0 +1,1 @@
+- iPhone: leaving a shop from Settings, Team now removes the shop from a phone that has no Mac paired, as Sign out does, and first says which changes have not been sent. A phone the owner signs out on the Mac removes the shop too, unless changes on it never reached the Mac.

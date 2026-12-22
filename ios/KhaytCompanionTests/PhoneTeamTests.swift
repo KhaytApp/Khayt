@@ -109,6 +109,19 @@ final class PhoneTeamTests: XCTestCase {
         return try! JSONDecoder().decode(CloudTeam.Device.self, from: Data(json.utf8))
     }
 
+    /// M6: leaving with no Mac paired deletes the shop's book here, so it says
+    /// so, with what is unsent. Paired with a Mac, the book stays and it doesn't.
+    @MainActor
+    func testLeaveSaysWhatItDeletes() {
+        let short = L10n.tr("cloud.team.leave_body")
+        XCTAssertEqual(SettingsTeamPage.leaveMessage(wipes: false, unsent: 3, held: 0), short)
+        let none = SettingsTeamPage.leaveMessage(wipes: true, unsent: 0, held: 0)
+        XCTAssertTrue(none.hasPrefix(short) && none.contains(L10n.tr("cloud.leave.message")))
+        XCTAssertFalse(none.contains(L10n.tr("cloud.leave.unsent_unknown")))
+        XCTAssertTrue(SettingsTeamPage.leaveMessage(wipes: true, unsent: 3, held: 0).contains(L10n.count("cloud.leave.unsent", 3)))
+        XCTAssertTrue(SettingsTeamPage.leaveMessage(wipes: true, unsent: nil, held: 0).contains(L10n.tr("cloud.leave.unsent_unknown")))
+    }
+
     func testWhoMayRemoveWhom() {
         // The owner: anyone but the owner and themself.
         for r in ["manager", "operator", "viewer"] { XCTAssertTrue(PhoneTeam.mayRemove(row(r), myRole: "owner"), r) }

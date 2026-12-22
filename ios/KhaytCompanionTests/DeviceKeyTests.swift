@@ -705,6 +705,36 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertTrue(s.signedOutByMac)
     }
 
+    /// The owner signed this phone out, and it has no Khayt Cloud: the shop
+    /// leaves the phone as Sign out takes it, unless changes here never
+    /// reached the Mac (review of Dec 22, M7).
+    func testAVerifiedSignOutTakesTheShopOffThePhoneUnlessChangesWait() async throws {
+        for waits in [false, true] {
+            let dir = FileManager.default.temporaryDirectory.appending(path: "revoked-\(UUID().uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let book = CompanionBook(directory: dir)
+            try book.replace(with: ["clients": .array([.object(["id": .string("C-1"), "name": .string("Acme"), "rev": .number(1)])])], scope: nil)
+            StubMac.revoked = false
+            let s = pairedSettings()
+            let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], book: book)
+            api.setCloudForTesting(nil)
+            _ = await api.enrolDevice(name: "Test iPhone")
+            if waits {
+                try book.updateRecord(BookEdit(.customerNote, "C-1"), collection: "clients", id: "C-1") { $0["notes"] = .string("calls first") }
+            }
+            StubMac.revoked = true
+            StubMac.revokeSignature = .genuine
+            _ = try? await api.lanRequest(path: "/api/queue", method: "GET")
+            XCTAssertNil(s.device)
+            XCTAssertFalse(s.isPaired)
+            XCTAssertTrue(s.signedOutByMac, "the pairing screen says who signed it out")
+            // The whole of Sign out ran, or none of it: it also forgets where the shop was.
+            XCTAssertEqual(s.host.isEmpty, !waits, waits ? "unsent changes, and it was wiped" : "the shop stayed on the phone")
+            if waits { XCTAssertEqual(book.waitingEdits().rows.count, 1, "the change is still here") }
+        }
+    }
+
     /// A Mac ten minutes off is believed when it SIGNS its clock (security
     /// review, Dec 9, LOW 3); unsigned, the phone moves at most five minutes.
     func testAMacWithAnotherClockIsBelievedOnceWhenItSignsIt() async throws {
