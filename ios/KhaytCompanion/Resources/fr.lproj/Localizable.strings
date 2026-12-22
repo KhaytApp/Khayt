@@ -1401,6 +1401,7 @@
 "diag.cloud_refused" = "Dernière récupération cloud refusée";
 "diag.refused.wrong_shop" = "refusée : autre atelier";
 "diag.refused.empty" = "refusée : vide";
+"diag.refused.unanswered" = "pas encore utilisée : est-ce votre atelier ?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Attend votre accord sur le Mac";
@@ -2216,6 +2217,29 @@
 "cloud.team.reason.bad_role" = "Ce rôle ne peut pas être donné ici. Un atelier garde toujours son unique propriétaire.";
 "cloud.team.reason.changed" = "Quelqu’un d’autre vient de changer le rôle de ce membre. Voici l’équipe telle qu’elle est.";
 "cloud.team.reason.role_change" = "Cet atelier a changé des rôles trop souvent pour le moment. Réessayez plus tard.";
+"cloud.ask.title" = "%@ est-il votre atelier ?";
+"cloud.ask.title_same" = "Cet atelier %@ est-il le vôtre ?";
+"cloud.ask.title_unnamed" = "Est-ce votre atelier ?";
+"cloud.ask.lead" = "Cet iPhone ne peut pas savoir s’il s’agit du même atelier. Comparez-les avant de continuer.";
+"cloud.ask.same_name" = "Les deux s’appellent %@, mais il peut s’agir de deux ateliers différents. Vérifiez la dernière commande de chacun.";
+"cloud.ask.here" = "Sur cet iPhone, depuis votre Mac";
+"cloud.ask.there" = "Dans Khayt Cloud";
+"cloud.ask.no_jobs" = "Aucune commande pour l’instant";
+"cloud.ask.last" = "Dernière commande : %@";
+"cloud.ask.fewer" = "Khayt Cloud contient moins de commandes que cet iPhone.";
+"cloud.ask.older" = "La dernière commande dans Khayt Cloud est plus ancienne que la dernière sur cet iPhone.";
+"cloud.ask.yes" = "Oui, utiliser %@";
+"cloud.ask.yes_same" = "Oui, utiliser cet atelier %@";
+"cloud.ask.yes_unnamed" = "Oui, utiliser cet atelier";
+"cloud.ask.not_mine" = "Ce n’est pas mon atelier";
+"cloud.ask.foot" = "« Oui » remplace l’atelier de cet iPhone par la copie de Khayt Cloud. « Ce n’est pas mon atelier » déconnecte cet iPhone de Khayt Cloud et ne change rien d’autre.";
+"cloud.ask.edits_wait" = "Les modifications faites sur cet iPhone et pas encore envoyées iront aussi à cet atelier.";
+"cloud.ask.out_title" = "Déconnecté de Khayt Cloud";
+"cloud.ask.out" = "Rien n’a été ajouté depuis %1$@ et rien n’a été supprimé. %2$@ est toujours sur cet iPhone et connecté à votre Mac.";
+"cloud.ask.out_unnamed" = "Rien n’a été ajouté ni supprimé. Votre atelier est toujours sur cet iPhone et connecté à votre Mac.";
+"cloud.ask.pending" = "Pas encore synchronisé. %@ est-il votre atelier ?";
+"cloud.ask.pending_unnamed" = "Pas encore synchronisé. L’atelier dans Khayt Cloud est-il le vôtre ?";
+"cloud.ask.compare" = "Comparer les deux ateliers";
 "expense.refused.bad_date" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu. Rien n’a été enregistré.";
 "exp.date.label" = "Date du reçu";
 "exp.date.not_real" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu.";

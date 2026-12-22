@@ -67,6 +67,8 @@ enum SyncDiagnostics {
     enum Refusal: String, CaseIterable, Sendable {
         case wrongShop = "wrong-shop"
         case empty = "empty"
+        /// Not adopted until the person says which shop it is.
+        case unanswered = "unanswered"
     }
 
     enum Keys {

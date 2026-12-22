@@ -51,6 +51,10 @@ struct CloudSync {
     /// The book came from a Mac this phone is no longer paired with, so its
     /// waiting changes are that shop's (`pull`).
     var editsAreAMacs = false
+    /// A Mac is paired and nobody has said on this phone that the shop signed
+    /// in to is the Mac's (`KhaytAPIClient.confirmCloudShop`): a first pull
+    /// that cannot tell asks, and adopts nothing (`Refusal.whichShop`).
+    var asksWhichShop = false
     /// Edits replaced with the cloud's copy, by name (no Mac to judge them).
     var notKeptNamed: ([BookReader.Dropped]) -> Void = { _ in }
     /// The edits a push held back for the Mac (empty when none).
@@ -92,6 +96,10 @@ struct CloudSync {
         /// The cloud's copy holds no orders, customers, spools or machines
         /// (`CompanionAPIRecordCount.core`), and the book does.
         case emptyShop
+        /// The two books cannot show they are one shop: the phone's names no
+        /// cloud shop and they do not carry the same book id. The person says
+        /// (Figma 589:2).
+        case whichShop(CloudShopQuestion)
     }
 
     enum Pushed: Equatable {
@@ -290,6 +298,19 @@ struct CloudSync {
                CompanionAPIRecordCount.core(current) > 0 {
                 SyncDiagnostics.refused(.empty, cloudShopId: s.shopId, at: now)
                 return (s, .refused(.emptyShop))
+            }
+            // Two shops can carry one name, and nothing here says these books
+            // are one shop. Folded in, a wrong one replaces the Mac's book and
+            // takes this phone's next edits (review of Dec 22, M13). Asked
+            // with edits waiting too: they would go up in this same round.
+            if !override, asksWhichShop, s.seenRev == nil, let current,
+               CompanionAPIRecordCount.core(current) > 0,
+               !Self.isSameShop(current, store, cloudShop: s.shopId) {
+                SyncDiagnostics.refused(.unanswered, cloudShopId: s.shopId, at: now)
+                return (s, .refused(.whichShop(.init(
+                    here: .init(store: current, scope: book.scope()),
+                    cloud: .init(store: taken.store, scope: taken.taken),
+                    editsWait: try await editsWait()))))
             }
             // "Use this shop instead" REPLACES the book, never folds into it:
             // the old shop's unsent and held edits must not be pushed into

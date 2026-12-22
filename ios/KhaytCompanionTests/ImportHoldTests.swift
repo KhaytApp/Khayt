@@ -62,7 +62,7 @@ final class ImportHoldTests: XCTestCase {
     /// Sara and Omar from the Mac (rev 1), both edited on this phone.
     private func phoneWithEdits() throws {
         try book.replace(with: [
-            "settings": .object(["currency": .string("SAR")]),
+            "settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
             "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 1),
                                Self.person("C-2", "Omar", notes: "blue", rev: 1)]),
         ], scope: nil)
@@ -71,7 +71,7 @@ final class ImportHoldTests: XCTestCase {
     }
 
     private func macHolds(_ people: [JSONValue]) throws {
-        let store: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]), "clients": .array(people)]
+        let store: [String: JSONValue] = ["settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]), "clients": .array(people)]
         let taken = BookScope.take(from: store)
         OwnerMac.store = try JSONEncoder().encode(OwnerPull(whole: false, scope: taken.taken, store: taken.store))
     }
@@ -525,7 +525,7 @@ final class ImportHoldTests: XCTestCase {
         var key = Data(count: 32)
         _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
         let cloud = CloudSyncTests.FakeCloud(dek: key)
-        try cloud.setBase(["settings": .object(["currency": .string("SAR")]),
+        try cloud.setBase(["settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
                            "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 1),
                                               Self.person("C-2", "Omar", notes: "blue", rev: 1)])], rev: 1)
         api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
@@ -570,11 +570,11 @@ final class ImportHoldTests: XCTestCase {
     /// stale there, said by name), with none the cloud's copy is taken and
     /// the loss is said by name. Omar's goes up either way.
     private func staleAndFreshPhone(macPaired: Bool) throws -> (KhaytAPIClient, CloudSyncTests.FakeCloud) {
-        let shop: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]),
+        let shop: [String: JSONValue] = ["settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
                                          "clients": .array([Self.person("C-1", "Sara", notes: "paid on the Mac", rev: 6),
                                                             Self.person("C-2", "Omar", notes: "blue", rev: 1)])]
         try book.replace(with: shop, scope: nil)
-        let mine: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]),
+        let mine: [String: JSONValue] = ["settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
                                          "clients": .array([Self.person("C-1", "Sara", notes: "phone", rev: 7),
                                                             Self.person("C-2", "Omar", notes: "phone", rev: 2)])]
         _ = try book.swap(from: try book.read(), to: mine)

@@ -1,0 +1,1 @@
+- iPhone: signing in to Khayt Cloud on a phone paired with a Mac now asks "Is this your shop?" when the phone can't tell. It shows both shops with their number of jobs and last job, and until you answer nothing is replaced or sent. "Not my shop" signs out of Khayt Cloud and changes nothing else.

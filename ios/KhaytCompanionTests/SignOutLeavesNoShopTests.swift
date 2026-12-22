@@ -401,7 +401,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         // and stages written beside it), in the App Group like the real one.
         let book = try CompanionBook.inSharedContainer()
         try book.replace(with: [
-            "settings": .object(["shopName": .string("\(marker) Workshop"), "currency": .string("SAR")]),
+            "settings": .object(["shopName": .string("\(marker) Workshop"), "currency": .string("SAR"), "bookId": .string("bk-1")]),
             "printLog": .array([.object(["id": .string("\(marker)-J1"), "status": .string("printing"),
                                          "project": .string("\(marker) bracket"), "client": .string("\(marker) Client"),
                                          "date": .string("2026-12-01"), "rev": .number(1)])]),

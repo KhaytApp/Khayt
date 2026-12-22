@@ -1401,6 +1401,7 @@
 "diag.cloud_refused" = "Último download da nuvem recusado";
 "diag.refused.wrong_shop" = "recusado: outra oficina";
 "diag.refused.empty" = "recusado: vazio";
+"diag.refused.unanswered" = "ainda não usada: é a sua oficina?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Precisa do seu OK no Mac";
@@ -2216,6 +2217,29 @@
 "cloud.team.reason.bad_role" = "Essa função não pode ser dada aqui. Uma loja sempre mantém seu único proprietário.";
 "cloud.team.reason.changed" = "Outra pessoa acabou de mudar a função deste membro. Esta é a equipe como está agora.";
 "cloud.team.reason.role_change" = "Esta loja mudou funções vezes demais por enquanto. Tente mais tarde.";
+"cloud.ask.title" = "%@ é a sua oficina?";
+"cloud.ask.title_same" = "Esta %@ é a sua oficina?";
+"cloud.ask.title_unnamed" = "Esta é a sua oficina?";
+"cloud.ask.lead" = "Este iPhone não consegue saber se são a mesma oficina. Compare as duas antes de continuar.";
+"cloud.ask.same_name" = "As duas se chamam %@, mas podem ser oficinas diferentes. Confira o último pedido de cada uma.";
+"cloud.ask.here" = "Neste iPhone, do seu Mac";
+"cloud.ask.there" = "No Khayt Cloud";
+"cloud.ask.no_jobs" = "Nenhum pedido ainda";
+"cloud.ask.last" = "Último pedido: %@";
+"cloud.ask.fewer" = "O Khayt Cloud tem menos pedidos que este iPhone.";
+"cloud.ask.older" = "O último pedido no Khayt Cloud é mais antigo que o último neste iPhone.";
+"cloud.ask.yes" = "Sim, usar %@";
+"cloud.ask.yes_same" = "Sim, usar esta %@";
+"cloud.ask.yes_unnamed" = "Sim, usar esta oficina";
+"cloud.ask.not_mine" = "Não é a minha oficina";
+"cloud.ask.foot" = "“Sim” substitui a oficina deste iPhone pela cópia no Khayt Cloud. “Não é a minha oficina” encerra a sessão deste iPhone no Khayt Cloud e não muda mais nada.";
+"cloud.ask.edits_wait" = "As alterações feitas neste iPhone que ainda não foram enviadas também vão para essa oficina.";
+"cloud.ask.out_title" = "Sessão do Khayt Cloud encerrada";
+"cloud.ask.out" = "Nada de %1$@ foi adicionado e nada foi apagado. %2$@ continua neste iPhone e conectada ao seu Mac.";
+"cloud.ask.out_unnamed" = "Nada foi adicionado e nada foi apagado. Sua oficina continua neste iPhone e conectada ao seu Mac.";
+"cloud.ask.pending" = "Ainda não está sincronizando. %@ é a sua oficina?";
+"cloud.ask.pending_unnamed" = "Ainda não está sincronizando. A oficina no Khayt Cloud é a sua?";
+"cloud.ask.compare" = "Comparar as duas oficinas";
 "expense.refused.bad_date" = "Esta data não é um dia real. Escolha a data do recibo. Nada foi salvo.";
 "exp.date.label" = "Data do recibo";
 "exp.date.not_real" = "Esta data não é um dia real. Escolha a data do recibo.";

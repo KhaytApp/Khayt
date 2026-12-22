@@ -1401,6 +1401,7 @@
 "diag.cloud_refused" = "آخر سحب مرفوض من سحابة خيط";
 "diag.refused.wrong_shop" = "مرفوض: ورشة أخرى";
 "diag.refused.empty" = "مرفوض: نسخة فارغة";
+"diag.refused.unanswered" = "لم تُستخدم بعد: هل هي ورشتك؟";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "بانتظار موافقتك على الماك";
@@ -2216,6 +2217,29 @@
 "cloud.team.reason.bad_role" = "لا يمكن منح هذا الدور هنا. للورشة مالك واحد دائمًا.";
 "cloud.team.reason.changed" = "غيّر شخص آخر دور هذا العضو للتو. هذا هو الفريق كما هو الآن.";
 "cloud.team.reason.role_change" = "غيّرت هذه الورشة الأدوار مرات كثيرة الآن. حاول لاحقًا.";
+"cloud.ask.title" = "هل «%@» ورشتك؟";
+"cloud.ask.title_same" = "هل «%@» هذه ورشتك؟";
+"cloud.ask.title_unnamed" = "هل هذه ورشتك؟";
+"cloud.ask.lead" = "لا يستطيع هذا الـ iPhone معرفة إن كانت هذه هي الورشة نفسها. قارن بينهما قبل المتابعة.";
+"cloud.ask.same_name" = "كلتاهما باسم «%@»، لكن قد تكونان ورشتين مختلفتين. راجع آخر طلب في كل منهما.";
+"cloud.ask.here" = "على هذا الـ iPhone، من الماك";
+"cloud.ask.there" = "في سحابة خيط";
+"cloud.ask.no_jobs" = "لا طلبات بعد";
+"cloud.ask.last" = "آخر طلب: %@";
+"cloud.ask.fewer" = "في سحابة خيط طلبات أقل مما على هذا الـ iPhone.";
+"cloud.ask.older" = "آخر طلب في سحابة خيط أقدم من آخر طلب على هذا الـ iPhone.";
+"cloud.ask.yes" = "نعم، استخدم «%@»";
+"cloud.ask.yes_same" = "نعم، استخدم «%@» هذه";
+"cloud.ask.yes_unnamed" = "نعم، استخدم هذه الورشة";
+"cloud.ask.not_mine" = "ليست ورشتي";
+"cloud.ask.foot" = "«نعم» تضع نسخة سحابة خيط محلّ الورشة الموجودة على هذا الـ iPhone. و«ليست ورشتي» تسجّل خروجه من سحابة خيط ولا تغيّر شيئًا آخر.";
+"cloud.ask.edits_wait" = "والتغييرات التي أُجريت على هذا الـ iPhone ولم تُرسل بعد تذهب إلى تلك الورشة أيضًا.";
+"cloud.ask.out_title" = "تم تسجيل الخروج من سحابة خيط";
+"cloud.ask.out" = "لم يُضف شيء من «%1$@» ولم يُحذف شيء. ما زالت «%2$@» على هذا الـ iPhone ومتصلة بالماك.";
+"cloud.ask.out_unnamed" = "لم يُضف شيء ولم يُحذف شيء. ما زالت ورشتك على هذا الـ iPhone ومتصلة بالماك.";
+"cloud.ask.pending" = "لم تبدأ المزامنة بعد. هل «%@» ورشتك؟";
+"cloud.ask.pending_unnamed" = "لم تبدأ المزامنة بعد. هل الورشة التي في سحابة خيط ورشتك؟";
+"cloud.ask.compare" = "قارن بين الورشتين";
 "expense.refused.bad_date" = "هذا التاريخ ليس يومًا حقيقيًا. اختر تاريخ الإيصال. لم يُحفظ شيء.";
 "exp.date.label" = "تاريخ الإيصال";
 "exp.date.not_real" = "هذا التاريخ ليس يومًا حقيقيًا. اختر تاريخ الإيصال.";

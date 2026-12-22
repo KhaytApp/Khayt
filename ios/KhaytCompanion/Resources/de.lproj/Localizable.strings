@@ -1401,6 +1401,7 @@
 "diag.cloud_refused" = "Zuletzt abgelehnter Cloud-Abruf";
 "diag.refused.wrong_shop" = "abgelehnt: falsche Werkstatt";
 "diag.refused.empty" = "abgelehnt: leer";
+"diag.refused.unanswered" = "noch nicht verwendet: Ist es deine Werkstatt?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Braucht dein OK am Mac";
@@ -2216,6 +2217,29 @@
 "cloud.team.reason.bad_role" = "Diese Rolle kann hier nicht vergeben werden. Ein Shop behält immer seinen einen Inhaber.";
 "cloud.team.reason.changed" = "Jemand anderes hat die Rolle dieses Mitglieds gerade geändert. Hier ist das Team, wie es jetzt ist.";
 "cloud.team.reason.role_change" = "In diesem Shop wurden Rollen zu oft geändert. Versuchen Sie es später erneut.";
+"cloud.ask.title" = "Ist %@ deine Werkstatt?";
+"cloud.ask.title_same" = "Ist dieses %@ deine Werkstatt?";
+"cloud.ask.title_unnamed" = "Ist das deine Werkstatt?";
+"cloud.ask.lead" = "Dieses iPhone kann nicht erkennen, ob das dieselbe Werkstatt ist. Vergleiche beide, bevor du fortfährst.";
+"cloud.ask.same_name" = "Beide heißen %@, können aber zwei verschiedene Werkstätten sein. Sieh dir jeweils den letzten Auftrag an.";
+"cloud.ask.here" = "Auf diesem iPhone, von deinem Mac";
+"cloud.ask.there" = "In Khayt Cloud";
+"cloud.ask.no_jobs" = "Noch keine Aufträge";
+"cloud.ask.last" = "Letzter Auftrag: %@";
+"cloud.ask.fewer" = "Khayt Cloud hat weniger Aufträge als dieses iPhone.";
+"cloud.ask.older" = "Der letzte Auftrag in Khayt Cloud ist älter als der letzte auf diesem iPhone.";
+"cloud.ask.yes" = "Ja, %@ verwenden";
+"cloud.ask.yes_same" = "Ja, dieses %@ verwenden";
+"cloud.ask.yes_unnamed" = "Ja, diese Werkstatt verwenden";
+"cloud.ask.not_mine" = "Nicht meine Werkstatt";
+"cloud.ask.foot" = "„Ja“ ersetzt die Werkstatt auf diesem iPhone durch die Kopie in Khayt Cloud. „Nicht meine Werkstatt“ meldet dieses iPhone von Khayt Cloud ab und ändert sonst nichts.";
+"cloud.ask.edits_wait" = "Noch nicht gesendete Änderungen von diesem iPhone gehen ebenfalls an diese Werkstatt.";
+"cloud.ask.out_title" = "Von Khayt Cloud abgemeldet";
+"cloud.ask.out" = "Aus %1$@ wurde nichts hinzugefügt und es wurde nichts gelöscht. %2$@ ist weiterhin auf diesem iPhone und mit deinem Mac verbunden.";
+"cloud.ask.out_unnamed" = "Es wurde nichts hinzugefügt und nichts gelöscht. Deine Werkstatt ist weiterhin auf diesem iPhone und mit deinem Mac verbunden.";
+"cloud.ask.pending" = "Noch keine Synchronisierung. Ist %@ deine Werkstatt?";
+"cloud.ask.pending_unnamed" = "Noch keine Synchronisierung. Ist die Werkstatt in Khayt Cloud deine?";
+"cloud.ask.compare" = "Die beiden Werkstätten vergleichen";
 "expense.refused.bad_date" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs. Nichts wurde gespeichert.";
 "exp.date.label" = "Belegdatum";
 "exp.date.not_real" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs.";

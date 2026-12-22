@@ -1401,6 +1401,7 @@
 "diag.cloud_refused" = "Son reddedilen bulut çekimi";
 "diag.refused.wrong_shop" = "reddedildi: başka atölye";
 "diag.refused.empty" = "reddedildi: boş";
+"diag.refused.unanswered" = "henüz kullanılmadı: sizin atölyeniz mi?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Mac'te onayınızı bekliyor";
@@ -2216,6 +2217,29 @@
 "cloud.team.reason.bad_role" = "Bu rol burada verilemez. Bir dükkânın her zaman tek bir sahibi vardır.";
 "cloud.team.reason.changed" = "Başka biri bu üyenin rolünü az önce değiştirdi. Ekip şu anki hâliyle gösteriliyor.";
 "cloud.team.reason.role_change" = "Bu dükkânda roller şimdilik çok fazla değiştirildi. Daha sonra yeniden deneyin.";
+"cloud.ask.title" = "%@ sizin atölyeniz mi?";
+"cloud.ask.title_same" = "Bu %@ sizin atölyeniz mi?";
+"cloud.ask.title_unnamed" = "Bu sizin atölyeniz mi?";
+"cloud.ask.lead" = "Bu iPhone, bunların aynı atölye olup olmadığını anlayamıyor. Devam etmeden önce karşılaştırın.";
+"cloud.ask.same_name" = "İkisinin de adı %@, ancak iki farklı atölye olabilirler. Her birinin son işine bakın.";
+"cloud.ask.here" = "Bu iPhone’da, Mac’inizden";
+"cloud.ask.there" = "Khayt Cloud’da";
+"cloud.ask.no_jobs" = "Henüz iş yok";
+"cloud.ask.last" = "Son iş: %@";
+"cloud.ask.fewer" = "Khayt Cloud’da bu iPhone’dakinden daha az iş var.";
+"cloud.ask.older" = "Khayt Cloud’daki son iş, bu iPhone’daki son işten daha eski.";
+"cloud.ask.yes" = "Evet, %@ kullanılsın";
+"cloud.ask.yes_same" = "Evet, bu %@ kullanılsın";
+"cloud.ask.yes_unnamed" = "Evet, bu atölye kullanılsın";
+"cloud.ask.not_mine" = "Benim atölyem değil";
+"cloud.ask.foot" = "“Evet”, bu iPhone’daki atölyenin yerine Khayt Cloud’daki kopyayı koyar. “Benim atölyem değil”, bu iPhone’un Khayt Cloud oturumunu kapatır ve başka hiçbir şeyi değiştirmez.";
+"cloud.ask.edits_wait" = "Bu iPhone’da yapılıp henüz gönderilmemiş değişiklikler de o atölyeye gider.";
+"cloud.ask.out_title" = "Khayt Cloud oturumu kapatıldı";
+"cloud.ask.out" = "%1$@ atölyesinden hiçbir şey eklenmedi ve hiçbir şey silinmedi. %2$@ hâlâ bu iPhone’da ve Mac’inize bağlı.";
+"cloud.ask.out_unnamed" = "Hiçbir şey eklenmedi ve silinmedi. Atölyeniz hâlâ bu iPhone’da ve Mac’inize bağlı.";
+"cloud.ask.pending" = "Henüz eşzamanlanmıyor. %@ sizin atölyeniz mi?";
+"cloud.ask.pending_unnamed" = "Henüz eşzamanlanmıyor. Khayt Cloud’daki atölye sizin mi?";
+"cloud.ask.compare" = "İki atölyeyi karşılaştır";
 "expense.refused.bad_date" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
 "exp.date.label" = "Fiş tarihi";
 "exp.date.not_real" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin.";

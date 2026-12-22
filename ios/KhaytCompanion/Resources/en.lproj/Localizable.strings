@@ -1401,6 +1401,7 @@
 "diag.cloud_refused" = "Last refused cloud pull";
 "diag.refused.wrong_shop" = "refused: wrong shop";
 "diag.refused.empty" = "refused: empty";
+"diag.refused.unanswered" = "not used yet: is it your shop?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Needs your OK on the Mac";
@@ -2216,6 +2217,29 @@
 "cloud.team.reason.bad_role" = "That role can’t be given here. A shop always keeps its one owner.";
 "cloud.team.reason.changed" = "Someone else changed this member’s role just now. Here’s the team as it is.";
 "cloud.team.reason.role_change" = "This shop has changed roles too many times for now. Try again later.";
+"cloud.ask.title" = "Is %@ your shop?";
+"cloud.ask.title_same" = "Is this %@ your shop?";
+"cloud.ask.title_unnamed" = "Is this your shop?";
+"cloud.ask.lead" = "This iPhone can’t tell whether these are the same shop. Compare them before you go on.";
+"cloud.ask.same_name" = "Both are called %@, but they may be two different shops. Check the last job of each.";
+"cloud.ask.here" = "On this iPhone, from your Mac";
+"cloud.ask.there" = "In Khayt Cloud";
+"cloud.ask.no_jobs" = "No jobs yet";
+"cloud.ask.last" = "Last job: %@";
+"cloud.ask.fewer" = "Khayt Cloud has fewer jobs than this iPhone.";
+"cloud.ask.older" = "The last job in Khayt Cloud is older than the last one on this iPhone.";
+"cloud.ask.yes" = "Yes, use %@";
+"cloud.ask.yes_same" = "Yes, use this %@";
+"cloud.ask.yes_unnamed" = "Yes, use this shop";
+"cloud.ask.not_mine" = "Not my shop";
+"cloud.ask.foot" = "Yes replaces the shop on this iPhone with the copy in Khayt Cloud. Not my shop signs this iPhone out of Khayt Cloud and changes nothing else.";
+"cloud.ask.edits_wait" = "Changes made on this iPhone that haven’t been sent yet go to that shop too.";
+"cloud.ask.out_title" = "Signed out of Khayt Cloud";
+"cloud.ask.out" = "Nothing from %1$@ was added, and nothing was deleted. %2$@ is still on this iPhone and still connected to your Mac.";
+"cloud.ask.out_unnamed" = "Nothing was added, and nothing was deleted. Your shop is still on this iPhone and still connected to your Mac.";
+"cloud.ask.pending" = "Not syncing yet. Is %@ your shop?";
+"cloud.ask.pending_unnamed" = "Not syncing yet. Is the shop in Khayt Cloud yours?";
+"cloud.ask.compare" = "Compare the two shops";
 "expense.refused.bad_date" = "This date isn’t a real day. Pick the receipt’s date. Nothing was saved.";
 "exp.date.label" = "Receipt date";
 "exp.date.not_real" = "This date isn’t a real day. Pick the receipt’s date.";
