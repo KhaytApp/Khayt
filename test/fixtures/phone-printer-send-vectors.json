@@ -1,5 +1,5 @@
 {
- "about": "Send to printer from a phone (docs/LAN_API.md: GET /api/printer/{machineId}/files, POST /api/printer/{machineId}/send, GET /api/printer/sends/{sendId}, and the same through the Cloud relay). lib/phone-printer-send.js holds these in JS; the native Mac and the iPhone hold themselves to this file. files: fileRows(printerType, files): sliced first, newest first, then models, by name; a file id that is not the computer’s own handle (a path) is never listed. body: readBody(body): start is false unless JSON true; anything loose is bad-body. start: startGate(machine, live, opts): null = a phone may start a print (Dev Hub, Dec 20: idle AND the bed said clear after its last print, on either road); upload-only has no gate. replies: replyKey(answer): the phone’s Localizable.strings key. Synthetic.",
+ "about": "Send to printer from a phone (docs/LAN_API.md: GET /api/printer/{machineId}/files, POST /api/printer/{machineId}/send, GET /api/printer/sends/{sendId}, and the same through the Cloud relay). lib/phone-printer-send.js holds these in JS; the native Mac and the iPhone hold themselves to this file. files: fileRows(printerType, files): sliced first, newest first, then models, by name; a file id that is not the computer’s own handle (a path) is never listed. body: readBody(body): start is false unless JSON true; anything loose is bad-body. start: startGate(machine, live, opts): null = a phone may start a print (Dev Hub, Dec 20: idle AND the bed said clear after its last print, on either road); upload-only has no gate. replies: replyKey(answer): the phone’s Localizable.strings key. kept: remembers(entry, now): a send with start is remembered for 30 days, a file alone for 24 hours, so a phone asking the same send again after a day never starts a second print (Dev Hub, Dec 22); times are milliseconds. notSaved: the answer when the computer cannot save the send to its log: refused before anything reaches the printer, in words today's phones already show (send-failed with its message). startActivity: startGate again, with live.lastActivityAt (ms), when the printer last changed what it was doing: a bed said clear before that, or with no such time, is bed-not-clear (review of Dec 22, H1). Its own section so a port can take it up in its own change. refusedKept: whether a refused send stays under its sendId as long as one that went (30 days for a start), so the same send asked again is answered with the first refusal, word for word, and never runs. bedChanged: when something may last have reached the bed, changedAgo ms before the last of `readings` (everyMs apart, the state words as printers say them): what an app passes to startGate as live.lastActivityAt (lib/printer-poll-cache.js bedTouchedAt). lastLook: refusedAtLastLook, how a send ends whose start is refused right before the bytes go or the print starts: a code of ours in `why`, never as the printer's words. Synthetic.",
  "files": [
   {
    "why": "bambu",
@@ -536,7 +536,8 @@
     "bedClearedAt": "2026-12-20T09:30:00Z"
    },
    "live": {
-    "state": "IDLE"
+    "state": "IDLE",
+    "lastActivityAt": 1797757200000
    },
    "opts": {
     "lastFinishedByMachine": {
@@ -677,7 +678,8 @@
     "bedClearedAt": "2026-12-20T09:30:00Z"
    },
    "live": {
-    "state": "ready"
+    "state": "ready",
+    "lastActivityAt": 1797757200000
    },
    "opts": {
     "lastFinishedByMachine": {
@@ -732,7 +734,8 @@
     "bedClearedAt": "2026-12-20T09:30:00Z"
    },
    "live": {
-    "state": "IDLE"
+    "state": "IDLE",
+    "lastActivityAt": 1797757200000
    },
    "opts": {
     "lastStartedByMachine": {
@@ -751,7 +754,8 @@
     "bedClearedAt": "2026-12-20T09:30:00Z"
    },
    "live": {
-    "state": "IDLE"
+    "state": "IDLE",
+    "lastActivityAt": 1797757200000
    },
    "opts": {
     "lastStartedByMachine": {
@@ -1137,6 +1141,583 @@
    "why": "nothing",
    "orders": [],
    "expect": {}
+  }
+ ],
+ "kept": [
+  {
+   "why": "a file alone, just under a day",
+   "entry": {
+    "start": false,
+    "at": 1766311200000
+   },
+   "now": 1766397599999,
+   "expect": true
+  },
+  {
+   "why": "a file alone, a day",
+   "entry": {
+    "start": false,
+    "at": 1766311200000
+   },
+   "now": 1766397600000,
+   "expect": false
+  },
+  {
+   "why": "a start, 25 hours: the phone slept through a day",
+   "entry": {
+    "start": true,
+    "at": 1766311200000
+   },
+   "now": 1766401200000,
+   "expect": true
+  },
+  {
+   "why": "a start, just under 30 days",
+   "entry": {
+    "start": true,
+    "at": 1766311200000
+   },
+   "now": 1768903199999,
+   "expect": true
+  },
+  {
+   "why": "a start, 30 days",
+   "entry": {
+    "start": true,
+    "at": 1766311200000
+   },
+   "now": 1768903200000,
+   "expect": false
+  },
+  {
+   "why": "the clock was set back: still remembered",
+   "entry": {
+    "start": true,
+    "at": 1766311200000
+   },
+   "now": 1766224800000,
+   "expect": true
+  },
+  {
+   "why": "the same for a file alone",
+   "entry": {
+    "start": false,
+    "at": 1766311200000
+   },
+   "now": 1766224800000,
+   "expect": true
+  },
+  {
+   "why": "no readable time: a start is remembered",
+   "entry": {
+    "start": true
+   },
+   "now": 1766311200000,
+   "expect": true
+  },
+  {
+   "why": "no readable time: a file alone is not",
+   "entry": {
+    "start": false
+   },
+   "now": 1766311200000,
+   "expect": false
+  }
+ ],
+ "notSaved": [
+  {
+   "why": "the send log could not be saved",
+   "status": 500,
+   "answer": {
+    "ok": false,
+    "reason": "send-failed",
+    "why": "not-saved",
+    "message": "This computer could not save its record of the send, so it sent nothing to the printer. Check that its disk is not full, then send again."
+   },
+   "expect": "send.why.failed"
+  }
+ ],
+ "startActivity": [
+  {
+   "why": "idle again after a print the book does not know, started after the clear: the part is on the bed",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "Operational",
+    "lastActivityAt": 1797760200000
+   },
+   "opts": {},
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "the same on a Klipper printer whose end macro goes back to standby",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "moonraker"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "standby",
+    "lastActivityAt": 1797760200000
+   },
+   "opts": {},
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "the bed was said clear after the printer last changed",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "Operational",
+    "lastActivityAt": 1797757200000
+   },
+   "opts": {},
+   "expect": null
+  },
+  {
+   "why": "changed at the very moment of the clear: not clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "Operational",
+    "lastActivityAt": 1797759000000
+   },
+   "opts": {},
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "when it last changed is not known: not clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "Operational"
+   },
+   "opts": {},
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "a time that is not a number is not known",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "Operational",
+    "lastActivityAt": null
+   },
+   "opts": {},
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "changed since, and nobody ever said the bed is clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    }
+   },
+   "live": {
+    "state": "Operational",
+    "lastActivityAt": 1797760200000
+   },
+   "opts": {},
+   "expect": "bed-unknown"
+  },
+  {
+   "why": "clears its own bed: a change after the clear does not matter",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    },
+    "clearsOwnBed": true
+   },
+   "live": {
+    "state": "Operational",
+    "lastActivityAt": 1797760200000
+   },
+   "opts": {},
+   "expect": null
+  },
+  {
+   "why": "clears its own bed: no known time does not matter either",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    },
+    "clearsOwnBed": true
+   },
+   "live": {
+    "state": "Operational"
+   },
+   "opts": {},
+   "expect": null
+  },
+  {
+   "why": "printing is not-idle, whatever the times say",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "octoprint"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "Printing",
+    "lastActivityAt": 1797760200000
+   },
+   "opts": {},
+   "expect": "not-idle"
+  }
+ ],
+ "lastLook": [
+  {
+   "why": "not-idle",
+   "expect": {
+    "state": "failed",
+    "reason": "start-refused",
+    "why": "not-idle"
+   }
+  },
+  {
+   "why": "bed-not-clear",
+   "expect": {
+    "state": "failed",
+    "reason": "start-refused",
+    "why": "bed-not-clear"
+   }
+  },
+  {
+   "why": "bed-unknown",
+   "expect": {
+    "state": "failed",
+    "reason": "start-refused",
+    "why": "bed-unknown"
+   }
+  },
+  {
+   "why": "stale",
+   "expect": {
+    "state": "failed",
+    "reason": "start-refused",
+    "why": "stale"
+   }
+  }
+ ],
+ "bedChanged": [
+  {
+   "name": "the first answer counts",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 0
+  },
+  {
+   "name": "nothing since the first answer",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 60000
+  },
+  {
+   "name": "a print ended: the bed changed then",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "printing",
+     "progress": 98
+    },
+    {
+     "state": "printing",
+     "progress": 99
+    },
+    {
+     "state": "complete",
+     "progress": 100
+    },
+    {
+     "state": "complete",
+     "progress": 100
+    }
+   ],
+   "changedAgo": 30000
+  },
+  {
+   "name": "finished, then idle: nothing reached the bed by that",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "printing",
+     "progress": 99
+    },
+    {
+     "state": "FINISHED",
+     "progress": 100
+    },
+    {
+     "state": "IDLE",
+     "progress": 0
+    },
+    {
+     "state": "IDLE",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 60000
+  },
+  {
+   "name": "a failed print a person tidied away at the printer, then idle",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "printing",
+     "progress": 50
+    },
+    {
+     "state": "error",
+     "progress": 50
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 30000
+  },
+  {
+   "name": "cancelled, then idle with its progress reset",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "printing",
+     "progress": 50
+    },
+    {
+     "state": "cancelled",
+     "progress": 50
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 60000
+  },
+  {
+   "name": "printing, then straight to idle: a print ended",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "Printing",
+     "progress": 99
+    },
+    {
+     "state": "Operational",
+     "progress": 100
+    },
+    {
+     "state": "Operational",
+     "progress": 100
+    }
+   ],
+   "changedAgo": 30000
+  },
+  {
+   "name": "idle, its progress falls: a file was loaded, not printed",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "Operational",
+     "progress": 100
+    },
+    {
+     "state": "Operational",
+     "progress": 0
+    },
+    {
+     "state": "Operational",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 60000
+  },
+  {
+   "name": "idle, its progress climbs: a print nobody named",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "Operational",
+     "progress": 0
+    },
+    {
+     "state": "Operational",
+     "progress": 0
+    },
+    {
+     "state": "Operational",
+     "progress": 20
+    }
+   ],
+   "changedAgo": 0
+  },
+  {
+   "name": "idle to paused is a change",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "idle",
+     "progress": 0
+    },
+    {
+     "state": "paused",
+     "progress": 0
+    },
+    {
+     "state": "paused",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 30000
+  },
+  {
+   "name": "silence of over 90 s is a change",
+   "everyMs": 90001,
+   "readings": [
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 0
+  },
+  {
+   "name": "90 s is not",
+   "everyMs": 90000,
+   "readings": [
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 90000
+  }
+ ],
+ "refusedKept": [
+  {
+   "name": "a start refused for its bed",
+   "start": true,
+   "reason": "start-refused",
+   "why": "bed-not-clear",
+   "kept": true
+  },
+  {
+   "name": "a start refused for the printer",
+   "start": true,
+   "reason": "start-refused",
+   "why": "not-idle",
+   "kept": true
+  },
+  {
+   "name": "a start that came too late",
+   "start": true,
+   "reason": "stale",
+   "kept": true
+  },
+  {
+   "name": "a start with the wrong filament",
+   "start": true,
+   "reason": "blocked",
+   "kept": true
+  },
+  {
+   "name": "a start whose file is gone",
+   "start": true,
+   "reason": "no-file",
+   "kept": true
+  },
+  {
+   "name": "a start whose job is gone",
+   "start": true,
+   "reason": "no-job",
+   "kept": true
+  },
+  {
+   "name": "a start to a printer that is not connected",
+   "start": true,
+   "reason": "not-connected",
+   "kept": true
+  },
+  {
+   "name": "busy: the phone retries it with the same id",
+   "start": true,
+   "reason": "busy",
+   "kept": false
+  },
+  {
+   "name": "a file alone",
+   "start": false,
+   "reason": "no-file",
+   "kept": false
+  },
+  {
+   "name": "a file alone, busy",
+   "start": false,
+   "reason": "busy",
+   "kept": false
   }
  ]
 }
