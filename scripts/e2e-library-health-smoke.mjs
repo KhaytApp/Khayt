@@ -10,13 +10,20 @@
  * grid, and Find Similar narrows the grid to a model's geometric twin and
  * leaves an unrelated model out. Every press is a real click.
  *
+ * And finding duplicates (Mac file page 44, frame F), in light, dark and
+ * Arabic: the button is drawn amber with its count, and both it and a card's
+ * "Compare" open Health on the copies. With KHAYT_SHOT_DIR set each look is
+ * also saved as a picture, which CI keeps for a few days.
+ *
  * Requires display (use xvfb-run on Linux CI).
  */
 import fs from 'fs';
+import path from 'path';
 import { dismissWizard, launchApp, makeUserDataDir, switchTab } from './e2e/helpers.mjs';
 
 const userData = makeUserDataDir();
 let electronApp;
+const shots = process.env.KHAYT_SHOT_DIR || '';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const KEY = '1000:5000:40x30x20';
@@ -102,6 +109,74 @@ async function testFindSimilar(window) {
   if (!/mirror/i.test(note)) throw new Error('a same-shape match must carry the mirror caveat: ' + note);
 }
 
+async function shot(window, name) {
+  if (!shots) return;
+  fs.mkdirSync(shots, { recursive: true });
+  await window.screenshot({ path: path.join(shots, `duplicates-${name}.png`) });
+}
+
+async function testDuplicates(window) {
+  const looks = [
+    { name: 'light', theme: 'light', lang: 'en' },
+    { name: 'dark', theme: 'dark', lang: 'en' },
+    { name: 'arabic', theme: 'light', lang: 'ar' },
+  ];
+  await window.evaluate((records) => {
+    printFiles.length = 0;
+    for (const r of records) printFiles.push(r);
+    renderPrintFiles();
+  }, [
+    rec('E2E-BENCHY', 'Benchy', { hash: 'same-1' }), rec('E2E-BENCHY2', 'Benchy (1)', { hash: 'same-1' }),
+    rec('E2E-HOOK', 'Wall hook', { hash: 'same-2' }), rec('E2E-HOOK2', 'Wall hook copy', { hash: 'same-2' }),
+    rec('E2E-ALONE', 'Gear', {}),
+  ]);
+  for (const { name, theme, lang } of looks) {
+    await window.evaluate(([th, l]) => {
+      applyTheme(th);
+      i18n.set(l);
+      document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+      renderPrintFiles();
+    }, [theme, lang]);
+    await window.waitForSelector('.pf-dups-btn .pf-dups-n');
+    await window.waitForTimeout(400); // colour transitions
+    const btn = await window.evaluate(() => {
+      const b = document.querySelector('.pf-dups-btn'), n = b.querySelector('.pf-dups-n');
+      const health = document.querySelector('[data-act="pf-health"]');
+      return {
+        n: n.textContent.trim(), says: b.textContent.trim(), key: t('plib.dups'), back: getComputedStyle(b).backgroundColor,
+        same: getComputedStyle(b).color === getComputedStyle(health).color, ink: getComputedStyle(n).color, fill: getComputedStyle(n).backgroundColor,
+        compares: [...document.querySelectorAll('.pf-dup-compare')].map((c) => c.dataset.id).sort(),
+        line: [...document.querySelectorAll('.pf-dup-compare')].every((c) => getComputedStyle(c).color === getComputedStyle(c.parentElement).color),
+      };
+    });
+    if (btn.n !== '4' || !btn.says.startsWith(btn.key)) throw new Error(`${name}: the button should count four copies: ` + JSON.stringify(btn));
+    if (btn.back === 'rgba(0, 0, 0, 0)' || btn.same) throw new Error(`${name}: the button is not drawn amber: ` + JSON.stringify(btn));
+    if (btn.ink === btn.fill) throw new Error(`${name}: the count cannot be read: ` + JSON.stringify(btn));
+    if (btn.compares.join() !== 'E2E-BENCHY,E2E-BENCHY2,E2E-HOOK,E2E-HOOK2' || !btn.line) throw new Error(`${name}: Compare on the wrong cards or in the wrong colour: ` + JSON.stringify(btn));
+    await shot(window, `${name}-library`);
+
+    // The button: Health opens on the copies.
+    await window.click('.pf-dups-btn');
+    await window.waitForSelector('#pfHealth .pf-hg[data-kind="sameFile"]');
+    const count = (await window.textContent('#pfHealth .pf-hg[data-kind="sameFile"] .pf-hg-n')).trim();
+    if (count !== btn.n) throw new Error(`${name}: Health counts ${count}, the button ${btn.n}`);
+    await window.click('[data-act="pf-health-back"]');
+
+    // A card's Compare: its own pair first, and that card marked.
+    await window.click('.pf-dup-compare[data-id="E2E-HOOK"]');
+    await window.waitForSelector('#pfHealth .pf-hg[data-kind="sameFile"] li.is-focus');
+    const got = await window.evaluate(() => ({
+      ids: [...document.querySelectorAll('#pfHealth .pf-hg[data-kind="sameFile"] li[data-id]')].map((li) => li.dataset.id),
+      marked: [...document.querySelectorAll('#pfHealth li.is-focus')].map((li) => li.dataset.id),
+    }));
+    if (got.ids.slice(0, 2).sort().join() !== 'E2E-HOOK,E2E-HOOK2') throw new Error(`${name}: Compare did not lead with the card's own pair: ` + JSON.stringify(got));
+    if (got.marked.join() !== 'E2E-HOOK') throw new Error(`${name}: Compare marked ${got.marked.join()}`);
+    await window.waitForTimeout(600); // the smooth scroll
+    await shot(window, `${name}-compare`);
+    await window.click('[data-act="pf-health-back"]');
+  }
+}
+
 try {
   ({ electronApp } = await launchApp(userData));
   const window = await electronApp.firstWindow();
@@ -113,8 +188,10 @@ try {
 
   await testHealthCounts(window);
   await testFindSimilar(window);
+  await window.click('[data-act="pf-focus-clear"]');
+  await testDuplicates(window);
 
-  console.log('e2e-library-health: ok (missing + no-picture counted, Show focuses, Find Similar finds the twin and not the gear)');
+  console.log('e2e-library-health: ok (missing + no-picture counted, Show focuses, Find Similar finds the twin and not the gear, Duplicates counts and compares in light, dark and Arabic)');
 } finally {
   if (electronApp) await electronApp.close().catch(() => {});
   fs.rmSync(userData, { recursive: true, force: true });
