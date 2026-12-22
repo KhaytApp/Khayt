@@ -173,7 +173,9 @@ struct PhoneStartBedTests {
             .init(state: state, filename: file, progress: progress)
         }
         func began(_ a: PrinterNewPrint.Reading, _ b: PrinterNewPrint.Reading, _ gap: TimeInterval = 10) -> Bool {
-            PrinterNewPrint.began(before: a, after: b, gap: gap)
+            var p = PrinterNewPrint()
+            _ = p.hear(a, at: Self.t0)
+            return p.hear(b, at: Self.t0.addingTimeInterval(gap)) != nil
         }
         #expect(began(r("standby"), r("printing", "a.gcode")))
         #expect(began(r("complete", "a.gcode", 100), r("printing", "a.gcode", 0)))
@@ -189,6 +191,35 @@ struct PhoneStartBedTests {
         #expect(began(r("standby"), r("printing"), 90))
         #expect(!began(r("standby"), r("printing"), 90.001), "it may have run for hours")
         #expect(!began(r("standby"), r("a word nobody mapped")))
+        #expect(!began(r("idle"), r("updating")) && !began(r("idle"), r("homing")), "busy, but no print")
+        #expect(began(r("printing", "a.obj.gcode", 60), r("printing", "b.pwmx", 61)))
+        #expect(!began(r("printing", "a.obj.gcode", 60), r("printing", "A.pwmx", 61)))
+    }
+
+    @Test("a new print through the words in between: dated from its first word, or from the end of our own send")
+    func newPrintsInSteps() {
+        /// Readings ten seconds apart; when a new print began, in seconds.
+        func steps(_ words: [(String, String, Double)], every: TimeInterval = 10, talkEnded: TimeInterval? = nil) -> TimeInterval? {
+            var p = PrinterNewPrint()
+            var out: TimeInterval?
+            for (i, w) in words.enumerated() {
+                let at = Self.t0.addingTimeInterval(Double(i) * every)
+                let talked = talkEnded.map { Self.t0.addingTimeInterval($0) }
+                if let b = p.hear(.init(state: w.0, filename: w.1, progress: w.2), at: at, talkEnded: talked) {
+                    out = b.timeIntervalSince(Self.t0)
+                }
+            }
+            return out
+        }
+        #expect(steps([("idle", "", 0), ("preparing", "", 0), ("preparing", "", 0), ("printing", "", 0)]) == 10,
+                "a Stop tapped at Preparing is for this print")
+        #expect(steps([("paused", "a", 50), ("resuming", "a", 50), ("printing", "a", 50)]) == nil)
+        #expect(steps([("idle", "", 0), ("updating", "", 0), ("printing", "", 0)]) == 20)
+        #expect(steps([("printing", "a", 99), ("finishing", "a", 99), ("printing", "b", 0)]) == 20,
+                "a Stop tapped at Finishing was for the print before")
+        #expect(steps([("printing", "a", 50), ("error", "a", 50), ("printing", "a", 51)]) == nil)
+        #expect(steps([("idle", "", 0), ("preparing", "", 0), ("printing", "", 0)], every: 91) == nil)
+        #expect(steps([("idle", "", 0), ("preparing", "", 0), ("printing", "", 0)], talkEnded: 7) == 7)
     }
 
     @Test("a Mac that has just started, or has woken, lets the Stop through; a new print it saw does not")

@@ -1,11 +1,13 @@
 import Foundation
 
-/// Whether a NEW PRINT was seen to begin between two readings of one printer (Dev Hub,
-/// Dec 22): the only thing, with its age, that refuses a relayed Stop. In doubt the
-/// answer is no, and the Stop goes through: a refused Stop in an emergency is worse
-/// than a late one. The desktop's `newPrint` (lib/cloud-printer-commands.js); the
-/// vectors are cloud-printer-commands-vectors.json `newPrint`.
-public enum PrinterNewPrint {
+/// Whether a NEW PRINT was seen to begin on one printer (Dev Hub, Dec 22): the only
+/// thing, with its age, that refuses a relayed Stop. In doubt the answer is no, and the
+/// Stop goes through: a refused Stop in an emergency is worse than a late one. The
+/// desktop's `newPrint` (lib/cloud-printer-commands.js); the vectors are
+/// cloud-printer-commands-vectors.json `newPrint`.
+///
+/// One is kept for each printer, and told every reading that arrived.
+public struct PrinterNewPrint: Sendable, Equatable {
     public struct Reading: Sendable, Equatable {
         public var state: String
         public var filename: String
@@ -15,22 +17,58 @@ public enum PrinterNewPrint {
         }
     }
 
-    /// Two readings further apart than this are not two in a row (seconds).
+    /// After a silence longer than this, what the printer did before is forgotten (seconds).
     public static let furthestApart: TimeInterval = 90
 
-    /// `printer-activity` WORDS: the busy class, and the two in which nothing prints.
-    static let busyWords: Set<String> = [
-        "printing", "printing from sd", "sending file to sd", "running", "preparing", "slicing", "starting",
-        "resuming", "busy", "processing", "simulating", "changingtool", "cancelling", "canceling", "finishing",
-        "homing", "dropping", "exposing", "lifting", "stopping", "file checking", "transferring",
-        "exposure testing", "self testing", "updating",
+    /// The words that say a print is running. Not the whole busy class of
+    /// `printer-activity`: "updating" or "homing" is no print.
+    static let printingWords: Set<String> = [
+        "printing", "printing from sd", "running", "dropping", "exposing", "lifting",
     ]
+    static let pausedWords: Set<String> = ["paused", "pausing", "pause"]
     static let finishedWords: Set<String> = [
         "complete", "completed", "finished", "finish", "cancelled", "canceled", "stopped",
     ]
+    /// A print getting ready. One seen on the way dates the new print, so a Stop
+    /// tapped while the phone shows "Preparing" is for that print.
+    static let startingWords: Set<String> = [
+        "preparing", "starting", "slicing", "sending file to sd", "transferring", "file checking", "homing",
+    ]
+    static let endingWords: Set<String> = ["cancelling", "canceling", "finishing", "stopping"]
 
-    public static func began(before: Reading, after: Reading, gap: TimeInterval) -> Bool {
-        guard gap >= 0, gap <= furthestApart, busyWords.contains(PhonePrinterSend.word(after.state)) else { return false }
+    /// The last reading in which the printer was printing, paused, idle or finished.
+    /// Every other word is passed over.
+    private var rested: Reading?
+    private var startingAt: Date?
+    private var heardAt: Date?
+
+    public init() {}
+
+    /// One reading. The time a new print began when this reading shows one, else nil.
+    /// `talkEnded`: when this computer's own last upload or command to the printer ended.
+    /// Its length is not a silence, and a print it started is dated from its end.
+    public mutating func hear(_ now: Reading, at: Date, talkEnded: Date? = nil) -> Date? {
+        let talked = heardAt.flatMap { heard in talkEnded.flatMap { $0 >= heard && $0 <= at ? $0 : nil } }
+        if let last = talked ?? heardAt {
+            let gap = at.timeIntervalSince(last)
+            if gap < 0 || gap > Self.furthestApart { rested = nil; startingAt = nil }
+        }
+        heardAt = at
+        let word = PhonePrinterSend.word(now.state)
+        let printing = Self.printingWords.contains(word)
+        guard printing || Self.pausedWords.contains(word) || PhonePrinterSend.idleWords.contains(word)
+                || Self.finishedWords.contains(word) else {
+            // Kept from the first word of the start, or from the end of our own send.
+            if Self.startingWords.contains(word) { startingAt = startingAt ?? talked ?? at }
+            if Self.endingWords.contains(word) { startingAt = nil }
+            return nil
+        }
+        defer { rested = now; startingAt = nil }
+        guard printing, let rested, Self.began(rested, now) else { return nil }
+        return startingAt ?? talked ?? at
+    }
+
+    private static func began(_ before: Reading, _ after: Reading) -> Bool {
         let was = stem(before.filename), now = stem(after.filename)
         if !was.isEmpty, !now.isEmpty, was != now { return true }
         // Back at the start: a second print of the same file, or of one with no name.
@@ -52,5 +90,7 @@ public enum PrinterNewPrint {
         }
         return s
     }
-    private static let extensions: Set<String> = ["gcode", "gco", "g", "bgcode", "3mf", "ufp", "stl", "ctb", "goo"]
+    private static let extensions: Set<String> = [
+        "gcode", "gco", "g", "bgcode", "3mf", "stl", "obj", "ufp", "ctb", "goo", "pwmx",
+    ]
 }

@@ -379,6 +379,7 @@ final class PrinterWatch {
         ourTalkEnded = [:]
         phoneCommandedAt = [:]
         newPrintAt = [:]
+        newPrints = [:]
     }
 
     // MARK: - When a printer last changed what it was doing
@@ -397,17 +398,12 @@ final class PrinterWatch {
     /// When a new print was last SEEN to begin (`PrinterNewPrint`): all that refuses a Stop.
     private(set) var newPrintAt: [Machine.ID: Date] = [:]
 
-    /// Compare the reading held with the one just heard. A print that began while this
-    /// Mac was sending or commanding is timed at the end of that, not at the reading
-    /// that notices it: a Stop tapped at once must still stop it.
+    private var newPrints: [Machine.ID: PrinterNewPrint] = [:]
+
     private func noteNewPrint(_ id: Machine.ID, _ status: KhaytEngine.PrinterStatus, now: Date) {
-        guard let held = readings[id], let heard = held.lastOkAt, let was = held.status ?? held.lastGood else { return }
-        let talked = ourTalkEnded[id].flatMap { $0 >= heard && $0 <= now ? $0 : nil }
-        func said(_ s: KhaytEngine.PrinterStatus) -> PrinterNewPrint.Reading {
-            .init(state: s.state, filename: s.filename, progress: Double(s.progress))
-        }
-        if PrinterNewPrint.began(before: said(was), after: said(status), gap: now.timeIntervalSince(talked ?? heard)) {
-            newPrintAt[id] = talked ?? now
+        let said = PrinterNewPrint.Reading(state: status.state, filename: status.filename, progress: Double(status.progress))
+        if let began = newPrints[id, default: PrinterNewPrint()].hear(said, at: now, talkEnded: ourTalkEnded[id]) {
+            newPrintAt[id] = began
         }
     }
 
@@ -656,6 +652,7 @@ final class PrinterWatch {
             ourTalkEnded[id] = nil
             phoneCommandedAt[id] = nil
             newPrintAt[id] = nil
+            newPrints[id] = nil
             finishCamera.forget(id)
             // The alert module's memory too, or a printer back in service
             // starts with an offline count or a stall clock from before.
