@@ -35,7 +35,7 @@ struct OnOrderCard: View {
                 }
             }
             if mayChange, let blocked {
-                Label(blocked, systemImage: blocked == L10n.tr("po.old_computer") ? "desktopcomputer" : "wifi")
+                Label(blocked, systemImage: [L10n.tr("po.old_computer"), L10n.tr("po.old_mac")].contains(blocked) ? "desktopcomputer" : "wifi")
                     .font(.khayt(12.5, .medium, relativeTo: .footnote))
                     .foregroundStyle(KhaytDesign.note)
                     .fixedSize(horizontal: false, vertical: true)

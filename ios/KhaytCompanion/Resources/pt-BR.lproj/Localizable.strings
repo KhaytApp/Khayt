@@ -543,7 +543,8 @@
 "po.weight_received" = "Peso recebido (g)";
 "po.wifi.draft" = "Conecte-se ao Wi-Fi da loja para criar pedidos de compra.";
 "po.wifi.receive" = "Conecte-se ao Wi-Fi da loja para receber mercadorias.";
-"po.old_computer" = "O computador da oficina ainda não consegue receber pedidos de compra do celular. Atualize o Khayt nele ou faça isso no computador.";
+"po.old_mac" = "O computador da oficina ainda não consegue receber pedidos de compra do celular. Atualize o Khayt nele ou faça isso no computador.";
+"po.old_computer" = "O computador da oficina ainda não consegue receber pedidos de compra do celular. Faça isso no computador.";
 "po.receive_undid" = "Sua alteração posterior em %@ também foi desfeita. Confira e registre de novo, se necessário.";
 "common.clear" = "Limpar";
 /* Add spool: colour */

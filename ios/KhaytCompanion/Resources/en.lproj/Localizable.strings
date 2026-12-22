@@ -543,7 +543,8 @@
 "po.weight_received" = "Weight received (g)";
 "po.wifi.draft" = "Connect to the shop's Wi-Fi to draft purchase orders.";
 "po.wifi.receive" = "Connect to the shop's Wi-Fi to receive goods.";
-"po.old_computer" = "The shop's computer can't take purchase orders from the phone yet. Update Khayt there, or do this on the computer.";
+"po.old_mac" = "The shop's computer can't take purchase orders from the phone yet. Update Khayt there, or do this on the computer.";
+"po.old_computer" = "The shop's computer can't take purchase orders from the phone yet. Do this on the computer.";
 "po.receive_undid" = "Your later change to %@ was undone with it. Check it, and enter it again if needed.";
 "common.clear" = "Clear";
 /* Add spool: colour */

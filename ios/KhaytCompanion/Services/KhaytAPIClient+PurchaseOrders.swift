@@ -29,14 +29,22 @@ extension KhaytAPIClient {
     /// that serves no book (Windows and Linux).
     func noteTakesOrders(_ scope: BookScope.Taken?) {
         guard !settings.isSampleShop else { return }
-        UserDefaults.standard.set(["mac": ordersMac, "takes": scope?.collections["purchaseOrders"] != nil],
+        UserDefaults.standard.set(["mac": ordersMac, "sentBook": scope != nil, "takes": scope?.collections["purchaseOrders"] != nil],
                                   forKey: Self.takesOrdersKey)
+    }
+
+    /// "Update Khayt there" only for a Mac, known by the book it sent: no
+    /// Windows or Linux version takes them from a phone yet.
+    var ordersNotTaken: String {
+        let said = UserDefaults.standard.dictionary(forKey: Self.takesOrdersKey)
+        let isMac = said?["mac"] as? String == ordersMac && said?["sentBook"] as? Bool == true
+        return L10n.tr(isMac ? "po.old_mac" : "po.old_computer")
     }
 
     /// Why an order cannot be drafted or received now, in words; nil when it can.
     func ordersBlocked(onWifi: Bool, drafting: Bool = false) -> String? {
         if settings.isSampleShop { return nil }
-        if macTakesOrders == false { return L10n.tr("po.old_computer") }
+        if macTakesOrders == false { return ordersNotTaken }
         return onWifi ? nil : L10n.tr(drafting ? "po.wifi.draft" : "po.wifi.receive")
     }
 
@@ -131,7 +139,7 @@ extension KhaytAPIClient {
         // asked again now: it may have been updated since the last pull.
         if !settings.isSampleShop, macTakesOrders != true {
             do { try await pullBook(into: book) } catch is BookNotServed {}
-            guard macTakesOrders == true else { throw KhaytAPIError.server(L10n.tr("po.old_computer")) }
+            guard macTakesOrders == true else { throw KhaytAPIError.server(ordersNotTaken) }
         }
         let engine = try await reader.sharedEngine()
         for _ in 0..<Self.stampTries {

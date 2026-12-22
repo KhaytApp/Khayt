@@ -28,7 +28,7 @@ final class PhoneScreenWordsTests: XCTestCase {
         // A purchase order: the shop buying from a supplier (the Mac's po.* words).
         "po.batch_done", "po.created_toast", "po.draft_an_order", "po.gone",
         "po.item_gone", "po.no_price", "po.on_order", "po.received_toast", "po.title", "po.unsafe_id",
-        "po.wifi.receive", "po.wifi.draft", "po.old_computer", "po.receive_undid", "waiting.kind.purchase_order",
+        "po.wifi.receive", "po.wifi.draft", "po.old_computer", "po.old_mac", "po.receive_undid", "waiting.kind.purchase_order",
     ]
 
     func testEnglishScreensSayJobAndCustomer() throws {

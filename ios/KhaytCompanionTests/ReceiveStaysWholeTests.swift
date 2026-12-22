@@ -348,8 +348,8 @@ final class ReceiveStaysWholeTests: XCTestCase {
         do {
             try await api.receiveGoods(orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init())
             XCTFail("received")
-        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("po.old_computer")) }
-        XCTAssertEqual(api.ordersBlocked(onWifi: true), L10n.tr("po.old_computer"))
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("po.old_mac")) }
+        XCTAssertEqual(api.ordersBlocked(onWifi: true), L10n.tr("po.old_mac"))
         // One already waiting on this phone stays here, and the rest goes.
         try book.replace(with: shop, scope: nil)
         try await receiveOnThePhone()
@@ -360,6 +360,23 @@ final class ReceiveStaysWholeTests: XCTestCase {
         try macHolds(shop)
         _ = try await api.pullBook(into: book)
         XCTAssertNil(api.ordersBlocked(onWifi: true))
+    }
+
+    /// Windows and Linux send the phone no book, whatever their version:
+    /// refused at the tap, and not told to update.
+    func testAComputerThatSendsNoBookIsNotToldToUpdate() async throws {
+        try book.replace(with: try shop(), scope: nil)
+        StaleMac.store = nil
+        StaleMac.up = true
+        let api = client()
+        do {
+            try await api.receiveGoods(orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init())
+            XCTFail("received")
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("po.old_computer")) }
+        XCTAssertEqual(api.ordersBlocked(onWifi: true), L10n.tr("po.old_computer"))
+        XCTAssertNotEqual(L10n.tr("po.old_computer"), L10n.tr("po.old_mac"))
+        XCTAssertNil(row(try book.read(), "expenses/EXP-1"))
+        XCTAssertEqual(StaleMac.posted, [])
     }
 
     // MARK: - What landed is not taken back
