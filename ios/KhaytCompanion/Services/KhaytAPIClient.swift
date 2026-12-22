@@ -2542,7 +2542,7 @@ final class KhaytAPIClient: ObservableObject {
             // A whole pull can be this phone's first book.
             refreshHoldsBook()
             // As after the Mac's own pull: the round may have folded part of a delivery.
-            if let book = self.book, let reader { _ = try? await keepWhole(in: book, reader: reader) }
+            if let book = self.book { _ = try? await keepWhole(in: book, reader: reader) }
             if case .refused(let why) = pushed {
                 // Nothing was adopted or sent: not a sync, and said as such.
                 cloudProblem = Self.refusalText(why)
