@@ -1493,11 +1493,12 @@
    * A project's settings with one value per filament (test/fixtures/filament-layout-vectors.json).
    * `{ config }`, the same object when there was nothing to do, or `{ unclear: true }`: a guess
    * would print a filament at another's temperature, so the caller must not write one.
+   * `keepBambu`: only Snapmaker Orca's layout is reduced, which no other slicer reads.
    */
-  function oneValuePerFilament(config) {
+  function oneValuePerFilament(config, keepBambu) {
     const o = Object.assign({}, config);
     collapseFlow(o);
-    const picks = filamentPicks(o);
+    const picks = keepBambu ? null : filamentPicks(o);
     if (picks === 'unclear') return { unclear: true };
     if (picks) {
       const total = o.filament_self_index.length;
@@ -1673,11 +1674,14 @@
   /**
    * True when a per-filament setting still holds k>1 values per filament: oneValuePerFilament could
    * not tell whose they are. Rather than reindex filament_colour and leave those behind, a slot map
-   * or merge refuses.
+   * or merge refuses. A setting the slicers keep per hot end counts at ANY longer length (six
+   * filaments, eleven values) unless its values are all the same; of the rest, whose lists may hold something else (filament_nozzle_map),
+   * only k × n.
    */
   function hasVariantArrays(obj, n) {
     if (!(n >= 2)) return false;
-    return Object.keys(obj).some((k) => isPerFilamentJson(k) && Array.isArray(obj[k]) && obj[k].length > n && obj[k].length % n === 0);
+    return Object.keys(obj).some((k) => isPerFilamentJson(k) && Array.isArray(obj[k]) && obj[k].length > n
+      && (obj[k].length % n === 0 || (FILAMENT_VARIANT_KEYS.includes(k) && obj[k].some((v) => String(v) !== String(obj[k][0])))));
   }
 
   /**
@@ -3079,15 +3083,17 @@
     const target = custom || profiles.getProfile(opts.targetId) || profiles.GENERIC;
     const mode = opts.mode === 'normalize' || target.id === profiles.GENERIC.id ? 'normalize' : 'retarget';
     // One value per filament before anything reads or moves them (see oneValuePerFilament). A Bambu
-    // printer's slicer reads the long lists itself, so they stay whole there while no filament moves,
-    // and an unclear one is left as it is: the slot map and the merge below refuse it on their own.
+    // printer's slicer reads its own long lists, so those stay whole there while no filament moves
+    // (Snapmaker Orca's never do), and an unclear one is left as it is: the slot map and the merge
+    // below refuse it on their own (hasVariantArrays).
     if (mode === 'retarget' && (target.flavour === 'orca' || target.flavour === 'bambu')) {
       const at = members.findIndex((m) => /project_settings\.config$/i.test(m.name) && m.data != null);
       const proj = at >= 0 ? tryJson(members[at].data.toString('utf8')) : null;
       const count = proj && Array.isArray(proj.filament_colour) ? proj.filament_colour.length : 0;
-      const moves = (Array.isArray(opts.slotMap) && opts.slotMap.some((s, i) => s !== i)) || (opts.mergeToSlots && count > target.maxColors);
-      if (count && (target.flavour === 'orca' || moves)) {
-        const one = oneValuePerFilament(proj);
+      const moves = (Array.isArray(opts.slotMap) && opts.slotMap.some((s, i) => s !== i))
+        || ((opts.mergeToSlots || Array.isArray(opts.plateColours)) && target.maxColors >= 1 && count > target.maxColors); // as planMerge
+      if (count) {
+        const one = oneValuePerFilament(proj, target.flavour === 'bambu' && !moves);
         if (one.unclear && target.flavour === 'orca') {
           return {
             ok: false,
