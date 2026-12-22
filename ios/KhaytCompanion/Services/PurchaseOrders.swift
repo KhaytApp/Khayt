@@ -305,6 +305,74 @@ enum PurchaseOrderBook {
         return record.invoiceDiscrepancy ? "mismatch" : "matched"
     }
 
+    // MARK: - On the shop's Wi-Fi only
+
+    /// The edits the cloud chain never carries (Dev Hub, Dec 20: every PO
+    /// write is LAN-only in v1): every record a purchase-order edit wrote (its
+    /// journal entry: the order, the spool or new lot, the consumable, the
+    /// expense), and, should the journal not say, any order or PO expense
+    /// that differs from the baseline. They stay pending until the Mac's own
+    /// route takes them, where its gate (#3500) judges the batch whole.
+    nonisolated static func lanOnlyKeys(local: [String: JSONValue], baseline: [String: JSONValue],
+                                        journal: [EditJournal.Entry]) -> Set<String> {
+        let kinds: Set<String> = [BookEdit.Kind.draftOrder.rawValue, BookEdit.Kind.closeOrder.rawValue,
+                                  BookEdit.Kind.receiveGoods.rawValue]
+        var keys = Set<String>()
+        // Only while still waiting, and only as the PO edit wrote it: sent
+        // (or refused and taken back) the record equals the baseline and is
+        // released; edited since by anything else, it goes as that edit does.
+        // So nothing a PO edit touched stays pending for ever (Dev Hub).
+        let here = EditJournal.records(local), there = EditJournal.records(baseline)
+        for entry in journal where kinds.contains(entry.kind) {
+            for (key, print) in entry.after {
+                let now = here[key]?.value
+                guard now != there[key]?.value, now.map(EditJournal.fingerprint) == print else { continue }
+                keys.insert(key)
+            }
+        }
+        func changed(_ collection: String, _ pick: ([String: JSONValue]) -> Bool) {
+            var was: [String: JSONValue] = [:]
+            for row in rows(baseline, collection) { if let id = recordId(row) { was[id] = row } }
+            for row in rows(local, collection) {
+                guard case .object(let o) = row, pick(o), let id = recordId(row), was[id] != row else { continue }
+                keys.insert(collection + "/" + id)
+            }
+        }
+        changed("purchaseOrders") { _ in true }
+        changed("expenses") { o in if case .string(let po)? = o["poId"], !po.isEmpty { return true }; return false }
+        // And the spool, new lot or consumable a waiting order received into:
+        // without its journal entry (an unreadable journal, an app killed
+        // before the append) a receive's stock would otherwise go up the
+        // chain while its order and expense wait for the Wi-Fi (week-52 review).
+        var stock = Set<String>()
+        for key in keys where key.hasPrefix("purchaseOrders/") {
+            let id = String(key.dropFirst("purchaseOrders/".count))
+            guard let row = rows(local, "purchaseOrders").first(where: { recordId($0) == id }),
+                  case .object(let o) = row else { continue }
+            if case .string(let item)? = o["itemId"], !item.isEmpty { stock.insert(item) }
+            if case .array(let made)? = o["receivedInto"] {
+                for case .string(let lot) in made where !lot.isEmpty { stock.insert(lot) }
+            }
+        }
+        if !stock.isEmpty {
+            changed("inventory") { o in if case .string(let id)? = o["id"] { return stock.contains(id) }; return false }
+            changed("consumables") { o in if case .string(let id)? = o["id"] { return stock.contains(id) }; return false }
+        }
+        return keys
+    }
+
+    // MARK: - Close
+
+    /// Close an order by hand: the goods are all in, whatever was counted.
+    static func close(_ root: inout [String: JSONValue], orderId: String, engine: KhaytEngine,
+                      today: String) async throws {
+        guard safeId(orderId) else { throw Refusal.unsafeId }
+        var orders = rows(root, "purchaseOrders")
+        guard let at = orders.firstIndex(where: { recordId($0) == orderId }) else { throw Refusal.gone }
+        orders[at] = stamped(try await engine.closeOrder(orders[at], today: today))
+        root["purchaseOrders"] = .array(orders)
+    }
+
     // MARK: - A delivery is one edit
 
     /// What a receive wrote, record by record (not settings, not tombstones).
@@ -381,8 +449,8 @@ enum PurchaseOrderBook {
                 if theirs != nil { return false }   // landed: upstream has the record this receive made
                 // Made here and deleted here since: the person's own doing.
                 if mine == nil, journal.contains(where: { later in
-                    guard later.seq > entry.seq, let wrote = later.after[key] else { return false }
-                    return wrote == nil
+                    // `before` names every record an edit touched; `after` leaves out the removed ones.
+                    later.seq > entry.seq && later.before[key] != nil && (later.after[key] ?? nil) == nil
                 }) { continue }
             } else if key.hasPrefix("purchaseOrders/"), let theirs, let wrote = entry.after[key] ?? nil,
                       EditJournal.fingerprint(.object(theirs)) == wrote {
@@ -424,73 +492,5 @@ enum PurchaseOrderBook {
         let whole = grown(waiting)
         guard whole.isSuperset(of: all), let first = keys.first else { return whole }
         return all.subtracting(grown([first]))
-    }
-
-    // MARK: - On the shop's Wi-Fi only
-
-    /// The edits the cloud chain never carries (Dev Hub, Dec 20: every PO
-    /// write is LAN-only in v1): every record a purchase-order edit wrote (its
-    /// journal entry: the order, the spool or new lot, the consumable, the
-    /// expense), and, should the journal not say, any order or PO expense
-    /// that differs from the baseline. They stay pending until the Mac's own
-    /// route takes them, where its gate (#3500) judges the batch whole.
-    nonisolated static func lanOnlyKeys(local: [String: JSONValue], baseline: [String: JSONValue],
-                                        journal: [EditJournal.Entry]) -> Set<String> {
-        let kinds: Set<String> = [BookEdit.Kind.draftOrder.rawValue, BookEdit.Kind.closeOrder.rawValue,
-                                  BookEdit.Kind.receiveGoods.rawValue]
-        var keys = Set<String>()
-        // Only while still waiting, and only as the PO edit wrote it: sent
-        // (or refused and taken back) the record equals the baseline and is
-        // released; edited since by anything else, it goes as that edit does.
-        // So nothing a PO edit touched stays pending for ever (Dev Hub).
-        let here = EditJournal.records(local), there = EditJournal.records(baseline)
-        for entry in journal where kinds.contains(entry.kind) {
-            for (key, print) in entry.after {
-                let now = here[key]?.value
-                guard now != there[key]?.value, now.map(EditJournal.fingerprint) == print else { continue }
-                keys.insert(key)
-            }
-        }
-        func changed(_ collection: String, _ pick: ([String: JSONValue]) -> Bool) {
-            var was: [String: JSONValue] = [:]
-            for row in rows(baseline, collection) { if let id = recordId(row) { was[id] = row } }
-            for row in rows(local, collection) {
-                guard case .object(let o) = row, pick(o), let id = recordId(row), was[id] != row else { continue }
-                keys.insert(collection + "/" + id)
-            }
-        }
-        changed("purchaseOrders") { _ in true }
-        changed("expenses") { o in if case .string(let po)? = o["poId"], !po.isEmpty { return true }; return false }
-        // And the spool, new lot or consumable a waiting order received into:
-        // without its journal entry (an unreadable journal, an app killed
-        // before the append) a receive's stock would otherwise go up the
-        // chain while its order and expense wait for the Wi-Fi (week-52 review).
-        var stock = Set<String>()
-        for key in keys where key.hasPrefix("purchaseOrders/") {
-            let id = String(key.dropFirst("purchaseOrders/".count))
-            guard let row = rows(local, "purchaseOrders").first(where: { recordId($0) == id }),
-                  case .object(let o) = row else { continue }
-            if case .string(let item)? = o["itemId"], !item.isEmpty { stock.insert(item) }
-            if case .array(let made)? = o["receivedInto"] {
-                for case .string(let lot) in made where !lot.isEmpty { stock.insert(lot) }
-            }
-        }
-        if !stock.isEmpty {
-            changed("inventory") { o in if case .string(let id)? = o["id"] { return stock.contains(id) }; return false }
-            changed("consumables") { o in if case .string(let id)? = o["id"] { return stock.contains(id) }; return false }
-        }
-        return keys
-    }
-
-    // MARK: - Close
-
-    /// Close an order by hand: the goods are all in, whatever was counted.
-    static func close(_ root: inout [String: JSONValue], orderId: String, engine: KhaytEngine,
-                      today: String) async throws {
-        guard safeId(orderId) else { throw Refusal.unsafeId }
-        var orders = rows(root, "purchaseOrders")
-        guard let at = orders.firstIndex(where: { recordId($0) == orderId }) else { throw Refusal.gone }
-        orders[at] = stamped(try await engine.closeOrder(orders[at], today: today))
-        root["purchaseOrders"] = .array(orders)
     }
 }
