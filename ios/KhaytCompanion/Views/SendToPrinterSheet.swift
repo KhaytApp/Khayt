@@ -30,6 +30,8 @@ struct SendToPrinterSheet: View {
     @State private var pending: PrinterSend.Body?
     @State private var sending = false
     @State private var result: PrinterSend.Answer?
+    /// Asks how the send is doing, only while the sheet is on screen.
+    @State private var watch = SendWatch()
 
     private var printerName: String {
         printers.first { $0.id == machineId }?.name ?? machineId
@@ -99,6 +101,10 @@ struct SendToPrinterSheet: View {
             pending = nil
         }
         .onChange(of: start) { _, _ in pending = nil }
+        // On the whole sheet, not a page in it: choosing a file pushes a page
+        // and must not stop anything.
+        .onAppear { watch.open() }
+        .onDisappear { watch.close() }
     }
 
     // MARK: - The choices
@@ -233,22 +239,62 @@ struct SendToPrinterSheet: View {
         sending = true
         defer { sending = false }
         let printer = machineId
-        var got = await road.send(machineId: printer, body: body)
+        // The send itself is never cut short by closing the sheet: it was asked for.
+        let got = await road.send(machineId: printer, body: body)
         result = got
-        // The upload runs on the Mac: ask how it went, every 2 s, for as long
-        // as the sheet is open (an upload can take minutes).
-        var misses = 0
-        while got.isSending, !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(2))
-            let next = await PrinterSend.state(of: body, on: printer, road: road)
-            if !next.ok, next.reason == "no-answer" || next.reason == "unreachable" {
-                misses += 1
-                if misses >= 5 { result = next; return }
-                continue
+        guard got.isSending else { return }
+        // The upload runs on the Mac: ask how it went for as long as the
+        // sheet is open (an upload can take minutes).
+        await watch.follow(ask: { await PrinterSend.state(of: body, on: printer, road: road) }) { result = $0 }
+    }
+}
+
+/// The sheet's questions about a send in progress, one every 2 s. Closing the
+/// sheet ends them: they went on behind a closed sheet until the upload was
+/// over, and an ask can send the same body again (`PrinterSend.state` after a
+/// change of roads), a start included, with nobody looking (week-52 review).
+@MainActor
+final class SendWatch {
+    private var task: Task<Void, Never>?
+    private var isOpen = true
+    private let every: Duration
+
+    init(every: Duration = .seconds(2)) { self.every = every }
+
+    func open() { isOpen = true }
+
+    func close() {
+        isOpen = false
+        task?.cancel()
+        task = nil
+    }
+
+    /// Ask until the send is over, five asks in a row have no answer, or the
+    /// sheet closes (also while the send's own answer was awaited: then
+    /// nothing is asked at all). Returns when it stops.
+    func follow(ask: @escaping @MainActor () async -> PrinterSend.Answer,
+                say: @escaping @MainActor (PrinterSend.Answer) -> Void) async {
+        task?.cancel()
+        guard isOpen else { return }
+        let every = every
+        let asking = Task { @MainActor in
+            var misses = 0
+            while true {
+                do { try await Task.sleep(for: every) } catch { return }
+                let next = await ask()
+                // Closed while it was asked: a cut-off ask is not an answer.
+                if Task.isCancelled { return }
+                if !next.ok, next.reason == "no-answer" || next.reason == "unreachable" {
+                    misses += 1
+                    if misses >= 5 { say(next); return }
+                    continue
+                }
+                misses = 0
+                say(next)
+                if !next.isSending { return }
             }
-            misses = 0
-            got = next
-            result = got
         }
+        task = asking
+        await asking.value
     }
 }

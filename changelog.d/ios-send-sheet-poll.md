@@ -1,0 +1,1 @@
+- iPhone: closing Send to printer stops the phone asking how the send is going. The send itself still finishes.

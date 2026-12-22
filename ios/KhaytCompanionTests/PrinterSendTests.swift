@@ -204,6 +204,44 @@ final class PrinterSendTests: XCTestCase {
     }
 }
 
+/// The questions about a send end with the sheet (week-52 review).
+@MainActor
+final class SendWatchTests: XCTestCase {
+    private let sending = PrinterSend.Answer(ok: true, sendId: "s", state: "sending")
+
+    func testClosingTheSheetEndsTheQuestions() async {
+        let watch = SendWatch(every: .milliseconds(5))
+        var asked = 0, said = 0
+        // The third ask is where the sheet closes: its answer is not shown,
+        // and there is no fourth.
+        await watch.follow(ask: {
+            asked += 1
+            if asked == 3 { watch.close() }
+            return self.sending
+        }, say: { _ in said += 1 })
+        XCTAssertEqual(asked, 3)
+        XCTAssertEqual(said, 2)
+        // Closed while the send's own answer was awaited: nothing is asked.
+        await watch.follow(ask: { asked += 1; return self.sending }, say: { _ in said += 1 })
+        XCTAssertEqual(asked, 3)
+        XCTAssertEqual(said, 2)
+    }
+
+    func testItStopsWhenTheSendIsOverOrNothingAnswers() async {
+        let watch = SendWatch(every: .milliseconds(1))
+        var answers = [sending, .init(ok: false, reason: "no-answer"), sending, .init(ok: true, sendId: "s", state: "sent")]
+        var said: [String?] = []
+        await watch.follow(ask: { answers.removeFirst() }, say: { said.append($0.state) })
+        XCTAssertEqual(said, ["sending", "sending", "sent"], "one miss is not the answer")
+        XCTAssertTrue(answers.isEmpty)
+        var asked = 0
+        said = []
+        await watch.follow(ask: { asked += 1; return .init(ok: false, reason: "unreachable") }, say: { said.append($0.reason) })
+        XCTAssertEqual(asked, 5)
+        XCTAssertEqual(said, ["unreachable"])
+    }
+}
+
 private actor Road: PrinterSendRoad {
     let statusAnswer: PrinterSend.Answer, sendAnswer: PrinterSend.Answer
     var sent: [(String, PrinterSend.Body)] = []
