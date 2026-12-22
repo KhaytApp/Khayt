@@ -543,6 +543,8 @@
 "po.weight_received" = "Teslim alınan ağırlık (g)";
 "po.wifi.draft" = "Satın alma siparişi taslağı için dükkânın Wi-Fi ağına bağlanın.";
 "po.wifi.receive" = "Mal kabulü için dükkânın Wi-Fi ağına bağlanın.";
+"po.old_computer" = "Atölyenin bilgisayarı telefondan henüz satın alma siparişi alamıyor. Oradaki Khayt'ı güncelleyin veya bunu bilgisayarda yapın.";
+"po.receive_undid" = "Sonradan yaptığınız %@ değişikliği de geri alındı. Kontrol edin, gerekirse yeniden girin.";
 "common.clear" = "Temizle";
 /* Add spool: colour */
 "spool.form.colour" = "Renk";

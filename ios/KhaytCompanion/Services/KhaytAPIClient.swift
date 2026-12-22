@@ -1199,7 +1199,12 @@ final class KhaytAPIClient: ObservableObject {
         }
         // No book served here (404: the Electron desktop has no /api/store).
         // Said as before, but typed, so pairing can tell it from a failure.
-        if http.statusCode == 404 { throw BookNotServed() }
+        // Such a computer never takes this phone's edits over the Wi-Fi either
+        // (`maySendToThisMac` waits for a pull), so no purchase orders.
+        if http.statusCode == 404 {
+            noteTakesOrders(nil)
+            throw BookNotServed()
+        }
         guard (200...299).contains(http.statusCode) else {
             throw try decodeAPIError(data, status: http.statusCode)
         }
@@ -1250,6 +1255,7 @@ final class KhaytAPIClient: ObservableObject {
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
+        noteTakesOrders(envelope.scope)
         book.writeMacHours(envelope.recentMonthlyHours)
         refreshHoldsBook()
         // The whole book carries the Mac's settings: as good as a settings read.
@@ -1317,8 +1323,9 @@ final class KhaytAPIClient: ObservableObject {
     /// each one alone: kept here, never set aside (nothing unsigned drops a
     /// change), and out of the rest of this send so they cannot hold it up.
     private var tooBigHeld: Set<String> = []
-    /// Orders whose delivery was taken back, for the sheet that is receiving one.
-    var receivesTakenBack: Set<String> = []
+    /// Orders whose delivery was taken back, each with what was said, for the
+    /// sheet that is receiving one.
+    var receivesTakenBack: [String: String] = [:]
 
     /// The stock ledger's collections, which the Mac's ledger door judges (M3).
     nonisolated static let ledgerCollections: Set<String> = ["stockMoves", "stockSuperseded"]
@@ -1398,7 +1405,13 @@ final class KhaytAPIClient: ObservableObject {
         }
         // What this send holds back: the caller's, and any change the Mac's
         // 413 refused alone (`tooBigHeld`), so it does not go again this send.
-        let held = withholding.union(tooBigHeld)
+        var held = withholding.union(tooBigHeld)
+        // A Mac before #3500 books a delivery's spool and expense and drops
+        // its order: a purchase-order edit waits until that Mac is updated.
+        if macTakesOrders == false, !strict, let baseline = book.baseline() {
+            held.formUnion(PurchaseOrderBook.lanOnlyKeys(local: try book.read(), baseline: baseline,
+                                                         journal: EditJournal.read(book)))
+        }
         guard let pending = try await reader.pendingSnapshot(withholding: held), !pending.outbox.isEmpty else { return nil }
         let (outbox, measuredBook, baseRevs) = pending
         // `var`: a row the Mac's doors left out is set aside in it (M3), so
@@ -1847,19 +1860,33 @@ final class KhaytAPIClient: ObservableObject {
             let journal = EditJournal.read(book)
             guard journal.contains(where: { $0.kind == BookEdit.Kind.receiveGoods.rawValue }),
                   let baseline = book.baseline() else { return false }
-            let local = try book.read()
+            let local = try book.read(), revs = try book.baseRevs()
             let (next, taken) = PurchaseOrderBook.takingBackSplitReceives(
-                local: local, baseline: baseline, journal: journal, held: ImportHold.heldKeys(try ImportHold.read(book)))
+                local: local, baseline: baseline, journal: journal,
+                held: ImportHold.heldKeys(try ImportHold.read(book)), noted: revs)
             if taken.isEmpty { return false }
-            guard try next == local || book.swap(from: local, to: next) else { continue }
-            notSaved += taken.map {
-                NotSaved(line: L10n.format("po.receive_not_saved", ImportOnce.stripBidi($0.name)), record: $0.record,
-                         shop: settings.macIdentityKey)
+            // Said first, unsaid if the write does not land: an app closed
+            // between the two says it twice, never not at all (#3545 F5).
+            let saidBefore = notSaved
+            let said = taken.map { back in
+                let line = L10n.format("po.receive_not_saved", ImportOnce.stripBidi(back.name))
+                let also = back.undone.map(ImportOnce.stripBidi).joined(separator: ", ")
+                return NotSaved(line: also.isEmpty ? line : line + " " + L10n.format("po.receive_undid", also),
+                                record: back.record, shop: settings.macIdentityKey)
             }
-            receivesTakenBack.formUnion(taken.map(\.orderId))
+            notSaved += said
+            do {
+                guard try next == local || book.swap(from: local, to: next) else { notSaved = saidBefore; continue }
+            } catch {
+                notSaved = saidBefore
+                throw error
+            }
+            for (back, words) in zip(taken, said) { receivesTakenBack[back.orderId] = words.line }
             EditJournal.remove(Set(taken.map(\.entry)), from: book)
+            // Another edit still waiting on one of these records keeps the rev
+            // it started from, so the Mac can still see it stale.
             let keys = taken.reduce(into: Set<String>()) { $0.formUnion($1.keys) }
-            let revs = try book.baseRevs()
+                .filter { ImportHold.row(next, $0) == ImportHold.row(baseline, $0) }
             try book.writeBaseRevs(revs.filter { !keys.contains($0.key) })
             // Said here: not also counted as "changed on the Mac first" later.
             saidNotKept?.formUnion(keys)

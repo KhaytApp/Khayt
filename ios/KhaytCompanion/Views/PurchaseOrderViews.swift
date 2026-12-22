@@ -9,9 +9,10 @@ import KhaytCore
 struct OnOrderCard: View {
     let orders: [PhonePurchaseOrder]
     let mayChange: Bool
-    /// On the shop's Wi-Fi (the Mac answers): PO writes are LAN-only in v1.
-    /// Away, the buttons stay and say why they wait (Figma 558:3 · D).
-    var onWifi = true
+    /// Why the buttons wait: away from the shop's Wi-Fi (PO writes are LAN-only
+    /// in v1), or a Mac too old to take them. They stay, and say so
+    /// (Figma 558:3 · D).
+    var blocked: String?
     var receive: (PhonePurchaseOrder) -> Void
     var close: (PhonePurchaseOrder) -> Void
 
@@ -33,8 +34,8 @@ struct OnOrderCard: View {
                     Rectangle().fill(KhaytDesign.hairline).frame(height: 1)
                 }
             }
-            if mayChange, !onWifi {
-                Label(L10n.tr("po.wifi.receive"), systemImage: "wifi")
+            if mayChange, let blocked {
+                Label(blocked, systemImage: blocked == L10n.tr("po.old_computer") ? "desktopcomputer" : "wifi")
                     .font(.khayt(12.5, .medium, relativeTo: .footnote))
                     .foregroundStyle(KhaytDesign.note)
                     .fixedSize(horizontal: false, vertical: true)
@@ -68,7 +69,7 @@ struct OnOrderCard: View {
                         .font(.khayt(13, .semibold, relativeTo: .footnote))
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .disabled(!onWifi)
+                        .disabled(blocked != nil)
                 }
             }
         }
@@ -77,12 +78,12 @@ struct OnOrderCard: View {
         .contextMenu {
             if mayChange {
                 Button(L10n.tr("po.close_po"), systemImage: "checkmark.circle") { close(order) }
-                    .disabled(!onWifi)
+                    .disabled(blocked != nil)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityActions {
-            if mayChange, onWifi { Button(L10n.tr("po.close_po")) { close(order) } }
+            if mayChange, blocked == nil { Button(L10n.tr("po.close_po")) { close(order) } }
         }
     }
 

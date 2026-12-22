@@ -543,6 +543,8 @@
 "po.weight_received" = "Peso recibido (g)";
 "po.wifi.draft" = "Conéctate al Wi-Fi del taller para crear órdenes de compra.";
 "po.wifi.receive" = "Conéctate al Wi-Fi del taller para recibir mercancía.";
+"po.old_computer" = "El ordenador del taller aún no puede recibir órdenes de compra del teléfono. Actualiza Khayt allí o hazlo en el ordenador.";
+"po.receive_undid" = "También se deshizo tu cambio posterior en %@. Revísalo y vuelve a introducirlo si hace falta.";
 "common.clear" = "Borrar";
 /* Add spool: colour */
 "spool.form.colour" = "Color";

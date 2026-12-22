@@ -14,7 +14,8 @@ final class ReceiveStaysWholeTests: XCTestCase {
     private var settings: ConnectionSettings?
     private var saved: (String, Int, String, Bool, Bool, Bool, String?)?
     private let defaultsKeys = [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey,
-                                KhaytAPIClient.notKeptNamesShopKey, KhaytAPIClient.notSavedKey]
+                                KhaytAPIClient.notKeptNamesShopKey, KhaytAPIClient.notSavedKey,
+                                KhaytAPIClient.takesOrdersKey]
     private static let ok = #"{"applied":3,"skipped":0,"removed":0,"dropped":0}"#
 
     override func setUpWithError() throws {
@@ -33,6 +34,7 @@ final class ReceiveStaysWholeTests: XCTestCase {
         }
         for key in defaultsKeys { UserDefaults.standard.removeObject(forKey: key) }
         L10n.setLanguage(.system)
+        CompanionBook.swapLosesForTesting = nil
         StaleMac.reset()
         try? FileManager.default.removeItem(at: dir)
     }
@@ -247,6 +249,119 @@ final class ReceiveStaysWholeTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    // MARK: - Only the delivery comes back (#3545 F1)
+
+    /// The Mac's 409 names the order; the phone had already changed the spool.
+    private func orderStale(_ shop: [String: JSONValue]) throws -> [String: JSONValue] {
+        let mac = onTheMac(shop, "purchaseOrders/PO-1") { $0["notes"] = .string("call first") }
+        try macHolds(mac)
+        StaleMac.replies = [(409, stale([("purchaseOrders/PO-1", num(row(mac, "purchaseOrders/PO-1")?["rev"]))])), (200, Self.ok)]
+        return mac
+    }
+
+    func testFilamentUsedBeforeTheDeliveryIsStillUsed() async throws {
+        let shop = try shop()
+        try book.replace(with: shop, scope: nil)
+        let left = num(row(shop, "inventory/INV-1")?["weight"]) - 25
+        try book.updateRecord(.test, collection: "inventory", id: "INV-1") { $0["weight"] = .number(left) }
+        let used = try XCTUnwrap(row(try book.read(), "inventory/INV-1"))
+        try await receiveOnThePhone()
+        _ = try orderStale(shop)
+        let api = client()
+        _ = try? await api.sendPendingChanges()
+        XCTAssertEqual(row(try book.read(), "inventory/INV-1"), used, "the grams used came back with the delivery")
+        XCTAssertNil(row(try book.read(), "expenses/EXP-1"))
+        XCTAssertEqual(StaleMac.posted.count, 2)
+        let resent = StaleMac.posted.last ?? ""
+        XCTAssertTrue(resent.contains("INV-1"))
+        XCTAssertFalse(resent.contains("EXP-1") || resent.contains("PO-1"), "part of the delivery went")
+        XCTAssertFalse(api.notSavedOnMac?.contains("undone with it") == true)
+    }
+
+    func testASpoolWeighedAfterTheDeliveryIsNamed() async throws {
+        let shop = try shop()
+        try book.replace(with: shop, scope: nil)
+        try await receiveOnThePhone()
+        try book.updateRecord(.test, collection: "inventory", id: "INV-1") { $0["weight"] = .number(777) }
+        let mac = try orderStale(shop)
+        let api = client()
+        _ = try? await api.sendPendingChanges()
+        try assertTakenBack(api, mac: mac, sends: 1)
+        XCTAssertTrue(api.notSavedOnMac?.contains("undone with it") == true, api.notSavedOnMac ?? "nothing said")
+    }
+
+    /// Closed between the message and the write: said, never lost (F5).
+    func testTheMessageIsKeptBeforeTheDeliveryLeaves() async throws {
+        let shop = try shop()
+        try book.replace(with: shop, scope: nil)
+        try await receiveOnThePhone()
+        _ = try orderStale(shop)
+        let api = client()
+        nonisolated(unsafe) var saidFirst: Bool?
+        CompanionBook.swapLosesForTesting = { next in
+            if saidFirst == nil, ImportHold.row(next, "expenses/EXP-1") == nil {
+                saidFirst = !KhaytAPIClient.storedNotSaved().isEmpty
+            }
+            return false
+        }
+        _ = try? await api.sendPendingChanges()
+        XCTAssertEqual(saidFirst, true)
+        XCTAssertEqual(KhaytAPIClient.storedNotSaved().count, 1)
+    }
+
+    /// The sheet that is receiving says this delivery's own line (F6).
+    func testTheSheetIsToldItsOwnDeliveryCameBack() async throws {
+        let shop = try shop()
+        try book.replace(with: shop, scope: nil)
+        try macHolds(shop)
+        StaleMac.up = true
+        let api = client()
+        let mac = onTheMac(shop, "purchaseOrders/PO-1") { $0["notes"] = .string("call first") }
+        let taken = BookScope.take(from: mac)
+        let later = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+        StaleMac.whileSending = { StaleMac.store = later }
+        StaleMac.replies = [(409, stale([("purchaseOrders/PO-1", num(row(mac, "purchaseOrders/PO-1")?["rev"]))]))]
+        do {
+            try await api.receiveGoods(orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init())
+            XCTFail("said received")
+        } catch let back as KhaytAPIClient.ReceiveTakenBack {
+            XCTAssertEqual(back.line, api.notSavedOnMac)
+        }
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    // MARK: - A Mac that does not check deliveries (beta.47 and before)
+
+    /// It books the grams and the expense and drops the order.
+    func testAnOldMacIsNeverSentADelivery() async throws {
+        let shop = try shop()
+        try book.replace(with: shop, scope: nil)
+        let taken = BookScope.take(from: shop)
+        var collections = taken.taken.collections, store = taken.store
+        collections["purchaseOrders"] = nil
+        store["purchaseOrders"] = nil
+        StaleMac.store = try JSONEncoder().encode(Pull(
+            whole: false, scope: .init(collections: collections, omitted: [], takenAt: taken.taken.takenAt), store: store))
+        StaleMac.up = true
+        let api = client()
+        XCTAssertNil(api.ordersBlocked(onWifi: true), "not asked yet: the tap asks")
+        do {
+            try await api.receiveGoods(orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init())
+            XCTFail("received")
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("po.old_computer")) }
+        XCTAssertEqual(api.ordersBlocked(onWifi: true), L10n.tr("po.old_computer"))
+        // One already waiting on this phone stays here, and the rest goes.
+        try book.replace(with: shop, scope: nil)
+        try await receiveOnThePhone()
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(StaleMac.posted, [])
+        XCTAssertNotNil(row(try book.read(), "expenses/EXP-1"))
+        // Updated: its next pull says so.
+        try macHolds(shop)
+        _ = try await api.pullBook(into: book)
+        XCTAssertNil(api.ordersBlocked(onWifi: true))
+    }
+
     // MARK: - What landed is not taken back
 
     /// The reply was lost, but the Mac took it, and then used the spool. The
@@ -346,13 +461,17 @@ final class SplitReceiveRuleTests: XCTestCase {
     func testTwoDeliveriesOnOneOrderComeBackTogether() throws {
         let (one, first) = try receive(upstream, 1, rev: 2)
         let (two, second) = try receive(one, 2, spool: "INV-2", rev: 3)
-        // Either spool taken by the Mac: the order cannot hold half of them.
-        for spool in ["INV-1", "INV-2"] {
-            let mac = put(upstream, "inventory", rec(spool, rev: 30))
-            let out = split(put(two, "inventory", rec(spool, rev: 30)), mac, [first, second])
-            XCTAssertEqual(out.orders.count, 2)
-            XCTAssertEqual(out.book, mac)
-        }
+        // The first one's spool taken by the Mac: the second stands on the
+        // same order, so both come back.
+        var theirs = put(upstream, "inventory", rec("INV-1", rev: 30))
+        var both = split(put(two, "inventory", rec("INV-1", rev: 30)), theirs, [first, second])
+        XCTAssertEqual(both.orders.count, 2)
+        XCTAssertEqual(both.book, theirs)
+        // Only the second's: the first still stands whole, and still waits.
+        theirs = put(upstream, "inventory", rec("INV-2", rev: 30))
+        both = split(put(two, "inventory", rec("INV-2", rev: 30)), theirs, [first, second])
+        XCTAssertEqual(both.orders.count, 1)
+        XCTAssertEqual(both.book, put(one, "inventory", rec("INV-2", rev: 30)))
         // The first landed: only the second comes back, onto what landed.
         let mac = put(one, "inventory", rec("INV-2", rev: 30))
         let out = split(put(two, "inventory", rec("INV-2", rev: 30)), mac, [first, second])
@@ -368,6 +487,60 @@ final class SplitReceiveRuleTests: XCTestCase {
         let out = split(put(two, "inventory", rec("INV-1", rev: 30)), mac, [first, second])
         XCTAssertEqual(out.orders.count, 2)
         XCTAssertEqual(out.book, put(mac, "purchaseOrders", rec("PO-9", rev: 1, ["itemName": .string("PETG")])))
+    }
+
+    /// Only the receive is undone (#3545 F1).
+    func testOtherWaitingEditsOnTheSameRecordsSurvive() throws {
+        let macs = put(upstream, "purchaseOrders", rec("PO-1", rev: 9))
+        func spool(_ store: Store) -> Store? { ImportHold.row(store, "inventory/INV-1") }
+        func back(_ local: Store, _ journal: [EditJournal.Entry], baseline: Store? = nil, noted: [String: Double] = [:]) -> (Store?, [String]) {
+            let folded = put(local, "purchaseOrders", rec("PO-1", rev: 9))
+            let out = PurchaseOrderBook.takingBackSplitReceives(local: folded, baseline: baseline ?? macs, journal: journal, held: [], noted: noted)
+            XCTAssertEqual(out.taken.count, 1)
+            return (spool(out.book), out.taken.flatMap(\.undone))
+        }
+        // Filament used before it: still used.
+        let used = put(upstream, "inventory", rec("INV-1", rev: 5, ["weight": .number(350)]))
+        let (onUsed, second) = try receive(used, 2, rev: 2)
+        var got = back(onUsed, [second])
+        XCTAssertEqual(got.0, spool(used)); XCTAssertEqual(got.1, [])
+        // And the Mac's copy moved on meanwhile: kept with the rev it began from, for the Mac to judge.
+        let moved = put(macs, "inventory", rec("INV-1", rev: 9, ["weight": .number(1)]))
+        got = back(onUsed, [second], baseline: moved, noted: ["inventory/INV-1": 4])
+        XCTAssertEqual(got.0, spool(used))
+        // Nothing waited before it: the Mac's newer copy, never the older one.
+        let (one, first) = try receive(upstream, 1, rev: 2)
+        got = back(one, [first], baseline: moved, noted: ["inventory/INV-1": 4])
+        XCTAssertEqual(got.0, spool(moved))
+        // A shelf written on it since: kept, without the delivery's grams.
+        let shelved = put(one, "inventory", rec("INV-1", rev: 12, ["weight": .number(500), "location": .string("B2")]))
+        let shelf = try XCTUnwrap(EditJournal.entry(for: BookEdit(.moveJob), before: one, after: shelved, seq: 2))
+        got = back(shelved, [first, shelf])
+        XCTAssertEqual(got.0, ["id": .string("INV-1"), "rev": .number(12), "weight": .number(400), "location": .string("B2")])
+        XCTAssertEqual(got.1, [])
+        // Weighed since: made on grams that are not there, so named.
+        let weighed = put(one, "inventory", rec("INV-1", rev: 12, ["weight": .number(777)]))
+        let scale = try XCTUnwrap(EditJournal.entry(for: BookEdit(.moveJob), before: one, after: weighed, seq: 2))
+        got = back(weighed, [first, scale])
+        XCTAssertEqual(got.0, spool(upstream)); XCTAssertEqual(got.1, ["INV-1"])
+        // Until it is taken back, that spool does not go up Khayt Cloud alone (F3).
+        let folded = put(weighed, "purchaseOrders", rec("PO-1", rev: 9))
+        let gone = without(folded, "expenses", "EXP-1")
+        XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: gone, baseline: macs, journal: [first, scale]).contains("inventory/INV-1"), true)
+        XCTAssertEqual(PurchaseOrderBook.lanOnlyKeys(local: weighed, baseline: one, journal: [first, scale]), [])
+    }
+
+    /// The delete's own entry leaves the journal once it is sent (F4).
+    func testAnExpenseThePersonDeletedIsKnownByItsTombstone() throws {
+        let (local, entry) = try receive(upstream, 1, rev: 2)
+        let stone: JSONValue = .object(["collection": .string("expenses"), "id": .string("EXP-1"), "deletedAt": .string("2026-12-22T09:00:00.000Z")])
+        var deleted = without(local, "expenses", "EXP-1")
+        XCTAssertEqual(split(deleted, upstream, [entry]).orders, ["PLA Black"])
+        var mac = upstream
+        mac["tombstones"] = .array([stone])
+        XCTAssertEqual(split(deleted, mac, [entry]).orders, [])
+        deleted["tombstones"] = .array([stone])
+        XCTAssertEqual(split(deleted, upstream, [entry]).orders, [])
     }
 
     func testABatchIsNeverCutThroughADelivery() throws {

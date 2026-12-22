@@ -329,6 +329,12 @@ enum PurchaseOrderBook {
                 guard now != there[key]?.value, now.map(EditJournal.fingerprint) == print else { continue }
                 keys.insert(key)
             }
+            // A delivery that has not landed waits whole: a spool edited after
+            // it is no longer as it wrote it, and gone up alone it would carry
+            // grams of a delivery the phone may still take back (#3545 F3).
+            if entry.kind == BookEdit.Kind.receiveGoods.rawValue, !landed(entry, baseline: baseline) {
+                keys.formUnion(written(entry).filter { here[$0]?.value != there[$0]?.value })
+            }
         }
         func changed(_ collection: String, _ pick: ([String: JSONValue]) -> Bool) {
             var was: [String: JSONValue] = [:]
@@ -388,6 +394,8 @@ enum PurchaseOrderBook {
         let name: String
         let record: JSONValue?
         let keys: Set<String>
+        /// Later edits on the same records that could not be kept, by name.
+        var undone: [String] = []
     }
 
     /// `local` without the deliveries that no longer stand whole.
@@ -404,13 +412,18 @@ enum PurchaseOrderBook {
     /// that LANDED (its new record, or its order as it wrote it, is upstream),
     /// whatever was edited since, and one with a record held for the owner.
     ///
-    /// Every record goes back to upstream's copy, a later edit on top of it
-    /// too: that edit was made on grams that are not there. An order upstream
-    /// has never seen (drafted here) goes back to how it was before the
-    /// receive, not away. Later receives on any of the same records come back
-    /// with it, newest first.
+    /// Only the receive is undone (#3545 F1). A record goes back to how it was
+    /// before it when another edit already waited there, else to upstream's
+    /// copy. An edit made since is kept when it changed nothing the receive
+    /// wrote (a note, a shelf); one that did (a weighing, filament used) was
+    /// made on grams that are not there, and is named in `undone`. An order
+    /// upstream has never seen (drafted here) goes back to the draft, not
+    /// away. Later receives on any of the same records come back with it,
+    /// newest first. `noted`: the rev each waiting edit started from
+    /// (`CompanionBook.baseRevs`).
     nonisolated static func takingBackSplitReceives(
-        local: [String: JSONValue], baseline: [String: JSONValue], journal: [EditJournal.Entry], held: Set<String>
+        local: [String: JSONValue], baseline: [String: JSONValue], journal: [EditJournal.Entry], held: Set<String>,
+        noted: [String: Double] = [:]
     ) -> (book: [String: JSONValue], taken: [TakenBack]) {
         var book = local, taken: [TakenBack] = []
         var live = journal.filter { $0.kind == BookEdit.Kind.receiveGoods.rawValue }.sorted { $0.seq < $1.seq }
@@ -422,15 +435,22 @@ enum PurchaseOrderBook {
                 reach.formUnion(written(entry)); back.append(entry)
             }
             for entry in back.reversed() {
-                let keys = written(entry)
-                taken.append(takenBack(entry, from: book))
-                var source = baseline
-                for key in keys where ImportHold.row(baseline, key) == nil {
-                    guard case .object(let was)? = entry.before[key]?.value else { continue }
+                var back = takenBack(entry, from: book)
+                for key in written(entry).sorted() {
+                    // Upstream's copy already, or deleted here since: as it is.
+                    guard let now = ImportHold.row(book, key), now != ImportHold.row(baseline, key) else { continue }
+                    let (row, kept) = undone(key, now: now, by: entry, baseline: baseline, journal: journal, noted: noted)
                     let collection = String(key[..<(key.firstIndex(of: "/") ?? key.endIndex)])
-                    source[collection] = .array(rows(source, collection) + [.object(was)])
+                    var source: [String: JSONValue] = [collection: .array(row.map { [.object($0)] } ?? [])]
+                    source["tombstones"] = baseline["tombstones"]
+                    book = ImportHold.overlay(book, from: source, keys: [key])
+                    // An expense goes with its delivery, and the strip keeps it.
+                    if !kept, collection != "expenses" {
+                        let id = String(key.dropFirst(collection.count + 1))
+                        back.undone.append(collection == "purchaseOrders" ? back.name : BookReader.recordName(collection, now, id: id))
+                    }
                 }
-                book = ImportHold.overlay(book, from: source, keys: keys)
+                taken.append(back)
             }
             let gone = Set(back.map(\.id))
             live.removeAll { gone.contains($0.id) }
@@ -438,24 +458,59 @@ enum PurchaseOrderBook {
         return (book, taken)
     }
 
+    /// `key` without `entry`'s receive, and whether every other edit on it is
+    /// kept. Nil: the receive made it, and it leaves.
+    private nonisolated static func undone(
+        _ key: String, now: [String: JSONValue], by entry: EditJournal.Entry, baseline: [String: JSONValue],
+        journal: [EditJournal.Entry], noted: [String: Double]
+    ) -> (row: [String: JSONValue]?, kept: Bool) {
+        func rev(_ row: [String: JSONValue]?) -> Double { if case .number(let n)? = row?["rev"] { return n }; return 0 }
+        var was: [String: JSONValue]?
+        if case .object(let o)? = entry.before[key]?.value { was = o }
+        let theirs = ImportHold.row(baseline, key)
+        // Another edit waited on it before the receive: every write moves the
+        // rev on from the one the waiting edits started from.
+        let without = theirs == nil || (was != nil && rev(was) > (noted[key] ?? rev(theirs))) ? was : theirs
+        guard let wrote = entry.after[key] ?? nil, EditJournal.fingerprint(.object(now)) != wrote else { return (without, true) }
+        // Edited since. The next edit's own "before" is what the receive left.
+        guard let without, let was,
+              let next = journal.filter({ $0.seq > entry.seq && $0.before[key] != nil }).min(by: { $0.seq < $1.seq }),
+              case .object(let left)? = next.before[key]?.value,
+              EditJournal.fingerprint(.object(left)) == wrote else { return (without, false) }
+        let stamps: Set<String> = ["rev", "updatedAt"]
+        let edited = Set(now.keys).union(left.keys).filter { !stamps.contains($0) && now[$0] != left[$0] }
+        guard edited.allSatisfy({ left[$0] == was[$0] }) else { return (without, false) }
+        var row = without
+        for field in edited.union(stamps) { row[field] = now[field] }
+        return (row, true)
+    }
+
+    /// Upstream has this receive: its new record (the expense, a new lot's
+    /// spool), or the order as it wrote it, whatever was edited since.
+    private nonisolated static func landed(_ entry: EditJournal.Entry, baseline: [String: JSONValue]) -> Bool {
+        written(entry).contains { key in
+            guard let theirs = ImportHold.row(baseline, key) else { return false }
+            if entry.before[key]?.value == nil { return true }
+            guard key.hasPrefix("purchaseOrders/"), let wrote = entry.after[key] ?? nil else { return false }
+            return EditJournal.fingerprint(.object(theirs)) == wrote
+        }
+    }
+
     private nonisolated static func isSplit(_ entry: EditJournal.Entry, local: [String: JSONValue], baseline: [String: JSONValue],
                                             journal: [EditJournal.Entry], held: Set<String>) -> Bool {
         let keys = written(entry)
-        guard keys.isDisjoint(with: held) else { return false }
+        guard keys.isDisjoint(with: held), !landed(entry, baseline: baseline) else { return false }
         var waits = false, settled = false
         for key in keys {
             let mine = ImportHold.row(local, key), theirs = ImportHold.row(baseline, key)
-            if entry.before[key]?.value == nil {
-                if theirs != nil { return false }   // landed: upstream has the record this receive made
-                // Made here and deleted here since: the person's own doing.
-                if mine == nil, journal.contains(where: { later in
-                    // `before` names every record an edit touched; `after` leaves out the removed ones.
-                    later.seq > entry.seq && later.before[key] != nil && (later.after[key] ?? nil) == nil
-                }) { continue }
-            } else if key.hasPrefix("purchaseOrders/"), let theirs, let wrote = entry.after[key] ?? nil,
-                      EditJournal.fingerprint(.object(theirs)) == wrote {
-                return false                        // landed: upstream has the order as this receive wrote it
-            }
+            // Made here and deleted here since: the person's own doing. The
+            // journal says so, or the delete's tombstone once its entry is
+            // gone (sent in an earlier batch). Nothing taken back leaves one.
+            if entry.before[key]?.value == nil, mine == nil,
+               ImportHold.tombstoned(local, key) || ImportHold.tombstoned(baseline, key) || journal.contains(where: { later in
+                   // `before` names every record an edit touched; `after` leaves out the removed ones.
+                   later.seq > entry.seq && later.before[key] != nil && (later.after[key] ?? nil) == nil
+               }) { continue }
             if mine != nil, mine != theirs { waits = true } else { settled = true }
         }
         return waits && settled
