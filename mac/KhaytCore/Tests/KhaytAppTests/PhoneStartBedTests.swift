@@ -89,6 +89,21 @@ struct PhoneStartBedTests {
         // A silence before the upload still is one.
         shop.printers.talkBegan(m.id, at: Self.t0.addingTimeInterval(600))
         #expect(bed() == 600)
+        // Finished, cleared, then idle: nothing reached the bed (R1), though it is a change.
+        await hear(try Self.said("Printing", progress: 99), 610)
+        await hear(try Self.said("FINISHED", progress: 100), 620)
+        #expect(bed() == 620)
+        await hear(try Self.said("IDLE", progress: 0), 630)
+        #expect(bed() == 620)
+        #expect(change() == 630)
+        await hear(try Self.said("Printing", progress: 0), 640)
+        #expect(bed() == 640)
+        await hear(try Self.said("IDLE", progress: 0), 650)
+        #expect(bed() == 650, "a print that ended without saying finished")
+        await hear(try Self.said("Printing", progress: 5), 660)
+        await hear(try Self.said("Error", progress: 5), 670)
+        await hear(try Self.said("IDLE", progress: 0), 680)
+        #expect(bed() == 670, "an error put right by hand")
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "PrinterWatch.swift" }?.text)
         let door = try #require(src.range(of: "func commanding<"))
         #expect(src[door.lowerBound...].prefix(900).contains("talkBegan(machine.id)"))
@@ -161,7 +176,9 @@ struct PhoneStartBedTests {
         #expect(!C.controlIsStale(.cancel, saidAgo: 60))
         #expect(C.controlIsStale(.cancel, saidAgo: 60.001))
         #expect(!C.controlIsStale(.cancel, saidAgo: 30, changedAgo: 1), "a silence, a pause or a resume does not refuse it")
-        #expect(C.controlIsStale(.cancel, saidAgo: 30, newPrintAgo: 29))
+        #expect(C.controlIsStale(.cancel, saidAgo: 30, newPrintAgo: 14.999))
+        #expect(!C.controlIsStale(.cancel, saidAgo: 30, newPrintAgo: 15), "a phone a few seconds slow")
+        #expect(C.controlIsStale(.cancel, saidAgo: 30, newPrintAgo: -3), "seen while the printer was being asked")
         #expect(!C.controlIsStale(.cancel, saidAgo: 30, newPrintAgo: 30))
         #expect(!C.controlIsStale(.cancel, saidAgo: 10, newPrintAgo: 30), "tapped for the new print")
         #expect(!C.controlIsStale(.cancel, saidAgo: -6, newPrintAgo: 5), "a phone whose clock runs ahead")
@@ -183,6 +200,14 @@ struct PhoneStartBedTests {
         #expect(began(r("printing", "a.gcode", 60), r("printing", "a.gcode", 1)))
         #expect(began(r("printing", "", 10), r("printing", "", 4)))
         #expect(!began(r("printing", "a.gcode", 9), r("printing", "a.gcode", 0)), "a small step back")
+        var a = r("printing", "a.gcode", 60), b = r("printing", "a.gcode", 1)
+        a.progressSource = "bytes"; b.progressSource = "layers"
+        #expect(!began(a, b), "Moonraker counts it another way now")
+        a.progressSource = "layers"
+        #expect(began(a, b))
+        b.type = "sdcp"
+        #expect(!began(a, b), "a layer count")
+        #expect(began(r("idle"), r("processing", "a.gcode")), "a Duet")
         #expect(!began(r("printing", "a.gcode", 60), r("printing", "", 61)), "a name dropped for a moment")
         #expect(!began(r("printing", "/usb/Bracket.gcode.3mf", 60), r("printing", "bracket.3mf", 61)), "one print, named two ways")
         #expect(!began(r("paused", "a.gcode", 60), r("printing", "a.gcode", 60)))
@@ -260,7 +285,24 @@ struct PhoneStartBedTests {
         #expect(abs(CloudPrinterCommandsTests.now.timeIntervalSince(said) - 80) < 1)
     }
 
-    @Test("a late Stop is answered stale and reaches no printer; one for a printer this Mac does not have stays quiet")
+    @Test("a Stop's age is the server's when it says; a Resume keeps the oldest, and one stamped ahead is late")
+    func whoseClock() throws {
+        typealias C = CloudPrinterCommandsTests
+        func said(_ verb: String, ago: TimeInterval, received: TimeInterval?) throws -> TimeInterval? {
+            CloudPrinterCommands.commands([try C.event("c", verb: verb, ago: ago, receivedAgo: received)],
+                                          dek: C.dek, now: C.now, handled: []).first?.said
+                .map { C.now.timeIntervalSince($0).rounded() }
+        }
+        #expect(try said("stop", ago: 100, received: 4) == 4, "a phone 96 s slow can still stop a print")
+        #expect(try said("stop", ago: 100, received: nil) == 100)
+        #expect(try said("resume", ago: 100, received: 4) == 100)
+        #expect(try said("stop", ago: -20, received: nil) == -20)
+        #expect(try said("resume", ago: -20, received: 4) == 4)
+        #expect(try #require(try said("resume", ago: -20, received: nil)) > 1_000_000, "late")
+        #expect(try said("resume", ago: -4, received: nil) == -4)
+    }
+
+    @Test("a late Stop is refused in words and reaches no printer; one for a printer this Mac does not have stays quiet")
     func lateStopAnswered() async throws {
         let shop = await T.sampleShop()
         // In memory, with no address: nothing here can reach a printer.
@@ -272,7 +314,9 @@ struct PhoneStartBedTests {
             return c
         }
         let late = await CloudPrinterCommands.answer(stop("PM1"), shop: shop, now: now)
-        #expect(late?["ok"] == .bool(false) && late?["reason"] == .string("stale"))
+        #expect(late == CloudPrinterCommands.late(.cancel, shop.words))
+        #expect(late?["reason"] == .string("refused") && late?["why"] == .string("stale"))
+        #expect(late?["message"] == .string(shop.words.callIt("mac.relay_stop_late")))
         #expect(shop.printers.phoneCommandedAt["PM1"] == nil, "nothing was sent")
         let other = await CloudPrinterCommands.answer(stop("NOPE"), shop: shop, now: now)
         #expect(other == nil)

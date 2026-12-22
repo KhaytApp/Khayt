@@ -11,9 +11,15 @@ public struct PrinterNewPrint: Sendable, Equatable {
     public struct Reading: Sendable, Equatable {
         public var state: String
         public var filename: String
-        public var progress: Double
-        public init(state: String, filename: String, progress: Double) {
+        /// Nil when the printer did not say.
+        public var progress: Double?
+        /// What the progress was counted from (`PrinterStatus.progressSource`).
+        public var progressSource: String?
+        /// The protocol (`PrinterStatus.type`).
+        public var type: String
+        public init(state: String, filename: String, progress: Double?, progressSource: String? = nil, type: String = "") {
             self.state = state; self.filename = filename; self.progress = progress
+            self.progressSource = progressSource; self.type = type
         }
     }
 
@@ -21,9 +27,9 @@ public struct PrinterNewPrint: Sendable, Equatable {
     public static let furthestApart: TimeInterval = 90
 
     /// The words that say a print is running. Not the whole busy class of
-    /// `printer-activity`: "updating" or "homing" is no print.
+    /// `printer-activity`: "updating" or "homing" is no print. "processing" is a Duet's.
     static let printingWords: Set<String> = [
-        "printing", "printing from sd", "running", "dropping", "exposing", "lifting",
+        "printing", "printing from sd", "running", "processing", "dropping", "exposing", "lifting",
     ]
     static let pausedWords: Set<String> = ["paused", "pausing", "pause"]
     static let finishedWords: Set<String> = [
@@ -71,13 +77,16 @@ public struct PrinterNewPrint: Sendable, Equatable {
     private static func began(_ before: Reading, _ after: Reading) -> Bool {
         let was = stem(before.filename), now = stem(after.filename)
         if !was.isEmpty, !now.isEmpty, was != now { return true }
-        // Back at the start: a second print of the same file, or of one with no name.
-        if before.progress >= 10, after.progress < 5 { return true }
+        // Back at the start: a second print of the same file, or of one with no name. Not
+        // when it is counted another way now (Moonraker: layers or bytes), and not for
+        // SDCP, whose number is a layer.
+        if after.type != "sdcp", before.progressSource == after.progressSource, let from = before.progress, let to = after.progress,
+           from >= 10, to < 5 { return true }
         let word = PhonePrinterSend.word(before.state)
         guard PhonePrinterSend.idleWords.contains(word) || finishedWords.contains(word) else { return false }
         // One stray "idle" in the middle of a print that plainly went on.
-        let wentOn = !was.isEmpty && was == now && after.progress >= 10 && after.progress >= before.progress
-        return !wentOn
+        guard !was.isEmpty, was == now, let from = before.progress, let to = after.progress else { return true }
+        return !(to >= 10 && to >= from)
     }
 
     /// A file's name without its folder or its slicer's extensions, so

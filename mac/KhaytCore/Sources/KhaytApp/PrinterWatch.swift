@@ -380,6 +380,7 @@ final class PrinterWatch {
         phoneCommandedAt = [:]
         newPrintAt = [:]
         newPrints = [:]
+        bedMovedAt = [:]
     }
 
     // MARK: - When a printer last changed what it was doing
@@ -401,7 +402,8 @@ final class PrinterWatch {
     private var newPrints: [Machine.ID: PrinterNewPrint] = [:]
 
     private func noteNewPrint(_ id: Machine.ID, _ status: KhaytEngine.PrinterStatus, now: Date) {
-        let said = PrinterNewPrint.Reading(state: status.state, filename: status.filename, progress: Double(status.progress))
+        let said = PrinterNewPrint.Reading(state: status.state, filename: status.filename, progress: Double(status.progress),
+                                           progressSource: status.progressSource, type: status.type)
         if let began = newPrints[id, default: PrinterNewPrint()].hear(said, at: now, talkEnded: ourTalkEnded[id]) {
             newPrintAt[id] = began
         }
@@ -434,11 +436,29 @@ final class PrinterWatch {
         return max(activity, silentUntil[id] ?? activity)
     }
 
-    /// `lastChangedAt`, or when its progress last moved: a print started outside
-    /// Khayt can climb under an idle word. What "Bed is clear" must be later than.
+    /// When something may last have reached this printer's bed: its first answer, a
+    /// change of what it was doing, or progress that ROSE (a print started outside
+    /// Khayt can climb under an idle word). What "Bed is clear" must be later than.
     func bedChangedAt(_ id: Machine.ID) -> Date? {
-        guard let changed = lastChangedAt(id) else { return nil }
-        return max(changed, cached(id, "progressChangedAt") ?? changed)
+        guard let moved = bedMovedAt[id] else { return nil }
+        return max(moved, silentUntil[id] ?? moved)
+    }
+    private var bedMovedAt: [Machine.ID: Date] = [:]
+
+    /// Finished, or an error, then idle is not a change here (the rebuild's review, R1):
+    /// nothing reaches the bed by it, and a person who cleared it before said so in time.
+    /// Progress falls back to 0 on that same step, so only a rise counts.
+    private func noteBed(_ id: Machine.ID, before: JSONValue, after: JSONValue, now: Date) {
+        func field(_ v: JSONValue, _ key: String) -> JSONValue? {
+            if case .object(let o) = v { return o[key] }; return nil
+        }
+        func number(_ v: JSONValue) -> Double? {
+            if case .number(let n)? = field(v, "progress") { return n }; return nil
+        }
+        let was = field(before, "activityClass"), next = field(after, "activityClass")
+        let emptied = (was == .string("finished") || was == .string("person")) && next == .string("idle")
+        let rose = (number(after) ?? 0) > (number(before) ?? 0)
+        if bedMovedAt[id] == nil || (was != next && !emptied) || rose { bedMovedAt[id] = now }
     }
 
     /// The edge into a finished print, for the printer's own photo.
@@ -487,6 +507,7 @@ final class PrinterWatch {
         guard let after = try? await engine.mergePoll(previous: before, status: row, now: now)
         else { return }
         pollCache[machineId] = after
+        noteBed(machineId, before: before, after: after, now: now)
         folded = true
         // A WRITE PER POLL WOULD BE A WRITE EVERY TEN SECONDS, per machine, for
         // a cache that changes when a print ENDS. The module answers "did a job
@@ -653,6 +674,7 @@ final class PrinterWatch {
             phoneCommandedAt[id] = nil
             newPrintAt[id] = nil
             newPrints[id] = nil
+            bedMovedAt[id] = nil
             finishCamera.forget(id)
             // The alert module's memory too, or a printer back in service
             // starts with an offline count or a stall clock from before.
@@ -785,10 +807,11 @@ final class PrinterWatch {
                                  _ command: () async throws -> T) async throws -> T {
         let engine = shop.engine
         talkBegan(machine.id)
-        defer { talkEnded(machine.id) }
         let token = try? await engine?.pollYieldBegin(machine.id)
         let result: Result<T, Error>
         do { result = .success(try await command()) } catch { result = .failure(error) }
+        // Only when it answered: a printer that did not was silent all the while.
+        if case .success = result { talkEnded(machine.id) }
         try? await engine?.pollYieldEnd(machine.id, token: token ?? nil)
         pollSoon(machine, shop: shop)
         return try result.get()

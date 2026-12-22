@@ -119,8 +119,9 @@ final class CloudPrinterCommands {
         var role: String = "owner"
         /// The poster's account (`by.account`): a send is answered only to it.
         var account: String = ""
-        /// When it was said: the OLDEST of its stamps, on the server's clock. Asked of
-        /// a Resume or a Stop (`lateControl`).
+        /// When it was said, on the server's clock. Asked of a Resume or a Stop
+        /// (`lateControl`). A Resume: the OLDEST of its stamps. A Stop: when the server
+        /// received it, if it says, so a phone whose clock is slow can still stop a print.
         var said: Date?
         /// For comparing what was read, apart from when.
         var withoutSaid: Command { var c = self; c.said = nil; return c }
@@ -165,16 +166,17 @@ final class CloudPrinterCommands {
     /// (`commandAgo`) is that command's. No known change (`changedAgo` nil, the printer
     /// did not answer): only the age applies.
     ///
-    /// STOP is refused over 60 s, or when a new print was SEEN to begin after the tap
-    /// (`newPrintAgo`). Nothing else refuses it (Dev Hub, Dec 22): in an emergency a Stop
-    /// that does nothing is worse than one that comes late.
+    /// STOP is refused over 60 s, or when a new print was SEEN to begin more than 15 s
+    /// after the tap (`newPrintAgo`): two clocks are compared, a few seconds apart.
+    /// Nothing else refuses it (Dev Hub, Dec 22): in an emergency a Stop that does
+    /// nothing is worse than one that comes late.
     nonisolated static func controlIsStale(_ verb: PrinterVerb, saidAgo: TimeInterval, changedAgo: TimeInterval? = nil,
                                            commandAgo: TimeInterval? = nil, newPrintAgo: TimeInterval? = nil) -> Bool {
         switch verb {
         case .pause: return false
         case .cancel:
             if saidAgo > Shop.relayedStopMaxAge { return true }
-            return newPrintAgo.map { $0 < saidAgo } ?? false
+            return newPrintAgo.map { $0 + clocksApart < saidAgo } ?? false
         case .resume:
             if saidAgo > Shop.relayedStartMaxAge { return true }
             guard let changedAgo, changedAgo < saidAgo else { return false }
@@ -184,6 +186,18 @@ final class CloudPrinterCommands {
     }
     /// How long after this Mac's own phone command a change is still that command's.
     nonisolated static let commandSettles: TimeInterval = 20
+    /// How much later than the tap a new print must begin to refuse the Stop.
+    nonisolated static let clocksApart: TimeInterval = 15
+    /// A reading this young is not asked again before a Stop.
+    nonisolated static let heardJustNow: TimeInterval = 15
+
+    /// A Resume or a Stop that came too late, in a shape every phone can show: one that
+    /// knows `why` has its own words, and an older one shows the sentence (it read a bare
+    /// `stale` as "could not be reached").
+    static func late(_ verb: PrinterVerb, _ words: Words) -> [String: JSONValue] {
+        ["ok": .bool(false), "reason": .string("refused"), "why": .string("stale"),
+         "message": .string(words.callIt(verb == .cancel ? "mac.relay_stop_late" : "mac.relay_resume_late"))]
+    }
 
     /// The refusal for a Resume or a Stop that must not be sent now, or nil to send it;
     /// `controlIsStale` on this Mac's own printer. Nil for a printer it does not watch, which the route answers. The printer is asked first, for at
@@ -194,22 +208,26 @@ final class CloudPrinterCommands {
     /// A RESUME NEEDS THE PRINTER'S OWN ANSWER (Dev Hub, Dec 22): it starts the machine
     /// moving, so one that did not answer just now is not resumed. A Stop goes ahead.
     static func lateControl(_ command: Command, _ verb: PrinterVerb, shop: Shop, now: Date) async -> [String: JSONValue]? {
-        let stale: [String: JSONValue] = ["ok": .bool(false), "reason": .string("stale")]
         guard verb != .pause, let machine = shop.machinesInUse.first(where: { $0.id == command.machineId }),
               PrinterWatch.notWatched(machine) == nil else { return nil }
-        guard let said = command.said else { return stale }
+        guard let said = command.said else { return late(verb, shop.words) }
         let began = Date()
-        if controlIsStale(verb, saidAgo: now.timeIntervalSince(said)) { return stale }
-        await askBriefly(machine, shop: shop)
-        let asked = Date()
-        func ago(_ d: Date?) -> TimeInterval? { d.map { asked.timeIntervalSince($0) } }
+        let saidAgo = now.timeIntervalSince(said)
+        if controlIsStale(verb, saidAgo: saidAgo) { return late(verb, shop.words) }
         let printers = shop.printers
+        let held = printers.readings[machine.id]
+        let heard = held?.status != nil && (held?.lastOkAt).map { began.timeIntervalSince($0) < heardJustNow } == true
+        if !(verb == .cancel && heard) { await askBriefly(machine, shop: shop) }
+        // A Stop's age is judged as it came: the wait for the printer is ours, not the
+        // person's. A Resume's counts it.
+        let asked = verb == .cancel ? began : Date()
+        func ago(_ d: Date?) -> TimeInterval? { d.map { asked.timeIntervalSince($0) } }
         let reading = printers.readings[machine.id]
         let answered = reading?.status != nil && (reading?.lastOkAt).map { $0 >= began } == true
-        if controlIsStale(verb, saidAgo: now.timeIntervalSince(said) + asked.timeIntervalSince(began),
+        if controlIsStale(verb, saidAgo: saidAgo + asked.timeIntervalSince(began),
                           changedAgo: answered ? ago(printers.lastChangedAt(machine.id)) : nil,
                           commandAgo: ago(printers.phoneCommandedAt[machine.id]),
-                          newPrintAgo: ago(printers.newPrintAt[machine.id])) { return stale }
+                          newPrintAgo: ago(printers.newPrintAt[machine.id])) { return late(verb, shop.words) }
         guard verb == .resume, !answered else { return nil }
         // The same answer as a command the printer did not take.
         return ["ok": .bool(false), "reason": .string("refused"),
@@ -220,18 +238,23 @@ final class CloudPrinterCommands {
     /// hold up a Stop. The ask itself goes on and is recorded when it answers.
     private static func askBriefly(_ machine: Machine, shop: Shop, limit: Duration = .seconds(5)) async {
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            var waiting: CheckedContinuation<Void, Never>? = done
-            func finish() { waiting?.resume(); waiting = nil }
+            let once = Once(done)
             let clock = Task { @MainActor in
                 try? await Task.sleep(for: limit)
-                finish()
+                once.finish()
             }
             Task { @MainActor in
                 await shop.printers.refresh(machine, shop: shop)
                 clock.cancel()
-                finish()
+                once.finish()
             }
         }
+    }
+    /// Resumes its continuation the first time, whoever comes first.
+    @MainActor private final class Once {
+        private var waiting: CheckedContinuation<Void, Never>?
+        nonisolated init(_ waiting: CheckedContinuation<Void, Never>) { self.waiting = waiting }
+        func finish() { waiting?.resume(); waiting = nil }
     }
 
     /// How far ahead of this Mac's clock a relayed START may be stamped (Fable, #3504).
@@ -308,8 +331,16 @@ final class CloudPrinterCommands {
             default: continue
             }
             var command = Command(id: id, machineId: machineId, action: action, role: role, account: by.account ?? "")
-            command.said = [Calendar.instant(event.at), Calendar.instant(said), event.receivedAt.flatMap { Calendar.instant($0) }]
-                .compactMap { $0 }.min()
+            let received = event.receivedAt.flatMap { Calendar.instant($0) }
+            let phone = [Calendar.instant(event.at), Calendar.instant(said)].compactMap { $0 }
+            if case .control(.cancel) = action, let received {
+                command.said = received
+            } else {
+                command.said = (phone + [received].compactMap { $0 }).min()
+                // Only the phone's clock to go by, and it runs ahead: as for a start.
+                if case .control(.resume) = action, received == nil,
+                   let newest = phone.max(), newest.timeIntervalSince(now) > startAhead { command.said = .distantPast }
+            }
             out.append(command)
         }
         return (out, spent)

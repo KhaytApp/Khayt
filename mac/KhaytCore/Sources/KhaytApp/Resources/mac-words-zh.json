@@ -4875,5 +4875,7 @@
  "mac.sendlog_ask_title": "清空手机发送的打印列表？",
  "mac.sendlog_ask_body": "Khayt 将不再知道手机已发送过什么。如果手机重复发送，打印可能会再次开始。请先检查打印机。",
  "mac.sendlog_not_cleared": "无法清空列表。请确认磁盘未满，然后重试。",
+ "mac.relay_stop_late": "打印机没有停止。您的停止指令到达得太晚。如果仍需停止，请再次按“停止”。",
+ "mac.relay_resume_late": "没有继续打印：指令到达得太晚，或打印机的状态此后已改变。请先检查打印机，然后重试。",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud 已保存你的新同步密码，但这台 Mac 未能完成登录。请用新的同步密码登录。"
 }
