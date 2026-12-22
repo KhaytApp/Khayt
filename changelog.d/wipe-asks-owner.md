@@ -1,0 +1,3 @@
+- Full wipe: Khayt now checks the owner's PIN or the recovery code itself before it deletes anything, and each check is good for one wipe. With only the operator lock on, the owner has to be signed in.
+- App security: the PIN asked for is always the owner's, even when a staff member's job title contains "admin".
+- The recovery code file no longer says a full wipe is the way back in if you lose both your PIN and the code, because a wipe asks for one of them. It now says the PIN can't be reset, and to keep a copy somewhere other than this computer.

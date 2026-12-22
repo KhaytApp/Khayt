@@ -7571,7 +7571,7 @@ async function fullWipeData() {
     return;
   }
   const wipeRes = await window.hubAPI.requestFullWipe();
-  if (wipeRes?.canceled) return;
+  if (wipeRes?.error === 'owner_only') toast(t('set.full_wipe_owner_only'), 'error', 7000);
 }
 
 function renderSecuritySettings() {

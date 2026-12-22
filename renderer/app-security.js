@@ -135,6 +135,10 @@
   }
 
   function getAdminOperator() {
+    // The owner by access level first: the title is free text, in any language,
+    // and a staff title holding "admin" is not the owner.
+    const owner = (operators || []).find(o => o && o.active !== false && o.roleKey === 'owner' && o.pinHash);
+    if (owner) return owner;
     const admins = (operators || []).filter(o => (o.role || '').toLowerCase().includes('admin'));
     if (admins.length) return admins[0];
     return (operators || []).find(o => o.pinHash) || null;
