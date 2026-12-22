@@ -58,6 +58,8 @@ enum SlicerRun {
         case towerOffBed
         /// The finished slice could not be read, so not checked.
         case unreadSlice
+        /// Objects of the plate that are not in the slice, and their names (`PlateObjects`).
+        case objectsLeftOut(Int, [String])
         /// PrusaSlicer (its name, here) would slice with its bare defaults (`StartCode.bareDefaults`).
         case noSettings(String)
 
@@ -72,6 +74,7 @@ enum SlicerRun {
             case .startCode(let problem): "The project's start code is \(problem.rawValue)."
             case .refusedSettings: "The slicer refused the project's settings."
             case .towerOffBed: "The prime tower would print outside the bed."
+            case .objectsLeftOut(let n, let names): "The slicer left out \(n) object(s): \(names.joined(separator: ", "))"
             case .unreadSlice: "The finished slice could not be read."
             case .noSettings(let name): "\(name) has no printer settings to slice with."
             }
@@ -91,10 +94,26 @@ enum SlicerRun {
             case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
             case .refusedSettings: words.callIt("mac.sf_settings_refused")
             case .towerOffBed: words.callIt("slicer.tower_off_bed")
+            case .objectsLeftOut(let n, let names):
+                ([words.callIt("slicer.objects_left_out", ["n": .string(words.numeral(n))])] + Self.few(names)).joined(separator: " ")
             case .unreadSlice: words.callIt("mac.sf_unread_slice")
             case .noSettings(let name): words.callIt("mac.sf_no_settings", ["slicer": .string(name)])
             }
         }
+
+        /// Names from a stranger's file: five at most, and not long ones.
+        private static func few(_ names: [String]) -> [String] {
+            if names.isEmpty { return [] }
+            return [names.prefix(5).map { String($0.prefix(80)) }.joined(separator: ", ") + (names.count > 5 ? ", …" : "")]
+        }
+    }
+
+    /// What was found in a finished slice, before it goes anywhere.
+    struct Look: Sendable, Equatable {
+        /// What keeps it off the printer.
+        var problem: Failure?
+        /// Khayt can't tell whether every object of the plate is in it.
+        var unsure = false
     }
 
     /// What the slicer said about the model.
@@ -333,11 +352,37 @@ enum SlicerRun {
         return try? JSONValue.decode(JSONValue.self, from: data)
     }
 
-    /// What keeps a finished slice off the printer. One that cannot be read is not sent:
-    /// nobody looked at where it prints.
-    static func problem(inSlice gcode: URL) -> Failure? {
-        guard let made = try? Data(contentsOf: gcode, options: .mappedIfSafe) else { return .unreadSlice }
-        return StartCode.towerOffBed(made) ? .towerOffBed : nil
+    /// The slice of `model`, looked at before anything is sent. One that cannot be read is not
+    /// sent: nobody looked at where it prints.
+    static func look(at gcode: URL, of model: URL) -> Look {
+        guard let made = try? Data(contentsOf: gcode, options: .mappedIfSafe) else { return Look(problem: .unreadSlice) }
+        // No slicer's command line refuses a prime tower beside the bed.
+        if StartCode.towerOffBed(made) { return Look(problem: .towerOffBed) }
+        guard model.pathExtension.lowercased() == "3mf" else { return Look() }
+        // Not readable: no reason to refuse, but it is said.
+        guard let parts = try? plateParts(model) else { return Look(unsure: true) }
+        let plate = gcode.lastPathComponent.firstMatch(of: /(?i)plate_([0-9]+)\.gcode$/).flatMap { Int($0.output.1) } ?? 1
+        let found = PlateObjects.leftOut(gcode: made, settings: parts.settings, build: parts.build, plate: plate)
+        return Look(problem: found.left > 0 ? .objectsLeftOut(found.left, found.names) : nil, unsure: found.unsure)
+    }
+
+    /// A project's object list, and the `<build>` at the end of its model: the mesh before it may
+    /// be hundreds of megabytes, so only the end is kept.
+    private static func plateParts(_ model: URL) throws -> (settings: String, build: String) {
+        let entries = try Zip.entries(of: model)
+        func entry(_ name: String) -> Zip.Entry? { entries.first { ("/" + $0.name).lowercased().hasSuffix("/" + name) } }
+        let settings = try entry("metadata/model_settings.config").map { String(decoding: try Zip.data(of: $0, in: model, limit: 64 << 20), as: UTF8.self) }
+        var end = Data()
+        let keep = 4 << 20
+        if let root = entry("3d/3dmodel.model") {
+            try Zip.stream(root, in: model) { chunk in
+                end.append(contentsOf: chunk)
+                if end.count > keep * 2 { end = Data(end.suffix(keep)) }
+                return true
+            }
+        }
+        let from = end.range(of: Data("<build".utf8), options: .backwards)?.lowerBound ?? end.startIndex
+        return (settings ?? "", String(decoding: end[from...], as: UTF8.self))
     }
 
     /// A directory of our own to slice into, so nothing lands beside the model.

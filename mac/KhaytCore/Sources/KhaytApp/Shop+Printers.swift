@@ -425,9 +425,11 @@ extension Shop {
     ///
     /// `shown`: what the Send sheet had on screen when Send was pressed. A start goes only
     /// if the check made here, now, finds nothing the shop was not shown.
+    ///
+    /// `waits`: why the shop should look before this file is started; it is sent, not started.
     func sendToPrinter(_ original: URL, machineId: String, startPrint wanted: Bool, jobId: String? = nil,
                        startGate: (@MainActor () -> String?)? = nil, byPhone: Bool = false,
-                       route: ForeignPrinter.Route = .sheet, shown: SendRule.Answer? = nil) async -> SendOutcome {
+                       route: ForeignPrinter.Route = .sheet, shown: SendRule.Answer? = nil, waits: String? = nil) async -> SendOutcome {
         guard let engine else { return .notSent }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             // Put under service or retired while the sheet was open: said,
@@ -468,7 +470,8 @@ extension Shop {
             return held
         }
         if let why = startGate?() { return .startRefused(why) }
-        let startPrint = wanted && checked.noStart == nil
+        let noStart = wanted ? checked.noStart ?? waits : nil
+        let startPrint = wanted && noStart == nil
         sendNote = nil
         printerProblem[machine.id] = nil
         printerBusy.insert(machine.id)
@@ -483,7 +486,7 @@ extension Shop {
                 return try await PrinterSend.send(file, to: machine, key: key, startPrint: startPrint, engine: engine)
             }
             let to: [String: JSONValue] = ["name": .string(machine.name)]
-            if let why = checked.noStart {
+            if let why = noStart {
                 sendNote = words.callIt("mac.sf_not_started", to) + " " + why
             } else {
                 sendNote = words.callIt(sent.started ? "mac.send_started" : "mac.send_uploaded", to)

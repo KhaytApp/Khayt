@@ -237,6 +237,36 @@ struct ConverterTests {
         #expect(!text.contains("Original Prusa MK4"), "the source printer survived the retarget")
     }
 
+    @Test("nothing of the old printer's that could run stays in a converted file: its sliced plate, its preset, G-code typed in at a height")
+    func oldPrinterLeavesNothing() async throws {
+        let dir = Self.temp()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appending(path: "in.3mf"), out = dir.appending(path: "out.3mf")
+        let old = "M1002 gcode_claim_action : 1"
+        func text(_ s: String) -> Data { Data(s.utf8) }
+        try ZipWrite.archive([
+            .init("[Content_Types].xml", text("<Types/>")), .init("3D/3dmodel.model", text("<model><resources/><build/></model>")),
+            .init("Metadata/project_settings.config", text(##"{"printer_model":"Bambu Lab A1","printer_settings_id":"Bambu Lab A1 0.4 nozzle","filament_colour":["#FF0000"],"filament_type":["PLA"],"machine_start_gcode":"\##(old)"}"##)),
+            .init("Metadata/machine_settings_1.config", text(#"{"machine_start_gcode":"\#(old)"}"#)),
+            .init("Metadata/filament_settings_1.config", text(#"{"inherits":"Bambu PLA Basic @BBL A1","filament_start_gcode":["\#(old)"]}"#)),
+            .init("Metadata/custom_gcode_per_layer.xml", text(#"<custom_gcodes_per_layer><plate><layer top_z="5" type="4" extra="\#(old)" gcode="\#(old)"/><layer top_z="7" type="0" gcode="tool_change"/></plate></custom_gcodes_per_layer>"#)),
+            .init("Metadata/slice_info.config", text(#"<config><plate><metadata key="printer_model_id" value="N2S"/><metadata key="prediction" value="4000"/></plate></config>"#)),
+            .init("Metadata/plate_1.gcode", text(old)), .init("Metadata/plate_1.gcode.md5", text("0")),
+        ]).write(to: source)
+        _ = try await Converter.convert(source, into: out, options: ["targetId": .string("snapmaker-u1")], engine: try Self.engine())
+        let entries = try Zip.entries(of: out)
+        #expect(!entries.contains { $0.name.contains("plate_1.gcode") || $0.name.contains("machine_settings_1") })
+        for entry in entries {
+            let said = String(decoding: try Zip.data(of: entry, in: out), as: UTF8.self)
+            #expect(!said.contains("gcode_claim_action") && !said.contains("N2S") && !said.contains("prediction"), "\(entry.name)")
+        }
+        let layers = try #require(entries.first { $0.name == "Metadata/custom_gcode_per_layer.xml" })
+        #expect(String(decoding: try Zip.data(of: layers, in: out), as: UTF8.self).contains("tool_change"), "a colour change stays")
+        let facts = await ForeignPrinter.facts(out)
+        #expect(facts.sliced == false && facts.carries == nil)
+    }
+
     /// A colour plan rewrites the paint codec inside the mesh, so for those
     /// two options the `.model` members come in with their bytes. This used to
     /// be refused outright and the shop sent to the other app.

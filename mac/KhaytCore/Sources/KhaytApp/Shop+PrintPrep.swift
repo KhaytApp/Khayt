@@ -149,24 +149,25 @@ extension Shop {
                                                      slicer: slicer.path, presets: .null) else {
             sendNote = words.callIt("slicer.fail"); return
         }
-        let sliced: Result<URL, SlicerRun.Failure> = await withCheckedContinuation { done in
+        let sliced: Result<(gcode: URL, unsure: Bool), SlicerRun.Failure> = await withCheckedContinuation { done in
             SlicerRun.queue.async {
                 do {
                     try SlicerRun.slice(input.model, with: slicer, argv: argv, allowed: true)
                     guard let gcode = SlicerRun.gcode(in: dir, expected: output) else {
                         done.resume(returning: .failure(.producedNothing(input.problem ?? ""))); return
                     }
-                    // No slicer's command line refuses a prime tower beside the bed.
-                    if let problem = SlicerRun.problem(inSlice: gcode) {
+                    // By the slicer's own name for it, which says the plate.
+                    let look = SlicerRun.look(at: gcode, of: input.model)
+                    if let problem = look.problem {
                         done.resume(returning: .failure(problem)); return
                     }
                     // Named after the model: the printer lists it, and the job
                     // records the file it ran (`recordPrintRun`).
                     let named = dir.appending(path: Self.slicedName(stem))
                     if (try? FileManager.default.moveItem(at: gcode, to: named)) != nil {
-                        done.resume(returning: .success(named))
+                        done.resume(returning: .success((named, look.unsure)))
                     } else {
-                        done.resume(returning: .success(gcode))
+                        done.resume(returning: .success((gcode, look.unsure)))
                     }
                 } catch let failure as SlicerRun.Failure {
                     done.resume(returning: .failure(failure))
@@ -191,7 +192,7 @@ extension Shop {
             let said = words.callIt("slicer.fail") + " " + why
             printerProblem[machine.id] = said
             sendNote = said
-        case .success(let gcode):
+        case .success(let (gcode, unseen)):
             // The picture a headless slice leaves out, from the project's own
             // plate picture (`SlicerPicture`): the printer's screen and
             // Moonraker show it. A file that cannot take one goes without.
@@ -203,7 +204,9 @@ extension Shop {
                 let open = made.carries == nil && ForeignPrinter.verdict(made.printerNames, for: machine, in: self) == .unknown
                 unsureSends[Self.unsureKey(model, machine.id)] = open ? unsure(made.printerNames, stamp: stamp, for: machine) : nil
             }
-            await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId, route: .ownSlice(sure: sure))
+            await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId, route: .ownSlice(sure: sure),
+                                // Nobody is asked between the slice and the send here: sent, not started, and why.
+                                waits: unseen ? words.callIt("sc.objects_unsure") + ". " + words.callIt("sc.objects_unsure_hint") : nil)
         }
     }
 

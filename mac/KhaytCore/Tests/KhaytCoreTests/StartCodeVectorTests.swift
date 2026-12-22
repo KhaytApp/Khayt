@@ -11,10 +11,49 @@ struct StartCodeVectorTests {
         guard case .object(let root) = try JSONValue.decode(JSONValue.self, from: data), case .array(let cases)? = root["cases"] else {
             Issue.record("no cases"); return
         }
-        #expect(cases.count >= 23)
+        #expect(cases.count >= 33)
         for item in cases {
             guard let row = SendRuleVectorTests.object(item) else { continue }
             #expect(StartCode.problem(row["config"])?.rawValue == SendRuleVectorTests.text(row["problem"]), "\(SendRuleVectorTests.text(row["name"]) ?? "")")
+        }
+    }
+
+    @Test("a finished file: the vectors the desktop's foreignCode is held to")
+    func finishedVectors() throws {
+        let data = try Data(contentsOf: InvoiceNumberOwedVectorTests.repo.appending(path: "test/fixtures/start-code-vectors.json"))
+        guard case .object(let root) = try JSONValue.decode(JSONValue.self, from: data), case .array(let cases)? = root["finished"] else {
+            Issue.record("no cases"); return
+        }
+        #expect(cases.count >= 5)
+        for item in cases {
+            guard let row = SendRuleVectorTests.object(item), let text = SendRuleVectorTests.text(row["text"]) else { continue }
+            #expect(.bool(StartCode.owner(of: text, model: SendRuleVectorTests.text(row["model"]) ?? "") != nil) == row["foreign"], "\(SendRuleVectorTests.text(row["name"]) ?? "")")
+        }
+    }
+
+    /// Every mark against every make, beside the desktop's own answer: a mark the Swift list
+    /// lacks, or one that takes a printer's own code for another's, shows here.
+    @Test("foreignCode: every mark on every make, as the desktop answers")
+    func everyMark() throws {
+        let js = try #require(JSContext())
+        js.evaluateScript(try String(contentsOf: InvoiceNumberOwedVectorTests.repo.appending(path: "lib/slicer-project.js"), encoding: .utf8))
+        let lib = try #require(js.evaluateScript("KhaytSlicerProject.foreignCode"))
+        #expect(!lib.isUndefined)
+        let lines = ["M1002 gcode_claim_action : 1", "m1002 judge_flag x", "M1002 S1", "M971 S11", "M971 X", "M622 J1", "M620 S1A", "M620 T1", "M142 P1 R35", "M142 P10",
+                     "M400 U1", "M400 U10", "M400", "G1 X-48.2 F3000", "G0 X-48", "G1  X-48 E1", "G1 X-480", "G1 X-4 Y8", "G1 Y1 X-48", "G2 X-48", "G9111 bedTemp=60", "G91110", "G91",
+                     "SM_PRINT_AUTO_FEED", "SM_PRINT_", "DEFECT_DETECTION_START", "ROUGHLY_CLEAN_NOZZLE_X", "TOOL_CHANGE_START T=1", "TOOL_CHANGE_STARTED",
+                     "DISABLE_ALL_SENSOR", "DISABLE_BOX_HEATER", "CLEAR_OOZE", "CLEAR_OOZES", "START_PRINT EXTRUDER_TEMP=220", "START_PRINT BED_TEMP=60", "PRINT_START",
+                     "  {if x > 1} M400 U1", "{if a}G1 X-48.2{endif}", "\tM971 S1", "; M971 S1", ";===== machine: A1 mini ====", ";==== H2D 2026", "; ===== X1C", ";===== A10 ====", " ;===== machine: A1 ="]
+        let models = ["", "Bambu Lab A1", "Bambu Lab A1 mini", "Bambu Lab P1P 0.4 nozzle", "Bambu Lab X1 Carbon", "Bambu Lab H2D Pro", "Bambu Lab", "Snapmaker U1", "Snapmaker J1", "Snapmaker U10",
+                      "Anycubic Kobra S1", "Qidi Q2", "QIDI X-Plus 4", "Creality K1 Max", "Crealityish", "Cubicon Style", "Tiertime UP600", "Voron 2.4 350", " Snapmaker U1 "]
+        for model in models {
+            for line in lines {
+                for named in ["", "0.20mm Standard @Creality K1Max", "Crealitylike", "0.2 @Voron"] {
+                    let text = "G28\n" + line + "\nG1 X1 Y1\n"
+                    let want = lib.call(withArguments: [text, model, named])?.toBool()
+                    #expect(want == (StartCode.owner(of: text, model: model, named: named) != nil), "\(model) | \(line) | \(named)")
+                }
+            }
         }
     }
 

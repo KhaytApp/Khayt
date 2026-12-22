@@ -383,13 +383,33 @@ struct ForeignPrinterTests {
     func unreadSlice() async throws {
         let b = try await Self.bench(Self.u1)
         defer { try? FileManager.default.removeItem(at: b.dir) }
-        #expect(SlicerRun.problem(inSlice: b.dir.appending(path: "gone.gcode")) == .unreadSlice)
+        #expect(SlicerRun.look(at: b.dir.appending(path: "gone.gcode"), of: b.dir.appending(path: "x.stl")) == .init(problem: .unreadSlice))
         // A slicer that leaves its file closed to everybody.
         let tool = b.dir.appending(path: "OrcaSlicer"), made = b.dir.appending(path: "made.txt")
         try Data("#!/bin/sh\ncp '\(made.path)' \"$1\"\nchmod 000 \"$1\"\n".utf8).write(to: tool)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
         await b.shop.sliceAndSend(try Self.project(b.dir, nil), machineId: "PM1", startPrint: true)
         #expect(b.problem == b.shop.words.callIt("slicer.fail") + " " + b.shop.words.callIt("mac.sf_unread_slice"))
+    }
+
+    @Test("a slice that lost an object is not sent; one that may have is sent, not started")
+    func objectsLeftOut() async throws {
+        let settings = #"<config><object id="2"><metadata key="name" value="Lid.stl"/></object><object id="4"><metadata key="name" value="Wheel.stl"/></object><plate><metadata key="plater_id" value="1"/><model_instance><metadata key="object_id" value="2"/><metadata key="instance_id" value="0"/></model_instance><model_instance><metadata key="object_id" value="4"/><metadata key="instance_id" value="0"/></model_instance></plate></config>"#
+        let model = #"<model><build><item objectid="2"/><item objectid="4"/></build></model>"#
+        let both = "\n; printing object Lid.stl id:0 copy 0\nG1 X1\n; printing object Wheel.stl id:1 copy 0\nG1 X2\n"
+        for (labels, sent) in [(both, true), (both.replacing("Wheel.stl id:1", with: "Lid.stl id:0"), nil), ("", false)] as [(String, Bool?)] {
+            let b = try await Self.bench(Self.u1 + labels)
+            defer { try? FileManager.default.removeItem(at: b.dir) }
+            let caught = Self.catching(b), url = b.dir.appending(path: "plate.3mf")
+            try ZipWrite.archive([.init("3D/3dmodel.model", Data(model.utf8)), .init("Metadata/model_settings.config", Data(settings.utf8))]).write(to: url)
+            await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true)
+            #expect(b.sliced && caught.started == sent, "\(labels)")
+            if sent == nil {
+                #expect(b.problem == b.shop.words.callIt("slicer.fail") + " " + b.shop.words.callIt("slicer.objects_left_out", ["n": .string("1")]) + " Wheel.stl")
+            } else if sent == false {
+                #expect(b.shop.sendNote?.contains(b.shop.words.callIt("sc.objects_unsure")) == true)
+            }
+        }
     }
 
     // MARK: - 3. A phone's send, 4. the sheet
