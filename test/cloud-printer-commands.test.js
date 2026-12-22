@@ -64,6 +64,7 @@ test('a new print this computer sent itself began by the end of its own send, no
   assert.equal(later.newPrintAt, T + 5000, 'kept while it goes on, across a missed poll');
 });
 
+for (const c of V.settledBy) test(`settled by another: ${c.name}`, () => assert.equal(CPC.settledBy(c.verb, c.answer), c.expect));
 for (const c of V.lateAnswer) test(`late answer: ${c.verb}`, () => assert.deepEqual(CPC.lateAnswer(c.verb), { status: c.status, body: c.body }));
 
 test('a control carries when it was said, and one stamped a little ahead still runs', () => {

@@ -22,6 +22,8 @@ test('a phone may start a print only on an idle printer whose bed was said clear
   for (const c of V.start) assert.equal(P.startGate(c.machine, c.live, c.opts), c.expect, c.why);
 });
 
+for (const c of V.refusedKept) test(`refused: ${c.name}`, () => assert.equal(P.keepsRefusal(c.start, c.reason), c.kept));
+
 test('R1: when something may last have reached the bed', () => {
   const PC = require('../lib/printer-poll-cache.js');
   for (const c of V.bedChanged) {

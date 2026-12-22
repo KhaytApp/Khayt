@@ -123,6 +123,17 @@ test('another computer\'s answers stay quiet: unknown-send, not-found, not-conne
   assert.equal(r.posted.length, 0);
 });
 
+test('a Resume or Stop another computer already did is not done again; one it could not do is tried here', async () => {
+  const said = (id, body) => ({ id: 50 + Number(id.slice(1)), kind: 'cmd-result', at: at(-1), ciphertext: { sealed: { ...body, id } } });
+  const r = rig({ page: { now: SERVER_NOW, events: [
+    ev(1, cmd({ id: 'c1', verb: 'resume' })), ev(2, cmd({ id: 'c2', verb: 'stop' })), ev(3, cmd({ id: 'c3', verb: 'stop' })), ev(4, cmd({ id: 'c4', verb: 'resume' })),
+    said('c1', { ok: true, state: 'printing' }), said('c2', { ok: false, reason: 'refused' }), said('c3', { ok: true, state: null }),
+  ] } });
+  await r.relay.start();
+  assert.deepEqual(r.calls.map((c) => c[2]), ['cancel', 'resume'], 'c2 and c4 only');
+  assert.deepEqual(r.posted.map((p) => p.id), ['r.c2', 'r.c4']);
+});
+
 test('every command that opened is remembered across a restart, run or not; another shop starts afresh', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-relay-'));
   try {
