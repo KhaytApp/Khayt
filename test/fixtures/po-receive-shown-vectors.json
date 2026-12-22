@@ -1,0 +1,121 @@
+{
+  "about": "lib/purchase-orders.js receive({shown}): the order as the sheet showed it when it opened. When the order in the book differs, another device received or closed it meanwhile, and the receipt is refused with reason 'changed' before anything else is looked at. `order` is the part of the row the rule reads; each case receives 1000 g onto a spool. The app reads the order again INSIDE the write.",
+  "cases": [
+    {
+      "name": "unchanged",
+      "order": {
+        "receivedSoFar": 0,
+        "status": "ordered"
+      },
+      "shown": {
+        "receivedSoFar": 0,
+        "status": "ordered"
+      },
+      "refused": false
+    },
+    {
+      "name": "nothing received yet reads as 0",
+      "order": {
+        "status": "ordered"
+      },
+      "shown": {
+        "receivedSoFar": 0,
+        "status": "ordered"
+      },
+      "refused": false
+    },
+    {
+      "name": "received in full on another device",
+      "order": {
+        "receivedSoFar": 1000,
+        "status": "received"
+      },
+      "shown": {
+        "receivedSoFar": 0,
+        "status": "ordered"
+      },
+      "refused": true
+    },
+    {
+      "name": "part of it received on another device",
+      "order": {
+        "receivedSoFar": 400,
+        "status": "partial"
+      },
+      "shown": {
+        "receivedSoFar": 0,
+        "status": "ordered"
+      },
+      "refused": true
+    },
+    {
+      "name": "a second part received on another device",
+      "order": {
+        "receivedSoFar": 800,
+        "status": "partial"
+      },
+      "shown": {
+        "receivedSoFar": 400,
+        "status": "partial"
+      },
+      "refused": true
+    },
+    {
+      "name": "the next part, as shown",
+      "order": {
+        "receivedSoFar": 400,
+        "status": "partial"
+      },
+      "shown": {
+        "receivedSoFar": 400,
+        "status": "partial"
+      },
+      "refused": false
+    },
+    {
+      "name": "closed by hand on another device",
+      "order": {
+        "receivedSoFar": 400,
+        "status": "received"
+      },
+      "shown": {
+        "receivedSoFar": 400,
+        "status": "partial"
+      },
+      "refused": true
+    },
+    {
+      "name": "a part taken back",
+      "order": {
+        "receivedSoFar": 0,
+        "status": "ordered"
+      },
+      "shown": {
+        "receivedSoFar": 400,
+        "status": "partial"
+      },
+      "refused": true
+    },
+    {
+      "name": "the same amount to two places",
+      "order": {
+        "receivedSoFar": 0.30000000000000004,
+        "status": "partial"
+      },
+      "shown": {
+        "receivedSoFar": 0.3,
+        "status": "partial"
+      },
+      "refused": false
+    },
+    {
+      "name": "an app that does not say what it showed is not checked",
+      "order": {
+        "receivedSoFar": 1000,
+        "status": "received"
+      },
+      "shown": null,
+      "refused": false
+    }
+  ]
+}

@@ -3124,6 +3124,7 @@
   "po.created_toast": "BC créé",
   "po.partial": "Partiellement reçu",
   "po.item_gone": "L'article de cette commande n'est plus dans le stock, rien n'a donc été reçu. Ajoutez-le à nouveau ou clôturez la commande manuellement.",
+  "po.changed": "Cette commande a été modifiée sur un autre appareil pendant que cette fenêtre était ouverte, rien n'a donc été reçu. Fermez la fenêtre et consultez à nouveau la commande.",
   "po.received_so_far": "Reçu jusqu'à présent",
   "po.receive_more": "Recevoir plus",
   "po.close_po": "Clôturer le BC",
