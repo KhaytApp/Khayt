@@ -47,7 +47,7 @@ struct CloudPrinterCommandsTests {
         #expect(run.map(\.id) == ["edge"])
     }
 
-    @Test("another computer's answer settles a command only when it went, or a Resume came too late")
+    @Test("another computer's answer settles only a Resume, one that went or came too late; never a Stop or a Pause")
     func answeredElsewhere() throws {
         func result(_ id: String, _ more: [String: JSONValue]) throws -> CloudPrinterCommands.Event {
             let blob = try SyncCrypto.seal(more.merging(["id": .string(id)]) { a, _ in a }, dek: Self.dek)
@@ -61,10 +61,11 @@ struct CloudPrinterCommandsTests {
         func settled(_ id: String, _ verb: PrinterVerb) -> Bool {
             (told[id] ?? []).contains { CloudPrinterCommands.settled(verb, by: $0) }
         }
-        for verb in [PrinterVerb.pause, .resume, .cancel] {
-            #expect(settled("went", verb) && !settled("away", verb) && !settled("new", verb))
+        #expect(settled("went", .resume) && settled("late", .resume))
+        #expect(!settled("away", .resume) && !settled("new", .resume))
+        for verb in [PrinterVerb.pause, .cancel] {
+            for id in ["went", "late", "away", "new"] { #expect(!settled(id, verb)) }
         }
-        #expect(settled("late", .resume) && !settled("late", .cancel) && !settled("late", .pause))
     }
 
     @Test("once per id: already handled, or twice in one page, runs once")

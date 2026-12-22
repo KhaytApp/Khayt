@@ -358,13 +358,14 @@ final class CloudPrinterCommands {
         return out
     }
 
-    /// Whether another computer's answer settles a Pause, Resume or Stop, so this one
-    /// leaves it (the #3540 review, M2): it went, and somebody may have paused again by
-    /// hand since; or it was a Resume that came too late, which it is here too. Any other
-    /// refusal settles nothing: a laptop at home that cannot reach the printer must not
-    /// keep the shop's own computer from acting. The desktop's `settledBy`.
+    /// Whether another computer's answer settles a Resume, so this one leaves it (the
+    /// #3540 review, M2): it went, and somebody may have paused again by hand since; or
+    /// it came too late, which it did here too. Any other refusal settles nothing: a
+    /// laptop at home that cannot reach the printer must not keep the shop's own computer
+    /// from acting. A Stop or a Pause is NEVER left to another computer's word (Dev Hub,
+    /// Dec 22): done twice it does no harm, and not done it might. The desktop's `settledBy`.
     nonisolated static func settled(_ verb: PrinterVerb, by answer: [String: JSONValue]) -> Bool {
-        answer["ok"] == .bool(true) || (verb == .resume && answer["why"] == .string("stale"))
+        verb == .resume && (answer["ok"] == .bool(true) || answer["why"] == .string("stale"))
     }
 
     /// Whether `payload`, sealed, is within the cloud's cap on an event's
