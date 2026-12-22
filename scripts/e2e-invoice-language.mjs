@@ -150,6 +150,14 @@ try {
   // language was not consulted at all.
   const others = await step('the delivery note, credit note and work order', () => window.evaluate(async () => {
     window.__invlangStep = 'setup';
+    // NO PRINT DIALOG. generateDeliveryNote and generateWorkOrder call window.print() 80 ms
+    // later, and window.print() is SYNCHRONOUS: it holds the window until the dialog closes.
+    // That fired in the middle of this step whenever the credit note's number took longer than
+    // 80 ms to come back from main, and the window then could not answer anything, not even
+    // the 5 s "where are you" (#3530's run, and twice before). The documents asking to print is
+    // counted instead, and checked below.
+    window.__prints = 0;
+    window.print = () => { window.__prints += 1; };
     settings.lang = 'de';
     settings.enableZatca = false;
     settings.invoiceBilingual = 'single';
@@ -174,6 +182,9 @@ try {
     await generateCreditNote(order, 50, 'test'); out.credit = inv();
     window.__invlangStep = 'generateWorkOrder';
     await generateWorkOrder('O1'); out.work = document.querySelector('#work-order-print-area').innerText;
+    window.__invlangStep = 'prints';
+    await new Promise((r) => setTimeout(r, 200));
+    out.prints = window.__prints;
     window.__invlangStep = 'done';
     return out;
   }));
@@ -182,6 +193,7 @@ try {
     ['credit note', others.credit, ['Gutschrift', 'Ausgestellt an', 'Betrag']],
     ['work order', others.work, ['Arbeitsauftrag', 'Kunde', 'Gewicht (g)']],
   ];
+  ok(others.prints === 3, `the delivery note, credit note and work order each asked to print (${others.prints} of 3)`);
   for (const [name, text, words] of german) {
     const missing = words.filter((w) => !text.includes(w));
     ok(missing.length === 0, `the ${name} is in German (missing: ${missing.join(', ') || 'none'})`);
@@ -214,9 +226,10 @@ try {
   // it, and it cost ten minutes of every full run.
   //
   // It is not the invoice render: launching the app, rendering one document
-  // and closing takes 142ms. Something this suite accumulates over its fifteen
-  // renders keeps the app from quitting, and what that is has not been found.
-  // Since `process.exit` on the next line is what actually ends the run, the
+  // and closing takes 142ms. The likely cause was found in Dec 2026: the work
+  // order's window.print() ran 80 ms after its step and held the window, close
+  // included. The print is now counted, not run (above). The deadline stays,
+  // because `process.exit` on the next line is what actually ends the run: the
   // close gets ten seconds to be tidy and then the run ends anyway.
   await Promise.race([
     electronApp.close().catch(() => {}),

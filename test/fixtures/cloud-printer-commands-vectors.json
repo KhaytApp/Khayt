@@ -1,0 +1,835 @@
+{
+  "about": "lib/cloud-printer-commands.js read(), the Mac's CloudPrinterCommands.read. `plain` stands for the opened seal (null: it did not open). `at: \"ahead\"` is a send stamped more than 5 s ahead (-Infinity / distantPast).",
+  "now": "2026-12-21T10:00:00Z",
+  "cases": [
+    {
+      "name": "pause, fresh and stamped, runs",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "pause"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "control",
+              "verb": "pause"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "stop is cancel",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "control",
+              "verb": "cancel"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "resume",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "resume"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "control",
+              "verb": "resume"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "unstamped: spent, never run",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "another kind is not read at all",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-result",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": []
+      }
+    },
+    {
+      "name": "a seal that does not open is not spent",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": null,
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": []
+      }
+    },
+    {
+      "name": "an empty id is not spent",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": []
+      }
+    },
+    {
+      "name": "the same id twice on a page runs once",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "pause"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        },
+        {
+          "id": 2,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "control",
+              "verb": "pause"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "an id already handled is neither run nor spent again",
+      "handled": [
+        "c1"
+      ],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": []
+      }
+    },
+    {
+      "name": "event at 121 s old: spent, not run",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:57:59Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "event at exactly 120 s old: runs",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:58:00Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "control",
+              "verb": "cancel"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "the phone's sealed at is required",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "sealed at 31 s ahead: spent, not run",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T10:00:31Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "sealed at 30 s ahead: runs",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T10:00:30Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "control",
+              "verb": "cancel"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "a stale receivedAt: spent, not run",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "stop"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          },
+          "receivedAt": "2026-12-21T09:56:40Z"
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "no machine: spent, not run",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "verb": "stop",
+            "at": "2026-12-21T09:59:55Z"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "an unknown verb: spent, not run",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "reboot"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "a missing role is carried as empty, for the caller to refuse",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "pause"
+          },
+          "by": {
+            "account": "acc-2"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "control",
+              "verb": "pause"
+            },
+            "role": "",
+            "account": "acc-2"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "files, with and without a job",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "files",
+            "jobId": "J1"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        },
+        {
+          "id": 2,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c2",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "files"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "files",
+              "jobId": "J1"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          },
+          {
+            "id": "c2",
+            "machineId": "M1",
+            "action": {
+              "kind": "files",
+              "jobId": null
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1",
+          "c2"
+        ]
+      }
+    },
+    {
+      "name": "send: the body without the relay's keys; when = the oldest stamp",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:50Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:40Z",
+            "verb": "send",
+            "computer": "PC-1",
+            "sendId": "send-aaaaaaaaaaaaaaaa",
+            "jobId": "J1",
+            "file": "fabc",
+            "start": true
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          },
+          "receivedAt": "2026-12-21T09:59:52Z"
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "send",
+              "body": {
+                "sendId": "send-aaaaaaaaaaaaaaaa",
+                "jobId": "J1",
+                "file": "fabc",
+                "start": true
+              },
+              "at": "2026-12-21T09:59:40Z",
+              "computer": "PC-1"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "send: one stamp more than 5 s ahead makes it said \"never\" (a start is stale)",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T10:00:06Z",
+            "verb": "send",
+            "computer": "PC-1",
+            "sendId": "send-aaaaaaaaaaaaaaaa",
+            "jobId": "J1",
+            "file": "fabc",
+            "start": true
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "send",
+              "body": {
+                "sendId": "send-aaaaaaaaaaaaaaaa",
+                "jobId": "J1",
+                "file": "fabc",
+                "start": true
+              },
+              "at": "ahead",
+              "computer": "PC-1"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "send without computer carries null (the caller refuses it)",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "send",
+            "sendId": "send-aaaaaaaaaaaaaaaa",
+            "jobId": "J1",
+            "file": "fabc"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "send",
+              "body": {
+                "sendId": "send-aaaaaaaaaaaaaaaa",
+                "jobId": "J1",
+                "file": "fabc"
+              },
+              "at": "2026-12-21T09:59:55Z",
+              "computer": null
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "name": "send-status needs its sendId",
+      "handled": [],
+      "events": [
+        {
+          "id": 1,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c1",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "send-status",
+            "sendId": "send-aaaaaaaaaaaaaaaa"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        },
+        {
+          "id": 2,
+          "kind": "cmd-printer",
+          "at": "2026-12-21T09:59:55Z",
+          "plain": {
+            "id": "c2",
+            "machineId": "M1",
+            "at": "2026-12-21T09:59:55Z",
+            "verb": "send-status"
+          },
+          "by": {
+            "role": "owner",
+            "account": "acc-1"
+          }
+        }
+      ],
+      "expect": {
+        "run": [
+          {
+            "id": "c1",
+            "machineId": "M1",
+            "action": {
+              "kind": "status",
+              "sendId": "send-aaaaaaaaaaaaaaaa"
+            },
+            "role": "owner",
+            "account": "acc-1"
+          }
+        ],
+        "spent": [
+          "c1",
+          "c2"
+        ]
+      }
+    }
+  ]
+}

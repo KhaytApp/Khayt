@@ -1509,7 +1509,7 @@ Cloud, so a phone or the PWA away from the shop sees the same printers.
 
 ### `POST /api/printer/{machineId}/{pause|resume|stop}`
 
-> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+> **Both computers** since desktop 4.17: the native Mac and `lib/lan-server.js` (`lib/phone-printer-send-host.js control`, through the printer card's own `sendPrinterCommand`). The desktop judges the shop's per-printer **"control"** limit on every spelling, as for Send ("send"), and does not ask its staff lock (M4). It cannot tell "nothing is printing" from the printer refusing, so it never answers `409 no-job`: that is a `502 refused` with the printer's words.
 
 A paired phone pausing, resuming or stopping a print. `stop` cancels the job (`cancel` is accepted too). The body is empty. The command is the Mac printer card's own path (`PrinterControl.send`), so the phone sends the printer exactly what the Mac's button would.
 
@@ -1713,7 +1713,7 @@ It is not refused while the printer is printing: a stamp made before a print end
 
 ### Send to printer from a phone: `GET /api/printer/{machineId}/files`, `POST /api/printer/{machineId}/send`, `GET /api/printer/sends/{sendId}`
 
-> **Contract, Dec 2026 (Dev Hub).** Served by the native Mac and, since desktop 4.17, by `lib/lan-server.js` (`lib/phone-printer-send-host.js`, the three LAN routes). The cloud relay verbs (`files`, `send`, `send-status`) are the Mac's only until the desktop's relay lands; a desktop from before 4.17 answers `404`, which the phone reads as "this computer cannot do it" (`not-offered`). The rules both ends hold are `lib/phone-printer-send.js`, held to `test/fixtures/phone-printer-send-vectors.json`. The Mac does not run that file: it holds itself to the vectors natively, as the iPhone does. iPhone frame: R9W19Jakt19nKs1yM5GEde 563:3 (approved Dec 20).
+> **Contract, Dec 2026 (Dev Hub).** Served by the native Mac and, since desktop 4.17, by `lib/lan-server.js` (`lib/phone-printer-send-host.js`, the three LAN routes). The cloud relay verbs (`files`, `send`, `send-status`) are served by both since desktop 4.17; a desktop from before 4.17 answers `404`, which the phone reads as "this computer cannot do it" (`not-offered`). The rules both ends hold are `lib/phone-printer-send.js`, held to `test/fixtures/phone-printer-send-vectors.json`. The Mac does not run that file: it holds itself to the vectors natively, as the iPhone does. iPhone frame: R9W19Jakt19nKs1yM5GEde 563:3 (approved Dec 20).
 
 A paired phone sends a job's sliced file to a printer, the Mac's **Send to printer** sheet (`SendToPrinterSheet`, `Shop.sendToPrinter`) asked from the phone. **The phone never holds the file and never talks to the printer.** It names a printer, a job and a file id from the list below. The Mac checks the file with the shared rules (`printer-upload check`, `send-checks sendChecks`) and sends its own bytes over its own connection, exactly as its own button would. The phone does not slice: a model is listed, but it is never sendable from a phone.
 
@@ -1784,6 +1784,12 @@ The state of one send, for the phone to poll (every 2 s while its sheet waits, t
 
 #### The same away from the shop: Khayt Cloud's relay
 
+> **Both computers** since desktop 4.17: the Mac's `CloudPrinterCommands` and the desktop's `lib/main/cloud-printer-relay.js`, which reads the commands with the shared `lib/cloud-printer-commands.js` (held to `test/fixtures/cloud-printer-commands-vectors.json`) and answers through the same host as its LAN routes. The desktop asks `GET /events?afterId=` (the server's cursor) every 15 s while Khayt Cloud is unlocked for the book's shop with a role that may write, and judges every age on the server's `now`.
+>
+> **The desktop's answers.** A `cmd-result` the cloud does not take (anything but 200) is logged by its status. A pause, resume, stop or send answer is posted once more on a 429, a 5xx or no answer, under the event `id` `r.<command id>`, so the cloud keeps one. The cloud takes a sealed answer of at most 3 KB: a `files` answer that would pass it keeps its rows from the top and adds `filesLeftOut` (how many it left out). A phone that does not read `filesLeftOut` shows the shorter list. A command id outside `[A-Za-z0-9._:-]{1,64}` is not run. A command that gets no answer from the printer in 60 s is not answered. After a 403 the desktop asks again 30 minutes later.
+>
+> **A send asked again over the other road.** A phone that changed roads asks again with the same `sendId`, body and printer, and is told how the send went (never a second send). The desktop's paired phones carry no Khayt Cloud account, so it cannot tell whether the account asking is the person the phone belongs to: a repeat from the **other** road (Wi-Fi ↔ Khayt Cloud) is answered; a different requester on the **same** road is `409 changed`.
+
 Three more `cmd-printer` verbs, sealed with the shop's key exactly as Pause/Resume/Stop (`{id, machineId, verb, at}`, answered by a sealed `cmd-result` with the same `id` whose body is the LAN answer above):
 
 - `files`: plus `jobId`. The answer is the `GET …/files` body.
@@ -1794,7 +1800,7 @@ The same reading, gate and once-per-`sendId` rule apply. **Who:** the Mac runs a
 
 **When:** **a relayed `send` with `start: true` is `409 stale` when the OLDEST of its stamps (the cloud's `receivedAt` when present, the event's `at`, the phone's sealed `at`) is more than 60 s before the Mac's clock, or when any of them is more than 5 s ahead of it**, sending nothing. No one clock can make a start look fresh. A start must never arrive later than the person meant it. Every command the Mac opens is spent, run or not, so one refused for its time never runs later. An upload-only `send` is not refused for age. A Mac that predates these verbs answers `cmd-result` `{"ok":false,"reason":"not-offered"}`, or nothing, which the phone shows as "Update Khayt on the Mac".
 
-**How a phone knows the route is there.** `GET /api/devices/self` carries `"can": ["printer-send"]` on a computer that serves the three routes, for a role that holds `machines:control` and whose per-printer "send" is on. The Mac also serves the relay verbs; the desktop does not yet, so a phone away from the shop's Wi-Fi gets no relayed answer from a desktop. Without it, the phone hides Send to printer.
+**How a phone knows the route is there.** `GET /api/devices/self` carries `"can": ["printer-send"]` on a computer that serves the three routes, for a role that holds `machines:control` and whose per-printer "send" is on. Both computers also serve the relay verbs (the desktop since 4.17). Without it, the phone hides Send to printer.
 
 ### `POST /api/machines/{machineId}/camera/awake`
 

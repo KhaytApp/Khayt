@@ -55,11 +55,25 @@ extension Shop {
         return ShopEventPublisher.stamp(date)
     }
 
+    /// How old a printer's answer may be and still let a phone start a print.
+    /// The poll runs every ten seconds, so a good answer is never older than
+    /// that while the watch runs. An older one comes from a stalled loop or a
+    /// Mac just back from sleep, so the printer is unknown.
+    nonisolated static let phoneStartFreshFor: TimeInterval = 90
+
     /// Whether a phone could start a print on `machine` now: nil, or why not.
-    func phoneStartGate(_ machine: Machine) -> String? {
+    ///
+    /// Only a FRESH answer counts. A failed poll (unreachable, 401/403) leaves
+    /// no status, and an answer older than `phoneStartFreshFor` is ignored.
+    /// Either way the printer is unknown, and unknown is `not-idle`: the last
+    /// "idle" heard is never passed on (the desktop's Fable review, Dec 21).
+    func phoneStartGate(_ machine: Machine, now: Date = Date()) -> String? {
         guard case .object(let row)? = machineRow(machine.id) else { return "bed-unknown" }
         var live: [String: JSONValue] = [:]
-        if let state = printers.readings[machine.id]?.status?.state { live["state"] = .string(state) }
+        if let seen = printers.readings[machine.id], let state = seen.status?.state,
+           now.timeIntervalSince(seen.at) <= Self.phoneStartFreshFor {
+            live["state"] = .string(state)
+        }
         // The jobs as the book holds them: their finishes, and the print runs
         // started on this machine (a start after the clear is on the bed).
         var book: [JSONValue] = []
@@ -113,6 +127,17 @@ extension Shop {
         return rbac.canPrinter(role: role, verb: verb, lockEnabled: true, limits: settingsDict["roleLimits"])
     }
 
+    /// The statuses no print run is written on (`lib/print-runs.js` CLOSED):
+    /// a send there would reach the printer and leave the job no record of it.
+    nonisolated static let phoneSendClosed: Set<String> = ["completed", "cancelled"]
+
+    /// The job a phone named, or nil when there is none or it is closed. Both
+    /// are `404 no-job`, as on the desktop (Fable review, Dec 21).
+    func phoneSendJob(_ id: String) -> Order? {
+        guard let job = orders.first(where: { $0.id == id }), !Self.phoneSendClosed.contains(job.status) else { return nil }
+        return job
+    }
+
     // MARK: - GET /api/printer/{machineId}/files?job=
 
     func phonePrinterFiles(_ machineId: String, jobId: String?) async -> (Int, String) {
@@ -123,7 +148,7 @@ extension Shop {
         case .success(let m): machine = m
         }
         guard let engine, let jobId, PhonePrinterSend.isJobId(jobId),
-              let job = orders.first(where: { $0.id == jobId }) else { return Self.refuse(404, "no-job") }
+              let job = phoneSendJob(jobId) else { return Self.refuse(404, "no-job") }
         let type = machine.printerApi?.type ?? ""
         var urls: [String: URL] = [:]
         var files: [PhonePrinterSend.File] = []
@@ -214,7 +239,7 @@ extension Shop {
         // pause and stop. A shop whose Mac sits at its lock screen still takes a
         // send from the owner's phone (beta.48 review, M4, decided for Turki).
         // The start gates (start literally true, idle, bed cleared) still hold.
-        guard let engine, let job = orders.first(where: { $0.id == body.jobId }) else { return refuse(404, "no-job") }
+        guard let engine, let job = phoneSendJob(body.jobId) else { return refuse(404, "no-job") }
         guard let url = phoneSendFiles(for: job).first(where: { $0.id == body.file })?.url else {
             return refuse(404, "no-file")
         }

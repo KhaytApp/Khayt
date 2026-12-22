@@ -85,9 +85,9 @@ test('wiring: started and stopped with the publisher, gated on cloud, and the ro
   const starts = main.match(/cloudCameraUploader\.start\(\)/g) || [];
   const publisherStarts = main.match(/livePrinterPublisher\.start\(\)/g) || [];
   assert.equal(starts.length, publisherStarts.length, 'started wherever the publisher starts (unlock)');
-  assert.equal((main.match(/livePrinterPublisher\.stop\(\); cloudCameraUploader\.shutdown\(\);/g) || []).length, 2, 'lock and a failed unlock');
+  assert.equal((main.match(/livePrinterPublisher\.stop\(\);(?: \w+\.stop\(\);)* cloudCameraUploader\.shutdown\(\);/g) || []).length, 2, 'lock and a failed unlock');
   assert.match(main, /app\.on\('will-quit', \(\) => \{ try \{ cloudCameraUploader\.shutdown\(\);/);
-  assert.match(main, /createCloudCameraUploader\(\{\s*session: \(\) => livePrinterPublisherSession\(\),\s*allowed: \(\) => outboundGate\.check\('cloud'\)\.allowed === true,/);
+  assert.match(main, /createCloudCameraUploader\(\{\s*session: \(\) => livePrinterSession\(\),\s*allowed: \(\) => outboundGate\.check\('cloud'\)\.allowed === true,/);
   assert.match(main, /still: \(id\) => require\('\.\/lib\/main\/webcam-proxy\.js'\)\.fetchStill\(lanServerStore, id\)/);
   assert.match(main, /seal: \(plain, dek\) => require\('\.\/lib\/sync-crypto\.js'\)\.encryptStore\(plain, dek\)/);
   assert.match(read('renderer/index.html'), /<script src="cloud-cameras\.js"><\/script>/);

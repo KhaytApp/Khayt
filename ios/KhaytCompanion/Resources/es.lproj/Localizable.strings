@@ -1837,6 +1837,7 @@
 "send.ask.start" = "Empezar a imprimir";
 "send.file.model" = "Un modelo: lamínalo antes en el Mac";
 "send.file.sliced" = "Laminado %@";
+"send.file.left_out" = "Sin mostrar: %@ más. Abre Khayt en la Wi-Fi del taller para ver todos los archivos.";
 "send.checks.warn" = "El Mac marcó este archivo para esta impresora. Revísalo antes de enviarlo.";
 "send.checks.ok" = "✓ No se encontraron problemas para esta impresora";
 "send.sending" = "Enviando a %@…";

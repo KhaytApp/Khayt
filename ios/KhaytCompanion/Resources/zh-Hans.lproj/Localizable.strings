@@ -1837,6 +1837,7 @@
 "send.ask.start" = "开始打印";
 "send.file.model" = "这是模型：请先在 Mac 上切片";
 "send.file.sliced" = "切片于 %@";
+"send.file.left_out" = "还有 %@ 个文件未显示。请在店里的 Wi-Fi 下打开 Khayt 查看全部文件。";
 "send.checks.warn" = "Mac 对此打印机上的这个文件有提示。发送前请检查。";
 "send.checks.ok" = "✓ 未发现此打印机的问题";
 "send.sending" = "正在发送到 %@…";
