@@ -1,0 +1,1 @@
+- A file sliced for another printer is told apart by its real model: an A1’s file no longer passes for an A1 mini, and a CORE One’s own file is no longer called another printer’s.
