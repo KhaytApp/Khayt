@@ -122,6 +122,23 @@ struct PhoneStartBedTests {
         #expect(shop.phoneStartGate(row, id: machine.id, now: now) == nil)
     }
 
+    @Test("a phone's own Stop, then idle, still needs a new \"Bed is clear\": the 20 s is for a late Stop only, never for the bed")
+    func phoneStopLeavesAPart() async throws {
+        let shop = await T.sampleShop()
+        let machine = try Self.loose()
+        let now = Date()
+        func row(clearedAgo: TimeInterval) -> [String: JSONValue] {
+            ["id": .string(machine.id), "bedClearedAt": .string(StoreWriter.iso(now.addingTimeInterval(-clearedAgo)))]
+        }
+        await shop.printers.record(machine, try Self.said("Operational"), shop: shop, now: now.addingTimeInterval(-80))
+        await shop.printers.record(machine, try Self.said("Printing", progress: 5), shop: shop, now: now.addingTimeInterval(-40))
+        shop.printers.phoneCommandSent(machine.id, at: now.addingTimeInterval(-12))
+        await shop.printers.record(machine, try Self.said("Operational", progress: 5), shop: shop, now: now.addingTimeInterval(-10))
+        #expect(shop.phoneStartGate(row(clearedAgo: 60), id: machine.id, now: now) == "bed-not-clear")
+        #expect(shop.phoneStartGate(row(clearedAgo: 11), id: machine.id, now: now) == "bed-not-clear", "said between the Stop and idle")
+        #expect(shop.phoneStartGate(row(clearedAgo: 5), id: machine.id, now: now) == nil)
+    }
+
     // MARK: - A relayed Resume or Stop that comes late (M1)
 
     @Test("a relayed Resume or Stop is stale after 60 s, or once the printer has changed since it was said")
