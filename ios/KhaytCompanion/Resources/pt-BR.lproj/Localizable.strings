@@ -1860,6 +1860,8 @@
 "send.why.stale" = "O início chegou tarde demais ao Mac, então nada foi enviado.";
 "send.why.unreadable" = "Não foi possível ler a resposta do Mac. Não se sabe se algo foi enviado.";
 "send.why.no_computer" = "Abra o Khayt uma vez no Wi-Fi da oficina para ele encontrar o Mac e depois envie daqui.";
+"send.why.not_saved" = "O computador não conseguiu salvar este envio, então nada foi enviado. Veja se o disco dele não está cheio e tente de novo.";
+"send.why.log_damaged" = "A lista de envios do computador está danificada, então nada foi enviado. Limpe a lista no computador e tente de novo.";
 "send.try_again" = "Tentar de novo";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

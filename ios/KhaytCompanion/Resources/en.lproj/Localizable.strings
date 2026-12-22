@@ -1860,6 +1860,8 @@
 "send.why.stale" = "The start reached the Mac too late, so nothing was sent.";
 "send.why.unreadable" = "The Mac’s answer couldn’t be read. Nothing is known to have been sent.";
 "send.why.no_computer" = "Open Khayt on the shop's Wi-Fi once so it can find the Mac, then send from here.";
+"send.why.not_saved" = "The computer couldn’t save this send, so nothing was sent. Check that its disk isn’t full, then try again.";
+"send.why.log_damaged" = "The computer’s list of sends is damaged, so nothing was sent. Clear the list on the computer, then try again.";
 "send.try_again" = "Try again";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

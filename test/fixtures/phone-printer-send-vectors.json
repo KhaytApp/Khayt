@@ -946,6 +946,24 @@
   {
    "answer": {
     "ok": false,
+    "reason": "send-failed",
+    "why": "not-saved",
+    "message": "x"
+   },
+   "expect": "send.why.not_saved"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "send-failed",
+    "why": "log-damaged",
+    "message": "x"
+   },
+   "expect": "send.why.log_damaged"
+  },
+  {
+   "answer": {
+    "ok": false,
     "reason": "device-key-required"
    },
    "expect": "printer.why.device"

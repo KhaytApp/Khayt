@@ -1860,6 +1860,8 @@
 "send.why.stale" = "開始の指示が Mac に届くのが遅すぎたため、何も送信されませんでした。";
 "send.why.unreadable" = "Mac の応答を読み取れませんでした。送信されたかは不明です。";
 "send.why.no_computer" = "一度ショップのWi-FiでKhaytを開いてMacを見つけてから、ここから送信してください。";
+"send.why.not_saved" = "コンピュータがこの送信を保存できなかったため、何も送信されませんでした。ディスクに空きがあるか確認して、もう一度お試しください。";
+"send.why.log_damaged" = "コンピュータの送信リストが壊れているため、何も送信されませんでした。コンピュータでリストを消去してから、もう一度お試しください。";
 "send.try_again" = "再試行";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

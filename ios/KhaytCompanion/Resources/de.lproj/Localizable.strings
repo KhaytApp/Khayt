@@ -1860,6 +1860,8 @@
 "send.why.stale" = "Der Start kam zu spät beim Mac an, daher wurde nichts gesendet.";
 "send.why.unreadable" = "Die Antwort des Macs war nicht lesbar. Es ist nicht bekannt, dass etwas gesendet wurde.";
 "send.why.no_computer" = "Öffne Khayt einmal im WLAN der Werkstatt, damit es den Mac findet, und sende dann von hier.";
+"send.why.not_saved" = "Der Computer konnte diese Sendung nicht speichern, daher wurde nichts gesendet. Prüfen Sie, ob seine Festplatte voll ist, und versuchen Sie es erneut.";
+"send.why.log_damaged" = "Die Liste der Sendungen auf dem Computer ist beschädigt, daher wurde nichts gesendet. Löschen Sie die Liste am Computer und versuchen Sie es erneut.";
 "send.try_again" = "Erneut versuchen";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

@@ -27,7 +27,7 @@ struct PhonePrinterSendVectorTests {
         #expect(Self.section("body").count == 10)
         #expect(Self.section("start").count == 16)
         #expect(Self.section("lastStarted").count == 2)
-        #expect(Self.section("replies").count == 29)
+        #expect(Self.section("replies").count == 31)
     }
 
     @Test func fileRows() async throws {

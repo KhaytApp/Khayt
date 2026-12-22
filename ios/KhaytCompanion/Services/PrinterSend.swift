@@ -177,7 +177,13 @@ enum PrinterSend {
         case "not-found": return "printer.why.not_found"
         case "not-connected", "not-watched": return "printer.why.not_connected"
         case "refused": return "printer.refused"
-        case "send-failed": return "send.why.failed"
+        case "send-failed":
+            // Refused before any upload: the computer could not record the send.
+            switch a.why {
+            case "not-saved": return "send.why.not_saved"
+            case "log-damaged": return "send.why.log_damaged"
+            default: return "send.why.failed"
+            }
         case "device-key-required": return "printer.why.device"
         case "role-scope": return "printer.why.role"
         case "read-only": return "printer.why.read_only"
