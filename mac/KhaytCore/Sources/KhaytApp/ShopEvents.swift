@@ -89,15 +89,33 @@ enum ShopEventPublisher {
         ]
     }
 
+    /// How an event is written, and so how it is measured: as the cloud measures it
+    /// (`JSON.stringify(ciphertext).length`), which leaves a "/" as it is. The default
+    /// encoder writes it as two characters, and base64 has a random number of them,
+    /// so one answer was under the cap when it was asked and over it when it was sent.
+    nonisolated static var wire: JSONEncoder {
+        let e = JSONEncoder()
+        e.outputFormatting = [.withoutEscapingSlashes]
+        return e
+    }
+
+    /// The payload sealed with its keys in one order: a dictionary's own order
+    /// differs from run to run, and the packed size with it.
+    nonisolated static func seal(_ payload: [String: JSONValue], dek: Data) throws -> SyncCrypto.Blob {
+        let e = JSONEncoder()
+        e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try SyncCrypto.sealBytes(try e.encode(payload), dek: dek)
+    }
+
     /// Seal and send one event.
     static func send(_ connection: CloudReader.Connection, token: String, dek: Data,
                      kind: String, at: String, payload: [String: JSONValue], id: String? = nil,
                      fetch: (URLRequest) async throws -> (Data, URLResponse)) async throws -> Outcome {
-        let sealed = try SyncCrypto.seal(payload, dek: dek)
-        guard try JSONEncoder().encode(sealed).count <= maxCiphertextBytes else { return .tooLarge }
+        let sealed = try seal(payload, dek: dek)
+        guard try wire.encode(sealed).count <= maxCiphertextBytes else { return .tooLarge }
         var request = try CloudReader.request(connection, token: token, method: "POST", tail: "/events")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(Body(id: id, kind: kind, at: at, ciphertext: sealed))
+        request.httpBody = try wire.encode(Body(id: id, kind: kind, at: at, ciphertext: sealed))
         let (_, response) = try await fetch(request)
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200: return .sent

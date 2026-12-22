@@ -111,6 +111,18 @@ struct CloudPrinterCommandsTests {
         more["filesLeftOut"] = .number(Double(80 - kept.count - 1))
         #expect(!CloudPrinterCommands.fits(more, dek: Self.dek))
 
+        // One size however often it is sealed, whatever order its keys were put in:
+        // `send` seals again, so an answer that fitted must still fit there.
+        func size(_ p: [String: JSONValue]) throws -> Int {
+            try ShopEventPublisher.wire.encode(try ShopEventPublisher.seal(p, dek: Self.dek)).count
+        }
+        let sizes = try Set((0..<60).map { i in
+            var o = Dictionary<String, JSONValue>(minimumCapacity: 8 << (i % 6))
+            for key in i % 2 == 0 ? cut.keys.sorted() : cut.keys.sorted().reversed() { o[key] = cut[key] }
+            return try size(o)
+        })
+        #expect(sizes.count == 1, "\(sizes.sorted())")
+
         // Anything else too large is not sent at all.
         let other: [String: JSONValue] = ["ok": .bool(false), "reason": .string(String(repeating: "x", count: 1)),
                                           "note": .array(big["files"].map { [$0] } ?? [])]

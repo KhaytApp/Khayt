@@ -2180,13 +2180,18 @@ const pollYield = require('./lib/poll-yield.js').createPollYield();
 // go after 20 s, so it cannot say "someone else is at this printer"; this can, and a phone's start
 // is refused while it does (Fable M-2 on #3527).
 const printersCommanded = new Map();
+// When this computer last sent to or commanded each printer, {from, to}: its polls step aside then, so
+// that time is not the printer's silence (lib/printer-poll-cache.js mergePollSuccess `held`).
+const printerHolds = require('./lib/main/printer-holds.js').createPrinterHolds();
 // The phones' printer host lan-server built (lib/phone-printer-send-host.js), for Khayt Cloud's relay.
 let phonePrinterHost = null;
 async function commanding(machine, fn) {
   const id = machine && machine.id ? String(machine.id) : '';
   if (id) printersCommanded.set(id, (printersCommanded.get(id) || 0) + 1);
+  if (id) printerHolds.begin(id, Date.now());
   try { return await fn(); } finally {
     if (id) {
+      printerHolds.end(id, Date.now());
       const left = (printersCommanded.get(id) || 1) - 1;
       if (left > 0) printersCommanded.set(id, left); else printersCommanded.delete(id);
     }
@@ -2223,7 +2228,7 @@ function pollPrinterSoon(machine, tries = 0) {
       const status = await fetchPrinterStatus(machine);
       if (pollYield.seq(id) !== sent || pollYield.yielding(id, Date.now())) return;
       const before = printerStatusCache[id];
-      printerStatusCache[id] = mergePollSuccess(before, status, Date.now());
+      printerStatusCache[id] = mergePollSuccess(before, status, Date.now(), printerHolds.of(id, Date.now()));
       if (completionIsNew(before, printerStatusCache[id])) persistCompletions().catch(() => {});
       noteHeadActuals(machine, before, printerStatusCache[id]);
       BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('printer-status-update', printerStatusCache));
@@ -2236,7 +2241,7 @@ async function freshPrinterReading(machine) {
   try {
     const st = await fetchPrinterStatus(machine);
     if (!st || st.ok === false) return null;
-    return mergePollSuccess(printerStatusCache[machine.id], st, Date.now());
+    return mergePollSuccess(printerStatusCache[machine.id], st, Date.now(), printerHolds.of(machine.id, Date.now()));
   } catch (_) { return null; }
 }
 /**
@@ -6435,6 +6440,7 @@ registerLanServer({
     // Pause, resume, stop: the printer card's own command, then the printer read again for the answer.
     command: (machine, verb) => yieldingFor(machine, () => sendPrinterCommand(machine, verb)),
     fresh: (machine) => freshPrinterReading(machine),
+    recheck: (machine) => pollPrinterSoon(machine),
     // The host lan-server built: Khayt Cloud's relay answers through the very same one.
     ready: (host) => { phonePrinterHost = host; },
     busy: (id) => pollYield.yielding(id, Date.now()) || printersCommanded.has(String(id)),
@@ -6979,7 +6985,7 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
         const status = await fetchPrinterStatus(machine);
         if (pollYield.seq(machine.id) !== sentBefore || pollYield.yielding(machine.id, Date.now())) continue;
         const before = printerStatusCache[machine.id];
-        printerStatusCache[machine.id] = mergePollSuccess(before, status, Date.now());
+        printerStatusCache[machine.id] = mergePollSuccess(before, status, Date.now(), printerHolds.of(machine.id, Date.now()));
         // A job just ended. This is the only moment its figures are true, and
         // now the only moment they are written down.
         if (completionIsNew(before, printerStatusCache[machine.id])) captured = true;
@@ -8139,6 +8145,7 @@ ipcMain.handle('hub:ai-extract', async (_e, { apiKey, model, system, request, im
   if (refusal) return refusal;
   const MAX_ATTEMPTS = 3;
   let lastError = 'AI request failed';
+  let shapeRetried = false;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     let res;
     try {
@@ -8180,8 +8187,12 @@ ipcMain.handle('hub:ai-extract', async (_e, { apiKey, model, system, request, im
     }
     // A 200 with no tool call: the stop reason says whether the model refused,
     // ran out of room, or paused — three different fixes, previously one
-    // message.
-    return { ok: false, error: aiTools.describeStop(out.stop) || 'No structured output returned' };
+    // message. Anything else (no call at all, a schema failure, a reason we do
+    // not know) gets a plain sentence and is asked again ONCE: each try is a
+    // paid answer on the shop's own key.
+    lastError = aiTools.describeStop(out.stop);
+    if (shapeRetried || !aiTools.retryStop(out.stop) || attempt + 1 >= MAX_ATTEMPTS) return { ok: false, error: lastError };
+    shapeRetried = true;
   }
   return { ok: false, error: lastError };
 });

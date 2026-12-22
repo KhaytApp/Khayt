@@ -3376,6 +3376,16 @@
       const at = members.findIndex((m) => /project_settings\.config$/i.test(m.name) && m.data != null);
       const proj = at >= 0 ? tryJson(members[at].data.toString('utf8')) : null;
       const count = proj && Array.isArray(proj.filament_colour) ? proj.filament_colour.length : 0;
+      const moves = (Array.isArray(opts.slotMap) && opts.slotMap.some((s, i) => s !== i))
+        || ((opts.mergeToSlots || Array.isArray(opts.plateColours)) && target.maxColors >= 1 && count > target.maxColors); // as planMerge
+      // Refused on the file as it came, before anything below changes it.
+      if (count && oneValuePerFilament(proj, target.flavour === 'bambu' && !moves).unclear && target.flavour === 'orca') {
+        return {
+          ok: false,
+          code: 'unclear_filaments',
+          error: 'This file lists more temperatures than filaments and doesn\u2019t say which belongs to which, so nothing was converted. Open it in the slicer it came from, save it again, and convert the new file.',
+        };
+      }
       if (proj) {
         const purge = fitPurgeTables(proj, target);
         const nozzles = fitNozzles(proj, target);
@@ -3388,17 +3398,8 @@
           members[at] = { name: members[at].name, data: JSON.stringify(proj, null, 4) };
         }
       }
-      const moves = (Array.isArray(opts.slotMap) && opts.slotMap.some((s, i) => s !== i))
-        || ((opts.mergeToSlots || Array.isArray(opts.plateColours)) && target.maxColors >= 1 && count > target.maxColors); // as planMerge
       if (count) {
         const one = oneValuePerFilament(proj, target.flavour === 'bambu' && !moves);
-        if (one.unclear && target.flavour === 'orca') {
-          return {
-            ok: false,
-            code: 'unclear_filaments',
-            error: 'This file lists more temperatures than filaments and doesn\u2019t say which belongs to which, so nothing was converted. Open it in the slicer it came from, save it again, and convert the new file.',
-          };
-        }
         if (one.config && one.config !== proj) {
           members = members.slice();
           members[at] = { name: members[at].name, data: JSON.stringify(one.config, null, 4) };

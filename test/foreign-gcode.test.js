@@ -225,3 +225,15 @@ test('PrusaSlicer with no settings may quote, but never slices a file to send', 
   assert.equal(ask('x.stl', '/a/PrusaSlicer', '--load /p.ini --export-gcode'), false);
   assert.equal(ask('x.stl', '/a/OrcaSlicer', ''), false);
 });
+
+test('a file whose filaments are unclear is refused before anything in it is changed', () => {
+  orcaDb.useRoots([]);
+  const src = Object.assign(source('Bambu Lab H2D'), { filament_colour: ['#000000', '#FFFFFF'], filament_type: ['PLA', 'PLA'],
+    filament_start_gcode: ['; a', '; b', '; c', '; d'], nozzle_temperature: ['210', '220', '230', '240'] });
+  for (const k of ['filament_self_index', 'filament_extruder_variant']) delete src[k];
+  const r = M.convertMembers(members(src), { targetId: 'snapmaker-u1' });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'unclear_filaments');
+});
+  assert.equal(M.convertMembers(members(only), { targetId: 'snapmaker-u1' }).code, 'unclear_filaments', 'judged on the G-code list too, before it is blanked');
+});
