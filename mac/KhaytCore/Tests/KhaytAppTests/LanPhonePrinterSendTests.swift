@@ -260,9 +260,10 @@ struct LanPhonePrinterSendTests {
         }
         let elsewhere = await shop.phonePrinterSend("M2", body: Self.body(start: .bool(true)), who: Self.me, now: now)
         #expect(Self.json(elsewhere.1)["reason"] == .string("changed"))
-        // The status route reads the same entry; a day later it is gone.
+        // The status route reads the same entry; a start is known for 30 days, then gone.
         #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now).0 == 200)
-        #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now.addingTimeInterval(24 * 3600 + 1)).0 == 404)
+        #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now.addingTimeInterval(24 * 3600 + 1)).0 == 200)
+        #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now.addingTimeInterval(PhonePrinterSend.keepStart + 1)).0 == 404)
         #expect(shop.phonePrinterSendStatus("not-a-send-id", who: Self.me, now: now).1.contains("unknown-send"))
     }
 
@@ -752,7 +753,7 @@ struct PhonePrinterSendReviewTests {
         // The bed rule reads the print runs the book holds (vectors: lastStarted, start).
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
         #expect(src.contains("lastStartedByMachine: PhonePrinterSend.lastStartedByMachine(book)"))
-        #expect(src.contains("busy: printerBusy.contains(machine.id)"))
+        #expect(src.contains("busy: printerBusy.contains(id) || sendingTo[id] != nil"))
     }
 
     @Test("a completed or cancelled job offers no files and takes no send: 404 no-job, as on the desktop")
