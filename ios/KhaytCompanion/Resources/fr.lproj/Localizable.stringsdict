@@ -402,6 +402,70 @@
 			<string>%d modifications de cet iPhone n’ont pas été livrées. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.</string>
 		</dict>
 	</dict>
+	<key>pair.left.signed_out</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Le Mac a déconnecté cet iPhone et 1 modification ne lui est jamais parvenue. Associez-le de nouveau à ce Mac pour l’envoyer, ou retirez l’atelier de cet iPhone.</string>
+			<key>other</key>
+			<string>Le Mac a déconnecté cet iPhone et %d modifications ne lui sont jamais parvenues. Associez-le de nouveau à ce Mac pour les envoyer, ou retirez l’atelier de cet iPhone.</string>
+		</dict>
+	</dict>
+	<key>pair.left.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification de cet iPhone n’est jamais arrivée à l’atelier. Reconnectez-vous au même atelier pour l’envoyer, ou retirez-le de cet iPhone.</string>
+			<key>other</key>
+			<string>%d modifications de cet iPhone ne sont jamais arrivées à l’atelier. Reconnectez-vous au même atelier pour les envoyer, ou retirez-le de cet iPhone.</string>
+		</dict>
+	</dict>
+	<key>pair.left.warning_unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification jamais arrivée à l’atelier est aussi supprimée, sans retour possible.</string>
+			<key>other</key>
+			<string>%d modifications jamais arrivées à l’atelier sont aussi supprimées, sans retour possible.</string>
+		</dict>
+	</dict>
+	<key>pair.left.confirm_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Retirer et supprimer 1 modification</string>
+			<key>other</key>
+			<string>Retirer et supprimer %d modifications</string>
+		</dict>
+	</dict>
 	<key>cloud.adopt.delete_n</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

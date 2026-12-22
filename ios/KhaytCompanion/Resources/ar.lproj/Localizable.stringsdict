@@ -602,6 +602,102 @@
 			<string>%d تعديل على هذا الـ iPhone لم تُسلَّم. سجّل الخروج أولاً من الإعدادات لفتح الورشة التجريبية.</string>
 		</dict>
 	</dict>
+	<key>pair.left.signed_out</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>سجّل الماك خروج هذا الهاتف، وبقي %d تعديل لم يصل إليه. أقرنه بذلك الماك من جديد لإرساله، أو أزل الورشة من هذا الـ iPhone.</string>
+			<key>one</key>
+			<string>سجّل الماك خروج هذا الهاتف، وبقي تعديل واحد لم يصل إليه. أقرنه بذلك الماك من جديد لإرساله، أو أزل الورشة من هذا الـ iPhone.</string>
+			<key>two</key>
+			<string>سجّل الماك خروج هذا الهاتف، وبقي تعديلان لم يصلا إليه. أقرنه بذلك الماك من جديد لإرسالهما، أو أزل الورشة من هذا الـ iPhone.</string>
+			<key>few</key>
+			<string>سجّل الماك خروج هذا الهاتف، وبقي %d تعديلات لم تصل إليه. أقرنه بذلك الماك من جديد لإرسالها، أو أزل الورشة من هذا الـ iPhone.</string>
+			<key>many</key>
+			<string>سجّل الماك خروج هذا الهاتف، وبقي %d تعديلاً لم تصل إليه. أقرنه بذلك الماك من جديد لإرسالها، أو أزل الورشة من هذا الـ iPhone.</string>
+			<key>other</key>
+			<string>سجّل الماك خروج هذا الهاتف، وبقي %d تعديل لم تصل إليه. أقرنه بذلك الماك من جديد لإرسالها، أو أزل الورشة من هذا الـ iPhone.</string>
+		</dict>
+	</dict>
+	<key>pair.left.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>على هذا الهاتف %d تعديل لم يصل إلى الورشة. اتصل بالورشة نفسها من جديد لإرساله، أو أزلها من هذا الـ iPhone.</string>
+			<key>one</key>
+			<string>على هذا الهاتف تعديل واحد لم يصل إلى الورشة. اتصل بالورشة نفسها من جديد لإرساله، أو أزلها من هذا الـ iPhone.</string>
+			<key>two</key>
+			<string>على هذا الهاتف تعديلان لم يصلا إلى الورشة. اتصل بالورشة نفسها من جديد لإرسالهما، أو أزلها من هذا الـ iPhone.</string>
+			<key>few</key>
+			<string>على هذا الهاتف %d تعديلات لم تصل إلى الورشة. اتصل بالورشة نفسها من جديد لإرسالها، أو أزلها من هذا الـ iPhone.</string>
+			<key>many</key>
+			<string>على هذا الهاتف %d تعديلاً لم تصل إلى الورشة. اتصل بالورشة نفسها من جديد لإرسالها، أو أزلها من هذا الـ iPhone.</string>
+			<key>other</key>
+			<string>على هذا الهاتف %d تعديل لم تصل إلى الورشة. اتصل بالورشة نفسها من جديد لإرسالها، أو أزلها من هذا الـ iPhone.</string>
+		</dict>
+	</dict>
+	<key>pair.left.warning_unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>يُحذف أيضاً %d تعديل لم يصل إلى الورشة، ولا يمكن استعادته.</string>
+			<key>one</key>
+			<string>يُحذف أيضاً تعديل واحد لم يصل إلى الورشة، ولا يمكن استعادته.</string>
+			<key>two</key>
+			<string>يُحذف أيضاً تعديلان لم يصلا إلى الورشة، ولا يمكن استعادتهما.</string>
+			<key>few</key>
+			<string>تُحذف أيضاً %d تعديلات لم تصل إلى الورشة، ولا يمكن استعادتها.</string>
+			<key>many</key>
+			<string>يُحذف أيضاً %d تعديلاً لم تصل إلى الورشة، ولا يمكن استعادتها.</string>
+			<key>other</key>
+			<string>يُحذف أيضاً %d تعديل لم تصل إلى الورشة، ولا يمكن استعادتها.</string>
+		</dict>
+	</dict>
+	<key>pair.left.confirm_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>إزالة وحذف %d تعديل</string>
+			<key>one</key>
+			<string>إزالة وحذف تعديل واحد</string>
+			<key>two</key>
+			<string>إزالة وحذف تعديلين</string>
+			<key>few</key>
+			<string>إزالة وحذف %d تعديلات</string>
+			<key>many</key>
+			<string>إزالة وحذف %d تعديلاً</string>
+			<key>other</key>
+			<string>إزالة وحذف %d تعديل</string>
+		</dict>
+	</dict>
 	<key>cloud.adopt.delete_n</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

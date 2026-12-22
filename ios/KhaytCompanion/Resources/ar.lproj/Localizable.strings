@@ -1392,6 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "حساب سحابة خيط هذا لورشة غير ورشة الماك. سجّل الدخول باسم %@.";
 "cloud.wrong_shop" = "حساب سحابة خيط هذا لورشة غير ورشة الماك. سجّل الدخول بالحساب الذي يستخدمه الماك.";
+"cloud.unsure_shop" = "يحمل هذا الـ iPhone تعديلات أُجريت مع الماك الذي سجّل خروجه، ولا يستطيع معرفة إن كانت هذه هي الورشة نفسها. لا تُرسل إلى هنا. أقرنه بذلك الماك من جديد لإرسالها.";
 "cloud.empty_shop" = "نسخة هذه الورشة على سحابة خيط فارغة. احتفظ هاتفك بنسخته.";
 "cloud.adopt.action" = "استخدم هذه الورشة بدلًا منها";
 "cloud.adopt.title" = "استخدام ورشة سحابة خيط هذه؟";
@@ -2410,6 +2411,17 @@
 "pair.copy_failed.body" = "تم الاقتران، لكن دفتر الورشة لم يصل إلى هذا الهاتف. من دونه لا يعرض الهاتف شيئًا بعيدًا عن الماك.";
 "pair.copy_failed.retry" = "حاول مرة أخرى";
 "pair.copy_failed.continue" = "المتابعة من دونه";
+"pair.left.title_named" = "«%@» ما زالت على هذا الـ iPhone";
+"pair.left.title" = "الورشة ما زالت على هذا الـ iPhone";
+"pair.left.remove_named" = "إزالة «%@» من هذا الـ iPhone";
+"pair.left.remove" = "إزالة هذه الورشة من هذا الـ iPhone";
+"pair.left.ask_named" = "إزالة «%@» من هذا الـ iPhone؟";
+"pair.left.ask" = "إزالة هذه الورشة من هذا الـ iPhone؟";
+"pair.left.nothing" = "لم يعد هذا الهاتف متصلاً بها. أزل سجلاتها وصورها، أو اتصل بها من جديد أدناه.";
+"pair.left.unknown" = "تعذّر على هذا الهاتف عدّ التعديلات التي لم تصل إليها. أقرنه بالماك الخاص بها من جديد لإرسالها، أو أزل الورشة من هذا الـ iPhone.";
+"pair.left.warning" = "تُحذف سجلاتها وصورها من هذا الـ iPhone.";
+"pair.left.warning_unknown" = "تعذّر على هذا الهاتف عدّ التعديلات التي لم تُرسل. يُحذف أي منها أيضاً ولا يمكن استعادته.";
+"pair.left.confirm" = "إزالة هذه الورشة";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "سينتقل %1$@ إلى %2$@";

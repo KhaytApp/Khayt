@@ -1392,6 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "此 Khayt Cloud 账户与你的 Mac 不是同一个店铺。请以 %@ 登录。";
 "cloud.wrong_shop" = "此 Khayt Cloud 账户与你的 Mac 不是同一个店铺。请使用你的 Mac 所用的账户登录。";
+"cloud.unsure_shop" = "此 iPhone 上有使用将其退出登录的那台 Mac 时所做的更改，无法确定这是否为同一店铺。这些更改不会发送到这里。请与那台 Mac 重新配对以发送。";
 "cloud.empty_shop" = "Khayt Cloud 上此店铺的副本是空的。你的 iPhone 保留了自己的副本。";
 "cloud.adopt.action" = "改用此店铺";
 "cloud.adopt.title" = "使用此 Khayt Cloud 店铺？";
@@ -2410,6 +2411,17 @@
 "pair.copy_failed.body" = "已配对，但店铺的账本没有传到这部手机。没有账本，离开 Mac 时手机将无法显示任何内容。";
 "pair.copy_failed.retry" = "重试";
 "pair.copy_failed.continue" = "不复制，继续";
+"pair.left.title_named" = "“%@”仍在此 iPhone 上";
+"pair.left.title" = "店铺仍在此 iPhone 上";
+"pair.left.remove_named" = "从此 iPhone 移除“%@”";
+"pair.left.remove" = "从此 iPhone 移除此店铺";
+"pair.left.ask_named" = "从此 iPhone 移除“%@”？";
+"pair.left.ask" = "从此 iPhone 移除此店铺？";
+"pair.left.nothing" = "此 iPhone 已不再与它连接。请移除其记录和图片，或在下方重新连接。";
+"pair.left.unknown" = "无法统计从未送达店铺的更改。请与该店铺的 Mac 重新配对以发送，或从此 iPhone 移除店铺。";
+"pair.left.warning" = "其记录和图片会从此 iPhone 删除。";
+"pair.left.warning_unknown" = "无法统计从未发送的更改。如有，也会一并删除，且无法恢复。";
+"pair.left.confirm" = "移除此店铺";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ 将移至%2$@";

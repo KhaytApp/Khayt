@@ -792,13 +792,36 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         XCTAssertTrue(SettingsCloudPage.leaveMessage(unsent: nil).hasSuffix(L10n.tr("cloud.leave.unsent_unknown")))
     }
 
+    /// The shop still on a signed-out phone (584:2): named when it is known,
+    /// and what is unsent is said, never guessed as nothing.
+    func testTheLeftShopSaysWhatRemovingDeletes() {
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        var shop = LeftShop(name: "Ward 3D", unsent: 1, signedOutByMac: true)
+        XCTAssertEqual(shop.title, "Ward 3D is still on this iPhone")
+        XCTAssertTrue(shop.body.contains("1 change never reached it"), shop.body)
+        XCTAssertEqual(shop.confirm, "Remove and delete 1 change")
+        shop.unsent = 3
+        XCTAssertTrue(shop.body.contains("3 changes never reached it"), shop.body)
+        XCTAssertTrue(shop.warning.contains("3 changes"))
+        shop.unsent = nil
+        XCTAssertEqual(shop.body, L10n.tr("pair.left.unknown"))
+        XCTAssertTrue(shop.warning.hasSuffix(L10n.tr("pair.left.warning_unknown")))
+        shop = LeftShop(name: nil, unsent: 0, signedOutByMac: true)
+        XCTAssertEqual(shop.title, "The shop is still on this iPhone")
+        XCTAssertEqual(shop.warning, L10n.tr("pair.left.warning"))
+        L10n.setLanguage(.ar)
+        XCTAssertEqual(LeftShop(name: nil, unsent: 2, signedOutByMac: true).confirm, "إزالة وحذف تعديلين")
+    }
+
     /// Every language has both, with the count in every form it uses.
     func testTheWarningIsInEveryLanguage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.stringsdict")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: Any], lang)
-            for key in ["settings.unpair.unsent", "settings.unpair.delete_n", "cloud.leave.unsent"] {
+            for key in ["settings.unpair.unsent", "settings.unpair.delete_n", "cloud.leave.unsent", "pair.left.signed_out",
+                        "pair.left.unsent", "pair.left.warning_unsent", "pair.left.confirm_n"] {
                 let entry = try XCTUnwrap(table[key] as? [String: Any], "\(lang) \(key)")
                 let forms = try XCTUnwrap(entry["n"] as? [String: Any], "\(lang) \(key)")
                 let other = try XCTUnwrap(forms["other"] as? String, "\(lang) \(key)")

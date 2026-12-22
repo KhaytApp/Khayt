@@ -1392,6 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "このKhayt CloudアカウントはMacとは別のショップです。%@ でサインインしてください。";
 "cloud.wrong_shop" = "このKhayt CloudアカウントはMacとは別のショップです。Macが使っているアカウントでサインインしてください。";
+"cloud.unsure_shop" = "このiPhoneには、サインアウトさせたMacで行った変更が残っていますが、同じショップかどうか確認できません。変更はここには送信されません。送信するには、そのMacともう一度ペアリングしてください。";
 "cloud.empty_shop" = "Khayt Cloud上のこのショップのコピーは空です。iPhoneは自分のコピーを保持しました。";
 "cloud.adopt.action" = "代わりにこのショップを使う";
 "cloud.adopt.title" = "このKhayt Cloudのショップを使いますか？";
@@ -2410,6 +2411,17 @@
 "pair.copy_failed.body" = "ペアリングはできましたが、お店の帳簿がこのiPhoneに届きませんでした。帳簿がないと、Macから離れた場所では何も表示されません。";
 "pair.copy_failed.retry" = "もう一度試す";
 "pair.copy_failed.continue" = "帳簿なしで続ける";
+"pair.left.title_named" = "「%@」がまだこのiPhoneに残っています";
+"pair.left.title" = "ショップがまだこのiPhoneに残っています";
+"pair.left.remove_named" = "「%@」をこのiPhoneから削除";
+"pair.left.remove" = "このショップをこのiPhoneから削除";
+"pair.left.ask_named" = "「%@」をこのiPhoneから削除しますか？";
+"pair.left.ask" = "このショップをこのiPhoneから削除しますか？";
+"pair.left.nothing" = "このiPhoneはもう接続されていません。記録と画像を削除するか、下からもう一度接続してください。";
+"pair.left.unknown" = "ショップに届かなかった変更の数を確認できませんでした。送信するにはショップのMacともう一度ペアリングするか、ショップをこのiPhoneから削除してください。";
+"pair.left.warning" = "記録と画像がこのiPhoneから削除されます。";
+"pair.left.warning_unknown" = "送信されなかった変更の数を確認できませんでした。残っている場合はそれも削除され、元に戻せません。";
+"pair.left.confirm" = "このショップを削除";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@を%2$@に移動します";

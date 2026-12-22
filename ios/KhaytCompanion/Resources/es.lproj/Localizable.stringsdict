@@ -402,6 +402,70 @@
 			<string>%d cambios de este iPhone no se han entregado. Cierra sesión primero en Ajustes para abrir el taller de ejemplo.</string>
 		</dict>
 	</dict>
+	<key>pair.left.signed_out</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>El Mac cerró la sesión de este iPhone y 1 cambio nunca le llegó. Vuelve a vincularlo con ese Mac para enviarlo, o quita el taller de este iPhone.</string>
+			<key>other</key>
+			<string>El Mac cerró la sesión de este iPhone y %d cambios nunca le llegaron. Vuelve a vincularlo con ese Mac para enviarlos, o quita el taller de este iPhone.</string>
+		</dict>
+	</dict>
+	<key>pair.left.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 cambio de este iPhone nunca llegó al taller. Vuelve a conectarte al mismo taller para enviarlo, o quítalo de este iPhone.</string>
+			<key>other</key>
+			<string>%d cambios de este iPhone nunca llegaron al taller. Vuelve a conectarte al mismo taller para enviarlos, o quítalo de este iPhone.</string>
+		</dict>
+	</dict>
+	<key>pair.left.warning_unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>También se borra 1 cambio que nunca llegó al taller, y no se puede recuperar.</string>
+			<key>other</key>
+			<string>También se borran %d cambios que nunca llegaron al taller, y no se pueden recuperar.</string>
+		</dict>
+	</dict>
+	<key>pair.left.confirm_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Quitar y borrar 1 cambio</string>
+			<key>other</key>
+			<string>Quitar y borrar %d cambios</string>
+		</dict>
+	</dict>
 	<key>cloud.adopt.delete_n</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

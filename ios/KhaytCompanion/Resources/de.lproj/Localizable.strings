@@ -1392,6 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Dieses Khayt Cloud-Konto gehört zu einer anderen Werkstatt als dein Mac. Melde dich als %@ an.";
 "cloud.wrong_shop" = "Dieses Khayt Cloud-Konto gehört zu einer anderen Werkstatt als dein Mac. Melde dich mit dem Konto an, das dein Mac verwendet.";
+"cloud.unsure_shop" = "Dieses iPhone enthält Änderungen, die mit dem Mac gemacht wurden, der es abgemeldet hat, und kann nicht erkennen, ob dies derselbe Shop ist. Sie werden nicht hierher gesendet. Koppele es erneut mit diesem Mac, um sie zu senden.";
 "cloud.empty_shop" = "Khayt Cloud hat eine leere Kopie dieser Werkstatt. Dein iPhone hat seine eigene behalten.";
 "cloud.adopt.action" = "Stattdessen diese Werkstatt verwenden";
 "cloud.adopt.title" = "Diese Khayt Cloud-Werkstatt verwenden?";
@@ -2410,6 +2411,17 @@
 "pair.copy_failed.body" = "Gekoppelt, aber das Buch des Shops hat dieses Telefon nicht erreicht. Ohne es zeigt das Telefon fern vom Mac nichts an.";
 "pair.copy_failed.retry" = "Erneut versuchen";
 "pair.copy_failed.continue" = "Ohne fortfahren";
+"pair.left.title_named" = "%@ ist noch auf diesem iPhone";
+"pair.left.title" = "Der Shop ist noch auf diesem iPhone";
+"pair.left.remove_named" = "%@ von diesem iPhone entfernen";
+"pair.left.remove" = "Diesen Shop von diesem iPhone entfernen";
+"pair.left.ask_named" = "%@ von diesem iPhone entfernen?";
+"pair.left.ask" = "Diesen Shop von diesem iPhone entfernen?";
+"pair.left.nothing" = "Dieses iPhone ist nicht mehr damit verbunden. Entferne die Daten und Bilder oder verbinde dich unten erneut.";
+"pair.left.unknown" = "Die Änderungen, die den Shop nie erreicht haben, konnten nicht gezählt werden. Koppele das iPhone erneut mit seinem Mac, um sie zu senden, oder entferne den Shop von diesem iPhone.";
+"pair.left.warning" = "Die Daten und Bilder werden von diesem iPhone gelöscht.";
+"pair.left.warning_unknown" = "Die nie gesendeten Änderungen konnten nicht gezählt werden. Vorhandene werden ebenfalls gelöscht und lassen sich nicht wiederherstellen.";
+"pair.left.confirm" = "Diesen Shop entfernen";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ wechselt zu %2$@";

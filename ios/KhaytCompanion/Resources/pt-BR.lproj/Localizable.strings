@@ -1392,6 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Esta conta do Khayt Cloud é de uma oficina diferente da do seu Mac. Entre como %@.";
 "cloud.wrong_shop" = "Esta conta do Khayt Cloud é de uma oficina diferente da do seu Mac. Entre com a conta que o seu Mac usa.";
+"cloud.unsure_shop" = "Este iPhone tem alterações feitas com o Mac que o desconectou e não consegue saber se esta é a mesma loja. Elas não são enviadas para cá. Pareie de novo com aquele Mac para enviá-las.";
 "cloud.empty_shop" = "O Khayt Cloud tem uma cópia vazia desta oficina. Seu iPhone manteve a própria.";
 "cloud.adopt.action" = "Usar esta oficina";
 "cloud.adopt.title" = "Usar esta oficina do Khayt Cloud?";
@@ -2410,6 +2411,17 @@
 "pair.copy_failed.body" = "Pareado, mas o livro da oficina não chegou a este celular. Sem ele, o celular não mostra nada longe do Mac.";
 "pair.copy_failed.retry" = "Tentar de novo";
 "pair.copy_failed.continue" = "Continuar sem ele";
+"pair.left.title_named" = "%@ ainda está neste iPhone";
+"pair.left.title" = "A loja ainda está neste iPhone";
+"pair.left.remove_named" = "Remover %@ deste iPhone";
+"pair.left.remove" = "Remover esta loja deste iPhone";
+"pair.left.ask_named" = "Remover %@ deste iPhone?";
+"pair.left.ask" = "Remover esta loja deste iPhone?";
+"pair.left.nothing" = "Este iPhone não está mais conectado a ela. Remova os registros e as imagens, ou conecte-se de novo abaixo.";
+"pair.left.unknown" = "Não foi possível contar as alterações que nunca chegaram à loja. Pareie de novo com o Mac dela para enviá-las, ou remova a loja deste iPhone.";
+"pair.left.warning" = "Os registros e as imagens dela são apagados deste iPhone.";
+"pair.left.warning_unknown" = "Não foi possível contar as alterações que nunca foram enviadas. Se houver alguma, ela também é apagada e não pode ser recuperada.";
+"pair.left.confirm" = "Remover esta loja";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ vai para %2$@";

@@ -427,9 +427,12 @@ final class ConnectionSettings: ObservableObject {
         !moveUnproven && (!pullBeforeSend || (!macIdentityKey.isEmpty && macIdentityKey == bookMacIdentity))
     }
 
-    func forgetMac(keepShop: Bool) {
+    /// `keepUnanswered`: the person has not been asked yet about what never
+    /// reached the Mac, so a manager's unanswered actions stay too. They are
+    /// kept under that Mac's own identity, so no other Mac is sent them.
+    func forgetMac(keepShop: Bool, keepUnanswered: Bool = false) {
         // A manager's unanswered route actions were this Mac's.
-        PendingRoutes.clearAll()
+        if !keepUnanswered { PendingRoutes.clearAll() }
         // The Mac's signed word ended this pairing, and what it said about
         // pairing with it: a cloud phone kept paired (`keepShop`) must not stay
         // held to it when it pairs another Mac (review of #3104, D).

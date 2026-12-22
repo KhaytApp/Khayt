@@ -166,6 +166,31 @@ final class SyncAuditTests: XCTestCase {
         XCTAssertFalse(api.otherShopEdits)
     }
 
+    /// Signed out by its Mac with a change waiting, then paired with ANOTHER
+    /// shop's Mac (#3547): nothing is sent there and nothing is deleted until
+    /// the person says remove it. Then the new shop's book takes the place.
+    func testTheLastShopsChangesGoOnlyWhenThePersonRemovesThem() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
+        try macHolds(shop(Self.job("B's own", paid: 0, rev: 9, updatedAt: "2026-12-02T10:00:00.000Z"), bookId: "book-B"))
+        let api = client()
+        settings?.bookMacIdentity = "mac-A"
+        settings?.macIdentityKey = "mac-B"
+        settings?.pullBeforeSend = true
+        do { _ = try await api.pullBook(into: book); XCTFail("refused") } catch {}
+        let left = await LeftShop.count(api, signedOut: false)
+        XCTAssertEqual(left.unsent, 1, "counted for the question")
+        XCTAssertEqual(try local()?["notes"], .string("shop A's edit"), "nothing deleted by pairing")
+        XCTAssertTrue(StaleMac.posted.isEmpty)
+
+        _ = try await api.pullBook(into: book, replacingLastShop: true)
+        XCTAssertEqual(try local()?["notes"], .string("B's own"))
+        XCTAssertFalse(api.otherShopEdits)
+        XCTAssertTrue(book.waitingEdits().rows.isEmpty)
+        _ = try await api.sendPendingChanges()
+        XCTAssertTrue(StaleMac.posted.isEmpty, "shop A's edit never reached shop B")
+    }
+
     /// A PIN pairing (no Mac identity) just made, no bookIds: can't tell, so
     /// it blocks and asks, never folds (re-check of #3076, item 1).
     func testAPinPairingThatCannotTellBlocksAndAsks() async throws {

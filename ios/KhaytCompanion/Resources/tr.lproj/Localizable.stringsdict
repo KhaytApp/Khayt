@@ -402,6 +402,70 @@
 			<string>Bu iPhone’daki %d değişiklik teslim edilmedi. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.</string>
 		</dict>
 	</dict>
+	<key>pair.left.signed_out</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Mac bu telefonun oturumunu kapattı ve 1 değişiklik ona hiç ulaşmadı. Göndermek için o Mac ile yeniden eşleyin ya da dükkânı bu iPhone’dan kaldırın.</string>
+			<key>other</key>
+			<string>Mac bu telefonun oturumunu kapattı ve %d değişiklik ona hiç ulaşmadı. Göndermek için o Mac ile yeniden eşleyin ya da dükkânı bu iPhone’dan kaldırın.</string>
+		</dict>
+	</dict>
+	<key>pair.left.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu telefondaki 1 değişiklik dükkâna hiç ulaşmadı. Göndermek için aynı dükkâna yeniden bağlanın ya da dükkânı bu iPhone’dan kaldırın.</string>
+			<key>other</key>
+			<string>Bu telefondaki %d değişiklik dükkâna hiç ulaşmadı. Göndermek için aynı dükkâna yeniden bağlanın ya da dükkânı bu iPhone’dan kaldırın.</string>
+		</dict>
+	</dict>
+	<key>pair.left.warning_unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Dükkâna hiç ulaşmayan 1 değişiklik de silinir ve geri getirilemez.</string>
+			<key>other</key>
+			<string>Dükkâna hiç ulaşmayan %d değişiklik de silinir ve geri getirilemez.</string>
+		</dict>
+	</dict>
+	<key>pair.left.confirm_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Kaldır ve 1 değişikliği sil</string>
+			<key>other</key>
+			<string>Kaldır ve %d değişikliği sil</string>
+		</dict>
+	</dict>
 	<key>cloud.adopt.delete_n</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

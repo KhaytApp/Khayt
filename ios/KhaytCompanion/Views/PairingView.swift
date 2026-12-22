@@ -43,6 +43,9 @@ struct PairingView: View {
     /// Why the first copy of the book failed (UI review P2): said, with Try again.
     @State private var copyFailure: String?
     @State private var sampleFailure: String?
+    /// The shop still on this phone (584:2), once it is counted.
+    @State private var leftShop: LeftShop?
+    @State private var askingRemove = false
     @FocusState private var pinFocused: Bool
     /// Pairing by number (C1): the offer the Mac made and this phone checked.
     @State private var ticket: KhaytAPIClient.CodePairTicket?
@@ -126,7 +129,9 @@ struct PairingView: View {
                 .accessibilityHidden(true)
             title(L10n.tr("pair.find.title"))
             lead(L10n.tr("pair.find.body"))
-            if settings.signedOutByMac {
+            if let leftShop {
+                leftShopCard(leftShop).padding(.top, 14)
+            } else if settings.signedOutByMac {
                 V2Note(text: L10n.tr("pair.signed_out"), tone: KhaytDesign.attention)
                     .padding(.top, 14)
             }
@@ -155,8 +160,63 @@ struct PairingView: View {
         }
         // Scoped to this step: browsing holds a network assertion, and there
         // is no reason to hold it while somebody types a PIN.
+        .task { leftShop = await countLeftShop() }
         .onAppear { browser.start() }
         .onDisappear { browser.stop() }
+    }
+
+    // MARK: The shop still on this phone (584:2)
+
+    private func countLeftShop() async -> LeftShop? {
+        guard onDone == nil, api.holdsLeftShop else { return nil }
+        return await LeftShop.count(api, signedOut: settings.signedOutByMac)
+    }
+
+    private func leftShopCard(_ shop: LeftShop) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(shop.title)
+                .font(.khayt(15, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(KhaytDesign.ink)
+            Text(shop.body)
+                .font(.khayt(13.5, relativeTo: .footnote))
+                .foregroundStyle(KhaytDesign.ink)
+            removeLink(shop).padding(.top, 6)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 6)
+        .khaytCardChrome()
+    }
+
+    private func removeLink(_ shop: LeftShop) -> some View {
+        Button { askingRemove = true } label: {
+            Text(shop.remove)
+                .font(.khayt(15, .semibold, relativeTo: .body))
+                .foregroundStyle(KhaytDesign.late)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isConnecting)
+        .confirmationDialog(shop.ask, isPresented: $askingRemove, titleVisibility: .visible) {
+            Button(shop.confirm, role: .destructive) { Task { await removeLeftShop() } }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(shop.warning)
+        }
+    }
+
+    private func removeLeftShop() async {
+        if step == .copyFailed {
+            // Paired with the new shop's Mac already: its book takes the place.
+            isConnecting = true
+            defer { isConnecting = false }
+            await copyTheBook(replacingLastShop: true)
+        } else {
+            api.unpair()
+            leftShop = nil
+        }
     }
 
     private var searchingRow: some View {
@@ -549,14 +609,15 @@ struct PairingView: View {
     /// again, and only "Continue without it" opens the app (UI review P2: it
     /// used to open an empty app as if all went well). A computer that serves
     /// no book (the Electron desktop) and a floor phone are not failures.
-    private func copyTheBook() async {
+    private func copyTheBook(replacingLastShop: Bool = false) async {
         do {
             let book = try CompanionBook.inSharedContainer()
-            _ = try await api.pullBook(into: book)
+            _ = try await api.pullBook(into: book, replacingLastShop: replacingLastShop)
             summary = await api.fetchPairingSummary()
         } catch {
             summary = nil
             if let why = Self.copyFailureReason(error) {
+                leftShop = api.otherShopEdits ? await LeftShop.count(api, signedOut: false) : nil
                 copyFailure = why
                 step = .copyFailed
                 CompanionHaptics.warning()
@@ -601,6 +662,11 @@ struct PairingView: View {
             }
             centredLink(L10n.tr("pair.copy_failed.continue")) { finished() }
                 .padding(.top, 8)
+            // The last shop's changes wait here, and this Mac keeps another
+            // shop: they are never sent to it. Removing them asks first.
+            if api.otherShopEdits, let leftShop {
+                removeLink(leftShop).frame(maxWidth: .infinity)
+            }
         }
     }
 
@@ -980,5 +1046,44 @@ private struct BigField: ViewModifier {
             .padding(.horizontal, 16)
             .frame(minHeight: 56)
             .khaytCardChrome()
+    }
+}
+
+/// What the pairing screen says of a shop still on this phone, and what
+/// removing it deletes. `unsent` nil: it could not be counted, which is said
+/// and is never "nothing".
+struct LeftShop: Equatable {
+    var name: String?
+    var unsent: Int?
+    var signedOutByMac: Bool
+
+    @MainActor
+    static func count(_ api: KhaytAPIClient, signedOut: Bool) async -> LeftShop {
+        LeftShop(name: api.heldShopName, unsent: await api.unsentBeforeSignOut(), signedOutByMac: signedOut)
+    }
+
+    private func named(_ key: String) -> String {
+        name.map { L10n.format("pair.left.\(key)_named", $0) } ?? L10n.tr("pair.left.\(key)")
+    }
+
+    var title: String { named("title") }
+    var remove: String { named("remove") }
+    var ask: String { named("ask") }
+
+    var body: String {
+        guard let unsent else { return L10n.tr("pair.left.unknown") }
+        guard unsent > 0 else { return L10n.tr("pair.left.nothing") }
+        return L10n.count(signedOutByMac ? "pair.left.signed_out" : "pair.left.unsent", unsent)
+    }
+
+    var warning: String {
+        let what = L10n.tr("pair.left.warning")
+        guard let unsent else { return what + "\n\n" + L10n.tr("pair.left.warning_unknown") }
+        return unsent > 0 ? what + "\n\n" + L10n.count("pair.left.warning_unsent", unsent) : what
+    }
+
+    var confirm: String {
+        guard let unsent, unsent > 0 else { return L10n.tr("pair.left.confirm") }
+        return L10n.count("pair.left.confirm_n", unsent)
     }
 }

@@ -150,6 +150,34 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertEqual(still, 1, "the edit stays pending for the Mac")
     }
 
+    /// The Mac signed this phone out with a change waiting and its book names
+    /// no cloud shop. Signing in to a cloud shop next folded that change in and
+    /// sent it there (#3547). It is asked about first; the same shop is not.
+    func testAMacsWaitingChangesAreNotFoldedIntoACloudShop() async throws {
+        try macBook(shopId: nil, email: nil)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "qc", engine: engine)
+        try cloud.setBase(shop(orders: 4), rev: 3)
+        let before = onDisk()
+        var held = sync()
+        held.editsAreAMacs = true
+        let (s, pushed) = try await held.push(session(Self.otherShop), holdsAGrant: true)
+        XCTAssertEqual(pushed, .refused(.wrongShop(macShop: "", email: nil)))
+        XCTAssertNil(s.seenRev)
+        XCTAssertEqual(onDisk(), before, "nothing folded, nothing deleted")
+        XCTAssertTrue(cloud.chain.isEmpty, "nothing sent")
+        XCTAssertEqual(KhaytAPIClient.refusalText(.wrongShop(macShop: "", email: nil)), L10n.tr("cloud.unsure_shop"))
+    }
+
+    func testOnlyAnIdBothBooksCarrySaysTheSameShop() {
+        func store(_ s: [String: JSONValue]) -> [String: JSONValue] { ["settings": .object(s)] }
+        let a = store(["bookId": .string("A")])
+        XCTAssertTrue(CloudSync.isSameShop(a, a, cloudShop: "s1"))
+        XCTAssertFalse(CloudSync.isSameShop(a, store(["bookId": .string("B")]), cloudShop: "s1"))
+        XCTAssertFalse(CloudSync.isSameShop(a, store([:]), cloudShop: "s1"))
+        XCTAssertFalse(CloudSync.isSameShop(store([:]), store([:]), cloudShop: "s1"))
+        XCTAssertTrue(CloudSync.isSameShop(store(["cloud": .object(["shopId": .string("s1")])]), store([:]), cloudShop: "s1"))
+    }
+
     // MARK: An empty copy
 
     func testAnEmptyPullOverABookIsRefusedEvenFromTheSameShop() async throws {

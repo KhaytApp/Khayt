@@ -1392,6 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Ce compte Khayt Cloud correspond à un autre atelier que celui de votre Mac. Connectez-vous en tant que %@.";
 "cloud.wrong_shop" = "Ce compte Khayt Cloud correspond à un autre atelier que celui de votre Mac. Connectez-vous avec le compte qu’utilise votre Mac.";
+"cloud.unsure_shop" = "Cet iPhone contient des modifications faites avec le Mac qui l’a déconnecté et ne peut pas savoir s’il s’agit du même atelier. Elles ne sont pas envoyées ici. Associez-le de nouveau à ce Mac pour les envoyer.";
 "cloud.empty_shop" = "Khayt Cloud détient une copie vide de cet atelier. Votre iPhone a gardé la sienne.";
 "cloud.adopt.action" = "Utiliser plutôt cet atelier";
 "cloud.adopt.title" = "Utiliser cet atelier Khayt Cloud ?";
@@ -2410,6 +2411,17 @@
 "pair.copy_failed.body" = "Associé, mais le registre de l’atelier n’est pas arrivé sur ce téléphone. Sans lui, le téléphone n’affiche rien loin du Mac.";
 "pair.copy_failed.retry" = "Réessayer";
 "pair.copy_failed.continue" = "Continuer sans";
+"pair.left.title_named" = "%@ est encore sur cet iPhone";
+"pair.left.title" = "L’atelier est encore sur cet iPhone";
+"pair.left.remove_named" = "Retirer %@ de cet iPhone";
+"pair.left.remove" = "Retirer cet atelier de cet iPhone";
+"pair.left.ask_named" = "Retirer %@ de cet iPhone ?";
+"pair.left.ask" = "Retirer cet atelier de cet iPhone ?";
+"pair.left.nothing" = "Cet iPhone n’y est plus connecté. Retirez ses données et ses images, ou reconnectez-vous ci-dessous.";
+"pair.left.unknown" = "Les modifications qui ne sont jamais arrivées à l’atelier n’ont pas pu être comptées. Associez de nouveau l’iPhone à son Mac pour les envoyer, ou retirez l’atelier de cet iPhone.";
+"pair.left.warning" = "Ses données et ses images sont supprimées de cet iPhone.";
+"pair.left.warning_unknown" = "Les modifications jamais envoyées n’ont pas pu être comptées. S’il y en a, elles sont aussi supprimées, sans retour possible.";
+"pair.left.confirm" = "Retirer cet atelier";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ passe à %2$@";
