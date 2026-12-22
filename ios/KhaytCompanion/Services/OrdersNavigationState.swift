@@ -24,6 +24,15 @@ final class OrdersNavigationState: ObservableObject {
 
     func openMachines() { machinesTabRequest += 1 }
 
+    /// Asked for every open job: the list may be on History, a chip or a search.
+    @Published var pendingAllJobs = false
+
+    /// Jobs, or Quotes, with nothing filtered out: to look for a copy.
+    func lookFor(quote: Bool) {
+        if !quote { pendingAllJobs = true }
+        openOrders(filter: quote ? .quote : nil)
+    }
+
     func openOrders(filter: OrderStatus? = nil) {
         pendingStatusFilter = filter
         ordersTabRequest += 1

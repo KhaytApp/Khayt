@@ -42,6 +42,28 @@ enum DuplicateAsk {
         }
     }
 
+    /// How long after the first try the same request may go again. The host
+    /// answers a repeat with the first copy for 48 hours (a money key,
+    /// docs/LAN_API.md) and would make a SECOND one after that.
+    static let askAgainFor: TimeInterval = 24 * 3600
+
+    /// Whether a held try may be sent again: its bytes are here and it is
+    /// young enough. Never one from an app that kept no time or no bytes, nor
+    /// one "sent" after now (the phone's clock was moved).
+    static func mayAskAgain(_ held: PendingRoutes.Entry, now: Date = Date()) -> Bool {
+        guard let body = held.body, PendingRoutes.digest(body) == held.digest, let sent = held.sentAt else { return false }
+        let age = now.timeIntervalSince(sent)
+        return age >= 0 && age < askAgainFor
+    }
+
+    /// What a held try asked for, for the sheet. Nil: this phone does not know.
+    static func asked(_ held: PendingRoutes.Entry) -> Change? {
+        guard let body = held.body,
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: body) else { return nil }
+        func s(_ k: String) -> String? { if case .string(let v)? = o[k] { return v }; return nil }
+        return Change(project: s("project"), dueDate: s("dueDate"), machineId: s("machineId"))
+    }
+
     /// The request's body, checked here by the host's own rules (§2), so the
     /// sheet says what is wrong before anything travels. Only the keys set.
     static func body(_ change: Change, isQuote: Bool) throws -> [String: JSONValue] {
