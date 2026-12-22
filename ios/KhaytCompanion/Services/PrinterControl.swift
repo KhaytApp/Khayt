@@ -129,16 +129,23 @@ enum PrinterRoads {
     /// the Wi-Fi request carries no id the Mac could know the second one by.
     static func run(_ verb: PrinterVerb, macInReach: Bool, hasCloud: Bool, answersSoon: () async -> Bool,
                     lan: () async -> Lan, cloud: () async -> PrinterReply) async -> PrinterReply {
-        var tryLan = macInReach
+        var tryLan = macInReach, mayBeDone = false
         if tryLan, hasCloud { tryLan = await answersSoon() }
         if tryLan {
             switch await lan() {
             case .answered(let reply): return reply
             case .notDone: break
-            case .lost: if verb == .resume || !hasCloud { return .failed("no-answer") }
+            case .lost:
+                if verb == .resume || !hasCloud { return .failed("no-answer") }
+                mayBeDone = true
             }
         }
-        return hasCloud ? await cloud() : .failed("unreachable")
+        guard hasCloud else { return .failed("unreachable") }
+        let reply = await cloud()
+        // The first one may have been done, so a no to the second does not say
+        // the printer was not stopped. "Nothing is printing" is still true.
+        if mayBeDone, !reply.ok, reply.reason != "no-job" { return .failed("no-answer") }
+        return reply
     }
 
     /// A request that failed: did the Mac hear it?

@@ -441,13 +441,26 @@ struct LivePrinterSendRoad: PrinterSendRoad {
     let macInReach: Bool
     /// What time it is, asked before each request a send makes.
     var clock: @Sendable () -> ContinuousClock.Instant = { .now }
+    /// Asks the Mac whether it is there, 3 s at most. Tests answer for it.
+    var answersSoon: (@Sendable () async -> Bool)?
+
+    /// Whether to try the shop's Wi-Fi now, asked again for every request:
+    /// `macInReach` is up to 30 s old, and just after leaving the shop a
+    /// request would wait 15 s for a Mac out of reach. Without the cloud
+    /// there is no other way, so nothing is asked (as `PrinterRoads.run`).
+    private func tryLan() async -> Bool {
+        guard macInReach else { return false }
+        guard await api.cloud != nil else { return true }
+        if let answersSoon { return await answersSoon() }
+        return await api.macAnswersSoon()
+    }
 
     private static func path(_ s: String) -> String {
         s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_."))) ?? s
     }
 
     func files(machineId: String, jobId: String) async -> PrinterSend.FilesAnswer {
-        if macInReach, let lan = await api.printerSendOverLAN(
+        if await tryLan(), let lan = await api.printerSendOverLAN(
             path: "/api/printer/\(Self.path(machineId))/files?job=\(Self.path(jobId))", method: "GET") {
             return (try? JSONDecoder().decode(PrinterSend.FilesAnswer.self, from: lan.body)) ?? .failed("unreadable")
         }
@@ -457,10 +470,12 @@ struct LivePrinterSendRoad: PrinterSendRoad {
     }
 
     func send(machineId: String, body: PrinterSend.Body, askedAt: ContinuousClock.Instant) async -> PrinterSend.Answer {
-        // Read first, so nothing is waited for between the check and the relay.
+        // Both first, so nothing is waited for between a check of the time and
+        // the request it is for: the phone can sleep while the Mac is asked.
         let computer = await api.macComputer
+        let near = await tryLan()
         return await PrinterSend.overTheRoads(body, askedAt: askedAt, clock: clock, lan: {
-            guard macInReach, let encoded = try? JSONEncoder().encode(body),
+            guard near, let encoded = try? JSONEncoder().encode(body),
                   let lan = await api.printerSendOverLAN(path: "/api/printer/\(Self.path(machineId))/send", method: "POST", body: encoded)
             else { return nil }
             return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: lan.body)) ?? .failed("unreadable")
@@ -480,7 +495,7 @@ struct LivePrinterSendRoad: PrinterSendRoad {
     }
 
     func status(sendId: String) async -> PrinterSend.Answer {
-        if macInReach, let lan = await api.printerSendOverLAN(path: "/api/printer/sends/\(Self.path(sendId))", method: "GET") {
+        if await tryLan(), let lan = await api.printerSendOverLAN(path: "/api/printer/sends/\(Self.path(sendId))", method: "GET") {
             return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: lan.body)) ?? .failed("unreadable")
         }
         guard let data = await api.printerSendOverCloud(["verb": .string("send-status"), "sendId": .string(sendId)],

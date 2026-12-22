@@ -285,6 +285,34 @@ final class PrinterSendTests: XCTestCase {
         }
     }
 
+    /// Just after leaving the shop: the Mac is asked whether it is there before
+    /// each request, only when Khayt Cloud is the other way, and the time is
+    /// asked after that. With no computer known the cloud half stops before
+    /// anything leaves.
+    @MainActor
+    func testTheLiveRoadAsksWhetherTheMacIsThereFirst() async {
+        final class Log: @unchecked Sendable { var asked = 0; var late = false }
+        let settings = ConnectionSettings()
+        let api = KhaytAPIClient(settings: settings, protocols: [], withBook: false)
+        let saved = settings.macIdentityKey
+        settings.macIdentityKey = "nobody-" + UUID().uuidString
+        defer { settings.macIdentityKey = saved; api.setCloudForTesting(nil) }
+        let tapped = ContinuousClock.now
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
+        for (cloud, near, sleeps, asked, reason) in [(true, true, false, 1, "no-computer"), (true, false, false, 0, "no-computer"),
+                                                     (true, true, true, 1, PrinterSend.tooOld), (false, true, false, 0, "no-computer")] {
+            api.setCloudForTesting(cloud ? CloudSession(url: "https://cloud.test", shopId: "A", token: "t",
+                                                        dek: Data(repeating: 1, count: 32), role: "owner") : nil)
+            let log = Log()
+            let road = LivePrinterSendRoad(api: api, macInReach: near, clock: {
+                log.late ? tapped.advanced(by: .seconds(3 * 3600)) : tapped
+            }, answersSoon: { log.asked += 1; log.late = sleeps; return false })
+            let said = await road.send(machineId: "M-1", body: body, askedAt: tapped)
+            XCTAssertEqual(log.asked, asked)
+            XCTAssertEqual(said.reason, reason, "\(cloud) \(near) \(sleeps)")
+        }
+    }
+
     /// The sheet's own wiring: these lines can go with every test above green.
     func testTheSheetEndsItsQuestionsAndRepeatsOnlyThroughTheLimit() throws {
         let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

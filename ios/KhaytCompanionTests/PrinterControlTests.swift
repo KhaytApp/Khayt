@@ -31,12 +31,12 @@ final class PrinterControlTests: XCTestCase {
 
     /// Which roads a command took, in order.
     private func roads(_ verb: PrinterVerb, inReach: Bool = true, cloud: Bool = true, there: Bool = true,
-                       lan: PrinterRoads.Lan) async -> (took: [String], reply: PrinterReply) {
+                       lan: PrinterRoads.Lan, second: PrinterReply = PrinterReply(ok: true, state: "cloud")) async -> (took: [String], reply: PrinterReply) {
         var took: [String] = []
         let reply = await PrinterRoads.run(verb, macInReach: inReach, hasCloud: cloud,
                                            answersSoon: { took.append("ask"); return there },
                                            lan: { took.append("lan"); return lan },
-                                           cloud: { took.append("cloud"); return PrinterReply(ok: true, state: "cloud") })
+                                           cloud: { took.append("cloud"); return second })
         return (took, reply)
     }
 
@@ -75,6 +75,27 @@ final class PrinterControlTests: XCTestCase {
         XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.transport(URLError(.networkConnectionLost))), .lost)
         XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.transport(URLError(.cannotConnectToHost))), .notDone)
         XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.unauthorized), .notDone)
+    }
+
+    /// The first Stop's answer was lost: the second one's refusal is not news
+    /// about the printer.
+    func testARefusedSecondStopIsNotToldAsNotStopped() async {
+        for verb in [PrinterVerb.stop, .pause] {
+            for no in [PrinterReply(ok: false, reason: "refused", message: "too late"), .failed("stale"), .failed("busy"),
+                       .failed("unreachable"), .failed("read-only"), .failed("no-answer")] {
+                let lost = await roads(verb, lan: .lost, second: no)
+                XCTAssertEqual(lost.reply, .failed("no-answer"), "\(verb) \(no)")
+                // Never heard the first time: the refusal is the answer.
+                let unheard = await roads(verb, lan: .notDone, second: no)
+                XCTAssertEqual(unheard.reply, no)
+                let away = await roads(verb, inReach: false, lan: .lost, second: no)
+                XCTAssertEqual(away.reply, no)
+            }
+            let idle = await roads(verb, lan: .lost, second: .failed("no-job"))
+            XCTAssertEqual(idle.reply.reason, "no-job")
+            let done = await roads(verb, lan: .lost)
+            XCTAssertTrue(done.reply.ok)
+        }
     }
 
     func testNoAnswerIsSaidAsSuch() async {
