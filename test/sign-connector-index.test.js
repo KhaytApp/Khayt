@@ -217,3 +217,72 @@ test('wheelVersion: the version a wheel\'s own name carries', () => {
   assert.equal(S.wheelVersion('khayt_orca-1.2.3rc1-1-py3-none-any.whl'), '1.2.3rc1');
   for (const bad of ['khayt_orca.whl', 'khayt_orca-0.1.0.zip', '../x-0.1.0-py3-none-any.whl', '']) assert.equal(S.wheelVersion(bad), null, bad);
 });
+
+// ── the plugin as a zip with one fixed-name wheel in it (0.2.4, Dec 22) ──
+
+const { writeZip } = require('../lib/zip-write');
+const ZIP = (v) => `khayt-orca-${v}.zip`;
+const INNER = (v) => `khayt-orca-${v}/khayt_orca.whl`;
+const wheelBytes = (v, says = v) => writeZip([{ name: 'khayt_orca/__init__.py', data: 'x = 1\n' },
+  { name: `khayt_orca-${v}.dist-info/METADATA`, data: `Metadata-Version: 2.1\nName: khayt-orca\nVersion: ${says}\n\nVersion: 9.9.9 in the text is not a header\n` }]);
+const zipBytes = (v, members) => writeZip(members || [{ name: INNER(v), data: wheelBytes(v) }]);
+function zipAt(v, bytes) {
+  const p = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-orca-')), ZIP(v));
+  fs.writeFileSync(p, bytes || zipBytes(v));
+  return p;
+}
+
+test('publish-slicer: the zip replaces the last versioned wheel, with its own sha256 and size', () => {
+  const k = throwaway(); const dir = site();
+  S.publishSlicer(dir, wheelAt('0.2.3'), Object.assign({ nowMs: NOW }, k));
+  assert.equal(S.verifySite(dir, { nowMs: NOW, keys: k.keys }).ok, true, '0.2.3 stays valid');
+  const z = zipAt('0.2.4');
+  const r = S.publishSlicer(dir, z, Object.assign({ nowMs: NOW }, k)).entries.find((x) => x.kind === 'slicer');
+  const bytes = fs.readFileSync(z);
+  assert.deepEqual([r.version, r.file, r.url, r.sha256, r.size], ['0.2.4', ZIP('0.2.4'), `https://khaytapp.com/connectors/com.khaytapp.orca/${ZIP('0.2.4')}`,
+    crypto.createHash('sha256').update(bytes).digest('hex'), bytes.length]);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'connectors', 'com.khaytapp.orca')), [ZIP('0.2.4')]);
+  assert.deepEqual(S.verifySite(dir, { nowMs: NOW, keys: k.keys }), { ok: true, problems: [], warnings: [] });
+  fs.writeFileSync(path.join(dir, 'connectors', 'com.khaytapp.orca', ZIP('0.2.5')), 'stray');
+  assert.ok(S.verifySite(dir, { nowMs: NOW, keys: k.keys }).problems.some((p) => /no slicer row names/.test(p)));
+});
+
+test('a zip with anything else in it is refused: nothing signed, nothing written, and verify-index says so', () => {
+  const v = '0.2.4', good = zipBytes(v), wheel = wheelBytes(v);
+  const patched = (fn) => { const b = Buffer.from(good); fn(b, b.readUInt32LE(b.length - 6)); return b; };
+  const bad = {
+    'two files': zipBytes(v, [{ name: INNER(v), data: wheel }, { name: `khayt-orca-${v}/readme.txt`, data: 'x' }]),
+    'no file': writeZip([]) || Buffer.from('PK'),
+    'no folder': zipBytes(v, [{ name: 'khayt_orca.whl', data: wheel }]),
+    'another folder': zipBytes(v, [{ name: INNER('0.2.3'), data: wheel }]),
+    'a versioned name': zipBytes(v, [{ name: `khayt-orca-${v}/${WHEEL(v)}`, data: wheel }]),
+    'a way out': zipBytes(v, [{ name: `khayt-orca-${v}/../khayt_orca.whl`, data: wheel }]),
+    'a link': patched((b, cd) => b.writeUInt32LE((0xa1ff << 16) >>> 0, cd + 38)),
+    'another name in the file\'s own header': patched((b) => b.write('X', 30, 'latin1')),
+    'a changed byte in the wheel': patched((b) => { const i = 30 + INNER(v).length + 20; b[i] ^= 0xff; }),
+    'bytes before': Buffer.concat([Buffer.from('hidden'), good]),
+    'bytes after': Buffer.concat([good, Buffer.from('hidden')]),
+    'a wheel of another version': zipBytes(v, [{ name: INNER(v), data: wheelBytes('0.2.3') }]),
+    'METADATA of another version': zipBytes(v, [{ name: INNER(v), data: wheelBytes(v, '0.2.3') }]),
+    'not a wheel': zipBytes(v, [{ name: INNER(v), data: 'x' }]),
+  };
+  assert.equal(S.zipProblem(good, v), null);
+  for (const [why, bytes] of Object.entries(bad)) {
+    const k = throwaway(); const dir = site(); let signed = 0;
+    assert.throws(() => S.publishSlicer(dir, zipAt(v, bytes), { nowMs: NOW, keys: k.keys, sign: (m) => { signed++; return k.sign(m); } }), new RegExp(ZIP(v).replaceAll('.', '\\.') + ': '), why);
+    assert.deepEqual([signed, fs.existsSync(path.join(dir, 'connectors'))], [0, false], why);
+    // Listed all the same, by a hand-made index with the right sha256: still not OK.
+    S.publishSlicer(dir, zipAt(v), Object.assign({ nowMs: NOW }, k));
+    fs.writeFileSync(path.join(dir, 'connectors', 'com.khaytapp.orca', ZIP(v)), bytes);
+    const at = path.join(dir, 'connectors', 'index.json'), ix = JSON.parse(fs.readFileSync(at));
+    Object.assign(ix.entries[0], { sha256: crypto.createHash('sha256').update(bytes).digest('hex'), size: bytes.length });
+    fs.writeFileSync(at, JSON.stringify(S.signIndex(ix, k.sign, k.keys)));
+    assert.equal(S.verifySite(dir, { nowMs: NOW, keys: k.keys }).problems.length, 1, why);
+  }
+});
+
+test('slicerVersion: a versioned wheel or the plugin\'s zip, nothing else', () => {
+  assert.equal(S.slicerVersion(ZIP('0.2.4')), '0.2.4');
+  assert.equal(S.slicerVersion(WHEEL('0.2.3')), '0.2.3');
+  for (const bad of ['khayt_orca.whl', 'khayt_orca-0.1.0.zip', 'khayt-orca-.zip', 'khayt-orca-0.2.4.zip.zip', 'khayt-orca-0.2.4', 'x/khayt-orca-0.2.4.zip', '']) assert.equal(S.slicerVersion(bad), null, bad);
+});

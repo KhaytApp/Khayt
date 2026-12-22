@@ -15,6 +15,11 @@
  *                                                    "slicer" (WHEEL is the GitHub release asset,
  *                                                    downloaded, never a local rebuild)
  *
+ * From 0.2.4 the plugin is a zip, khayt-orca-<version>.zip, holding exactly
+ * khayt-orca-<version>/khayt_orca.whl: the wheel's name never changes, so
+ * OrcaSlicer finds the step again after an update. publish-slicer and
+ * verify-index look inside it (zipProblem); a versioned .whl stays valid.
+ *
  * A "slicer" row (Khayt for OrcaSlicer, LAN-only v1, Nov 30; the row shape is
  * the Website lane's): { kind:"slicer", id:"com.khaytapp.orca", host:"orca",
  * hostVersion:">=2.5.1", version, file, url, sha256, size, requires }, the
@@ -41,6 +46,8 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const M = require('../lib/plugin-manifest');
 const U = require('../lib/plugin-update');
+const Zip = require('../lib/zip-read');
+const { crc32 } = require('../lib/zip-write');
 
 const SERVICE = 'Khayt connector signing key';
 const FEED_BASE = 'https://khaytapp.com/connectors/';
@@ -184,18 +191,61 @@ function wheelVersion(file) {
   return m ? m[2] : null;
 }
 
+const ZIP_RE = /^khayt-orca-([0-9]+(?:\.[0-9]+){1,3}(?:(?:a|b|rc)[0-9]+)?)\.zip$/;
+/** The version the plugin file's name carries, a wheel's or the zip's; null for any other name. */
+function slicerVersion(file) {
+  const m = ZIP_RE.exec(String(file || ''));
+  return m ? m[1] : wheelVersion(file);
+}
+
 /**
- * The wheel on the site and its row in the index, signed. `wheel` is the
- * release asset's path. Refused (nothing written) when the name is not a
- * wheel's, the version is not newer than the listed one, or the key is not a
+ * Why this is not the plugin's zip for `version`, or null when it is: one plain file,
+ * khayt-orca-<version>/khayt_orca.whl, and a wheel whose own METADATA says that version. Every byte
+ * is accounted for (header, data, directory, end), so nothing can hide beside the one entry from a
+ * reader that looks elsewhere.
+ */
+function zipProblem(bytes, version) {
+  const want = `khayt-orca-${version}/khayt_orca.whl`;
+  const end = bytes.length - 22;
+  if (end < 76 || bytes.readUInt32LE(end) !== 0x06054b50 || bytes.readUInt16LE(end + 20) !== 0) return 'not a plain zip';
+  if (bytes.readUInt32LE(end + 4) !== 0 || bytes.readUInt16LE(end + 8) !== 1 || bytes.readUInt16LE(end + 10) !== 1) return `holds more or less than one file (only ${want} belongs in it)`;
+  const at = bytes.readUInt32LE(end + 16);
+  if (at + 46 > end || at + bytes.readUInt32LE(end + 12) !== end || bytes.readUInt32LE(at) !== 0x02014b50) return 'its directory is not where the zip says';
+  const n = bytes.readUInt16LE(at + 28);
+  if (at + 46 + n + bytes.readUInt16LE(at + 30) + bytes.readUInt16LE(at + 32) !== end) return 'its directory holds something else';
+  const name = bytes.toString('latin1', at + 46, at + 46 + n);
+  if (name !== want) return `holds ${JSON.stringify(name)}, not ${want}`;
+  const kind = (bytes.readUInt32LE(at + 38) >>> 16) & 0xf000;
+  if (kind !== 0 && kind !== 0x8000) return `${want} is not a plain file`;
+  const flags = bytes.readUInt16LE(at + 8);
+  const local = bytes.readUInt32LE(at + 42), ln = bytes.readUInt16LE(26);
+  if (local !== 0 || bytes.readUInt32LE(0) !== 0x04034b50 || bytes.toString('latin1', 30, 30 + ln) !== want) return 'the file inside is named differently in its own header';
+  const [entry] = Zip.listEntries(bytes);
+  const gap = entry ? at - (30 + ln + bytes.readUInt16LE(28) + entry.compSize) : -1;
+  if ((flags & 1) || !(gap === 0 || ((flags & 8) && [12, 16, 24].includes(gap)))) return 'holds bytes that belong to no file';
+  const wheel = Zip.readEntry(bytes, entry);
+  if (!wheel || wheel.length !== entry.size || (crc32(wheel) >>> 0) !== entry.crc) return 'the wheel inside cannot be read';
+  const metas = Zip.listEntries(wheel).filter((e) => /(^|\/)METADATA$/i.test(e.name));
+  if (metas.length !== 1 || metas[0].name !== `khayt_orca-${version}.dist-info/METADATA`) return `the wheel inside is not khayt_orca ${version}`;
+  const meta = Zip.readEntry(wheel, metas[0]);
+  const said = meta ? meta.toString('utf8').split(/\r?\n\r?\n/)[0].split(/\r?\n/).filter((l) => /^version\s*:/i.test(l)).map((l) => l.slice(l.indexOf(':') + 1).trim()) : [];
+  return said.length === 1 && said[0] === version ? null : `the wheel's METADATA says version ${said.join(', ') || '(none)'}, not ${version}`;
+}
+
+/**
+ * The wheel (or its zip) on the site and its row in the index, signed. `wheel` is the
+ * release asset's path. Refused (nothing written) when the name is neither a
+ * wheel's nor the plugin zip's, the zip holds anything but that wheel, the version is not newer than the listed one, or the key is not a
  * published one.
  */
 function publishSlicer(site, wheel, { requires = {}, nowMs = Date.now(), sign, keys } = {}) {
   const file = path.basename(String(wheel || ''));
-  const version = wheelVersion(file);
-  if (!version) throw new Error(`${file}: not a wheel's file name (name-version-…-platform.whl)`);
+  const version = slicerVersion(file);
+  if (!version) throw new Error(`${file}: not a wheel's file name (name-version-…-platform.whl) or khayt-orca-<version>.zip`);
   const bytes = fs.readFileSync(wheel);
   if (!bytes.length) throw new Error(`${file}: empty`);
+  const wrong = ZIP_RE.test(file) ? zipProblem(bytes, version) : null;
+  if (wrong) throw new Error(`${file}: ${wrong}`);
   const index = readIndex(site);
   const old = (index.entries || []).find((r) => r && r.kind === SLICER.kind && r.id === SLICER.id);
   if (old && U.compareVersions(version, old.version) <= 0) {
@@ -262,15 +312,17 @@ function verifySite(site, { nowMs = Date.now(), keys } = {}) {
       // Website's check-connectors.js is the cross-check; this is the rule).
       const where = `slicer ${r.id} ${r.version}`;
       const file = typeof r.file === 'string' ? r.file : '';
-      if (!file || path.basename(file) !== file || !file.endsWith('.whl') || file.startsWith('.')) { problems.push(`${where}: file is not a bare .whl name`); continue; }
+      if (!file || path.basename(file) !== file || !(file.endsWith('.whl') || ZIP_RE.test(file)) || file.startsWith('.')) { problems.push(`${where}: file is not a bare .whl or khayt-orca-<version>.zip name`); continue; }
       if (r.url !== slicerUrl(r.id, file)) { problems.push(`${where}: url is not ${FEED_BASE}<id>/<file>`); continue; }
-      if (wheelVersion(file) !== r.version) problems.push(`${where}: the file name says version ${wheelVersion(file)}`);
+      if (slicerVersion(file) !== r.version) problems.push(`${where}: the file name says version ${slicerVersion(file)}`);
       if (!/^[0-9a-f]{64}$/.test(String(r.sha256 || ''))) problems.push(`${where}: sha256 is not 64 lowercase hex digits`);
       if (!Number.isInteger(r.size)) problems.push(`${where}: size is not a whole number of bytes`);
       let bytes;
       try { bytes = fs.readFileSync(path.join(site, 'connectors', r.id, file)); } catch (_) { problems.push(`${where}: file missing`); continue; }
       if (sha256(bytes) !== r.sha256) problems.push(`${where}: sha256 does not match the file`);
       if (r.size !== bytes.length) problems.push(`${where}: size does not match the file`);
+      const wrong = ZIP_RE.test(file) ? zipProblem(bytes, String(r.version)) : null;
+      if (wrong) problems.push(`${where}: ${wrong}`);
       slicerFiles.add(path.join(r.id, file));
       continue;
     }
@@ -291,14 +343,14 @@ function verifySite(site, { nowMs = Date.now(), keys } = {}) {
     }
     if (!verify(m, keys)) problems.push(`${where}: not signed by a published key`);
   }
-  // A wheel no row names is a version nobody signed for: it is not to be served.
+  // A wheel (or its zip) no row names is a version nobody signed for: it is not to be served.
   const cdir = path.join(site, 'connectors');
   let folders = [];
   try { folders = fs.readdirSync(cdir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch (_) { folders = []; }
   for (const f of folders) {
     let files = [];
     try { files = fs.readdirSync(path.join(cdir, f)); } catch (_) { files = []; }
-    for (const w of files) if (w.endsWith('.whl') && !slicerFiles.has(path.join(f, w))) problems.push(`connectors/${f}/${w}: a wheel no slicer row names`);
+    for (const w of files) if (/\.(whl|zip)$/i.test(w) && !slicerFiles.has(path.join(f, w))) problems.push(`connectors/${f}/${w}: a wheel no slicer row names`);
   }
   return { ok: problems.length === 0, problems, warnings };
 }
@@ -367,4 +419,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { verify, verifyIndex, publicKeyOf, signManifest, signIndex, publish, publishSlicer, wheelVersion, SLICER, refreshIndex, revoke, verifySite, parseRequires };
+module.exports = { verify, verifyIndex, publicKeyOf, signManifest, signIndex, publish, publishSlicer, wheelVersion, slicerVersion, zipProblem, SLICER, refreshIndex, revoke, verifySite, parseRequires };
