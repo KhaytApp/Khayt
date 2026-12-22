@@ -56,6 +56,10 @@ public enum PhonePrinterSend {
     /// The answer when the send could not be written down (the lib's `NOT_SAVED`).
     public static let notSavedStatus = 500
     public static let notSavedReason = "send-failed"
+    /// Its `why`, for a phone to say in the shop's language: the log could not be
+    /// written, or its contents are damaged and it must be cleared.
+    public static let whyNotSaved = "not-saved"
+    public static let whyLogDamaged = "log-damaged"
     public static let notSavedMessage = "This computer could not save its record of the send, so it sent nothing to the printer. Check that its disk is not full, then send again."
 
     // MARK: - The files list

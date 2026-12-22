@@ -232,7 +232,8 @@ extension Shop {
         // and the phone's retry would print it a second time.
         guard kept else {
             return refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason,
-                          ["message": .string(PhonePrinterSend.notSavedMessage)])
+                          ["message": .string(phoneSends.damaged ? PhoneSendLog.damagedMessage : PhonePrinterSend.notSavedMessage),
+                           "why": .string(phoneSends.damaged ? PhonePrinterSend.whyLogDamaged : PhonePrinterSend.whyNotSaved)])
         }
         if body.start, let relayedAt, now.timeIntervalSince(relayedAt) > Self.relayedStartMaxAge {
             return refuse(409, "stale")
@@ -358,6 +359,9 @@ final class PhoneSendLog {
     /// (Dev Hub, Dec 22): taken for an empty one it would forget every start in it,
     /// so nothing is sent or written over it. It is asked again on the next use.
     private(set) var unreadable = false
+    /// Of those, one that reads but holds something else: only clearing it helps.
+    private(set) var damaged = false
+    nonisolated static let damagedMessage = "The Mac's list of sends from phones is damaged, so it sent nothing to the printer."
 
     /// `memoryOnly`: the tests that are not about the file.
     init(memoryOnly: Bool = false, legacy: UserDefaults? = .standard) {
@@ -370,11 +374,16 @@ final class PhoneSendLog {
         guard !memoryOnly, file == nil || unreadable else { return }
         file = url
         unreadable = false
+        damaged = false
         var stored: [String: Entry] = [:]
         if FileManager.default.fileExists(atPath: url.path) {
-            guard let data = try? Data(contentsOf: url),
-                  let read = try? JSONDecoder().decode([String: Entry].self, from: data) else {
+            guard let data = try? Data(contentsOf: url) else {
                 unreadable = true
+                return
+            }
+            guard let read = try? JSONDecoder().decode([String: Entry].self, from: data) else {
+                unreadable = true
+                damaged = true
                 return
             }
             stored = read

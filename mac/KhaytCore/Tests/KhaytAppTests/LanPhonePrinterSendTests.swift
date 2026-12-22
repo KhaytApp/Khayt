@@ -293,7 +293,7 @@ struct LanPhonePrinterSendTests {
         let held = try Data(contentsOf: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
         let log = Self.logOn(file)
-        #expect(log.unreadable)
+        #expect(log.unreadable && !log.damaged)
         #expect(!log.put("another-send-id-0001", entry))
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         #expect(try Data(contentsOf: file) == held)
@@ -304,7 +304,7 @@ struct LanPhonePrinterSendTests {
         // Contents that are not a log: the same, never taken for an empty one.
         try Data("{ cut off".utf8).write(to: file)
         let damaged = Self.logOn(file)
-        #expect(damaged.unreadable)
+        #expect(damaged.unreadable && damaged.damaged)
         #expect(!damaged.put(Self.sendId, entry))
         #expect(try Data(contentsOf: file) == Data("{ cut off".utf8))
 
