@@ -44,12 +44,18 @@ test('every target, from every kind of source: none of the source printer\'s G-c
   const run = () => {
     for (const target of TARGETS) for (const model of ['Bambu Lab A1', 'Bambu Lab H2D', 'Creality K2 Plus', 'Snapmaker U1']) {
       if (target.printerModel === model) continue;
+      if (target.id === 'bambu-h2d') { assert.equal(M.convertMembers(members(source(model)), { targetId: target.id }).code, 'two_nozzles', model); continue; }
       const r = M.convertMembers(members(source(model)), { targetId: target.id });
       assert.ok(r.ok, `${model} to ${target.id}: ${r.error}`);
       const c = cfgOf(r);
       assert.deepEqual(printerMark(c), [], `${model} to ${target.id}`);
       assert.equal(JSON.stringify(c.filament_start_gcode).includes(MARK), false, `${model} to ${target.id}: filament code`);
-      assert.equal(c.filament_start_gcode.length, 2);
+      // Blank and declared, or OrcaSlicer writes the old printer's back from the preset the file names.
+      assert.deepEqual([c.filament_start_gcode, c.filament_end_gcode], [['', ''], ['', '']]);
+      const d = c.different_settings_to_system;
+      assert.equal(d.length, 4);
+      for (const i of [1, 2]) assert.equal(d[i], 'filament_start_gcode;filament_end_gcode', `${model} to ${target.id}`);
+      assert.doesNotMatch(d[0] + d[3], /_gcode/);
     }
   };
   orcaDb.useRoots([]);
@@ -71,11 +77,11 @@ test('own code for another printer is dropped, no longer declared, and said once
   for (const opts of [{ targetId: 'bambu-p1s' }, { targetId: 'bambu-p1s', slotMap: [0, 2], growToSlots: 4 }, { targetId: 'snapmaker-u1' }]) {
     const r = M.convertMembers(members(cfg), opts);
     assert.ok(r.ok, r.error);
-    assert.deepEqual(r.report.notices.map((n) => n.code), ['own_gcode', 'flow_standard'], JSON.stringify(opts));
-    assert.doesNotMatch(cfgOf(r).different_settings_to_system.join(';'), /_gcode/);
+    assert.deepEqual(r.report.notices.map((n) => n.code), ['own_gcode', 'flow_standard', ...(opts.targetId === 'snapmaker-u1' ? [] : ['filament_again'])], JSON.stringify(opts));
+    assert.doesNotMatch(cfgOf(r).different_settings_to_system.join(';'), /(?<!filament_start|filament_end)_gcode/);
     assert.match(cfgOf(r).different_settings_to_system.join(';'), /layer_height/);
   }
-  assert.deepEqual(M.convertMembers(members(source('Bambu Lab A1')), { targetId: 'bambu-p1s' }).report.notices, [], 'the printer\'s stock code is no news');
+  assert.deepEqual(M.convertMembers(members(source('Bambu Lab A1')), { targetId: 'bambu-p1s' }).report.notices.map((n) => n.code), ['filament_again'], 'the printer\'s stock code is no news');
 });
 
 test('the file\'s own printer keeps all of it, declared too', () => {
@@ -103,7 +109,7 @@ test('Khayt never slices a project without its printer\'s start code, or with an
   orcaDb.useRoots([]);
   const real = source('Bambu Lab A1', { machine_start_gcode: ';===== machine: A1 =====\nG28', time_lapse_gcode: 'M622 J1\nG1 X-48.2' });
   const to = (id) => startCodeProblem(cfgOf(M.convertMembers(members(real), { targetId: id })));
-  for (const t of TARGETS) assert.equal(to(t.id), t.id === 'snapmaker-u1' || t.printerModel === 'Bambu Lab A1' ? null : 'missing', t.id);
+  for (const t of TARGETS) if (t.id !== 'bambu-h2d') assert.equal(to(t.id), t.id === 'snapmaker-u1' || t.printerModel === 'Bambu Lab A1' ? null : 'missing', t.id);
   withPresets(() => assert.equal(to('snapmaker-u1'), null));
   const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   const run = main.slice(main.indexOf('async function runSlice('));
@@ -171,10 +177,10 @@ test('presets embedded in the project: the old printer\'s goes, the maker\'s kee
     assert.equal(get(r, 'machine_settings_1'), undefined, id);
     assert.deepEqual(get(r, 'filament_settings_1'), { name: 'my PLA', inherits: 'Bambu PLA Basic @BBL A1', nozzle_temperature: ['215'], filament_start_gcode: [''] });
     assert.deepEqual(get(r, 'process_settings_1'), { name: 'my 0.2', inherits: '', wall_loops: '4' });
-    assert.deepEqual(r.report.notices.map((n) => n.code), ['own_gcode']);
+    assert.deepEqual(r.report.notices.map((n) => n.code), id === 'snapmaker-u1' ? ['own_gcode'] : ['own_gcode', 'filament_again']);
     assert.deepEqual(printerMark(cfgOf(r)), []);
   }
-  assert.deepEqual(M.convertMembers(file(''), { targetId: 'bambu-p1s' }).report.notices, [], 'a whole copy of a stock preset is no code of their own');
+  assert.deepEqual(M.convertMembers(file(''), { targetId: 'bambu-p1s' }).report.notices.map((n) => n.code), ['filament_again'], 'a whole copy of a stock preset is no code of their own');
   const same = M.convertMembers(file('x'), { targetId: 'bambu-a1' });
   assert.equal(get(same, 'machine_settings_1').machine_start_gcode, MARK, 'the same printer keeps it all');
   assert.equal(get(same, 'filament_settings_1').filament_start_gcode[0], `; ${MARK}`);
@@ -234,4 +240,18 @@ test('a file whose filaments are unclear is refused before anything in it is cha
   const r = M.convertMembers(members(src), { targetId: 'snapmaker-u1' });
   assert.equal(r.ok, false);
   assert.equal(r.code, 'unclear_filaments');
+});
+
+test('a Bambu with two nozzles is refused, however the shop wrote its name, and no other printer is', () => {
+  orcaDb.useRoots([]);
+  const from = (model) => members(Object.assign(source('Bambu Lab P1S'), { printer_model: model }));
+  for (const v of VEC.held) {
+    const r = M.convertMembers(from(v.from), v.custom ? { targetProfile: v.target } : { targetId: v.target.id });
+    assert.equal(r.ok ? null : r.code, v.code, v.name);
+  }
+  // Against Bambu Studio's own presets: the count is theirs, not ours.
+  for (const [model, nozzles] of Object.entries(VEC.stockNozzles)) {
+    const r = M.convertMembers(from('Snapmaker U1'), { targetProfile: { id: 'x', name: model, flavour: 'bambu', printerModel: model } });
+    assert.equal(r.ok ? null : r.code, nozzles > 1 ? 'two_nozzles' : null, model);
+  }
 });

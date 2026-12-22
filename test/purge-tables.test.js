@@ -4,6 +4,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('../lib/mf-convert');
+// Two-nozzle Bambus are held (printer-profiles twoNozzlesReady); their purge tables stay covered for when they come back.
+require('../lib/printer-profiles').twoNozzlesReady = true;
 const P = require('../lib/printer-profiles');
 const { splitPlatesMembers } = require('../lib/plate-split');
 const { out } = require('../scripts/write-purge-tables-vectors');

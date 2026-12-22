@@ -1,5 +1,5 @@
 {
- "about": "lib/slicer-project.js startCodeProblem: whether Khayt may slice a project by command line. missing: it names its printer but not that printer's start code. foreign: its printer G-code is certainly another printer's, told by content. null: nothing wrong. finished: foreignCode(text, model), the start and end of a finished G-code file.",
+ "about": "lib/slicer-project.js startCodeProblem: whether Khayt may slice a project by command line. missing: it names its printer but not that printer's start code. foreign: its printer G-code is certainly another printer's, told by content. lists: a Bambu with two nozzles whose settings are written for one, asked first. null: nothing wrong. finished: foreignCode(text, model), the start and end of a finished G-code file.",
  "cases": [
   {
    "name": "converted between two Bambus: no start code",
@@ -276,6 +276,256 @@
     "machine_start_gcode": "G28"
    },
    "problem": null
+  },
+  {
+   "name": "an H2D's own project: every list covers its two nozzles",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard,Direct Drive High Flow",
+     "Direct Drive Standard,Direct Drive High Flow"
+    ],
+    "printer_extruder_id": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "machine_start_gcode": ";===== machine: H2D =====\nG28"
+   },
+   "problem": null
+  },
+  {
+   "name": "an H2D of a newer Bambu Studio has more flow types, not more nozzles",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard,Direct Drive High Flow",
+     "Direct Drive Standard,Direct Drive High Flow"
+    ],
+    "printer_extruder_id": [
+     "1",
+     "1",
+     "1",
+     "2",
+     "2",
+     "2",
+     "2"
+    ],
+    "machine_start_gcode": ";===== machine: H2D =====\nG28"
+   },
+   "problem": null
+  },
+  {
+   "name": "converted to an H2D: two nozzles, lists for one",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard"
+    ],
+    "printer_extruder_id": [
+     "1"
+    ],
+    "machine_start_gcode": ";===== machine: H2D =====\nG28"
+   },
+   "problem": "lists"
+  },
+  {
+   "name": "converted by an older Khayt: one nozzle, and lists for one",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard"
+    ],
+    "printer_extruder_id": [
+     "1"
+    ],
+    "machine_start_gcode": ";===== machine: H2D =====\nG28"
+   },
+   "problem": "lists"
+  },
+  {
+   "name": "no lists at all",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "machine_start_gcode": ";===== machine: H2D =====\nG28"
+   },
+   "problem": "lists"
+  },
+  {
+   "name": "an X2D and an H2D Pro too, before the start code is asked",
+   "config": {
+    "printer_model": "Bambu Lab H2D Pro",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard,Direct Drive High Flow",
+     "Direct Drive Standard,Direct Drive High Flow"
+    ],
+    "printer_extruder_id": [
+     "1"
+    ]
+   },
+   "problem": "lists"
+  },
+  {
+   "name": "a Bambu nobody here knows, by its own lists",
+   "config": {
+    "printer_model": "Bambu Lab Q9",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_variant_list": [
+     "a",
+     "b"
+    ],
+    "printer_extruder_id": [
+     "1"
+    ],
+    "machine_start_gcode": ";===== machine: H2D =====\nG28"
+   },
+   "problem": "lists"
+  },
+  {
+   "name": "from two nozzles to one: long lists, and Bambu Studio opens it",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "nozzle_diameter": [
+     "0.4"
+    ],
+    "extruder_variant_list": [
+     "a",
+     "b"
+    ],
+    "printer_extruder_id": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "machine_start_gcode": ";===== machine: P1S =====\nG28"
+   },
+   "problem": null
+  },
+  {
+   "name": "a P1S with a list of four nozzles is not a two-nozzle printer",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4",
+     "0.4",
+     "0.4"
+    ],
+    "machine_start_gcode": ";===== machine: P1S =====\nG28"
+   },
+   "problem": null
+  },
+  {
+   "name": "a U1 has four nozzles and no such lists",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4",
+     "0.4",
+     "0.4"
+    ],
+    "machine_start_gcode": "PRINT_START"
+   },
+   "problem": null
+  },
+  {
+   "name": "real: Bambu Studio 02.09's own preset 'Bambu Lab H2D 0.4 nozzle'",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_type": [
+     "Direct Drive",
+     "Direct Drive"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard,Direct Drive High Flow,Direct Drive E3D High Flow",
+     "Direct Drive Standard,Direct Drive High Flow,Direct Drive TPU High Flow,Direct Drive E3D High Flow"
+    ],
+    "printer_extruder_id": [
+     "1",
+     "1",
+     "1",
+     "2",
+     "2",
+     "2",
+     "2"
+    ],
+    "printer_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive E3D High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive TPU High Flow",
+     "Direct Drive E3D High Flow"
+    ],
+    "machine_start_gcode": "G0 Z20 F9000\nG92 E0; G1 E-10 F1200\nG28"
+   },
+   "problem": null
+  },
+  {
+   "name": "real: the converted file Bambu Studio 02.09's window refused (invalid config, load geometry data only)",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_type": [
+     "Direct Drive"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard"
+    ],
+    "printer_extruder_id": [
+     "1"
+    ],
+    "printer_extruder_variant": [
+     "Direct Drive Standard"
+    ]
+   },
+   "problem": "lists"
   }
  ],
  "finished": [

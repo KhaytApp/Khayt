@@ -1930,6 +1930,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   }
   if (start) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    if (start === 'lists') return { ok: false, error: 'The settings in this project don\'t fit a printer with two nozzles, so Khayt won\'t slice it. Open the original file in Bambu Studio, choose your printer and slice it there.', said: [{ key: 'slicer.nozzle_lists' }] };
     return start === 'foreign'
       ? { ok: false, error: 'This project still has G-code written for another printer, so Khayt won\'t slice it. Open it in your slicer, choose your printer and slice it there.', said: [{ key: 'slicer.foreign_start_code' }] }
       : { ok: false, error: 'This project has no start code for its printer, so Khayt can\'t slice it safely. Open it in your slicer, choose your printer and slice it there.', said: [{ key: 'slicer.no_start_code' }] };
