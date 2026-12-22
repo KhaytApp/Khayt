@@ -82,3 +82,108 @@ test('lastFinishedByMachine: the latest completedAt per machine; anything unread
     null,
   ]), { M1: Date.parse('2026-12-21T10:00:00Z') });
 });
+
+/* ONE sendId, ONE PRINT (Dev Hub, Dec 22): a phone can ask the same start again long after the first,
+ * so the computer keeps a start for 30 days, and sends nothing it could not first write down. */
+const DAY = 24 * 60 * 60 * 1000;
+function shop(run) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-sendonce-'));
+  const w = { t: Date.parse('2026-12-21T10:00:00Z'), uploads: [], disk: fs, hang: false };
+  const store = {
+    printLog: [{ id: 'J1', status: 'printing', parts: [] }],
+    machines: [{ id: 'M1', printerApi: { type: 'moonraker', host: '192.168.1.50' }, clearsOwnBed: true }],
+  };
+  const gcode = path.join(dir, 'a.gcode');
+  /** The app started: a new log read from disk, and a new host. */
+  w.start = () => {
+    const now = () => w.t;
+    const log = Host.createSendLog({ fs: w.disk, path: path.join(dir, 'sends.json'), now });
+    return Host.createPhonePrinterSendHost({
+      getStore: () => store, getLive: () => ({ state: 'ready', lastUpdated: w.t }), now, log,
+      jobFiles: () => [{ name: 'a.gcode', fullPath: gcode }], facts: async () => ({ ok: true, name: 'a.gcode', sliced: false }),
+      upload: async (m, f, start) => { w.uploads.push(start); if (w.hang) await new Promise(() => {}); return { ok: true, started: start }; },
+      recordRun: async () => {},
+    });
+  };
+  w.body = (start) => ({ sendId: 'send-cccccccccccccccc', jobId: 'J1', file: Host.fileId(gcode), start });
+  return Promise.resolve(run(w)).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
+}
+const settle = () => new Promise((r) => setTimeout(r, 5));
+const failing = (names, code = 'ENOSPC') => new Proxy(fs, { get: (o, k) => (names.includes(k) ? () => { throw Object.assign(new Error(code), { code }); } : o[k]) });
+
+test('a start asked again a day later, the app restarted in between, is told how it went and starts nothing; after 30 days it is forgotten', () => shop(async (w) => {
+  assert.equal((await w.start().send('M1', w.body(true), 'device:x')).status, 202);
+  await settle();
+  w.t += 25 * 60 * 60 * 1000;
+  const again = await w.start().send('M1', w.body(true), 'device:x');
+  assert.deepEqual([again.status, again.body.state], [200, 'printing']);
+  w.t += 28 * DAY;
+  assert.equal((await w.start().send('M1', w.body(true), 'device:x')).status, 200);
+  await settle();
+  assert.deepEqual(w.uploads, [true]);
+  w.t += DAY;
+  assert.equal(w.start().status('send-cccccccccccccccc', 'device:x').status, 404);
+}));
+
+test('the app closed mid-upload: the same start a day later is told it was interrupted, and starts nothing', () => shop(async (w) => {
+  w.hang = true;
+  await w.start().send('M1', w.body(true), 'device:x');
+  await settle();
+  w.t += 25 * 60 * 60 * 1000;
+  const again = await w.start().send('M1', w.body(true), 'device:x');
+  assert.deepEqual([again.body.state, again.body.message], ['failed', 'interrupted']);
+  await settle();
+  assert.deepEqual(w.uploads, [true]);
+}));
+
+test('a file alone is still forgotten after 24 hours', () => shop(async (w) => {
+  await w.start().send('M1', w.body(false), 'device:x');
+  await settle();
+  w.t += DAY;
+  assert.equal(w.start().status('send-cccccccccccccccc', 'device:x').status, 404);
+}));
+
+for (const call of ['writeFileSync', 'renameSync']) {
+  test(`the log cannot be saved (${call}): the send is refused, nothing reaches the printer, and it goes once the disk is well`, () => shop(async (w) => {
+    w.disk = failing([call]);
+    const host = w.start();
+    for (const start of [true, false]) {
+      const r = await host.send('M1', w.body(start), 'device:x');
+      assert.equal(r.status, 500);
+      assert.equal(r.body.reason, 'send-failed');
+      assert.match(r.body.message, /sent nothing to the printer/);
+    }
+    await settle();
+    assert.deepEqual(w.uploads, [], 'nothing reached the printer');
+    w.disk = fs;
+    const after = w.start();
+    assert.equal((await after.send('M1', w.body(true), 'device:x')).status, 202);
+    await settle();
+    assert.equal((await w.start().send('M1', w.body(true), 'device:x')).status, 200);
+    assert.deepEqual(w.uploads, [true]);
+  }));
+}
+
+test('the disk fills DURING the upload: the claim is already written, so after a restart the start is not repeated', () => shop(async (w) => {
+  let full = false;
+  w.disk = new Proxy(fs, { get: (o, k) => (k === 'writeFileSync' ? (...a) => { if (full) throw new Error('ENOSPC'); return o[k](...a); } : o[k]) });
+  const host = w.start();
+  await host.send('M1', w.body(true), 'device:x');
+  full = true;
+  await settle();
+  assert.equal(host.status('send-cccccccccccccccc', 'device:x').body.state, 'printing', 'still answered from memory');
+  w.disk = fs;
+  assert.equal((await w.start().send('M1', w.body(true), 'device:x')).body.state, 'failed');
+  assert.deepEqual(w.uploads, [true]);
+}));
+
+test('a log that is there but cannot be read is not taken for an empty one: nothing is sent, and it is not written over', () => shop(async (w) => {
+  await w.start().send('M1', w.body(true), 'device:x');
+  await settle();
+  w.disk = failing(['readFileSync'], 'EACCES');
+  const host = w.start();
+  assert.equal((await host.send('M1', w.body(true), 'device:x')).status, 500);
+  w.disk = fs;
+  assert.equal((await w.start().send('M1', w.body(true), 'device:x')).body.state, 'printing');
+  assert.deepEqual(w.uploads, [true]);
+}));

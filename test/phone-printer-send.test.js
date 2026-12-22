@@ -30,6 +30,17 @@ test('when a print was last started on each machine: started runs only, the late
   for (const c of V.lastStarted) assert.deepEqual(P.lastStartedByMachine(c.orders), c.expect, c.why);
 });
 
+test('a start is remembered for 30 days, a file alone for 24 hours', () => {
+  for (const c of V.kept) assert.equal(P.remembers(c.entry, c.now), c.expect, c.why);
+});
+
+test('a send the log cannot save is refused in words the phone has', () => {
+  for (const c of V.notSaved) {
+    assert.deepEqual(P.NOT_SAVED, { status: c.status, body: c.answer }, c.why);
+    assert.equal(P.replyKey(c.answer), c.expect, c.why);
+  }
+});
+
 test('the vectors cover every start-gate answer and every send state', () => {
   const gates = new Set(V.start.map((c) => c.expect));
   for (const g of [null, 'not-idle', 'bed-not-clear', 'bed-unknown']) assert.ok(gates.has(g), String(g));

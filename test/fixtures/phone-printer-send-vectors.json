@@ -1,5 +1,5 @@
 {
- "about": "Send to printer from a phone (docs/LAN_API.md: GET /api/printer/{machineId}/files, POST /api/printer/{machineId}/send, GET /api/printer/sends/{sendId}, and the same through the Cloud relay). lib/phone-printer-send.js holds these in JS; the native Mac and the iPhone hold themselves to this file. files: fileRows(printerType, files): sliced first, newest first, then models, by name; a file id that is not the computer’s own handle (a path) is never listed. body: readBody(body): start is false unless JSON true; anything loose is bad-body. start: startGate(machine, live, opts): null = a phone may start a print (Dev Hub, Dec 20: idle AND the bed said clear after its last print, on either road); upload-only has no gate. replies: replyKey(answer): the phone’s Localizable.strings key. Synthetic.",
+ "about": "Send to printer from a phone (docs/LAN_API.md: GET /api/printer/{machineId}/files, POST /api/printer/{machineId}/send, GET /api/printer/sends/{sendId}, and the same through the Cloud relay). lib/phone-printer-send.js holds these in JS; the native Mac and the iPhone hold themselves to this file. files: fileRows(printerType, files): sliced first, newest first, then models, by name; a file id that is not the computer’s own handle (a path) is never listed. body: readBody(body): start is false unless JSON true; anything loose is bad-body. start: startGate(machine, live, opts): null = a phone may start a print (Dev Hub, Dec 20: idle AND the bed said clear after its last print, on either road); upload-only has no gate. replies: replyKey(answer): the phone’s Localizable.strings key. kept: remembers(entry, now): a send with start is remembered for 30 days, a file alone for 24 hours, so a phone asking the same send again after a day never starts a second print (Dev Hub, Dec 22); times are milliseconds. notSaved: the answer when the computer cannot save the send to its log: refused before anything reaches the printer, in words today's phones already show (send-failed with its message). Synthetic.",
  "files": [
   {
    "why": "bambu",
@@ -1083,6 +1083,99 @@
    "why": "nothing",
    "orders": [],
    "expect": {}
+  }
+ ],
+ "kept": [
+  {
+   "why": "a file alone, just under a day",
+   "entry": {
+    "start": false,
+    "at": 1766311200000
+   },
+   "now": 1766397599999,
+   "expect": true
+  },
+  {
+   "why": "a file alone, a day",
+   "entry": {
+    "start": false,
+    "at": 1766311200000
+   },
+   "now": 1766397600000,
+   "expect": false
+  },
+  {
+   "why": "a start, 25 hours: the phone slept through a day",
+   "entry": {
+    "start": true,
+    "at": 1766311200000
+   },
+   "now": 1766401200000,
+   "expect": true
+  },
+  {
+   "why": "a start, just under 30 days",
+   "entry": {
+    "start": true,
+    "at": 1766311200000
+   },
+   "now": 1768903199999,
+   "expect": true
+  },
+  {
+   "why": "a start, 30 days",
+   "entry": {
+    "start": true,
+    "at": 1766311200000
+   },
+   "now": 1768903200000,
+   "expect": false
+  },
+  {
+   "why": "the clock was set back: still remembered",
+   "entry": {
+    "start": true,
+    "at": 1766311200000
+   },
+   "now": 1766224800000,
+   "expect": true
+  },
+  {
+   "why": "the same for a file alone",
+   "entry": {
+    "start": false,
+    "at": 1766311200000
+   },
+   "now": 1766224800000,
+   "expect": true
+  },
+  {
+   "why": "no readable time: a start is remembered",
+   "entry": {
+    "start": true
+   },
+   "now": 1766311200000,
+   "expect": true
+  },
+  {
+   "why": "no readable time: a file alone is not",
+   "entry": {
+    "start": false
+   },
+   "now": 1766311200000,
+   "expect": false
+  }
+ ],
+ "notSaved": [
+  {
+   "why": "the send log could not be saved",
+   "status": 500,
+   "answer": {
+    "ok": false,
+    "reason": "send-failed",
+    "message": "This computer could not save its record of the send, so it sent nothing to the printer. Check that its disk is not full, then send again."
+   },
+   "expect": "send.why.failed"
   }
  ]
 }

@@ -1,0 +1,1 @@
+- **A phone's "Send and print" can't start the same print twice.** The desktop app now remembers a send that starts a print for 30 days instead of 24 hours. If it can't save that record, for example because the disk is full, it sends nothing to the printer and tells the phone why.

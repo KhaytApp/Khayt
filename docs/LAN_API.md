@@ -1751,7 +1751,7 @@ Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no suc
 { "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11", "jobId": "S-1041", "file": "f3", "start": false }
 ```
 
-- `sendId` (required, `[A-Za-z0-9-]{16,64}`): made by the phone **once per tap**, and sent again unchanged on a retry. **A send is done at most once per `sendId`.** The Mac keeps each `sendId` for 24 hours. A repeat gets that send's current state and never sends or starts again. A repeat with a different body is `409 changed`.
+- `sendId` (required, `[A-Za-z0-9-]{16,64}`): made by the phone **once per tap**, and sent again unchanged on a retry. **A send is done at most once per `sendId`.** A `sendId` sent with `start: true` is kept for **30 days**, one without for 24 hours (`lib/phone-printer-send.js remembers`), across a restart. A repeat gets that send's current state and never sends or starts again. A repeat with a different body is `409 changed`.
 - `start`: **false unless the body says JSON `true`.** Left out means false. A non-boolean (`"true"`, `1`) is `400 bad-body field:"start"`, never read as true.
 
 **Starting is gated; uploading is not.** With `start: true`, the Mac asks `startGate` at the moment it would send. It refuses the whole request, sending nothing, unless the printer is **idle** and its **bed was said clear after its last print** (auto-dispatch `bedState`; a printer that clears its own bed passes). A printer the Mac is already sending to or commanding is not idle, whatever it reports. A print **started** on it after the last clear (a job's `printRuns`, `started: true`) is on the bed until someone says otherwise, finished or not (`startGate` `busy`, `lastStartedByMachine`). That holds on both roads. A start is never queued for "when it's free". With `start: false` there is no such gate: a busy printer can take a file.
@@ -1767,6 +1767,7 @@ Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no suc
 | 404 | `not-found` (machine), `no-job`, `no-file` |
 | 409 | `start-refused` with `why`: `not-idle`, `bed-not-clear`, `bed-unknown`. `not-connected`, `not-watched`. `changed` (the `sendId` was used for another body). `read-only` |
 | 422 | `not_sliced`, `wrong_kind` (with `kind`), `unsupported`; `blocked` with `findings` (a `block` finding) |
+| 500 | `send-failed` with `message`: the computer could not save its record of the send (a full disk). Refused before anything reaches the printer, since after a restart it could not tell a repeat from a new send (`NOT_SAVED`) |
 | 503 | `busy`: the app is starting |
 
 #### `GET /api/printer/sends/{sendId}`
@@ -1780,7 +1781,7 @@ The state of one send, for the phone to poll (every 2 s while its sheet waits, t
 | `printing` | on the printer and the printer said it started |
 | `failed` | `reason`: `send-failed` (the upload failed; `message` says how) or `refused` (the printer said no; `message` is what it said). **A failed upload never starts anything** |
 
-`404 unknown-send` is a `sendId` this Mac does not hold (never sent, or over 24 hours old). The phone's words for every answer are `replyKey`.
+`404 unknown-send` is a `sendId` this Mac does not hold (never sent, or no longer kept: 30 days with a start, 24 hours without). The phone's words for every answer are `replyKey`.
 
 #### The same away from the shop: Khayt Cloud's relay
 
