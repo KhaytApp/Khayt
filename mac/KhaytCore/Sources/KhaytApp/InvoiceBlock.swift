@@ -27,7 +27,7 @@ struct InvoiceBlock: View {
     /// bar has them in its Invoice menu (C4); the headline and each credit
     /// note's Print again stay.
     var actions = true
-    @State private var room: Double?
+    @State private var room: Shop.CreditRoom?
 
     private var w: Words { shop.words }
 
@@ -111,14 +111,16 @@ struct InvoiceBlock: View {
         // notes were numbered prints CN-<job>, so #n still tells those apart.
         let own = CreditNotes.number(jobId: job.id, note: note)
         let number = own == "CN-" + job.id ? own + " #" + w.numeral(n) : own
-        let minus = "\u{2212}" + Money.text(amount, job.currency)
+        // At the note's own places: a KWD note of 1.234 is not 1.23 here.
+        let cur = shop.creditCurrency(of: job.id)
+        let minus = "\u{2212}" + Money.text(amount, cur.code, digits: cur.places)
         return [number, day, minus].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var creditLabel: String {
         let title = w.callIt("cn.title") + "\u{2026}"
-        guard let room, room > 0 else { return title }
-        return w.callIt("mac.inv_credit_up_to", ["title": .string(title), "amount": .string(Money.text(room, job.currency))])
+        guard let room, room.any else { return title }
+        return w.callIt("mac.inv_credit_up_to", ["title": .string(title), "amount": .string(room.text(room.room))])
     }
 }
 
@@ -140,10 +142,37 @@ extension Shop {
         return truthy(o["voidedAt"]) || truthy(o["creditedAt"])
     }
 
-    /// What is left to credit on a job (`lib/invoice-reversal.js creditRoom`).
-    func creditRoom(of id: Order.ID) async -> Double? {
+    /// What is left to credit on a job, in the currency and at the places a
+    /// note on it is typed, shown and judged at (a KWD job's fils, whole yen).
+    struct CreditRoom: Equatable {
+        var room: Double
+        var code: String
+        var places: Int
+        /// One unit at those places: the least a note can be for.
+        var unit: Double { pow(10, -Double(places)) }
+        /// There is something left to credit.
+        var any: Bool { room >= unit - 1e-9 }
+        @MainActor func text(_ amount: Double) -> String { Money.text(amount, code, digits: places) }
+    }
+
+    /// The currency a job is in — its own, else its customer's, else the
+    /// shop's — and that currency's places. Both read the same three, so the
+    /// mark and the digits beside it never disagree.
+    func creditCurrency(of id: Order.ID) -> (code: String, places: Int) {
+        guard let row = orderRow(id) else { return (currency, 2) }
+        return (PortalPaymentQuestion.jobCurrency(row, settings: settingsDict, clients: clientRows),
+                KhaytEngine.creditPlaces(row, settings: settingsDict, clients: clientRows))
+    }
+
+    /// What is left to credit on a job (`lib/invoice-reversal.js creditRoom`),
+    /// read with the shop's settings and customers: without them a job with no
+    /// currency of its own is read in the shop's, and a KWD customer's 1.234
+    /// was offered as 1.23.
+    func creditRoom(of id: Order.ID) async -> CreditRoom? {
         guard let engine, let row = orderRow(id) else { return nil }
-        return try? await engine.creditRoom(row)
+        let cur = creditCurrency(of: id)
+        guard let room = try? await engine.creditRoom(row, settings: settingsDict, clients: clientRows) else { return nil }
+        return CreditRoom(room: room, code: cur.code, places: cur.places)
     }
 
     /// The customer's email address, when the job has a customer with one.
