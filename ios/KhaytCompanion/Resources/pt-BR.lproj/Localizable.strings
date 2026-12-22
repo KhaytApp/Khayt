@@ -1822,6 +1822,7 @@
 "printer.why.read_only" = "O Mac está mostrando a loja de exemplo, que não pode ser alterada.";
 "printer.why.not_saved" = "O Mac não conseguiu salvar agora. Tente de novo.";
 "printer.why.role" = "A função deste telefone não permite isso. Pergunte ao proprietário.";
+"printer.why.stale" = "Já passou tempo demais, então nada foi alterado.";
 "send.title" = "Enviar para a impressora";
 "send.printer" = "Impressora";
 "send.file" = "Arquivo";
@@ -1844,7 +1845,7 @@
 "send.done.sent" = "Enviado para %@. Inicie pela impressora quando estiver pronta.";
 "send.done.printing" = "Enviado para %@, e imprimindo.";
 "send.why.not_idle" = "A impressora não está ociosa, então não pode ser iniciada pelo celular. O arquivo ainda pode ser enviado.";
-"send.why.bed_not_clear" = "Uma impressão terminou nesta impressora depois que a mesa foi liberada pela última vez. Informe primeiro que a mesa está livre.";
+"send.why.bed_not_clear" = "Algo foi impresso ou mudou nesta impressora desde que a mesa foi liberada pela última vez. Olhe a mesa e toque de novo em “A mesa está livre”.";
 "send.why.bed_unknown" = "Ninguém informou que a mesa desta impressora está livre. Informe primeiro.";
 "send.why.blocked" = "O Mac não vai enviar este arquivo para esta impressora. Abra o pedido no Mac para ver o motivo.";
 "send.why.not_sliced" = "Isso é um modelo, não um arquivo fatiado. Fatie no Mac primeiro.";
@@ -1859,6 +1860,7 @@
 "send.why.stale" = "O início chegou tarde demais ao Mac, então nada foi enviado.";
 "send.why.unreadable" = "Não foi possível ler a resposta do Mac. Não se sabe se algo foi enviado.";
 "send.why.no_computer" = "Abra o Khayt uma vez no Wi-Fi da oficina para ele encontrar o Mac e depois envie daqui.";
+"send.why.not_saved" = "O computador não conseguiu salvar este envio, então nada foi enviado. Tente de novo.";
 "send.try_again" = "Tentar de novo";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

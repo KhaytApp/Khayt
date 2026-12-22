@@ -1822,6 +1822,7 @@
 "printer.why.read_only" = "Mac örnek atölyeyi gösteriyor; değiştirilemez.";
 "printer.why.not_saved" = "Mac şu anda kaydedemedi. Yeniden deneyin.";
 "printer.why.role" = "Bu telefonun rolü buna izin vermiyor. Sahibine sorun.";
+"printer.why.stale" = "Üzerinden çok zaman geçti, bu yüzden hiçbir şey değiştirilmedi.";
 "send.title" = "Yazıcıya gönder";
 "send.printer" = "Yazıcı";
 "send.file" = "Dosya";
@@ -1844,7 +1845,7 @@
 "send.done.sent" = "%@ yazıcısına gönderildi. Hazır olunca yazıcıdan başlatın.";
 "send.done.printing" = "%@ yazıcısına gönderildi ve yazdırılıyor.";
 "send.why.not_idle" = "Yazıcı boşta değil, bu yüzden telefondan başlatılamaz. Dosya yine de gönderilebilir.";
-"send.why.bed_not_clear" = "Bu yazıcıda tabla en son boşaltıldıktan sonra bir baskı bitti. Önce tablanın boş olduğunu bildirin.";
+"send.why.bed_not_clear" = "Tabla en son boşaltıldığından beri bu yazıcıda bir şey yazdırıldı veya değişti. Tablaya bakın, sonra yeniden “Tabla boş” düğmesine dokunun.";
 "send.why.bed_unknown" = "Bu yazıcının tablasının boş olduğunu kimse bildirmedi. Önce bildirin.";
 "send.why.blocked" = "Mac bu dosyayı bu yazıcıya göndermeyecek. Nedenini görmek için işi Mac’te açın.";
 "send.why.not_sliced" = "Bu bir model, dilimlenmiş dosya değil. Önce Mac’te dilimleyin.";
@@ -1859,6 +1860,7 @@
 "send.why.stale" = "Başlatma Mac’e çok geç ulaştı, bu yüzden hiçbir şey gönderilmedi.";
 "send.why.unreadable" = "Mac’in yanıtı okunamadı. Bir şeyin gönderildiği bilinmiyor.";
 "send.why.no_computer" = "Mac'i bulması için Khayt'ı bir kez atölyenin Wi-Fi ağında açın, sonra buradan gönderin.";
+"send.why.not_saved" = "Bilgisayar bu gönderimi kaydedemedi, bu yüzden hiçbir şey gönderilmedi. Yeniden deneyin.";
 "send.try_again" = "Yeniden dene";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

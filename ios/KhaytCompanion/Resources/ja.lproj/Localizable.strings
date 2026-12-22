@@ -1822,6 +1822,7 @@
 "printer.why.read_only" = "Mac はサンプルショップを表示中で、変更できません。";
 "printer.why.not_saved" = "Mac が今は保存できませんでした。もう一度お試しください。";
 "printer.why.role" = "この電話の役割ではできません。オーナーに確認してください。";
+"printer.why.stale" = "時間がたちすぎているため、何も変更されませんでした。";
 "send.title" = "プリンタに送信";
 "send.printer" = "プリンタ";
 "send.file" = "ファイル";
@@ -1844,7 +1845,7 @@
 "send.done.sent" = "%@ に送信しました。準備ができたらプリンタから開始してください。";
 "send.done.printing" = "%@ に送信し、印刷中です。";
 "send.why.not_idle" = "プリンタが待機中ではないため、電話から開始できません。ファイルは送信できます。";
-"send.why.bed_not_clear" = "最後にベッドを空にした後、このプリンタで印刷が終わっています。先にベッドが空だと伝えてください。";
+"send.why.bed_not_clear" = "最後にベッドを空にした後、このプリンタで何かが印刷されたか、変更がありました。ベッドを確認してから、もう一度「ベッドは空」をタップしてください。";
 "send.why.bed_unknown" = "このプリンタのベッドが空だと誰も伝えていません。先に伝えてください。";
 "send.why.blocked" = "Mac はこのファイルをこのプリンタに送信しません。理由は Mac で注文を開いて確認してください。";
 "send.why.not_sliced" = "これはモデルで、スライス済みファイルではありません。先に Mac でスライスしてください。";
@@ -1859,6 +1860,7 @@
 "send.why.stale" = "開始の指示が Mac に届くのが遅すぎたため、何も送信されませんでした。";
 "send.why.unreadable" = "Mac の応答を読み取れませんでした。送信されたかは不明です。";
 "send.why.no_computer" = "一度ショップのWi-FiでKhaytを開いてMacを見つけてから、ここから送信してください。";
+"send.why.not_saved" = "コンピュータがこの送信を保存できなかったため、何も送信されませんでした。もう一度お試しください。";
 "send.try_again" = "再試行";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

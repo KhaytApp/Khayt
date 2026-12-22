@@ -139,6 +139,18 @@ final class PrinterSendTests: XCTestCase {
         XCTAssertNotEqual(L10n.tr("send.why.no_computer"), "send.why.no_computer")
     }
 
+    /// The bed words name the button as it is written, in every language.
+    func testTheRefusalWordsAreThereAndNameTheButton() {
+        XCTAssertEqual(PrinterSend.key(.failed("not-saved")), "send.why.not_saved")
+        for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            for key in ["send.why.not_saved", "printer.why.stale", "send.why.bed_not_clear"] {
+                XCTAssertNotEqual(L10n.tr(key, language: lang), key, "\(lang): \(key)")
+            }
+            XCTAssertTrue(L10n.tr("send.why.bed_not_clear", language: lang)
+                .contains(L10n.tr("waiting.do.bed_clear", language: lang)), lang)
+        }
+    }
+
     func testAfterChangingRoadsTheSameSendIsAskedAgainNeverANewOne() async {
         let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
         let moved = Road(status: .init(ok: false, reason: "unknown-send"), send: .init(ok: true, sendId: body.sendId, state: "printing"))

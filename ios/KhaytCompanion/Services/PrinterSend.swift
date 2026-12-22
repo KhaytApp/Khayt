@@ -185,6 +185,8 @@ enum PrinterSend {
         case "not-offered": return "printer.why.old_mac"
         case "unknown-send": return "send.why.unknown_send"
         case "stale": return "send.why.stale"
+        // The computer could not write the send down, so it did not begin it.
+        case "not-saved": return "send.why.not_saved"
         // The phone's own: nothing came back, on either road.
         case "no-answer": return "printer.why.no_answer"
         case "unreachable": return "printer.why.unreachable"

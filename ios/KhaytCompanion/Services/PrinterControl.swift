@@ -37,6 +37,8 @@ struct PrinterReply: Decodable, Equatable, Sendable {
         case "busy": return L10n.tr("printer.why.busy")
         case "read-only": return L10n.tr("printer.why.read_only")
         case "not-saved": return L10n.tr("printer.why.not_saved")
+        // Too old when it reached the computer: nothing was done.
+        case "stale": return L10n.tr("printer.why.stale")
         case "role-scope": return L10n.tr("printer.why.role")
         case "not-offered": return L10n.tr("printer.why.old_mac")
         case "no-answer": return L10n.tr("printer.why.no_answer")

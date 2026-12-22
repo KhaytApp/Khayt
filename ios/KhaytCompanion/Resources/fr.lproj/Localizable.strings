@@ -1822,6 +1822,7 @@
 "printer.why.read_only" = "Le Mac affiche l’atelier d’exemple, qui ne peut pas être modifié.";
 "printer.why.not_saved" = "Le Mac n’a pas pu l’enregistrer pour le moment. Réessayez.";
 "printer.why.role" = "Le rôle de ce téléphone ne le permet pas. Demandez au propriétaire.";
+"printer.why.stale" = "C’était il y a trop longtemps, donc rien n’a été modifié.";
 "send.title" = "Envoyer à l’imprimante";
 "send.printer" = "Imprimante";
 "send.file" = "Fichier";
@@ -1844,7 +1845,7 @@
 "send.done.sent" = "Envoyé à %@. Lancez l’impression depuis l’imprimante quand elle est prête.";
 "send.done.printing" = "Envoyé à %@, impression en cours.";
 "send.why.not_idle" = "L’imprimante n’est pas au repos : elle ne peut pas être lancée depuis le téléphone. Le fichier peut quand même être envoyé.";
-"send.why.bed_not_clear" = "Une impression s’est terminée sur cette imprimante après le dernier dégagement du plateau. Indiquez d’abord que le plateau est dégagé.";
+"send.why.bed_not_clear" = "Quelque chose a été imprimé ou modifié sur cette imprimante depuis le dernier dégagement du plateau. Regardez le plateau, puis touchez de nouveau « Le plateau est libre ».";
 "send.why.bed_unknown" = "Personne n’a indiqué que le plateau de cette imprimante est dégagé. Indiquez-le d’abord.";
 "send.why.blocked" = "Le Mac n’enverra pas ce fichier à cette imprimante. Ouvrez la commande sur le Mac pour savoir pourquoi.";
 "send.why.not_sliced" = "C’est un modèle, pas un fichier tranché. Tranchez-le d’abord sur le Mac.";
@@ -1859,6 +1860,7 @@
 "send.why.stale" = "Le lancement est arrivé trop tard au Mac, donc rien n’a été envoyé.";
 "send.why.unreadable" = "La réponse du Mac est illisible. Rien n’est connu comme envoyé.";
 "send.why.no_computer" = "Ouvrez Khayt une fois sur le Wi-Fi de l'atelier pour qu'il trouve le Mac, puis envoyez d'ici.";
+"send.why.not_saved" = "L’ordinateur n’a pas pu enregistrer cet envoi, donc rien n’a été envoyé. Réessayez.";
 "send.try_again" = "Réessayer";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

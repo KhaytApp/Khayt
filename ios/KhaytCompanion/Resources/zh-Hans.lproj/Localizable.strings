@@ -1822,6 +1822,7 @@
 "printer.why.read_only" = "Mac 正在显示示例店铺，无法更改。";
 "printer.why.not_saved" = "Mac 暂时无法保存。请重试。";
 "printer.why.role" = "这部手机的角色不能执行此操作。请询问店主。";
+"printer.why.stale" = "时间过去太久，因此没有进行任何更改。";
 "send.title" = "发送到打印机";
 "send.printer" = "打印机";
 "send.file" = "文件";
@@ -1844,7 +1845,7 @@
 "send.done.sent" = "已发送到 %@。准备好后请在打印机上开始。";
 "send.done.printing" = "已发送到 %@，正在打印。";
 "send.why.not_idle" = "打印机不空闲，无法从手机开始打印。文件仍可发送。";
-"send.why.bed_not_clear" = "上次清空打印床后，这台打印机又完成了一次打印。请先确认打印床已清空。";
+"send.why.bed_not_clear" = "自上次清空打印床后，这台打印机又打印过或有变动。请查看打印床，然后再次点按“热床已清空”。";
 "send.why.bed_unknown" = "还没有人确认这台打印机的打印床已清空。请先确认。";
 "send.why.blocked" = "Mac 不会把这个文件发送到这台打印机。请在 Mac 上打开订单查看原因。";
 "send.why.not_sliced" = "这是模型，不是切片文件。请先在 Mac 上切片。";
@@ -1859,6 +1860,7 @@
 "send.why.stale" = "开始指令到达 Mac 太晚，因此没有发送任何内容。";
 "send.why.unreadable" = "无法读取 Mac 的回复。不确定是否已发送。";
 "send.why.no_computer" = "请先在店里的 Wi-Fi 下打开一次 Khayt 以找到 Mac，然后再从这里发送。";
+"send.why.not_saved" = "电脑无法保存这次发送，因此没有发送任何内容。请重试。";
 "send.try_again" = "重试";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

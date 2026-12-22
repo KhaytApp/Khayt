@@ -1822,6 +1822,7 @@
 "printer.why.read_only" = "Der Mac zeigt den Beispiel-Shop, der nicht geändert werden kann.";
 "printer.why.not_saved" = "Der Mac konnte es gerade nicht speichern. Versuchen Sie es erneut.";
 "printer.why.role" = "Die Rolle dieses Telefons erlaubt das nicht. Fragen Sie den Inhaber.";
+"printer.why.stale" = "Das ist zu lange her, daher wurde nichts geändert.";
 "send.title" = "An Drucker senden";
 "send.printer" = "Drucker";
 "send.file" = "Datei";
@@ -1844,7 +1845,7 @@
 "send.done.sent" = "An %@ gesendet. Starten Sie den Druck am Drucker, wenn bereit.";
 "send.done.printing" = "An %@ gesendet, Druck läuft.";
 "send.why.not_idle" = "Der Drucker ist nicht bereit, daher kann er nicht vom Telefon gestartet werden. Die Datei kann trotzdem gesendet werden.";
-"send.why.bed_not_clear" = "Auf diesem Drucker endete ein Druck, nachdem das Bett zuletzt freigemeldet wurde. Melden Sie das Bett zuerst frei.";
+"send.why.bed_not_clear" = "Seit das Bett zuletzt freigemeldet wurde, wurde auf diesem Drucker etwas gedruckt oder geändert. Sehen Sie sich das Bett an und tippen Sie dann erneut auf „Bett ist frei“.";
 "send.why.bed_unknown" = "Niemand hat das Bett dieses Druckers freigemeldet. Melden Sie es zuerst frei.";
 "send.why.blocked" = "Der Mac sendet diese Datei nicht an diesen Drucker. Öffnen Sie den Auftrag auf dem Mac, um den Grund zu sehen.";
 "send.why.not_sliced" = "Das ist ein Modell, keine geslicte Datei. Slicen Sie es zuerst auf dem Mac.";
@@ -1859,6 +1860,7 @@
 "send.why.stale" = "Der Start kam zu spät beim Mac an, daher wurde nichts gesendet.";
 "send.why.unreadable" = "Die Antwort des Macs war nicht lesbar. Es ist nicht bekannt, dass etwas gesendet wurde.";
 "send.why.no_computer" = "Öffne Khayt einmal im WLAN der Werkstatt, damit es den Mac findet, und sende dann von hier.";
+"send.why.not_saved" = "Der Computer konnte diese Sendung nicht speichern, daher wurde nichts gesendet. Versuchen Sie es erneut.";
 "send.try_again" = "Erneut versuchen";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
