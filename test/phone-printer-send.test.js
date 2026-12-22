@@ -22,6 +22,14 @@ test('a phone may start a print only on an idle printer whose bed was said clear
   for (const c of V.start) assert.equal(P.startGate(c.machine, c.live, c.opts), c.expect, c.why);
 });
 
+test('M12: a start refused at the last look says why in our own code, not as the printer\'s words', () => {
+  for (const c of V.lastLook) assert.deepEqual(P.refusedAtLastLook(c.why), c.expect);
+});
+
+test('H1: a printer that changed what it was doing after the bed was said clear, or nobody knows when, takes no start', () => {
+  for (const c of V.startActivity) assert.equal(P.startGate(c.machine, c.live, c.opts), c.expect, c.why);
+});
+
 test('every answer has the phone\u2019s words, and one it does not know is unreadable, not success', () => {
   for (const c of V.replies) assert.equal(P.replyKey(c.answer), c.expect, JSON.stringify(c.answer));
 });
