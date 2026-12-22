@@ -211,6 +211,7 @@
     if (filaments && !filaments.exact) {
       r.report.warnings.push('This plate\'s colours could not all be read, so it keeps the project\'s colour numbering. Map its colours in your slicer.');
     }
+    for (const n of ex.report.notices) { (r.report.notices = r.report.notices || []).push(n); r.report.warnings.push(n.text); }
     r.report.plate = {
       index: ex.plate.index, platerId: ex.plate.platerId, name: ex.plate.name,
       seat: ex.report.seat, recentred,

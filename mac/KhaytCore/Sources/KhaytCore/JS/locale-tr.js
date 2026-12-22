@@ -205,6 +205,7 @@
   "conv.prusa_pick_first": "Bu dosyanın yazıcı, filament ve baskı ayarları başka bir yazıcıya ait olduğu için çıkarılır. PrusaSlicer'da önce {t} yazıcısını ve filamentinizi seçin, sonra dosyayı proje olarak açın. Şekil, boyama ve takım numaraları korunur.",
   "conv.prusa_layout": "Dilimlemeden önce PrusaSlicer'da yerleşimi kontrol edin: temizleme kulesini modelden uzaklaştırın, tabla dışında kalan parça varsa Düzenle'yi kullanın. Tablaya gömülü parçalar tablanın üstüne kaldırılır. PrusaSlicer birden çok yükseklikteki nesneleri sorarsa Hayır deyin.",
   "conv.purge_default": "Bu dosyadaki bazı temizleme miktarları eksikti veya doğru olamaz, bu yüzden en az 280 mm³ olan güvenli bir miktara ayarlandı. Yazdırmadan önce dilimleyicinizde temizleme hacimlerini kontrol edin.",
+  "conv.tower_unclear": "Khayt, bu plakada temizleme kulesinin nerede durduğunu okuyamadı. Modelin üzerinde olabilir. Yazdırmadan önce dilimleyicinizde kontrol edin.",
   "conv.own_gcode": "Bu dosyada başka bir yazıcı için yazılmış özel G-code vardı. Bu yazıcının yanlış çalışmasına yol açabileceği için çıkarıldı. Hâlâ gerekiyorsa dilimleyicinizde yeniden ekleyin.",
   "conv.height_gcode": "Bu dosyanın bir katmanına başka bir yazıcı için yazılmış G-code girilmişti, bu yüzden çıkarıldı. Yükseklik: {z} mm. Duraklatmalar ve renk değişimleri korundu.",
   "conv.flow_standard": "High Flow nozul ayarı başka bir yazıcıya aktarılmaz, bu yüzden Standard olarak ayarlandı. Nozulunuz High Flow ise dilimleyicinizde seçin.",

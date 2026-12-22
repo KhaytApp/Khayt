@@ -453,6 +453,7 @@ const NOTICE_EN = {
   own_gcode: 'This file had its own G-code, written for another printer. It is left out, because it could make this printer do the wrong thing. If you still need it, add it again in your slicer.',
   height_gcode: 'G-code typed in at a layer of this file was written for another printer, so it is left out. Height: {z} mm. The pauses and colour changes are kept.',
   flow_standard: 'The High Flow nozzle setting doesn\u2019t carry over to another printer, so it is set to Standard. If your nozzle is High Flow, choose it in your slicer.',
+  tower_unclear: 'Khayt couldn\u2019t read where the prime tower stands on this plate. It may stand on the model. Check it in your slicer before you print.',
   filament_again: 'Choose your filament again in the slicer, so its fan and filter settings are right for this printer.',
 };
 

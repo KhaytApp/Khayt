@@ -205,6 +205,7 @@
   "conv.prusa_pick_first": "As configurações de impressora, filamento e impressão deste arquivo são de outra impressora, por isso ficam de fora. No PrusaSlicer, escolha primeiro {t} e o seu filamento e depois abra o arquivo como projeto. A forma, a pintura e os números das ferramentas são mantidos.",
   "conv.prusa_layout": "Confira a disposição no PrusaSlicer antes de fatiar: afaste a torre de purga do modelo e use Organizar se houver peças fora da mesa. Peças afundadas na mesa são erguidas sobre ela. Se o PrusaSlicer perguntar sobre objetos em várias alturas, responda Não.",
   "conv.purge_default": "Algumas quantidades de purga deste arquivo faltavam ou não podem estar certas, por isso foram definidas em um valor seguro, de pelo menos 280 mm³. Confira os volumes de purga no seu fatiador antes de imprimir.",
+  "conv.tower_unclear": "O Khayt não conseguiu ler onde fica a torre de purga nesta placa. Ela pode estar sobre o modelo. Confira no seu fatiador antes de imprimir.",
   "conv.own_gcode": "Este arquivo tinha G-code próprio, escrito para outra impressora. Ele foi retirado, porque poderia fazer esta impressora agir errado. Se ainda precisar dele, adicione-o de novo no seu fatiador.",
   "conv.height_gcode": "Uma camada deste arquivo tinha G-code escrito para outra impressora, por isso ele foi retirado. Altura: {z} mm. As pausas e as trocas de cor foram mantidas.",
   "conv.flow_standard": "O ajuste de bico High Flow não passa para outra impressora, por isso ficou em Standard. Se o seu bico for High Flow, escolha-o no seu fatiador.",

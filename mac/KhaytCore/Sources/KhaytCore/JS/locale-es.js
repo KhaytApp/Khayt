@@ -205,6 +205,7 @@
   "conv.prusa_pick_first": "Los ajustes de impresora, filamento e impresión de este archivo son de otra impresora, así que se omiten. En PrusaSlicer, elige primero {t} y tu filamento y después abre el archivo como proyecto. Se conservan la forma, el pintado y los números de herramienta.",
   "conv.prusa_layout": "Revisa la disposición en PrusaSlicer antes de laminar: aparta la torre de purga del modelo y usa Organizar si hay piezas fuera de la cama. Las piezas hundidas en la cama se suben sobre ella. Si PrusaSlicer pregunta por objetos a varias alturas, responde No.",
   "conv.purge_default": "Algunas cantidades de purga de este archivo faltaban o no pueden ser correctas, así que se han fijado en una cantidad segura, de al menos 280 mm³. Revisa los volúmenes de purga en tu laminador antes de imprimir.",
+  "conv.tower_unclear": "Khayt no ha podido leer dónde está la torre de purga en esta placa. Puede estar sobre el modelo. Compruébalo en tu laminador antes de imprimir.",
   "conv.own_gcode": "Este archivo tenía G-code propio, escrito para otra impresora. Se ha quitado porque podría hacer que esta impresora funcione mal. Si aún lo necesitas, añádelo de nuevo en tu laminador.",
   "conv.height_gcode": "En una capa de este archivo había G-code escrito para otra impresora, así que se ha quitado. Altura: {z} mm. Las pausas y los cambios de color se conservan.",
   "conv.flow_standard": "El ajuste de boquilla High Flow no se traslada a otra impresora, así que queda en Standard. Si tu boquilla es High Flow, elígela en tu laminador.",

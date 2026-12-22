@@ -1,0 +1,79 @@
+[
+ {
+  "name": "the plate's own place",
+  "index": 2,
+  "text": "{\n \"wipe_tower_x\": [\n  \"58.9\",\n  \"33.4\"\n ],\n \"wipe_tower_y\": [\n  \"163.7\",\n  \"190.1\"\n ],\n \"x\": [\"1\",\"2\"]\n}",
+  "expect": "{\n \"wipe_tower_x\": [\"33.4\"],\n \"wipe_tower_y\": [\"190.1\"],\n \"x\": [\"1\",\"2\"]\n}",
+  "unclear": false
+ },
+ {
+  "name": "the first plate",
+  "index": 1,
+  "text": "{\"wipe_tower_x\": [\"15\",\"20\"]}",
+  "expect": "{\"wipe_tower_x\": [\"15\"]}",
+  "unclear": false
+ },
+ {
+  "name": "a list shorter than the plate number is said",
+  "index": 3,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"15\",\"20\"]}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"15\"]}",
+  "unclear": true
+ },
+ {
+  "name": "a value that is no number is said",
+  "index": 2,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"15\",\"nil\"],\"wipe_tower_y\": [\"1\",\"2\"]}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"15\"],\"wipe_tower_y\": [\"2\"]}",
+  "unclear": true
+ },
+ {
+  "name": "one place for all plates is said, and stays as it is",
+  "index": 3,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [ \"15\" ],\"wipe_tower_y\": \"220\"}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [ \"15\" ],\"wipe_tower_y\": \"220\"}",
+  "unclear": true
+ },
+ {
+  "name": "the first plate with one place for all: nothing to say",
+  "index": 1,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"15\"],\"wipe_tower_y\": \"220\"}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"wipe_tower_x\": [\"15\"],\"wipe_tower_y\": \"220\"}",
+  "unclear": false
+ },
+ {
+  "name": "one filament has no tower: nothing to say",
+  "index": 2,
+  "text": "{\"filament_colour\": [\"#fff\"], \"wipe_tower_x\": [\"15\"]}",
+  "expect": "{\"filament_colour\": [\"#fff\"], \"wipe_tower_x\": [\"15\"]}",
+  "unclear": false
+ },
+ {
+  "name": "tower off: still its own place, a conversion can turn it on",
+  "index": 2,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"enable_prime_tower\": \"0\", \"wipe_tower_x\": [\"15\",\"20\"]}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"enable_prime_tower\": \"0\", \"wipe_tower_x\": [\"20\"]}",
+  "unclear": false
+ },
+ {
+  "name": "numbers without quotes",
+  "index": 2,
+  "text": "{\"wipe_tower_x\": [15, 20.5], \"wipe_tower_y\": [1, -2]}",
+  "expect": "{\"wipe_tower_x\": [20.5], \"wipe_tower_y\": [-2]}",
+  "unclear": false
+ },
+ {
+  "name": "no tower place at all",
+  "index": 2,
+  "text": "{\"filament_colour\": [\"#fff\",\"#000\"], \"prime_tower_width\": \"35\"}",
+  "expect": "{\"filament_colour\": [\"#fff\",\"#000\"], \"prime_tower_width\": \"35\"}",
+  "unclear": false
+ },
+ {
+  "name": "only the place goes by plate, not the tower's other settings",
+  "index": 2,
+  "text": "{\"wipe_tower_x\": [\"1\",\"2\"], \"wipe_tower_no_sparse_layers\": \"0\", \"wiping_volumes_extruders\": [\"70\",\"71\"], \"wipe_tower_rotation_angle\": \"90\"}",
+  "expect": "{\"wipe_tower_x\": [\"2\"], \"wipe_tower_no_sparse_layers\": \"0\", \"wiping_volumes_extruders\": [\"70\",\"71\"], \"wipe_tower_rotation_angle\": \"90\"}",
+  "unclear": false
+ }
+]
