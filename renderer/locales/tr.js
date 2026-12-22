@@ -5049,6 +5049,7 @@
   "slicer.no_model": "Bu model dosyası yok.",
   "slicer.no_start_code": "Bu projede yazıcısının başlangıç kodu yok, bu yüzden Khayt onu güvenle dilimleyemez. Dilimleyicinizde açın, yazıcınızı seçin ve orada dilimleyin.",
   "slicer.foreign_start_code": "Bu projede hâlâ başka bir yazıcı için yazılmış G-code var, bu yüzden Khayt onu dilimlemez. Dilimleyicinizde açın, yazıcınızı seçin ve orada dilimleyin.",
+  "slicer.tower_off_bed": "Temizleme kulesi yazıcı tablasının dışına basılacaktı, bu yüzden Khayt bu dilimlemeyi saklamadı. Projeyi dilimleyicinizde açın, kuleyi tablanın üzerine taşıyın ve orada dilimleyin.",
   "slicer.too_long": "{name} çok uzun sürdü.",
   "slicer.packed_profiles": "Bu yazıcının ayarları dilimleyicinin paketlenmiş profillerinde (OrcaSlicer 2.5) ve Khayt bunları henüz okuyamıyor. Bu dosyayı dilimleyicinin kendisinde dilimleyin ya da yazıcınızı Snapmaker Orca'da seçin.",
   "slicer.head_unknown": "{printer} kafalarında ne olduğunu bildirmedi; Khayt hangi kafayla basılacağını tahmin etmeyecek. Açık ve bağlı olduğunu kontrol edin, sonra yeniden gönderin.",

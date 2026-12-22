@@ -106,14 +106,32 @@ test('Khayt never slices a project without its printer\'s start code, or with an
   withPresets(() => assert.equal(to('snapmaker-u1'), null));
   const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   const run = main.slice(main.indexOf('async function runSlice('));
-  assert.ok(run.indexOf('projectStartCode(target.path)') > run.indexOf('target = sliceTarget('), 'asked of what the slicer gets');
-  assert.ok(run.indexOf('projectStartCode(target.path)') < run.indexOf('child = spawn('), 'before the slicer runs');
+  assert.ok(run.indexOf('projectStartCode(target.path, slicerPath, args)') > run.indexOf('target = sliceTarget('), 'asked of what the slicer gets');
+  assert.ok(run.indexOf('projectStartCode(target.path, slicerPath, args)') < run.indexOf('child = spawn('), 'before the slicer runs');
 });
 
 test('an automatic prime tower brim, which Snapmaker Orca refuses, becomes a number', () => {
   orcaDb.useRoots([]);
   const brim = (v) => cfgOf(M.convertMembers(members(source('Bambu Lab H2D', { prime_tower_brim_width: v })), { targetId: 'snapmaker-u1' })).prime_tower_brim_width;
-  assert.equal(brim('-1'), '3');
+  assert.equal(brim('-1'), '5', 'what the U1\'s own processes have');
   assert.equal(brim('0'), '0');
   assert.equal(brim('7'), '7');
+});
+
+test('the prime tower stays on a smaller bed, and a slice whose tower does not is not kept', () => {
+  const VT = require('./fixtures/prime-tower-vectors.json');
+  assert.deepEqual(VT, JSON.parse(JSON.stringify(require('../scripts/write-prime-tower-vectors').out)));
+  assert.deepEqual(VT.off.map((c) => c.off), [false, true, true, false, false, true, false, false]);
+  const { towerOffBed } = require('../lib/slicer-project');
+  for (const c of VT.off) assert.equal(towerOffBed(Buffer.from(c.gcode)), c.off, c.name);
+  orcaDb.useRoots([]);
+  const h2d = source('Bambu Lab H2D', { printable_area: ['0x0', '330x0', '330x320', '0x320'], prime_tower_width: '60', prime_tower_brim_width: '-1', wipe_tower_x: ['215', '100'], wipe_tower_y: ['280', '100'] });
+  for (const t of TARGETS) {
+    const c = cfgOf(M.convertMembers(members(h2d), { targetId: t.id }));
+    const max = (i) => Math.max(...c.printable_area.map((s) => Number(s.split('x')[i])));
+    if (max(0) < 330) assert.ok(Number(c.wipe_tower_x[0]) + 60 <= max(0), `${t.id}: ${c.wipe_tower_x}`);
+    if (max(1) < 320) assert.ok(Number(c.wipe_tower_y[0]) + 60 <= max(1), `${t.id}: ${c.wipe_tower_y}`);
+  }
+  const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  assert.match(main.slice(main.indexOf('async function runSlice(')), /towerOffBed\(buf\)\) \{[\s\S]{0,120}rmSync/);
 });

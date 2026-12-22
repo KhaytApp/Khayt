@@ -5049,6 +5049,7 @@
   "slicer.no_model": "Ese archivo de modelo no está.",
   "slicer.no_start_code": "Este proyecto no tiene el código de inicio de su impresora, así que Khayt no puede laminarlo de forma segura. Ábrelo en tu laminador, elige tu impresora y lamínalo allí.",
   "slicer.foreign_start_code": "Este proyecto todavía tiene G-code escrito para otra impresora, así que Khayt no lo lamina. Ábrelo en tu laminador, elige tu impresora y lamínalo allí.",
+  "slicer.tower_off_bed": "La torre de purga se imprimiría fuera de la cama de la impresora, así que Khayt no ha guardado este laminado. Abre el proyecto en tu laminador, mueve la torre a la cama y lamínalo allí.",
   "slicer.too_long": "{name} tardó demasiado.",
   "slicer.packed_profiles": "La configuración de esta impresora está en los perfiles empaquetados del laminador (OrcaSlicer 2.5), que Khayt aún no puede leer. Lamine este archivo en el propio laminador o elija su impresora en Snapmaker Orca.",
   "slicer.head_unknown": "{printer} no ha indicado qué tienen sus cabezales, así que Khayt no adivinará con cuál imprimir. Comprueba que esté encendida y conectada y vuelve a enviar.",
