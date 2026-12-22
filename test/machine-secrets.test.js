@@ -146,3 +146,19 @@ test('saving a Bambu in the machine editor keeps its stored access code', () => 
   assert.match(src, /accessCode:\s+secretInputSave\(draft\.printerApi\?\.accessCode, document\.getElementById\('machApiAccessCode'\)\?\.value\)/);
   assert.doesNotMatch(src, /accessCode:\s+document\.getElementById\('machApiAccessCode'\)\?\.value\.trim\(\) \|\| ''/);
 });
+
+test('record: the book\'s own printer, read now; null when it is not there or not at that address', () => {
+  let machines = [{ id: 'M1', printerModel: 'A1', printerApi: { type: 'octoprint', host: 'h', port: 5000, apiKey: 'K' } }];
+  const ms = createMachineSecrets({ readDisk: () => ({ machines }), isMasked, now: () => 0 });
+  const win = { id: 'M1', printerModel: 'A1', printerApi: { type: 'octoprint', host: 'h', port: 5000, apiKey: MASK } };
+  assert.equal(ms.record(win).printerModel, 'A1');
+  // Another device changed the model a moment ago, well inside the fifteen seconds the keys are kept.
+  machines = [{ ...machines[0], printerModel: 'U1' }];
+  assert.equal(ms.record(win).printerModel, 'U1');
+  assert.equal(ms.record({ ...win, printerApi: { ...win.printerApi, host: 'other' } }), null);
+  assert.equal(ms.record({ ...win, id: 'M9' }), null);
+  assert.equal(ms.record({ printerApi: win.printerApi }), null);
+  assert.equal(ms.record(null), null);
+  const broken = createMachineSecrets({ readDisk: () => { throw new Error('locked'); }, isMasked });
+  assert.equal(broken.record(win), null);
+});

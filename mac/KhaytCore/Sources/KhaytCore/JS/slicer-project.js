@@ -167,40 +167,45 @@
   const BAMBU_HEADER = /^;\s*=+\s*(?:machine:\s*)?(A1 mini|A1|A2L|P1P|P1S|P2S|P3C|X1C|X1E|X1|X2D|H2DP|H2D|H2S|H2C|H3C)(?![A-Za-z0-9])/gim;
   /** Names one Bambu's stock code carries for another that shares it. */
   const SHARED = { 'P1P': ['P1S'], 'X1 CARBON': ['X1', 'X1C'], 'X1': ['X1C'], 'X1E': ['X1', 'X1C'], 'H2D PRO': ['H2DP', 'H2D'] };
+  /** Those codes as the shop knows the printer. */
+  const KNOWN = { 'A1 MINI': 'A1 mini', 'X1C': 'X1 Carbon', 'H2DP': 'H2D Pro' };
   /** At a line's start, after an {if …} of the slicer's if there is one. */
   const at = (re) => new RegExp('^[ \\t]*(?:\\{[^}\\n]*\\}[ \\t]*)?(?:' + re + ')', 'im');
   /**
    * Commands and macros only some printers' firmware takes, checked against every stock preset of
    * Bambu Studio, OrcaSlicer and Snapmaker Orca. `fits`: the printers they belong to, by model.
    * `only`: asked of these printers alone. `named`: a name any Klipper shop may use, so it counts
-   * only when the project's process is still named for a printer it belongs to.
+   * only when the project's process is still named for a printer it belongs to. `whose`: said to the shop.
    */
   const CODE_MARKS = [
     // The arguments too: Raise3D has an M1002 of its own.
-    { re: at('M1002\\s+(?:gcode_claim_action|judge_flag|set_flag|set_gcode_claim_speed_level)|M971\\s+S\\d|M622\\s+J\\d|M620\\s+S'), fits: /^Bambu Lab\b/i },
-    { re: at('M142\\s+P1\\b'), fits: /^(?:Bambu Lab|Tiertime)\b/i },
-    { re: at('M400\\s+U1\\b'), only: /^Snapmaker U1\b/i, fits: /^$/ },
-    { re: at('G[01]\\s+X-48(?:\\.\\d+)?\\b'), only: /^(?:Bambu Lab|Snapmaker U1)\b/i, fits: /^Bambu Lab A1(?! mini)\b/i },
-    { re: at('SM_PRINT_\\w+|DEFECT_DETECTION_START|ROUGHLY_CLEAN_NOZZLE\\w*'), fits: /^Snapmaker\b/i },
-    { re: at('G9111\\b'), fits: /^Anycubic\b/i },
-    { re: at('TOOL_CHANGE_START\\b|DISABLE_ALL_SENSOR\\b|DISABLE_BOX_HEATER\\b|CLEAR_OOZE\\b'), fits: /^Qidi\b/i },
-    { re: at('START_PRINT\\s+EXTRUDER_TEMP='), fits: /^(?:Creality|Cubicon)\b/i, named: /\bCreality\b/i },
+    { re: at('M1002\\s+(?:gcode_claim_action|judge_flag|set_flag|set_gcode_claim_speed_level)|M971\\s+S\\d|M622\\s+J\\d|M620\\s+S'), fits: /^Bambu Lab\b/i, whose: 'Bambu Lab' },
+    { re: at('M142\\s+P1\\b'), fits: /^(?:Bambu Lab|Tiertime)\b/i, whose: 'Bambu Lab' },
+    { re: at('M400\\s+U1\\b'), only: /^Snapmaker U1\b/i, fits: /^$/, whose: 'Bambu Lab' },
+    { re: at('G[01]\\s+X-48(?:\\.\\d+)?\\b'), only: /^(?:Bambu Lab|Snapmaker U1)\b/i, fits: /^Bambu Lab A1(?! mini)\b/i, whose: 'Bambu Lab A1' },
+    { re: at('SM_PRINT_\\w+|DEFECT_DETECTION_START|ROUGHLY_CLEAN_NOZZLE\\w*'), fits: /^Snapmaker\b/i, whose: 'Snapmaker U1' },
+    { re: at('G9111\\b'), fits: /^Anycubic\b/i, whose: 'Anycubic' },
+    { re: at('TOOL_CHANGE_START\\b|DISABLE_ALL_SENSOR\\b|DISABLE_BOX_HEATER\\b|CLEAR_OOZE\\b'), fits: /^Qidi\b/i, whose: 'Qidi' },
+    { re: at('START_PRINT\\s+EXTRUDER_TEMP='), fits: /^(?:Creality|Cubicon)\b/i, named: /\bCreality\b/i, whose: 'Creality' },
   ];
 
   /**
-   * Whether `text` holds G-code certainly written for another printer than `model`. Also for a
+   * Whose printer `text`'s G-code was certainly written for, when that is not `model`: "Bambu Lab A1";
+   * null when nothing in it is certainly another's. Also for a
    * FINISHED file, given its start and end: a header can name the right printer over another's code.
    * `named`: the names in the project's process settings, joined; '' for a finished file.
    */
-  function foreignCode(text, model, named) {
+  function codeOwner(text, model, named) {
     const m = String(model || '').trim();
-    if (!m) return false;
+    if (!m) return null;
     const code = String(text || '');
     const own = /^Bambu Lab\s+(.*?)(?:\s+0\.\d+ nozzle)?$/i.exec(m);
     const name = own ? own[1].toUpperCase() : null, fits = own ? [name].concat(SHARED[name] || []) : [];
-    for (const h of code.matchAll(BAMBU_HEADER)) if (!fits.includes(h[1].toUpperCase())) return true;
-    return CODE_MARKS.some((k) => !k.fits.test(m) && (!k.only || k.only.test(m)) && (!k.named || k.named.test(String(named || ''))) && k.re.test(code));
+    for (const h of code.matchAll(BAMBU_HEADER)) if (!fits.includes(h[1].toUpperCase())) return 'Bambu Lab ' + (KNOWN[h[1].toUpperCase()] || h[1].toUpperCase());
+    const mark = CODE_MARKS.find((k) => !k.fits.test(m) && (!k.only || k.only.test(m)) && (!k.named || k.named.test(String(named || ''))) && k.re.test(code));
+    return mark ? mark.whose : null;
   }
+  const foreignCode = (text, model, named) => codeOwner(text, model, named) !== null;
 
   /**
    * A project for a Bambu with more than one nozzle, whose lists are too short for them: an older
@@ -469,7 +474,7 @@
     return { text: stripped.length ? out : raw, stripped };
   }
 
-  const api = { plan, startCodeProblem, nozzleListsWrong, foreignCode, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  const api = { plan, startCodeProblem, nozzleListsWrong, foreignCode, codeOwner, towerOffBed, objectsLeftOut, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

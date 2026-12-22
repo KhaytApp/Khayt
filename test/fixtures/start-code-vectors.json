@@ -533,31 +533,36 @@
    "name": "a U1 file with an A1's time-lapse",
    "model": "Snapmaker U1",
    "text": "; printer_model = Snapmaker U1\nPRINT_START\nG1 X-48.2 F3000\n",
-   "foreign": true
+   "foreign": true,
+   "owner": "Bambu Lab A1"
   },
   {
    "name": "a U1's own",
    "model": "Snapmaker U1",
    "text": "PRINT_START\nSM_PRINT_AUTO_FEED\nG1 X10 Y10 E1\n",
-   "foreign": false
+   "foreign": false,
+   "owner": null
   },
   {
    "name": "a P1S's header in an A1 file",
    "model": "Bambu Lab A1",
    "text": ";===== machine: P1S =====\nG28\n",
-   "foreign": true
+   "foreign": true,
+   "owner": "Bambu Lab P1S"
   },
   {
    "name": "the settings block is not the code",
    "model": "Snapmaker U1",
    "text": "PRINT_START\n; machine_start_gcode = ;===== machine: A1 ====\\nM1002 judge_flag x\n",
-   "foreign": false
+   "foreign": false,
+   "owner": null
   },
   {
    "name": "no model known: can't tell",
    "model": "",
    "text": "M1002 judge_flag x\n",
-   "foreign": false
+   "foreign": false,
+   "owner": null
   }
  ]
 }

@@ -1659,7 +1659,7 @@ function renderMachineQueues() {
       const sent = await sendToPrinterChecked({ machine, model: !isGcode, orderFile: file.filename, material, order, slicer: { path: sl.path, args: sl.args } });
       if (!sent.ok) return;   // the shop closed the checks
       const r = sent.sent;
-      toast(t('slicer.sent', { name: machine.name }), 'success');
+      toast(KhaytSendChecksView.sentText(machine, r), r.notStarted ? 'info' : 'success');
       // The print has started: a failure to note it must not read as a failed
       // send, or the shop sends it a second time.
       // `r.filename` is the name the file was given ON THE PRINTER

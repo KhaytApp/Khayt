@@ -35,12 +35,19 @@ test('main: exactly three handlers upload to a printer, and each uploads only a 
   // The sliced send uploads only what the one-use token names (lib/main/sliced-sends.js).
   const sliced = handlerBody(main, 'hub:printer-send-sliced');
   assert.match(sliced, /const kept = slicedSends\.take\(token, machine && machine\.id\);/);
-  assert.match(sliced, /uploadGcodeToPrinter\(machine, kept\.gcodePath, startPrint\)/);
+  assert.match(sliced, /uploadGcodeToPrinter\(machine, kept\.gcodePath, startPrint, null, sendJudge\(machineSecrets\.record\(machine\), [^)]*\), \{ route: 'own-slice', sure \}\)\)/);
   // A job's file is uploaded as it is only when already sliced; a model is refused there.
   const order = handlerBody(main, 'hub:print-order-file');
-  assert.match(order, /if \(printerUpload\.sendsAsIs\([^)]*, full\)\) \{\s*return await yieldingFor\(machine, \(\) => uploadGcodeToPrinter\(machine, full, startPrint\)\);/);
+  assert.match(order, /if \(printerUpload\.sendsAsIs\([^)]*, full\)\) \{\s*return await yieldingFor\(machine, \(\) => uploadGcodeToPrinter\(machine, full, startPrint, null, sendJudge\(machineSecrets\.record\(machine\), [^)]*\), \{ route: 'window', seen: seen === true, checked \}\)\)\);/);
   assert.match(order, /said: \[\{ key: 'slicer\.not_sliced' \}\]/);
   assert.doesNotMatch(order, /runSlice\(/, 'no slicing and sending in one go');
+  // Judged on the book's record of the printer, never the window's copy; no record, no slice.
+  assert.doesNotMatch(main, /sendJudge\(machine,/);
+  for (const name of ['hub:slice-plan', 'hub:slice-for-send']) {
+    const body = handlerBody(main, name);
+    assert.match(body, /const own = machineSecrets\.record\(machine\);\s*if \(!own\) return \{ ok: false, error: 'connection_unsaved' \};\s*const held = await projectHeld\(source, own, sure\);/, name);
+    assert.match(body, /jobPrinterOf\(own\)/, name);
+  }
 });
 
 test('the window: the three send calls exist only inside sendToPrinterChecked, each after the checks said yes', () => {
@@ -70,7 +77,7 @@ test('a job card\'s MODEL is not a dead end: slice-for-send takes the job\'s fil
   const fn = dlg.slice(dlg.indexOf('async function sendToPrinterChecked('), dlg.indexOf('const api = { rows'));
   // A model (the job card passes its attached file, not a path).
   assert.match(fn, /if \(o\.model\) \{[\s\S]*?api\.sliceForSend\(\{ modelPath: o\.path, orderFile: o\.orderFile,/, 'the job\'s file is handed to slice-for-send');
-  assert.match(fn, /api\.printerSendSliced\(\{ token: r\.token, machine, startPrint: true \}\)/);
+  assert.match(fn, /api\.printerSendSliced\(\{ token: r\.token, machine, startPrint: ok\.start, sure: ok\.sure \}\)/);
   const main = read('main.js');
   const slice = handlerBody(main, 'hub:slice-for-send');
   assert.match(slice, /const source = sliceSourceOf\(\{ modelPath, orderFile \}\);/);

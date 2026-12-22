@@ -274,5 +274,5 @@ test('the desktop send records the printer-side name on the run (sentAs), throug
   // The upload answers with that name on every path.
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const up = main.slice(main.indexOf('async function uploadGcodeToPrinter('), main.indexOf('\n}\n', main.indexOf('async function uploadGcodeToPrinter(')));
-  assert.equal((up.match(/ok: true, started: !!startPrint, filename: name/g) || []).length, 2);
+  assert.equal((up.match(/ok: true, started: !!startPrint, notStarted, filename: name/g) || []).length, 2);
 });
