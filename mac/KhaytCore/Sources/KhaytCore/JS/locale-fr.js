@@ -193,6 +193,7 @@
   "conv.plate_saved": "Plateau {n} enregistré dans son propre 3MF.",
   "conv.plate_pick_title": "Choisir un plateau",
   "conv.plate_too_large": "Ce fichier est trop volumineux pour être converti d’un seul tenant. S’il contient plusieurs plateaux, choisissez-en un dans la liste des plateaux pour le convertir ou l’enregistrer seul.",
+  "conv.unclear_filaments": "Ce fichier contient plus de températures que de filaments sans dire laquelle va avec lequel, rien n’a donc été converti. Ouvrez-le dans le slicer d’origine, enregistrez-le à nouveau et convertissez le nouveau fichier.",
   "conv.filament": "Filament",
   "conv.other_eco": "Autres écosystèmes · enregistré en 3MF générique",
   "conv.cross_note": "Écosystème différent — nous enregistrons un 3MF générique propre (géométrie et couleurs conservées). Ouvrez-le dans le trancheur de {t} et sélectionnez {t}.",

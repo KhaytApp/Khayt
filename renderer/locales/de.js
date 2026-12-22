@@ -193,6 +193,7 @@
   "conv.plate_saved": "Platte {n} als eigene 3MF gespeichert.",
   "conv.plate_pick_title": "Platte wählen",
   "conv.plate_too_large": "Diese Datei ist zu groß, um sie in einem Stück zu konvertieren. Wenn sie mehrere Platten hat, wähle eine in der Plattenliste, um sie einzeln zu konvertieren oder zu speichern.",
+  "conv.unclear_filaments": "Diese Datei enthält mehr Temperaturen als Filamente und sagt nicht, welche zu welchem gehört, daher wurde nichts konvertiert. Öffne sie im ursprünglichen Slicer, speichere sie erneut und konvertiere die neue Datei.",
   "conv.filament": "Filament",
   "conv.other_eco": "Andere Ökosysteme · als generische 3MF gespeichert",
   "conv.cross_note": "Anderes Ökosystem – wir speichern eine saubere generische 3MF (Geometrie + Farben bleiben erhalten). Öffne sie im Slicer von {t} und wähle {t}.",

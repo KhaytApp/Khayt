@@ -193,6 +193,7 @@
   "conv.plate_saved": "Tabla {n} ayrı bir 3MF olarak kaydedildi.",
   "conv.plate_pick_title": "Bir tabla seçin",
   "conv.plate_too_large": "Bu dosya tek seferde dönüştürülemeyecek kadar büyük. Birden fazla tablası varsa, tabla listesinden birini seçerek tek başına dönüştürün veya kaydedin.",
+  "conv.unclear_filaments": "Bu dosyada filamentlerden fazla sıcaklık var ve hangisinin hangisine ait olduğu belirtilmemiş, bu yüzden hiçbir şey dönüştürülmedi. Dosyayı geldiği dilimleyicide açıp yeniden kaydedin ve yeni dosyayı dönüştürün.",
   "conv.filament": "Filament",
   "conv.other_eco": "Diğer ekosistemler · Genel 3MF olarak kaydedilir",
   "conv.cross_note": "Farklı ekosistem — geometri ve renkleri koruyan temiz bir Genel 3MF kaydederiz. {t} dilimleyicisinde açıp {t} seçin.",
