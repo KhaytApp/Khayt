@@ -407,7 +407,7 @@ struct ForeignPrinterTests {
             if sent == nil {
                 #expect(b.problem == b.shop.words.callIt("slicer.fail") + " " + b.shop.words.callIt("slicer.objects_left_out", ["n": .string("1")]) + " Wheel.stl")
             } else if sent == false {
-                #expect(b.shop.sendNote?.contains(b.shop.words.callIt("sc.objects_unsure")) == true)
+                for key in ["sc.objects_unsure", "mac.sf_label_objects"] { #expect(b.shop.sendNote?.contains(b.shop.words.callIt(key)) == true, "\(key)") }
             }
         }
     }

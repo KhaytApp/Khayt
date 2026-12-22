@@ -206,7 +206,8 @@ extension Shop {
             }
             await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId, route: .ownSlice(sure: sure),
                                 // Nobody is asked between the slice and the send here: sent, not started, and why.
-                                waits: unseen ? words.callIt("sc.objects_unsure") + ". " + words.callIt("sc.objects_unsure_hint") : nil)
+                                waits: unseen ? words.callIt("sc.objects_unsure") + ". " + words.callIt("sc.objects_unsure_hint")
+                                    + " " + words.callIt("mac.sf_label_objects") : nil)
         }
     }
 

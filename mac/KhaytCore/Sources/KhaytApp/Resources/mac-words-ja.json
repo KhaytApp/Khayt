@@ -2920,6 +2920,7 @@
  "mac.sf_not_started": "ファイルは {name} に送信しましたが、開始していません。",
  "mac.sf_check_failed": "{name} に合うファイルかどうかを Khayt で確認できませんでした。開始する前にファイルを確認してください。",
  "mac.sf_unread_slice": "スライスしたファイルを Khayt で読み取って確認できなかったため、何も送信されていません。もう一度お試しください。",
+ "mac.sf_label_objects": "スライサーでオブジェクトのラベルがオフの場合は、「Label objects」をオンにすると、次回から Khayt で確認できます。",
  "mac.sf_unmatched": "このファイルが {name} 用であることを Khayt では確認できないため、スライスも送信もしません。スライサーで開いて {name} を選び、そこでスライスしてください。",
  "mac.sf_says": "ファイルの記載：{model}",
  "mac.sf_says_none": "このファイルにはプリンター名がありません",

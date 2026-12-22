@@ -7135,6 +7135,8 @@ final class Words {
                  "ar": "تعذّر على خيط التحقق من أنه مناسب لـ{name}. تحقق من الملف قبل بدئه."],
         "mac.sf_unread_slice": ["en": "Khayt couldn't read the sliced file to check it, so nothing was sent. Try again.",
                  "ar": "تعذّر على خيط قراءة الملف المقطَّع للتحقق منه، فلم يُرسل شيء. أعد المحاولة."],
+        "mac.sf_label_objects": ["en": "If object labels are off in your slicer, turn on “Label objects” so Khayt can check this next time.",
+                 "ar": "إذا كانت تسميات المجسمات متوقفة في برنامج التقطيع، فشغّل خيار «Label objects» ليتمكن خيط من التحقق في المرة القادمة."],
         "mac.sf_unmatched": ["en": "Khayt can't confirm that this file is for {name}, so it won't slice or send it. Open it in your slicer, choose {name} and slice it there.",
                  "ar": "لا يستطيع خيط التأكد من أن هذا الملف لـ{name}، لذلك لن يقطّعه ولن يرسله. افتحه في برنامج التقطيع، واختر {name}، ثم قطّعه هناك."],
         "mac.sf_says": ["en": "This file says: {model}",

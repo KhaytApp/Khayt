@@ -2920,6 +2920,7 @@
  "mac.sf_not_started": "Die Datei wurde an {name} gesendet, aber nicht gestartet.",
  "mac.sf_check_failed": "Khayt konnte nicht prüfen, ob sie für {name} richtig ist. Prüfen Sie die Datei, bevor Sie sie starten.",
  "mac.sf_unread_slice": "Khayt konnte die geslicte Datei nicht lesen, um sie zu prüfen. Es wurde nichts gesendet. Versuchen Sie es erneut.",
+ "mac.sf_label_objects": "Falls die Objektbeschriftung in Ihrem Slicer aus ist, schalten Sie „Label objects“ ein, damit Khayt das beim nächsten Mal prüfen kann.",
  "mac.sf_unmatched": "Khayt kann nicht bestätigen, dass diese Datei für {name} ist, und slict oder sendet sie deshalb nicht. Öffnen Sie sie im Slicer, wählen Sie {name} und slicen Sie sie dort.",
  "mac.sf_says": "In dieser Datei steht: {model}",
  "mac.sf_says_none": "Diese Datei nennt keinen Drucker",
