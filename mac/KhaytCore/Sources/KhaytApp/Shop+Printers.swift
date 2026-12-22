@@ -482,7 +482,7 @@ extension Shop {
         do {
             let key = await PrinterControl.key(for: machine, build: source.build)
             let sent = try await printers.commanding(machine, shop: self) {
-                if let uploadInstead { return try await uploadInstead(file, startPrint) }
+                if let uploadInstead { return try await uploadInstead(file, startPrint, machine) }
                 return try await PrinterSend.send(file, to: machine, key: key, startPrint: startPrint, engine: engine)
             }
             let to: [String: JSONValue] = ["name": .string(machine.name)]
@@ -562,10 +562,17 @@ extension Shop {
 
     /// The shared checks and the shared rule for `file` on `machine`, by who is sending:
     /// what `blockingCheck`, the Send sheet and the phone (`Shop+PhonePrinterSend`) read.
-    /// Nil when the machine is not in the book or the rule could not be asked.
+    /// Nil when the machine is not in the book, when its row there is another printer than
+    /// `machine`, or when the rule could not be asked.
     func sendAnswer(_ file: URL, on machine: Machine, engine: KhaytEngine,
                     route: ForeignPrinter.Route) async -> (check: KhaytEngine.SendCheck, answer: SendRule.Answer, file: SendRule.File)? {
-        guard let row = machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else { return nil }
+        // THE PRINTER CHECKED IS THE PRINTER SENT TO: `machine` holds the address and `row`
+        // the model, and a reload puts them up at different moments. A shop that turned this
+        // record into another printer just then would have the file checked for one and sent
+        // to the other. They disagree: not checked, and the next try reads both anew.
+        // Two records with one id: nobody can say which printer it is.
+        let rows = machineRows.filter { Shop.asObject($0)?["id"] == .string(machine.id) }
+        guard rows.count == 1, let row = rows.first, machine.isPrinter(in: row) else { return nil }
         let read = await SendChecks.gcode(file)
         let facts = await ForeignPrinter.facts(file)
         let loaded = SendToPrinterSheet.loaded(live: printers.readings[machine.id]?.status?.loaded,

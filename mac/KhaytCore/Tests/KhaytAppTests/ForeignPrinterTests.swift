@@ -268,7 +268,7 @@ struct ForeignPrinterTests {
     @MainActor final class Sent { var text: String?, started: Bool?, during: (() -> Void)? }
     static func catching(_ b: Bench) -> Sent {
         let sent = Sent()
-        b.shop.uploadInstead = { file, start in
+        b.shop.uploadInstead = { file, start, _ in
             sent.during?()
             sent.text = try String(contentsOf: file, encoding: .utf8)
             sent.started = start
@@ -470,13 +470,16 @@ struct ForeignPrinterTests {
     func phoneAnswer() async throws {
         var root = PerfBook.synthesize(models: 1)
         root["printLog"] = .array([.object(["id": .string("S-1041"), "project": .string("P"), "status": .string("pending"),
-                                            "parts": .array([.object(["name": .string("a"), "printFileId": .string("pf000000000000")])])])])
+                                            "parts": .array([.object(["id": .string("PT1"), "name": .string("a"), "printFileId": .string("pf000000000000")])])])])
         try await withPerfBook(root) { shop, _ in
             shop.phoneSends = PhoneSendLog(memoryOnly: true)
             // A public address: the upload refuses it before any network.
             let row = #"{"id":"PM1","name":"Big one","printerModelName":"Snapmaker U1","printerApi":{"type":"moonraker","host":"8.8.8.8"}}"#
             shop.machines = [try MjpegStreamTests.machine(row)]
             shop.machineRows = [try JSONValue.decode(JSONValue.self, from: Data(row.utf8))]
+            // The printer is only in memory. A part without an id is given one in the
+            // background, and the reload that ends with took the printer away mid-test (CI, Dec 22).
+            #expect(!KhaytEngine.hasPartsWithoutIds(shop.orderRows))
             let library = try #require(shop.libraryRoots?.roots.first)
             let folder = URL(fileURLWithPath: library).appending(path: LibraryLocation.itemDirName("pf000000000000"))
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -507,6 +510,62 @@ struct ForeignPrinterTests {
             }
             #expect(state == .string("failed"), "the upload was tried, and refused the address")
         }
+    }
+
+    @Test("the printer checked is the printer sent to: a record turned into another one mid-reload is not checked, and starts nothing")
+    func checkedIsSentTo() async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let engine = try #require(b.shop.engine), machine = try #require(b.shop.machines.first)
+        let file = b.dir.appending(path: "own.gcode")
+        var sent: [(start: Bool, to: Machine)] = []
+        b.shop.uploadInstead = { _, start, to in sent.append((start, to)); return PrinterSend.Sent(remoteName: "x.gcode", started: start) }
+        func row(_ model: String, _ api: String, _ more: String = "") -> String {
+            #"{"id":"PM1","name":"Renamed","printerModelName":"\#(model)","bed":{"x":270,"y":270,"z":270}\#(more),"printerApi":{\#(api)}}"#
+        }
+        func book(_ rows: String...) throws { b.shop.machineRows = try rows.map { try JSONValue.decode(JSONValue.self, from: Data($0.utf8)) } }
+        let here = #""type":"moonraker","host":"8.8.8.8""#, there = #""type":"moonraker","host":"9.9.9.9""#
+        // `machines` has the U1 already, `machineRows` still the A1 it was: the file is an A1's.
+        try Data(Self.a1.utf8).write(to: file)
+        try book(row("Bambu Lab A1", there))
+        let phone = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: true, byPhone: true)
+        #expect(sent.isEmpty, "nothing went to the U1")
+        if case .blocked = phone {} else { Issue.record("not held: \(phone)") }
+        sent = []
+        let sheet = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: true)
+        #expect(sheet == .sent(started: false) && sent.map(\.start) == [false], "from the sheet: sent, not started")
+        // Any one difference, and two records with one id.
+        try Data(Self.u1.utf8).write(to: file)
+        let mine = row("Snapmaker U1", here)
+        for (what, rows) in [("model", [row("Bambu Lab A1", here)]), ("address", [row("Snapmaker U1", there)]),
+                             ("type", [row("Snapmaker U1", #""type":"octoprint","host":"8.8.8.8""#)]),
+                             ("port", [row("Snapmaker U1", here + #","port":7126"#)]), ("serial", [row("Snapmaker U1", here + #","serial":"X1""#)]),
+                             ("nozzle", [row("Snapmaker U1", here, #","nozzleDiameter":0.6"#)]), ("twice", [mine, mine]), ("gone", [])] {
+            b.shop.machineRows = try rows.map { try JSONValue.decode(JSONValue.self, from: Data($0.utf8)) }
+            let asked = await b.shop.sendAnswer(file, on: machine, engine: engine, route: .phone)
+            #expect(asked == nil, "\(what)")
+        }
+        // The same printer, renamed, and its key sealed since.
+        try book(row("Snapmaker U1", here + #","apiKey":"__enc__x""#, #","color":"red""#))
+        let same = await b.shop.sendAnswer(file, on: machine, engine: engine, route: .phone)
+        #expect(same != nil, "the same printer")
+        // Turned into another printer AFTER the check, right before the upload: the file and the
+        // start go to the printer that was checked, not to one looked up again.
+        sent = []
+        let other = try MjpegStreamTests.machine(row("Bambu Lab A1", there))
+        let went = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: true, startGate: {
+            b.shop.machines = [other]
+            return nil
+        }, byPhone: true)
+        #expect(went == .sent(started: true) && sent.map(\.to) == [machine])
+    }
+
+    @Test("what `isPrinter` leaves out is still named so in the record")
+    func leftOutFieldsExist() throws {
+        let machine = try MjpegStreamTests.machine(#"{"id":"M","name":"P","printerApi":{"type":"moonraker"}}"#)
+        let fields = Set(Mirror(reflecting: machine).children.compactMap(\.label))
+        let api = Set(Mirror(reflecting: try #require(machine.printerApi)).children.compactMap(\.label))
+        #expect(Machine.notThePrinter.isSubset(of: fields) && Machine.connectionSecrets.isSubset(of: api))
     }
 
     @Test("not asked is not a pass: a printer that is not in the book takes nothing from a phone or from Khayt's own slice")

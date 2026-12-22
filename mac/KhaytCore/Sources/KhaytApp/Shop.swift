@@ -2666,7 +2666,7 @@ final class Shop {
     var unsureSends: [String: UnsureSend] = [:]
     /// Tests only: takes the upload's place, so a send can be followed to its end
     /// without a printer. Given the file whose bytes would go, and whether it starts.
-    @ObservationIgnored var uploadInstead: ((URL, Bool) async throws -> PrinterSend.Sent)?
+    @ObservationIgnored var uploadInstead: ((URL, Bool, Machine) async throws -> PrinterSend.Sent)?
     /// The machine a model is being sliced for, while the slicer runs
     /// (`Shop+PrintPrep.swift`).
     var slicingFor: String?
