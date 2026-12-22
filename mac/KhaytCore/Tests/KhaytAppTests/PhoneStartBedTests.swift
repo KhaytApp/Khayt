@@ -137,6 +137,25 @@ struct PhoneStartBedTests {
         #expect(shop.phoneStartGate(row, id: machine.id, now: now) == nil)
     }
 
+    @Test("a clear from before a failure does not stand; one said at the error, or at finished, does", arguments: ["Error", "FINISHED"])
+    func clearedAroundTheEnd(_ end: String) async throws {
+        let shop = await T.sampleShop()
+        let machine = try Self.loose()
+        let now = Date()
+        for (state, progress, ago) in [("Operational", 0, 80.0), ("Printing", 40, 60), (end, 40, 40), ("Operational", 0, 10)] {
+            await shop.printers.record(machine, try Self.said(state, progress: progress), shop: shop, now: now.addingTimeInterval(-ago))
+        }
+        func gate(clearedAgo: TimeInterval) -> String? {
+            shop.phoneStartGate(["id": .string(machine.id),
+                                 "bedClearedAt": .string(StoreWriter.iso(now.addingTimeInterval(-clearedAgo)))],
+                                id: machine.id, now: now)
+        }
+        #expect(gate(clearedAgo: 70) == "bed-not-clear", "before the print")
+        #expect(gate(clearedAgo: 50) == "bed-not-clear", "while it printed: the part is still on the bed")
+        #expect(gate(clearedAgo: 20) == nil, "after it ended, before the printer went idle")
+        #expect(gate(clearedAgo: 5) == nil)
+    }
+
     @Test("a phone's own Stop, then idle, still needs a new \"Bed is clear\": the 20 s is for a late Stop only, never for the bed")
     func phoneStopLeavesAPart() async throws {
         let shop = await T.sampleShop()
