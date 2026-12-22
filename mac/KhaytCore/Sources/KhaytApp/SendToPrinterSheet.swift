@@ -223,7 +223,7 @@ struct SendToPrinterSheet: View {
         findings = found?.answer.findings ?? found?.answer.blocked ?? []
         // A file Khayt could not read: said, beside the Start it turned off.
         if found?.answer.findings == nil, found?.answer.askStart == true {
-            findings.append(.init(code: "not-checked", severity: "info", slot: nil, want: nil, have: nil, model: nil, bed: nil, over: nil))
+            findings.append(.notChecked)
         }
         // `left`: sliced before, and nobody could tell whose the sliced file was.
         before = ForeignPrinter.before(project: project, left: shop.unsureSends[asked], for: machine, in: shop)

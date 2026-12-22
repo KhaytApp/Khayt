@@ -138,6 +138,8 @@ extension PrinterIdentity {
 }
 
 extension KhaytEngine.SendFinding {
+    /// Said beside a Start that is off for a file nobody could read.
+    public static let notChecked = Self(code: "not-checked", severity: "info", slot: nil, want: nil, have: nil, model: nil, bed: nil, over: nil)
     func with(severity: String) -> Self {
         .init(code: code, severity: severity, slot: slot, want: want, have: have, model: model, bed: bed, over: over)
     }

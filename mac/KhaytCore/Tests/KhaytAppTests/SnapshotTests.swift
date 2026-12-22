@@ -754,7 +754,7 @@ import KhaytCore
 
     /// The Send sheet's lines about a file for another printer.
     @Test("a file for another printer, in the Send sheet")
-    func foreignPrinterRows() throws {
+    func foreignPrinterRows() async throws {
         func rows(_ words: Words) -> some View {
             VStack(alignment: .leading, spacing: 18) {
                 ForeignProjectRows(before: .convertFirst("Bambu Lab A1"), printer: "Big U1", words: words, sure: .constant(false), convert: {})
@@ -770,8 +770,9 @@ import KhaytCore
             .padding(18).frame(width: SendToPrinterSheet.width, alignment: .leading)
         }
         let english = Words(), arabic = Words()
-        english.language = "en"
-        arabic.language = "ar"
+        let engine = try KhaytEngine()
+        await english.load("en", engine: engine)
+        await arabic.load("ar", engine: engine)
         try render(HStack(alignment: .top, spacing: 0) {
             rows(english)
             rows(arabic).environment(\.layoutDirection, .rightToLeft)
