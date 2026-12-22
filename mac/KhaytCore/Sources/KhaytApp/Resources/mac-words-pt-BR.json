@@ -2920,7 +2920,7 @@
  "mac.sf_not_started": "O arquivo foi enviado para {name}, mas não foi iniciado.",
  "mac.sf_check_failed": "O Khayt não conseguiu verificar se ele é o certo para {name}. Confira o arquivo antes de iniciar.",
  "mac.sf_unread_slice": "O Khayt não conseguiu ler o arquivo fatiado para conferi-lo, por isso nada foi enviado. Tente de novo.",
- "mac.sf_label_objects": "Se os rótulos de objetos estiverem desligados no seu fatiador, ligue “Label objects” para que o Khayt possa conferir na próxima vez.",
+ "mac.sf_label_objects": "Se os rótulos de objetos estiverem desligados no seu fatiador, ligue “Etiquetar objetos” (Label objects) para que o Khayt possa conferir na próxima vez.",
  "mac.sf_unmatched": "O Khayt não consegue confirmar que este arquivo é para {name}, por isso não o fatia nem o envia. Abra-o no seu fatiador, escolha {name} e fatie por lá.",
  "mac.sf_says": "Este arquivo diz: {model}",
  "mac.sf_says_none": "Este arquivo não indica nenhuma impressora",

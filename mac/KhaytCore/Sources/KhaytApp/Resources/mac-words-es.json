@@ -2920,7 +2920,7 @@
  "mac.sf_not_started": "El archivo se envió a {name}, pero no se inició.",
  "mac.sf_check_failed": "Khayt no pudo comprobar que sea el correcto para {name}. Revisa el archivo antes de iniciarlo.",
  "mac.sf_unread_slice": "Khayt no pudo leer el archivo laminado para comprobarlo, así que no se envió nada. Inténtalo de nuevo.",
- "mac.sf_label_objects": "Si las etiquetas de objetos están desactivadas en tu laminador, activa «Label objects» para que Khayt pueda comprobarlo la próxima vez.",
+ "mac.sf_label_objects": "Si las etiquetas de objetos están desactivadas en tu laminador, activa «Etiquetar objetos» (Label objects) para que Khayt pueda comprobarlo la próxima vez.",
  "mac.sf_unmatched": "Khayt no puede confirmar que este archivo sea para {name}, así que no lo lamina ni lo envía. Ábrelo en tu laminador, elige {name} y lamínalo allí.",
  "mac.sf_says": "Este archivo dice: {model}",
  "mac.sf_says_none": "Este archivo no indica ninguna impresora",

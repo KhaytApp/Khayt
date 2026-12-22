@@ -2920,7 +2920,7 @@
  "mac.sf_not_started": "文件已发送到 {name}，但未开始打印。",
  "mac.sf_check_failed": "Khayt 无法检查它是否适用于 {name}。开始打印前请检查文件。",
  "mac.sf_unread_slice": "Khayt 无法读取切片后的文件进行检查，因此未发送任何内容。请重试。",
- "mac.sf_label_objects": "如果切片软件中的对象标签已关闭，请打开“Label objects”，以便 Khayt 下次可以检查。",
+ "mac.sf_label_objects": "如果切片软件中的对象标签已关闭，请打开“标注模型”(Label objects)，以便 Khayt 下次可以检查。",
  "mac.sf_unmatched": "Khayt 无法确认此文件适用于 {name}，因此不会切片或发送。请在切片软件中打开，选择 {name}，然后在那里切片。",
  "mac.sf_says": "此文件写明：{model}",
  "mac.sf_says_none": "此文件未注明打印机",

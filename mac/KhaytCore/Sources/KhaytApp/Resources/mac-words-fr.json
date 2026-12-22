@@ -2920,7 +2920,7 @@
  "mac.sf_not_started": "Le fichier a été envoyé à {name}, mais pas démarré.",
  "mac.sf_check_failed": "Khayt n'a pas pu vérifier qu'il convient à {name}. Vérifiez le fichier avant de le démarrer.",
  "mac.sf_unread_slice": "Khayt n'a pas pu lire le fichier tranché pour le vérifier ; rien n'a donc été envoyé. Réessayez.",
- "mac.sf_label_objects": "Si l'étiquetage des objets est désactivé dans votre slicer, activez « Label objects » pour que Khayt puisse le vérifier la prochaine fois.",
+ "mac.sf_label_objects": "Si l'étiquetage des objets est désactivé dans votre slicer, activez « Étiqueter les objets » (Label objects) pour que Khayt puisse le vérifier la prochaine fois.",
  "mac.sf_unmatched": "Khayt ne peut pas confirmer que ce fichier est destiné à {name} ; il ne le tranche donc pas et ne l'envoie pas. Ouvrez-le dans votre slicer, choisissez {name} et tranchez-le là.",
  "mac.sf_says": "Ce fichier indique : {model}",
  "mac.sf_says_none": "Ce fichier n'indique aucune imprimante",
