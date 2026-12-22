@@ -305,6 +305,23 @@ enum PurchaseOrderBook {
         return record.invoiceDiscrepancy ? "mismatch" : "matched"
     }
 
+    /// What receiving `quantity` would book, as the sheet shows it before the
+    /// tap: the amount on the expense the rule itself returns. 0 when it books
+    /// none (no amount yet, no price on the order); nil when it cannot say.
+    /// A stand-in shelf row: the expense does not depend on what is on the
+    /// shelf, and nothing here is written.
+    static func receiptCost(order: PhonePurchaseOrder, quantity: Double, engine: KhaytEngine) async -> Double? {
+        guard quantity > 0, quantity.isFinite else { return 0 }
+        let row = JSONValue.object(["id": .string(order.id), "qty": .number(order.qty),
+                                    "unitPrice": .number(order.unitPrice ?? 0), "status": .string(order.status)])
+        guard let done = try? await engine.receiveGoods(order: row, item: .object([:]), consumable: .object([:]),
+                                                        quantity: quantity, notes: "", today: "", expenseId: "",
+                                                        expenseLabel: ""), done.ok else { return nil }
+        guard case .object(let expense)? = done.expense else { return 0 }
+        guard case .number(let amount)? = expense["amount"] else { return nil }
+        return amount
+    }
+
     // MARK: - On the shop's Wi-Fi only
 
     /// The edits the cloud chain never carries (Dev Hub, Dec 20: every PO

@@ -32,6 +32,12 @@ extension KhaytAPIClient {
         return await PurchaseOrderBook.billVerdict(order: order, bill: bill, engine: engine)
     }
 
+    /// What receiving this much would cost, for the sheet; nil when the rule cannot say.
+    func receiptCost(of order: PhonePurchaseOrder, quantity: Double) async -> Double? {
+        guard let reader, let engine = try? await reader.sharedEngine() else { return nil }
+        return await PurchaseOrderBook.receiptCost(order: order, quantity: quantity, engine: engine)
+    }
+
     /// Draft an order for this spool. Never sent to a supplier.
     func draftOrder(spoolId: String, now: Date = Date()) async throws {
         try await writePurchaseOrders(BookEdit(.draftOrder, spoolId)) { root, engine in

@@ -122,7 +122,7 @@ struct ReceiveGoodsSheet: View {
 
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
-    @State private var amountText = ""
+    @State private var amountText: String
     @State private var notes = ""
     @State private var lot = ""
     @State private var billNumber = ""
@@ -131,8 +131,25 @@ struct ReceiveGoodsSheet: View {
     @State private var verdict = "none"
     @State private var consumable: Bool?
     @State private var currency: String?
+    /// What the rule would book for `amount`; nil until it has answered.
+    @State private var cost: Double?
     @State private var problem: String?
     @State private var busy = false
+
+    /// Opens on what is still to come, from the first frame: filled in later
+    /// it read as typed, and Cancel asked "Discard changes?" of a sheet
+    /// nobody had touched (week-52 review).
+    init(order: PhonePurchaseOrder, onDone: @escaping (String) -> Void) {
+        self.order = order
+        self.onDone = onDone
+        _amountText = State(initialValue: Self.opening(order))
+    }
+
+    static func opening(_ order: PhonePurchaseOrder) -> String {
+        guard order.outstanding > 0 else { return "" }
+        return order.outstanding.formatted(.number.locale(Locale(identifier: "en_US_POSIX"))
+            .grouping(.never).precision(.fractionLength(0...2)))
+    }
 
     private var amount: Double { PhoneCalculator.number(amountText) }
     private var bill: PurchaseOrderBook.Bill {
@@ -191,9 +208,9 @@ struct ReceiveGoodsSheet: View {
                 }
                 Section {
                     if let rate = order.unitPrice, rate > 0 {
-                        // A preview of the rule's figure; the expense itself is
-                        // the rule's (`lib/purchase-orders.js receive`).
-                        Text(L10n.tr("po.amount") + " " + Money.text((amount * rate * 100).rounded() / 100, currency))
+                        // The rule's own figure (`lib/purchase-orders.js
+                        // receive`), as the expense will carry it.
+                        Text(L10n.tr("po.amount") + " " + (cost.map { Money.text($0, currency) } ?? "…"))
                             .monospacedDigit()
                     } else {
                         Text(L10n.tr("po.no_price")).foregroundStyle(KhaytDesign.note)
@@ -217,13 +234,13 @@ struct ReceiveGoodsSheet: View {
                 }
             }
             .task(id: bill) { verdict = await api.billVerdict(on: order, bill: bill) }
+            .task(id: amount) {
+                let said = await api.receiptCost(of: order, quantity: amount)
+                if !Task.isCancelled { cost = said }
+            }
             .task {
                 consumable = await api.ordersAConsumable(order)
                 currency = await api.shopCurrency()
-                if amountText.isEmpty, order.outstanding > 0 {
-                    amountText = order.outstanding.formatted(.number.locale(Locale(identifier: "en_US_POSIX"))
-                        .grouping(.never).precision(.fractionLength(0...2)))
-                }
             }
         }
     }
