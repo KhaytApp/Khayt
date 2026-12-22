@@ -321,7 +321,8 @@ struct OrderDetailPage: View {
         .sheet(isPresented: $sendingToPrinter) {
             SendToPrinterSheet(jobId: order.id, jobTitle: [order.reference, order.project].compactMap { $0 }.joined(separator: " · "),
                                jobMachineId: order.machineId, printers: sendPrinters,
-                               road: api.printerSendRoad(macInReach: health.macInReach))
+                               road: api.printerSendRoad(macInReach: health.macInReach),
+                               clearBed: api.sendBedClearer(macInReach: health.macInReach))
         }
         .sheet(isPresented: $duplicating) {
             DuplicateJobSheet(order: order, isQuote: isQuote, machines: machines, currency: currency)

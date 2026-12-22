@@ -16,6 +16,9 @@ struct SendToPrinterSheet: View {
     let jobMachineId: String?
     let printers: [MachineInfo]
     let road: any PrinterSendRoad
+    /// Tells the shop's computer a printer's bed is clear (Figma 581:2). Nil
+    /// away from the shop's Wi-Fi: the reason is then shown with no button.
+    var clearBed: (@MainActor (String) async -> PrinterReply)? = nil
 
     @Environment(\.dismiss) private var dismiss
 
@@ -32,6 +35,11 @@ struct SendToPrinterSheet: View {
     @State private var askedAt = ContinuousClock.now
     @State private var sending = false
     @State private var result: PrinterSend.Answer?
+    /// "Is the bed of … empty?" is on screen.
+    @State private var askingBed = false
+    @State private var clearing = false
+    /// Why "Bed is clear" was not recorded; the button stays.
+    @State private var bedProblem: String?
     /// Asks how the send is doing, only while the sheet is on screen.
     @State private var watch = SendWatch()
 
@@ -40,9 +48,11 @@ struct SendToPrinterSheet: View {
     }
     private var rows: [PrinterSend.FileRow] { answer?.files ?? [] }
     private var chosen: PrinterSend.FileRow? { rows.first { $0.id == fileId } }
-    private var mayStart: Bool { answer?.printer?.mayStart == true }
+    private var mayStart: Bool { answer?.printer?.mayStart == true && bedWhy == nil }
+    /// The bed is what stops a start.
+    private var bedWhy: String? { PrinterSend.bedWhy(result, answer?.printer) }
     private var canSend: Bool {
-        guard let chosen, chosen.sendable, !chosen.blocked, !sending, !loading else { return false }
+        guard let chosen, chosen.sendable, !chosen.blocked, !sending, !loading, !clearing else { return false }
         return result.map { !$0.isDone } ?? true
     }
 
@@ -60,7 +70,8 @@ struct SendToPrinterSheet: View {
                     Section { Text(L10n.tr("send.no_printers")).foregroundStyle(KhaytDesign.attention) }
                 } else {
                     choices
-                    if let result { outcome(result) }
+                    // A start refused for the bed is said beside its switch, with the button.
+                    if let result, PrinterSend.bedWhy(result, nil) == nil { outcome(result) }
                 }
             }
             .navigationTitle(L10n.tr("send.title"))
@@ -85,6 +96,13 @@ struct SendToPrinterSheet: View {
             } message: {
                 Text(L10n.tr("send.ask.body"))
             }
+            // Said for a printer by name, by someone looking at it. It starts nothing.
+            .alert(L10n.format("send.bed.ask.title", printerName), isPresented: $askingBed) {
+                Button(L10n.tr("common.cancel"), role: .cancel) {}
+                Button(L10n.tr("waiting.do.bed_clear")) { Task { await sayBedClear() } }
+            } message: {
+                Text(L10n.tr("send.bed.ask.body"))
+            }
         }
         .task {
             guard machineId.isEmpty else { return }
@@ -96,6 +114,7 @@ struct SendToPrinterSheet: View {
             start = false
             result = nil
             pending = nil
+            bedProblem = nil
             Task { await load() }
         }
         .onChange(of: fileId) { _, _ in
@@ -127,7 +146,7 @@ struct SendToPrinterSheet: View {
                 }
             }
             .pickerStyle(.navigationLink)
-            .disabled(sending)
+            .disabled(sending || clearing)
 
             if loading {
                 HStack(spacing: 8) {
@@ -182,11 +201,31 @@ struct SendToPrinterSheet: View {
         if !loading, answer?.ok == true, !rows.isEmpty {
             Section {
                 Toggle(L10n.tr("send.start"), isOn: $start)
-                    .disabled(!mayStart || sending)
+                    .disabled(!mayStart || sending || clearing)
+                if let bedWhy { bed(bedWhy) }
             } footer: {
                 // Off: where the file waits. On: what starting means (the ask says it again).
-                Text(PrinterSend.startNote(answer?.printer) ?? L10n.tr(start ? "send.ask.body" : "send.start.off_note"))
+                if bedWhy == nil {
+                    Text(PrinterSend.startNote(answer?.printer) ?? L10n.tr(start ? "send.ask.body" : "send.start.off_note"))
+                }
             }
+        }
+    }
+
+    /// The bed stops a start: why, and "Bed is clear" where this phone may say it.
+    @ViewBuilder
+    private func bed(_ why: String) -> some View {
+        Label((clearBed == nil ? nil : bedProblem) ?? PrinterSend.bedNote(why, canClear: clearBed != nil), systemImage: "exclamationmark.triangle")
+            .foregroundStyle(KhaytDesign.attention)
+            .fixedSize(horizontal: false, vertical: true)
+        if clearBed != nil {
+            Button { askingBed = true } label: {
+                HStack(spacing: 8) {
+                    Text(L10n.tr("waiting.do.bed_clear"))
+                    if clearing { ProgressView() }
+                }
+            }
+            .disabled(sending || clearing)
         }
     }
 
@@ -210,13 +249,18 @@ struct SendToPrinterSheet: View {
 
     // MARK: - Calls
 
-    private func load() async {
+    /// `keepingFile`: asked again for the same printer, so the file stays as chosen.
+    private func load(keepingFile: Bool = false) async {
         guard !machineId.isEmpty else { return }
         loading = true
-        let got = await road.files(machineId: machineId, jobId: jobId)
+        let asked = machineId
+        let got = await road.files(machineId: asked, jobId: jobId)
+        // Another printer was chosen meanwhile: its own answer is on the way,
+        // and whether this one may start says nothing about it.
+        guard asked == machineId else { return }
         loading = false
         answer = got
-        fileId = PrinterSend.openingFile(got.files ?? [])
+        fileId = keepingFile ? PrinterSend.fileAfterReload(fileId, got.files ?? []) : PrinterSend.openingFile(got.files ?? [])
         if got.printer?.mayStart != true { start = false }
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "KhaytSendStep") {
@@ -224,10 +268,44 @@ struct SendToPrinterSheet: View {
         case "ask"?: if mayStart { start = true; asking = true }
         case "sent"?: result = PrinterSend.Answer(ok: true, sendId: "shot", state: "sent")
         case "printing"?: start = mayStart; result = PrinterSend.Answer(ok: true, sendId: "shot", state: "printing")
-        case "refused"?: start = false; result = PrinterSend.Answer(ok: false, reason: "start-refused", why: "bed-not-clear")
+        case "refused"?: take(PrinterSend.Answer(ok: false, reason: "start-refused", why: "bed-not-clear"))
+        case "askbed"?: askingBed = true
         default: break
         }
         #endif
+    }
+
+    /// "Bed is clear", said in the alert. It starts nothing and turns nothing
+    /// on: the computer is asked again whether a start may go, and its answer
+    /// is what the sheet shows.
+    private func sayBedClear() async {
+        guard let clearBed, !clearing, !sending else { return }
+        clearing = true
+        defer { clearing = false }
+        let said = await clearBed(machineId)
+        guard said.ok else {
+            bedProblem = said.sentence
+            CompanionHaptics.warning()
+            return
+        }
+        CompanionHaptics.success()
+        bedProblem = nil
+        start = false
+        result = nil
+        pending = nil
+        await load(keepingFile: true)
+    }
+
+    /// What came back. Refused for the bed: the switch goes off, so the next
+    /// Send is a file alone unless the person turns it on again.
+    private func take(_ a: PrinterSend.Answer) {
+        result = a
+        guard let why = PrinterSend.bedWhy(a, nil) else { return }
+        start = false
+        bedProblem = nil
+        // Newer than the files list, and it outlives this answer: a file sent
+        // alone next must not give the switch back.
+        answer?.printer = .init(state: answer?.printer?.state, mayStart: false, why: why)
     }
 
     /// One tap: a new send id. `again`: the same body, the same id.
@@ -249,13 +327,13 @@ struct SendToPrinterSheet: View {
         // The send itself is never cut short by closing the sheet: it was asked for.
         let got = again ? await PrinterSend.again(body, askedAt: asked, on: printer, road: road)
             : await road.send(machineId: printer, body: body, askedAt: asked)
-        result = got
+        take(got)
         // Too old to be the same send any more: Send (and its ask) is the way.
         if got.reason == PrinterSend.tooOld { pending = nil }
         guard got.isSending else { return }
         // The upload runs on the Mac: ask how it went for as long as the
         // sheet is open (an upload can take minutes).
-        await watch.follow(ask: { await PrinterSend.state(of: body, askedAt: asked, on: printer, road: road) }) { result = $0 }
+        await watch.follow(ask: { await PrinterSend.state(of: body, askedAt: asked, on: printer, road: road) }) { take($0) }
     }
 }
 

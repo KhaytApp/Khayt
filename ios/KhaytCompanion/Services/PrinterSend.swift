@@ -299,6 +299,35 @@ enum PrinterSend {
         }
     }
 
+    /// The bed's reason a start may not go, or nil when the bed is not what
+    /// stops it: from a send refused for it (on arrival, or at the last look
+    /// before the start), else from the files list.
+    static func bedWhy(_ result: Answer?, _ p: PrinterNow?) -> String? {
+        if let result, result.reason == "start-refused", !result.ok || result.state == "failed",
+           let why = result.why, isBed(why) { return why }
+        guard let p, !p.mayStart, let why = p.why, isBed(why) else { return nil }
+        return why
+    }
+
+    private static func isBed(_ why: String) -> Bool { why == "bed-not-clear" || why == "bed-unknown" }
+
+    /// The words for `bedWhy`. "Tap Bed is clear" is said only where the
+    /// button is; elsewhere, that it takes someone at the printer.
+    static func bedNote(_ why: String, canClear: Bool) -> String {
+        switch (why, canClear) {
+        case ("bed-unknown", true): return L10n.tr("send.why.bed_unknown")
+        case ("bed-unknown", false): return L10n.tr("send.bed.away_unknown")
+        case (_, true): return L10n.tr("send.why.bed_not_clear")
+        case (_, false): return L10n.tr("send.bed.away_changed")
+        }
+    }
+
+    /// The file to show after asking the computer again: the one the person
+    /// had chosen while it can still go, else the one the sheet opens on.
+    static func fileAfterReload(_ chosen: String?, _ rows: [FileRow]) -> String? {
+        rows.first { $0.id == chosen && $0.sendable && !$0.blocked }?.id ?? openingFile(rows)
+    }
+
     /// Why the Start switch is off before anyone taps it (`printer.why` of
     /// the files list), or nil when the Mac said a start may go.
     static func startNote(_ p: PrinterNow?) -> String? {
@@ -391,6 +420,21 @@ extension KhaytAPIClient {
         if let stub = Self.debugSendRoad { return stub }
         #endif
         return LivePrinterSendRoad(api: self, macInReach: macInReach)
+    }
+
+    /// "Bed is clear" for the sheet (Figma 581:2): where the printer card
+    /// offers it, on the shop's Wi-Fi for a role that controls machines. Nil
+    /// elsewhere, and the sheet then says who has to look.
+    func sendBedClearer(macInReach: Bool) -> (@MainActor (String) async -> PrinterReply)? {
+        #if DEBUG
+        if let stub = Self.debugSendRoad {
+            if (stub as? SampleSendRoad)?.scene == "away" { return nil }
+            return { _ in PrinterReply(ok: true) }
+        }
+        #endif
+        guard PrinterNeedsPanel.mayClear(canControl: settings.can("machines:control"), macInReach: macInReach,
+                                         sampleShop: settings.isSampleShop) else { return nil }
+        return { await self.clearBed(machineId: $0) }
     }
 
     // MARK: LAN
@@ -506,9 +550,9 @@ struct LivePrinterSendRoad: PrinterSendRoad {
 }
 
 #if DEBUG
-/// `-KhaytSendShot idle|busy|bed` (with the sample shop): a road that answers
+/// `-KhaytSendShot idle|busy|bed|away` (with the sample shop): a road that answers
 /// as a Mac would, for the screenshots of frame 563:3. `-KhaytSendStep
-/// start|ask|sent|printing|refused` puts the sheet in that state.
+/// start|ask|askbed|sent|printing|refused` puts the sheet in that state.
 struct SampleSendRoad: PrinterSendRoad {
     let scene: String
 
@@ -522,14 +566,14 @@ struct SampleSendRoad: PrinterSendRoad {
         func at(_ minutes: Double) -> String { StoreWriter.iso(now.addingTimeInterval(-minutes * 60)) }
         let files = [
             PrinterSend.FileRow(id: "f3", name: "Dragon_0.2mm_PLA.gcode.3mf", kind: "3mf", slicedAt: at(12), sendable: true,
-                                code: nil, findings: scene == "bed" ? [.init(code: "bed-unknown", severity: "info")] : []),
+                                code: nil, findings: []),
             PrinterSend.FileRow(id: "f1", name: "Dragon_0.16mm_PLA.gcode", kind: "gcode", slicedAt: at(60 * 26), sendable: true, code: nil, findings: nil),
             PrinterSend.FileRow(id: "f2", name: "Dragon.stl", kind: nil, slicedAt: nil, sendable: false, code: "not_sliced", findings: nil),
         ]
         let printer: PrinterSend.PrinterNow
         switch scene {
         case "busy": printer = .init(state: "RUNNING", mayStart: false, why: "not-idle")
-        case "bed": printer = .init(state: "IDLE", mayStart: false, why: "bed-unknown")
+        case "bed", "away": printer = .init(state: "IDLE", mayStart: false, why: "bed-not-clear")
         default: printer = .init(state: "IDLE", mayStart: true, why: nil)
         }
         return PrinterSend.FilesAnswer(ok: true, files: files, printer: printer, reason: nil)

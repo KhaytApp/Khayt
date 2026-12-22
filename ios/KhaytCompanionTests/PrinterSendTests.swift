@@ -309,6 +309,74 @@ final class PrinterSendTests: XCTestCase {
         XCTAssertTrue(sheet.contains("road.send(machineId: printer, body: body, askedAt: asked)"))
     }
 
+    /// "Bed is clear" is offered only for the bed's own reasons, from a send
+    /// refused on arrival or at the last look, or from the files list.
+    func testTheBedIsTheReasonOnlyWhenTheComputerSaysSo() {
+        let free = PrinterSend.PrinterNow(state: "IDLE", mayStart: true, why: nil)
+        let dirty = PrinterSend.PrinterNow(state: "IDLE", mayStart: false, why: "bed-unknown")
+        let busy = PrinterSend.PrinterNow(state: "RUNNING", mayStart: false, why: "not-idle")
+        XCTAssertNil(PrinterSend.bedWhy(nil, nil))
+        XCTAssertNil(PrinterSend.bedWhy(nil, free))
+        XCTAssertNil(PrinterSend.bedWhy(nil, busy), "a busy printer is not helped by saying its bed is clear")
+        XCTAssertEqual(PrinterSend.bedWhy(nil, dirty), "bed-unknown")
+        let refused = PrinterSend.Answer(ok: false, reason: "start-refused", why: "bed-not-clear")
+        XCTAssertEqual(PrinterSend.bedWhy(refused, free), "bed-not-clear", "newer than the files list")
+        let late = PrinterSend.Answer(ok: true, sendId: "x", state: "failed", reason: "start-refused", why: "bed-not-clear")
+        XCTAssertEqual(PrinterSend.bedWhy(late, free), "bed-not-clear")
+        for why in ["not-idle", "stale", "warming"] {
+            XCTAssertNil(PrinterSend.bedWhy(.init(ok: false, reason: "start-refused", why: why), free), why)
+        }
+        XCTAssertNil(PrinterSend.bedWhy(.init(ok: true, sendId: "x", state: "sent"), free))
+    }
+
+    /// Without the button nobody is told to tap it; the ask names the printer
+    /// and says it starts nothing.
+    func testTheBedWordsFitWhereTheButtonIs() {
+        for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            let button = L10n.tr("waiting.do.bed_clear", language: lang)
+            for key in ["send.bed.away_changed", "send.bed.away_unknown", "send.bed.ask.body"] {
+                let words = L10n.tr(key, language: lang)
+                XCTAssertNotEqual(words, key, "\(lang): \(key)")
+                XCTAssertFalse(words.contains("“\(button)”") || words.contains("«\(button)»"), "\(lang): \(key)")
+            }
+            XCTAssertTrue(L10n.tr("send.bed.ask.title", language: lang).contains("%@"), lang)
+        }
+        for key in ["send.ask.body", "send.why.bed_not_clear", "send.why.bed_unknown"] {
+            XCTAssertFalse(L10n.tr(key, language: "ar").contains("طاولة"), "the bed has one Arabic name: \(key)")
+        }
+        XCTAssertEqual(PrinterSend.bedNote("bed-not-clear", canClear: true), L10n.tr("send.why.bed_not_clear"))
+        XCTAssertEqual(PrinterSend.bedNote("bed-not-clear", canClear: false), L10n.tr("send.bed.away_changed"))
+        XCTAssertEqual(PrinterSend.bedNote("bed-unknown", canClear: true), L10n.tr("send.why.bed_unknown"))
+        XCTAssertEqual(PrinterSend.bedNote("bed-unknown", canClear: false), L10n.tr("send.bed.away_unknown"))
+    }
+
+    /// Asking the computer again keeps the file the person had chosen.
+    func testTheChosenFileStaysAfterTheBedIsSaidClear() {
+        func row(_ id: String, sendable: Bool = true, block: Bool = false) -> PrinterSend.FileRow {
+            .init(id: id, name: id, kind: "gcode", slicedAt: nil, sendable: sendable, code: nil,
+                  findings: block ? [.init(code: "x", severity: "block")] : nil)
+        }
+        XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3"), row("f1")]), "f1")
+        XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3")]), "f3", "gone since")
+        XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3"), row("f1", block: true)]), "f3")
+        XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3"), row("f1", sendable: false)]), "f3")
+        XCTAssertNil(PrinterSend.fileAfterReload("f1", []))
+    }
+
+    /// Saying the bed is clear sends nothing and leaves the switch off.
+    func testSayingTheBedIsClearNeitherSendsNorTurnsTheStartOn() throws {
+        let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Views/SendToPrinterSheet.swift"), encoding: .utf8)
+        let from = try XCTUnwrap(sheet.range(of: "private func sayBedClear() async {"))
+        let to = try XCTUnwrap(sheet.range(of: "\n    }\n", range: from.upperBound..<sheet.endIndex))
+        let body = sheet[from.upperBound..<to.lowerBound]
+        XCTAssertTrue(body.contains("start = false"))
+        XCTAssertFalse(body.contains("start = true"))
+        XCTAssertFalse(body.contains("send("), "a start is always its own tap")
+        XCTAssertTrue(body.contains("await load(keepingFile: true)"), "the computer decides again")
+        XCTAssertEqual(sheet.components(separatedBy: "sayBedClear()").count - 1, 2, "called from the alert's button only")
+    }
+
     func testTheStartSwitchSaysWhyItIsOff() {
         XCTAssertNil(PrinterSend.startNote(.init(state: "IDLE", mayStart: true, why: nil)))
         XCTAssertEqual(PrinterSend.startNote(.init(state: "RUNNING", mayStart: false, why: "not-idle")), L10n.tr("send.why.not_idle"))
