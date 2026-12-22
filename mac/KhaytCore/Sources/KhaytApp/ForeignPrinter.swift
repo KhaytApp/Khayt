@@ -193,6 +193,7 @@ extension ForeignPrinter {
     /// uploaded. On one disk it costs nothing (a clone); from a network drive it is the
     /// read the upload needed anyway. A link is followed: a copied link would still move.
     nonisolated static func frozen(_ file: URL) async -> Result<URL, any Error> {
+        // lock: system — deletes only the scratch folder it has just made, when the copy fails
         await PinWork.run {
             Result {
                 let dir = try SlicerRun.scratch()
@@ -208,9 +209,13 @@ extension ForeignPrinter {
         }
     }
 
-    /// Takes a `frozen` copy, and its folder, away.
+    /// Takes a `frozen` copy, and its folder, away. Any other file is left alone, and so is
+    /// its folder: what is deleted here is the folder ABOVE what was handed in.
     nonisolated static func thaw(_ copy: URL) {
-        try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
+        // lock: system — housekeeping of the app's own scratch copy, never a shop's file
+        let dir = copy.standardizedFileURL.deletingLastPathComponent()
+        guard SlicerRun.isScratch(dir) else { return }
+        try? FileManager.default.removeItem(at: dir)
     }
 
     /// Which version of a file this is: its size and when it was written. Nil: not reachable.

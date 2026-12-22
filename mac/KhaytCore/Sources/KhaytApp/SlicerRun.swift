@@ -394,6 +394,16 @@ enum SlicerRun {
         return dir
     }
 
+    /// Whether `dir` is a folder `scratch` made: one of its names, directly in the temporary
+    /// folder. What is asked before a folder is deleted by its address.
+    static func isScratch(_ dir: URL) -> Bool {
+        let dir = dir.standardizedFileURL
+        let name = dir.lastPathComponent, prefix = "khayt-slice-"
+        return name.hasPrefix(prefix) && UUID(uuidString: String(name.dropFirst(prefix.count))) != nil
+            && dir.deletingLastPathComponent().resolvingSymlinksInPath().path
+                == FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath().path
+    }
+
     /// The G-code the slicer wrote: the name we asked for, else the newest one
     /// it chose for itself. Slicers rename output on their own more often than
     /// they admit, so "there is a .gcode in the directory" is the real test.

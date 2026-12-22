@@ -563,6 +563,47 @@ struct ForeignPrinterTests {
         #expect(await ForeignPrinter.facts(broken) == .init(name: "d.gcode.3mf", read: false))
     }
 
+    @Test("only the app's own copy is taken away: a file in any other folder keeps its folder and everything in it")
+    func thawKeepsAShopsFolder() async throws {
+        let fm = FileManager.default
+        // Two levels down: were the guard ever gone, the folder above everything handed over
+        // here is this test's own, never the temporary folder every program shares.
+        let base = fm.temporaryDirectory.appending(path: "thaw-\(UUID().uuidString)")
+        let shop = base.appending(path: "shop")
+        try fm.createDirectory(at: shop, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: base) }
+        let mine = shop.appending(path: "part.gcode"), other = shop.appending(path: "other.txt")
+        try Data("G1 X1".utf8).write(to: mine)
+        try Data("kept".utf8).write(to: other)
+
+        // The shop's own file, handed over by mistake; and folders that only look like ours.
+        ForeignPrinter.thaw(mine)
+        ForeignPrinter.thaw(shop)
+        let lookalike = base.appending(path: "khayt-slice-\(UUID().uuidString)")
+        let named = fm.temporaryDirectory.appending(path: "khayt-slice-of-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: named) }
+        for dir in [lookalike, named] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            try Data("kept".utf8).write(to: dir.appending(path: "a.gcode"))
+            ForeignPrinter.thaw(dir.appending(path: "a.gcode"))
+            #expect(fm.fileExists(atPath: dir.appending(path: "a.gcode").path), Comment(rawValue: dir.lastPathComponent))
+        }
+        // A way out of our own folder is not in it.
+        let own = try SlicerRun.scratch()
+        defer { try? fm.removeItem(at: own) }
+        ForeignPrinter.thaw(own.appending(path: "../\(base.lastPathComponent)/shop/part.gcode"))
+        #expect(try Data(contentsOf: mine) == Data("G1 X1".utf8))
+        #expect(try Data(contentsOf: other) == Data("kept".utf8))
+        #expect(fm.fileExists(atPath: own.path))
+
+        // And its own copy does go, folder and all, while the file it was made from stays.
+        let copy = try await ForeignPrinter.frozen(mine).get()
+        #expect(fm.fileExists(atPath: copy.path) && copy != mine)
+        ForeignPrinter.thaw(copy)
+        #expect(!fm.fileExists(atPath: copy.deletingLastPathComponent().path))
+        #expect(fm.fileExists(atPath: mine.path))
+    }
+
     @Test("both of the phone's checks are the strict one, and the sheet's tick names its file and printer")
     func wiring() throws {
         let phone = MenuCoverageTests.source("Shop+PhonePrinterSend.swift")
