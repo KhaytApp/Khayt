@@ -460,7 +460,7 @@ enum PurchaseOrderBook {
 
     /// `key` without `entry`'s receive, and whether every other edit on it is
     /// kept. Nil: the receive made it, and it leaves.
-    private nonisolated static func undone(
+    nonisolated static func undone(
         _ key: String, now: [String: JSONValue], by entry: EditJournal.Entry, baseline: [String: JSONValue],
         journal: [EditJournal.Entry], noted: [String: Double]
     ) -> (row: [String: JSONValue]?, kept: Bool) {

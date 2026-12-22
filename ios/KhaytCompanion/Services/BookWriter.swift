@@ -879,23 +879,33 @@ struct BookWriter {
             log.insert(.object(stamped), at: 0)
             root["wasteLog"] = .array(log)
 
-            guard entry.deduct, grams > 0, case .array(var shelf)? = root["inventory"],
-                  let at = shelf.firstIndex(where: {
-                      if case .object(let o) = $0, o["material"] == .string(material) { return true }
-                      return false
-                  }),
-                  case .object(var spool) = shelf[at] else { return }
-            var had = 0.0
-            if case .number(let w)? = spool["weight"] { had = w }
-            let left = JSONValue.number(max(0, had - grams))
-            spool["weight"] = left
-            spool["remaining"] = left
-            spool["weightRemaining"] = left
-            shelf[at] = .object(spool)
-            root["inventory"] = .array(shelf)
-            if case .string(let sid)? = spool["id"] { deducted = sid }
+            guard entry.deduct, grams > 0 else { return }
+            deducted = Self.takeOffShelf(&root, material: material, grams: grams)
         }
         return (record, deducted)
+    }
+
+    /// The logged waste's grams off the first spool of that material; its id.
+    /// `stamp`: when it is not written by `CompanionBook.edit`, which stamps.
+    @discardableResult
+    static func takeOffShelf(_ root: inout [String: JSONValue], material: String, grams: Double, stamp: Bool = false) -> String? {
+        guard case .array(var shelf)? = root["inventory"],
+              let at = shelf.firstIndex(where: {
+                  if case .object(let o) = $0, o["material"] == .string(material) { return true }
+                  return false
+              }),
+              case .object(var spool) = shelf[at] else { return nil }
+        var had = 0.0
+        if case .number(let w)? = spool["weight"] { had = w }
+        let left = JSONValue.number(max(0, had - grams))
+        spool["weight"] = left
+        spool["remaining"] = left
+        spool["weightRemaining"] = left
+        if stamp { StoreWriter.stamp(&spool) }
+        shelf[at] = .object(spool)
+        root["inventory"] = .array(shelf)
+        if case .string(let sid)? = spool["id"] { return sid }
+        return nil
     }
 
     /// File an expense, as `POST /api/expense` does — WITHOUT a receipt.

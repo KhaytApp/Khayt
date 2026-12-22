@@ -63,9 +63,9 @@ enum EditJournal {
         /// the edit made of it (a stage), for the row's words.
         var name: String?
         var detail: String?
-        let before: [Key: Slot]
+        var before: [Key: Slot]
         /// The fingerprint of each record as written. Nil: the edit removed it.
-        let after: [Key: String?]
+        var after: [Key: String?]
         /// The edit created this job (a new job, a request taken): undoing it
         /// is deleting it, so the delete rule decides.
         var created: [Key]
@@ -311,6 +311,15 @@ enum EditJournal {
             all.append(entry)
             all.sort { $0.seq < $1.seq }
             if all.count > maxEntries { all.removeFirst(all.count - maxEntries) }
+            return true
+        }
+    }
+
+    /// `entry` as it reads now, in the place of the one with its id.
+    static func replace(_ entry: Entry, in book: CompanionBook) {
+        _ = try? change(book) { all in
+            guard let at = all.firstIndex(where: { $0.id == entry.id }) else { return false }
+            all[at] = entry
             return true
         }
     }
