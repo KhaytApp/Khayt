@@ -64,14 +64,14 @@ test('a matched nozzle changes nothing', () => {
 
 test('a PrusaSlicer config is refitted too, keeping its `; ` prefix', () => {
   const cfg = [
-    '; printer_model = MK3S', '; nozzle_diameter = 0.6', '; layer_height = 0.3', '; first_layer_height = 0.3',
+    '; printer_model = XL5IS', '; start_gcode = G28 ; home\\nG29', '; nozzle_diameter = 0.6,0.6,0.6,0.6,0.6', '; layer_height = 0.3', '; first_layer_height = 0.3',
     '; extrusion_width = 0.68', '; perimeter_extrusion_width = 0', '; infill_extrusion_width = 110%',
-    '; filament_colour = #FF0000', '',
+    '; filament_colour = #FF0000;#00FF00;#0000FF;#FFFF00;#FFFFFF', '',
   ].join('\n');
-  const r = convert(writeZip([{ name: '3D/3dmodel.model', data: MODEL }, { name: 'Metadata/Slic3r_PE.config', data: cfg }]),
+  const r = convert(writeZip([{ name: '3D/3dmodel.model', data: MODEL }, { name: 'Metadata/Slic3r_PE.config', data: cfg }, { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' }]),
     { targetId: 'prusa-xl-5t' });
   const text = openZip(r.buffer).file('Metadata/Slic3r_PE.config').toString('utf8');
-  assert.match(text, /^; nozzle_diameter = 0.4$/m);
+  assert.match(text, /^; nozzle_diameter = 0.4,0.4,0.4,0.4,0.4$/m);
   assert.match(text, /^; extrusion_width = 0.45$/m);
   assert.match(text, /^; layer_height = 0.2$/m);
   assert.match(text, /^; perimeter_extrusion_width = 0$/m, '0 is "auto" and stays auto');
@@ -79,11 +79,11 @@ test('a PrusaSlicer config is refitted too, keeping its `; ` prefix', () => {
 });
 
 test('a PrusaSlicer refit scales the per-extruder layer-height limits too', () => {
-  const cfg = ['; printer_model = MK3S', '; nozzle_diameter = 0.6,0.6', '; max_layer_height = 0.45,0',
-    '; min_layer_height = 0.15,0.15', '; filament_colour = #FF0000;#00FF00', ''].join('\n');
-  const r = convert(writeZip([{ name: '3D/3dmodel.model', data: MODEL }, { name: 'Metadata/Slic3r_PE.config', data: cfg }]),
+  const cfg = ['; printer_model = XL5IS', '; start_gcode = G28 ; home\\nG29', '; nozzle_diameter = 0.6,0.6,0.6,0.6,0.6', '; max_layer_height = 0.45,0,0.45,0.45,0.45',
+    '; min_layer_height = 0.15,0.15,0.15,0.15,0.15', '; filament_colour = #FF0000;#00FF00;#0000FF;#FFFF00;#FFFFFF', ''].join('\n');
+  const r = convert(writeZip([{ name: '3D/3dmodel.model', data: MODEL }, { name: 'Metadata/Slic3r_PE.config', data: cfg }, { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' }]),
     { targetId: 'prusa-xl-5t' });
   const text = openZip(r.buffer).file('Metadata/Slic3r_PE.config').toString('utf8');
-  assert.match(text, /^; max_layer_height = 0.3,0$/m, '0 is "no limit" and stays');
-  assert.match(text, /^; min_layer_height = 0.1,0.1$/m);
+  assert.match(text, /^; max_layer_height = 0.3,0,0.3,0.3,0.3$/m, '0 is "no limit" and stays');
+  assert.match(text, /^; min_layer_height = 0.1,0.1,0.1,0.1,0.1$/m);
 });

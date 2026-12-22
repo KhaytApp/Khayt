@@ -1,0 +1,334 @@
+{
+  "about": "lib/printer-profiles.js prusaSettingsOf and prusaNotices: whose settings a PrusaSlicer project carries. Written by scripts/write-prusa-settings-vectors.js; do not edit by hand.",
+  "cases": [
+    {
+      "name": "its own file",
+      "facts": {
+        "model": "MK4SMMU3",
+        "preset": "Original Prusa MK4S MMU3 0.4 nozzle",
+        "notes": [
+          "MK4S",
+          "MK4SMMU3"
+        ],
+        "check": "MK4S",
+        "tools": 5,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-mk4s-mmu3",
+      "of": "own",
+      "notices": []
+    },
+    {
+      "name": "its own file, older start code that leaves the name to PrusaSlicer",
+      "facts": {
+        "model": "MK4S",
+        "preset": "Original Prusa MK4S HF0.4 nozzle",
+        "notes": [
+          "MK4S"
+        ],
+        "check": null,
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-mk4s",
+      "of": "own",
+      "notices": []
+    },
+    {
+      "name": "its own printer, renamed by the shop, notes deleted",
+      "facts": {
+        "model": "COREONE",
+        "preset": "Garage",
+        "notes": [],
+        "check": "COREONE",
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-core-one",
+      "of": "own",
+      "notices": []
+    },
+    {
+      "name": "another model",
+      "facts": {
+        "model": "MK3S",
+        "preset": "Original Prusa i3 MK3S & MK3S+",
+        "notes": [
+          "MK3"
+        ],
+        "check": null,
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-core-one",
+      "of": "other",
+      "notices": [
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa Core One"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa Core One and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
+      "name": "the same family is still another model",
+      "facts": {
+        "model": "MK4S",
+        "preset": "Original Prusa MK4S HF0.4 nozzle",
+        "notes": [
+          "MK4S"
+        ],
+        "check": null,
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-mk4s-mmu3",
+      "of": "other",
+      "notices": [
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa MK4S + MMU3"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa MK4S + MMU3 and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
+      "name": "no printer named",
+      "facts": {
+        "model": "",
+        "preset": "",
+        "notes": [],
+        "check": null,
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-mk4s",
+      "of": "other",
+      "notices": [
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa MK4S"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa MK4S and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
+      "name": "converted before: another printer in the notes",
+      "facts": {
+        "model": "COREONE",
+        "preset": "Prusa CORE One HF0.4 nozzle",
+        "notes": [
+          "MK3"
+        ],
+        "check": null,
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-core-one",
+      "of": "mixed",
+      "notices": [
+        {
+          "code": "prusa_reconvert",
+          "vars": {},
+          "text": "The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead."
+        },
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa Core One"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa Core One and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
+      "name": "converted before: the start code checks for another printer",
+      "facts": {
+        "model": "XL5IS",
+        "preset": "Original Prusa XL - 5T Input Shaper 0.4 nozzle",
+        "notes": [],
+        "check": "COREONE",
+        "tools": 5,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-xl-5t",
+      "of": "mixed",
+      "notices": [
+        {
+          "code": "prusa_reconvert",
+          "vars": {},
+          "text": "The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead."
+        },
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa XL (5 toolheads)"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa XL (5 toolheads) and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
+      "name": "converted before: two tools on a five-tool XL",
+      "facts": {
+        "model": "XL5IS",
+        "preset": "Original Prusa XL - 5T Input Shaper 0.4 nozzle",
+        "notes": [
+          "XLIS"
+        ],
+        "check": "XL",
+        "tools": 2,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-xl-5t",
+      "of": "mixed",
+      "notices": [
+        {
+          "code": "prusa_reconvert",
+          "vars": {},
+          "text": "The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead."
+        },
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa XL (5 toolheads)"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa XL (5 toolheads) and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
+      "name": "no start code",
+      "facts": {
+        "model": "MK4S",
+        "preset": "",
+        "notes": [],
+        "check": null,
+        "tools": 1,
+        "hasStart": false,
+        "hasParts": true
+      },
+      "targetId": "prusa-mk4s",
+      "of": "mixed",
+      "notices": [
+        {
+          "code": "prusa_reconvert",
+          "vars": {},
+          "text": "The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead."
+        },
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa MK4S"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa MK4S and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
+      "name": "no part list",
+      "facts": {
+        "model": "MK4S",
+        "preset": "",
+        "notes": [],
+        "check": null,
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": false
+      },
+      "targetId": "prusa-mk4s",
+      "of": "mixed",
+      "notices": [
+        {
+          "code": "prusa_reconvert",
+          "vars": {},
+          "text": "The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead."
+        },
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa MK4S"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa MK4S and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
+      "name": "not a Prusa printer",
+      "facts": {
+        "model": "MK4S",
+        "preset": "",
+        "notes": [],
+        "check": null,
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "snapmaker-u1",
+      "of": "other",
+      "notices": []
+    },
+    {
+      "name": "not a PrusaSlicer file",
+      "facts": null,
+      "targetId": "prusa-mk4s",
+      "of": "other",
+      "notices": []
+    }
+  ]
+}

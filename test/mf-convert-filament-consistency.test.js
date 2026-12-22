@@ -243,6 +243,8 @@ test('Full Spectrum moves filament numbers to physical heads, never past them', 
 
 const PRUSA_CFG = [
   '; printer_model = MK3SMMU2S',
+  '; printer_notes = PRINTER_VENDOR_PRUSA3D\\nPRINTER_MODEL_MK3',
+  '; start_gcode = G28 W ; home\\nG80 ; mesh bed leveling',
   '; nozzle_diameter = 0.4,0.4,0.4',
   '; extruder_colour = #FF0000;#00FF00;#0000FF',
   '; filament_colour = #FF0000;#00FF00;#0000FF',
