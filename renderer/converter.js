@@ -315,6 +315,12 @@
     return html`<details class="conv-plates"><summary>${tf('conv.plate_colours', '{n} plates, each using its own colours'.replace('{n}', pp.length), { n: pp.length })}</summary>${rows}${sampled}</details>`;
   }
 
+  /** Before saving: a file with another Prusa's settings, and what to do in PrusaSlicer. */
+  function prusaNoticesHtml(a, target) {
+    const P = profiles();
+    return noticesHtml(P && P.prusaNotices ? P.prusaNotices(a.prusa, target) : []);
+  }
+
   function changesHtml(a, targetId) {
     const P = profiles();
     const target = getProfileById(targetId) || (P && P.GENERIC);
@@ -362,7 +368,7 @@
     ];
     const prusaNote = isPrusaProject(a.flavour, target)
       ? html`<p class="conv-note">${(t('conv.prusa_note') || 'Saved as a PrusaSlicer project for {t}: every colour goes to the tool shown below, and PrusaSlicer fills in the {t} profile. Open it with File → Open, as a project — imported as geometry, the tool colours are dropped.').replace(/\{t\}/g, target.name || '')}</p>` : '';
-    return html`<div class="conv-changes"><div class="conv-changes-h">${t('conv.changes') || 'What changes'}</div>${rows}${prusaNote}</div>`;
+    return html`<div class="conv-changes"><div class="conv-changes-h">${t('conv.changes') || 'What changes'}</div>${rows}${prusaNote}${prusaNoticesHtml(a, target)}</div>`;
   }
 
   // Under a mounted 3D preview: a plate picker (multi-plate files) and a live colour strip
@@ -578,9 +584,25 @@
     });
   }
 
+  /** A notice from the engine ({ code, vars }) in the maker's language. */
+  function noticeText(n) { return tf('conv.' + n.code, '', n.vars || {}); }
+
+  const noticesHtml = (list) => list.map((n) => html`<p class="conv-note" role="note">${_emoI('alert', '⚠', 12)}${noticeText(n)}</p>`);
+
+  /** What a finished conversion has to say: its notices in the maker's language, then its other warnings. */
+  function sayConverted(rep) {
+    const notices = (rep && rep.notices) || [];
+    const say = (text, opts) => toast((_bdr ? '' : '⚠ ') + text, 'warning', 5200, opts);
+    if (notices.length) say(notices.map(noticeText).join('\n\n'), { sticky: true });
+    // Each notice has its English in `warnings` too.
+    const own = new Set(notices.map((n) => n.text));
+    for (const w of ((rep && rep.warnings) || [])) if (!own.has(w)) say(w);
+  }
+
   /** A refusal from the engine, in the maker's language where we have it. */
   function convertErrorText(r) {
     if (r && r.code === 'too_large') return tf('conv.plate_too_large', 'This file is too large to convert in one piece. If it has several plates, pick one in the plate list to convert or save it on its own.');
+    if (r && r.code === 'unclear_filaments') return t('conv.unclear_filaments');
     return (r && r.error) || (t('conv.failed') || 'Conversion failed.');
   }
   /* ---------------- end one plate ---------------- */
@@ -1079,10 +1101,9 @@
           for (const f of files.filter((x) => !x.ok)) {
             toast(tf('conv.split_failed_one', 'Plate {n} wasn’t split: {why}'.replace('{n}', f.index).replace('{why}', f.error || ''), { n: f.index, why: f.error || '' }), 'warning', 6400);
           }
-          const warned = new Set();
-          for (const f of done) for (const w of ((f.report && f.report.warnings) || [])) {
-            if (warned.has(w)) continue; warned.add(w); toast((_bdr ? '' : '⚠ ') + w, 'warning', 5200);
-          }
+          // Each thing once, however many plates it is about.
+          const all = (k) => done.flatMap((f) => (f.report && f.report[k]) || []);
+          sayConverted({ notices: [...new Map(all('notices').map((x) => [x.code, x])).values()], warnings: [...new Set(all('warnings'))] });
           toast(tf('conv.split_done', '{k} of {n} plates saved to the folder.'.replace('{k}', done.length).replace('{n}', files.length), { k: done.length, n: files.length }), done.length ? 'success' : 'error', 4200);
           if (!done.length) { restore(); return false; }
           return true;
@@ -1136,9 +1157,9 @@
         } catch (e) { toast(String((e && e.message) || e), 'error'); if (btn) { btn.disabled = false; } return false; }
         if (r && r.refused === 'spool-match' && typeof modal._spoolRefused === 'function') modal._spoolRefused(r.error); // SPOOL MATCH
         if (r && r.canceled) { if (btn) { btn.disabled = false; btn.textContent = t('conv.convert') || 'Convert & save…'; } return false; }
-        if (!r || !r.ok) { toast(convertErrorText(r), 'error', r && r.code === 'too_large' ? 7000 : undefined); if (btn) { btn.disabled = false; } return false; }
+        if (!r || !r.ok) { toast(convertErrorText(r), 'error', r && r.code ? 7000 : undefined); if (btn) { btn.disabled = false; } return false; }
         const rep = r.report || {};
-        for (const w of (rep.warnings || [])) toast((_bdr ? '' : '⚠ ') + w, 'warning', 5200);
+        sayConverted(rep);
 
         if (dest === 'folder') {
           toast((t('conv.done') || 'Converted to {name}').replace('{name}', rep.targetName || targetName), 'success', 3200);
@@ -1196,6 +1217,9 @@
     setBatchControlsDisabled(el, true);
 
     let ok = 0;
+    const said = new Map(); // each notice once for the whole batch
+    const noteBox = el.querySelector('#convBatchNotes');
+    if (noteBox) noteBox.innerHTML = '';
     try {
     for (let i = 0; i < batchFiles.length; i++) {
       const f = batchFiles[i];
@@ -1225,6 +1249,7 @@
       if (r && r.ok) {
         ok++;
         const rep = r.report || {};
+        for (const n of (rep.notices || [])) said.set(n.code, n);
         const nWarn = (rep.warnings || []).length;
         // Surface whether the colour flag actually kicked in for this file (engine reports it per file),
         // or that it fell back to Generic because it came from another ecosystem.
@@ -1241,12 +1266,13 @@
         }
       } else if (stat) {
         stat.textContent = `✕ ${(t('conv.batch_fail') || 'failed')}`; stat.className = 'conv-batch-stat fail'; stat.dataset.i = i;
-        stat.title = (r && r.error) || '';
+        stat.title = r ? convertErrorText(r) : '';
       }
     }
     } finally {
       if (runBtn) runBtn.disabled = false;
       setBatchControlsDisabled(el, false);
+      if (noteBox) noteBox.innerHTML = html`${noticesHtml([...said.values()])}`;
     }
     toast((t('conv.batch_done') || 'Converted {ok} of {total} files.').replace('{ok}', ok).replace('{total}', batchFiles.length), ok ? 'success' : 'error', 3600);
   }
@@ -1288,8 +1314,9 @@
         <div class="conv-dest">
           <label class="conv-dest-opt"><input type="radio" name="convBatchDest" value="library" checked> ${t('conv.batch_dest_lib') || 'Add all to my Print-File library'}</label>
           <label class="conv-dest-opt"><input type="radio" name="convBatchDest" value="folder"> ${t('conv.batch_dest_folder') || 'Save all to a folder…'}</label>
-        </div>${colourRow}${crossNote}
+        </div>${colourRow}${crossNote}${tp && tp.flavour === 'prusa' ? html`<p class="conv-tip">${t('conv.prusa_batch_note')}</p>` : ''}
         <div class="conv-batch-list">${rows}</div>
+        <div id="convBatchNotes" role="status"></div>
         <button class="btn primary" id="convBatchRun">${_emoI('convert', '🔄')}${(t('conv.batch_run') || 'Convert {n} files').replace('{n}', batchFiles.length)}</button>
       </div>`;
   }

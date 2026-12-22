@@ -1838,6 +1838,14 @@ function jobPrinterOf(machine) {
   return typeof n === 'string' && n.trim() ? n.trim() : undefined;
 }
 
+/** What is wrong with the start code of the project the slicer is about to get (lib/slicer-project.js startCodeProblem). */
+function projectStartCode(p) {
+  if (!/\.3mf$/i.test(p)) return null;
+  const buf = fs.readFileSync(p);
+  const config = require('./lib/main/orca-project.js').readProjectConfig(buf, require('./lib/zip-read').listEntries(buf));
+  return require('./lib/slicer-project.js').startCodeProblem(config);
+}
+
 const SLICE_TIMEOUT_MS = 180000;
 async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads }) {
   const { spawn } = require('node:child_process');
@@ -1883,6 +1891,14 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   if (!target.ok) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return { ok: false, error: target.error };
+  }
+  // Whatever route asked for this slice: never with no start code, or another printer's.
+  const start = slicerFamily(slicerPath) === 'orca' ? projectStartCode(target.path) : null;
+  if (start) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return start === 'foreign'
+      ? { ok: false, error: 'This project still has G-code written for another printer, so Khayt won\'t slice it. Open it in your slicer, choose your printer and slice it there.', said: [{ key: 'slicer.foreign_start_code' }] }
+      : { ok: false, error: 'This project has no start code for its printer, so Khayt can\'t slice it safely. Open it in your slicer, choose your printer and slice it there.', said: [{ key: 'slicer.no_start_code' }] };
   }
   const argv = sliceArgv(args, { model: target.path, output: outPath, outdir: outDir, slicer: slicerPath });
   const startedAt = Date.now();

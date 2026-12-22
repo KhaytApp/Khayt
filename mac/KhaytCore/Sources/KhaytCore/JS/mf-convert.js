@@ -408,6 +408,29 @@
     return list;
   }
 
+  /** What a PrusaSlicer project says about whose settings it holds (printer-profiles prusaSettingsOf), or null. */
+  function prusaFacts(members) {
+    const text = detectFlavour(members) === 'prusa' ? memberText(members, CFG_PRUSA) : null;
+    if (text == null) return null;
+    const get = (k) => (iniValue(text, k) || '').trim().replace(/^"|"$/g, '');
+    const start = get('start_gcode').replace(/\\n/g, '\n').trim();
+    const check = /M862\.3\s+P\s*\\?"?([\w.]+)/.exec(start); // a [placeholder] is not a name
+    return {
+      model: get('printer_model'), preset: get('printer_settings_id'),
+      notes: [...get('printer_notes').matchAll(/PRINTER_MODEL_([\w.]+)/g)].map((m) => m[1].replace(/\\n.*$/, '')),
+      check: check ? check[1] : null,
+      tools: get('nozzle_diameter') ? get('nozzle_diameter').split(',').length : 0,
+      // PrusaSlicer's bare default stands where a file had none.
+      hasStart: !!start && !/^G28 ; home all axes\s*\n\s*G1 Z5 F5000\b/.test(start),
+      hasParts: members.some((m) => /Slic3r_PE_model\.config$/i.test(m.name)),
+    };
+  }
+
+  /** Height ranges with only what belongs to the model: which filament, and how thick a layer. */
+  function modelRangesOnly(xml) {
+    return xml.replace(/[ \t]*<option\s+opt_key="(?!(?:extruder|layer_height)")[^"]*"\s*(?:\/>|>[^<]*<\/option>)[ \t]*\r?\n?/g, '');
+  }
+
   /**
    * Best-effort source metadata for the pre-convert summary: original printer, bed, nozzle,
    * layer height, per-filament grams, total grams and print time. Never throws — a field we
@@ -1358,6 +1381,7 @@
       memberCount: members.length,
       hasGeometry,
       meta,
+      prusa: prusaFacts(members),
       // Non-null when the read had to leave parts behind, so the panel can say so up
       // front rather than letting the maker discover it from the convert that refuses.
       truncated: members.truncated || null,
@@ -1369,6 +1393,143 @@
       // converter offers "keep the prime tower instead" only when the file has it.
       variableLayerHeight: members.some((m) => VLH_MEMBER.test(m.name)),
     };
+  }
+
+  // ── ONE VALUE PER FILAMENT ───────────────────────────────────────────────────────────────────
+  //
+  // Bambu Studio 2.x keeps a filament's values once per hot end ("Direct Drive Standard", "Direct
+  // Drive High Flow"), filament after filament: `filament_self_index` ["1","1","2","2"] says whose
+  // each one is and `filament_extruder_variant` names it. Snapmaker Orca 2.4 does the same with
+  // `filament_flow_step_size` (how many each filament has) and `filament_flow_support` (their names).
+  // Read by position, a PLA/PETG/TPU/PLA project at 220/245/230/215 came out 220/225/245/255: another
+  // filament's temperature, and High Flow limits on a standard hot end. The rule and the key lists
+  // are bedready.io's (#211, collapseFilamentVariants / collapseFlowVariants in src/lib/convert.ts):
+  // Bambu Studio's and OrcaSlicer's filament_options_with_variant together, plus
+  // initial_layer_fan_speed. By NAME: flush_volumes_vector is two per filament and has the same length.
+  const FILAMENT_VARIANT_KEYS = [
+    'activate_air_filtration', 'activate_air_filtration_during_print', 'activate_air_filtration_on_completion',
+    'adaptive_pressure_advance', 'adaptive_pressure_advance_bridges', 'adaptive_pressure_advance_model',
+    'adaptive_pressure_advance_overhangs', 'additional_cooling_fan_speed', 'complete_print_exhaust_fan_speed',
+    'during_print_exhaust_fan_speed', 'enable_pressure_advance', 'fan_max_speed', 'fan_min_speed',
+    'filament_adaptive_volumetric_speed', 'filament_bridge_speed', 'filament_cooling_before_tower',
+    'filament_deretraction_speed', 'filament_enable_overhang_speed', 'filament_extruder_variant',
+    'filament_flow_ratio', 'filament_flush_temp', 'filament_flush_temp_fast', 'filament_flush_volumetric_speed',
+    'filament_ironing_flow', 'filament_ironing_inset', 'filament_ironing_spacing', 'filament_ironing_speed',
+    'filament_long_retractions_when_cut', 'filament_max_external_volumetric_speed', 'filament_max_volumetric_speed',
+    'filament_minimal_purge_on_wipe_tower', 'filament_multitool_ramming', 'filament_multitool_ramming_flow',
+    'filament_multitool_ramming_volume', 'filament_overhang_1_4_speed', 'filament_overhang_2_4_speed',
+    'filament_overhang_3_4_speed', 'filament_overhang_4_4_speed', 'filament_overhang_totally_speed',
+    'filament_pre_cooling_temperature', 'filament_pre_cooling_temperature_nc', 'filament_preheat_temperature_delta',
+    'filament_ramming_travel_time', 'filament_ramming_travel_time_nc', 'filament_ramming_volumetric_speed',
+    'filament_ramming_volumetric_speed_nc', 'filament_retract_after_wipe', 'filament_retract_before_wipe',
+    'filament_retract_length_nc', 'filament_retract_length_toolchange', 'filament_retract_lift_above',
+    'filament_retract_lift_below', 'filament_retract_lift_enforce', 'filament_retract_restart_extra',
+    'filament_retract_restart_extra_toolchange', 'filament_retract_when_changing_layer',
+    'filament_retraction_distances_when_cut', 'filament_retraction_length', 'filament_retraction_minimum_travel',
+    'filament_retraction_speed', 'filament_wipe', 'filament_wipe_distance', 'filament_z_hop', 'filament_z_hop_types',
+    'initial_layer_fan_speed', 'long_retractions_when_ec', 'nozzle_temperature', 'nozzle_temperature_initial_layer',
+    'nozzle_temperature_range_high', 'nozzle_temperature_range_low', 'override_process_overhang_speed',
+    'pressure_advance', 'retraction_distances_when_ec', 'slow_down_min_speed', 'volumetric_speed_coefficients',
+  ];
+  const FILAMENT_FLOW_KEYS = [
+    'filament_flow_ratio', 'enable_pressure_advance', 'pressure_advance', 'nozzle_temperature_initial_layer',
+    'nozzle_temperature', 'filament_max_volumetric_speed', 'fan_min_speed', 'fan_max_speed',
+    'additional_cooling_fan_speed', 'filament_retraction_length', 'filament_retraction_speed',
+    'filament_deretraction_speed', 'filament_z_hop_types', 'filament_wipe_distance',
+    'filament_retract_length_toolchange', 'filament_multitool_ramming', 'filament_multitool_ramming_volume',
+    'filament_multitool_ramming_flow', 'filament_minimal_purge_on_wipe_tower',
+  ];
+  const PROCESS_FLOW_KEYS = [
+    'outer_wall_speed', 'inner_wall_speed', 'sparse_infill_speed', 'internal_solid_infill_speed',
+    'top_surface_speed', 'gap_infill_speed', 'bridge_speed', 'internal_bridge_speed', 'ironing_speed',
+    'small_perimeter_speed', 'small_perimeter_threshold', 'support_speed', 'support_interface_speed',
+    'initial_layer_speed', 'initial_layer_infill_speed', 'initial_layer_travel_speed', 'travel_speed',
+    'slow_down_layers', 'overhang_1_4_speed', 'overhang_2_4_speed', 'overhang_3_4_speed', 'overhang_4_4_speed',
+    'enable_overhang_speed', 'slowdown_for_curled_perimeters', 'default_acceleration', 'outer_wall_acceleration',
+    'inner_wall_acceleration', 'top_surface_acceleration', 'initial_layer_acceleration', 'bridge_acceleration',
+    'travel_acceleration', 'sparse_infill_acceleration', 'internal_solid_infill_acceleration',
+    'accel_to_decel_enable', 'accel_to_decel_factor', 'default_jerk', 'outer_wall_jerk', 'inner_wall_jerk',
+    'infill_jerk', 'top_surface_jerk', 'initial_layer_jerk', 'travel_jerk', 'default_junction_deviation',
+    'max_volumetric_extrusion_rate_slope', 'max_volumetric_extrusion_rate_slope_segment_length',
+    'extrusion_rate_smoothing_external_perimeter_only',
+  ];
+  const DIRECT_STANDARD = 'Direct Drive Standard';
+  const FLOW_STANDARD = 'standard';
+  const strings = (v) => (Array.isArray(v) ? v.map(String) : []);
+
+  /** Snapmaker Orca 2.4's standard and high-flow values, reduced to the standard ones, in place. */
+  function collapseFlow(o) {
+    const sizes = strings(o.filament_flow_step_size).map((s) => Math.max(1, parseInt(s, 10) || 1));
+    if (sizes.some((n) => n > 1)) {
+      const total = sizes.reduce((a, b) => a + b, 0);
+      const support = strings(o.filament_flow_support);
+      const picks = [];
+      let start = 0;
+      for (const n of sizes) {
+        // The first one when standard is not named, as Snapmaker Orca itself falls back.
+        picks.push(start + Math.max(0, support.slice(start, start + n).indexOf(FLOW_STANDARD)));
+        start += n;
+      }
+      for (const k of FILAMENT_FLOW_KEYS) if (Array.isArray(o[k]) && o[k].length === total) o[k] = picks.map((i) => o[k][i]);
+      o.filament_flow_step_size = sizes.map(() => '1');
+      o.filament_flow_support = sizes.map(() => FLOW_STANDARD);
+      if (Array.isArray(o.filament_volume_type)) o.filament_volume_type = o.filament_volume_type.map(() => FLOW_STANDARD);
+    }
+    const proc = strings(o.process_flow_support);
+    if (proc.length > 1) {
+      const at = Math.max(0, proc.indexOf(FLOW_STANDARD));
+      for (const k of PROCESS_FLOW_KEYS) if (Array.isArray(o[k]) && o[k].length === proc.length) o[k] = [o[k][at]];
+      o.process_flow_support = [FLOW_STANDARD];
+    }
+  }
+
+  /**
+   * Which entry of the long lists is each filament's own: an index per filament; null when every
+   * list already holds one per filament; 'unclear' when a list is longer and the file does not say
+   * whose the extra values are.
+   */
+  function filamentPicks(o) {
+    const n = Array.isArray(o.filament_colour) ? o.filament_colour.length : 0;
+    if (!n) return null;
+    const long = FILAMENT_VARIANT_KEYS.filter((k) => Array.isArray(o[k]) && o[k].length > n && k !== 'filament_extruder_variant').map((k) => o[k]);
+    const self = strings(o.filament_self_index).map(Number);
+    if (self.length <= n) {
+      // Harmless when every entry is the same.
+      return long.some((v) => v.some((x) => String(x) !== String(v[0]))) ? 'unclear' : null;
+    }
+    const names = strings(o.filament_extruder_variant);
+    if (long.some((v) => v.length !== self.length) || self.some((f) => !Number.isInteger(f) || f < 1 || f > n)) return 'unclear';
+    const picks = [];
+    for (let f = 1; f <= n; f++) {
+      const own = [];
+      self.forEach((x, i) => { if (x === f) own.push(i); });
+      if (own.length === 1) { picks.push(own[0]); continue; }
+      if (names.length !== self.length) return 'unclear';
+      const direct = own.filter((i) => names[i] === DIRECT_STANDARD);
+      const standard = direct.length ? direct : own.filter((i) => / Standard$/.test(names[i]));
+      if (standard.length !== 1) return 'unclear';
+      picks.push(standard[0]);
+    }
+    return picks;
+  }
+
+  /**
+   * A project's settings with one value per filament (test/fixtures/filament-layout-vectors.json).
+   * `{ config }`, the same object when there was nothing to do, or `{ unclear: true }`: a guess
+   * would print a filament at another's temperature, so the caller must not write one.
+   * `keepBambu`: only Snapmaker Orca's layout is reduced, which no other slicer reads.
+   */
+  function oneValuePerFilament(config, keepBambu) {
+    const o = Object.assign({}, config);
+    collapseFlow(o);
+    const picks = keepBambu ? null : filamentPicks(o);
+    if (picks === 'unclear') return { unclear: true };
+    if (picks) {
+      const total = o.filament_self_index.length;
+      for (const k of FILAMENT_VARIANT_KEYS) if (Array.isArray(o[k]) && o[k].length === total) o[k] = picks.map((i) => o[k][i]);
+      o.filament_self_index = picks.map((_, i) => String(i + 1));
+    }
+    return { config: Object.keys(o).some((k) => o[k] !== config[k]) ? o : config };
   }
 
   // ── MOVING A FILAMENT MEANS MOVING EVERYTHING THAT BELONGS TO IT ─────────────────────────────
@@ -1402,6 +1563,7 @@
     'support_material_interface_fan_speed', 'temperature_vitrification', 'textured_cool_plate_temp',
     'textured_cool_plate_temp_initial_layer', 'textured_plate_temp', 'textured_plate_temp_initial_layer',
   ]);
+  for (const k of FILAMENT_VARIANT_KEYS) PER_FILAMENT_JSON.add(k);
   const isPerFilamentJson = (k) => /^filament_/i.test(k) || PER_FILAMENT_JSON.has(k);
   // Settings whose VALUE is a 1-based filament number; 0 means "the default" and stays 0.
   const FILAMENT_INDEX_JSON = ['support_filament', 'support_interface_filament', 'wipe_tower_filament',
@@ -1455,6 +1617,142 @@
     return typeof v === 'number' ? nv : String(nv);
   }
 
+  // ── PURGE TABLES ─────────────────────────────────────────────────────────────────────────────
+  const PURGE_DEFAULT = '280'; // what Orca writes for an untuned pair
+  /** How many nozzles, so purge tables and multipliers, the target's slicer counts: the H2D has two (a shop's own profile by its model name).
+   *  The U1 has four hot ends and ONE table (Snapmaker Orca reads one table and one multiplier). */
+  const purgeTablesOf = (target) => (target && /^Bambu Lab (H2D|H2C|X2D)\b/.test(String(target.printerModel || '')) ? 2 : 1);
+
+  /**
+   * THE PURGE TABLES FOLLOW THE TARGET'S NOZZLES. flush_volumes_matrix holds one n x n table per
+   * nozzle and flush_multiplier one value per table. Bambu Studio and OrcaSlicer divide the list by
+   * the number of multipliers without checking: with a wrong count they refuse to export, or resize
+   * the list with the wrong width, which leaves pairs of filaments with NO purge between them.
+   * Two tables into one give the larger volume of each pair; one into two is written twice.
+   * Which part of a source list is whose, in this order: as many tables as multipliers (the U1 has
+   * four nozzles and one table), else one table; a wider table (an older U1 file's 7 x 7 for four
+   * filaments) is read from its top left, as the slicers do; then any whole number of tables.
+   * What no reading explains gets PURGE_DEFAULT, and `defaulted` says so: the maker is told. So does
+   * a 0 between two filaments of another colour or material: they would print into each other.
+   * Run BEFORE anything moves the filaments: the source's order is what makes the list readable.
+   * @returns {{changed: boolean, defaulted: boolean}}
+   */
+  function fitPurgeTables(obj, target) {
+    const cols = Array.isArray(obj.filament_colour) ? obj.filament_colour : (Array.isArray(obj.filament_type) ? obj.filament_type : []);
+    const n = cols.length, want = purgeTablesOf(target);
+    const res = { changed: false, defaulted: false };
+    if (!n) return res;
+    const src = Array.isArray(obj.flush_volumes_matrix) && obj.flush_volumes_matrix.length ? obj.flush_volumes_matrix : null;
+    const good = (v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+    const mults = [].concat(obj.flush_multiplier == null ? [] : obj.flush_multiplier).length;
+    if (src) {
+      const said = mults || (Array.isArray(obj.nozzle_diameter) && !/^Snapmaker\b/.test(String(obj.printer_model || '')) ? obj.nozzle_diameter.length : 1);
+      const width = (b) => { const k = Math.round(Math.sqrt(src.length / b)); return k * k * b === src.length ? k : 0; };
+      let b = 0, k = 0;
+      for (const fits of [(w) => w === n, (w) => w > n]) {
+        for (const c of [said, 1]) if (!b && fits(width(c))) { b = c; k = width(c); }
+      }
+      if (!b && src.length % (n * n) === 0) { b = src.length / (n * n); k = n; }
+      if (!b) for (const c of [said, 1]) if (!b && width(c)) { b = c; k = width(c); }
+      const at = (z, i, j) => (b && i < k && j < k ? src[z * k * k + i * k + j] : null);
+      const types = Array.isArray(obj.filament_type) ? obj.filament_type : [];
+      const word = (v) => String(v == null ? '' : v).trim().toLowerCase();
+      const same = (i, j) => i === j || (!!word(types[i]) && word(types[i]) === word(types[j])
+        && Array.isArray(obj.filament_colour) && word(cols[i]) === word(cols[j]));
+      const pair = (z, i, j) => {
+        const from = b === want ? [z] : Array.from({ length: b || 1 }, (_, x) => x);
+        const own = from.map((x) => at(x, i, j)).filter((v) => good(v) && (Number(v) > 0 || same(i, j)));
+        if (own.length === from.length) return own.reduce((a, v) => (Number(v) > Number(a) ? v : a));
+        if (i === j) return '0';
+        res.defaulted = true;
+        return own.reduce((a, v) => (Number(v) > Number(a) ? v : a), PURGE_DEFAULT);
+      };
+      const out = [];
+      for (let z = 0; z < want; z++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push(pair(z, i, j));
+      if (out.length !== src.length || out.some((v, x) => v !== src[x])) { obj.flush_volumes_matrix = out; res.changed = true; }
+      const vec = obj.flush_volumes_vector;
+      if (Array.isArray(vec) && vec.length !== 2 * n) {
+        obj.flush_volumes_vector = Array.from({ length: 2 * n }, (_, x) => (good(vec[x]) ? vec[x] : '140'));
+        res.changed = true;
+      }
+    }
+    for (const key of ['flush_multiplier', 'flush_multiplier_fast']) {
+      const cur = obj[key];
+      if (cur == null && !(want > 1 && src && key === 'flush_multiplier')) continue; // the slicer's own
+      const list = [].concat(cur == null ? [] : cur);
+      if (list.length === want || (!Array.isArray(cur) && want === 1)) continue;
+      const own = list.filter(good);
+      const top = own.length ? own.reduce((a, v) => (Number(v) > Number(a) ? v : a)) : '1';
+      obj[key] = new Array(want).fill(String(top));
+      res.changed = true;
+    }
+    return res;
+  }
+
+  /** The file is for another printer than the target. A target that names no printer is another one. */
+  const otherPrinter = (obj, target) => !target.printerModel || String(obj.printer_model || '') !== target.printerModel;
+
+  /**
+   * The nozzles themselves, on another printer than the file's: for a Bambu target as many
+   * nozzle_diameter entries as it has, and its flow types all Standard. Bambu Studio picks the
+   * speeds by extruder_nozzle_stats before nozzle_volume_type, so the two always say the same.
+   * An Orca target's nozzles are its own (a shop's profile with four tools keeps four). `flow`: a
+   * High Flow choice was lost, which the maker is told.
+   * @returns {{changed: boolean, flow: boolean}}
+   */
+  function fitNozzles(obj, target) {
+    if (!otherPrinter(obj, target)) return { changed: false, flow: false };
+    const seen = () => JSON.stringify([obj.nozzle_diameter, obj.nozzle_volume_type, obj.extruder_nozzle_stats]);
+    const before = seen(), bambu = target.flavour === 'bambu', want = purgeTablesOf(target);
+    const flow = /high flow|high_flow|hybrid/i.test(before);
+    if (bambu && (Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length !== want : obj.nozzle_diameter != null && want > 1)) {
+      obj.nozzle_diameter = new Array(want).fill([].concat(obj.nozzle_diameter)[0]);
+    }
+    if (!isU1Target(target)) {
+      for (const [k, v] of [['nozzle_volume_type', 'Standard'], ['extruder_nozzle_stats', 'Standard#1']]) {
+        if (obj[k] != null) obj[k] = new Array(bambu ? want : [].concat(obj[k]).length).fill(v);
+      }
+    }
+    return { changed: seen() !== before, flow };
+  }
+
+  // ── G-CODE OF ANOTHER PRINTER ────────────────────────────────────────────────────────────────
+  const GCODE_KEY = /_gcode$/i;
+  /**
+   * NO G-CODE OF THE SOURCE'S PRINTER GOES TO ANOTHER ONE. Start, end, tool change, layer change,
+   * time-lapse, wrapping detection, pause and every *_gcode key this converter has never heard of
+   * are taken out here, before the target's own are written (the installed slicer's preset, the
+   * U1's identity). What the target doesn't bring stays out: the slicer uses its own default. An
+   * A1's time-lapse code left in a U1 file was sliced into it by the command line: "G1 X-48.2" on
+   * every layer (Dec 22 2026). The keys are never declared as the user's own either
+   * (different_settings_to_system), or the slicer would keep them over the target's preset.
+   * The filaments' G-code too (Bambu's M106 P3, M142), also between two models of one make:
+   * blank, one entry per filament. Undeclared, so the slicer's window puts its preset's back.
+   * Nothing is touched for the file's own printer. `own`: the maker had written code of their own.
+   * @returns {{changed: boolean, own: boolean}}
+   */
+  function dropForeignGcode(obj, target) {
+    const res = { changed: false, own: false };
+    if (!otherPrinter(obj, target)) return res;
+    const goes = (k) => GCODE_KEY.test(k);
+    const d = Array.isArray(obj.different_settings_to_system) ? obj.different_settings_to_system : [];
+    const split = (entry) => String(entry == null ? '' : entry).split(';').map((k) => k.trim()).filter(Boolean);
+    const declared = new Set(d.flatMap(split));
+    for (const k of Object.keys(obj)) {
+      if (!goes(k)) continue;
+      const text = [].concat(obj[k] == null ? [] : obj[k]).map((v) => String(v).trim()).filter(Boolean);
+      if (declared.has(k) && text.some((v) => !/^[01]$/.test(v))) res.own = true;
+      if (/^filament_/i.test(k) && Array.isArray(obj[k])) {
+        if (obj[k].some((v) => v !== '')) { obj[k] = obj[k].map(() => ''); res.changed = true; }
+      } else { delete obj[k]; res.changed = true; }
+    }
+    if ([...declared].some(goes)) {
+      obj.different_settings_to_system = d.map((entry) => split(entry).filter((k) => !goes(k)).join(';'));
+      res.changed = true;
+    }
+    return res;
+  }
+
   /** An n×n matrix (or e stacked ones), flattened, reindexed on both axes. Null if not that shape. */
   function reshapeSquare(arr, srcOf, n) {
     const blk = n * n;
@@ -1495,6 +1793,11 @@
       }
       if (next) { obj[k] = next; changed++; }
     }
+    // It NUMBERS the filaments, so it starts over rather than moving with them: Bambu Studio finds a
+    // filament's values by it.
+    if (Array.isArray(obj.filament_self_index) && obj.filament_self_index.length === srcOf.length) {
+      obj.filament_self_index = srcOf.map((_, i) => String(i + 1));
+    }
     if (idxMap) {
       for (const k of FILAMENT_INDEX_JSON) {
         if (!(k in obj)) continue;
@@ -1529,13 +1832,16 @@
   }
 
   /**
-   * True when a per-filament setting holds k>1 values per filament — Bambu's H2D writes some
-   * per nozzle variant, n × variants long. Their layout is not verified against a real project,
-   * so rather than reindex filament_colour and leave those behind, a slot map or merge refuses.
+   * True when a per-filament setting still holds k>1 values per filament: oneValuePerFilament could
+   * not tell whose they are. Rather than reindex filament_colour and leave those behind, a slot map
+   * or merge refuses. A setting the slicers keep per hot end counts at ANY longer length (six
+   * filaments, eleven values) unless its values are all the same; of the rest, whose lists may hold something else (filament_nozzle_map),
+   * only k × n.
    */
   function hasVariantArrays(obj, n) {
     if (!(n >= 2)) return false;
-    return Object.keys(obj).some((k) => isPerFilamentJson(k) && Array.isArray(obj[k]) && obj[k].length > n && obj[k].length % n === 0);
+    return Object.keys(obj).some((k) => isPerFilamentJson(k) && Array.isArray(obj[k]) && obj[k].length > n
+      && (obj[k].length % n === 0 || (FILAMENT_VARIANT_KEYS.includes(k) && obj[k].some((v) => String(v) !== String(obj[k][0])))));
   }
 
   /**
@@ -2137,6 +2443,8 @@
     solid_infill_filament: { min: 1, to: '1' },
     tree_support_wall_count: { min: 0, to: '0' },
     raft_first_layer_expansion: { min: 0, to: '2' },
+    // An H2D, H2C or X2D project's own -1 (automatic): Snapmaker Orca's command line stops on it.
+    prime_tower_brim_width: { min: 0, to: '3' },
   };
 
   /**
@@ -2248,6 +2556,9 @@
     if (!native) {
       for (const k of Object.keys(u1.machine)) obj[k] = copy(u1.machine[k]);
       if (report) report.fieldsChanged.push('printer_gcode');
+    } else {
+      // What the installed preset doesn't name (time-lapse) is the U1's own too: blank.
+      for (const k of Object.keys(u1.machine)) if (GCODE_KEY.test(k) && obj[k] == null) obj[k] = copy(u1.machine[k]);
     }
     if (sourceNozzles <= 1) {
       for (const k of Object.keys(u1.idle)) {
@@ -2433,8 +2744,7 @@
    * So an Orca target always gets exactly n x n: 0 on the diagonal; the creator's own value for a
    * pair the file's matrix already has (the earlier re-index put it in the output's filament
    * order); for any other pair the U1 reference's (on the U1), else 280, what Orca writes for an
-   * untuned pair. A matrix with one n x n block per nozzle (Bambu's multi-nozzle machines) gives
-   * its first block. The vector keeps its own values and is filled to 2n (the U1's, else 140).
+   * untuned pair. fitPurgeTables has already made one table of a two-nozzle source's. The vector keeps its own values and is filled to 2n (the U1's, else 140).
    * Returns whether anything changed.
    */
   function fitFlushMatrix(obj, target, report) {
@@ -2936,15 +3246,64 @@
       ? profiles.customProfile(opts.targetProfile) : null;
     const target = custom || profiles.getProfile(opts.targetId) || profiles.GENERIC;
     const mode = opts.mode === 'normalize' || target.id === profiles.GENERIC.id ? 'normalize' : 'retarget';
+    // One value per filament before anything reads or moves them (see oneValuePerFilament). A Bambu
+    // printer's slicer reads its own long lists, so those stay whole there while no filament moves
+    // (Snapmaker Orca's never do), and an unclear one is left as it is: the slot map and the merge
+    // below refuse it on their own (hasVariantArrays). The purge tables (fitPurgeTables), the nozzles
+    // (fitNozzles) and another printer's G-code (dropForeignGcode) too.
+    // What the maker is told of all this, by code (printer-profiles fileNotice); growForSpools
+    // starts the conversion again with the file already put right, so it is carried in `opts`.
+    const say = new Set(Array.isArray(opts.saidBefore) ? opts.saidBefore : []);
+    if (mode === 'retarget' && (target.flavour === 'orca' || target.flavour === 'bambu')) {
+      const at = members.findIndex((m) => /project_settings\.config$/i.test(m.name) && m.data != null);
+      const proj = at >= 0 ? tryJson(members[at].data.toString('utf8')) : null;
+      const count = proj && Array.isArray(proj.filament_colour) ? proj.filament_colour.length : 0;
+      if (proj) {
+        const purge = fitPurgeTables(proj, target);
+        const nozzles = fitNozzles(proj, target);
+        const gcode = dropForeignGcode(proj, target);
+        if (gcode.own) say.add('own_gcode');
+        if (nozzles.flow) say.add('flow_standard');
+        if (purge.defaulted) say.add('purge_default');
+        if (nozzles.changed || gcode.changed || purge.changed) {
+          members = members.slice();
+          members[at] = { name: members[at].name, data: JSON.stringify(proj, null, 4) };
+        }
+      }
+      const moves = (Array.isArray(opts.slotMap) && opts.slotMap.some((s, i) => s !== i))
+        || ((opts.mergeToSlots || Array.isArray(opts.plateColours)) && target.maxColors >= 1 && count > target.maxColors); // as planMerge
+      if (count) {
+        const one = oneValuePerFilament(proj, target.flavour === 'bambu' && !moves);
+        if (one.unclear && target.flavour === 'orca') {
+          return {
+            ok: false,
+            code: 'unclear_filaments',
+            error: 'This file lists more temperatures than filaments and doesn\u2019t say which belongs to which, so nothing was converted. Open it in the slicer it came from, save it again, and convert the new file.',
+          };
+        }
+        if (one.config && one.config !== proj) {
+          members = members.slice();
+          members[at] = { name: members[at].name, data: JSON.stringify(one.config, null, 4) };
+        }
+      }
+    }
+    // Another Prusa's settings are left out of the file (printer-profiles prusaNotices).
+    const notices = mode === 'retarget' && flavour === 'prusa' ? profiles.prusaNotices(prusaFacts(members), target) : [];
     // SPOOL MATCH: a loaded spool in a slot past the file's own filaments — see growForSpools.
+    // Nothing to grow when the settings are left out: the filaments are picked in PrusaSlicer.
     // Not for a Bambu/Orca → PrusaSlicer project: that writes its own config, and its plan already
     // takes any slot below the tool count, the spool colours included (prusa-project plan).
-    if (mode === 'retarget' && opts.growToSlots && !(prusaProject && prusaProject.applies(flavour, target, members))) {
-      const grown = growForSpools(members, opts, flavour);
+    if (mode === 'retarget' && opts.growToSlots && !notices.length && !(prusaProject && prusaProject.applies(flavour, target, members))) {
+      const grown = growForSpools(members, say.size ? Object.assign({}, opts, { saidBefore: [...say] }) : opts, flavour);
       if (grown) return grown;
     }
     const filaments = extractFilaments(members);
-    const report = { flavour, target: target.id, targetName: target.name, mode, fieldsChanged: [], colorsRemapped: 0, warnings: [] };
+    const report = { flavour, target: target.id, targetName: target.name, mode, fieldsChanged: [], colorsRemapped: 0, warnings: [], notices: [] };
+    for (const code of say) {
+      const note = profiles.fileNotice(code);
+      report.notices.push(note);
+      report.warnings.push(note.text);
+    }
 
     // The members themselves, not copies of their bytes: an entry that survives to the
     // end untouched still carries its `src`, and gets copied across still compressed.
@@ -2970,7 +3329,9 @@
       // there wrote states and extruders past the end of filament_colour; growing every
       // per-filament array to fit would mean inventing a filament. Nothing is moved instead, and
       // the maker is told to place it in the slicer.
-      if (slotMap && slotMap.some((t) => !Number.isInteger(t) || t < 0 || t >= n)) {
+      // With the settings left out there is no palette to run past, only the printer's own tools.
+      const slots = notices.length ? Math.max(n, target.maxColors || 0) : n;
+      if (slotMap && slotMap.some((t) => !Number.isInteger(t) || t < 0 || t >= slots)) {
         const far = Math.max(...slotMap.filter(Number.isInteger)) + 1;
         report.warnings.push(`The colour assignment uses slot ${far}, but this file has only ${n} filament${n === 1 ? '' : 's'}, so colours were left in their original slots. Reassign them in your slicer.`);
         slotMap = null;
@@ -2979,7 +3340,18 @@
       // exactly one entry per filament. Worked out before anything is rewritten, so a config that
       // cannot move leaves the paint where it is too.
       let prusaReindexed = null;
-      if (slotMap && flavour === 'prusa') {
+      // Another printer's settings are left out, so there is nothing of theirs to move.
+      if (notices.length) {
+        report.settingsLeftOut = true;
+        report.notices.push(...notices);
+        report.warnings.push(...notices.map((x) => x.text));
+        out = out.filter((m) => !CFG_PRUSA.test(m.name) && !/Prusa_Slicer_wipe_tower_information\.xml$/i.test(m.name))
+          .map((m) => {
+            if (!/layer_config_ranges\.xml$/i.test(m.name) || m.data == null) return m;
+            const before = m.data.toString('utf8'), after = modelRangesOnly(before);
+            return after === before ? m : { name: m.name, data: after };
+          });
+      } else if (slotMap && flavour === 'prusa') {
         const r = reindexPrusaConfig(memberText(members, CFG_PRUSA) || '', srcOfSlotMap(slotMap, n, slotPrefer()), n, slotMap);
         if (r.ok) prusaReindexed = r.text;
         else {
@@ -3452,7 +3824,7 @@
         : (report.fullSpectrum || report.bandSwap) ? (target.maxColors || filaments.length)
         : report.colorsMerged ? report.colorsMerged.to
         : report.colorsGrown ? report.colorsGrown.to : filaments.length; // colorsGrown: SPOOL MATCH
-      const coloursOk = mode === 'normalize' ? true : back.colorCount === expectColours;
+      const coloursOk = mode === 'normalize' || report.settingsLeftOut ? true : back.colorCount === expectColours;
       report.verified = !!(back && back.ok && back.hasGeometry && coloursOk);
     } catch (_) { report.verified = false; }
     if (report.verified === false) report.warnings.push('The converted file could not be re-validated — open it in your slicer to check before printing.');
@@ -3546,7 +3918,7 @@
     });
   }
 
-  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings };
+  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
