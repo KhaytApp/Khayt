@@ -207,17 +207,16 @@ test('a palette that is not the config\'s own moves nothing either', () => {
 });
 
 test('per-nozzle-variant arrays (n × k) refuse the slot map and the merge instead of half-moving', () => {
-  // Bambu's H2D keeps some per-filament settings once per nozzle type. Unverified layout: refuse.
+  // Several values per filament and nothing that says whose (oneValuePerFilament): refuse.
   const colours = ['#FF0000', '#00FF00', '#0000FF', '#FFFFFF', '#000000', '#888888'];
   const extra = { nozzle_temperature: colours.flatMap((_, i) => [String(200 + i), String(300 + i)]) };
   const r = convert(bambu(colours.slice(0, 2), [1, 2], { nozzle_temperature: ['200', '300', '201', '301'] }), { targetId: 'bambu-x1c', slotMap: [1, 0] });
   assert.deepEqual(cfgOf(r.buffer).filament_colour, ['#FF0000', '#00FF00']);
   assert.deepEqual(statesOf(zipText(r.buffer, '3D/3dmodel.model')), [1, 2]);
   assert.ok(r.report.warnings.some((w) => /several values per filament/.test(w)));
+  // For an Orca-based slicer nothing is written at all: it would read them by position.
   const m = convert(bambu(colours, [1, 2, 3, 4, 5, 6], extra), { targetId: 'snapmaker-u1', mergeToSlots: true });
-  assert.equal(m.report.colorsMerged, undefined);
-  assert.equal(cfgOf(m.buffer).filament_colour.length, 6);
-  assert.ok(m.report.warnings.some((w) => /Colours were not merged: this file keeps several values per filament/.test(w)));
+  assert.deepEqual([m.ok, m.code], [false, 'unclear_filaments']);
 });
 
 // ── band-swap and Full Spectrum: filament numbers too ───────────────────────

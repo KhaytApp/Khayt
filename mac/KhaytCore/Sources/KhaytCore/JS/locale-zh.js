@@ -193,6 +193,7 @@
   "conv.plate_saved": "打印板 {n} 已另存为独立的 3MF。",
   "conv.plate_pick_title": "选择打印板",
   "conv.plate_too_large": "此文件太大，无法一次性转换。如果它有多个打印板，请在打印板列表中选择一个，单独转换或保存。",
+  "conv.unclear_filaments": "此文件中的温度数量多于耗材数量，且未说明各自对应哪种耗材，因此未进行转换。请在原切片软件中打开并重新保存，然后转换新文件。",
   "conv.filament": "耗材",
   "conv.other_eco": "其他生态系统 · 另存为通用 3MF",
   "conv.cross_note": "不同生态系统——我们会保存一个干净的通用 3MF（保留几何与颜色）。在 {t} 的切片软件中打开并选择 {t}。",

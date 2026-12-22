@@ -1,0 +1,595 @@
+{
+ "about": "lib/mf-convert.js oneValuePerFilament(config): a project's settings with ONE value per filament, whichever slicer wrote several. Bambu Studio 2.x numbers them with filament_self_index and names them with filament_extruder_variant; Snapmaker Orca 2.4 counts them with filament_flow_step_size and names them with filament_flow_support. `expect` lists every key that changes; the rest stay as they are. `unclear`: the file does not say whose a value is, so nothing may be converted for an Orca-based slicer (code 'unclear_filaments'). The rule is bedready.io's.",
+ "cases": [
+  {
+   "name": "PLA, PETG, TPU, PLA from Bambu Studio 2.x: each keeps its own standard value",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5",
+     "#C21807",
+     "#2D9E59"
+    ],
+    "filament_type": [
+     "PLA",
+     "PETG",
+     "TPU",
+     "PLA"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2",
+     "3",
+     "3",
+     "4",
+     "4"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "245",
+     "255",
+     "230",
+     "240",
+     "215",
+     "230"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "29",
+     "16",
+     "24",
+     "3.6",
+     "6",
+     "12",
+     "25"
+    ],
+    "initial_layer_fan_speed": [
+     "0",
+     "1",
+     "0",
+     "2",
+     "0",
+     "3",
+     "0",
+     "4"
+    ],
+    "flush_volumes_vector": [
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "220",
+     "245",
+     "230",
+     "215"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "16",
+     "3.6",
+     "12"
+    ],
+    "initial_layer_fan_speed": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "flush_volumes_vector": [
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140"
+    ]
+   }
+  },
+  {
+   "name": "High Flow listed first",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "240",
+     "211",
+     "250",
+     "245"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "211",
+     "245"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ]
+   }
+  },
+  {
+   "name": "one filament with one value, the next with two",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "255",
+     "245"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ]
+   }
+  },
+  {
+   "name": "the numbering is not in slot order",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "filament_self_index": [
+     "2",
+     "2",
+     "1",
+     "1"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow"
+    ],
+    "nozzle_temperature": [
+     "245",
+     "255",
+     "220",
+     "225"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ]
+   }
+  },
+  {
+   "name": "a single filament",
+   "config": {
+    "filament_colour": [
+     "#202020"
+    ],
+    "filament_self_index": [
+     "1",
+     "1"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "240"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "220"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_self_index": [
+     "1"
+    ]
+   }
+  },
+  {
+   "name": "Bowden: the only one named Standard",
+   "config": {
+    "filament_colour": [
+     "#202020"
+    ],
+    "filament_self_index": [
+     "1",
+     "1"
+    ],
+    "filament_extruder_variant": [
+     "Bowden High Flow",
+     "Bowden Standard"
+    ],
+    "nozzle_temperature": [
+     "240",
+     "220"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "220"
+    ],
+    "filament_extruder_variant": [
+     "Bowden Standard"
+    ],
+    "filament_self_index": [
+     "1"
+    ]
+   }
+  },
+  {
+   "name": "one value per filament, as before Bambu Studio 2.x: untouched",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ]
+   }
+  },
+  {
+   "name": "Snapmaker Orca 2.4: the standard flow values",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "filament_flow_step_size": [
+     "2",
+     "2"
+    ],
+    "filament_flow_support": [
+     "standard",
+     "high_flow",
+     "high_flow",
+     "standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "235",
+     "260",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "20",
+     "40",
+     "30",
+     "15"
+    ],
+    "process_flow_support": [
+     "standard",
+     "high_flow"
+    ],
+    "outer_wall_speed": [
+     "200",
+     "300"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "20",
+     "15"
+    ],
+    "filament_flow_step_size": [
+     "1",
+     "1"
+    ],
+    "filament_flow_support": [
+     "standard",
+     "standard"
+    ],
+    "outer_wall_speed": [
+     "200"
+    ],
+    "process_flow_support": [
+     "standard"
+    ]
+   }
+  },
+  {
+   "name": "longer, but all the same: harmless",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "220",
+     "220",
+     "220"
+    ]
+   },
+   "expect": {
+    "nozzle_temperature": [
+     "220",
+     "220",
+     "220",
+     "220"
+    ]
+   }
+  },
+  {
+   "name": "longer and different, and the file does not say whose",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "245",
+     "255"
+    ]
+   },
+   "unclear": true
+  },
+  {
+   "name": "the same for a list other than the temperatures",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "pressure_advance": [
+     "0.02",
+     "0.03",
+     "0.04",
+     "0.05"
+    ]
+   },
+   "unclear": true
+  },
+  {
+   "name": "five flow limits for four filaments",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5",
+     "#C21807",
+     "#2D9E59"
+    ],
+    "filament_max_volumetric_speed": [
+     "20",
+     "40",
+     "15",
+     "12",
+     "12"
+    ]
+   },
+   "unclear": true
+  },
+  {
+   "name": "a list of a third length",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "245",
+     "255"
+    ],
+    "pressure_advance": [
+     "0.02",
+     "0.03",
+     "0.04"
+    ]
+   },
+   "unclear": true
+  },
+  {
+   "name": "two values and no names",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "245",
+     "255"
+    ]
+   },
+   "unclear": true
+  },
+  {
+   "name": "two values both named Standard",
+   "config": {
+    "filament_colour": [
+     "#202020"
+    ],
+    "filament_self_index": [
+     "1",
+     "1"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "240"
+    ]
+   },
+   "unclear": true
+  },
+  {
+   "name": "a numbering that names a filament the file does not have",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "3",
+     "3"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "245",
+     "255"
+    ]
+   },
+   "unclear": true
+  },
+  {
+   "name": "a numbering that leaves a filament out",
+   "config": {
+    "filament_colour": [
+     "#202020",
+     "#F5F5F5"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "1"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Bowden High Flow"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "245"
+    ]
+   },
+   "unclear": true
+  }
+ ]
+}
