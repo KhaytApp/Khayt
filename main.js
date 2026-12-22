@@ -1663,7 +1663,7 @@ ipcMain.handle('hub:read-receipt-qr', async (event) => {
 // all three call sites here kept the denylist, so every one of the binaries
 // above was accepted as a slicer for as long as it existed. Measured, not
 // assumed — the denylist said yes to all ten.
-const { isAllowedSlicerBinary, sliceArgv, sliceFailure, sliceFailureReason, slicerFamily, usesDefaultArgs } = require('./lib/slicers');
+const { isAllowedSlicerBinary, sliceArgv, sliceFailure, sliceFailureReason, slicerFamily, slicerDisplayName, usesDefaultArgs } = require('./lib/slicers');
 const slicerPresets = require('./lib/slicer-presets');
 
 /**
@@ -1838,6 +1838,12 @@ function jobPrinterOf(machine) {
   return typeof n === 'string' && n.trim() ? n.trim() : undefined;
 }
 
+/** PrusaSlicer or its kin, given a model with no Prusa settings, and none in the shop's own arguments. */
+function prusaBareDefaults(p, slicerPath, args) {
+  if (slicerFamily(slicerPath) !== 'prusa' || /--load(?![A-Za-z0-9_])/.test(String(args || ''))) return false;
+  return !/\.3mf$/i.test(p) || !require('./lib/zip-read').listEntries(fs.readFileSync(p)).some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name));
+}
+
 /** What is wrong with the start code of the project the slicer is about to get (lib/slicer-project.js startCodeProblem). */
 function projectStartCode(p, slicerPath, args) {
   const family = slicerFamily(slicerPath);
@@ -1848,13 +1854,27 @@ function projectStartCode(p, slicerPath, args) {
   // PrusaSlicer passes over a Bambu or Orca project's settings and slices the shape with its bare
   // defaults: "G28" for a start, whatever the printer. Only with settings the shop loads itself.
   if (family === 'prusa') {
-    return config && !listed.some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name)) && !/--load\b/.test(String(args || '')) ? 'missing' : null;
+    return config && !listed.some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name)) && !/--load(?![A-Za-z0-9_])/.test(String(args || '')) ? 'missing' : null;
   }
   return require('./lib/slicer-project.js').startCodeProblem(config);
 }
 
+/** Which objects of the project are not in its finished slice (lib/slicer-project.js objectsLeftOut). */
+function objectsMissing(projectPath, gcode, gcodePath) {
+  if (!/\.3mf$/i.test(projectPath)) return { left: 0, names: [], unsure: false };
+  const ZipRead = require('./lib/zip-read');
+  try {
+    const buf = fs.readFileSync(projectPath);
+    const listed = ZipRead.listEntries(buf);
+    const text = (re) => { const e = listed.find((x) => re.test(x.name)); return e ? ZipRead.readEntry(buf, e).toString('utf8') : ''; };
+    const model = text(/(^|\/)3D\/3dmodel\.model$/i);
+    return require('./lib/slicer-project.js').objectsLeftOut({ gcode, modelSettings: text(/(^|\/)Metadata\/model_settings\.config$/i),
+      build: model.slice(Math.max(0, model.lastIndexOf('<build'))), plate: Number((/plate_(\d+)\.gcode$/i.exec(gcodePath) || [])[1] || 1) });
+  } catch (_) { return { left: 0, names: [], unsure: true }; }   // not read: no reason to refuse, but it is said
+}
+
 const SLICE_TIMEOUT_MS = 180000;
-async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads }) {
+async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads, send }) {
   const { spawn } = require('node:child_process');
   const os = require('os');
   // `said`: the same failure as parts the window says in the shop's language
@@ -1901,6 +1921,13 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   }
   // Whatever route asked for this slice: never with no start code, or another printer's.
   const start = projectStartCode(target.path, slicerPath, args);
+  // To SEND, never with PrusaSlicer's bare defaults: they are for no printer the shop has. A quote
+  // may, as it only weighs the shape.
+  if (!start && send === true && prusaBareDefaults(target.path, slicerPath, args)) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    const slicer = slicerDisplayName(slicerPath);
+    return { ok: false, error: `${slicer} has no settings for your printer here. Slice the file in ${slicer} and send the finished G-code. Or add your exported settings to "Slice command" in Settings → Slicer: --load /path/to/profile.ini`, said: [{ key: 'slicer.no_settings', params: { slicer } }] };
+  }
   if (start) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return start === 'foreign'
@@ -1943,12 +1970,19 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return { ok: false, error: 'The prime tower would print outside the printer\'s bed, so Khayt didn\'t keep this slice. Open the project in your slicer, move the tower onto the bed and slice it there.', said: [{ key: 'slicer.tower_off_bed' }] };
   }
+  const missing = objectsMissing(target.path, buf, gpath);
+  if (missing.left) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    const names = missing.names.slice(0, 5).map((n) => n.slice(0, 80)).join(', ') + (missing.names.length > 5 ? ', …' : '');
+    const said = [{ key: 'slicer.objects_left_out', params: { n: missing.left } }].concat(names ? [{ text: names }] : []);
+    return { ok: false, error: `The slicer left out ${missing.left} object(s) of this plate, probably because they lie outside the printer's bed. Khayt didn't keep this slice. Open the project in your slicer, move everything onto the bed and slice it there. ${names}`.trim(), said };
+  }
   const head = buf.subarray(0, 65536).toString('utf8');
   const tail = buf.subarray(Math.max(0, buf.length - 65536)).toString('utf8');
   // The shop's density lets a profile-less slice still be weighed: PrusaSlicer
   // reports the volume exactly but writes 0.00 g when no filament profile is
   // loaded, which is most of the time from a bare STL.
-  return { ok: true, gcodePath: gpath, outDir, project: target.path, presets: bare.names || null, substituted: bare.substituted || [], meta: parseGcodeText(head + '\n' + tail, { densityGPerCm3 }) };
+  return { ok: true, gcodePath: gpath, outDir, project: target.path, presets: bare.names || null, substituted: bare.substituted || [], objectsUnsure: missing.unsure, meta: parseGcodeText(head + '\n' + tail, { densityGPerCm3 }) };
 }
 const rmDir = (d) => { try { if (d) fs.rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } };
 
@@ -1957,7 +1991,7 @@ ipcMain.handle('hub:slice', async (_e, opts = {}) => {
     const r = await runSlice(opts);
     if (!r.ok) return r;
     rmDir(r.outDir);
-    return { ok: true, ...r.meta, presets: r.presets };
+    return { ok: true, ...r.meta, presets: r.presets, objectsUnsure: r.objectsUnsure === true };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
@@ -2488,7 +2522,7 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
   try {
     // The machine it is sent to names the printer to slice for, when its model
     // is a slicer printer (lib/slicer-presets.js printerFor, #2776).
-    const r = await runSlice({ modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(machine), heads: await headsFor(machine, material, { chosen, substitutes }) });
+    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(machine), heads: await headsFor(machine, material, { chosen, substitutes }) });
     if (!r.ok) return r;
     outDir = r.outDir;
     // The picture a headless slice leaves out, from the project's own plate
@@ -2504,7 +2538,7 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     // as "has to be sliced first" and blocked every Slice & print).
     return { ok: true, token, facts: Object.assign({}, facts, { name: path.basename(source), sentAs: path.basename(r.gcodePath) }), presets: r.presets || null, meta: r.meta,
       // The heads chosen on the sheet, on purpose: the send checks say them, not stop on them.
-      substituted: r.substituted || [] };
+      substituted: r.substituted || [], objectsUnsure: r.objectsUnsure === true };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   finally { if (outDir) rmDir(outDir); }
 });

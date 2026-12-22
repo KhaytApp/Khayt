@@ -1,5 +1,5 @@
 {
- "about": "lib/slicer-project.js startCodeProblem: whether Khayt may slice a project by command line. missing: it names its printer but not that printer's start code. foreign: its printer G-code is certainly another printer's, told by content. null: nothing wrong.",
+ "about": "lib/slicer-project.js startCodeProblem: whether Khayt may slice a project by command line. missing: it names its printer but not that printer's start code. foreign: its printer G-code is certainly another printer's, told by content. null: nothing wrong. finished: foreignCode(text, model), the start and end of a finished G-code file.",
  "cases": [
   {
    "name": "converted between two Bambus: no start code",
@@ -156,17 +156,6 @@
    "problem": null
   },
   {
-   "name": "a filament's own code is not the printer's",
-   "config": {
-    "printer_model": "Snapmaker U1",
-    "machine_start_gcode": "PRINT_START",
-    "filament_start_gcode": [
-     "M620 S0A"
-    ]
-   },
-   "problem": null
-  },
-  {
    "name": "empty on purpose",
    "config": {
     "printer_model": "Snapmaker U1",
@@ -185,6 +174,140 @@
    "name": "no settings",
    "config": null,
    "problem": null
+  },
+  {
+   "name": "Bambu's own code on a U1's filament",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "filament_start_gcode": [
+     "{if (bed_temperature[0] >45)}M106 P3 S180{endif};Prevent PLA from jamming",
+     "M142 P1 R35 S40"
+    ]
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "a filament's plain fan line is anybody's",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "filament_start_gcode": [
+     "M106 P3 S200"
+    ]
+   },
+   "problem": null
+  },
+  {
+   "name": "a P1S's own start, an A1's time-lapse with no header",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "machine_start_gcode": ";===== machine: P1S =====================\nG28\n",
+    "time_lapse_gcode": "M622.1 S1\nG1 X-48.2 F3000"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "the A1 itself",
+   "config": {
+    "printer_model": "Bambu Lab A1",
+    "machine_start_gcode": ";===== machine: A1 =====================\nG28\n",
+    "time_lapse_gcode": "G1 X-48.2 F3000"
+   },
+   "problem": null
+  },
+  {
+   "name": "Bambu's pause in a U1 project",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "machine_pause_gcode": "M400 U1"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "a Creality's code in a Qidi file still named for the Creality",
+   "config": {
+    "printer_model": "Qidi Plus4",
+    "print_settings_id": "0.20mm Standard @Creality K1Max (0.4 nozzle)",
+    "machine_start_gcode": "START_PRINT EXTRUDER_TEMP=220 BED_TEMP=60"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "the same macro, a shop's own on its Qidi",
+   "config": {
+    "printer_model": "Qidi Plus4",
+    "print_settings_id": "0.20mm Standard @Qidi Plus4",
+    "machine_start_gcode": "START_PRINT EXTRUDER_TEMP=220 BED_TEMP=60"
+   },
+   "problem": null
+  },
+  {
+   "name": "an Anycubic's code in a Creality file",
+   "config": {
+    "printer_model": "Creality K2 Plus",
+    "machine_start_gcode": "G9111 bedTemp=60 extruderTemp=220"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "a Qidi's tool change in a Sovol file",
+   "config": {
+    "printer_model": "Sovol SV08",
+    "machine_start_gcode": "START_PRINT",
+    "change_filament_gcode": "DISABLE_ALL_SENSOR\nTOOL_CHANGE_START F=1 T=2"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "after an if on the same line",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "layer_change_gcode": "{if layer_num==1}M622 J1"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "a bare G28 of a shop's own",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "machine_start_gcode": "G28"
+   },
+   "problem": null
+  }
+ ],
+ "finished": [
+  {
+   "name": "a U1 file with an A1's time-lapse",
+   "model": "Snapmaker U1",
+   "text": "; printer_model = Snapmaker U1\nPRINT_START\nG1 X-48.2 F3000\n",
+   "foreign": true
+  },
+  {
+   "name": "a U1's own",
+   "model": "Snapmaker U1",
+   "text": "PRINT_START\nSM_PRINT_AUTO_FEED\nG1 X10 Y10 E1\n",
+   "foreign": false
+  },
+  {
+   "name": "a P1S's header in an A1 file",
+   "model": "Bambu Lab A1",
+   "text": ";===== machine: P1S =====\nG28\n",
+   "foreign": true
+  },
+  {
+   "name": "the settings block is not the code",
+   "model": "Snapmaker U1",
+   "text": "PRINT_START\n; machine_start_gcode = ;===== machine: A1 ====\\nM1002 judge_flag x\n",
+   "foreign": false
+  },
+  {
+   "name": "no model known: can't tell",
+   "model": "",
+   "text": "M1002 judge_flag x\n",
+   "foreign": false
   }
  ]
 }

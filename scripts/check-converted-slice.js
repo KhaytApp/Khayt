@@ -69,7 +69,7 @@ function main(argv) {
   if (!slicer || !files.length) { console.error('Give 3MF files, and --slicer PATH when Snapmaker Orca is not where it usually is.'); return 2; }
   if (bare) require('../lib/orca-db').useRoots([]);
   const { convert, readMembers } = require('../lib/mf-convert');
-  const { startCodeProblem } = require('../lib/slicer-project');
+  const { startCodeProblem, objectsLeftOut } = require('../lib/slicer-project');
   const target = require('../lib/printer-profiles').getProfile(targetId);
   const preset = target && target.orcaMachine ? require('../lib/orca-db').machineSettings(target.orcaMachine) || {} : {};
   const own = Object.assign({}, targetId === 'snapmaker-u1' ? require('../lib/u1-identity').U1_IDENTITY.machine : {}, preset);
@@ -101,9 +101,14 @@ function main(argv) {
         const p = problems(gcode, area);
         const first = String([].concat(own.machine_start_gcode || '')[0]).replace(/\\n/g, '\n').split('\n').map((l) => l.trim()).find((l) => /^[A-Z]/.test(l) && !/[{[]/.test(l)) || '';
         const started = !first || gcode.includes(first);
-        const ok = started && p.moves > 0 && !Object.keys(p.bambu).length && !Object.keys(p.outside).length;
+        const inside = readMembers(fs.readFileSync(input));
+        const text = (re) => { const m = inside.find((x) => re.test(x.name) && x.data != null); return m ? m.data.toString('utf8') : ''; };
+        const model = text(/^3D\/3dmodel\.model$/);
+        const { left, unsure } = objectsLeftOut({ gcode, modelSettings: text(/model_settings\.config$/i),
+          build: model.slice(Math.max(0, model.lastIndexOf('<build'))), plate: Number((/plate_(\d+)/.exec(f) || [])[1] || 1) });
+        const ok = started && !left && p.moves > 0 && !Object.keys(p.bambu).length && !Object.keys(p.outside).length;
         if (!ok) bad += 1;
-        console.log(`${ok ? 'ok  ' : 'FAIL'} ${path.basename(file)} ${f}: ${p.moves} moves${ok ? '' : `${started ? '' : ' | the printer\'s start code is not in it'} | Bambu ${JSON.stringify(p.bambu)} | outside ${JSON.stringify(p.outside).slice(0, 200)}`}`);
+        console.log(`${ok ? 'ok  ' : 'FAIL'} ${path.basename(file)} ${f}: ${p.moves} moves${unsure ? ' (could not tell whether every object is in it)' : ''}${ok ? '' : `${left ? ` | ${left} object(s) left out` : ''}${started ? '' : ' | the printer\'s start code is not in it'} | Bambu ${JSON.stringify(p.bambu)} | outside ${JSON.stringify(p.outside).slice(0, 200)}`}`);
       }
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }

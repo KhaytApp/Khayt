@@ -813,7 +813,8 @@ function wireEvents() {
           { slicer: r.slicer || 'slicer', weight: g != null ? g : '?', time: h != null ? h : '?' })
           // A bare STL was sliced on the printer the shop last used in that slicer (#1778):
           // name it, because another printer or profile gives another weight and time.
-          + (r.presets && r.presets.machine ? ' — ' + t('slicer.note_presets', r.presets) : '');
+          + (r.presets && r.presets.machine ? ' — ' + t('slicer.note_presets', r.presets) : '')
+          + (r.objectsUnsure ? ' — ' + t('sc.objects_unsure') + '. ' + t('sc.objects_unsure_hint') : '');
         note.style.display = 'block';
       }
       toast(t('slicer.applied'), 'success');

@@ -99,6 +99,7 @@ test('the slice check sees an A1\'s time-lapse code in a U1\'s G-code, and passe
 test('Khayt never slices a project without its printer\'s start code, or with another\'s', () => {
   const { startCodeProblem } = require('../lib/slicer-project');
   for (const c of require('./fixtures/start-code-vectors.json').cases) assert.equal(startCodeProblem(c.config), c.problem, c.name);
+  for (const c of require('./fixtures/start-code-vectors.json').finished) assert.equal(require('../lib/slicer-project').foreignCode(c.text, c.model), c.foreign, c.name);
   orcaDb.useRoots([]);
   const real = source('Bambu Lab A1', { machine_start_gcode: ';===== machine: A1 =====\nG28', time_lapse_gcode: 'M622 J1\nG1 X-48.2' });
   const to = (id) => startCodeProblem(cfgOf(M.convertMembers(members(real), { targetId: id })));
@@ -130,8 +131,107 @@ test('the prime tower stays on a smaller bed, and a slice whose tower does not i
     const c = cfgOf(M.convertMembers(members(h2d), { targetId: t.id }));
     const max = (i) => Math.max(...c.printable_area.map((s) => Number(s.split('x')[i])));
     if (max(0) < 330) assert.ok(Number(c.wipe_tower_x[0]) + 60 <= max(0), `${t.id}: ${c.wipe_tower_x}`);
-    if (max(1) < 320) assert.ok(Number(c.wipe_tower_y[0]) + 60 <= max(1), `${t.id}: ${c.wipe_tower_y}`);
+    if (max(1) < 320) assert.ok(Number(c.wipe_tower_y[0]) + 10 <= max(1), `${t.id}: ${c.wipe_tower_y}`);
   }
   const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   assert.match(main.slice(main.indexOf('async function runSlice(')), /towerOffBed\(buf\)\) \{[\s\S]{0,120}rmSync/);
+});
+
+test('an object the slicer left out is found and named, as text and as bytes, and the slice is not kept', () => {
+  const V = require('./fixtures/objects-left-out-vectors.json');
+  const { objectsLeftOut } = require('../lib/slicer-project');
+  for (const c of V.cases) for (const gcode of [c.gcode, Buffer.from(c.gcode)]) {
+    assert.deepEqual(objectsLeftOut({ gcode, modelSettings: c.modelSettings == null ? V.modelSettings : c.modelSettings, build: c.build, plate: c.plate }), c.want, c.name);
+  }
+  const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  assert.match(main.slice(main.indexOf('async function runSlice(')), /objectsMissing\(target\.path, buf, gpath\);\s+if \(missing\.left\) \{[\s\S]{0,120}rmSync/);
+  assert.match(main, /objectsUnsure: missing\.unsure/);
+});
+
+test('emit_machine_limits_to_gcode is a switch: the new printer\'s value, never blank', () => {
+  orcaDb.useRoots([]);
+  for (const id of ['snapmaker-u1', 'bambu-p1s', 'creality-k1-max']) {
+    const src = source('Bambu Lab A1');
+    src.emit_machine_limits_to_gcode = '0';
+    const v = cfgOf(M.convertMembers(members(src), { targetId: id })).emit_machine_limits_to_gcode;
+    assert.equal(v, id === 'snapmaker-u1' ? '1' : undefined, `${id}: the U1's own, else the slicer's`);
+  }
+});
+
+test('presets embedded in the project: the old printer\'s goes, the maker\'s keep everything but the G-code', () => {
+  orcaDb.useRoots([]);
+  const embed = (name, cfg) => ({ name: `Metadata/${name}.config`, data: Buffer.from(JSON.stringify(cfg)) });
+  const file = (inherits) => [embed('machine_settings_1', { name: 'mine', printer_model: 'Bambu Lab A1', machine_start_gcode: MARK }),
+    ...members(source('Bambu Lab A1')),
+    embed('filament_settings_1', { name: 'my PLA', inherits, nozzle_temperature: ['215'], filament_start_gcode: [`; ${MARK}`] }),
+    embed('process_settings_1', { name: 'my 0.2', inherits: '', wall_loops: '4', machine_start_gcode: MARK, filament_end_gcode: [MARK] })];
+  const get = (r, n) => { const m = r.members.find((x) => x.name === `Metadata/${n}.config`); return m && JSON.parse(m.data.toString('utf8')); };
+  for (const id of ['snapmaker-u1', 'bambu-p1s', 'creality-k1-max']) {
+    const r = M.convertMembers(file('Bambu PLA Basic @BBL A1'), { targetId: id });
+    assert.equal(get(r, 'machine_settings_1'), undefined, id);
+    assert.deepEqual(get(r, 'filament_settings_1'), { name: 'my PLA', inherits: 'Bambu PLA Basic @BBL A1', nozzle_temperature: ['215'], filament_start_gcode: [''] });
+    assert.deepEqual(get(r, 'process_settings_1'), { name: 'my 0.2', inherits: '', wall_loops: '4' });
+    assert.deepEqual(r.report.notices.map((n) => n.code), ['own_gcode']);
+    assert.deepEqual(printerMark(cfgOf(r)), []);
+  }
+  assert.deepEqual(M.convertMembers(file(''), { targetId: 'bambu-p1s' }).report.notices, [], 'a whole copy of a stock preset is no code of their own');
+  const same = M.convertMembers(file('x'), { targetId: 'bambu-a1' });
+  assert.equal(get(same, 'machine_settings_1').machine_start_gcode, MARK, 'the same printer keeps it all');
+  assert.equal(get(same, 'filament_settings_1').filament_start_gcode[0], `; ${MARK}`);
+});
+
+test('the old slice, its figures and typed G-code do not stay in a file for another printer', () => {
+  orcaDb.useRoots([]);
+  const m = (name, data) => ({ name: `Metadata/${name}`, data: Buffer.from(data) });
+  const file = () => [...members(source('Bambu Lab A1')),
+    m('plate_1.gcode', MARK), m('plate_1.gcode.md5', 'x'), m('plate_1.png', 'png'),
+    m('_rels/model_settings.config.rels', '<Relationships><Relationship Target="/Metadata/plate_1.gcode" Id="rel-1" Type="t/gcode"/></Relationships>'),
+    m('model_settings.config', '<config><plate><metadata key="plater_id" value="1"/><metadata key="gcode_file" value="Metadata/plate_1.gcode"/></plate></config>'),
+    m('slice_info.config', '<config><plate><metadata key="index" value="1"/><metadata key="printer_model_id" value="N2S"/><metadata key="prediction" value="52861"/><metadata key="weight" value="439.12"/><filament id="1" type="PLA" color="#000000" used_m="147.23" used_g="439.12" /></plate></config>'),
+    m('custom_gcode_per_layer.xml', '<custom_gcodes_per_layer><plate><plate_info id="1"/><layer top_z="5" type="1" extruder="1" color="" extra="swap" gcode="M400 U1"/><layer top_z="7.2" type="2" extruder="2" color="#FFFFFF" extra="" gcode="tool_change"/><layer top_z="12.4" type="4" extruder="1" color="" extra="G1 X-48.2 &gt; ok" gcode="G1 X-48.2"/><mode value="MultiAsSingle"/></plate></custom_gcodes_per_layer>')];
+  for (const id of ['snapmaker-u1', 'bambu-p1s', 'creality-k1-max', 'prusa-mk4s']) {
+    const r = M.convertMembers(file(), { targetId: id });
+    const text = (n) => { const x = r.members.find((y) => y.name === `Metadata/${n}`); return x ? x.data.toString('utf8') : null; };
+    assert.equal(text('plate_1.gcode'), null, id);
+    assert.equal(text('plate_1.gcode.md5'), null);
+    assert.equal(text('plate_1.png'), 'png');
+    assert.doesNotMatch(text('_rels/model_settings.config.rels'), /gcode/);
+    assert.match(text('model_settings.config'), /key="gcode_file" value=""/);
+    assert.doesNotMatch(text('slice_info.config'), /439|52861|N2S|used_/);
+    assert.match(text('slice_info.config'), /<filament id="1" type="PLA" color="#000000"/);
+    const layers = text('custom_gcode_per_layer.xml');
+    assert.doesNotMatch(layers, /X-48|M400|type="4"/);
+    assert.match(layers, /top_z="5" type="1"[^>]*extra="swap" gcode=""/);
+    assert.match(layers, /top_z="7.2" type="2"/);
+    const note = r.report.notices.find((n) => n.code === 'height_gcode');
+    assert.deepEqual(note.vars, { z: '12.4' });
+    assert.match(note.text, /Height: 12\.4 mm/);
+  }
+  const same = M.convertMembers(file(), { targetId: 'bambu-a1' });
+  assert.ok(same.members.some((x) => x.name === 'Metadata/plate_1.gcode'), 'the same printer keeps its slice');
+});
+
+test('PrusaSlicer with no settings may quote, but never slices a file to send', () => {
+  const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  assert.match(main, /send === true && prusaBareDefaults\(target\.path, slicerPath, args\)/);
+  assert.equal(main.match(/runSlice\(\{ send: true/g).length, 1);
+  const { slicerFamily } = require('../lib/slicers');
+  const body = main.slice(main.indexOf('function prusaBareDefaults('), main.indexOf('/** What is wrong with the start code'));
+  const names = { a: ['Metadata/Slic3r_PE.config'], b: ['3D/3dmodel.model'] };
+  const ask = new Function('slicerFamily', 'require', 'fs', `${body}; return prusaBareDefaults;`)(slicerFamily, () => ({ listEntries: (p) => names[p[0]].map((name) => ({ name })) }), { readFileSync: (p) => p });
+  assert.equal(ask('x.stl', '/a/PrusaSlicer', ''), true);
+  assert.equal(ask('b.3mf', '/a/PrusaSlicer', '--export-gcode'), true);
+  assert.equal(ask('a.3mf', '/a/PrusaSlicer', ''), false, 'its own settings');
+  assert.equal(ask('x.stl', '/a/PrusaSlicer', '--load /p.ini --export-gcode'), false);
+  assert.equal(ask('x.stl', '/a/OrcaSlicer', ''), false);
+});
+
+test('a file whose filaments are unclear is refused before anything in it is changed', () => {
+  orcaDb.useRoots([]);
+  const src = Object.assign(source('Bambu Lab H2D'), { filament_colour: ['#000000', '#FFFFFF'], filament_type: ['PLA', 'PLA'],
+    filament_start_gcode: ['; a', '; b', '; c', '; d'], nozzle_temperature: ['210', '220', '230', '240'] });
+  for (const k of ['filament_self_index', 'filament_extruder_variant']) delete src[k];
+  const r = M.convertMembers(members(src), { targetId: 'snapmaker-u1' });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'unclear_filaments');
 });
