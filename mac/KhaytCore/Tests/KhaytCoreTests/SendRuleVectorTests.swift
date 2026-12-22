@@ -18,10 +18,13 @@ struct SendRuleVectorTests {
         return a.compactMap { Self.text($0) }
     }
 
+    /// A tick is the list that was shown; a bare true is not one.
+    static func shown(_ v: JSONValue?) -> [String]? { if case .array? = v { return list(v) }; return nil }
+
     @Test("samePrinter: same, another, or nobody can tell")
     func samePrinter() throws {
         let rows = try Self.rows("samePrinter")
-        #expect(rows.count >= 100)
+        #expect(rows.count >= 114)
         for row in rows {
             let file = Self.list(row["file"]), machine = Self.list(row["machine"])
             let got = PrinterIdentity.verdict(file: file, machine: machine)
@@ -32,16 +35,16 @@ struct SendRuleVectorTests {
     @Test("beforeSlice: another printer's project is converted first")
     func beforeSlice() throws {
         let rows = try Self.rows("beforeSlice")
-        #expect(rows.count >= 20)
+        #expect(rows.count >= 28)
         for row in rows {
             let want = Self.object(row["want"]) ?? [:]
             var names: [String]?
             if case .array? = row["names"] { names = Self.list(row["names"]) }
             let expected: SendRule.Before = want["ok"] == .bool(true) ? .go
                 : Self.text(want["code"]) == "convert-first" ? .convertFirst(Self.text(want["model"]) ?? "?")
-                : .notChecked(ask: want["ask"] == .bool(true))
+                : .notChecked(ask: want["ask"] == .bool(true), says: Self.list(want["says"]))
             let got = SendRule.beforeSlice(names, machine: row["machine"], route: SendRule.Route(rawValue: Self.text(row["route"]) ?? "") ?? .auto,
-                                           sure: row["sure"] == .bool(true))
+                                           sure: Self.shown(row["sure"]))
             #expect(got == expected, "\(Self.text(row["why"]) ?? "")")
         }
     }
@@ -50,7 +53,7 @@ struct SendRuleVectorTests {
     func rule() async throws {
         let engine = try KhaytEngine()
         let rows = try Self.rows("rule")
-        #expect(rows.count >= 39)
+        #expect(rows.count >= 48)
         for row in rows {
             let why = "\(Self.text(row["why"]) ?? "?")"
             guard let f = Self.object(row["file"]), let name = Self.text(f["name"]), let machine = row["machine"],
@@ -66,8 +69,8 @@ struct SendRuleVectorTests {
             let said = try await engine.sendChecksVector(file: read ? .object(f) : .object(["name": .string(name)]), machine: machine, loaded: nil)
             let found = try JSONDecoder().decode([KhaytEngine.SendFinding].self, from: JSONEncoder().encode(said))
             let got = SendRule.decide(route: SendRule.Route(rawValue: Self.text(row["route"]) ?? "") ?? .auto,
-                                      seen: row["seen"] == .bool(true), sure: row["sure"] == .bool(true), file: file,
-                                      verdict: PrinterIdentity.verdict(file: names, machineRow: machine), found: found)
+                                      seen: row["seen"] == .bool(true), sure: Self.shown(row["sure"]), file: file,
+                                      machine: machine, found: found)
             #expect(want["send"] == .bool(got.send) && want["start"] == .bool(got.start) && want["askStart"] == .bool(got.askStart), "\(why): \(got)")
             #expect(Self.short(got.findings) == Self.short(want["findings"]), "\(why)")
             #expect(Self.short(got.blocked) == Self.short(want["blocked"]), "\(why)")
@@ -104,7 +107,10 @@ struct SendRuleVectorTests {
         names += PrinterIdentity.bare.keys.sorted() + PrinterIdentity.aliases.keys.sorted()
         names += PrinterIdentity.variant.sorted().map { "Bambu Lab A1 \($0)" } + PrinterIdentity.noise.sorted().map { "Bambu Lab A1 \($0)" }
         names += PrinterIdentity.vendors.keys.sorted().map { "\($0) X1" } + PrinterIdentity.unnamed.sorted()
-        names += PrinterIdentity.spelt.flatMap { row in row.pattern.contains("[") ? [] : row.pattern.split(separator: "|").map { "Bambu Lab A1 \($0)" } }
+        names += PrinterIdentity.harmless.sorted().map { "Bambu Lab A1 \($0)" }
+        names += PrinterIdentity.spelt.keys.sorted().flatMap { ["Bambu Lab A1 \($0)", "Bambu Lab A1\($0)", "\($0) A1"] }
+        names += ["Bambu Lab A1 (mini)", "Bambu Lab A1 (left)", "Bambu Lab A1 – the big one", "Bambu Lab A1 - mini", "Bambu Lab A1 Nano", "Bambu Lab A1 + left",
+                  "بامبو لاب A1 اليسرى", "Bambu Lab A1é", "Kobra Néo", "拓竹 A1", "Original Prusa MK4S + MMU3"]
         names += ["Bambu Lab A1 ميني", "Bambu Lab A1 مينى", "Kobra بلس", "Bambu Lab A1 ٢", "A1 #2", "Voron 2.4r2 350", "Voron2 V24", "Chuanying X1", "Mini", ""]
         for (i, a) in names.enumerated() {
             for b in [a, a + " - left", names[(i + 1) % names.count], names[(i * 7 + 3) % names.count], "Bambu Lab A1", "Original Prusa MK4S"] {

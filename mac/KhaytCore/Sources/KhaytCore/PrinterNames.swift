@@ -1,7 +1,7 @@
 import Foundation
 
 /// The printers `PrinterIdentity` knows: `lib/send-checks.js` UNNAMED, NOISE, VENDORS,
-/// ALIASES, MODELS, BARE, VARIANT and SPELT, as they are there. Change that file first;
+/// ALIASES, MODELS, BARE, HARMLESS, VARIANT and SPELT, as they are there. Change that file first;
 /// `SendRuleVectorTests` compares the two.
 extension PrinterIdentity {
     /// A preset that names no printer ("Generic Klipper Printer", "MyKlipper").
@@ -122,24 +122,30 @@ extension PrinterIdentity {
         "centauricarbon": "elegoo", "adventurer5m": "flashforge", "adventurer5mpro": "flashforge",
     ]
 
-    /// Words that make it another printer, or another firmware.
-    static let variant: Set<String> = [
-        "mini", "max", "pro", "plus", "ultra", "neo", "lite", "se", "ke", "ace", "dual", "idex", "hybrid",
-        "carbon", "xl", "hs", "indx", "cf", "evo", "turbo", "giga", "smart", "air", "belt", "bkit", "qskit",
-        "klipper", "marlin", "rrf",
+    /// All that may be left over beside a known model, with a nozzle size and a "#2".
+    static let harmless: Set<String> = [
+        "left", "right", "black", "white", "grey", "gray", "silver", "gold", "red", "blue", "green", "yellow",
+        "orange", "purple", "pink", "brown",
     ]
 
-    /// Those words in the shop's own letters: "A1 ميني" is an A1 mini.
-    static let spelt: [(pattern: String, word: String)] = [
-        ("مين[يى]", "mini"),
-        ("برو", "pro"),
-        ("ماكس", "max"),
-        ("بل[سص]", "plus"),
-        ("[أا]لترا", "ultra"),
-        ("كاربون", "carbon"),
-        ("ミニ|迷你|мини", "mini"),
-        ("プロ|про", "pro"),
-        ("макс", "max"),
-        ("плюс", "plus"),
+    /// Words that make it another printer, or another firmware, even in the shop's own label.
+    static let variant: Set<String> = [
+        "mini", "max", "pro", "plus", "ultra", "neo", "nano", "lite", "duo", "se", "ke", "ace", "dual", "idex",
+        "hybrid", "carbon", "xl", "hs", "indx", "cf", "evo", "turbo", "giga", "smart", "air", "belt", "bkit",
+        "qskit", "ii", "iii", "iv", "klipper", "marlin", "rrf",
+    ]
+
+    /// Whole words in the shop's own letters: "A1 ميني" is an A1 mini.
+    static let spelt: [String: String] = [
+        "ميني": "mini", "مينى": "mini", "ミニ": "mini", "迷你": "mini", "мини": "mini", "برو": "pro", "プロ": "pro",
+        "про": "pro", "ماكس": "max", "макс": "max", "بلس": "plus", "بلص": "plus", "плюс": "plus", "الترا": "ultra",
+        "ألترا": "ultra", "كاربون": "carbon", "نانو": "nano", "بامبو": "bambu", "لاب": "lab", "بروسا": "prusa",
+        "كرياليتي": "creality", "سنابميكر": "snapmaker", "يسار": "left", "اليسار": "left", "يسرى": "left",
+        "اليسرى": "left", "يمين": "right", "اليمين": "right", "يمنى": "right", "اليمنى": "right", "أسود": "black",
+        "الأسود": "black", "سوداء": "black", "السوداء": "black", "أبيض": "white", "الأبيض": "white",
+        "بيضاء": "white", "البيضاء": "white", "أحمر": "red", "الأحمر": "red", "حمراء": "red", "الحمراء": "red",
+        "أزرق": "blue", "الأزرق": "blue", "زرقاء": "blue", "الزرقاء": "blue", "أخضر": "green", "الأخضر": "green",
+        "خضراء": "green", "الخضراء": "green", "رمادي": "grey", "الرمادي": "grey", "رمادية": "grey",
+        "الرمادية": "grey",
     ]
 }

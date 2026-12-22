@@ -54,6 +54,8 @@ enum SlicerRun {
         case startCode(StartCode.Problem)
         /// The slicer refused the project's settings (an Orca fork's exit 238).
         case refusedSettings
+        /// The slice prints its prime tower beside the bed (`StartCode.towerOffBed`).
+        case towerOffBed
 
         var description: String {
             switch self {
@@ -65,6 +67,7 @@ enum SlicerRun {
             case .failed(let why): why
             case .startCode(let problem): "The project's start code is \(problem.rawValue)."
             case .refusedSettings: "The slicer refused the project's settings."
+            case .towerOffBed: "The prime tower would print outside the bed."
             }
         }
 
@@ -81,6 +84,7 @@ enum SlicerRun {
             case .startCode(.missing): words.callIt("slicer.no_start_code")
             case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
             case .refusedSettings: words.callIt("mac.sf_settings_refused")
+            case .towerOffBed: words.callIt("slicer.tower_off_bed")
             }
         }
     }
@@ -120,9 +124,11 @@ enum SlicerRun {
         guard FileManager.default.fileExists(atPath: model.path) else { throw Failure.missingModel }
         // THE LAST LOOK, at the very file the slicer is given, whoever asks for the slice.
         // `figuresOnly`: a customer's quote, whose G-code is weighed and thrown away.
-        if !figuresOnly, model.pathExtension.lowercased() == "3mf",
-           let problem = StartCode.problem(projectConfig(model, entries: try? Zip.entries(of: model))) {
-            throw Failure.startCode(problem)
+        if !figuresOnly, model.pathExtension.lowercased() == "3mf" {
+            let entries = try? Zip.entries(of: model)
+            let prusa = entries?.contains { $0.name.wholeMatch(of: /(?i)(?:.*\/)?Metadata\/Slic3r_PE\.config/) != nil } == true
+            if let problem = StartCode.problem(projectConfig(model, entries: entries), slicer: slicer.path,
+                                               args: slicer.args, prusa: prusa) { throw Failure.startCode(problem) }
         }
         try run(slicer.path, argv, timeout: timeout, name: slicer.name)
     }

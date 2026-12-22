@@ -2662,8 +2662,8 @@ final class Shop {
     /// What the last send said, beside the button that made it.
     var sendNote: String?
     /// Files Khayt sliced for a printer and could not tell whose they were, so did not
-    /// send: the Send sheet asks about them next time (`ForeignPrinter`).
-    var unsureSends: Set<String> = []
+    /// send, with what they call their printer: the Send sheet asks next time (`ForeignPrinter`).
+    var unsureSends: [String: [String]] = [:]
     /// The machine a model is being sliced for, while the slicer runs
     /// (`Shop+PrintPrep.swift`).
     var slicingFor: String?

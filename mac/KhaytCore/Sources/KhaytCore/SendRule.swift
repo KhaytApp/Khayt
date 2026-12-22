@@ -49,23 +49,24 @@ public enum SendRule {
 
     /// `found`: what the shared checks said, with nothing said about contents nobody read.
     /// `seen`: in the window, start was ticked AFTER the warning was shown.
-    /// `sure`: own slice only: the shop ticked "this file is for <printer>" before the
-    /// slice. It answers for a result that does not say, never for one that names another
-    /// printer or could not be read.
-    public static func decide(route: Route, seen: Bool = false, sure: Bool = false, file: File, verdict: PrinterIdentity.Verdict,
+    /// `sure`: own slice only: the text shown beside the tick "this file is for <printer>"
+    /// before the slice; nil when it was not ticked. It answers for a result that names no
+    /// printer, or exactly the ones shown; never for one that could not be read.
+    public static func decide(route: Route, seen: Bool = false, sure: [String]? = nil, file: File, machine: JSONValue?,
                               found: [KhaytEngine.SendFinding]) -> Answer {
         let project = PhonePrinterSend.kindOf(file.name) == "3mf"
         let strict = route != .window
         let other = "sliced-for-other"
         var out = found
-        var verdict = file.read ? verdict : .unknown
+        var verdict: PrinterIdentity.Verdict = file.read ? PrinterIdentity.verdict(file: file.printerNames, machineRow: machine) : .unknown
         if file.read, let whose = file.carries {
             // Its header names the right printer; its commands are another's.
             verdict = .other
             out.removeAll { $0.code == other }
             out.append(.init(code: other, severity: "warn", slot: nil, want: nil, have: nil, model: whose, bed: nil, over: nil))
         }
-        if route == .ownSlice, sure, file.read, verdict == .unknown { verdict = .same }
+        if route == .ownSlice, file.read, verdict == .unknown,
+           PrinterIdentity.tickCovers(sure, file.printerNames, machineRow: machine) { verdict = .same }
         if strict, verdict != .same {
             // The names match but the file's bed is the larger: a warning everywhere. Slicers
             // give some printers a larger bed than the catalogue does.
@@ -103,21 +104,28 @@ public enum SendRule {
         case go
         /// The project is for another printer: its name for it.
         case convertFirst(String)
-        /// Nobody can tell. `ask`: there is somebody to tick "this file is for <printer>".
-        case notChecked(ask: Bool)
+        /// Nobody can tell. `ask`: show the tick, with `says` beside it ("This file says: …";
+        /// empty: it names no printer). False: nobody is there, or no tick could answer.
+        case notChecked(ask: Bool, says: [String])
     }
 
     /// Before Khayt slices a project: sliced as it stands, another printer's project comes
     /// out as that printer's G-code. `names`: what it calls its printer; empty when it does
     /// not say or could not be read; nil for a model with no slicer settings at all, sliced
     /// with this printer's own. No tick answers `convertFirst`.
-    public static func beforeSlice(_ names: [String]?, machine: JSONValue?, route: Route, sure: Bool = false) -> Before {
+    /// `sure`: the `says` that was shown when the shop ticked, for this file and printer.
+    public static func beforeSlice(_ names: [String]?, machine: JSONValue?, route: Route, sure: [String]? = nil) -> Before {
         guard let names else { return .go }
         let said = names.filter { !PrinterIdentity.blank($0) }
         switch PrinterIdentity.verdict(file: said, machineRow: machine) {
         case .same: return .go
         case .other: return .convertFirst(said.first ?? "")
-        case .unknown: return route == .window && sure ? .go : .notChecked(ask: route == .window)
+        case .unknown:
+            let ask = route == .window && PrinterIdentity.tickCovers(said, said, machineRow: machine)
+            // All of what it says was shown: a project changed since is asked about again.
+            if ask, let sure, sure.filter({ !PrinterIdentity.blank($0) }).count == said.count,
+               PrinterIdentity.tickCovers(sure, said, machineRow: machine) { return .go }
+            return .notChecked(ask: ask, says: said)
         }
     }
 }

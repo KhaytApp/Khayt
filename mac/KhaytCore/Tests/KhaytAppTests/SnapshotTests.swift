@@ -757,9 +757,13 @@ import KhaytCore
     func foreignPrinterRows() throws {
         func rows(_ words: Words) -> some View {
             VStack(alignment: .leading, spacing: 18) {
-                ForeignProjectRows(verdict: .other, model: "Bambu Lab A1", printer: "Big U1", words: words, sure: .constant(false), convert: {})
+                ForeignProjectRows(before: .convertFirst("Bambu Lab A1"), printer: "Big U1", words: words, sure: .constant(false), convert: {})
                 Divider()
-                ForeignProjectRows(verdict: .unknown, model: "", printer: "Big U1", words: words, sure: .constant(false), convert: nil)
+                ForeignProjectRows(before: .notChecked(ask: true, says: ["Generic Klipper Printer"]), recorded: .unclear, printer: "Big U1", words: words, sure: .constant(false), convert: nil)
+                Divider()
+                ForeignProjectRows(before: .notChecked(ask: true, says: []), recorded: .none, printer: "Big U1", words: words, sure: .constant(true), convert: nil)
+                Divider()
+                ForeignProjectRows(before: .notChecked(ask: false, says: ["Creality K1 Max", "Creality K1 0.8 nozzle"]), printer: "Big U1", words: words, sure: .constant(false), convert: nil)
                 Divider()
                 StartHeldLine(printer: "Big U1", words: words)
             }
@@ -771,7 +775,7 @@ import KhaytCore
         try render(HStack(alignment: .top, spacing: 0) {
             rows(english)
             rows(arabic).environment(\.layoutDirection, .rightToLeft)
-        }, "30d-foreign-printer", size: CGSize(width: 880, height: 330))
+        }, "30d-foreign-printer", size: CGSize(width: 880, height: 760))
     }
 
     /// The state a search leaves behind, on the two screens that reach it

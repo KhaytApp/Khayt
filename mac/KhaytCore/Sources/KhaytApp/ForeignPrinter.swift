@@ -11,9 +11,9 @@ enum ForeignPrinter {
     enum Route: Equatable {
         /// A file the shop sliced itself, from the Mac's sheet: warned about there.
         case sheet
-        /// Sliced by Khayt a moment ago: nobody has seen it. `sure`: the shop ticked
-        /// that the file is for this printer, when Khayt could not tell.
-        case ownSlice(sure: Bool)
+        /// Sliced by Khayt a moment ago: nobody has seen it. `sure`: what the
+        /// file was said to say when the shop ticked that it is for this printer; nil: no tick.
+        case ownSlice(sure: [String]?)
         /// From a phone, here or through the relay: nobody sees the Mac's sheet.
         case phone
 
@@ -24,6 +24,7 @@ enum ForeignPrinter {
             case .phone: .phone
             }
         }
+        var sure: [String]? { if case .ownSlice(let sure) = self { sure } else { nil } }
     }
 
     /// The printer names a PROJECT carries. Nil for a model with no slicer settings
@@ -92,29 +93,66 @@ enum ForeignPrinter {
     }
 
     @MainActor
+    static func row(_ machine: Machine, in shop: Shop) -> JSONValue? {
+        shop.machineRows.first { Shop.asObject($0)?["id"] == .string(machine.id) }
+    }
+
+    /// What the Send sheet has to say before a file is sliced. `project`: `projectNames`.
+    /// `left`: what an earlier slice of it called its printer, when nobody could tell.
+    @MainActor
+    static func before(project names: [String]?, left: [String]?, for machine: Machine, in shop: Shop) -> SendRule.Before {
+        let row = row(machine, in: shop)
+        let first = SendRule.beforeSlice(names, machine: row, route: .window)
+        guard first == .go, let left else { return first }
+        return .notChecked(ask: PrinterIdentity.tickCovers(left, left, machineRow: row), says: left)
+    }
+
+    @MainActor
     static func verdict(_ names: [String], for machine: Machine, in shop: Shop) -> PrinterIdentity.Verdict {
-        let row = shop.machineRows.first { Shop.asObject($0)?["id"] == .string(machine.id) }
-        return PrinterIdentity.verdict(file: names, machineRow: row)
+        PrinterIdentity.verdict(file: names, machineRow: row(machine, in: shop))
     }
 
     /// Why this project may not be sliced for `machine`, in the shop's words; nil when it may.
     @MainActor
-    static func refusal(project names: [String]?, for machine: Machine, sure: Bool, in shop: Shop) -> String? {
-        let row = shop.machineRows.first { Shop.asObject($0)?["id"] == .string(machine.id) }
+    static func refusal(project names: [String]?, for machine: Machine, sure: [String]?, in shop: Shop) -> String? {
         // Sliced here only from the Mac's own sheet (`sliceAndSend`).
-        switch SendRule.beforeSlice(names, machine: row, route: .window, sure: sure) {
+        switch SendRule.beforeSlice(names, machine: row(machine, in: shop), route: .window, sure: sure) {
         case .go: return nil
         case .convertFirst(let model): return shop.words.callIt("mac.sf_convert_first", ["name": .string(machine.name), "model": .string(model)])
-        case .notChecked: return shop.words.callIt("mac.sf_unknown", ["name": .string(machine.name)])
+        case .notChecked(let ask, _): return cannotTell(canAsk: ask, for: machine, in: shop)
         }
     }
 
-    /// Why the rule holds a send, in the shop's words.
+    /// "Khayt can't tell", with the lasting way out: the printer's model in its settings.
+    /// A printer with no model at all is told that first.
     @MainActor
-    static func said(_ f: KhaytEngine.SendFinding, route: Route, for machine: Machine, in shop: Shop) -> String {
+    static func cannotTell(canAsk: Bool, for machine: Machine, in shop: Shop) -> String {
+        let name: [String: JSONValue] = ["name": .string(machine.name)]
+        let line = shop.words.callIt(canAsk ? "mac.sf_unknown" : "mac.sf_unmatched", name)
+        guard let way = wayOut(recorded(machine, in: shop), canAsk: canAsk) else { return line }
+        let said = shop.words.callIt(way.key, name)
+        return way.first ? said + " " + line : line + " " + said
+    }
+    @MainActor
+    static func recorded(_ machine: Machine, in shop: Shop) -> PrinterIdentity.Recorded {
+        PrinterIdentity.recorded(machineRow: row(machine, in: shop))
+    }
+    /// Nil when a model cannot help: Khayt knows this printer's, or the file's own names disagree.
+    static func wayOut(_ recorded: PrinterIdentity.Recorded, canAsk: Bool) -> (key: String, first: Bool)? {
+        switch recorded {
+        case .none: ("mac.sf_no_model", true)
+        case .unclear: canAsk ? ("mac.sf_set_model", false) : nil
+        case .known: nil
+        }
+    }
+
+    /// Why the rule holds a send, in the shop's words. `canAsk`: the tick in the Send sheet
+    /// could answer it.
+    @MainActor
+    static func said(_ f: KhaytEngine.SendFinding, route: Route, canAsk: Bool = true, for machine: Machine, in shop: Shop) -> String {
         let to: [String: JSONValue] = ["name": .string(machine.name), "model": .string(f.model ?? "")]
         if case .ownSlice = route, f.code == "sliced-for-other", f.model != nil { return shop.words.callIt("mac.sf_sliced_other", to) }
-        if f.code == "not-checked" { return shop.words.callIt("mac.sf_unknown", to) }
+        if f.code == "not-checked" { return cannotTell(canAsk: canAsk, for: machine, in: shop) }
         let line = SendChecks.line(f, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine), words: shop.words)
         return [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
     }

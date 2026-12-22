@@ -40,13 +40,22 @@ struct SendToPrinterSheet: View {
     @State private var startHeldFor = ""
     @State private var startWas = true
     private var startHeld: Bool { !startHeldFor.isEmpty }
-    /// The model's own printer, against this one (`ForeignPrinter`).
-    @State private var projectIs: PrinterIdentity.Verdict = .same
-    @State private var projectModel = ""
+    /// The model's own printer, against this one (`ForeignPrinter.before`).
+    @State private var before: SendRule.Before = .go
     /// The file and printer the shop ticked "this file is for it" about, where Khayt
     /// cannot tell. Not a yes or no: it never carries over to another file or printer.
     @State private var sureOf = ""
-    private var sure: Bool { !asking.isEmpty && sureOf == asking }
+    /// What was shown beside the tick: it answers for that text only.
+    @State private var sureSays: [String] = []
+    private var says: [String] { if case .notChecked(_, let says) = before { says } else { [] } }
+    private var sure: Bool { !asking.isEmpty && sureOf == asking && sureSays == says }
+    private var mayGo: Bool {
+        switch before {
+        case .go: true
+        case .convertFirst: false
+        case .notChecked(let ask, _): ask && sure
+        }
+    }
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
     /// Only one the sheet offers: a retired or under-service printer the job
@@ -85,9 +94,9 @@ struct SendToPrinterSheet: View {
                 }
                 Toggle(shop.words.callIt("mac.send_start"), isOn: $start)
                 if startHeld { StartHeldLine(printer: machine?.name ?? "", words: shop.words) }
-                if slicesFirst, projectIs != .same, let machine {
-                    ForeignProjectRows(verdict: projectIs, model: projectModel, printer: machine.name, words: shop.words,
-                                       sure: Binding(get: { sure }, set: { sureOf = $0 ? asking : "" }),
+                if slicesFirst, before != .go, let machine {
+                    ForeignProjectRows(before: before, recorded: ForeignPrinter.recorded(machine, in: shop), printer: machine.name, words: shop.words,
+                                       sure: Binding(get: { sure }, set: { sureOf = $0 ? asking : ""; sureSays = says }),
                                        convert: converting(machine))
                 } else if slicesFirst, let slicer = shop.defaultSlicer {
                     Label(shop.words.callIt("mac.send_will_slice", ["name": .string(slicer.name)]),
@@ -121,7 +130,7 @@ struct SendToPrinterSheet: View {
                               // A stop, not a warning: the button stays off.
                               || (!slicesFirst && SendChecks.holds(findings))
                               || checkedFor != asking
-                              || (slicesFirst && (projectIs == .other || (projectIs == .unknown && !sure)))
+                              || (slicesFirst && !mayGo)
                               || !shop.printerAllows("send"))
             }
         }
@@ -216,10 +225,8 @@ struct SendToPrinterSheet: View {
         if found?.answer.findings == nil, found?.answer.askStart == true {
             findings.append(.init(code: "not-checked", severity: "info", slot: nil, want: nil, have: nil, model: nil, bed: nil, over: nil))
         }
-        projectModel = project?.first ?? ""
-        projectIs = project.map { ForeignPrinter.verdict($0, for: machine, in: shop) } ?? .same
-        // Sliced before, and the sliced file did not say whose it was.
-        if projectIs == .same, shop.unsureSends.contains(asked) { projectIs = .unknown }
+        // `left`: sliced before, and nobody could tell whose the sliced file was.
+        before = ForeignPrinter.before(project: project, left: shop.unsureSends[asked], for: machine, in: shop)
         // For another printer, or nobody can tell: it starts only if the shop turns that
         // on now, for THIS file and printer.
         if found?.answer.askStart == true {
@@ -264,7 +271,8 @@ struct SendToPrinterSheet: View {
         guard let file, !machineId.isEmpty else { return }
         let id = machineId
         let go = start
-        let said = sure
+        // The tick, as the text it was about; nil when there was nothing to tick.
+        let said = sure ? sureSays : nil
         shop.clearQuestion()
         // The job goes with it, so the job records the machine that ran it.
         let jobId = subject.id
@@ -290,25 +298,44 @@ struct StartHeldLine: View {
 /// A project for another printer: it is not sliced, and converting is offered. One
 /// nobody can tell about needs the shop's own word.
 struct ForeignProjectRows: View {
-    let verdict: PrinterIdentity.Verdict
-    let model: String
+    let before: SendRule.Before
+    var recorded: PrinterIdentity.Recorded = .known
     let printer: String
     let words: Words
     @Binding var sure: Bool
     let convert: (() -> Void)?
 
     var body: some View {
-        let said: [String: JSONValue] = ["name": .string(printer), "model": .string(model)]
+        let name: [String: JSONValue] = ["name": .string(printer)]
         VStack(alignment: .leading, spacing: 8) {
-            Label(words.callIt(verdict == .other ? "mac.sf_convert_first" : "mac.sf_unknown", said),
-                  systemImage: "exclamationmark.triangle")
+            let way = if case .notChecked(let ask, _) = before { ForeignPrinter.wayOut(recorded, canAsk: ask) } else { nil as (key: String, first: Bool)? }
+            if let way, way.first { hint(way.key, name) }
+            Label(title(name), systemImage: "exclamationmark.triangle")
                 .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                 .fixedSize(horizontal: false, vertical: true)
-            if verdict == .unknown {
-                Toggle(words.callIt("mac.sf_sure", said), isOn: $sure)
+            if case .notChecked(let ask, let says) = before {
+                Text(says.isEmpty ? words.callIt("mac.sf_says_none")
+                     : words.callIt("mac.sf_says", ["model": .string(says.joined(separator: " · "))]))
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if ask { Toggle(words.callIt("mac.sf_sure", name), isOn: $sure) }
+                if let way, !way.first { hint(way.key, name) }
             } else if let convert {
                 Button(words.callIt("mac.sf_convert"), action: convert)
             }
+        }
+    }
+
+    private func hint(_ key: String, _ name: [String: JSONValue]) -> some View {
+        Text(words.callIt(key, name)).font(TypeScale.body()).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func title(_ name: [String: JSONValue]) -> String {
+        switch before {
+        case .convertFirst(let model): words.callIt("mac.sf_convert_first", ["name": .string(printer), "model": .string(model)])
+        case .notChecked(ask: false, _): words.callIt("mac.sf_unmatched", name)
+        default: words.callIt("mac.sf_unknown", name)
         }
     }
 }

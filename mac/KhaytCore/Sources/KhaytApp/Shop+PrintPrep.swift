@@ -79,7 +79,7 @@ extension Shop {
     }
 
     func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
-                      sure: Bool = false) async {
+                      sure: [String]? = nil) async {
         guard let engine else { return }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             if let gone = machines.first(where: { $0.id == machineId }) {
@@ -154,6 +154,10 @@ extension Shop {
                     guard let gcode = SlicerRun.gcode(in: dir, expected: output) else {
                         done.resume(returning: .failure(.producedNothing(input.problem ?? ""))); return
                     }
+                    // No slicer's command line refuses a prime tower beside the bed.
+                    if let made = try? Data(contentsOf: gcode, options: .mappedIfSafe), StartCode.towerOffBed(made) {
+                        done.resume(returning: .failure(.towerOffBed)); return
+                    }
                     // Named after the model: the printer lists it, and the job
                     // records the file it ran (`recordPrintRun`).
                     let named = dir.appending(path: Self.slicedName(stem))
@@ -192,8 +196,10 @@ extension Shop {
             await SlicerPicture.add(to: gcode, from: input.model, engine: engine)
             // Whose printer did the slicer make it for? Asked here too, to remember a file
             // nobody can tell about; `sendToPrinter` is the stop.
-            if !sure, ForeignPrinter.verdict(await ForeignPrinter.facts(gcode).printerNames, for: machine, in: self) == .unknown {
-                unsureSends.insert(Self.unsureKey(model, machine.id))
+            let made = await ForeignPrinter.facts(gcode)
+            if made.read, made.carries == nil, ForeignPrinter.verdict(made.printerNames, for: machine, in: self) == .unknown,
+               !PrinterIdentity.tickCovers(sure, made.printerNames, machineRow: ForeignPrinter.row(machine, in: self)) {
+                unsureSends[Self.unsureKey(model, machine.id)] = made.printerNames
             }
             await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId, route: .ownSlice(sure: sure))
         }

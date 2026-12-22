@@ -28,6 +28,80 @@ public enum StartCode {
         return missing
     }
 
+    /// The slicer's family by its program's name (`lib/slicers.js slicerFamily`).
+    public enum Family: String, Sendable { case orca, prusa, other }
+    public static func family(slicer path: String) -> Family {
+        let base = path.replacing("\\", with: "/").split(separator: "/").last.map(String.init) ?? ""
+        let stem = base.lowercased().replacing(/\.(exe|app|appimage)$/, with: "")
+        if stem.contains("cura") { return .other }
+        if ["orca", "bambu", "snapmaker", "qidi", "elegoo", "creality", "anycubic", "anker", "eufymake", "sovol"].contains(where: stem.contains) { return .orca }
+        return ["prusa", "superslicer", "slic3r"].contains(where: stem.contains) ? .prusa : .other
+    }
+
+    /// The same, for the slicer about to get the project (main.js `projectStartCode`).
+    /// PrusaSlicer passes over a Bambu or Orca project's settings and slices the shape with
+    /// its bare defaults: "G28" for a start, whatever the printer. Not when the project has
+    /// Prusa settings too (`prusa`), or the shop's own arguments load some.
+    public static func problem(_ config: JSONValue?, slicer path: String, args: String, prusa: Bool) -> Problem? {
+        switch family(slicer: path) {
+        case .orca: return problem(config)
+        case .prusa:
+            guard case .object? = config, !prusa, args.firstMatch(of: /--load(?![A-Za-z0-9_])/) == nil else { return nil }
+            return .missing
+        case .other: return nil
+        }
+    }
+
+    /// Whether the prime tower in a finished slice PRINTS outside the bed the G-code itself
+    /// names (`lib/slicer-project.js towerOffBed`): a project converted from a bigger printer
+    /// can keep its place. Unknown bed or no tower: false.
+    public static func towerOffBed(_ gcode: Data) -> Bool {
+        let key = Data("; printable_area = ".utf8)
+        guard let at = gcode.range(of: key) else { return false }
+        let end = gcode[at.upperBound...].firstIndex(of: 10) ?? gcode.endIndex
+        let points = String(decoding: gcode[at.upperBound..<end], as: UTF8.self).split(separator: ",").compactMap { p -> (Double, Double)? in
+            let v = p.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "x", omittingEmptySubsequences: false).map { Double($0) }
+            guard v.count == 2, let x = v[0], let y = v[1], x.isFinite, y.isFinite else { return nil }
+            return (x, y)
+        }
+        guard points.count >= 3 else { return false }
+        let xs = points.map(\.0), ys = points.map(\.1), slack = 0.5
+        let x = (xs.min()! - slack)...(xs.max()! + slack), y = (ys.min()! - slack)...(ys.max()! + slack)
+        for (mark, any) in [(";TYPE:Prime tower", ";TYPE:"), ("; FEATURE: Prime tower", "; FEATURE: ")] {
+            let mark = Data(mark.utf8), any = Data(any.utf8)
+            var from = gcode.startIndex
+            while let hit = gcode[from...].range(of: mark) {
+                let next = gcode[hit.upperBound...].range(of: any)?.lowerBound
+                for line in gcode[hit.lowerBound..<(next ?? gcode.endIndex)].split(separator: 10) where printsOutside(line, x, y) { return true }
+                guard let next else { break }
+                from = next
+            }
+        }
+        return false
+    }
+
+    /// "G1 X262 Y3 E1" outside the box. A wipe, or a travel to a dock beside the bed, prints nothing.
+    private static func printsOutside(_ line: Data, _ x: ClosedRange<Double>, _ y: ClosedRange<Double>) -> Bool {
+        let b = [UInt8](line.prefix { $0 != UInt8(ascii: ";") })
+        guard b.count > 3, b[0] == UInt8(ascii: "G"), (UInt8(ascii: "1")...UInt8(ascii: "3")).contains(b[1]), b[2] == UInt8(ascii: " ") else { return false }
+        func digit(_ i: Int) -> Bool { i < b.count && (48...57).contains(b[i]) }
+        var at: (x: Double?, y: Double?, e: Double?) = (nil, nil, nil)
+        var i = 3
+        while i < b.count {
+            let word = b[i]
+            guard word == UInt8(ascii: "X") || word == UInt8(ascii: "Y") || word == UInt8(ascii: "E") else { i += 1; continue }
+            var j = i + 1
+            if j < b.count, b[j] == UInt8(ascii: "-") { j += 1 }
+            while digit(j) { j += 1 }
+            if j < b.count, b[j] == UInt8(ascii: "."), digit(j + 1) { j += 1; while digit(j) { j += 1 } }
+            guard j > i + 1, let v = Double(String(decoding: b[(i + 1)..<j], as: UTF8.self)) else { i += 1; continue }
+            if word == UInt8(ascii: "X") { at.x = v } else if word == UInt8(ascii: "Y") { at.y = v } else { at.e = v }
+            i = j
+        }
+        guard let e = at.e, e > 0 else { return false }
+        return at.x.map { !x.contains($0) } == true || at.y.map { !y.contains($0) } == true
+    }
+
     /// Whose printer code `text` certainly is, when that is not `model`'s: "Bambu Lab A1".
     public static func owner(of text: String, model: String) -> String? {
         let bambu = model.wholeMatch(of: /(?i)Bambu Lab\s+(.*?)(?:\s+0\.\d+ nozzle)?/).map { String($0.output.1).uppercased() }

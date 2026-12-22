@@ -57,9 +57,13 @@ public enum PrinterIdentity {
     static func parse(_ raw: String) -> Model? {
         // A name is a few words; a longer one is not a name.
         var s = String(raw.prefix(200)).lowercased().replacing("_", with: " ")
-        for (pattern, word) in speltOut { s = s.replacing(pattern, with: " \(word) ") }
         // "Prusa CORE One && CORE One+": the first names the printer.
         if let amp = s.firstIndex(of: "&") { s = String(s[..<amp]) }
+        // In brackets, only a word that makes it another printer counts: "A1 (mini)".
+        var aside: [String] = []
+        for m in s.matches(of: /\(([^)]*)\)/) {
+            aside += wordsOf(m.output.1).filter { variant.contains($0) || bare[$0] != nil }
+        }
         s = s.replacing(/\([^)]*\)/, with: " ")
         // The nozzle, and whatever a preset adds after it.
         s = s.replacing(/(?:hf\s*|\b)[0-9]+(?:\.[0-9]+)?\s*(?:mm)?\s*nozzle.*$/.wordBoundaryKind(.simple), with: " ")
@@ -71,11 +75,14 @@ public enum PrinterIdentity {
         // "Voron2 350", the slicer's id for a Voron 2.4 of 350 mm; "2.4r2", its revision.
         s = s.replacing(/^voron2 (?=[0-9])/, with: "voron 2.4 ").replacing(/^voron2 (?=[a-z])/, with: "voron ")
         s = s.replacing(/\b([0-9]\.[0-9])r[0-9]\b/.wordBoundaryKind(.simple)) { $0.output.1 }
-        let all = s.unicodeScalars.split { !($0.isASCII && ($0.properties.isAlphabetic || digit($0) || $0 == "." || $0 == "+")) }
-            .filter { $0.contains { $0 != "." && $0 != "+" } }.map { String($0) }
+        // After a spaced dash is the shop's own label.
+        let dash = s.firstMatch(of: /\s[\-–—]\s/)?.range.lowerBound
+        let head = wordsOf(s[..<(dash ?? s.endIndex)])
+        let all = head + (dash.map { wordsOf(s[$0...]) } ?? []) + aside
         guard !all.isEmpty, !all.contains(where: unnamed.contains) else { return nil }
         let makers = Set(all.compactMap { vendors[$0] })
-        let words = all.filter { vendors[$0] == nil && !noise.contains($0) }
+        let plain: (String) -> Bool = { vendors[$0] == nil && !noise.contains($0) && $0 != "+" }
+        let words = all.filter(plain), label = head.filter(plain).count
         guard !words.isEmpty else { return nil }
         // Two makers in one name: nobody can tell whose it is.
         if makers.count > 1 { return Model(vendor: nil, core: words.joined(), known: false, said: false) }
@@ -93,7 +100,7 @@ public enum PrinterIdentity {
         }
         let core = core(vendor, words)
         if let vendor, isModel(vendor, core) { return Model(vendor: vendor, core: core, known: true, said: said) }
-        if let within = modelWithin(vendor, words) { return Model(vendor: within.vendor, core: within.core, known: true, said: said) }
+        if let within = modelWithin(vendor, words, label) { return Model(vendor: within.vendor, core: within.core, known: true, said: said) }
         return core.isEmpty ? nil : Model(vendor: vendor, core: core, known: false, said: said)
     }
 
@@ -119,8 +126,9 @@ public enum PrinterIdentity {
     }
 
     /// The one known model inside a name with more words ("Bambu Lab A1 - left"), or nil:
-    /// none, two of them, or a word beside it that could make it another.
-    private static func modelWithin(_ vendor: String?, _ words: [String]) -> (vendor: String, core: String)? {
+    /// none, two of them, or a word beside it that could make it another. `label`: where the
+    /// words after a dash begin.
+    private static func modelWithin(_ vendor: String?, _ words: [String], _ label: Int) -> (vendor: String, core: String)? {
         var runs: [(i: Int, j: Int, vendor: String, core: String)] = []
         for i in words.indices {
             for j in stride(from: words.count, to: i, by: -1) {
@@ -136,17 +144,61 @@ public enum PrinterIdentity {
         if runs.contains(where: { ($0.i < best.i || $0.j > best.j) && $0.core != best.core }) { return nil }
         // With no maker said, a word in front may be one: "Chuanying X1" is not Bambu's.
         if vendor == nil, best.i > 0 { return nil }
-        let harmless = (words[..<best.i] + words[best.j...]).allSatisfy { w in
-            w.wholeMatch(of: /[01]?\.[0-9]+(?:mm)?/) != nil
-                || (w.count > 1 && !w.unicodeScalars.contains { digit($0) || $0 == "+" } && !variant.contains(w))
+        let plain = words.enumerated().allSatisfy { i, w in
+            (i >= best.i && i < best.j) || harmless.contains(w) || w.wholeMatch(of: /[01]?\.[0-9]+(?:mm)?/) != nil
+                || (i >= label && w.utf16.count > 1 && !w.unicodeScalars.contains { digit($0) || $0 == "+" } && !variant.contains(w))
         }
-        return harmless ? (best.vendor, best.core) : nil
+        return plain ? (best.vendor, best.core) : nil
     }
 
     private static func digit(_ c: Unicode.Scalar) -> Bool { ("0"..."9").contains(c) }
-    /// By scalar, as JavaScript reads them.
-    nonisolated(unsafe) private static let speltOut: [(Regex<AnyRegexOutput>, String)] = spelt.compactMap { row in
-        (try? Regex(row.pattern)).map { ($0.matchingSemantics(.unicodeScalar), row.word) }
+
+    /// A name's words, in one spelling. Letters of another script are words too: they may
+    /// name a model ("A1 نانو").
+    private static func wordsOf(_ s: some StringProtocol) -> [String] {
+        let all = Array(s.unicodeScalars)
+        func latin(_ c: Unicode.Scalar) -> Bool { ("a"..."z").contains(c) || digit(c) }
+        var words: [String.UnicodeScalarView] = [.init()]
+        for (i, c) in all.enumerated() {
+            guard letter(c) || number(c) || mark(c) || c == "." || c == "+" else { words.append(.init()); continue }
+            words[words.count - 1].append(c)
+            guard i + 1 < all.count else { break }
+            // "A1ميني" is two words.
+            if c.isASCII ? !all[i + 1].isASCII : latin(all[i + 1]) { words.append(.init()) }
+        }
+        return words.filter { $0.contains { letter($0) || number($0) } }.map { let w = String($0); return spelt[w] ?? w }
+    }
+    private static func letter(_ c: Unicode.Scalar) -> Bool {
+        switch c.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter: true
+        default: false
+        }
+    }
+    private static func number(_ c: Unicode.Scalar) -> Bool {
+        switch c.properties.generalCategory {
+        case .decimalNumber, .letterNumber, .otherNumber: true
+        default: false
+        }
+    }
+    private static func mark(_ c: Unicode.Scalar) -> Bool {
+        switch c.properties.generalCategory {
+        case .nonspacingMark, .spacingMark, .enclosingMark: true
+        default: false
+        }
+    }
+
+    /// Does the shop's tick "this file is for <printer>" answer for these names? `shown`:
+    /// what was shown beside it ("This file says: …"). It answers for a file that names no
+    /// printer, or only names that were shown, letter for letter; never for names that
+    /// disagree with one another, or a model known to be another.
+    public static func tickCovers(_ shown: [String]?, _ said: [String], machineRow row: JSONValue?) -> Bool {
+        guard let shown else { return false }
+        func trim(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let seen = Set(shown.map(trim)), said = said.filter { !blank($0) }
+        guard said.allSatisfy({ seen.contains(trim($0)) }) else { return false }
+        for (i, a) in said.enumerated() where said.dropFirst(i + 1).contains(where: { compare(a, $0) == .other }) { return false }
+        let mine = models(ofMachine: row).filter { parse($0) != nil }
+        return !said.contains { n in !mine.isEmpty && mine.allSatisfy { compare(n, $0) == .other } }
     }
 
     // MARK: - What a file says
@@ -205,6 +257,14 @@ public enum PrinterIdentity {
     private static func add(_ raw: String, to out: inout [String]) {
         let v = String(raw.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\""))).prefix(200))
         if !v.isEmpty, !out.contains(v) { out.append(v) }
+    }
+
+    /// Whether Khayt can check files against what the shop recorded as the machine's model:
+    /// nothing recorded, only names it does not know ("A1 workshop"), or a model it knows.
+    public enum Recorded: Sendable { case none, unclear, known }
+    public static func recorded(machineRow row: JSONValue?) -> Recorded {
+        let all = models(ofMachine: row)
+        return all.isEmpty ? .none : all.contains { parse($0)?.known == true } ? .known : .unclear
     }
 
     /// What the shop recorded as a machine's model, from its row.

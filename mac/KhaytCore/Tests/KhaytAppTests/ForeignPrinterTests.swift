@@ -31,11 +31,11 @@ struct ForeignPrinterTests {
         shop.machineRows = [try JSONValue.decode(JSONValue.self, from: Data(row.utf8))]
         let dir = ConverterTests.temp()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let made = dir.appending(path: "made.txt"), ran = dir.appending(path: "ran.txt"), tool = dir.appending(path: "PrusaSlicer")
+        let made = dir.appending(path: "made.txt"), ran = dir.appending(path: "ran.txt"), tool = dir.appending(path: "OrcaSlicer")
         try Data(output.utf8).write(to: made)
         try Data("#!/bin/sh\ntouch '\(ran.path)'\ncp '\(made.path)' \"$1\"\n".utf8).write(to: tool)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
-        shop.defaultSlicer = .init(id: "s", name: "PrusaSlicer", path: tool.path, args: "{output} {model}")
+        shop.defaultSlicer = .init(id: "s", name: "OrcaSlicer", path: tool.path, args: "{output} {model}")
         return Bench(shop: shop, dir: dir, ran: ran)
     }
 
@@ -62,7 +62,7 @@ struct ForeignPrinterTests {
         #expect(!b.sliced, "the slicer ran on another printer's project")
         #expect(b.problem == Self.says(b, "mac.sf_convert_first"))
         // The tick for "can't tell" is no key to this.
-        await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: true)
+        await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: ["Bambu Lab A1", "Bambu Lab A1 0.4 nozzle"])
         #expect(!b.sliced)
         #expect(b.problem == Self.says(b, "mac.sf_convert_first"))
     }
@@ -88,7 +88,7 @@ struct ForeignPrinterTests {
             #expect(b.problem == Self.says(b, "mac.sf_unknown"), Comment(rawValue: config))
         }
         let url = try Self.project(b.dir, #"{"layer_height":"0.2"}"#)
-        await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: true)
+        await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: [])
         #expect(b.sliced, "the shop said it is for this printer")
     }
 
@@ -115,7 +115,7 @@ struct ForeignPrinterTests {
                      (#"{"printer_model":"Snapmaker U1"}"#, "slicer.no_start_code")]
         for (config, key) in cases {
             let url = try Self.project(b.dir, config)
-            await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: true)
+            await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: [])
             #expect(!b.sliced, Comment(rawValue: key))
             #expect(b.problem?.hasSuffix(b.shop.words.callIt(key)) == true, Comment(rawValue: key))
         }
@@ -146,7 +146,7 @@ struct ForeignPrinterTests {
     func refusedSettings() async throws {
         let b = try await Self.bench(Self.u1)
         defer { try? FileManager.default.removeItem(at: b.dir) }
-        let tool = b.dir.appending(path: "PrusaSlicer")
+        let tool = b.dir.appending(path: "OrcaSlicer")
         try Data("#!/bin/sh\necho 'wall_filament: 0 not in range [1,9]'\nexit 238\n".utf8).write(to: tool)
         await b.shop.sliceAndSend(try Self.project(b.dir, nil), machineId: "PM1", startPrint: true)
         #expect(b.problem == b.shop.words.callIt("slicer.fail") + " " + b.shop.words.callIt("mac.sf_settings_refused"))
@@ -159,7 +159,7 @@ struct ForeignPrinterTests {
         let b = try await Self.bench(Self.a1)
         defer { try? FileManager.default.removeItem(at: b.dir) }
         let url = try Self.project(b.dir, nil)
-        for sure in [false, true] {
+        for sure in [nil, [], ["Bambu Lab A1", "Bambu Lab A1 0.4 nozzle"]] as [[String]?] {
             await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: sure)
             #expect(b.sliced)
             #expect(b.problem == Self.says(b, "mac.sf_sliced_other"))
@@ -173,9 +173,61 @@ struct ForeignPrinterTests {
         let url = try Self.project(b.dir, nil)
         await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true)
         #expect(b.problem == Self.says(b, "mac.sf_unknown"))
-        #expect(b.shop.unsureSends == [Shop.unsureKey(url, "PM1")])
-        await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: true)
+        #expect(b.shop.unsureSends == [Shop.unsureKey(url, "PM1"): []])
+        await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: [])
         #expect(b.problem != nil && b.problem != Self.says(b, "mac.sf_unknown"), "ticked: it goes on to the upload")
+    }
+
+    @Test("the tick answers for the text it was shown with, and for nothing else")
+    func tickIsItsText() async throws {
+        let home = "; printer_model = Workshop\nG28\n"
+        let b = try await Self.bench(home)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let machine = try #require(b.shop.machines.first)
+        let url = try Self.project(b.dir, #"{"printer_model":"Workshop","machine_start_gcode":"G28"}"#)
+        #expect(ForeignPrinter.before(project: ["Workshop"], left: nil, for: machine, in: b.shop) == .notChecked(ask: true, says: ["Workshop"]))
+        for shown in [[], ["Another"]] {
+            await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: shown)
+            #expect(!b.sliced && b.problem == Self.says(b, "mac.sf_unknown"), "\(shown)")
+        }
+        await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: ["Workshop"])
+        #expect(b.sliced)
+        #expect(b.problem != nil && b.problem != Self.says(b, "mac.sf_unknown") && b.problem != Self.says(b, "mac.sf_unmatched"), "it went on to the upload")
+        // A model with no settings whose slice names a printer: that name is what is asked about.
+        let bare = try Self.project(b.dir, nil)
+        await b.shop.sliceAndSend(bare, machineId: "PM1", startPrint: true, sure: [])
+        #expect(b.problem == Self.says(b, "mac.sf_unmatched"), "nobody was shown that name")
+        let left = b.shop.unsureSends[Shop.unsureKey(bare, "PM1")]
+        #expect(left == ["Workshop"])
+        #expect(ForeignPrinter.before(project: nil, left: left, for: machine, in: b.shop) == .notChecked(ask: true, says: ["Workshop"]))
+        // Two names that disagree: no tick at all.
+        let two = ["Creality K1 Max", "Creality K1 0.8 nozzle"]
+        #expect(ForeignPrinter.before(project: nil, left: two, for: machine, in: b.shop) == .notChecked(ask: false, says: two))
+    }
+
+    @Test("where Khayt can't tell, it says how to settle it for good: the printer's model")
+    func wayOut() throws {
+        func row(_ model: String?) -> JSONValue { .object(model.map { ["printerModelName": .string($0)] } ?? ["name": .string("Bambu Lab A1")]) }
+        #expect(PrinterIdentity.recorded(machineRow: row(nil)) == .none, "the printer's own label is not its model")
+        #expect(PrinterIdentity.recorded(machineRow: row("Bambu Lab A1 workshop")) == .unclear)
+        #expect(PrinterIdentity.recorded(machineRow: row("طابعة A1")) == .unclear)
+        #expect(PrinterIdentity.recorded(machineRow: row("Bambu Lab A1")) == .known)
+        for ask in [true, false] {
+            let none = try #require(ForeignPrinter.wayOut(.none, canAsk: ask))
+            #expect(none.key == "mac.sf_no_model" && none.first)
+            #expect(ForeignPrinter.wayOut(.known, canAsk: ask) == nil)
+        }
+        let unclear = try #require(ForeignPrinter.wayOut(.unclear, canAsk: true))
+        #expect(unclear.key == "mac.sf_set_model" && !unclear.first)
+        #expect(ForeignPrinter.wayOut(.unclear, canAsk: false) == nil, "the file's own names disagree: a model does not settle that")
+    }
+
+    @Test("a slice whose prime tower prints beside the bed is not sent")
+    func towerOffBed() async throws {
+        let b = try await Self.bench(Self.u1 + "; printable_area = 0x0,270x0,270x270,0x270\n;TYPE:Prime tower\nG1 X300 Y200 E1\n")
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        await b.shop.sliceAndSend(try Self.project(b.dir, nil), machineId: "PM1", startPrint: true)
+        #expect(b.sliced && b.problem == b.shop.words.callIt("slicer.fail") + " " + b.shop.words.callIt("slicer.tower_off_bed"))
     }
 
     // MARK: - 3. A phone's send, 4. the sheet
@@ -276,7 +328,7 @@ struct ForeignPrinterTests {
         let file = b.dir.appending(path: "own.gcode")
         try Data(Self.u1.utf8).write(to: file)
         for own in [false, true] {
-            let outcome = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: false, byPhone: !own, route: .ownSlice(sure: false))
+            let outcome = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: false, byPhone: !own, route: .ownSlice(sure: nil))
             guard case .blocked = outcome else { Issue.record("\(outcome)"); continue }
         }
     }
@@ -318,8 +370,8 @@ struct ForeignPrinterTests {
         #expect(phone.matches(of: /await sendAnswer\(/).count == 2)
         #expect(phone.matches(of: /engine: engine, route: \.phone\)/).count == 2)
         let sheet = MenuCoverageTests.source("SendToPrinterSheet.swift")
-        #expect(sheet.contains("set: { sureOf = $0 ? asking : \"\" }"))
-        #expect(sheet.contains("private var sure: Bool { !asking.isEmpty && sureOf == asking }"))
+        #expect(sheet.contains("set: { sureOf = $0 ? asking : \"\"; sureSays = says }"))
+        #expect(sheet.contains("private var sure: Bool { !asking.isEmpty && sureOf == asking && sureSays == says }"))
         #expect(sheet.contains("|| checkedFor != asking"), "Send is on before the warning can show")
         #expect(sheet.contains("if startHeldFor != asked {"))
     }

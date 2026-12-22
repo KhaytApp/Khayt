@@ -503,13 +503,18 @@ extension Shop {
                        route: ForeignPrinter.Route = .sheet, start: Bool = false) async -> SendOutcome? {
         guard let asked = await sendAnswer(file, on: machine, engine: engine, route: route) else {
             // Not asked is not a pass where nobody is looking.
-            return route == .sheet ? nil : .blocked(words.callIt("mac.sf_unknown", ["name": .string(machine.name)]))
+            return route == .sheet ? nil : .blocked(ForeignPrinter.cannotTell(canAsk: true, for: machine, in: self))
         }
-        if let worst = asked.answer.blocked.first { return .blocked(ForeignPrinter.said(worst, route: route, for: machine, in: self)) }
+        if let worst = asked.answer.blocked.first {
+            // A tick can answer only what it has not answered yet.
+            let canAsk = route.sure == nil && asked.file.read && PrinterIdentity.tickCovers(
+                asked.file.printerNames, asked.file.printerNames, machineRow: ForeignPrinter.row(machine, in: self))
+            return .blocked(ForeignPrinter.said(worst, route: route, canAsk: canAsk, for: machine, in: self))
+        }
         // Blocked, not a refused start: a phone reads a reason it does not know there as
         // "the printer isn't idle" (Dev Hub, Dec 22).
         if route == .phone, start, !asked.answer.start {
-            return .blocked(words.callIt("mac.sf_unknown", ["name": .string(machine.name)]))
+            return .blocked(ForeignPrinter.cannotTell(canAsk: true, for: machine, in: self))
         }
         return nil
     }
@@ -518,7 +523,7 @@ extension Shop {
     /// what `blockingCheck`, the Send sheet and the phone (`Shop+PhonePrinterSend`) read.
     /// Nil when the machine is not in the book or the rule could not be asked.
     func sendAnswer(_ file: URL, on machine: Machine, engine: KhaytEngine,
-                    route: ForeignPrinter.Route) async -> (check: KhaytEngine.SendCheck, answer: SendRule.Answer)? {
+                    route: ForeignPrinter.Route) async -> (check: KhaytEngine.SendCheck, answer: SendRule.Answer, file: SendRule.File)? {
         guard let row = machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else { return nil }
         let read = await SendChecks.gcode(file)
         let facts = await ForeignPrinter.facts(file)
@@ -527,10 +532,8 @@ extension Shop {
         guard let check = try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
                                                       wholeFile: read?.whole ?? false, printerNames: facts.printerNames,
                                                       machine: row, loaded: loaded) else { return nil }
-        let verdict = ForeignPrinter.verdict(facts.printerNames, for: machine, in: self)
         // `sure`: the shop's own word, where Khayt could not tell what it had just sliced.
-        return (check, SendRule.decide(route: route.rule, sure: route == .ownSlice(sure: true), file: facts,
-                                       verdict: verdict, found: check.findings))
+        return (check, SendRule.decide(route: route.rule, sure: route.sure, file: facts, machine: row, found: check.findings), facts)
     }
 
     /// Write onto a job that it went to `machineId` — `lib/print-runs.js`
