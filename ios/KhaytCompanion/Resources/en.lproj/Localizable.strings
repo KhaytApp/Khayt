@@ -1074,7 +1074,7 @@
 "printer.why.no_job" = "Nothing is printing on it.";
 "printer.why.busy" = "The Mac is busy with this printer. Try again in a moment.";
 "printer.why.old_mac" = "Update Khayt on the Mac to control printers from the phone.";
-"printer.why.no_answer" = "The Mac didn’t answer. It may be asleep or offline.";
+"printer.why.no_answer" = "No answer came back from the shop’s computer. If you asked the printer to do something, it may still do it: check it before you try again.";
 "printer.why.unreachable" = "Neither the Mac nor Khayt Cloud could be reached.";
 /* Customer page messages */
 "portal.title" = "Customer page";
@@ -1863,7 +1863,7 @@
 "send.why.unreadable" = "The Mac’s answer couldn’t be read. Nothing is known to have been sent.";
 "send.why.no_computer" = "Open Khayt on the shop's Wi-Fi once so it can find the Mac, then send from here.";
 "send.why.not_saved" = "The computer couldn’t save this send, so nothing was sent. Check that its disk isn’t full, then try again.";
-"send.why.log_damaged" = "The computer’s list of sends is damaged, so nothing was sent. Clear the list on the computer, then try again.";
+"send.why.log_damaged" = "The computer’s list of sends is damaged, so nothing was sent. On the computer, clear the list (Windows and Linux: Settings, “Paired phones”), then try again.";
 "send.try_again" = "Try again";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

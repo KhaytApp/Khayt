@@ -1074,7 +1074,7 @@
 "printer.why.no_job" = "Es wird nichts darauf gedruckt.";
 "printer.why.busy" = "Der Mac ist mit diesem Drucker beschäftigt. Versuche es gleich noch einmal.";
 "printer.why.old_mac" = "Aktualisiere Khayt auf dem Mac, um Drucker vom iPhone aus zu steuern.";
-"printer.why.no_answer" = "Der Mac hat nicht geantwortet. Er schläft vielleicht oder ist offline.";
+"printer.why.no_answer" = "Vom Computer der Werkstatt kam keine Antwort. Falls du dem Drucker einen Auftrag gegeben hast, führt er ihn vielleicht noch aus: Sieh nach, bevor du es erneut versuchst.";
 "printer.why.unreachable" = "Weder der Mac noch Khayt Cloud waren erreichbar.";
 /* Customer page messages */
 "portal.title" = "Kundenseite";
@@ -1863,7 +1863,7 @@
 "send.why.unreadable" = "Die Antwort des Macs war nicht lesbar. Es ist nicht bekannt, dass etwas gesendet wurde.";
 "send.why.no_computer" = "Öffne Khayt einmal im WLAN der Werkstatt, damit es den Mac findet, und sende dann von hier.";
 "send.why.not_saved" = "Der Computer konnte diese Sendung nicht speichern, daher wurde nichts gesendet. Prüfen Sie, ob seine Festplatte voll ist, und versuchen Sie es erneut.";
-"send.why.log_damaged" = "Die Liste der Sendungen auf dem Computer ist beschädigt, daher wurde nichts gesendet. Löschen Sie die Liste am Computer und versuchen Sie es erneut.";
+"send.why.log_damaged" = "Die Liste der Sendungen auf dem Computer ist beschädigt, daher wurde nichts gesendet. Löschen Sie die Liste am Computer (Windows und Linux: Einstellungen, „Gekoppelte Telefone“) und versuchen Sie es erneut.";
 "send.try_again" = "Erneut versuchen";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

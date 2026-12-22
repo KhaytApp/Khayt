@@ -1074,7 +1074,7 @@
 "printer.why.no_job" = "No se está imprimiendo nada en ella.";
 "printer.why.busy" = "El Mac está ocupado con esta impresora. Inténtalo de nuevo en un momento.";
 "printer.why.old_mac" = "Actualiza Khayt en el Mac para controlar impresoras desde el iPhone.";
-"printer.why.no_answer" = "El Mac no respondió. Puede estar en reposo o sin conexión.";
+"printer.why.no_answer" = "No llegó respuesta del ordenador del taller. Si le pediste algo a la impresora, puede que aún lo haga: revísala antes de volver a intentarlo.";
 "printer.why.unreachable" = "No se pudo acceder ni al Mac ni a Khayt Cloud.";
 /* Customer page messages */
 "portal.title" = "Página del cliente";
@@ -1863,7 +1863,7 @@
 "send.why.unreadable" = "No se pudo leer la respuesta del Mac. No consta que se haya enviado nada.";
 "send.why.no_computer" = "Abre Khayt una vez en la Wi-Fi del taller para que encuentre el Mac y luego envía desde aquí.";
 "send.why.not_saved" = "El ordenador no pudo guardar este envío, así que no se envió nada. Comprueba que su disco no esté lleno e inténtalo de nuevo.";
-"send.why.log_damaged" = "La lista de envíos del ordenador está dañada, así que no se envió nada. Borra la lista en el ordenador e inténtalo de nuevo.";
+"send.why.log_damaged" = "La lista de envíos del ordenador está dañada, así que no se envió nada. Borra la lista en el ordenador (Windows y Linux: Ajustes, «Teléfonos vinculados») e inténtalo de nuevo.";
 "send.try_again" = "Reintentar";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

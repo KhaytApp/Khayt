@@ -1074,7 +1074,7 @@
 "printer.why.no_job" = "印刷中のものがありません。";
 "printer.why.busy" = "Macはこのプリンターの処理中です。しばらくしてからもう一度お試しください。";
 "printer.why.old_mac" = "iPhoneからプリンターを操作するには、MacのKhaytをアップデートしてください。";
-"printer.why.no_answer" = "Macが応答しませんでした。スリープ中またはオフラインの可能性があります。";
+"printer.why.no_answer" = "工房のコンピュータから応答がありませんでした。プリンタに指示を出した場合は、これから実行される可能性があります。もう一度試す前にプリンタを確認してください。";
 "printer.why.unreachable" = "MacにもKhayt Cloudにも接続できませんでした。";
 /* Customer page messages */
 "portal.title" = "お客様ページ";
@@ -1863,7 +1863,7 @@
 "send.why.unreadable" = "Mac の応答を読み取れませんでした。送信されたかは不明です。";
 "send.why.no_computer" = "一度ショップのWi-FiでKhaytを開いてMacを見つけてから、ここから送信してください。";
 "send.why.not_saved" = "コンピュータがこの送信を保存できなかったため、何も送信されませんでした。ディスクに空きがあるか確認して、もう一度お試しください。";
-"send.why.log_damaged" = "コンピュータの送信リストが壊れているため、何も送信されませんでした。コンピュータでリストを消去してから、もう一度お試しください。";
+"send.why.log_damaged" = "コンピュータの送信リストが壊れているため、何も送信されませんでした。コンピュータでリストを消去してから（WindowsとLinux：設定の「ペアリング済みのスマートフォン」）、もう一度お試しください。";
 "send.try_again" = "再試行";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

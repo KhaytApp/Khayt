@@ -1074,7 +1074,7 @@
 "printer.why.no_job" = "它当前没有在打印。";
 "printer.why.busy" = "Mac 正忙于处理这台打印机。请稍后重试。";
 "printer.why.old_mac" = "请更新 Mac 上的 Khayt，以便用 iPhone 控制打印机。";
-"printer.why.no_answer" = "Mac 没有响应。它可能已进入睡眠或处于离线状态。";
+"printer.why.no_answer" = "没有收到工坊电脑的回应。如果您向打印机发出过指令，它仍可能执行：重试之前请先查看打印机。";
 "printer.why.unreachable" = "既无法连接 Mac，也无法连接 Khayt Cloud。";
 /* Customer page messages */
 "portal.title" = "客户页面";
@@ -1863,7 +1863,7 @@
 "send.why.unreadable" = "无法读取 Mac 的回复。不确定是否已发送。";
 "send.why.no_computer" = "请先在店里的 Wi-Fi 下打开一次 Khayt 以找到 Mac，然后再从这里发送。";
 "send.why.not_saved" = "电脑无法保存这次发送，因此没有发送任何内容。请确认电脑磁盘未满，然后重试。";
-"send.why.log_damaged" = "电脑上的发送列表已损坏，因此没有发送任何内容。请在电脑上清除该列表，然后重试。";
+"send.why.log_damaged" = "电脑上的发送列表已损坏，因此没有发送任何内容。请在电脑上清除该列表（Windows 和 Linux：设置，“已配对的手机”），然后重试。";
 "send.try_again" = "重试";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
