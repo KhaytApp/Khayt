@@ -46,7 +46,7 @@ test('nothing but a proven match may start off the window, and blocked never sen
 });
 
 test('a word that could make it another model is never read past', () => {
-  for (const w of ['Max', 'Pro', 'Plus', 'SE', '2', 'V2', 'S1', 'Klipper', 'L']) {
+  for (const w of ['Max', 'Pro', 'Nano', 'II', 'Duo', 'SE', '2', 'V2', 'S1', 'Klipper', 'L', 'Whatever', '(Max)', '- Max']) {
     assert.notEqual(S.samePrinter(['Bambu Lab H2S'], [`Bambu Lab H2S ${w}`]), 'same', w);
   }
 });

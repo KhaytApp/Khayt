@@ -85,8 +85,7 @@ const ALIASES = new Map(Object.entries({
 /**
  * The models this rule knows, by maker: OrcaSlicer's, Bambu Studio's and
  * Snapmaker Orca's lists, and Khayt's catalogue. A model missing here is never
- * called another printer, and one whose name CONTAINS another ("Ender-3 V3
- * Plus") must be here or carry a VARIANT word, or it would be read as the shorter.
+ * called another printer.
  */
 const MODELS = new Map(Object.entries({
   bambu: 'x1 x1carbon x1e x2d p1s p1p p2s p3c a1 a1mini a2l h2d h2dpro h2s h2c h3c',
@@ -119,12 +118,22 @@ const BARE = new Map([['bambu', 'x1 x1carbon x1e x2d p1s p1p p2s a1 a1mini a2l h
   ['sovol', 'sv06 sv06plus sv06ace sv07 sv08'], ['qidi', 'xplus4 xmax3 xplus3'], ['anycubic', 'kobra2 kobra3 kobras1'],
   ['elegoo', 'neptune4 neptune4pro centauricarbon'], ['flashforge', 'adventurer5m adventurer5mpro']]
   .flatMap(([v, l]) => l.split(' ').map((c) => [c, v])));
-/** Words that make it another printer, or another firmware. Left over beside a known model, nobody can tell which it is. */
-const VARIANT = new Set(['mini', 'max', 'pro', 'plus', 'ultra', 'neo', 'lite', 'se', 'ke', 'ace', 'dual', 'idex', 'hybrid', 'carbon', 'xl', 'hs',
-  'indx', 'cf', 'evo', 'turbo', 'giga', 'smart', 'air', 'belt', 'bkit', 'qskit', 'klipper', 'marlin', 'rrf']);
-/** Those words as a shop writes them in its own letters: "A1 ميني" is an A1 mini. */
-const SPELT = [[/مين[يى]/g, 'mini'], [/برو/g, 'pro'], [/ماكس/g, 'max'], [/بل[سص]/g, 'plus'], [/[أا]لترا/g, 'ultra'], [/كاربون/g, 'carbon'],
-  [/ミニ|迷你|мини/g, 'mini'], [/プロ|про/g, 'pro'], [/макс/g, 'max'], [/плюс/g, 'plus']];
+/**
+ * All that may be left over beside a known model ("Bambu Lab A1 left", with a
+ * nozzle size, a "#2", or a label after a dash). Any other word may be a model
+ * this list has not heard of ("A1 Nano"), and then nobody can tell.
+ */
+const HARMLESS = new Set(['left', 'right', 'black', 'white', 'grey', 'gray', 'silver', 'gold', 'red', 'blue', 'green', 'yellow', 'orange', 'purple', 'pink', 'brown']);
+/** Words that make it another printer, or another firmware, even in the shop's own label. */
+const VARIANT = new Set(['mini', 'max', 'pro', 'plus', 'ultra', 'neo', 'nano', 'lite', 'duo', 'se', 'ke', 'ace', 'dual', 'idex', 'hybrid', 'carbon',
+  'xl', 'hs', 'indx', 'cf', 'evo', 'turbo', 'giga', 'smart', 'air', 'belt', 'bkit', 'qskit', 'ii', 'iii', 'iv', 'klipper', 'marlin', 'rrf']);
+/** Whole words as a shop writes them in its own letters: "A1 ميني" is an A1 mini. */
+const SPELT = new Map(Object.entries({
+  mini: 'ميني مينى ミニ 迷你 мини', pro: 'برو プロ про', max: 'ماكس макс', plus: 'بلس بلص плюс', ultra: 'الترا ألترا', carbon: 'كاربون',
+  nano: 'نانو', bambu: 'بامبو', lab: 'لاب', prusa: 'بروسا', creality: 'كرياليتي', snapmaker: 'سنابميكر',
+  left: 'يسار اليسار يسرى اليسرى', right: 'يمين اليمين يمنى اليمنى', black: 'أسود الأسود سوداء السوداء', white: 'أبيض الأبيض بيضاء البيضاء',
+  red: 'أحمر الأحمر حمراء الحمراء', blue: 'أزرق الأزرق زرقاء الزرقاء', green: 'أخضر الأخضر خضراء الخضراء', grey: 'رمادي الرمادي رمادية الرمادية',
+}).flatMap(([word, l]) => l.split(' ').map((w) => [w, word])));
 
 /** Some words of a name, joined and spelt one way. */
 function coreOf(vendor, words) {
@@ -149,8 +158,9 @@ function isModel(vendor, core) {
 /**
  * The one known model inside a name with more words ("Bambu Lab A1 - left"), or
  * null: none, two of them, or a word beside it that could make it another.
+ * `label`: where the words after a dash begin.
  */
-function modelWithin(vendor, words) {
+function modelWithin(vendor, words, label) {
   const runs = [];
   for (let i = 0; i < words.length; i++) {
     for (let j = words.length; j > i; j--) {
@@ -166,9 +176,15 @@ function modelWithin(vendor, words) {
   if (runs.some((r) => (r.i < best.i || r.j > best.j) && r.core !== best.core)) return null;
   // With no maker said, a word in front may be one: "Chuanying X1" is not Bambu's.
   if (!vendor && best.i > 0) return null;
-  const rest = words.slice(0, best.i).concat(words.slice(best.j));
-  const harmless = (w) => /^[01]?\.\d+(?:mm)?$/.test(w) || (w.length > 1 && !/[\d+]/.test(w) && !VARIANT.has(w));
-  return rest.every(harmless) ? best : null;
+  const harmless = (w, i) => HARMLESS.has(w) || /^[01]?\.\d+(?:mm)?$/.test(w)
+    || (i >= label && w.length > 1 && !/[\d+]/.test(w) && !VARIANT.has(w));
+  return words.every((w, i) => (i >= best.i && i < best.j) || harmless(w, i)) ? best : null;
+}
+
+/** A name's words, in one spelling. Letters of another script are words too: they may name a model. */
+function wordsOf(s) {
+  return s.replace(/([a-z0-9.+])(?=[^\x00-\x7f])/g, '$1 ').replace(/([^\x00-\x7f])(?=[a-z0-9])/g, '$1 ')
+    .split(/[^\p{L}\p{M}\p{N}.+]+/u).filter((w) => /[\p{L}\p{N}]/u.test(w)).map((w) => SPELT.get(w) || w);
 }
 
 /**
@@ -178,10 +194,11 @@ function modelWithin(vendor, words) {
 function printerModel(raw) {
   // A name is a few words; a longer one is not a name.
   let s = String(raw == null ? '' : raw).slice(0, 200).toLowerCase().replace(/_/g, ' ');
-  for (const [re, word] of SPELT) s = s.replace(re, ` ${word} `);
   const amp = s.indexOf('&');   // "Prusa CORE One && CORE One+": the first names the printer
   if (amp >= 0) s = s.slice(0, amp);
-  s = s.replace(/\([^)]*\)/g, ' ')
+  // In brackets, only a word that makes it another printer counts: "A1 (mini)".
+  const aside = [];
+  s = s.replace(/\(([^)]*)\)/g, (_, t) => { aside.push(...wordsOf(t).filter((w) => VARIANT.has(w) || BARE.has(w))); return ' '; })
     // The nozzle, and whatever a preset adds after it.
     .replace(/(?:hf\s*|\b)\d+(?:\.\d+)?\s*(?:mm)?\s*nozzle.*$/, ' ')
     // "0.4 HF nozzle", "0.4 High-Speed nozzle", "HS Nozzle".
@@ -190,10 +207,13 @@ function printerModel(raw) {
     .replace(/#\s*\d+/g, ' ');
   // "Voron2 350", the slicer's id for a Voron 2.4 of 350 mm; "2.4r2", its revision.
   s = s.replace(/^voron2 (?=\d)/, 'voron 2.4 ').replace(/^voron2 (?=[a-z])/, 'voron ').replace(/\b(\d\.\d)r\d\b/g, '$1');
-  const all = s.split(/[^a-z0-9.+]+/).filter((w) => /[a-z0-9]/.test(w));
+  const dash = s.search(/\s[-–—]\s/);
+  const head = wordsOf(dash < 0 ? s : s.slice(0, dash)), tail = (dash < 0 ? [] : wordsOf(s.slice(dash))).concat(aside);
+  const all = head.concat(tail);
   if (!all.length || all.some((w) => UNNAMED.has(w))) return null;
   const makers = new Set(all.filter((w) => VENDORS.has(w)).map((w) => VENDORS.get(w)));
-  const words = all.filter((w) => !VENDORS.has(w) && !NOISE.has(w));
+  const plain = (w) => !VENDORS.has(w) && !NOISE.has(w) && w !== '+';
+  const words = all.filter(plain), label = head.filter(plain).length;
   if (!words.length) return null;
   // Two makers in one name: nobody can tell whose it is.
   if (makers.size > 1) return { vendor: null, core: words.join(''), known: false, said: false };
@@ -211,7 +231,7 @@ function printerModel(raw) {
   }
   const core = coreOf(vendor, words);
   if (vendor && isModel(vendor, core)) return { vendor, core, known: true, said };
-  const within = modelWithin(vendor, words);
+  const within = modelWithin(vendor, words, label);
   if (within) return { vendor: within.vendor, core: within.core, known: true, said };
   return core ? { vendor, core, known: false, said } : null;
 }
@@ -272,6 +292,22 @@ function filePrinters(file) {
   return said.length ? said : names([isObj(f.header) ? f.header.printerModel : null]);
 }
 const verdictOf = (file, machine) => samePrinter(filePrinters(file), machineModels(machine));
+
+/**
+ * Does the shop's tick "this file is for <printer>" answer for these names?
+ * `shown`: what was shown beside the tick ("This file says: ..."), the project's
+ * own names. It answers for a file that names no printer, or only names that were
+ * shown, letter for letter; never for names that disagree with one another, or a
+ * model this rule knows to be another.
+ */
+function tickCovers(shown, said, machine) {
+  if (!Array.isArray(shown)) return false;
+  const seen = names(shown).map((n) => n.trim());
+  if (!said.every((n) => seen.includes(n.trim()))) return false;
+  if (said.some((a, i) => said.slice(i + 1).some((b) => comparePrinters(a, b) === 'other'))) return false;
+  const mine = machineModels(machine).filter((m) => printerModel(m));
+  return !said.some((n) => mine.length && mine.every((m) => comparePrinters(n, m) === 'other'));
+}
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
@@ -446,13 +482,13 @@ const ROUTES = ['phone', 'auto', 'own-slice', 'window'];
  *   printerNames  every name it gives its printer: model, then preset
  *   sliced        a .3mf only: true when there is G-code in it, false when there is none
  *
- * @param {{route: string, start?: boolean, seen?: boolean, sure?: boolean, file: object, machine: object,
+ * @param {{route: string, start?: boolean, seen?: boolean, sure?: string[], file: object, machine: object,
  *          loaded?: object[], live?: object, opts?: object}} q
  *        `seen`: in the window, start was ticked AFTER the warning was shown.
  *        `sure`: own-slice only: the shop ticked "this file is for <printer>" about
- *        THIS file and THIS printer before the slice (`beforeSlice`). It answers
- *        for a result that does not say, never for one that names another printer
- *        or could not be read.
+ *        THIS file and THIS printer before the slice, and this is the text it was
+ *        shown (`beforeSlice` says). It answers for a result that names no printer,
+ *        or exactly the ones shown; never for one that could not be read.
  * @returns {{send: boolean, start: boolean, askStart: boolean, findings: object[]|null, blocked: object[]}}
  *   findings  what to show; null when the contents were not read: leave the key
  *             out of a files row, so nobody reads it as checked
@@ -474,7 +510,7 @@ function sendRule(q) {
   const project = !!(PU && typeof PU.kindOf === 'function' && PU.kindOf(given.name) === '3mf');
   const strict = route !== 'window';
   const told = read ? verdictOf(file, machine) : 'unknown';
-  const verdict = told === 'unknown' && read && route === 'own-slice' && o.sure === true ? 'same' : told;
+  const verdict = told === 'unknown' && read && route === 'own-slice' && tickCovers(o.sure, filePrinters(file), machine) ? 'same' : told;
 
   let found = sendChecks(file, machine, o.loaded, o.live, o.opts);
   if (strict && verdict !== 'same') {
@@ -515,13 +551,16 @@ function sendRule(q) {
  * @param {string[]|null} projectNames  what the project calls its printer; an empty
  *        list when it does not say or could not be read; null for a model with no
  *        slicer settings at all (an STL, a plain .3mf), sliced with this printer's own
- * @param {{route?: string, sure?: boolean}} [q]  route 'window' when somebody is at the
+ * @param {{route?: string, sure?: string[]}} [q]  route 'window' when somebody is at the
  *        computer's own window, anything else has nobody to ask. `sure`: there, they
- *        ticked "this file is for <printer>". Keep it for that file and that printer
- *        only, and hand it to `sendRule` for the slice that comes out.
+ *        ticked "this file is for <printer>" with `says` shown beside it, and this is
+ *        that `says`. Keep it for that file and that printer only, and hand it to
+ *        `sendRule` for the slice that comes out.
  * @returns {{ok: true} | {ok: false, code: 'convert-first', model: string}
- *           | {ok: false, code: 'not-checked', ask: boolean}}  `ask`: show the tick.
- *        No tick answers 'convert-first'.
+ *           | {ok: false, code: 'not-checked', ask: boolean, says: string[]}}
+ *        `ask`: show the tick, with `says` beside it ("This file says: ..."; empty: it
+ *        names no printer). False: nobody is there, or no tick could answer, because
+ *        the names disagree. No tick answers 'convert-first'.
  */
 function beforeSlice(projectNames, machine, q) {
   if (projectNames === null) return { ok: true };
@@ -529,9 +568,11 @@ function beforeSlice(projectNames, machine, q) {
   const said = names(projectNames);
   const verdict = samePrinter(said, machineModels(machine));
   if (verdict === 'other') return { ok: false, code: 'convert-first', model: said[0] };
-  const window = o.route === 'window';
-  if (verdict === 'same' || (window && o.sure === true)) return { ok: true };
-  return { ok: false, code: 'not-checked', ask: window };
+  const ask = o.route === 'window' && tickCovers(said, said, machine);
+  if (verdict === 'same') return { ok: true };
+  // All of what it says was shown: a project changed since is asked about again.
+  if (ask && Array.isArray(o.sure) && names(o.sure).length === said.length && tickCovers(o.sure, said, machine)) return { ok: true };
+  return { ok: false, code: 'not-checked', ask, says: said };
 }
 
 const api = { CODES, SEVERITIES, sendChecks, blocks, RULE_CODES, ROUTES, samePrinter, machineModels, sendRule, beforeSlice };
