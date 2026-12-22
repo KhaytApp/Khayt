@@ -1,0 +1,1 @@
+- **Mac: a long list of print files now always reaches a phone away from the shop.** Now and then the Mac made the list just too large to send, and the phone got no answer.
