@@ -148,6 +148,46 @@ final class DeductAgainRuleTests: XCTestCase {
         XCTAssertEqual(check, [])
     }
 
+    /// The Mac overruled one finish, and its spool was weighed after a second:
+    /// the stock is named, and the Mac's copy of the job is not written on.
+    func testAnOverruledJobIsLeftAsTheMacHasIt() async throws {
+        let shop = shop([job("J-1", [("S-1", 200)]), job("J-2", [("S-1", 30)])])
+        let (one, first) = try await finish(shop, "J-1", 1)
+        let (two, second) = try await finish(one, "J-2", 2)
+        var scale = row(two, "inventory/S-1"); scale["weight"] = .number(760); scale["rev"] = .number(4)
+        let weighed = put(two, "inventory", .object(scale))
+        let third = try XCTUnwrap(EditJournal.entry(for: BookEdit(.spoolRemaining, "S-1"), before: two, after: weighed, seq: 3))
+        var theirs = row(shop, "printLog/J-1"); theirs["status"] = .string("cancelled"); theirs["rev"] = .number(9)
+        let mac = put(shop, "printLog", .object(theirs))
+        let (book, check, _) = try await settle(taking(["printLog/J-1"], of: mac, in: weighed), mac, [first, second, third])
+        XCTAssertEqual(row(book, "printLog/J-1"), theirs, "the Mac's copy was written on")
+        XCTAssertEqual(check, ["inventory/S-1", "consumables/BOX"], "said, not guessed")
+        XCTAssertEqual(grams(book), 760)
+        XCTAssertEqual(row(book, "printLog/J-2"), row(weighed, "printLog/J-2"))
+    }
+
+    /// The app closed after the book was written and before the journal was:
+    /// nothing is given back twice (review of Dec 22, D2).
+    func testAClosedAppGivesABoxBackOnce() async throws {
+        let shop = shop([job("J-1", [("S-1", 200)]), job("J-2", [("S-1", 30)])])
+        let (one, first) = try await finish(shop, "J-1", 1)
+        var theirs = row(shop, "printLog/J-1"); theirs["status"] = .string("cancelled"); theirs["rev"] = .number(9)
+        let mac = put(shop, "printLog", .object(theirs))
+        // Alone, then another job boxed after the restart.
+        let gave = try await step(taking(["printLog/J-1"], of: mac, in: one), mac, [first])
+        let closed = try XCTUnwrap(gave).book
+        XCTAssertEqual(boxes(closed), 10); XCTAssertEqual(grams(closed), 1000)
+        let (next, third) = try await finish(closed, "J-2", 3)
+        let (book, _, _) = try await settle(next, mac, [first, third])
+        XCTAssertEqual(boxes(book), 9); XCTAssertEqual(grams(book), 970)
+        // With the other job already waiting when it closed.
+        let (two, second) = try await finish(one, "J-2", 2)
+        let both = try await step(taking(["printLog/J-1"], of: mac, in: two), mac, [first, second])
+        let (again, _, _) = try await settle(try XCTUnwrap(both).book, mac, [first, second])
+        XCTAssertEqual(boxes(again), 9); XCTAssertEqual(grams(again), 970)
+        XCTAssertEqual(row(again, "printLog/J-1"), theirs)
+    }
+
     /// Weighed here after the finish: the scale had the draw in it already.
     func testASpoolWeighedSinceIsNamedNotGuessed() async throws {
         let shop = shop([job("J-1", [("S-1", 200)])])

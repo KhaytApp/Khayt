@@ -130,7 +130,8 @@ enum DeductAgain {
         func leave() -> Step {
             var out = Step(book: local, check: wrong)
             var changed: String?
-            if !again.isEmpty, let (key, row) = undrawn(first, wrong, in: local) {
+            // Overruled, the job here is upstream's copy: it stands as it is.
+            if again.contains(where: { $0.id == first.id }), let (key, row) = undrawn(first, wrong, in: local) {
                 out.book = put(key, row, into: local, baseline: baseline)
                 changed = key
             }
