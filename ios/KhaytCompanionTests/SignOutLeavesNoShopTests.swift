@@ -142,7 +142,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         XCTAssertTrue(api.cloudSignOutLeavesShop)
         // Signed in to the cloud alone (no Mac) is not signed out: the guard needs BOTH gone.
         XCTAssertFalse(ShopTraces.signedOutOfEverything, "a cloud-only phone reads signed out")
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         XCTAssertTrue(ShopTraces.signedOutOfEverything, "after leaving the cloud the launch guard must run")
         try await expectNoShopLeft()
         XCTAssertNil(api.cloud)
@@ -153,7 +153,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     func testAPhonePairedWithAMacKeepsItsBookWhenLeavingTheCloud() async throws {
         let api = try await plantShop(pairedWithMac: true)
         XCTAssertFalse(api.cloudSignOutLeavesShop)
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         XCTAssertNil(api.cloud)
         XCTAssertNil(KeychainHelper.get("khayt.cloud.token"))
         XCTAssertTrue(try CompanionBook.inSharedContainer().exists, "the Mac link still uses the book")
@@ -219,7 +219,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         let round = Task { await api.syncThroughCloud() }
         await hold.reached()
         XCTAssertTrue(api.cloudRoundRunning, "the buttons are held while it runs")
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         hold.release()
         _ = await round.value
         XCTAssertGreaterThan(cloud.requests.count, 0, "the round went on after Sign out, to its write")
@@ -248,7 +248,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         }
         let round = Task { await api.syncThroughCloud() }
         await hold.reached()
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         XCTAssertNil(KeychainHelper.get("khayt.cloud.token"))
         hold.release()
         _ = await round.value
@@ -329,7 +329,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         holds.current = hold
         let round = Task { await api.syncThroughCloud() }
         await hold.reached()
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         XCTAssertTrue(book.exists, "a Mac-paired phone keeps its book")
         hold.release()
         _ = await round.value
@@ -842,7 +842,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         // Khayt Cloud on a phone with no Mac: asked, counted, the whole unpair.
         XCTAssertTrue(src.contains("if api.cloudSignOutLeavesShop {"))
         XCTAssertTrue(src.contains("unsentAtLeave = await api.unsentBeforeSignOut()"))
-        XCTAssertTrue(src.contains("Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud() }"))
+        XCTAssertTrue(src.contains("Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud(saidItWipes: true) }"))
     }
 }
 
