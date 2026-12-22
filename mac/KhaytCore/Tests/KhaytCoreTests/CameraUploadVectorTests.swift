@@ -148,6 +148,32 @@ struct CameraUploadVectorTests {
         }
     }
 
+    /// The desktop's EVENT_DATA_MAX (`lib/camera-upload.js`, #3531): one event's data
+    /// lines, each counted with its newline in UTF-16 units, at most 64 KiB; past it the
+    /// event is dropped whole and the next one starts clean.
+    @Test("an event's data is capped at 64 KiB; past it the event is dropped whole (desktop Fable L6, #3531)")
+    func sseDataCap() {
+        let max = CameraUpload.EventLines.eventDataMax
+        #expect(max == 65_536)
+        var lines = CameraUpload.EventLines()
+        // Exactly at the cap (65 535 + its newline): delivered.
+        let atCap = String(repeating: "a", count: max - 1)
+        #expect(lines.feed("event: camera") == nil && lines.feed("data: " + atCap) == nil)
+        #expect(lines.feed("") == .init(name: "camera", data: atCap))
+        // One unit over, across two lines: dropped whole, nothing kept of it.
+        #expect(lines.feed("event: camera") == nil)
+        #expect(lines.feed("data: " + String(repeating: "b", count: max - 2)) == nil)
+        #expect(lines.feed("data: c") == nil)
+        #expect(lines.feed("") == nil, "over the cap: the whole event goes")
+        // The next event is read as usual.
+        #expect(lines.feed("event: camera") == nil && lines.feed("data: {}") == nil)
+        #expect(lines.feed("") == .init(name: "camera", data: "{}"))
+        // Counted in UTF-16 units, as the desktop counts: an emoji is two.
+        var wide = CameraUpload.EventLines()
+        _ = wide.feed("data: " + String(repeating: "😀", count: max / 2))
+        #expect(wide.feed("") == nil, "32 768 emoji are 65 536 units, plus the newline: over")
+    }
+
     @Test func watch() {
         for v in Self.section("watch") {
             let got = CameraUpload.watch(.init(name: Self.str(v["event"]) ?? "", data: Self.str(v["data"]) ?? ""))

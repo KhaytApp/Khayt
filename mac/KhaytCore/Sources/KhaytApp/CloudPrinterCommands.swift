@@ -229,6 +229,40 @@ final class CloudPrinterCommands {
         return (out, spent)
     }
 
+    /// Whether `payload`, sealed, is within the cloud's cap on an event's
+    /// ciphertext (`ShopEventPublisher.maxCiphertextBytes`, the cloud's
+    /// EVENT_CIPHERTEXT_MAX), measured as `send` measures it.
+    nonisolated static func fits(_ payload: [String: JSONValue], dek: Data) -> Bool {
+        guard let sealed = try? SyncCrypto.seal(payload, dek: dek),
+              let bytes = try? JSONEncoder().encode(sealed) else { return false }
+        return bytes.count <= ShopEventPublisher.maxCiphertextBytes
+    }
+
+    /// The answer as it can be sent: whole when it fits; a `files` answer that
+    /// would pass the 3 KB keeps as many rows from the top as fit and says how
+    /// many it left out (`filesLeftOut`), as the desktop does (#3529); anything
+    /// else too large is nil. Before, a long files answer was refused by the cloud
+    /// (413) and the phone heard nothing.
+    nonisolated static func fitting(_ reply: [String: JSONValue], dek: Data) -> [String: JSONValue]? {
+        if fits(reply, dek: dek) { return reply }
+        guard case .array(let all)? = reply["files"], !all.isEmpty else { return nil }
+        func cut(_ k: Int) -> [String: JSONValue] {
+            var o = reply
+            o["files"] = .array(Array(all.prefix(k)))
+            o["filesLeftOut"] = .number(Double(all.count - k))
+            return o
+        }
+        var lo = 0
+        var hi = all.count - 1
+        var best: [String: JSONValue]?
+        while lo <= hi {
+            let k = (lo + hi) / 2
+            let c = cut(k)
+            if fits(c, dek: dek) { best = c; lo = k + 1 } else { hi = k - 1 }
+        }
+        return best
+    }
+
     nonisolated static func fresh(_ stamp: String, now: Date) -> Bool {
         guard let at = Calendar.instant(stamp) else { return false }
         let age = now.timeIntervalSince(at)
@@ -281,8 +315,10 @@ final class CloudPrinterCommands {
             // queued behind a slow one is judged at the time it actually runs.
             let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))
             if let answer = await Self.answer(command, shop: shop, now: at) {
-                var reply = answer
-                reply["id"] = .string(command.id)
+                var whole = answer
+                whole["id"] = .string(command.id)
+                // Over the cloud's 3 KB even trimmed: not sent (the cloud would 413 it).
+                guard let reply = Self.fitting(whole, dek: dek) else { continue }
                 _ = try? await ShopEventPublisher.send(connection, token: token, dek: dek, kind: "cmd-result",
                                                        at: ShopEventPublisher.stamp(Date()), payload: reply,
                                                        fetch: fetch)

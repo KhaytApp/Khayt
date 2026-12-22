@@ -36,7 +36,7 @@ enum ShopEventPublisher {
     static let phoneOutcomes: Set<String> = ["finished", "failed", "cancelled"]
 
     /// The contract's ceiling on the serialized ciphertext.
-    static let maxCiphertextBytes = 3 * 1024
+    nonisolated static let maxCiphertextBytes = 3 * 1024
 
     private struct Body: Encodable {
         /// The same for every attempt at one event, so the cloud can drop a

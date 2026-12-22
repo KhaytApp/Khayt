@@ -95,6 +95,10 @@ final class CloudCameraUploader {
     /// Moves on with each /live task started, so one that ends on its own clears
     /// `liveTask` only if it is still the current one.
     @ObservationIgnored private var liveRun = 0
+    /// A re-seed after a lapsed lease is under way: two lapses in one pass ask once.
+    @ObservationIgnored private var reseeding = false
+    /// Re-seeds asked, for the tests.
+    @ObservationIgnored private(set) var reseeds = 0
     /// Khayt Cloud refused this sign-in (401, or a 403 on an upload): not asked again
     /// until the token changes, or `refusedFor` has passed.
     @ObservationIgnored private var refusedToken: String?
@@ -216,6 +220,10 @@ final class CloudCameraUploader {
             let pending = sendTask
             stop()
             await pending?.value
+            // Who holds it NOW: a frame of ours may have taken a free place since it
+            // was last read, up to `holderFor` ago (desktop Fable L3, #3531). Unread
+            // (offline), the last answer stands.
+            await readHolder(shop)
             if case .thisComputer = holder {
                 guard let ask = await request(r, "DELETE", "/camera-uploader") else { return }
                 await change(ask, shop: shop)
@@ -354,13 +362,30 @@ final class CloudCameraUploader {
     /// `GET …/camera` on (re)connect: every machine watched now. False: not read.
     @discardableResult
     func seed(_ shop: Shop, now: Date = Date()) async -> Bool {
+        let run = generation
         guard let r = Self.ready(shop), let request = await request(r, "GET", "/camera"),
               let (data, response) = try? await fetch(request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              // Stopped while it was asked (switched off, signed out): not this run's to begin.
+              run == generation else { return false }
         let watchedNow = CameraUpload.watched(try? JSONDecoder().decode(JSONValue.self, from: data))
         for id in Array(watched.keys) where watchedNow[id] == nil { end(id, shop: shop) }
         for (id, until) in watchedNow { begin(id, until: CameraUpload.leaseEnd(until, now: now), shop: shop) }
         return true
+    }
+
+    /// A lease lapsed with no stop heard: read what is watched now, once, while /live
+    /// is open (closed, the next connect seeds anyway). Not waited for: the send loop
+    /// goes on with the other machines.
+    private func reseed(_ shop: Shop) {
+        guard liveTask != nil, !reseeding else { return }
+        reseeding = true
+        reseeds += 1
+        Task { [weak self, weak shop] in
+            defer { self?.reseeding = false }
+            guard let self, let shop else { return }
+            await self.seed(shop)
+        }
     }
 
     func heard(_ w: CameraUpload.Watch, shop: Shop, now: Date = Date()) {
@@ -435,8 +460,11 @@ final class CloudCameraUploader {
         guard mayGoOn(run, shop: shop) != nil else { return }
         for (id, until) in watched {
             guard let r = mayGoOn(run, shop: shop) else { return }
-            // The lease's end passed with no stop heard: stop on our own.
-            if until <= now { end(id, shop: shop); continue }
+            // The lease's end passed with no stop heard: stop on our own, and ask what is
+            // watched now, since a renewal may have been missed rather than the watch
+            // ended (desktop Fable L5, #3531). Without it a watch whose renewal was lost
+            // never came back while /live stayed open.
+            if until <= now { end(id, shop: shop); reseed(shop); continue }
             if let t = notBefore[id], t > now { continue }
             if let t = lastSent[id], now.timeIntervalSince(t) < CameraUpload.minInterval { continue }
             guard case .picture(let jpeg)? = shop.cameras.frames[id] else { continue }
