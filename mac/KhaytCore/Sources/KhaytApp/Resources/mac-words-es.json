@@ -4870,5 +4870,10 @@
  "mac.adopt_done": "Trabajos numerados: {n}. {numbers}.",
  "mac.adopt_none": "No se numeró nada: estos trabajos se numeraron o cambiaron mientras tanto.",
  "mac.adopt_failed": "No se pudieron numerar estos trabajos. No se cambió nada.",
+ "mac.sendlog_damaged": "La lista de impresiones enviadas desde los teléfonos está dañada, así que los teléfonos no pueden enviar a una impresora.",
+ "mac.sendlog_clear": "Borrar la lista",
+ "mac.sendlog_ask_title": "¿Borrar la lista de impresiones enviadas desde los teléfonos?",
+ "mac.sendlog_ask_body": "Khayt no sabrá qué han enviado ya los teléfonos. Si un teléfono repite un envío, la impresión podría empezar otra vez. Revisa antes tus impresoras.",
+ "mac.sendlog_not_cleared": "No se pudo borrar la lista. Comprueba que el disco no esté lleno e inténtalo de nuevo.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud guardó tu nueva frase de sincronización, pero este Mac no pudo terminar de iniciar sesión. Inicia sesión con la nueva frase de sincronización."
 }

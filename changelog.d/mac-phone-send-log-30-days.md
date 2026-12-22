@@ -1,1 +1,2 @@
 - **Mac: a print started from a phone is never started twice, even weeks later.** The Mac now remembers each start for 30 days instead of 24 hours, and refuses a send it could not write down before anything reaches the printer.
+- **Mac: if the list of prints sent from phones is ever damaged, Khayt says so and lets you clear it.** Until then no phone can start a print, because Khayt could not tell a repeated send from a new one.

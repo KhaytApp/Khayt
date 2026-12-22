@@ -4870,5 +4870,10 @@
  "mac.adopt_done": "已编号的订单：{n}。{numbers}。",
  "mac.adopt_none": "未编号：这些订单在此期间已被编号或更改。",
  "mac.adopt_failed": "无法为这些订单编号。未做任何更改。",
+ "mac.sendlog_damaged": "手机发送的打印列表已损坏，因此手机无法发送到打印机。",
+ "mac.sendlog_clear": "清空列表",
+ "mac.sendlog_ask_title": "清空手机发送的打印列表？",
+ "mac.sendlog_ask_body": "Khayt 将不再知道手机已发送过什么。如果手机重复发送，打印可能会再次开始。请先检查打印机。",
+ "mac.sendlog_not_cleared": "无法清空列表。请确认磁盘未满，然后重试。",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud 已保存你的新同步密码，但这台 Mac 未能完成登录。请用新的同步密码登录。"
 }

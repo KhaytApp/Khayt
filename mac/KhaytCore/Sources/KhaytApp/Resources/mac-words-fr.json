@@ -4870,5 +4870,10 @@
  "mac.adopt_done": "Commandes numérotées : {n}. {numbers}.",
  "mac.adopt_none": "Rien n’a été numéroté : ces commandes ont été numérotées ou modifiées entre-temps.",
  "mac.adopt_failed": "Ces commandes n’ont pas pu être numérotées. Rien n’a été modifié.",
+ "mac.sendlog_damaged": "La liste des impressions envoyées depuis les téléphones est endommagée : les téléphones ne peuvent plus envoyer à une imprimante.",
+ "mac.sendlog_clear": "Effacer la liste",
+ "mac.sendlog_ask_title": "Effacer la liste des impressions envoyées depuis les téléphones ?",
+ "mac.sendlog_ask_body": "Khayt ne saura plus ce que les téléphones ont déjà envoyé. Si un téléphone répète un envoi, l’impression pourrait redémarrer. Vérifiez d’abord vos imprimantes.",
+ "mac.sendlog_not_cleared": "La liste n’a pas pu être effacée. Vérifiez que le disque n’est pas plein, puis réessayez.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud a enregistré votre nouvelle phrase de synchronisation, mais ce Mac n’a pas pu terminer la connexion. Connectez-vous avec la nouvelle phrase de synchronisation."
 }

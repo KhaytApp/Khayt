@@ -1,2 +1,2 @@
 - **Mac: a phone can no longer start a print onto a bed that may still hold a part.** If the printer has done anything since you last pressed "Bed is clear", a start from a phone is refused until you press it again. That includes prints started at the printer itself, and any time the Mac was closed, asleep or could not reach the printer.
-- **Mac: a Resume or Stop sent from away through Khayt Cloud is not run late.** It is refused when it is over a minute old, or when the printer has changed what it was doing since you pressed it.
+- **Mac: a Resume or Stop sent from away through Khayt Cloud is not run late.** A Resume or a start is refused after 40 seconds and a Stop after a minute, or when the printer has changed what it was doing since you pressed it.

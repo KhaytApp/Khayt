@@ -141,19 +141,20 @@ struct PhoneStartBedTests {
 
     // MARK: - A relayed Resume or Stop that comes late (M1)
 
-    @Test("a relayed Resume or Stop is stale after 60 s, or once the printer has changed since it was said")
+    @Test("a relayed Resume is stale after 40 s and a Stop after 60 s, or once the printer has changed since it was said")
     func lateControl() {
         typealias C = CloudPrinterCommands
         for verb in [PrinterVerb.resume, .cancel] {
-            #expect(!C.controlIsStale(verb, saidAgo: 60, changedAgo: 500))
-            #expect(C.controlIsStale(verb, saidAgo: 61, changedAgo: 500))
+            let limit: TimeInterval = verb == .cancel ? 60 : 40
+            #expect(!C.controlIsStale(verb, saidAgo: limit, changedAgo: 500))
+            #expect(C.controlIsStale(verb, saidAgo: limit + 1, changedAgo: 500))
             #expect(C.controlIsStale(verb, saidAgo: 30, changedAgo: 10), "a new print began, or somebody paused it")
             #expect(!C.controlIsStale(verb, saidAgo: 10, changedAgo: 30))
             #expect(!C.controlIsStale(verb, saidAgo: 30, changedAgo: 10, commandAgo: 15), "Pause then Stop: the change is the Pause's own")
-            #expect(C.controlIsStale(verb, saidAgo: 50, changedAgo: 10, commandAgo: 31), "too long after it to be its own")
-            #expect(C.controlIsStale(verb, saidAgo: 50, changedAgo: 20, commandAgo: 5), "the change came before the command")
+            #expect(C.controlIsStale(verb, saidAgo: 35, changedAgo: 10, commandAgo: 31), "too long after it to be its own")
+            #expect(C.controlIsStale(verb, saidAgo: 35, changedAgo: 20, commandAgo: 5), "the change came before the command")
             #expect(C.controlIsStale(verb, saidAgo: 61, changedAgo: 10, commandAgo: 15))
-            #expect(!C.controlIsStale(verb, saidAgo: 30, changedAgo: nil), "the printer did not answer: only the minute applies")
+            #expect(!C.controlIsStale(verb, saidAgo: 30, changedAgo: nil), "the printer did not answer: only the age applies")
             #expect(!C.controlIsStale(verb, saidAgo: -6, changedAgo: 5), "a phone whose clock runs ahead can still stop a print")
         }
         #expect(!C.controlIsStale(.pause, saidAgo: 100, changedAgo: 1))

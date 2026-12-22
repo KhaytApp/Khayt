@@ -30,8 +30,11 @@ import KhaytCore
 /// `machines:control` and the shop's per-printer "send") and from the cloud
 /// relay (`CloudPrinterCommands`, verbs `files`, `send`, `send-status`).
 extension Shop {
-    /// A relayed start older than this is `409 stale` (the contract's 60 s).
-    nonisolated static let relayedStartMaxAge: TimeInterval = 60
+    /// A relayed start (or Resume) older than this is `stale`. Under the 45 s after which
+    /// the phone says "no answer" (Dev Hub, Dec 22): nothing may move after that.
+    nonisolated static let relayedStartMaxAge: TimeInterval = 40
+    /// A relayed Stop's: it fails safe, but may meet the NEXT print.
+    nonisolated static let relayedStopMaxAge: TimeInterval = 60
 
     /// This Mac's handle for a file: `f` and 31 hex digits of the SHA-256 of
     /// its path. Stable while the file is where it is, and never a path.
@@ -242,9 +245,13 @@ extension Shop {
                           ["message": .string(phoneSends.damaged ? PhoneSendLog.damagedMessage : PhonePrinterSend.notSavedMessage),
                            "why": .string(phoneSends.damaged ? PhonePrinterSend.whyLogDamaged : PhonePrinterSend.whyNotSaved)])
         }
-        if body.start, let relayedAt, now.timeIntervalSince(relayedAt) > Self.relayedStartMaxAge {
-            return refuse(409, "stale")
+        // Asked on arrival, after the checks, and again right before the upload.
+        let arrived = Date()
+        func late() -> Bool {
+            guard body.start, let relayedAt else { return false }
+            return now.addingTimeInterval(Date().timeIntervalSince(arrived)).timeIntervalSince(relayedAt) > Self.relayedStartMaxAge
         }
+        if late() { return refuse(409, "stale") }
         let machine: Machine
         switch phoneSendMachine(machineId) {
         case .failure(let r): return refuse(r.status, r.reason)
@@ -276,12 +283,13 @@ extension Shop {
         if body.start, let why = phoneStartGate(machine) {
             return refuse(409, "start-refused", ["why": .string(why)])
         }
+        if late() { return refuse(409, "stale") }
         let start = body.start
         let jobId = job.id
         Task { @MainActor [weak self] in
             guard let self else { return }
             var gate: (@MainActor () -> String?)?
-            if start { gate = { [weak self] in self?.phoneStartGate(machine) ?? "not-idle" } }
+            if start { gate = { [weak self] in late() ? "stale" : self.map { $0.phoneStartGate(machine) } ?? "not-idle" } }
             let outcome = await self.sendToPrinter(url, machineId: machine.id, startPrint: start, jobId: jobId,
                                                    startGate: gate, byPhone: true)
             self.phoneSends.finish(sendId, outcome)
@@ -294,6 +302,15 @@ extension Shop {
     func keepPhoneSendsOnDisk() {
         guard let build = source.build else { return }
         phoneSends.keep(in: build.storeURL.deletingLastPathComponent().appending(path: PhoneSendLog.fileName))
+        if phoneSendsDamaged != phoneSends.damaged { phoneSendsDamaged = phoneSends.damaged }
+    }
+
+    /// Start a new list in place of a damaged one (the banner's "Clear the list…", asked
+    /// first): the damaged file is moved aside, never deleted.
+    func clearPhoneSends() {
+        guard permitted("settings", "edit") else { return }
+        if !phoneSends.startAfresh() { moveProblem = words.callIt("mac.sendlog_not_cleared") }
+        phoneSendsDamaged = phoneSends.damaged
     }
 
     // MARK: - GET /api/printer/sends/{sendId}
@@ -332,6 +349,8 @@ final class PhoneSendLog {
         let start: Bool
         var state: String
         var reason: String?
+        /// Why a start was refused at the last look (`start-refused`): a code the phone words.
+        var why: String?
         var message: String?
         let at: Double
 
@@ -353,6 +372,7 @@ final class PhoneSendLog {
         func answer(_ sendId: String) -> [String: JSONValue] {
             var o: [String: JSONValue] = ["ok": .bool(true), "sendId": .string(sendId), "state": .string(state)]
             if let reason { o["reason"] = .string(reason) }
+            if let why { o["why"] = .string(why) }
             if let message { o["message"] = .string(message) }
             return o
         }
@@ -413,6 +433,17 @@ final class PhoneSendLog {
         if (cut || old != nil), save(), old != nil { legacy?.removeObject(forKey: Self.legacyKey) }
     }
 
+    /// A new list, the damaged one put beside it. False when it could not be moved or
+    /// the new one could not be written; nothing is lost either way.
+    func startAfresh() -> Bool {
+        guard damaged, let url = file else { return !unreadable }
+        let aside = url.deletingPathExtension().appendingPathExtension("damaged.json")
+        guard rename(url.path, aside.path) == 0 else { return false }
+        file = nil
+        keep(in: url)
+        return save()
+    }
+
     func entry(_ sendId: String, now: Date) -> Entry? {
         guard let e = entries[sendId] else { return nil }
         return PhonePrinterSend.remembers(start: e.start, at: e.at, now: now.timeIntervalSince1970) ? e : nil
@@ -445,7 +476,7 @@ final class PhoneSendLog {
         case .sent(let started): e.state = started ? "printing" : "sent"
         case .failed(let said): e.state = "failed"; e.reason = "send-failed"; e.message = said
         case .blocked(let said): e.state = "failed"; e.reason = "refused"; e.message = said
-        case .startRefused(let why): e.state = "failed"; e.reason = "refused"; e.message = why
+        case .startRefused(let why): e.state = "failed"; e.reason = "start-refused"; e.why = why
         case .notSent: e.state = "failed"; e.reason = "send-failed"
         }
         entries[sendId] = e

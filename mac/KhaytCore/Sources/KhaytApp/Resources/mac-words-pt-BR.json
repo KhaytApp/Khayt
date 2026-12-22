@@ -4870,5 +4870,10 @@
  "mac.adopt_done": "Pedidos numerados: {n}. {numbers}.",
  "mac.adopt_none": "Nada foi numerado: estes pedidos foram numerados ou alterados nesse meio-tempo.",
  "mac.adopt_failed": "Não foi possível numerar estes pedidos. Nada foi alterado.",
+ "mac.sendlog_damaged": "A lista de impressões enviadas pelos celulares está danificada, por isso os celulares não conseguem enviar para uma impressora.",
+ "mac.sendlog_clear": "Limpar a lista",
+ "mac.sendlog_ask_title": "Limpar a lista de impressões enviadas pelos celulares?",
+ "mac.sendlog_ask_body": "O Khayt não saberá o que os celulares já enviaram. Se um celular repetir um envio, a impressão pode começar de novo. Verifique suas impressoras antes.",
+ "mac.sendlog_not_cleared": "Não foi possível limpar a lista. Verifique se o disco não está cheio e tente novamente.",
  "mac.cloud_recover_saved_not_here": "O Khayt Cloud salvou sua nova frase de sincronização, mas este Mac não conseguiu concluir o login. Entre com a nova frase de sincronização."
 }

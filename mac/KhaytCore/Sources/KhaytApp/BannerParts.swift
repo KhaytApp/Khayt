@@ -186,3 +186,54 @@ struct WhyLockedNote: View {
         }
     }
 }
+
+/// The list of prints sent from phones is damaged (Figma 407:151): every phone send is
+/// refused until a person starts a new one, because an emptied list would forget
+/// starts and a repeated send could print twice.
+struct PhoneSendsDamagedBanner: View {
+    let shop: Shop
+    let mayClear: Bool
+    @State private var asking: Asking?
+
+    struct Asking: Identifiable { let id = 0 }
+
+    var body: some View {
+        Banner(text: shop.words.callIt("mac.sendlog_damaged"),
+               symbol: "exclamationmark.triangle", tint: Khayt.attention) {
+            if mayClear {
+                Button(shop.words.callIt("mac.sendlog_clear") + "\u{2026}") { asking = Asking() }
+            }
+        }
+        .shopSheet(item: $asking) { _ in
+            ClearPhoneSendsSheet(words: shop.words, cancel: { asking = nil },
+                                 confirm: { asking = nil; shop.clearPhoneSends() })
+        }
+    }
+}
+
+/// The ask (Figma 407:160). Cancel is the default: Return and Escape both keep the list.
+struct ClearPhoneSendsSheet: View {
+    let words: Words
+    let cancel: () -> Void
+    let confirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(words.callIt("mac.sendlog_ask_title")).font(TypeScale.title())
+                .fixedSize(horizontal: false, vertical: true)
+            Text(words.callIt("mac.sendlog_ask_body"))
+                .font(TypeScale.body())
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button(words.callIt("mac.sendlog_clear")) { confirm() }
+                Button(words.callIt("common.cancel"), role: .cancel) { cancel() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 4)
+        }
+        .padding(20)
+        .frame(width: 480)
+        .onExitCommand { cancel() }
+    }
+}

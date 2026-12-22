@@ -4870,5 +4870,10 @@
  "mac.adopt_done": "Nummerierte Aufträge: {n}. {numbers}.",
  "mac.adopt_none": "Nichts wurde nummeriert: Diese Aufträge wurden inzwischen nummeriert oder geändert.",
  "mac.adopt_failed": "Diese Aufträge konnten nicht nummeriert werden. Nichts wurde geändert.",
+ "mac.sendlog_damaged": "Die Liste der vom Telefon gesendeten Drucke ist beschädigt. Telefone können deshalb nichts an einen Drucker senden.",
+ "mac.sendlog_clear": "Liste leeren",
+ "mac.sendlog_ask_title": "Liste der vom Telefon gesendeten Drucke leeren?",
+ "mac.sendlog_ask_body": "Khayt weiß dann nicht mehr, was Telefone schon gesendet haben. Wiederholt ein Telefon das Senden, könnte der Druck erneut starten. Prüfen Sie zuerst Ihre Drucker.",
+ "mac.sendlog_not_cleared": "Die Liste konnte nicht geleert werden. Prüfen Sie, ob die Festplatte voll ist, und versuchen Sie es erneut.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud hat deine neue Sync-Passphrase gespeichert, aber dieser Mac konnte die Anmeldung nicht abschließen. Melde dich mit der neuen Sync-Passphrase an."
 }

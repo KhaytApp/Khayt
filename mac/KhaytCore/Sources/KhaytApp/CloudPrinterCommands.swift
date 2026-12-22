@@ -157,17 +157,17 @@ final class CloudPrinterCommands {
     }
 
     /// Whether a relayed Resume or Stop comes too late to mean what it meant (the
-    /// beta.48 review, M1): said over a minute ago, or before the printer last changed
+    /// beta.48 review, M1): said too long ago (`relayedStartMaxAge`, `relayedStopMaxAge`), or before the printer last changed
     /// what it was doing. A second Mac that wakes at 100 s must not cancel the NEXT
     /// print. A change within 20 s after this Mac's own phone command (`commandAgo`) is
     /// that command's, so Pause then Stop still stops. No known change (`changedAgo`
-    /// nil, the printer did not answer): only the minute applies.
+    /// nil, the printer did not answer): only the age applies.
     ///
     /// The desktop's `lateControl` (lib/cloud-printer-commands.js). Ages in seconds.
     nonisolated static func controlIsStale(_ verb: PrinterVerb, saidAgo: TimeInterval, changedAgo: TimeInterval?,
                                            commandAgo: TimeInterval? = nil) -> Bool {
         if verb.waitsForNobody { return false }
-        if saidAgo > Shop.relayedStartMaxAge { return true }
+        if saidAgo > (verb == .cancel ? Shop.relayedStopMaxAge : Shop.relayedStartMaxAge) { return true }
         guard let changedAgo, changedAgo < saidAgo else { return false }
         if let commandAgo, changedAgo <= commandAgo, commandAgo - changedAgo <= commandSettles { return false }
         return true

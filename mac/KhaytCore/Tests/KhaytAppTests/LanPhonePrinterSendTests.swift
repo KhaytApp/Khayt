@@ -218,7 +218,7 @@ struct LanPhonePrinterSendTests {
                                                 relayedAt: now.addingTimeInterval(-61), now: now)
         #expect(stale.0 == 409 && Self.json(stale.1)["reason"] == .string("stale"))
         let fresh = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
-                                                relayedAt: now.addingTimeInterval(-59), now: now)
+                                                relayedAt: now.addingTimeInterval(-39), now: now)
         #expect(Self.json(fresh.1)["reason"] == .string("not-found"))
         let uploadOnly = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(false)), who: Self.me,
                                                      relayedAt: now.addingTimeInterval(-600), now: now)
@@ -270,6 +270,40 @@ struct LanPhonePrinterSendTests {
         let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-phone-sends-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
+    }
+
+    @Test("clearing a damaged list starts a new one, keeps the damaged file aside, and touches a sound list never")
+    func clearedList() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let entry = PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "sending", at: now)
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        try Data("{ cut off".utf8).write(to: file)
+        let log = Self.logOn(file)
+        #expect(log.damaged && !log.put(Self.sendId, entry))
+        #expect(log.startAfresh())
+        #expect(!log.damaged && !log.unreadable && log.entries.isEmpty)
+        #expect(try Data(contentsOf: dir.appending(path: "sends.damaged.json")) == Data("{ cut off".utf8))
+        #expect(log.put(Self.sendId, entry))
+        #expect(Self.logOn(file).entries[Self.sendId] != nil, "the new list is on disk")
+        // A sound list is never emptied by it.
+        #expect(log.startAfresh())
+        #expect(log.entries[Self.sendId] != nil)
+    }
+
+    @Test("a start refused at the last look says why as a code, for the phone's own words")
+    func lateRefusalIsACode() {
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        for why in ["not-idle", "bed-not-clear", "bed-unknown", "stale"] {
+            let log = PhoneSendLog(memoryOnly: true, legacy: nil)
+            log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: Date()))
+            log.finish(Self.sendId, .startRefused(why))
+            let said = log.entries[Self.sendId]?.answer(Self.sendId)
+            #expect(said?["state"] == .string("failed") && said?["reason"] == .string("start-refused"))
+            #expect(said?["why"] == .string(why) && said?["message"] == nil)
+        }
     }
 
     @Test("a send that cannot be written down is refused, before anything is asked of the printer")
@@ -356,7 +390,7 @@ struct LanPhonePrinterSendTests {
         let cases: [(Shop.SendOutcome, String, String?)] = [
             (.sent(started: true), "printing", nil), (.sent(started: false), "sent", nil),
             (.failed("timed out"), "failed", "send-failed"), (.blocked("empty head"), "failed", "refused"),
-            (.startRefused("bed-not-clear"), "failed", "refused"), (.notSent, "failed", "send-failed"),
+            (.startRefused("bed-not-clear"), "failed", "start-refused"), (.notSent, "failed", "send-failed"),
         ]
         for (outcome, state, reason) in cases {
             let l = PhoneSendLog(memoryOnly: true)
