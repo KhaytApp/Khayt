@@ -196,7 +196,10 @@ enum PrinterRoads {
 
         for await event in events {
             switch event {
-            case .wifi(let outcome):
+            case .wifi(var outcome):
+                // A 404 that is not Khayt's: whatever answered at the Mac's
+                // address did not hear the Stop, so the cloud still has its try.
+                if outcome == .answered(.failed("not-offered")) { outcome = .notDone }
                 first = outcome
                 // Before the cloud was asked, the Mac's own no is the answer too.
                 if case .answered(let reply) = outcome, isNews(reply) || relay == nil { return reply }

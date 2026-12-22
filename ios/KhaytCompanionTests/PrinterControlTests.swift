@@ -222,6 +222,19 @@ final class PrinterControlTests: XCTestCase {
         }
     }
 
+    /// A stray 404 at the Mac's address ended the Stop with the cloud never asked.
+    @MainActor func testAStopPastAStray404StillGoesThroughTheCloud() async {
+        for second in [PrinterReply(ok: true, state: "stopped"), .failed("busy"), .failed("no-answer")] {
+            let s = Stop(), tap = s.tap()
+            s.wifi.answer(.answered(.failed("not-offered")))
+            // A cloud never asked fails here rather than leaving the test waiting.
+            await settle("the cloud has its try") { s.relay.asked == 1 }
+            s.relay.answer(second)
+            let got = await tap.value
+            XCTAssertEqual(got, second)
+        }
+    }
+
     /// One no does not end it while the other may still stop the printer.
     @MainActor func testANoWaitsForTheOtherWay() async {
         for (second, said) in [(PrinterReply(ok: true, state: "stopped"), nil), (.failed("busy"), "role-scope"),
