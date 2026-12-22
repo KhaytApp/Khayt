@@ -138,10 +138,26 @@ enum PrinterSend {
     /// Cloud): after the phone changes roads the status is 404 unknown-send,
     /// and the same send again (same id, body, printer) answers its state,
     /// never a second send (#3504).
-    static func state(of body: Body, on machineId: String, road: any PrinterSendRoad) async -> Answer {
+    ///
+    /// Only for `sameSendFor` after the tap. The Mac forgets a `sendId` after
+    /// 24 hours, and the same send would then be a NEW one, a start included:
+    /// a phone locked during an upload and opened a day later, its sheet still
+    /// up, would have started the print again with nobody asking. Older than
+    /// that, `unknown-send` is the answer.
+    static func state(of body: Body, askedAt: ContinuousClock.Instant, on machineId: String,
+                      road: any PrinterSendRoad) async -> Answer {
         let now = await road.status(sendId: body.sendId)
-        guard !now.ok, now.reason == "unknown-send" else { return now }
+        guard !now.ok, now.reason == "unknown-send", isSameSend(askedAt) else { return now }
         return await road.send(machineId: machineId, body: body)
+    }
+
+    /// How long after the tap a send may go again under its own id: longer
+    /// than any upload, far shorter than the Mac's 24 hours.
+    static let sameSendFor: Duration = .seconds(3600)
+
+    /// By a clock that runs while the phone sleeps and that nobody can set.
+    static func isSameSend(_ askedAt: ContinuousClock.Instant, now: ContinuousClock.Instant = .now) -> Bool {
+        askedAt.duration(to: now) < sameSendFor
     }
 
     static func newSendId() -> String { UUID().uuidString.lowercased() }

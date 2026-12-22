@@ -1,1 +1,1 @@
-- iPhone: closing Send to printer stops the phone asking how the send is going. The send itself still finishes.
+- iPhone: Send to printer no longer sends or starts a print again by itself when the phone is locked during an upload and opened more than a day later. It stops asking how the send is going once its sheet is closed; the send itself still finishes.

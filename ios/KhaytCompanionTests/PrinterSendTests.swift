@@ -142,17 +142,33 @@ final class PrinterSendTests: XCTestCase {
     func testAfterChangingRoadsTheSameSendIsAskedAgainNeverANewOne() async {
         let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
         let moved = Road(status: .init(ok: false, reason: "unknown-send"), send: .init(ok: true, sendId: body.sendId, state: "printing"))
-        let after = await PrinterSend.state(of: body, on: "M-1", road: moved)
+        let after = await PrinterSend.state(of: body, askedAt: .now, on: "M-1", road: moved)
         XCTAssertEqual(after.state, "printing")
         let sent = await moved.sent
         XCTAssertEqual(sent.map(\.0), ["M-1"])
         XCTAssertEqual(sent.map(\.1), [body], "the same id and body, never a new send")
         // Any other answer is the answer: nothing is sent again.
         let same = Road(status: .init(ok: true, sendId: body.sendId, state: "sending"), send: .failed("x"))
-        let still = await PrinterSend.state(of: body, on: "M-1", road: same)
+        let still = await PrinterSend.state(of: body, askedAt: .now, on: "M-1", road: same)
         XCTAssertEqual(still.state, "sending")
         let none = await same.sent
         XCTAssertTrue(none.isEmpty)
+    }
+
+    /// The Mac forgets a send after 24 hours. A phone locked during an upload
+    /// and opened after that must not send, or start, the print again.
+    func testAnOldSendIsNeverSentAgainByItself() async {
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
+        let forgot = Road(status: .init(ok: false, reason: "unknown-send"), send: .init(ok: true, sendId: body.sendId, state: "sending"))
+        let dayAgo = ContinuousClock.now.advanced(by: .seconds(-25 * 3600))
+        let said = await PrinterSend.state(of: body, askedAt: dayAgo, on: "M-1", road: forgot)
+        XCTAssertEqual(said.reason, "unknown-send")
+        XCTAssertFalse(said.isSending, "the questions end")
+        let sent = await forgot.sent
+        XCTAssertTrue(sent.isEmpty, "a start nobody tapped")
+        let now = ContinuousClock.now
+        XCTAssertTrue(PrinterSend.isSameSend(now.advanced(by: .seconds(-3599)), now: now))
+        XCTAssertFalse(PrinterSend.isSameSend(now.advanced(by: .seconds(-3600)), now: now))
     }
 
     func testTheStartSwitchSaysWhyItIsOff() {

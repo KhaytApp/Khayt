@@ -28,6 +28,8 @@ struct SendToPrinterSheet: View {
     @State private var asking = false
     /// The send in flight: one id per tap, reused for a retry.
     @State private var pending: PrinterSend.Body?
+    /// When it was tapped; a retry keeps it (`PrinterSend.isSameSend`).
+    @State private var askedAt = ContinuousClock.now
     @State private var sending = false
     @State private var result: PrinterSend.Answer?
     /// Asks how the send is doing, only while the sheet is on screen.
@@ -232,10 +234,20 @@ struct SendToPrinterSheet: View {
     private func send(start wanted: Bool, again: Bool = false) async {
         guard let fileId else { return }
         let body: PrinterSend.Body
-        if again, let pending { body = pending } else {
+        if again {
+            // Too old to be the same send any more: Send (and its ask) is the way.
+            guard let held = pending, PrinterSend.isSameSend(askedAt) else {
+                pending = nil
+                result = .failed("unknown-send")
+                return
+            }
+            body = held
+        } else {
             body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: jobId, file: fileId, start: wanted)
             pending = body
+            askedAt = .now
         }
+        let asked = askedAt
         sending = true
         defer { sending = false }
         let printer = machineId
@@ -245,7 +257,7 @@ struct SendToPrinterSheet: View {
         guard got.isSending else { return }
         // The upload runs on the Mac: ask how it went for as long as the
         // sheet is open (an upload can take minutes).
-        await watch.follow(ask: { await PrinterSend.state(of: body, on: printer, road: road) }) { result = $0 }
+        await watch.follow(ask: { await PrinterSend.state(of: body, askedAt: asked, on: printer, road: road) }) { result = $0 }
     }
 }
 
