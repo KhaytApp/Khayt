@@ -294,7 +294,13 @@ struct OrdersView: View {
             chip = .all
         }
         #endif
-        if let pending = ordersNav.pendingStatusFilter, pending == .quote {
+        if ordersNav.pendingAllJobs {
+            ordersNav.pendingAllJobs = false
+            segment = .active
+            chip = .all
+            query = ""
+            Task { await load() }
+        } else if let pending = ordersNav.pendingStatusFilter, pending == .quote {
             // Home's "quotes waiting" row: the Quotes list, not a chip, in
             // either mode (Quotes is a segment in both).
             segment = .quotes

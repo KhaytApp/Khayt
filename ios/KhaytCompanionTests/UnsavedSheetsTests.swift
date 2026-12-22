@@ -67,7 +67,15 @@ final class UnsavedSheetsTests: XCTestCase {
     func testAGuardedSheetsCancelAsksFirst() throws {
         var straight: [String] = []
         for view in try views() where view.text.contains(".guardsUnsavedChanges(") {
-            for word in ["common.cancel", "common.close"] where view.text.contains(#"Button(L10n.tr("\#(word)")) { dismiss() }"#) {
+            var text = view.text
+            if view.name == "CloudSignInSheet" {
+                // "Is this your shop?" takes the form's place in this sheet. Nothing is
+                // typed there, and Close is no answer; the form below it still asks.
+                let form = try XCTUnwrap(text.range(of: "private var form: some View {"), "the form moved")
+                text = String(text[form.lowerBound...])
+                XCTAssertTrue(text.contains(".guardsUnsavedChanges("), "the guard is on the form")
+            }
+            for word in ["common.cancel", "common.close"] where text.contains(#"Button(L10n.tr("\#(word)")) { dismiss() }"#) {
                 straight.append("\(view.name): \(word)")
             }
         }

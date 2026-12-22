@@ -11,7 +11,9 @@ import Foundation
 /// - What is kept: the key and a digest of the bytes, never the body: a
 ///   supplier's name and VAT number or a parcel's tracking stay in the form.
 ///   A payment also keeps its amount, method and what the phone saw paid
-///   before, which "Check" needs to tell whether it landed.
+///   before, which "Check" needs to tell whether it landed. A copy of a job
+///   keeps its body (at most a project name, a day and a machine): "Ask
+///   again" sends exactly that, and the sheet shows it.
 /// - Where: one small file with complete file protection, not UserDefaults.
 enum PendingRoutes {
     struct Entry: Codable, Equatable {
@@ -28,6 +30,8 @@ enum PendingRoutes {
         /// line from this device with this amount (#2975 third read).
         var sentAt: Date?
         var auditSeen: [String]?
+        /// The bytes sent, for a copy of a job only (`DuplicateAsk`).
+        var body: Data?
     }
 
     #if DEBUG

@@ -214,6 +214,48 @@ final class PurchaseOrderTests: XCTestCase {
         XCTAssertEqual(PhonePurchaseOrder.say(12, unit: "pcs"), 12.formatted(.number.locale(L10n.locale)) + " pcs")
     }
 
+    /// The sheet's preview is the figure the receive then books, to the cent
+    /// (it was rounded in Swift; week-52 review).
+    func testThePreviewIsTheExpenseTheReceiveBooks() async throws {
+        func priced(_ price: Double, qty: Double) throws -> PhonePurchaseOrder {
+            try XCTUnwrap(PhonePurchaseOrder(row: .object([
+                "id": .string("PO-1"), "itemId": .string("INV-1"), "qty": .number(qty),
+                "unitPrice": .number(price), "status": .string("ordered")])))
+        }
+        let rules = try engine()
+        // A real receive, and the preview of it.
+        var book = try topUpBook()
+        let order = try XCTUnwrap(PhonePurchaseOrder.open(in: book).first { $0.id == "PO-1" })
+        let before = arr(book["expenses"]).count
+        try await receive(&book, quantity: 333)
+        let booked = arr(book["expenses"]).dropFirst(before).map(obj).first
+        let preview = await PurchaseOrderBook.receiptCost(order: order, quantity: 333, engine: rules)
+        XCTAssertEqual(preview, booked.map { num($0["amount"]) })
+        // The rule's rounding of a half cent, never this app's.
+        let half = await PurchaseOrderBook.receiptCost(order: try priced(0.335, qty: 10), quantity: 3, engine: rules)
+        XCTAssertEqual(half, 1.01)
+        // No amount yet, or no price: nothing is booked.
+        let none = await PurchaseOrderBook.receiptCost(order: try priced(0.08, qty: 10), quantity: 0, engine: rules)
+        XCTAssertEqual(none, 0)
+        let free = await PurchaseOrderBook.receiptCost(order: try priced(0, qty: 10), quantity: 5, engine: rules)
+        XCTAssertEqual(free, 0)
+    }
+
+    /// The sheet opens with the amount already in it, so the discard guard's
+    /// first look is the sheet as it opened, not an empty field filled later.
+    func testTheReceiveSheetOpensOnWhatIsStillToCome() throws {
+        func order(_ qty: Double, _ soFar: Double) throws -> PhonePurchaseOrder {
+            try XCTUnwrap(PhonePurchaseOrder(row: .object([
+                "id": .string("PO-1"), "qty": .number(qty), "receivedSoFar": .number(soFar), "status": .string("partial")])))
+        }
+        XCTAssertEqual(ReceiveGoodsSheet.opening(try order(1500, 400)), "1100")
+        XCTAssertEqual(ReceiveGoodsSheet.opening(try order(2.5, 1)), "1.5")
+        XCTAssertEqual(ReceiveGoodsSheet.opening(try order(1000, 1000)), "")
+        let text = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Views/PurchaseOrderViews.swift"), encoding: .utf8)
+        XCTAssertFalse(text.contains(" amountText = "), "set after the sheet opens, the amount reads as typed")
+    }
+
     func testAReceiveIsAMoneyEditWithNoUndo() {
         XCTAssertTrue(BookEdit.Kind.receiveGoods.isMoney)
         XCTAssertFalse(BookEdit.Kind.draftOrder.isMoney)

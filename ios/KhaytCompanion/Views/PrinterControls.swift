@@ -11,6 +11,8 @@ struct PrinterControls: View {
     @EnvironmentObject private var printers: LivePrinters
     @State private var working: PrinterVerb?
     @State private var confirmStop = false
+    /// The newest command: an older one's answer does not speak over it.
+    @State private var turn = 0
     @State private var note: String?
     @State private var failed = false
 
@@ -53,17 +55,22 @@ struct PrinterControls: View {
             .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
-        .disabled(working != nil)
+        // A Stop never waits for a Pause or Resume still on its way.
+        .disabled(verb == .stop ? working == .stop : working != nil)
     }
 
     private func send(_ verb: PrinterVerb) async {
+        turn += 1
+        let mine = turn
         working = verb
-        note = L10n.tr(health.macInReach ? "printer.sending" : "printer.sending.cloud")
+        note = L10n.tr(verb == .stop ? "printer.sending.stop"
+            : health.macInReach ? "printer.sending" : "printer.sending.cloud")
         failed = false
         let reply = await api.printer(verb, machineId: machine.id, macInReach: health.macInReach)
+        guard mine == turn else { return }
         working = nil
         failed = !reply.ok
-        note = reply.ok ? L10n.tr("printer.done." + verb.rawValue) : reply.sentence
+        note = reply.ok ? L10n.tr("printer.done." + verb.rawValue) : reply.sentence(for: verb)
         if reply.ok {
             CompanionHaptics.success()
             await printers.refresh()

@@ -23,10 +23,33 @@ struct PrinterReply: Decodable, Equatable, Sendable {
     var state: String?
     var reason: String?
     var message: String?
+    /// Beside a "refused", why the computer refused it itself.
+    var why: String?
+
+    /// Too late over Khayt Cloud, so the computer did not pass it on. Sent as
+    /// "refused" with `why`, and a sentence in the computer's language that a
+    /// phone from before `why` can show; "stale" alone is read the same.
+    var tooLate: Bool { reason == "stale" || (reason == "refused" && why == "stale") }
+
+    /// What to tell the person, for the command it answers. A Stop that did not stop must say
+    /// so first: the general words ("nothing was changed") read as good news.
+    /// With no answer it may have stopped, so that is not denied.
+    func sentence(for verb: PrinterVerb) -> String {
+        // A Resume goes only to a printer whose state could be read (#3540).
+        if verb == .resume, !ok, reason == "refused", why == "no-answer" { return L10n.tr("printer.why.resume_no_answer") }
+        guard verb == .stop, !ok else { return sentence }
+        if tooLate { return L10n.tr("printer.why.stop_late") }
+        switch reason {
+        case "no-answer", "unreachable": return L10n.tr("printer.why.stop_no_answer")
+        default: return sentence
+        }
+    }
 
     /// What to tell the person when it did not happen.
     var sentence: String {
         if ok { return "" }
+        // Before the computer's own message: this app's words, in this app's language.
+        if tooLate { return L10n.tr("printer.why.stale") }
         if reason == "refused", let message, !message.isEmpty { return L10n.format("printer.refused", message) }
         switch reason {
         case "device-key-required": return L10n.tr("printer.why.device")
@@ -41,6 +64,15 @@ struct PrinterReply: Decodable, Equatable, Sendable {
         case "not-offered": return L10n.tr("printer.why.old_mac")
         case "no-answer": return L10n.tr("printer.why.no_answer")
         default: return L10n.tr("printer.why.unreachable")
+        }
+    }
+
+    /// Why "Bed is clear" or "Taken off" was not recorded. Nothing was asked of
+    /// the printer; with no answer, what is in doubt is the computer's note.
+    var bedClearSentence: String {
+        switch reason {
+        case "device-key-required", "not-found", "busy", "read-only", "not-saved", "role-scope", "not-offered": return sentence
+        default: return ok ? "" : L10n.tr("send.bed.not_known")
         }
     }
 
@@ -105,25 +137,176 @@ final class PrinterReplies {
     }
 }
 
+/// Which way a command goes, and when it goes the second way.
+enum PrinterRoads {
+    /// What became of a command on the shop's Wi-Fi.
+    enum Lan: Equatable, Sendable {
+        case answered(PrinterReply)
+        /// It did not reach the Mac, or the Mac turned it away unheard.
+        case notDone
+        /// It may have arrived: no answer, or none that could be read.
+        case lost
+    }
+
+    /// The Wi-Fi first, then Khayt Cloud. A Stop with both open takes `stop`.
+    ///
+    /// With the cloud there to go to, the Mac is first asked whether it is
+    /// there at all (`answersSoon`, 3 s): just after leaving the shop the
+    /// phone still thinks so, and a Stop waited 15 s for a Mac out of reach.
+    /// Without the cloud there is no other way, so nothing is asked.
+    ///
+    /// A Stop or Pause that MAY have arrived goes again through the cloud:
+    /// at worst it finds the printer already stopped. A Resume does not: the
+    /// Mac may have done it, somebody may have paused the printer since, and
+    /// the Wi-Fi request carries no id the Mac could know the second one by.
+    ///
+    /// A Mac slower than the question (waking, busy) is still there: when the
+    /// cloud then brings no answer either, a Stop or Pause tries the Wi-Fi
+    /// after all. A Resume does not: the cloud may have delivered it.
+    ///
+    /// `age`: how long ago the tap was, by a clock that runs while the phone
+    /// sleeps. The Wi-Fi request carries no time the Mac could judge, so one
+    /// held up here past `freshFor` is never sent: it would act on whatever
+    /// prints by then.
+    static func run(_ verb: PrinterVerb, macInReach: Bool, hasCloud: Bool, age: () -> Duration,
+                    answersSoon: () async -> Bool, lan: () async -> Lan,
+                    cloud: () async -> PrinterReply) async -> PrinterReply {
+        var tryLan = macInReach, mayBeDone = false
+        if tryLan, hasCloud {
+            tryLan = await answersSoon()
+            guard age() < freshFor else { return .failed("no-answer") }
+        }
+        let slow = macInReach && !tryLan
+        if tryLan {
+            switch await lan() {
+            case .answered(let reply): return reply
+            case .notDone: break
+            case .lost:
+                if verb == .resume || !hasCloud { return .failed("no-answer") }
+                mayBeDone = true
+            }
+        }
+        guard hasCloud else { return .failed("unreachable") }
+        let reply = await cloud()
+        if mayBeDone { return afterOneThatMayBeDone(reply) }
+        guard slow, verb != .resume, !reply.ok, ["unreachable", "no-answer"].contains(reply.reason ?? ""),
+              age() < freshFor else { return reply }
+        switch await lan() {
+        case .answered(let second): return afterOneThatMayBeDone(second)
+        case .notDone: return reply
+        case .lost: return .failed("no-answer")
+        }
+    }
+
+    /// A Stop with both ways open: on the Wi-Fi at the tap, through the cloud
+    /// as well once the Wi-Fi has had its `headStart` (3 s) or has failed. Both
+    /// stay out, and the first "done" or "nothing is printing" is the answer.
+    ///
+    /// Only a Stop: twice, it finds the printer already stopped. The Wi-Fi
+    /// request carries no time the Mac could judge, so it is cancelled the
+    /// moment the other way has the answer: landing later, it would stop
+    /// whatever was started since.
+    @MainActor
+    static func stop(age: @escaping @MainActor () -> Duration,
+                     headStart: @escaping @MainActor () async -> Void,
+                     lan: @escaping @MainActor () async -> Lan,
+                     cloud: @escaping @MainActor () async -> PrinterReply) async -> PrinterReply {
+        enum Event: Sendable { case wifi(Lan), headStartOver, relay(PrinterReply) }
+        let (events, feed) = AsyncStream.makeStream(of: Event.self)
+        let wifi = Task { @MainActor in _ = feed.yield(.wifi(await lan())) }
+        let timer = Task { @MainActor in await headStart(); _ = feed.yield(.headStartOver) }
+        var relay: Task<Void, Never>?
+        defer { wifi.cancel(); timer.cancel(); relay?.cancel(); feed.finish() }
+        var first: Lan?, second: PrinterReply?
+
+        func askTheCloud() {
+            guard relay == nil, second == nil else { return }
+            // The phone slept meanwhile: what prints by now is another print.
+            guard age() < freshFor else { second = .failed("no-answer"); return }
+            relay = Task { @MainActor in _ = feed.yield(.relay(await cloud())) }
+        }
+
+        for await event in events {
+            switch event {
+            case .wifi(var outcome):
+                // A 404 that is not Khayt's: whatever answered at the Mac's
+                // address did not hear the Stop, so the cloud still has its try.
+                if outcome == .answered(.failed("not-offered")) { outcome = .notDone }
+                first = outcome
+                // Before the cloud was asked, the Mac's own no is the answer too.
+                if case .answered(let reply) = outcome, isNews(reply) || relay == nil { return reply }
+                askTheCloud()
+            case .headStartOver:
+                askTheCloud()
+            case .relay(let reply):
+                if isNews(reply) { return reply }
+                second = reply
+            }
+            guard let first, let second else { continue }
+            switch first {
+            case .notDone: return second
+            case .lost: return afterOneThatMayBeDone(second)
+            // Two noes are a no, unless the relayed one may still be done.
+            case .answered(let no):
+                return ["unreachable", "no-answer"].contains(second.reason ?? "") ? .failed("no-answer") : no
+            }
+        }
+        return .failed("no-answer")
+    }
+
+    /// Both computers ignore a relayed command older than this, too.
+    static let freshFor: Duration = .seconds(120)
+
+    /// The first one may have been done, so a no to the second does not say
+    /// the printer was not stopped. "Nothing is printing" is still true.
+    private static func afterOneThatMayBeDone(_ reply: PrinterReply) -> PrinterReply {
+        isNews(reply) ? reply : .failed("no-answer")
+    }
+
+    /// True of the printer whichever command it answers: stopped, or nothing to stop.
+    private static func isNews(_ reply: PrinterReply) -> Bool { reply.ok || reply.reason == "no-job" }
+
+    /// A request that failed: did the Mac hear it?
+    static func failed(_ error: Error) -> Lan {
+        if KhaytAPIClient.neverSent(error) { return .notDone }
+        guard case KhaytAPIError.transport(let inner) = error else {
+            // The Mac's own refusal of this phone, or one never sent.
+            return error is KhaytAPIError ? .notDone : .lost
+        }
+        return (inner as? URLError)?.code == .userAuthenticationRequired ? .notDone : .lost
+    }
+}
+
 extension KhaytAPIClient {
 
     /// Ask the Mac to pause, resume or stop the print on `machineId`.
+    /// `now` is the tap's time, whatever is waited for before the command goes.
     func printer(_ verb: PrinterVerb, machineId: String, macInReach: Bool, now: Date = Date()) async -> PrinterReply {
-        if macInReach, let lan = await printerOverLAN(verb, machineId: machineId) { return lan }
-        if let session = cloud { return await printerOverCloud(verb, machineId: machineId, session: session, now: now) }
-        return .failed("unreachable")
+        let session = cloudShop, tapped = ContinuousClock.now
+        if verb == .stop, macInReach, let session {
+            return await PrinterRoads.stop(age: { tapped.duration(to: .now) },
+                                           headStart: { try? await Task.sleep(for: .seconds(3)) },
+                                           lan: { await self.printerOverLAN(verb, machineId: machineId) },
+                                           cloud: { await self.printerOverCloud(verb, machineId: machineId, session: session, tapped: now) })
+        }
+        return await PrinterRoads.run(verb, macInReach: macInReach, hasCloud: session != nil,
+                                      age: { tapped.duration(to: .now) },
+                                      answersSoon: { await macAnswersSoon() },
+                                      lan: { await printerOverLAN(verb, machineId: machineId) },
+                                      cloud: {
+            guard let session else { return .failed("unreachable") }
+            return await printerOverCloud(verb, machineId: machineId, session: session, tapped: now)
+        })
     }
 
-    /// Nil when the Mac could not be reached at all, so the cloud is tried.
-    private func printerOverLAN(_ verb: PrinterVerb, machineId: String) async -> PrinterReply? {
+    private func printerOverLAN(_ verb: PrinterVerb, machineId: String) async -> PrinterRoads.Lan {
         let id = machineId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? machineId
-        guard let (data, response) = try? await lanRequest(path: "/api/printer/\(id)/\(verb.rawValue)", method: "POST") else {
-            return nil
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if let reply = try? JSONDecoder().decode(PrinterReply.self, from: data) { return reply }
+        let data: Data, response: URLResponse
+        do { (data, response) = try await lanRequest(path: "/api/printer/\(id)/\(verb.rawValue)", method: "POST") }
+        catch { return PrinterRoads.failed(error) }
+        if let reply = try? JSONDecoder().decode(PrinterReply.self, from: data) { return .answered(reply) }
         // A Mac from before the route answers 404 with no body of ours.
-        return .failed(status == 404 ? "not-offered" : "unreachable")
+        return (response as? HTTPURLResponse)?.statusCode == 404 ? .answered(.failed("not-offered")) : .lost
     }
 
     /// Tell the Mac a machine's plate is empty: "Taken off" (a finished print)
@@ -150,11 +333,14 @@ extension KhaytAPIClient {
         return .failed(status == 404 ? "not-offered" : "unreachable")
     }
 
+    /// `tapped` goes in the SEALED `at`; the Mac judges a command by its oldest
+    /// stamp. The envelope's `at` is now: the cloud lists events by it, and
+    /// one dated back could fall behind the Mac's cursor and never be read.
     private func printerOverCloud(_ verb: PrinterVerb, machineId: String, session: CloudSession,
-                                  now: Date) async -> PrinterReply {
+                                  tapped: Date, now: Date = Date()) async -> PrinterReply {
         let id = BookWriter.lanId("cmd", now: now)
         let payload: [String: JSONValue] = ["id": .string(id), "machineId": .string(machineId),
-                                            "verb": .string(verb.rawValue), "at": .string(StoreWriter.iso(now))]
+                                            "verb": .string(verb.rawValue), "at": .string(StoreWriter.iso(tapped))]
         struct Body: Encodable { let kind: String; let at: String; let ciphertext: SyncCrypto.Blob }
         guard let sealed = try? SyncCrypto.seal(payload, dek: session.dek),
               var request = try? CloudReader.request(

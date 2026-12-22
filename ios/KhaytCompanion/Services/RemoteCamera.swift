@@ -188,7 +188,7 @@ extension KhaytAPIClient {
     /// One call to the cloud's camera routes for this phone's sign-in. Nil: no
     /// sign-in, the shop offline (P8), or no answer.
     private func cameraCall(_ method: String, tail: String) async -> (status: Int, body: Data)? {
-        guard let cloud, (try? OutboundGate.shared.require(.cloud)) != nil,
+        guard let cloud = cloudShop, (try? OutboundGate.shared.require(.cloud)) != nil,
               var request = try? CloudReader.request(
                 CloudReader.Connection(url: cloud.url, shopId: cloud.shopId, storedToken: ""),
                 token: cloud.token, method: method, tail: tail) else { return nil }

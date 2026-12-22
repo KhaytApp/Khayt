@@ -28,7 +28,7 @@ final class PrinterSendTests: XCTestCase {
 
     func testEveryAnswerTheMacSendsHasThePhonesWords() throws {
         let rows = try cases("replies")
-        XCTAssertGreaterThanOrEqual(rows.count, 29)
+        XCTAssertGreaterThanOrEqual(rows.count, 35)
         for c in rows {
             let answer = try JSONDecoder().decode(PrinterSend.Answer.self, from: data(c["answer"]))
             guard case .string(let expected)? = c["expect"] else { XCTFail("no expect"); continue }
@@ -137,6 +137,18 @@ final class PrinterSendTests: XCTestCase {
         // No computer known: the phone says why rather than sending a body the Mac refuses.
         XCTAssertEqual(PrinterSend.key(.failed("no-computer")), "send.why.no_computer")
         XCTAssertNotEqual(L10n.tr("send.why.no_computer"), "send.why.no_computer")
+    }
+
+    /// The bed words name the button as it is written, in every language.
+    func testTheRefusalWordsAreThereAndNameTheButton() {
+        for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            for key in ["send.why.not_saved", "send.why.log_damaged", "send.why.log_unreadable", "printer.why.resume_no_answer", "printer.why.stale", "send.why.bed_not_clear",
+                        "printer.why.stop_late", "printer.why.stop_no_answer"] {
+                XCTAssertNotEqual(L10n.tr(key, language: lang), key, "\(lang): \(key)")
+            }
+            XCTAssertTrue(L10n.tr("send.why.bed_not_clear", language: lang)
+                .contains(L10n.tr("waiting.do.bed_clear", language: lang)), lang)
+        }
     }
 
     func testAfterChangingRoadsTheSameSendIsAskedAgainNeverANewOne() async {
@@ -285,16 +297,132 @@ final class PrinterSendTests: XCTestCase {
         }
     }
 
+    /// Just after leaving the shop: the Mac is asked whether it is there before
+    /// each request, only when Khayt Cloud is the other way, and the time is
+    /// asked after that. With no computer known the cloud half stops before
+    /// anything leaves.
+    @MainActor
+    func testTheLiveRoadAsksWhetherTheMacIsThereFirst() async {
+        final class Log: @unchecked Sendable { var asked = 0; var late = false }
+        let settings = ConnectionSettings()
+        let api = KhaytAPIClient(settings: settings, protocols: [], withBook: false)
+        let saved = settings.macIdentityKey
+        settings.macIdentityKey = "nobody-" + UUID().uuidString
+        defer { settings.macIdentityKey = saved; api.setCloudForTesting(nil) }
+        let tapped = ContinuousClock.now
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
+        for (cloud, near, sleeps, asked, reason) in [(true, true, false, 1, "no-computer"), (true, false, false, 0, "no-computer"),
+                                                     (true, true, true, 1, PrinterSend.tooOld), (false, true, false, 0, "no-computer")] {
+            api.setCloudForTesting(cloud ? CloudSession(url: "https://cloud.test", shopId: "A", token: "t",
+                                                        dek: Data(repeating: 1, count: 32), role: "owner") : nil)
+            let log = Log()
+            let road = LivePrinterSendRoad(api: api, macInReach: near, clock: {
+                log.late ? tapped.advanced(by: .seconds(3 * 3600)) : tapped
+            }, answersSoon: { log.asked += 1; log.late = sleeps; return false })
+            let said = await road.send(machineId: "M-1", body: body, askedAt: tapped)
+            XCTAssertEqual(log.asked, asked)
+            XCTAssertEqual(said.reason, reason, "\(cloud) \(near) \(sleeps)")
+        }
+    }
+
+    /// The Mac's answer is followed, not only asked for: a send goes to it over
+    /// the Wi-Fi when it said it is there, and nothing is sent to it when not.
+    @MainActor
+    func testTheLiveRoadGoesToTheMacOnlyWhenItAnswered() async {
+        let s = ConnectionSettings()
+        let saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.device, s.macIdentityKey)
+        // The device last: a changed PIN or identity lets go of it.
+        s.host = "khayt-routeless.invalid"; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.macIdentityKey = "send-road-identity"
+        s.device = .init(deviceId: "dev_sendroad01", key: Data(repeating: 7, count: 32).base64EncodedString(),
+                         identityKey: "send-road-identity")
+        let api = KhaytAPIClient(settings: s, protocols: [RouteLessMac.self], withBook: false)
+        defer {
+            api.setCloudForTesting(nil)
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop) = (saved.0, saved.1, saved.2, saved.3, saved.4)
+            s.macIdentityKey = saved.6; s.device = saved.5
+            RouteLessMac.reset()
+        }
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "A", token: "t",
+                                            dek: Data(repeating: 1, count: 32), role: "owner"))
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: false)
+        for there in [true, false] {
+            RouteLessMac.reset()
+            let road = LivePrinterSendRoad(api: api, macInReach: true, answersSoon: { there })
+            // With no computer known the cloud half stops before anything leaves.
+            let said = await road.send(machineId: "M-1", body: body, askedAt: .now)
+            XCTAssertEqual(RouteLessMac.paths, there ? ["/api/printer/M-1/send"] : [], "the Mac is there: \(there)")
+            XCTAssertEqual(said.reason, there ? "not-offered" : "no-computer")
+        }
+    }
+
     /// The sheet's own wiring: these lines can go with every test above green.
     func testTheSheetEndsItsQuestionsAndRepeatsOnlyThroughTheLimit() throws {
         let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "KhaytCompanion/Views/SendToPrinterSheet.swift"), encoding: .utf8)
+            + String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appending(path: "KhaytCompanion/Services/SendSheetModel.swift"), encoding: .utf8)
         XCTAssertTrue(sheet.contains(".onDisappear { watch.close() }"))
         XCTAssertTrue(sheet.contains(".onAppear { watch.open() }"))
         XCTAssertTrue(sheet.contains("again ? await PrinterSend.again(body, askedAt: asked"))
         XCTAssertTrue(sheet.contains("PrinterSend.state(of: body, askedAt: asked"))
         XCTAssertEqual(sheet.components(separatedBy: "road.send(").count - 1, 1, "one place sends, with the tap's time")
         XCTAssertTrue(sheet.contains("road.send(machineId: printer, body: body, askedAt: asked)"))
+    }
+
+    /// "Bed is clear" is offered only for the bed's own reasons, from a send
+    /// refused on arrival or at the last look, or from the files list.
+    func testTheBedIsTheReasonOnlyWhenTheComputerSaysSo() {
+        let free = PrinterSend.PrinterNow(state: "IDLE", mayStart: true, why: nil)
+        let dirty = PrinterSend.PrinterNow(state: "IDLE", mayStart: false, why: "bed-unknown")
+        let busy = PrinterSend.PrinterNow(state: "RUNNING", mayStart: false, why: "not-idle")
+        XCTAssertNil(PrinterSend.bedWhy(nil, nil))
+        XCTAssertNil(PrinterSend.bedWhy(nil, free))
+        XCTAssertNil(PrinterSend.bedWhy(nil, busy), "a busy printer is not helped by saying its bed is clear")
+        XCTAssertEqual(PrinterSend.bedWhy(nil, dirty), "bed-unknown")
+        let refused = PrinterSend.Answer(ok: false, reason: "start-refused", why: "bed-not-clear")
+        XCTAssertEqual(PrinterSend.bedWhy(refused, free), "bed-not-clear", "newer than the files list")
+        let late = PrinterSend.Answer(ok: true, sendId: "x", state: "failed", reason: "start-refused", why: "bed-not-clear")
+        XCTAssertEqual(PrinterSend.bedWhy(late, free), "bed-not-clear")
+        for why in ["not-idle", "stale", "warming"] {
+            XCTAssertNil(PrinterSend.bedWhy(.init(ok: false, reason: "start-refused", why: why), free), why)
+        }
+        XCTAssertNil(PrinterSend.bedWhy(.init(ok: true, sendId: "x", state: "sent"), free))
+    }
+
+    /// Without the button nobody is told to tap it; the ask names the printer
+    /// and says it starts nothing.
+    func testTheBedWordsFitWhereTheButtonIs() {
+        for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            let button = L10n.tr("waiting.do.bed_clear", language: lang)
+            for key in ["send.bed.away_changed", "send.bed.away_unknown", "send.bed.ask.body", "send.bed.not_known",
+                        "send.bed.other_printer", "send.bed.left_wifi", "send.why.start_unknown", "send.why.file_unknown"] {
+                let words = L10n.tr(key, language: lang)
+                XCTAssertNotEqual(words, key, "\(lang): \(key)")
+                XCTAssertFalse(words.contains("“\(button)”") || words.contains("«\(button)»"), "\(lang): \(key)")
+            }
+            XCTAssertTrue(L10n.tr("send.bed.ask.title", language: lang).contains("%@"), lang)
+        }
+        for key in ["send.ask.body", "send.why.bed_not_clear", "send.why.bed_unknown"] {
+            XCTAssertFalse(L10n.tr(key, language: "ar").contains("طاولة"), "the bed has one Arabic name: \(key)")
+        }
+        XCTAssertEqual(PrinterSend.bedNote("bed-not-clear", canClear: true), L10n.tr("send.why.bed_not_clear"))
+        XCTAssertEqual(PrinterSend.bedNote("bed-not-clear", canClear: false), L10n.tr("send.bed.away_changed"))
+        XCTAssertEqual(PrinterSend.bedNote("bed-unknown", canClear: true), L10n.tr("send.why.bed_unknown"))
+        XCTAssertEqual(PrinterSend.bedNote("bed-unknown", canClear: false), L10n.tr("send.bed.away_unknown"))
+    }
+
+    /// Asking the computer again keeps the file the person had chosen.
+    func testTheChosenFileStaysAfterTheBedIsSaidClear() {
+        func row(_ id: String, sendable: Bool = true, block: Bool = false) -> PrinterSend.FileRow {
+            .init(id: id, name: id, kind: "gcode", slicedAt: nil, sendable: sendable, code: nil,
+                  findings: block ? [.init(code: "x", severity: "block")] : nil)
+        }
+        XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3"), row("f1")]), "f1")
+        XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3")]), "f3", "gone since")
+        XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3"), row("f1", block: true)]), "f3")
+        XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3"), row("f1", sendable: false)]), "f3")
+        XCTAssertNil(PrinterSend.fileAfterReload("f1", []))
     }
 
     func testTheStartSwitchSaysWhyItIsOff() {

@@ -24,7 +24,7 @@ extension KhaytAPIClient {
     }
 
     private func payLinkCall<T>(_ body: (CloudReader.Connection, String, @escaping S3.Fetch) async throws -> T) async throws -> T {
-        guard let cloud else { throw KhaytAPIError.server(L10n.tr("cloud.signed_out")) }
+        guard let cloud = cloudShop else { throw KhaytAPIError.server(cloudShopWords) }
         let connection = CloudReader.Connection(url: cloud.url, shopId: cloud.shopId, storedToken: "")
         do {
             return try await body(connection, cloud.token, { try await CloudReader.session.data(for: $0) })

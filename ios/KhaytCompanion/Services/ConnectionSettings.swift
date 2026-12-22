@@ -382,6 +382,18 @@ final class ConnectionSettings: ObservableObject {
 
     var isConfigured: Bool { baseURL != nil }
 
+    /// Paired with a Mac by a CREDENTIAL (a device key, or the owner PIN), not
+    /// by an address: the address stays after the Mac signs the phone out with
+    /// changes waiting (#3547 F1). And only once pairing succeeded: a PIN typed
+    /// into the pairing field and abandoned is no link.
+    var isMacLinked: Bool { isPaired && (device != nil || !pin.isEmpty) }
+
+    /// The shop this phone removed by itself after its Mac signed it out ("" when
+    /// it had no name), for the pairing screen to say once. Nil: nothing to say.
+    @Published var removedShop: String? = UserDefaults.standard.string(forKey: "khayt.removedShop") {
+        didSet { UserDefaults.standard.set(removedShop, forKey: "khayt.removedShop") }
+    }
+
     /// The Mac signed this phone out. Its key and the PIN go, so nothing
     /// enrols again by itself: only a person who knows the PIN pairs it back.
     ///
@@ -427,9 +439,12 @@ final class ConnectionSettings: ObservableObject {
         !moveUnproven && (!pullBeforeSend || (!macIdentityKey.isEmpty && macIdentityKey == bookMacIdentity))
     }
 
-    func forgetMac(keepShop: Bool) {
+    /// `keepUnanswered`: the person has not been asked yet about what never
+    /// reached the Mac, so a manager's unanswered actions stay too. They are
+    /// kept under that Mac's own identity, so no other Mac is sent them.
+    func forgetMac(keepShop: Bool, keepUnanswered: Bool = false) {
         // A manager's unanswered route actions were this Mac's.
-        PendingRoutes.clearAll()
+        if !keepUnanswered { PendingRoutes.clearAll() }
         // The Mac's signed word ended this pairing, and what it said about
         // pairing with it: a cloud phone kept paired (`keepShop`) must not stay
         // held to it when it pairs another Mac (review of #3104, D).
@@ -460,6 +475,7 @@ final class ConnectionSettings: ObservableObject {
         deviceRole = nil
         pairedByCode = false
         signedOutByMac = false
+        removedShop = nil
         needsPairAgain = false
         KeychainHelper.delete(Keys.pinKeychain)
         // By hand too, not only through `device = nil`: that does nothing when

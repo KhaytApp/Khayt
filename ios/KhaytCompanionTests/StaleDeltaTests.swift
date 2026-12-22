@@ -378,7 +378,9 @@ final class StaleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var whileSending: (() -> Void)?
     /// What `GET /api/store/settings` answers, when set.
     nonisolated(unsafe) static var settingsBody: String?
-    static func reset() { store = nil; replies = []; posted = []; whileSending = nil; settingsBody = nil }
+    /// Whether `GET /api/status` answers, as on the shop's Wi-Fi.
+    nonisolated(unsafe) static var up = false
+    static func reset() { store = nil; replies = []; posted = []; whileSending = nil; settingsBody = nil; up = false }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -386,7 +388,9 @@ final class StaleMac: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         var status = 404, body = Data(#"{"error":"Not found"}"#.utf8)
         let path = request.url?.path ?? ""
-        if path == "/api/store/settings", let settings = Self.settingsBody {
+        if Self.up, path == "/api/status" {
+            status = 200; body = Data("{}".utf8)
+        } else if path == "/api/store/settings", let settings = Self.settingsBody {
             status = 200; body = Data(settings.utf8)
         } else if path == "/api/store", let store = Self.store {
             status = 200; body = store

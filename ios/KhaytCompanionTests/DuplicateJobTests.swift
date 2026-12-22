@@ -128,7 +128,10 @@ final class DuplicateJobTests: XCTestCase {
                     "dup.set_due", "dup.due", "dup.machine", "dup.machine.none", "dup.save", "dup.saving", "dup.made.title",
                     "dup.made.total", "dup.made.note", "dup.made.quote_note", "dup.open_copy", "dup.bad_project", "dup.bad_due",
                     "dup.quote_has_no_due", "dup.needs_role", "dup.needs_key", "dup.gone", "dup.voided", "dup.no_parts",
-                    "dup.no_machine", "dup.bad_field", "dup.no_route", "dup.refused", "dup.unknown", "dup.key_reused"]
+                    "dup.no_machine", "dup.bad_field", "dup.no_route", "dup.refused", "dup.unknown", "dup.key_reused",
+                    "dup.held.note", "dup.held.safe", "dup.held.old", "dup.held.old.quote", "dup.held.sent",
+                    "dup.ask_again", "dup.asking", "dup.look", "dup.look.quote", "dup.discard",
+                    "dup.discard.title", "dup.discard.body", "dup.discard.body.quote", "dup.discard.keep", "dup.discard.yes"]
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             for key in keys {
                 XCTAssertNotEqual(L10n.tr(key, language: lang), key, "\(lang): \(key)")
@@ -184,6 +187,75 @@ final class DuplicateJobTests: XCTestCase {
         } catch let p as KhaytAPIClient.DuplicateProblem {
             XCTAssertEqual(p, .refused(L10n.tr("route.pending_differs")))
         }
+    }
+
+    /// The next day the form's own due date has moved, so only the held try
+    /// can be the same request: its bytes and its key, not the form's.
+    func testAskAgainSendsTheHeldRequestItself() async throws {
+        let api = phone()
+        RoleMac.answers[Self.path] = (500, #"{"error":"boom"}"#)
+        let change = DuplicateAsk.Change(project: "Arm 2", dueDate: "2026-12-29", machineId: "M-1")
+        do { _ = try await api.duplicateJob("J-1", change: change, isQuote: false, pause: { _ in }) } catch {}
+        let held = try XCTUnwrap(api.pendingRoute(form: DuplicateAsk.form("J-1")))
+        XCTAssertEqual(DuplicateAsk.asked(held), change, "the sheet shows what was sent")
+        // Asked again, still nothing: held as it was, its first time kept.
+        do { _ = try await api.duplicateAgain("J-1", pause: { _ in }); XCTFail() }
+        catch let p as KhaytAPIClient.DuplicateProblem { XCTAssertEqual(p, .unknown) }
+        XCTAssertEqual(api.pendingRoute(form: DuplicateAsk.form("J-1")), held)
+        RoleMac.answers[Self.path] = (201, Self.made)
+        let made = try await api.duplicateAgain("J-1", pause: { _ in })
+        XCTAssertEqual(made.id, "J-9")
+        XCTAssertEqual(Set(keys.compactMap { $0 }).count, 1, "one key: the host replays")
+        let bodies = RoleMac.sent.filter { $0.name == Self.path }.map(\.body)
+        XCTAssertTrue(bodies.allSatisfy { $0 == bodies.first }, "exactly the same request")
+        XCTAssertNil(api.pendingRoute(form: DuplicateAsk.form("J-1")))
+    }
+
+    /// The host forgets a key after 48 hours: a repeat then is a second copy.
+    func testAnOldTryIsNeverSentAgain() async throws {
+        let api = phone()
+        RoleMac.answers[Self.path] = (201, Self.made)
+        let body = Data("{}".utf8), form = DuplicateAsk.form("J-1")
+        func hold(_ sentAt: Date?, _ body: Data?) {
+            PendingRoutes.hold(.init(shop: api.routeShop, form: form, key: "k", digest: PendingRoutes.digest(Data("{}".utf8)),
+                                     sentAt: sentAt, body: body))
+        }
+        let now = Date()
+        for (sentAt, bytes, why) in [(now.addingTimeInterval(-25 * 3600), body, "older than a day"),
+                                     (nil, nil, "held by an older app"),
+                                     (now.addingTimeInterval(3600), body, "the clock was moved back")] as [(Date?, Data?, String)] {
+            hold(sentAt, bytes)
+            do { _ = try await api.duplicateAgain("J-1", pause: { _ in }); XCTFail(why) }
+            catch let p as KhaytAPIClient.DuplicateProblem { XCTAssertEqual(p, .refused(L10n.tr("dup.held.old")), why) }
+            // The form's own way in is held to it too.
+            do { _ = try await api.duplicateJob("J-1", change: .init(), isQuote: false, pause: { _ in }); XCTFail(why) }
+            catch let p as KhaytAPIClient.DuplicateProblem { XCTAssertEqual(p, .refused(L10n.tr("dup.held.old")), why) }
+            XCTAssertNotNil(api.pendingRoute(form: form), "only the person lets it go")
+        }
+        XCTAssertTrue(keys.isEmpty, "nothing was sent")
+        // The day's edge.
+        hold(now.addingTimeInterval(-DuplicateAsk.askAgainFor), body)
+        let held = try XCTUnwrap(api.pendingRoute(form: form))
+        XCTAssertFalse(DuplicateAsk.mayAskAgain(held, now: now.addingTimeInterval(1)))
+        XCTAssertTrue(DuplicateAsk.mayAskAgain(held, now: now.addingTimeInterval(-60)))
+        // Discarded: a new request, with a key of its own.
+        api.discardPendingRoute(form: form)
+        _ = try await api.duplicateJob("J-1", change: .init(), isQuote: false, pause: { _ in })
+        XCTAssertNotEqual(keys.compactMap { $0 }, ["k"])
+        XCTAssertEqual(keys.count, 1)
+    }
+
+    /// "Look in Jobs" clears what could hide the copy.
+    func testLookingForACopyAsksForTheWholeList() {
+        let nav = OrdersNavigationState()
+        nav.lookFor(quote: false)
+        XCTAssertTrue(nav.pendingAllJobs)
+        XCTAssertNil(nav.pendingStatusFilter)
+        XCTAssertEqual(nav.ordersTabRequest, 1)
+        nav.pendingAllJobs = false
+        nav.lookFor(quote: true)
+        XCTAssertFalse(nav.pendingAllJobs)
+        XCTAssertEqual(nav.pendingStatusFilter, .quote)
     }
 
     func testABusyHostIsAskedAgainAfterItsRetryAfter() async throws {

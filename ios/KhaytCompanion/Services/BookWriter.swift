@@ -766,7 +766,8 @@ struct BookWriter {
     /// (review Dec 2, L12). Two writes left a job whose request still read
     /// as waiting when the second failed, and a second Take made a second job.
     @discardableResult
-    func takeWaiting(id: String, draft: NewOrderDraft, machines: [MachineInfo], now: Date = Date()) throws -> [String: JSONValue] {
+    func takeWaiting(id: String, draft: NewOrderDraft, machines: [MachineInfo], owner: String? = nil,
+                     now: Date = Date()) throws -> [String: JSONValue] {
         struct NotWaiting: Error {}
         var made: [String: JSONValue] = [:]
         do {
@@ -780,8 +781,11 @@ struct BookWriter {
                 if case .array(let c)? = root["clients"] { clients = c }
                 var rows: [JSONValue] = []
                 if case .array(let r)? = root["printLog"] { rows = r }
-                var order = try Self.orderRecord(from: draft, settings: settings, machines: machines,
-                                                 existing: rows, clients: clients, now: now)
+                // It names the computer that numbers it, as any job made here
+                // does: without it, the job never got an invoice number.
+                var order = InvoiceOwner.mark(try Self.orderRecord(from: draft, settings: settings, machines: machines,
+                                                                   existing: rows, clients: clients, now: now),
+                                              owner: owner)
                 StoreWriter.stamp(&order)
                 made = order
                 rows.insert(.object(order), at: 0)
@@ -879,23 +883,33 @@ struct BookWriter {
             log.insert(.object(stamped), at: 0)
             root["wasteLog"] = .array(log)
 
-            guard entry.deduct, grams > 0, case .array(var shelf)? = root["inventory"],
-                  let at = shelf.firstIndex(where: {
-                      if case .object(let o) = $0, o["material"] == .string(material) { return true }
-                      return false
-                  }),
-                  case .object(var spool) = shelf[at] else { return }
-            var had = 0.0
-            if case .number(let w)? = spool["weight"] { had = w }
-            let left = JSONValue.number(max(0, had - grams))
-            spool["weight"] = left
-            spool["remaining"] = left
-            spool["weightRemaining"] = left
-            shelf[at] = .object(spool)
-            root["inventory"] = .array(shelf)
-            if case .string(let sid)? = spool["id"] { deducted = sid }
+            guard entry.deduct, grams > 0 else { return }
+            deducted = Self.takeOffShelf(&root, material: material, grams: grams)
         }
         return (record, deducted)
+    }
+
+    /// The logged waste's grams off the first spool of that material; its id.
+    /// `stamp`: when it is not written by `CompanionBook.edit`, which stamps.
+    @discardableResult
+    static func takeOffShelf(_ root: inout [String: JSONValue], material: String, grams: Double, stamp: Bool = false) -> String? {
+        guard case .array(var shelf)? = root["inventory"],
+              let at = shelf.firstIndex(where: {
+                  if case .object(let o) = $0, o["material"] == .string(material) { return true }
+                  return false
+              }),
+              case .object(var spool) = shelf[at] else { return nil }
+        var had = 0.0
+        if case .number(let w)? = spool["weight"] { had = w }
+        let left = JSONValue.number(max(0, had - grams))
+        spool["weight"] = left
+        spool["remaining"] = left
+        spool["weightRemaining"] = left
+        if stamp { StoreWriter.stamp(&spool) }
+        shelf[at] = .object(spool)
+        root["inventory"] = .array(shelf)
+        if case .string(let sid)? = spool["id"] { return sid }
+        return nil
     }
 
     /// File an expense, as `POST /api/expense` does — WITHOUT a receipt.

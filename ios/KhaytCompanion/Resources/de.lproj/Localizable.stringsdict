@@ -402,6 +402,70 @@
 			<string>%d Änderungen auf diesem iPhone wurden nicht zugestellt. Melde dich zuerst in den Einstellungen ab, um den Beispielshop zu öffnen.</string>
 		</dict>
 	</dict>
+	<key>pair.left.signed_out</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Der Mac hat dieses iPhone abgemeldet, und 1 Änderung hat ihn nie erreicht. Koppele es erneut mit diesem Mac, um sie zu senden, oder entferne den Shop von diesem iPhone.</string>
+			<key>other</key>
+			<string>Der Mac hat dieses iPhone abgemeldet, und %d Änderungen haben ihn nie erreicht. Koppele es erneut mit diesem Mac, um sie zu senden, oder entferne den Shop von diesem iPhone.</string>
+		</dict>
+	</dict>
+	<key>pair.left.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Änderung auf diesem iPhone hat den Shop nie erreicht. Verbinde dich erneut mit demselben Shop, um sie zu senden, oder entferne ihn von diesem iPhone.</string>
+			<key>other</key>
+			<string>%d Änderungen auf diesem iPhone haben den Shop nie erreicht. Verbinde dich erneut mit demselben Shop, um sie zu senden, oder entferne ihn von diesem iPhone.</string>
+		</dict>
+	</dict>
+	<key>pair.left.warning_unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Änderung, die den Shop nie erreicht hat, wird ebenfalls gelöscht und lässt sich nicht wiederherstellen.</string>
+			<key>other</key>
+			<string>%d Änderungen, die den Shop nie erreicht haben, werden ebenfalls gelöscht und lassen sich nicht wiederherstellen.</string>
+		</dict>
+	</dict>
+	<key>pair.left.confirm_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Entfernen und 1 Änderung löschen</string>
+			<key>other</key>
+			<string>Entfernen und %d Änderungen löschen</string>
+		</dict>
+	</dict>
 	<key>cloud.adopt.delete_n</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -432,6 +496,54 @@
 			<string>1 Änderung auf diesem iPhone wurde nicht zugestellt. Das Ersetzen des Shops löscht sie.</string>
 			<key>other</key>
 			<string>%d Änderungen auf diesem iPhone wurden nicht zugestellt. Das Ersetzen des Shops löscht sie.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 noch nicht gesendete Änderung von diesem iPhone geht ebenfalls an {shop}.</string>
+			<key>other</key>
+			<string>%d noch nicht gesendete Änderungen von diesem iPhone gehen ebenfalls an {shop}.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.waiting_unnamed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 noch nicht gesendete Änderung von diesem iPhone geht ebenfalls an diese Werkstatt.</string>
+			<key>other</key>
+			<string>%d noch nicht gesendete Änderungen von diesem iPhone gehen ebenfalls an diese Werkstatt.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.out_waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Änderung auf diesem iPhone wartet weiter auf deinen Mac.</string>
+			<key>other</key>
+			<string>%d Änderungen auf diesem iPhone warten weiter auf deinen Mac.</string>
 		</dict>
 	</dict>
 	<key>expense.waiting_check</key>

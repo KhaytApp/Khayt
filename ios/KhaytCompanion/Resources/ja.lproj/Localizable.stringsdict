@@ -352,6 +352,62 @@
 			<string>この iPhone の %d 件の変更はまだ届いていません。サンプルショップを開くには、先に設定からサインアウトしてください。</string>
 		</dict>
 	</dict>
+	<key>pair.left.signed_out</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>MacからこのiPhoneがサインアウトされ、%d件の変更がMacに届いていません。送信するにはそのMacともう一度ペアリングするか、ショップをこのiPhoneから削除してください。</string>
+		</dict>
+	</dict>
+	<key>pair.left.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>このiPhoneの%d件の変更がショップに届いていません。送信するには同じショップにもう一度接続するか、ショップをこのiPhoneから削除してください。</string>
+		</dict>
+	</dict>
+	<key>pair.left.warning_unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>ショップに届かなかった%d件の変更も削除され、元に戻せません。</string>
+		</dict>
+	</dict>
+	<key>pair.left.confirm_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%d件の変更ごと削除</string>
+		</dict>
+	</dict>
 	<key>cloud.adopt.delete_n</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -378,6 +434,48 @@
 			<string>d</string>
 			<key>other</key>
 			<string>この iPhone の %d 件の変更はまだ届いていません。ショップを置き換えると削除されます。</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>このiPhoneでまだ送信されていない%d件の変更も、{shop}に送られます。</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.waiting_unnamed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>このiPhoneでまだ送信されていない%d件の変更も、そのショップに送られます。</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.out_waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>このiPhoneで行った%d件の変更は、引き続きMacを待っています。</string>
 		</dict>
 	</dict>
 	<key>expense.waiting_check</key>

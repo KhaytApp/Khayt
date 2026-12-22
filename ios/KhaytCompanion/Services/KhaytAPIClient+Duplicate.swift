@@ -20,7 +20,7 @@ extension KhaytAPIClient {
     }
 
     #if DEBUG
-    /// `-KhaytDuplicateShot sheet|made` with the sample shop: the job page
+    /// `-KhaytDuplicateShot sheet|made|held|old` with the sample shop: the job page
     /// offers Duplicate and opens its sheet (as typed, or as the host answered),
     /// for screenshots. Debug builds only.
     nonisolated(unsafe) static var debugDuplicateShot: String?
@@ -89,11 +89,30 @@ extension KhaytAPIClient {
         if let held = PendingRoutes.entry(shop: shop, form: form) {
             // Sent before and never answered: only the same request again.
             guard held.digest == digest else { throw DuplicateProblem.refused(L10n.tr("route.pending_differs")) }
+            guard DuplicateAsk.mayAskAgain(held) else { throw DuplicateProblem.refused(L10n.tr("dup.held.old")) }
             key = held.key
         } else {
             key = UUID().uuidString
-            PendingRoutes.hold(.init(shop: shop, form: form, key: key, digest: digest))
+            PendingRoutes.hold(.init(shop: shop, form: form, key: key, digest: digest, sentAt: Date(), body: bytes))
         }
+        return try await sendDuplicate(id, bytes: bytes, key: key, shop: shop, pause: pause)
+    }
+
+    /// "Ask again": the held try's own bytes under its own key, so a copy
+    /// already made is answered, never made twice.
+    func duplicateAgain(_ id: String,
+                        pause: (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) })
+        async throws -> DuplicateAsk.Made {
+        guard settings.device != nil else { throw DuplicateProblem.refused(L10n.tr("dup.needs_key")) }
+        let shop = routeShop
+        guard let held = PendingRoutes.entry(shop: shop, form: DuplicateAsk.form(id)), let bytes = held.body,
+              DuplicateAsk.mayAskAgain(held) else { throw DuplicateProblem.refused(L10n.tr("dup.held.old")) }
+        return try await sendDuplicate(id, bytes: bytes, key: held.key, shop: shop, pause: pause)
+    }
+
+    private func sendDuplicate(_ id: String, bytes: Data, key: String, shop: String,
+                               pause: (Double) async -> Void) async throws -> DuplicateAsk.Made {
+        let form = DuplicateAsk.form(id)
         for attempt in 0..<Self.duplicateTries {
             let signing = Signing()
             var outcome = DuplicateAsk.Outcome.unknown
@@ -123,7 +142,7 @@ extension KhaytAPIClient {
                 break
             }
         }
-        // Kept: Save again sends this same request, and the host replays.
+        // Kept: Ask again sends this same request, and the host replays.
         throw DuplicateProblem.unknown
     }
 }

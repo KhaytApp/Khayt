@@ -121,7 +121,11 @@ struct DiagnosticsSheet: View {
 
     /// "refused: wrong shop · 2 min. ago · …1ec56f"
     static func refusedValue(_ r: SyncDiagnostics.Refusal, when: String, shopTail: String?) -> String {
-        let name = L10n.tr(r == .wrongShop ? "diag.refused.wrong_shop" : "diag.refused.empty")
+        let name = switch r {
+        case .wrongShop: L10n.tr("diag.refused.wrong_shop")
+        case .empty: L10n.tr("diag.refused.empty")
+        case .unanswered: L10n.tr("diag.refused.unanswered")
+        }
         return [name, when, shopTail.map { "…" + $0 }].compactMap { $0 }.joined(separator: " · ")
     }
 

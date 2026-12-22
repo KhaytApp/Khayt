@@ -10,6 +10,10 @@ import KhaytCore
 /// sees that key or the passphrase; without it the phone would hold a token to
 /// a box it cannot open.
 struct CloudSignInSheet: View {
+    /// Opened from Settings to answer "Is this your shop?": the two shops are
+    /// read again first.
+    var comparing = false
+
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
 
@@ -22,6 +26,8 @@ struct CloudSignInSheet: View {
     /// The sign-in worked, but its first pull was refused: the shop is not
     /// the book's, or its copy is empty. Signed in, and nothing adopted.
     @State private var refusal: CloudSync.Refusal?
+    /// "Not my shop" was the answer: said above the sign-in fields.
+    @State private var signedOut: String?
     @State private var confirmAdopt = false
     /// What replacing the shop deletes, counted as the button is tapped
     /// (unsent, held for the owner, waiting routes), as Sign out does.
@@ -33,7 +39,43 @@ struct CloudSignInSheet: View {
 
     var body: some View {
         NavigationStack {
+            if case .whichShop(let question)? = refusal {
+                CloudShopQuestionView(question: question, busy: busy, problem: problem,
+                                      yes: { Task { await useAskedShop() } }, notMine: { notMyShop(question) })
+                    .background(KhaytDesign.bg)
+                    .navigationTitle(L10n.tr("cloud.title"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    // No answer: nothing is adopted, and Settings asks again.
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } } }
+            } else if comparing, signedOut == nil, refusal == nil {
+                Group {
+                    if let problem {
+                        Text(problem).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.danger).padding()
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(L10n.tr("cloud.title"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } } }
+                .task { await compare() }
+            } else {
+                form
+            }
+        }
+    }
+
+    private var form: some View {
             Form {
+                if let signedOut {
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L10n.tr("cloud.ask.out_title")).font(.khayt(15, .semibold, relativeTo: .body))
+                            Text(signedOut).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.textDim)
+                        }
+                    }
+                }
                 Section(footer: Text(L10n.tr("cloud.signin.account_footer"))) {
                     TextField(L10n.tr("cloud.signin.email"), text: $email)
                         .textContentType(.username)
@@ -73,7 +115,46 @@ struct CloudSignInSheet: View {
             } message: {
                 Text(Self.adoptMessage(unsent: unsentAtAdopt, held: api.heldAtSignOut))
             }
+    }
+
+    /// The two shops as they are now. Settled meanwhile (the Mac's book names
+    /// its cloud shop since): nothing left to ask.
+    private func compare() async {
+        if case .refused(let why)? = await api.syncThroughCloud() { refusal = why; return }
+        if let said = api.cloudProblem { problem = said } else { dismiss() }
+    }
+
+    /// "Yes": this is the shop on this phone.
+    private func useAskedShop() async {
+        guard !busy else { return }
+        busy = true
+        problem = nil
+        defer { busy = false }
+        // A round begun before the answer would ask again: it goes first.
+        if api.cloudRoundRunning { _ = await api.syncThroughCloud() }
+        api.confirmCloudShop()
+        if case .refused(let why)? = await api.syncThroughCloud() {
+            refusal = why
+            CompanionHaptics.warning()
+        } else if api.cloudQuestion != nil {
+            // The pull did not happen. The answer stands for the next one.
+            problem = api.cloudProblem ?? L10n.tr("cloud.busy")
+            CompanionHaptics.warning()
+        } else {
+            if !email.isEmpty { CloudSession.rememberEmail(email.trimmingCharacters(in: .whitespaces)) }
+            CompanionHaptics.success()
+            dismiss()
         }
+    }
+
+    /// "Not my shop": signed out of Khayt Cloud, and nothing else changes.
+    private func notMyShop(_ question: CloudShopQuestion) {
+        api.signOutOfCloud()
+        signedOut = question.signedOutWords(macLinked: api.settings.isMacLinked)
+        refusal = nil
+        problem = nil
+        password = ""
+        passphrase = ""
     }
 
     /// The sign-in stands, the book is untouched. The way out is the right
@@ -138,6 +219,7 @@ struct CloudSignInSheet: View {
     private func signIn() async {
         busy = true
         problem = nil
+        signedOut = nil
         defer { busy = false }
         do {
             if let refused = try await api.signInToCloud(url: server.trimmingCharacters(in: .whitespaces),
