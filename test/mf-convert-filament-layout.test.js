@@ -81,3 +81,48 @@ test('a file that does not say whose the values are: nothing is converted, whate
   assert.deepEqual(kept.cfg.filament_colour, SIX.filament_colour);
   assert.ok(kept.report.warnings.some((w) => /several values per filament/.test(w)));
 });
+
+test('Snapmaker Orca\'s own layout is reduced for a Bambu printer too, with nothing moved', () => {
+  const flow = V.find((c) => /^Snapmaker Orca 2\.4/.test(c.name));
+  const { cfg } = to(flow.config, { targetId: 'bambu-p1s' });
+  assert.deepEqual(cfg.nozzle_temperature, ['220', '245']);
+  assert.deepEqual(cfg.filament_max_volumetric_speed, ['20', '15']);
+  assert.deepEqual(cfg.filament_flow_step_size, ['1', '1']);
+});
+
+/** Six filaments, eleven rows: the last one has no High Flow row. */
+const ELEVEN = { ...SIX };
+for (const k of ['filament_self_index', 'filament_extruder_variant', 'nozzle_temperature']) ELEVEN[k] = SIX[k].slice(0, 11);
+
+test('split into plates for a Bambu printer: each slot keeps the temperature of its own colour', () => {
+  const { cfg, report } = to(ELEVEN, { targetId: 'bambu-p1s', plateColours: [0, 1, 2, 3, 4, 5] });
+  assert.ok(report.plateColours, 'the plate was reduced to four slots');
+  assert.equal(cfg.filament_colour.length, 4);
+  assert.deepEqual(cfg.filament_self_index, ['1', '2', '3', '4']);
+  cfg.filament_colour.forEach((c, i) => assert.equal(cfg.nozzle_temperature[i], String(201 + SIX.filament_colour.indexOf(c.toUpperCase())), `slot ${i + 1}`));
+});
+
+test('eleven values that do not say whose they are: a Bambu printer\'s colours are not moved, split or merged', () => {
+  const unclear = { ...ELEVEN, filament_self_index: undefined };
+  for (const opts of [{ slotMap: [1, 0, 2, 3, 4, 5] }, { plateColours: [0, 1, 2, 3, 4, 5] }, { mergeToSlots: true }]) {
+    const { cfg, report } = to(unclear, { targetId: 'bambu-p1s', ...opts });
+    assert.deepEqual(cfg.filament_colour, SIX.filament_colour, JSON.stringify(opts));
+    assert.deepEqual(cfg.nozzle_temperature, ELEVEN.nozzle_temperature);
+    assert.ok(report.warnings.some((w) => /several values per filament/.test(w)), JSON.stringify(report.warnings));
+  }
+});
+
+test('split into plates with room for every filament: nothing moves, so a Bambu printer keeps its long lists', () => {
+  const { cfg } = to(FOUR, { targetId: 'bambu-p1s', plateColours: [0, 2] });
+  assert.deepEqual(cfg.nozzle_temperature, FOUR.nozzle_temperature);
+});
+
+test('longer lists that hold one value throughout do not stop a colour from moving', () => {
+  const { cfg } = to({ filament_colour: ['#FF0000', '#00AA00', '#0000FF'], nozzle_temperature: Array(4).fill('220') }, { targetId: 'bambu-p1s', slotMap: [2, 1, 0] });
+  assert.deepEqual(cfg.filament_colour, ['#0000FF', '#00AA00', '#FF0000']);
+});
+
+test('a longer list that is not a per-hot-end setting does not stop a colour from moving', () => {
+  const { cfg } = to({ ...FOUR, filament_nozzle_map: ['0', '0', '0', '0', '0'] }, { targetId: 'bambu-p1s', slotMap: [1, 0, 2, 3] });
+  assert.deepEqual(cfg.nozzle_temperature, ['245', '220', '230', '215']);
+});
