@@ -220,25 +220,27 @@ struct LanPhonePrinterSendTests {
         // The same send again, however fresh this time: told that it was refused.
         let repeated = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
                                                    relayedAt: now, now: now)
-        #expect(repeated.0 == 200 && Self.json(repeated.1)["state"] == .string("failed"))
-        #expect(Self.json(repeated.1)["reason"] == .string("start-refused") && Self.json(repeated.1)["why"] == .string("stale"))
+        #expect(repeated.0 == stale.0 && repeated.1 == stale.1, "the same answer, not a new judgement")
+        let status = Self.json(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now).1)
+        #expect(status["state"] == .string("failed") && status["reason"] == .string("start-refused") && status["why"] == .string("stale"))
         shop.phoneSends.release(Self.sendId)
         let fresh = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
                                                 relayedAt: now.addingTimeInterval(-39), now: now)
         #expect(Self.json(fresh.1)["reason"] == .string("not-found"))
+        shop.phoneSends.release(Self.sendId)
         let uploadOnly = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(false)), who: Self.me,
                                                      relayedAt: now.addingTimeInterval(-600), now: now)
         #expect(Self.json(uploadOnly.1)["reason"] == .string("not-found"))
-        #expect(shop.phoneSends.entries.isEmpty, "nothing refused is held as a send")
+        #expect(shop.phoneSends.entries.isEmpty, "a refused file is not held")
         // A machine the book has: refused before any file is looked at, sending nothing.
         if let machine = shop.machinesInUse.first {
             let (status, text) = await shop.phonePrinterSend(machine.id, body: Self.body(start: .bool(true)), who: Self.me)
             let reason = Self.json(text)["reason"]
             #expect(status == 409, "\(text)")
             #expect([.string("not-connected"), .string("not-watched"), .string("read-only")].contains(reason))
+            #expect(shop.phoneSends.entries[Self.sendId]?.state == "failed")
         }
         #expect(await shop.phonePrinterFiles("no-such", jobId: "S-1").0 == 404)
-        #expect(shop.phoneSends.entries.isEmpty)
     }
 
     @Test("a sendId already used: the same body is told how it went, another body is 409 changed")
@@ -326,12 +328,54 @@ struct LanPhonePrinterSendTests {
         #expect(again?.body == body)
         #expect(again?.answer(Self.sendId)["state"] == .string("failed"))
         #expect(again?.why == "bed-not-clear" && again?.message == nil, "not \"interrupted\"")
-        // The route: both late answers and the bed's go through it, and it never gives the claim back.
+    }
+
+    @Test("refused for the wrong filament, then asked again: the same answer, across a restart, whatever is loaded now")
+    func refusedForFilamentIsKept() async throws {
+        let shop = await Self.sampleShop()
+        let now = Date()
+        guard case .ok(let body) = PhonePrinterSend.readBody(Self.body(start: .bool(true))) else { Issue.record("body"); return }
+        let findings: JSONValue = .array([.object(["code": .string("wrong_material"), "severity": .string("block")])])
+        let answer = Shop.jsonText(["ok": .bool(false), "reason": .string("blocked"), "findings": findings])
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        let log = Self.logOn(file)
+        let claim = PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "sending", at: now)
+        #expect(log.put(Self.sendId, claim))
+        log.keepRefused(Self.sendId, claim, status: 422, answer: answer, reason: "blocked", ["findings": findings])
+        // The next morning, on a Mac started again. "M1" is no machine here: judged afresh
+        // it would be `not-found`, so this is the first answer and nothing was asked.
+        shop.phoneSends = Self.logOn(file)
+        let morning = now.addingTimeInterval(20 * 3600)
+        let again = await shop.phonePrinterSend("M1", body: Self.body(start: .bool(true)), who: Self.me, relayedAt: morning, now: morning)
+        #expect(again.0 == 422 && again.1 == answer)
+        #expect(Self.json(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: morning).1)["reason"] == .string("blocked"))
+    }
+
+    @Test("every refused start is kept but busy; a file alone is not; one that cannot be written down is held till a restart")
+    func whichRefusalsAreKept() async throws {
+        let shop = await Self.sampleShop()
+        _ = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me)
+        #expect(shop.phoneSends.entries[Self.sendId]?.refused?.status == 404)
+        shop.phoneSends.release(Self.sendId)
+        _ = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(false)), who: Self.me)
+        #expect(shop.phoneSends.entries.isEmpty)
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
-        #expect(src.components(separatedBy: "return refuseStart(").count - 1 == 3)
-        #expect(!src.contains("refuse(409, \"stale\")") && !src.contains(" refuse(409, \"start-refused\""))
-        let door = try #require(src.range(of: "func refuseStart("))
-        #expect(!src[door.lowerBound...].prefix(260).contains("release"))
+        #expect(src.contains("if body.start, reason != \"busy\" {"))
+
+        guard case .ok(let body) = PhonePrinterSend.readBody(Self.body(start: .bool(true))) else { Issue.record("body"); return }
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        try Data("not a log".utf8).write(to: file)
+        let log = Self.logOn(file)
+        #expect(log.damaged)
+        let claim = PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "sending", at: Date())
+        #expect(!log.put(Self.sendId, claim))
+        log.keepRefused(Self.sendId, claim, status: 500, answer: "{}", reason: "send-failed", [:])
+        #expect(log.startAfresh())
+        #expect(log.entries[Self.sendId]?.state == "failed", "clearing the list does not let it start")
     }
 
     @Test("how a send ended is written again when the disk was full the first time")
@@ -636,16 +680,17 @@ struct PhonePrinterSendReviewTests {
         let fn = try #require(src.range(of: "    func phonePrinterSend("))
         let body = String(src[fn.lowerBound...])
         let check = try #require(body.range(of: "if let held = phoneSends.entry(body.sendId, now: now)"))
-        let claim = try #require(body.range(of: "let kept = phoneSends.put(sendId, .init(machineId: machineId"))
+        let claim = try #require(body.range(of: "let kept = phoneSends.put(sendId, claim)"))
         // Code only: the comments there say "await" on purpose.
         let code = body[check.lowerBound..<claim.lowerBound].split(separator: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
         #expect(!code.contains { $0.contains("await") }, "an await here lets a second send in")
         let task = try #require(body.range(of: "Task { @MainActor"))
         let after = body[claim.upperBound..<task.lowerBound]
-        // The two `Self.refuse` left are inside the releasing `refuse` and the keeping `refuseStart`.
-        #expect(after.components(separatedBy: "return Self.refuse(").count == 3, "a refusal after the claim must settle it")
-        #expect(after.contains("phoneSends.finish(sendId, .startRefused(why))"))
+        // The one `Self.refuse` left is inside `refuse`, which settles the claim.
+        #expect(!after.contains("return Self.refuse("), "a refusal after the claim must settle it")
+        #expect(after.components(separatedBy: "Self.refuse(").count == 2)
+        #expect(after.contains("phoneSends.keepRefused(sendId, claim, "))
         #expect(after.contains("phoneSends.release(sendId)"))
     }
 

@@ -225,27 +225,32 @@ extension Shop {
             // `changed` only when it is NOT the same send: the same body to the same
             // printer over the other road (LAN, relay) is a retry, told how it went.
             guard held.machineId == machineId, held.body == body else { return Self.refuse(409, "changed") }
+            if let refused = held.refused { return (refused.status, refused.answer) }
             return (200, Self.jsonText(held.answer(body.sendId)))
         }
         // CLAIMED NOW, before the first await (Fable, #3504 review): this runs on
         // the main actor, so nothing else reads the log between the check above
         // and this line. A second request with the same sendId that arrives
         // while this one awaits the checks is a repeat, never a second send.
-        // A refusal below gives the claim back, but a START refused for the bed or for
-        // coming late is kept (`refuseStart`).
+        // A refusal below settles it (`refuse`).
         let sendId = body.sendId
-        let kept = phoneSends.put(sendId, .init(machineId: machineId, body: body, who: who, state: "sending", at: now))
+        let claim = PhoneSendLog.Entry(machineId: machineId, body: body, who: who, state: "sending", at: now)
+        let kept = phoneSends.put(sendId, claim)
+        // A REFUSED START STAYS REFUSED (the #3540 review, M1; Dev Hub, Dec 22): a phone
+        // that slept before it read this answer asks the same send again, perhaps the next
+        // morning, when somebody has cleared the bed or changed the spool: forgotten, it
+        // would start then with nobody expecting it. The repeat is given this same answer.
+        // A person who still wants it taps Send again, which is a new sendId. Only "busy"
+        // gives the claim back: the phone asks that one again itself. So does a file sent
+        // without a start, which moves nothing.
         func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
-            phoneSends.release(sendId)
-            return Self.refuse(status, reason, more)
-        }
-        // KEPT AS REFUSED (the #3540 review, M1): a phone that slept before it read this
-        // answer asks the same send again, perhaps the next morning, when somebody has
-        // cleared the bed: forgotten, it would start then with nobody expecting it. A
-        // person who wants it taps Send again, which is a new sendId.
-        func refuseStart(_ reason: String, why: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
-            phoneSends.finish(sendId, .startRefused(why))
-            return Self.refuse(409, reason, more)
+            let answer = Self.refuse(status, reason, more)
+            if body.start, reason != "busy" {
+                phoneSends.keepRefused(sendId, claim, status: answer.0, answer: answer.1, reason: reason, more)
+            } else {
+                phoneSends.release(sendId)
+            }
+            return answer
         }
         // NOT WRITTEN DOWN, NOT SENT: after a restart this Mac would not know the send,
         // and the phone's retry would print it a second time.
@@ -260,7 +265,7 @@ extension Shop {
             guard body.start, let relayedAt else { return false }
             return now.addingTimeInterval(Date().timeIntervalSince(arrived)).timeIntervalSince(relayedAt) > Self.relayedStartMaxAge
         }
-        if late() { return refuseStart("stale", why: "stale") }
+        if late() { return refuse(409, "stale") }
         let machine: Machine
         switch phoneSendMachine(machineId) {
         case .failure(let r): return refuse(r.status, r.reason)
@@ -290,9 +295,9 @@ extension Shop {
             return refuse(422, "blocked", ["findings": .array(found.filter(\.blocks).map(Self.findingJSON))])
         }
         if body.start, let why = phoneStartGate(machine) {
-            return refuseStart("start-refused", why: why, ["why": .string(why)])
+            return refuse(409, "start-refused", ["why": .string(why)])
         }
-        if late() { return refuseStart("stale", why: "stale") }
+        if late() { return refuse(409, "stale") }
         let start = body.start
         let jobId = job.id
         Task { @MainActor [weak self] in
@@ -361,7 +366,11 @@ final class PhoneSendLog {
         /// Why a start was refused at the last look (`start-refused`): a code the phone words.
         var why: String?
         var message: String?
+        /// What the phone was told when a start was refused, said again to a repeat.
+        var refused: Refused?
         let at: Double
+
+        struct Refused: Codable, Equatable { let status: Int; let answer: String }
 
         init(machineId: String, body: PhonePrinterSend.Body, who: String, state: String, at: Date) {
             self.machineId = machineId
@@ -433,7 +442,8 @@ final class PhoneSendLog {
         if let old, let before = try? JSONDecoder().decode([String: Entry].self, from: old) {
             stored.merge(before) { mine, _ in mine }
         }
-        entries = stored
+        // What is held already: a start refused while the file could not be read.
+        entries = stored.merging(entries) { inFile, _ in inFile }
         // A send still "sending" when this Mac started again was cut off by the
         // quit: it did not finish here, and nothing will finish it. Said as
         // failed, never left "sending" for a phone to wait on for a day.
@@ -479,6 +489,21 @@ final class PhoneSendLog {
     /// A claim given back: the send was refused before anything was sent.
     func release(_ sendId: String) {
         guard entries.removeValue(forKey: sendId) != nil else { return }
+        save()
+    }
+
+    /// A start refused before anything was sent, kept with its answer. When the file
+    /// cannot be written it is held until this Mac starts again.
+    func keepRefused(_ sendId: String, _ claim: Entry, status: Int, answer: String, reason: String,
+                     _ more: [String: JSONValue]) {
+        func text(_ key: String) -> String? { if case .string(let s)? = more[key] { return s }; return nil }
+        var e = claim
+        e.state = "failed"
+        e.reason = reason == "stale" ? "start-refused" : reason
+        e.why = reason == "stale" ? "stale" : text("why")
+        e.message = text("message")
+        e.refused = .init(status: status, answer: answer)
+        entries[sendId] = e
         save()
     }
 
