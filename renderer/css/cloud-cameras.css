@@ -1,0 +1,16 @@
+/* Settings › Khayt Cloud › "Cameras away from the shop" (renderer/cloud-cameras.js;
+ * Figma 7Iqw0GcrLLRW7CLDEhTa1P page 403:151). The switch is .iu-switch (styles.css). */
+.cloud-cameras { margin: 14px 0 8px; }
+.cloud-cameras-title { margin: 0 0 8px; font-size: var(--fs-body, 14px); font-weight: 600; }
+.cloud-cameras-card { border: 1px solid var(--border); border-radius: var(--r-md, 8px); padding: 10px 12px; }
+.cloud-cameras-head { display: flex; align-items: center; gap: 8px; }
+.cloud-cameras-card.dim .cloud-cameras-head { color: var(--text-muted); }
+.cloud-cameras-card.dim .iu-switch { opacity: .45; }
+.cloud-cameras-caption { margin: 6px 0 0; font-size: var(--fs-meta, 12px); color: var(--text-muted); line-height: 1.4; }
+.cloud-cameras-sending { margin: 6px 0 0; font-size: var(--fs-meta, 12px); line-height: 1.4; }
+.cloud-cameras-problem {
+  margin: 8px 0 0; padding: 6px 10px; border-radius: var(--r-sm, 6px);
+  font-size: var(--fs-meta, 12px); line-height: 1.4;
+  color: var(--danger, #c62828);
+  background: color-mix(in srgb, var(--danger, #c62828) 10%, transparent);
+}

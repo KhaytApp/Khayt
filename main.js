@@ -8205,6 +8205,62 @@ const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').cre
   log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
 });
 app.on('will-quit', () => { try { livePrinterPublisher.stop(); } catch (_) { /* quitting */ } });
+
+/* "Use this computer for cameras" (Settings › Khayt Cloud; Figma 403:151): a printer's
+ * camera to a phone away from the shop's Wi-Fi, sealed with the shop's key, only while
+ * someone watches (lib/main/cloud-camera-uploader.js; the Mac's CloudCameraUploader).
+ * The same session rule as the publisher above. Started at unlock; stopped at lock and
+ * at quit. The camera's address, the key, the token and the frames are never logged. */
+const cloudCameraUploader = require('./lib/main/cloud-camera-uploader.js').createCloudCameraUploader({
+  session: () => livePrinterSession(),
+  allowed: () => outboundGate.check('cloud').allowed === true,
+  client: {
+    getUploader: (s) => cloudClient.getCameraUploader(s.url, s.shopId, s.token),
+    setUploader: (s, on) => cloudClient.setCameraUploader(s.url, s.shopId, s.token, on),
+    getWatched: (s) => cloudClient.getCameraWatched(s.url, s.shopId, s.token),
+    putFrame: (s, machine, body) => cloudClient.putCameraFrame(s.url, s.shopId, s.token, machine, body),
+    openLive: (s, o) => cloudClient.openLiveLines(s.url, s.shopId, s.token, o),
+  },
+  machines: () => (lanServerStore && Array.isArray(lanServerStore.machines) ? lanServerStore.machines : []),
+  hasCamera: (m) => require('./lib/webcam.js').hasCamera(m),
+  still: (id) => require('./lib/main/webcam-proxy.js').fetchStill(lanServerStore, id),
+  // Decoded once per frame (its size already checked from the header), re-encoded per rung.
+  decode: (buf) => {
+    const { nativeImage } = require('electron');
+    const img = nativeImage.createFromBuffer(buf);
+    if (img.isEmpty()) return null;
+    const s = img.getSize();
+    return {
+      encode: (side, quality) => {
+        const small = Math.max(s.width, s.height) > side
+          ? img.resize(s.width >= s.height ? { width: side, quality: 'good' } : { height: side, quality: 'good' })
+          : img;
+        const z = small.getSize();
+        return { jpeg: small.toJPEG(quality), w: z.width, h: z.height };
+      },
+    };
+  },
+  seal: (plain, dek) => require('./lib/sync-crypto.js').encryptStore(plain, dek),
+  keepAwake: require('./lib/main/camera-keep-awake.js').createCameraKeepAwake(),
+  declined: require('./lib/main/cloud-camera-uploader.js').createDeclinedMemory({
+    fs, path: path.join(app.getPath('userData'), 'cloud-camera-declined.json') }),
+  changed: () => {
+    try { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('hub:cloud-cameras-changed'); } catch (_) { /* no window */ }
+  },
+  log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
+});
+app.on('will-quit', () => { try { cloudCameraUploader.shutdown(); } catch (_) { /* quitting */ } });
+// The row's state as main knows it: no network, so a redraw on 'changed' costs nothing (Fable H1).
+ipcMain.handle('hub:cloud-cameras-state', () => {
+  try { return cloudCameraUploader.state(); } catch (_) { return { shown: false }; }
+});
+// Asks Khayt Cloud who holds the place: only when the row is opened.
+ipcMain.handle('hub:cloud-cameras-refresh', async () => {
+  try { return await cloudCameraUploader.refresh(); } catch (_) { return { shown: false }; }
+});
+ipcMain.handle('hub:cloud-cameras-set', async (_e, on) => {
+  try { return await cloudCameraUploader.setUsed(on === true); } catch (_) { return { ok: false, why: 'error' }; }
+});
 // Khayt Cloud's printer relay: a phone away from the shop's Wi-Fi pausing, stopping or sending to a
 // printer through this computer (lib/main/cloud-printer-relay.js; the Mac's CloudPrinterCommands).
 // The same session and gate as the live printers above; the same host as the LAN routes.
@@ -9071,7 +9127,7 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
     const dek = cloudClient.unlockWithPassphrase(String(passphrase || ''), keyset);
     startCloudSession(url, shopId, token, dek);
     return { ok: true };
-  } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
+  } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
 });
 
 /**
@@ -9138,6 +9194,8 @@ function startCloudSession(url, shopId, token, dek) {
   });
   // This computer's printers, to the phone away from the shop (a new unlock
   // forgets what the last session learned, a 401 included).
+  cloudCameraUploader.shutdown();
+  cloudCameraUploader.start();
   cloudPrinterRelay.stop();
   cloudPrinterRelay.start();
   livePrinterPublisher.stop();
@@ -9332,6 +9390,8 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
         try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
       },
     });
+    cloudCameraUploader.shutdown();
+    cloudCameraUploader.start();
     cloudPrinterRelay.stop();
     cloudPrinterRelay.start();
     livePrinterPublisher.stop();
@@ -9341,7 +9401,7 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
+ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudCameraUploader.shutdown(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
 ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {

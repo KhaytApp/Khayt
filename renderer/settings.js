@@ -3687,6 +3687,7 @@ function renderCloudSettings() {
         <button id="btnCloudDisconnect" class="btn danger small">${t('cloud.disconnect') || 'Sign out'}</button>
         <span id="cloudResult" style="font-size:var(--fs-meta, 12px);"></span>
       </div>
+      ${window.KhaytCloudCameras ? html`<div id="cloudCamerasRow"></div>` : ''}
       ${window.KhaytCloudShopData ? /* vouched: cloud-shop-data.js escapes its values (esc) */ rawHtml(window.KhaytCloudShopData.html(c)) : ''}
       ${(settings.cloud?.role || 'owner') === 'owner' ? html`
       <!-- A shop id is shop_282eb707… — not something anyone puts on a card. -->
@@ -3887,6 +3888,7 @@ function renderCloudSettings() {
   });
 
   el.querySelector('#btnCloudSignInAgain')?.addEventListener('click', () => openCloudSignInAgain(c));
+  if (connected && window.KhaytCloudCameras) window.KhaytCloudCameras.wire(el);
   if (connected && window.KhaytCloudShopData) window.KhaytCloudShopData.wire(el, c, renderCloudSettings, { signOut: signOutOfCloud, signIn: () => openCloudSignInAgain(c) });
   // A forgotten sync passphrase: the recovery key opens the data and a new passphrase is set
   // (Figma page 225:151, frames B, B2 and C).
