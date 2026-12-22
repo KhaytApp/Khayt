@@ -63,21 +63,41 @@ test('main notes the proof only after the check passed, from the book on disk', 
   assert.equal(main.split('ownerProvenAt = Date.now()').length, 2, 'noted in one place');
 });
 
-test('the PIN the window asks for is the owner\'s, not that of a staff title holding "admin"', () => {
+test('whose PIN the window asks for: the owner by role, in an old book by title, never just anyone with one', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-security.js'), 'utf8');
-  const at = src.indexOf('  function getAdminOperator()');
-  const get = (operators) => new Function('operators', `${src.slice(at, src.indexOf('\n  }\n', at) + 5)}; return getAdminOperator();`)(operators);
+  const at = src.indexOf('  const ADMIN_TITLES = ');
+  const body = src.slice(at, src.indexOf('\n  }\n', at) + 5);
+  const get = (operators) => { const o = new Function('operators', `${body}; return getAdminOperator();`)(operators); return o && o.id; };
   const owner = { id: 'o', role: 'مسؤول', roleKey: 'owner', pinHash: 'H' };
   const helper = { id: 'm', role: 'Admin assistant', roleKey: 'manager', pinHash: 'M' };
-  assert.equal(get([helper, owner]).id, 'o');
-  assert.equal(get([helper, { ...owner, active: false }]).id, 'm', 'as before without an owner');
+  const old = (id, role) => ({ id, role, pinHash: 'P' });
+  assert.equal(get([helper, owner]), 'o');
+  assert.equal(get([helper, { ...owner, pinHash: undefined }]), 'o', 'an owner without a PIN is still whose PIN is set');
+  assert.equal(get([{ ...owner, id: 'x', pinHash: undefined }, owner]), 'o');
+  assert.equal(get([helper]), null, 'roles set and nobody is the owner: only the recovery code');
+  assert.equal(get([helper, { ...owner, active: false }]), null);
+  assert.equal(get([old('t', 'Technician'), old('a', 'مدير')]), 'a', 'an old book: the title the lock gave');
+  assert.equal(get([old('b', 'Admin assistant'), old('a', 'Admin')]), 'a');
+  assert.equal(get([old('t', 'Technician'), old('s', 'Shop admin')]), 's');
+  assert.equal(get([old('me', 'Boss')]), 'me', 'the only person there is');
+  assert.equal(get([old('t', 'Technician'), old('s', 'Sales')]), null);
+  assert.equal(get([]), null);
+  const titles = new Function(`${body}; return ADMIN_TITLES;`)();
+  assert.deepEqual([...titles].sort(), require('../lib/main/printer-permission.js').ADMIN_TITLES.map((x) => x.toLowerCase()).sort());
+});
+
+test('each refusal has its own sentence, and changing a PIN nobody holds says so', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'settings.js'), 'utf8');
+  assert.match(src, /error === 'owner_only'\) toast\(t\('set\.full_wipe_owner_only'\)/);
+  assert.match(src, /error === 'owner_sign_in'\) toast\(t\('set\.full_wipe_owner_sign_in'\)/);
+  assert.match(src, /async function openChangePinModal\(\) \{\s*if \(!getAdminOperator\(\)\) \{ toast\(t\('sec\.no_owner'\)/);
 });
 
 test('no language says a wipe is the way back in after losing the PIN and the code', () => {
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'renderer', 'locales'))) {
     const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'locales', f), 'utf8');
     const say = (k) => JSON.parse((src.match(new RegExp(`"${k.replace(/\./g, '\\.')}": (".*?[^\\\\]"),?\\n`)) || [])[1] || '""');
-    assert.ok(say('set.full_wipe_owner_only'), `${f} has the refusal`);
+    for (const k of ['set.full_wipe_owner_only', 'set.full_wipe_owner_sign_in', 'sec.no_owner']) assert.ok(say(k), `${f}: ${k}`);
     assert.doesNotMatch(say('sec.recovery_file_warn'), /wipe|مسح|Löschen|borrado|effacement|消去|apagar|silin|清除/i, f);
   }
 });

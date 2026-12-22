@@ -303,7 +303,7 @@
    "provenAt": 0,
    "expect": {
     "ok": false,
-    "error": "owner_only"
+    "error": "owner_sign_in"
    }
   },
   {
@@ -336,7 +336,7 @@
    "provenAt": 0,
    "expect": {
     "ok": false,
-    "error": "owner_only"
+    "error": "owner_sign_in"
    }
   }
  ],
@@ -561,6 +561,66 @@
    "stored": "H-owner",
    "forOperatorId": "o",
    "expect": true
+  },
+  {
+   "name": "an owner by an old Arabic title, the lock off",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": false
+     },
+     "operators": [
+      {
+       "id": "o",
+       "role": "مدير",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "role": "فني",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-owner",
+   "forOperatorId": "o",
+   "expect": true
+  },
+  {
+   "name": "staff in that same old book",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": false
+     },
+     "operators": [
+      {
+       "id": "o",
+       "role": "مدير",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "role": "فني",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-man",
+   "forOperatorId": "m",
+   "expect": false
   },
   {
    "name": "no hash at all, in a book without a recovery code",

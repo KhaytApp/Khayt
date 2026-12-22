@@ -7572,6 +7572,7 @@ async function fullWipeData() {
   }
   const wipeRes = await window.hubAPI.requestFullWipe();
   if (wipeRes?.error === 'owner_only') toast(t('set.full_wipe_owner_only'), 'error', 7000);
+  if (wipeRes?.error === 'owner_sign_in') toast(t('set.full_wipe_owner_sign_in'), 'error', 7000);
 }
 
 function renderSecuritySettings() {
@@ -7673,6 +7674,7 @@ function showRecoveryCodeModal(code, title) {
 }
 
 async function openChangePinModal() {
+  if (!getAdminOperator()) { toast(t('sec.no_owner'), 'error', 7000); return; }
   const verified = await pinOrRecoveryModal({ title: t('sec.change_pin'), message: t('sec.verify_body') });
   if (!verified) return;
   openFormModal({

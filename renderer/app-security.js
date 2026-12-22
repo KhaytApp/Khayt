@@ -134,14 +134,22 @@
     return !!(settings?.securityEnabled && settings?.recoveryCodeHash);
   }
 
+  /** lib/main/printer-permission.js ADMIN_TITLES, lower case (a test keeps them equal). */
+  const ADMIN_TITLES = ['admin', 'مدير', 'administrator', 'administrador', 'administrateur', 'yönetici', '管理者', '管理员'];
+
   function getAdminOperator() {
-    // The owner by access level first: the title is free text, in any language,
-    // and a staff title holding "admin" is not the owner.
-    const owner = (operators || []).find(o => o && o.active !== false && o.roleKey === 'owner' && o.pinHash);
-    if (owner) return owner;
-    const admins = (operators || []).filter(o => (o.role || '').toLowerCase().includes('admin'));
-    if (admins.length) return admins[0];
-    return (operators || []).find(o => o.pinHash) || null;
+    // The owner by access level: the title is free text, in any language, and a
+    // staff title holding "admin" is not the owner. An owner without a PIN is
+    // still the one whose PIN is changed; the check then takes the recovery code.
+    const ops = (operators || []).filter(o => o && o.active !== false);
+    const owners = ops.filter(o => o.roleKey === 'owner');
+    if (owners.length) return owners.find(o => o.pinHash) || owners[0];
+    if (ops.some(o => o.roleKey)) return null;
+    // A book from before access levels: the admin title the lock gave, in any
+    // language, then a title holding "admin", then the only person there is.
+    const title = o => String(o.role || '').trim().toLowerCase();
+    return ops.find(o => ADMIN_TITLES.includes(title(o))) || ops.find(o => title(o).includes('admin'))
+      || (ops.length === 1 ? ops[0] : null);
   }
 
   function buildRecoveryCodeFile(code) {
