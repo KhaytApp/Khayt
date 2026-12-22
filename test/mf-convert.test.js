@@ -273,7 +273,7 @@ test('convert bandSwap is a no-op when the model is NOT vertically banded (falls
 });
 
 test('a Prusa file already set up for the chosen printer gets its bed_shape and max_print_height', () => {
-  const cfg = 'printer_model = XL5IS\nstart_gcode = G28 ; home\\nG29\nnozzle_diameter = 0.4,0.4,0.4,0.4,0.4\nbed_shape = 0x0,250x0,250x210,0x210\nmax_print_height = 210\nfilament_colour = #FF0000;#00FF00;#0000FF;#FFFF00;#FFFFFF\n';
+  const cfg = 'printer_model = XL5IS\nstart_gcode = M862.3 P "XL"\\nG28\nnozzle_diameter = 0.4,0.4,0.4,0.4,0.4\nbed_shape = 0x0,250x0,250x210,0x210\nmax_print_height = 210\nfilament_colour = #FF0000;#00FF00;#0000FF;#FFFF00;#FFFFFF\n';
   const src = writeZip([{ name: '3D/3dmodel.model', data: MODEL }, { name: 'Metadata/Slic3r_PE.config', data: cfg }, { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' }]);
   const r = convert(src, { targetId: 'prusa-xl-5t' }); // 360×360×360
   assert.equal(r.ok, true);
@@ -384,7 +384,7 @@ test('Prusa flavour: a real commented Slic3r_PE.config is read and really rewrit
   assert.equal(a.meta.layerHeight, 0.15);
   assert.deepEqual(a.meta.bed, { x: 250, y: 210 });
 
-  const own = REAL_PRUSA_CFG.replace('printer_model = MK3S', 'printer_model = MK4SMMU3').replace('Original Prusa MK3S', 'My MMU3') + '; start_gcode = G28 ; home\\nG29\n';
+  const own = REAL_PRUSA_CFG.replace('printer_model = MK3S', 'printer_model = MK4SMMU3').replace('Original Prusa MK3S', 'My MMU3') + '; start_gcode = M862.3 P "MK4S"\\nG28\n';
   const r = convert(writeZip([
     { name: '3D/3dmodel.model', data: MODEL },
     { name: 'Metadata/Slic3r_PE.config', data: own },
@@ -409,7 +409,7 @@ test('Prusa flavour: a real commented Slic3r_PE.config is read and really rewrit
 test('Prusa flavour: a field that is not in the file is not reported as changed', () => {
   const src = writeZip([
     { name: '3D/3dmodel.model', data: MODEL },
-    { name: 'Metadata/Slic3r_PE.config', data: '; printer_model = XL5IS\n; start_gcode = G28 ; home\\nG29\n; filament_colour = #AA0000\n' },
+    { name: 'Metadata/Slic3r_PE.config', data: '; printer_model = XL5IS\n; start_gcode = M862.3 P "XL"\\nG28\n; filament_colour = #AA0000\n' },
     { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' },
   ]);
   const r = convert(src, { targetId: 'prusa-xl-5t' });
@@ -418,7 +418,7 @@ test('Prusa flavour: a field that is not in the file is not reported as changed'
 });
 
 test('Prusa flavour: filament_colour list + printer_model rewrite (uncommented form)', () => {
-  const cfg = 'printer_model = MK4ISMMU3\nstart_gcode = G28 ; home\\nG29\nnozzle_diameter = 0.4\nfilament_colour = #AA0000;#00BB00;#0000CC\n';
+  const cfg = 'printer_model = MK4ISMMU3\nstart_gcode = M862.3 P "MK4"\\nG28\nnozzle_diameter = 0.4\nfilament_colour = #AA0000;#00BB00;#0000CC\n';
   const src = writeZip([
     { name: '3D/3dmodel.model', data: MODEL },
     { name: 'Metadata/Slic3r_PE.config', data: cfg },

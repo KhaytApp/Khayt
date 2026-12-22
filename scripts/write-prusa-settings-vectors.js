@@ -15,6 +15,7 @@ const CASES = [
   ['converted before: another printer in the notes', real({ model: 'COREONE', preset: 'Prusa CORE One HF0.4 nozzle', notes: ['MK3'] }), 'prusa-core-one'],
   ['converted before: the start code checks for another printer', real({ model: 'XL5IS', preset: 'Original Prusa XL - 5T Input Shaper 0.4 nozzle', check: 'COREONE', tools: 5 }), 'prusa-xl-5t'],
   ['converted before: two tools on a five-tool XL', real({ model: 'XL5IS', preset: 'Original Prusa XL - 5T Input Shaper 0.4 nozzle', notes: ['XLIS'], check: 'XL', tools: 2 }), 'prusa-xl-5t'],
+  ['nothing says whose start code it is', real({ model: 'MK4S', preset: 'My printer' }), 'prusa-mk4s'],
   ['no start code', real({ model: 'MK4S', hasStart: false }), 'prusa-mk4s'],
   ['no part list', real({ model: 'MK4S', hasParts: false }), 'prusa-mk4s'],
   ['not a Prusa printer', real({ model: 'MK4S' }), 'snapmaker-u1'],

@@ -84,6 +84,31 @@ test('a file an earlier Khayt renamed is caught: the notes still name the old pr
   assert.deepEqual(r.report.notices.map((n) => n.code), ['prusa_reconvert', 'prusa_pick_first', 'prusa_layout']);
 });
 
+test('a renamed file that says nowhere whose start code it holds is not taken for this printer\'s', () => {
+  const r = convert(project({ printer_model: 'MK4S', printer_settings_id: 'My printer', printer_notes: '' }), { targetId: 'prusa-mk4s' });
+  assert.equal(text(r, 'Metadata/Slic3r_PE.config'), null);
+  assert.equal(r.report.notices[0].code, 'prusa_reconvert');
+});
+
+test('after converting, the notices stay on screen until they are closed', () => {
+  const at = (f) => fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8');
+  assert.match(at('converter.js'), /notices\.map\(noticeText\)\.join\([^)]*\), \{ sticky: true \}/);
+  const toast = /^function toast\([\s\S]*?^}/m.exec(at('shell.js'))[0];
+  const made = [];
+  const node = () => { const n = { dataset: {}, style: {}, kids: [], cls: new Set(), appendChild: (k) => n.kids.push(k), addEventListener: (_e, f) => { n.click = f; }, remove: () => { n.gone = true; }, classList: { add: (k) => n.cls.add(k) } }; return n; };
+  const box = { appendChild: (n) => made.push(n), querySelectorAll: (q) => made.filter((n) => !n.gone && n.cls.has('sticky') === (q === '.toast.sticky')) };
+  let timers = 0;
+  const show = new Function('$', 't', 'document', 'setTimeout', `${toast}; return toast;`)(() => box, (k) => k, { createElement: node }, () => { timers++; });
+  show('first pick the printer', 'warning', 5200, { sticky: true });
+  assert.equal(timers, 0, 'nothing takes it away');
+  for (let i = 0; i < 9; i++) show('note ' + i);
+  assert.equal(made[0].gone, undefined, 'other notes do not push it out');
+  show('first pick the printer', 'warning', 5200, { sticky: true });
+  assert.equal(made.filter((n) => !n.gone && n.cls.has('sticky')).length, 1, 'said once');
+  made.at(-1).kids[0].click();
+  assert.equal(made.at(-1).gone, true);
+});
+
 test('a custom Prusa printer follows the same rule', () => {
   const custom = { id: 'mine', name: 'My Prusa', flavour: 'prusa', maxColors: 1, bed: { x: 250, y: 210, z: 220 }, nozzle: 0.4, printerModel: 'MINE' };
   const r = convert(project(), { targetId: 'mine', targetProfile: custom });
