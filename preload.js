@@ -509,6 +509,9 @@ const hubAPI = {
   openFirewallSettings: () => ipcRenderer.invoke('hub:open-firewall-settings'),
   listLanDevices: ()       => ipcRenderer.invoke('hub:lan-devices-list'),
   removeLanDevice: (id)    => ipcRenderer.invoke('hub:lan-device-remove', id),
+  // The list of sends from phones: { damaged }, and starting a new one in place of a damaged one.
+  phoneSendsState: ()      => ipcRenderer.invoke('hub:phone-sends-state'),
+  phoneSendsClear: ()      => ipcRenderer.invoke('hub:phone-sends-clear'),
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). No
   // screen calls these yet; main decides who may, and the switch is main's.
   phonePairState: ()       => ipcRenderer.invoke('hub:phone-pair-state'),

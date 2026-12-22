@@ -30,7 +30,9 @@ const noop = () => {};
 const seal = (s) => Buffer.from(Buffer.from(s, 'utf8').map((b) => b ^ 0x5a));
 const unseal = (b) => Buffer.from(b.map((x) => x ^ 0x5a)).toString('utf8');
 // A printer reading as the poll leaves it (lib/printer-poll-cache.js): a state, and when it was read.
-const fresh = (state) => ({ state, lastUpdated: Date.now() });
+// It last changed what it was doing before the bed was said clear (bedClearedAt below).
+const QUIET_SINCE = Date.parse('2026-12-21T07:00:00.000Z');
+const fresh = (state) => ({ state, lastUpdated: Date.now(), lastActivityAt: QUIET_SINCE });
 const x25519Public = (raw) => crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b656e032100', 'hex'), raw]), format: 'der', type: 'spki' });
 
 let tmp, filesDir, handlers, store, sent, uploads, live, uploadGate, factsRead = 0, host = null, commands = [], commandAnswer = null;
@@ -241,7 +243,7 @@ test('an owner\'s phone sends and starts a print: 202, then printing; the run wr
   assert.equal(nosy.json.reason, 'unknown-send');
 });
 
-test('a start is refused, and nothing uploaded, when the printer is not idle; the sendId is given back', async () => {
+test('a start is refused, and nothing uploaded, when the printer is not idle; the same send again is refused the same', async () => {
   const owner = await enrolPhone('owner');
   const file = await gcodeId(owner);
   live.M1 = fresh('printing');
@@ -252,10 +254,15 @@ test('a start is refused, and nothing uploaded, when the printer is not idle; th
     assert.equal(r.res.status, 409, r.text);
     assert.deepEqual(r.json, { ok: false, reason: 'start-refused', why: 'not-idle' });
     assert.equal(uploads.length, before);
-    // Upload-only has no start gate, and the same sendId is free again.
-    const up = await call(owner, 'POST', '/api/printer/M1/send', { sendId: id, jobId: 'J1', file, start: false });
+    live.M1 = fresh('ready');
+    const again = await call(owner, 'POST', '/api/printer/M1/send', { sendId: id, jobId: 'J1', file, start: true });
+    assert.deepEqual([again.res.status, again.json], [409, r.json]);
+    live.M1 = fresh('printing');
+    // Upload-only has no start gate; another tap is another sendId.
+    const next = sendId();
+    const up = await call(owner, 'POST', '/api/printer/M1/send', { sendId: next, jobId: 'J1', file, start: false });
     assert.equal(up.res.status, 202, up.text);
-    assert.equal((await settled(owner, id)).json.state, 'sent');
+    assert.equal((await settled(owner, next)).json.state, 'sent');
   } finally { live.M1 = fresh('ready'); }
 });
 
@@ -369,7 +376,7 @@ test('the start gate is asked once more right before the bytes go: a printer tha
     live.M1 = fresh('printing');       // someone started a print at the printer meanwhile
     open();
     const s = await settled(owner, id);
-    assert.deepEqual(s.json, { ok: true, sendId: id, state: 'failed', reason: 'refused', message: 'not-idle' });
+    assert.deepEqual(s.json, { ok: true, sendId: id, state: 'failed', reason: 'start-refused', why: 'not-idle' });
     assert.equal(uploads.length, before, 'nothing uploaded');
   } finally { uploadGate = null; live.M1 = fresh('ready'); open && open(); }
 });
@@ -517,4 +524,12 @@ test('main.js runs the relay through the same host, with the live printers\' ses
   assert.equal((main.match(/cloudPrinterRelay\.stop\(\);/g) || []).length, (main.match(/livePrinterPublisher\.stop\(\);/g) || []).length, 'and stopped');
   has(/const reading = await freshPrinterReading\(machine\);\s*\/\/[^\n]*\n\s*if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*return lastLook\(reading\);/, 'asked again after the fresh read');
   assert.ok(Object.keys(require.cache).some((k) => k.endsWith(path.join('lib', 'cloud-printer-commands.js'))) || require('../lib/main/cloud-printer-relay.js'), 'the relay loads its rule');
+});
+
+test('the damaged list of sends: main says so, and clears it only for whoever may sign a phone out', async () => {
+  const p = path.join(tmp, 'phone-sends.json');
+  assert.deepEqual(await handlers.get('hub:phone-sends-state')(), { damaged: false, unreadable: false });
+  assert.deepEqual(await handlers.get('hub:phone-sends-clear')(), store.settings.operatorLockEnabled
+    ? { ok: false, error: 'not_permitted' } : { ok: false }, 'nobody signed in, or nothing to clear');
+  assert.ok(fs.existsSync(p), 'the list is still there');
 });

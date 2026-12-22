@@ -44,3 +44,53 @@ test('hub:lan-device-role is the owner\'s only, by main\'s own reading; the wind
   const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
   assert.ok(html.indexOf('<script src="phone-pairing.js">') < html.indexOf('<script src="settings.js">'));
 });
+
+/* The damaged list of sends (lib/phone-printer-send-host.js): said under Paired phones, cleared only after asking. */
+function drawFoot({ damaged, canSignOut, answer, unreadable = false }) {
+  const listeners = {};
+  const calls = [], asked = [], toasts = [];
+  const button = { addEventListener: (_e, f) => { listeners.clear = f; } };
+  const foot = { innerHTML: '', querySelector: (q) => (q === '[data-pp-log-clear]' && foot.innerHTML.includes('data-pp-log-clear') ? button : null) };
+  const win = {
+    hubAPI: {
+      phonePairState: async () => ({ ok: true, enabled: false, grantable: canSignOut ? ['owner'] : [] }),
+      phoneSendsState: async () => ({ damaged, unreadable }),
+      phoneSendsClear: async () => { calls.push('clear'); return { ok: true }; },
+    },
+  };
+  const src = fs.readFileSync(path.join(ROOT, 'renderer', 'phone-pairing.js'), 'utf8');
+  const ctx = { window: win, t: (k) => k, escapeHtml: String, esc: String, html: String.raw, console,
+    toast: (m) => toasts.push(m), confirmModal: async (m, o) => { asked.push([m, o]); return answer; } };
+  require('node:vm').runInNewContext(src, ctx);
+  let refreshed = 0;
+  return { foot, calls, asked, toasts, listeners, refreshed: () => refreshed,
+    draw: () => win.KhaytPhonePairing.renderList(null, foot, [], { canSignOut, refresh: () => { refreshed += 1; } }) };
+}
+
+test('a damaged list of sends is said under Paired phones, and cleared only after a yes', async () => {
+  const well = drawFoot({ damaged: false, canSignOut: true });
+  await well.draw();
+  assert.ok(!well.foot.innerHTML.includes('data-pp-log'), 'nothing is said while it is well');
+  const no = drawFoot({ damaged: true, canSignOut: true, answer: false });
+  await no.draw();
+  assert.match(no.foot.innerHTML, /pp\.log_damaged/);
+  await no.listeners.clear();
+  assert.deepEqual(no.calls, []);
+  assert.equal(no.asked[0][0], 'pp.log_clear_q');
+  assert.equal(no.asked[0][1].title, 'pp.log_clear_title');
+  assert.equal(no.asked[0][1].focusCancel, true, 'Enter and Escape keep the list');
+  const yes = drawFoot({ damaged: true, canSignOut: true, answer: true });
+  await yes.draw();
+  await yes.listeners.clear();
+  assert.deepEqual([yes.calls, yes.refreshed()], [['clear'], 1]);
+  const staff = drawFoot({ damaged: true, canSignOut: false });
+  await staff.draw();
+  assert.ok(staff.foot.innerHTML.includes('pp.log_damaged') && !staff.foot.innerHTML.includes('data-pp-log-clear'), 'told, with no button');
+});
+
+test('a list of sends that cannot be read is said, with nothing to clear', async () => {
+  const ui = drawFoot({ damaged: false, unreadable: true, canSignOut: true });
+  await ui.draw();
+  assert.match(ui.foot.innerHTML, /pp\.log_unreadable/);
+  assert.ok(!ui.foot.innerHTML.includes('data-pp-log-clear'));
+});

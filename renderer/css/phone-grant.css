@@ -7,3 +7,6 @@
 .pp-grant-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pp-grant-label { font-size: var(--fs-body, 14px); font-weight: 600; color: var(--text); }
 .pp-grant-hint { font-size: var(--fs-meta, 12px); color: var(--text-muted); line-height: 1.45; max-width: 520px; }
+/* The damaged list of prints sent from phones (407:151). The status palette's amber ink: --warning is
+ * too pale for text on white in the light themes that don't darken it. */
+.pp-log-words { color: var(--st-move-ink); }
