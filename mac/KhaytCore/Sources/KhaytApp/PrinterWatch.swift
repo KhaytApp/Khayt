@@ -378,6 +378,7 @@ final class PrinterWatch {
         silentUntil = [:]
         ourTalkEnded = [:]
         phoneCommandedAt = [:]
+        newPrintAt = [:]
     }
 
     // MARK: - When a printer last changed what it was doing
@@ -392,6 +393,23 @@ final class PrinterWatch {
     private var ourTalkEnded: [Machine.ID: Date] = [:]
     /// When a phone's Pause, Resume or Stop last went to a printer from this Mac.
     private(set) var phoneCommandedAt: [Machine.ID: Date] = [:]
+
+    /// When a new print was last SEEN to begin (`PrinterNewPrint`): all that refuses a Stop.
+    private(set) var newPrintAt: [Machine.ID: Date] = [:]
+
+    /// Compare the reading held with the one just heard. A print that began while this
+    /// Mac was sending or commanding is timed at the end of that, not at the reading
+    /// that notices it: a Stop tapped at once must still stop it.
+    private func noteNewPrint(_ id: Machine.ID, _ status: KhaytEngine.PrinterStatus, now: Date) {
+        guard let held = readings[id], let heard = held.lastOkAt, let was = held.status ?? held.lastGood else { return }
+        let talked = ourTalkEnded[id].flatMap { $0 >= heard && $0 <= now ? $0 : nil }
+        func said(_ s: KhaytEngine.PrinterStatus) -> PrinterNewPrint.Reading {
+            .init(state: s.state, filename: s.filename, progress: Double(s.progress))
+        }
+        if PrinterNewPrint.began(before: said(was), after: said(status), gap: now.timeIntervalSince(talked ?? heard)) {
+            newPrintAt[id] = talked ?? now
+        }
+    }
 
     func phoneCommandSent(_ id: Machine.ID, at: Date = Date()) { phoneCommandedAt[id] = at }
 
@@ -637,6 +655,7 @@ final class PrinterWatch {
             silentUntil[id] = nil
             ourTalkEnded[id] = nil
             phoneCommandedAt[id] = nil
+            newPrintAt[id] = nil
             finishCamera.forget(id)
             // The alert module's memory too, or a printer back in service
             // starts with an offline count or a stall clock from before.
@@ -879,6 +898,7 @@ final class PrinterWatch {
             let loadedBefore = readings[machine.id]?.status?.loaded ?? []
             // Before the reading is replaced, so no gate can see the new one without it.
             noteSilence(machine.id, now: now)
+            noteNewPrint(machine.id, heard, now: now)
             // Counted down from the last whole-percent step, not climbing between
             // them (TimeLeftAnchor; the desktop's poll cache does the same).
             var status = heard

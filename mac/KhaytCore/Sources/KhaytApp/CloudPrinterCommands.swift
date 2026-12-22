@@ -157,40 +157,72 @@ final class CloudPrinterCommands {
     }
 
     /// Whether a relayed Resume or Stop comes too late to mean what it meant (the
-    /// beta.48 review, M1): said too long ago (`relayedStartMaxAge`, `relayedStopMaxAge`), or before the printer last changed
-    /// what it was doing. A second Mac that wakes at 100 s must not cancel the NEXT
-    /// print. A change within 20 s after this Mac's own phone command (`commandAgo`) is
-    /// that command's, so Pause then Stop still stops. No known change (`changedAgo`
-    /// nil, the printer did not answer): only the age applies.
+    /// beta.48 review, M1). The desktop's `lateControl` (lib/cloud-printer-commands.js);
+    /// ages in seconds. Pause is never late: it is safe.
     ///
-    /// The desktop's `lateControl` (lib/cloud-printer-commands.js). Ages in seconds.
-    nonisolated static func controlIsStale(_ verb: PrinterVerb, saidAgo: TimeInterval, changedAgo: TimeInterval?,
-                                           commandAgo: TimeInterval? = nil) -> Bool {
-        if verb.waitsForNobody { return false }
-        if saidAgo > (verb == .cancel ? Shop.relayedStopMaxAge : Shop.relayedStartMaxAge) { return true }
-        guard let changedAgo, changedAgo < saidAgo else { return false }
-        if let commandAgo, changedAgo <= commandAgo, commandAgo - changedAgo <= commandSettles { return false }
-        return true
+    /// RESUME moves a machine: refused over 40 s, or once the printer changed what it was
+    /// doing, a silence included. A change within 20 s after this Mac's own phone command
+    /// (`commandAgo`) is that command's. No known change (`changedAgo` nil, the printer
+    /// did not answer): only the age applies.
+    ///
+    /// STOP is refused over 60 s, or when a new print was SEEN to begin after the tap
+    /// (`newPrintAgo`). Nothing else refuses it (Dev Hub, Dec 22): in an emergency a Stop
+    /// that does nothing is worse than one that comes late.
+    nonisolated static func controlIsStale(_ verb: PrinterVerb, saidAgo: TimeInterval, changedAgo: TimeInterval? = nil,
+                                           commandAgo: TimeInterval? = nil, newPrintAgo: TimeInterval? = nil) -> Bool {
+        switch verb {
+        case .pause: return false
+        case .cancel:
+            if saidAgo > Shop.relayedStopMaxAge { return true }
+            return newPrintAgo.map { $0 < saidAgo } ?? false
+        case .resume:
+            if saidAgo > Shop.relayedStartMaxAge { return true }
+            guard let changedAgo, changedAgo < saidAgo else { return false }
+            if let commandAgo, changedAgo <= commandAgo, commandAgo - changedAgo <= commandSettles { return false }
+            return true
+        }
     }
     /// How long after this Mac's own phone command a change is still that command's.
     nonisolated static let commandSettles: TimeInterval = 20
 
     /// `controlIsStale` for one command on this Mac's own printer; false for a printer
-    /// it does not watch, which the route answers. The printer is asked first, so a Mac
-    /// that just woke sees the silence. Ages, never stamps: `now` is the server's clock
-    /// and the change is on this Mac's.
+    /// it does not watch, which the route answers. The printer is asked first, for at
+    /// most five seconds, and what it says is kept, so a second tap is judged against a
+    /// change already known. Ages, never stamps: `now` is the server's clock and the
+    /// change is on this Mac's.
     static func lateControl(_ command: Command, _ verb: PrinterVerb, shop: Shop, now: Date) async -> Bool {
-        guard !verb.waitsForNobody, let machine = shop.machinesInUse.first(where: { $0.id == command.machineId }),
+        guard verb != .pause, let machine = shop.machinesInUse.first(where: { $0.id == command.machineId }),
               PrinterWatch.notWatched(machine) == nil else { return false }
         guard let said = command.said else { return true }
         let began = Date()
-        if controlIsStale(verb, saidAgo: now.timeIntervalSince(said), changedAgo: nil) { return true }
-        await shop.printers.refresh(machine, shop: shop)
+        if controlIsStale(verb, saidAgo: now.timeIntervalSince(said)) { return true }
+        await askBriefly(machine, shop: shop)
         let asked = Date()
-        let answered = shop.printers.readings[machine.id]?.status != nil
+        func ago(_ d: Date?) -> TimeInterval? { d.map { asked.timeIntervalSince($0) } }
+        let printers = shop.printers
+        let answered = printers.readings[machine.id]?.status != nil
         return controlIsStale(verb, saidAgo: now.timeIntervalSince(said) + asked.timeIntervalSince(began),
-                              changedAgo: answered ? shop.printers.lastChangedAt(machine.id).map { asked.timeIntervalSince($0) } : nil,
-                              commandAgo: shop.printers.phoneCommandedAt[machine.id].map { asked.timeIntervalSince($0) })
+                              changedAgo: answered ? ago(printers.lastChangedAt(machine.id)) : nil,
+                              commandAgo: ago(printers.phoneCommandedAt[machine.id]),
+                              newPrintAgo: ago(printers.newPrintAt[machine.id]))
+    }
+
+    /// One fresh reading, waited for at most `limit`: a printer slow to answer must not
+    /// hold up a Stop. The ask itself goes on and is recorded when it answers.
+    private static func askBriefly(_ machine: Machine, shop: Shop, limit: Duration = .seconds(5)) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            var waiting: CheckedContinuation<Void, Never>? = done
+            func finish() { waiting?.resume(); waiting = nil }
+            let clock = Task { @MainActor in
+                try? await Task.sleep(for: limit)
+                finish()
+            }
+            Task { @MainActor in
+                await shop.printers.refresh(machine, shop: shop)
+                clock.cancel()
+                finish()
+            }
+        }
     }
 
     /// How far ahead of this Mac's clock a relayed START may be stamped (Fable, #3504).
@@ -448,10 +480,4 @@ extension CloudPrinterCommands.Events {
         events = try c.decode([Row].self, forKey: .events).compactMap(\.event)
         now = try? c.decode(String.self, forKey: .now)
     }
-}
-
-extension PrinterVerb {
-    /// Pause is safe late: it only stops the head. Resume and Stop act on whatever
-    /// is printing when they arrive.
-    var waitsForNobody: Bool { self == .pause }
 }

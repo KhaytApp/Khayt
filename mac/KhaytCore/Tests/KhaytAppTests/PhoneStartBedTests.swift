@@ -141,26 +141,84 @@ struct PhoneStartBedTests {
 
     // MARK: - A relayed Resume or Stop that comes late (M1)
 
-    @Test("a relayed Resume is stale after 40 s and a Stop after 60 s, or once the printer has changed since it was said")
-    func lateControl() {
+    @Test("a relayed Resume is stale after 40 s, or once the printer has changed since it was said")
+    func lateResume() {
         typealias C = CloudPrinterCommands
-        for verb in [PrinterVerb.resume, .cancel] {
-            let limit: TimeInterval = verb == .cancel ? 60 : 40
-            #expect(!C.controlIsStale(verb, saidAgo: limit, changedAgo: 500))
-            #expect(C.controlIsStale(verb, saidAgo: limit + 1, changedAgo: 500))
-            #expect(C.controlIsStale(verb, saidAgo: 30, changedAgo: 10), "a new print began, or somebody paused it")
-            #expect(!C.controlIsStale(verb, saidAgo: 10, changedAgo: 30))
-            #expect(!C.controlIsStale(verb, saidAgo: 30, changedAgo: 10, commandAgo: 15), "Pause then Stop: the change is the Pause's own")
-            #expect(C.controlIsStale(verb, saidAgo: 35, changedAgo: 10, commandAgo: 31), "too long after it to be its own")
-            #expect(C.controlIsStale(verb, saidAgo: 35, changedAgo: 20, commandAgo: 5), "the change came before the command")
-            #expect(C.controlIsStale(verb, saidAgo: 61, changedAgo: 10, commandAgo: 15))
-            #expect(!C.controlIsStale(verb, saidAgo: 30, changedAgo: nil), "the printer did not answer: only the age applies")
-            #expect(!C.controlIsStale(verb, saidAgo: -6, changedAgo: 5), "a phone whose clock runs ahead can still stop a print")
-        }
-        #expect(!C.controlIsStale(.pause, saidAgo: 100, changedAgo: 1))
+        #expect(!C.controlIsStale(.resume, saidAgo: 40, changedAgo: 500))
+        #expect(C.controlIsStale(.resume, saidAgo: 40.001, changedAgo: 500))
+        #expect(C.controlIsStale(.resume, saidAgo: 30, changedAgo: 10), "somebody paused it, or a new print began")
+        #expect(!C.controlIsStale(.resume, saidAgo: 10, changedAgo: 30))
+        #expect(!C.controlIsStale(.resume, saidAgo: 30, changedAgo: 10, commandAgo: 15), "the change is our own Pause's")
+        #expect(C.controlIsStale(.resume, saidAgo: 35, changedAgo: 10, commandAgo: 31), "too long after it to be its own")
+        #expect(C.controlIsStale(.resume, saidAgo: 35, changedAgo: 20, commandAgo: 5), "the change came before the command")
+        #expect(!C.controlIsStale(.resume, saidAgo: 30), "the printer did not answer: only the age applies")
+        #expect(!C.controlIsStale(.pause, saidAgo: 100, changedAgo: 1, newPrintAgo: 1))
     }
 
-    @Test("when it was said is the oldest of its stamps, and Pause is not held to it")
+    @Test("a relayed Stop is refused only after 60 s, or when a new print was seen to begin after the tap")
+    func lateStop() {
+        typealias C = CloudPrinterCommands
+        #expect(!C.controlIsStale(.cancel, saidAgo: 60))
+        #expect(C.controlIsStale(.cancel, saidAgo: 60.001))
+        #expect(!C.controlIsStale(.cancel, saidAgo: 30, changedAgo: 1), "a silence, a pause or a resume does not refuse it")
+        #expect(C.controlIsStale(.cancel, saidAgo: 30, newPrintAgo: 29))
+        #expect(!C.controlIsStale(.cancel, saidAgo: 30, newPrintAgo: 30))
+        #expect(!C.controlIsStale(.cancel, saidAgo: 10, newPrintAgo: 30), "tapped for the new print")
+        #expect(!C.controlIsStale(.cancel, saidAgo: -6, newPrintAgo: 5), "a phone whose clock runs ahead")
+    }
+
+    @Test("a new print: idle to printing, another file, or back to the start; never a pause, a blip or a gap")
+    func newPrints() {
+        func r(_ state: String, _ file: String = "", _ progress: Double = 0) -> PrinterNewPrint.Reading {
+            .init(state: state, filename: file, progress: progress)
+        }
+        func began(_ a: PrinterNewPrint.Reading, _ b: PrinterNewPrint.Reading, _ gap: TimeInterval = 10) -> Bool {
+            PrinterNewPrint.began(before: a, after: b, gap: gap)
+        }
+        #expect(began(r("standby"), r("printing", "a.gcode")))
+        #expect(began(r("complete", "a.gcode", 100), r("printing", "a.gcode", 0)))
+        #expect(began(r("printing", "a.gcode", 60), r("printing", "b.gcode", 61)))
+        #expect(began(r("printing", "a.gcode", 60), r("printing", "a.gcode", 1)))
+        #expect(began(r("printing", "", 10), r("printing", "", 4)))
+        #expect(!began(r("printing", "a.gcode", 9), r("printing", "a.gcode", 0)), "a small step back")
+        #expect(!began(r("printing", "a.gcode", 60), r("printing", "", 61)), "a name dropped for a moment")
+        #expect(!began(r("printing", "/usb/Bracket.gcode.3mf", 60), r("printing", "bracket.3mf", 61)), "one print, named two ways")
+        #expect(!began(r("paused", "a.gcode", 60), r("printing", "a.gcode", 60)))
+        #expect(!began(r("printing", "a.gcode", 60), r("paused", "a.gcode", 60)))
+        #expect(!began(r("idle", "a.gcode", 60), r("printing", "a.gcode", 60)), "one stray idle")
+        #expect(began(r("standby"), r("printing"), 90))
+        #expect(!began(r("standby"), r("printing"), 90.001), "it may have run for hours")
+        #expect(!began(r("standby"), r("a word nobody mapped")))
+    }
+
+    @Test("a Mac that has just started, or has woken, lets the Stop through; a new print it saw does not")
+    func whatRefusesAStop() async throws {
+        let shop = await T.sampleShop()
+        let m = try Self.loose()
+        func hear(_ h: PrinterWatch.Heard, _ s: TimeInterval) async {
+            await shop.printers.record(m, h, shop: shop, now: Self.t0.addingTimeInterval(s))
+        }
+        func seen() -> TimeInterval? { shop.printers.newPrintAt[m.id].map { $0.timeIntervalSince(Self.t0) } }
+        await hear(try Self.said("Printing", progress: 40), 0)
+        #expect(seen() == nil, "the first answer")
+        await hear(try Self.said("Printing", progress: 45), 200)
+        #expect(seen() == nil, "after a silence")
+        await hear(try Self.said("Paused", progress: 45), 210)
+        await hear(try Self.said("Printing", progress: 45), 220)
+        #expect(seen() == nil, "paused and resumed")
+        await hear(try Self.said("Operational", progress: 0), 230)
+        await hear(.problem("no answer", code: "unreachable", http: nil), 240)
+        await hear(try Self.said("Printing", progress: 1), 250)
+        #expect(seen() == 250)
+        // Started by this Mac: from the end of its own send, so a Stop tapped at once stops it.
+        await hear(try Self.said("Operational", progress: 0), 260)
+        shop.printers.talkBegan(m.id, at: Self.t0.addingTimeInterval(262))
+        shop.printers.talkEnded(m.id, at: Self.t0.addingTimeInterval(500))
+        await hear(try Self.said("Printing", progress: 0), 520)
+        #expect(seen() == 500)
+    }
+
+    @Test("when it was said is the oldest of its stamps")
     func saidIsTheOldest() throws {
         let run = CloudPrinterCommands.commands(
             [try CloudPrinterCommandsTests.event("c1", verb: "stop", ago: 5, saidAgo: 80),
@@ -169,7 +227,6 @@ struct PhoneStartBedTests {
         #expect(run.map(\.id) == ["c1", "c2"], "both still inside the two minutes")
         let said = try #require(run.first?.said)
         #expect(abs(CloudPrinterCommandsTests.now.timeIntervalSince(said) - 80) < 1)
-        #expect(PrinterVerb.pause.waitsForNobody && !PrinterVerb.resume.waitsForNobody && !PrinterVerb.cancel.waitsForNobody)
     }
 
     @Test("a late Stop is answered stale and reaches no printer; one for a printer this Mac does not have stays quiet")
