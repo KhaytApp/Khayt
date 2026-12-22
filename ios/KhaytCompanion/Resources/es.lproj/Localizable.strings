@@ -1825,6 +1825,7 @@
 "printer.why.stale" = "La impresora ha cambiado desde entonces, o ha pasado demasiado tiempo. No se cambió nada. Mira la impresora e inténtalo de nuevo.";
 "printer.why.stop_late" = "La impresora NO se detuvo. Tu orden llegó demasiado tarde. Si aún debe detenerse, pulsa «Detener» de nuevo.";
 "printer.why.stop_no_answer" = "Sin respuesta. Puede que la impresora siga en marcha. Revísala o pulsa «Detener» de nuevo.";
+"printer.why.resume_no_answer" = "La impresora no respondió, así que no se reanudó.";
 "send.title" = "Enviar a la impresora";
 "send.printer" = "Impresora";
 "send.file" = "Archivo";
@@ -1866,7 +1867,12 @@
 "send.why.no_computer" = "Abre Khayt una vez en la Wi-Fi del taller para que encuentre el Mac y luego envía desde aquí.";
 "send.why.not_saved" = "El ordenador no pudo guardar este envío, así que no se envió nada. Comprueba que su disco no esté lleno e inténtalo de nuevo.";
 "send.why.log_damaged" = "La lista de envíos del ordenador está dañada, así que no se envió nada. Borra la lista en el ordenador (Windows y Linux: Ajustes, «Teléfonos vinculados») e inténtalo de nuevo.";
+"send.why.log_unreadable" = "El ordenador del taller no pudo leer su lista de envíos, así que no envió nada a la impresora. Inténtalo de nuevo en un momento.";
 "send.try_again" = "Reintentar";
+"send.bed.ask.title" = "¿Está vacía la cama de %@?";
+"send.bed.ask.body" = "Mira la impresora. Esto no inicia ninguna impresión. Le dice al ordenador del taller que la cama está libre.";
+"send.bed.away_changed" = "Algo se imprimió o cambió en esta impresora desde la última vez que se despejó la cama. Alguien junto a la impresora tiene que mirar la cama e indicar que está libre.";
+"send.bed.away_unknown" = "Nadie ha indicado que la cama de esta impresora esté despejada. Alguien junto a la impresora tiene que mirar la cama e indicar que está libre.";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Teléfonos emparejados";

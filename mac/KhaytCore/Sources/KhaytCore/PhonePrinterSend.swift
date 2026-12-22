@@ -250,25 +250,24 @@ public enum PhonePrinterSend {
             case "printing": return "send.done.printing"
             case "sent": return "send.done.sent"
             case "sending": return "send.sending"
-            case "failed":
-                if string(a["reason"]) == "start-refused" {
-                    // Taken, then refused at the last look before the start.
-                    switch string(a["why"]) {
-                    case "bed-not-clear": return "send.why.bed_not_clear"
-                    case "bed-unknown": return "send.why.bed_unknown"
-                    case "stale": return "send.why.stale"
-                    default: return "send.why.not_idle"
-                    }
-                }
-                return string(a["reason"]) == "refused" ? "printer.refused" : "send.why.failed"
+            // A send that ended badly, a refused start kept under its id
+            // included: the words of its reason.
+            case "failed": return refusalKey(a) ?? "send.why.failed"
             default: return "send.why.unreadable"
             }
         }
+        return refusalKey(a) ?? "send.why.unreadable"
+    }
+
+    /// The key for a refusal's reason and why, nil for one this table does not know.
+    private static func refusalKey(_ a: [String: JSONValue]) -> String? {
         switch string(a["reason"]) {
         case "start-refused":
             switch string(a["why"]) {
             case "bed-not-clear": return "send.why.bed_not_clear"
             case "bed-unknown": return "send.why.bed_unknown"
+            // Taken, then too late at the last look before the start.
+            case "stale": return "send.why.stale"
             default: return "send.why.not_idle"
             }
         case "blocked": return "send.why.blocked"
@@ -286,6 +285,7 @@ public enum PhonePrinterSend {
             switch string(a["why"]) {
             case "not-saved": return "send.why.not_saved"
             case "log-damaged": return "send.why.log_damaged"
+            case "log-unreadable": return "send.why.log_unreadable"
             default: return "send.why.failed"
             }
         case "device-key-required": return "printer.why.device"
@@ -295,7 +295,7 @@ public enum PhonePrinterSend {
         case "not-offered": return "printer.why.old_mac"
         case "unknown-send": return "send.why.unknown_send"
         case "stale": return "send.why.stale"
-        default: return "send.why.unreadable"
+        default: return nil
         }
     }
 }

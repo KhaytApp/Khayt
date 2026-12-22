@@ -142,7 +142,7 @@ final class PrinterSendTests: XCTestCase {
     /// The bed words name the button as it is written, in every language.
     func testTheRefusalWordsAreThereAndNameTheButton() {
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
-            for key in ["send.why.not_saved", "send.why.log_damaged", "printer.why.stale", "send.why.bed_not_clear",
+            for key in ["send.why.not_saved", "send.why.log_damaged", "send.why.log_unreadable", "printer.why.resume_no_answer", "printer.why.stale", "send.why.bed_not_clear",
                         "printer.why.stop_late", "printer.why.stop_no_answer"] {
                 XCTAssertNotEqual(L10n.tr(key, language: lang), key, "\(lang): \(key)")
             }

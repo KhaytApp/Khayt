@@ -1825,6 +1825,7 @@
 "printer.why.stale" = "The printer has changed since then, or that was too long ago. Nothing was changed. Check the printer and try again.";
 "printer.why.stop_late" = "The printer was NOT stopped. Your Stop came too late. If it still needs to stop, press Stop again.";
 "printer.why.stop_no_answer" = "No answer. The printer may still be running. Check it, or press Stop again.";
+"printer.why.resume_no_answer" = "The printer did not answer, so it was not resumed.";
 "send.title" = "Send to printer";
 "send.printer" = "Printer";
 "send.file" = "File";
@@ -1866,7 +1867,12 @@
 "send.why.no_computer" = "Open Khayt on the shop's Wi-Fi once so it can find the Mac, then send from here.";
 "send.why.not_saved" = "The computer couldn’t save this send, so nothing was sent. Check that its disk isn’t full, then try again.";
 "send.why.log_damaged" = "The computer’s list of sends is damaged, so nothing was sent. On the computer, clear the list (Windows and Linux: Settings, “Paired phones”), then try again.";
+"send.why.log_unreadable" = "The shop’s computer could not read its list of sends, so it sent nothing to the printer. Try again in a moment.";
 "send.try_again" = "Try again";
+"send.bed.ask.title" = "Is the bed of %@ empty?";
+"send.bed.ask.body" = "Look at the printer. This doesn’t start a print. It tells the shop’s computer that the bed is clear.";
+"send.bed.away_changed" = "Something was printed or changed on this printer since its bed was last cleared. Someone at the printer has to look at the bed and say it’s clear.";
+"send.bed.away_unknown" = "Nobody has said this printer’s bed is clear. Someone at the printer has to look at the bed and say it’s clear.";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Paired phones";

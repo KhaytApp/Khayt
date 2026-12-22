@@ -1825,6 +1825,7 @@
 "printer.why.stale" = "Yazıcı o zamandan beri değişti veya üzerinden çok zaman geçti. Hiçbir şey değiştirilmedi. Yazıcıya bakın ve yeniden deneyin.";
 "printer.why.stop_late" = "Yazıcı DURDURULMADI. Durdurma komutunuz çok geç ulaştı. Hâlâ durması gerekiyorsa “Durdur” düğmesine yeniden basın.";
 "printer.why.stop_no_answer" = "Yanıt yok. Yazıcı hâlâ çalışıyor olabilir. Kontrol edin veya “Durdur” düğmesine yeniden basın.";
+"printer.why.resume_no_answer" = "Yazıcı yanıt vermedi, bu yüzden sürdürülmedi.";
 "send.title" = "Yazıcıya gönder";
 "send.printer" = "Yazıcı";
 "send.file" = "Dosya";
@@ -1866,7 +1867,12 @@
 "send.why.no_computer" = "Mac'i bulması için Khayt'ı bir kez atölyenin Wi-Fi ağında açın, sonra buradan gönderin.";
 "send.why.not_saved" = "Bilgisayar bu gönderimi kaydedemedi, bu yüzden hiçbir şey gönderilmedi. Diskinin dolu olmadığını kontrol edip yeniden deneyin.";
 "send.why.log_damaged" = "Bilgisayardaki gönderim listesi bozuk, bu yüzden hiçbir şey gönderilmedi. Listeyi bilgisayarda temizleyip (Windows ve Linux: Ayarlar, “Eşleştirilmiş telefonlar”) yeniden deneyin.";
+"send.why.log_unreadable" = "Atölyenin bilgisayarı gönderim listesini okuyamadı, bu yüzden yazıcıya hiçbir şey göndermedi. Biraz sonra yeniden deneyin.";
 "send.try_again" = "Yeniden dene";
+"send.bed.ask.title" = "%@ yazıcısının tablası boş mu?";
+"send.bed.ask.body" = "Yazıcıya bakın. Bu, baskı başlatmaz. Atölyenin bilgisayarına tablanın boş olduğunu bildirir.";
+"send.bed.away_changed" = "Tabla en son boşaltıldığından beri bu yazıcıda bir şey yazdırıldı veya değişti. Yazıcının başındaki birinin tablaya bakıp boş olduğunu bildirmesi gerekir.";
+"send.bed.away_unknown" = "Bu yazıcının tablasının boş olduğunu kimse bildirmedi. Yazıcının başındaki birinin tablaya bakıp boş olduğunu bildirmesi gerekir.";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Eşleştirilmiş telefonlar";

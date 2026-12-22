@@ -37,6 +37,9 @@ final class PrinterControlTests: XCTestCase {
             XCTAssertFalse(said.contains("NOT"), "it may have stopped")
             XCTAssertEqual(PrinterReply.failed(reason).sentence(for: .pause), PrinterReply.failed(reason).sentence)
         }
+        // A Resume the printer never answered: this app's words, not "The printer said: ...".
+        let silent = PrinterReply(ok: false, reason: "refused", message: "The printer did not answer.", why: "no-answer")
+        XCTAssertEqual(silent.sentence(for: .resume), L10n.tr("printer.why.resume_no_answer"))
         XCTAssertEqual(PrinterReply.failed("role-scope").sentence(for: .stop), L10n.tr("printer.why.role"))
     }
 

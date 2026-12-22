@@ -35,6 +35,8 @@ struct PrinterReply: Decodable, Equatable, Sendable {
     /// so first: the general words ("nothing was changed") read as good news.
     /// With no answer it may have stopped, so that is not denied.
     func sentence(for verb: PrinterVerb) -> String {
+        // A Resume goes only to a printer whose state could be read (#3540).
+        if verb == .resume, !ok, reason == "refused", why == "no-answer" { return L10n.tr("printer.why.resume_no_answer") }
         guard verb == .stop, !ok else { return sentence }
         if tooLate { return L10n.tr("printer.why.stop_late") }
         switch reason {

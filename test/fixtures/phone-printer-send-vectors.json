@@ -1086,6 +1086,86 @@
     "why": "stale"
    },
    "expect": "send.why.stale"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "start-refused",
+    "why": "stale"
+   },
+   "expect": "send.why.stale"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "send-failed",
+    "why": "log-unreadable"
+   },
+   "expect": "send.why.log_unreadable"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "stale"
+   },
+   "expect": "send.why.stale"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "no-file"
+   },
+   "expect": "send.why.no_file"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "no-job"
+   },
+   "expect": "send.why.no_job"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "blocked"
+   },
+   "expect": "send.why.blocked"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "not-connected"
+   },
+   "expect": "printer.why.not_connected"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "wrong_kind",
+    "kind": "gcode"
+   },
+   "expect": "send.why.wrong_kind"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "something-new"
+   },
+   "expect": "send.why.failed"
   }
  ],
  "lastStarted": [
@@ -1234,7 +1314,7 @@
     "why": "not-saved",
     "message": "This computer could not save its record of the send, so it sent nothing to the printer. Check that its disk is not full, then send again."
    },
-   "expect": "send.why.failed"
+   "expect": "send.why.not_saved"
   }
  ],
  "startActivity": [

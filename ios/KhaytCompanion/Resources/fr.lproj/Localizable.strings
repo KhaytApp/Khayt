@@ -1825,6 +1825,7 @@
 "printer.why.stale" = "L’imprimante a changé depuis, ou c’était il y a trop longtemps. Rien n’a été modifié. Vérifiez l’imprimante et réessayez.";
 "printer.why.stop_late" = "L’imprimante n’a PAS été arrêtée. Votre demande est arrivée trop tard. S’il faut encore l’arrêter, touchez « Arrêter » à nouveau.";
 "printer.why.stop_no_answer" = "Pas de réponse. L’imprimante tourne peut-être encore. Vérifiez-la ou touchez « Arrêter » à nouveau.";
+"printer.why.resume_no_answer" = "L’imprimante n’a pas répondu, donc l’impression n’a pas repris.";
 "send.title" = "Envoyer à l’imprimante";
 "send.printer" = "Imprimante";
 "send.file" = "Fichier";
@@ -1866,7 +1867,12 @@
 "send.why.no_computer" = "Ouvrez Khayt une fois sur le Wi-Fi de l'atelier pour qu'il trouve le Mac, puis envoyez d'ici.";
 "send.why.not_saved" = "L’ordinateur n’a pas pu enregistrer cet envoi, donc rien n’a été envoyé. Vérifiez que son disque n’est pas plein, puis réessayez.";
 "send.why.log_damaged" = "La liste des envois de l’ordinateur est endommagée, donc rien n’a été envoyé. Effacez la liste sur l’ordinateur (Windows et Linux : Réglages, « Téléphones associés »), puis réessayez.";
+"send.why.log_unreadable" = "L’ordinateur de l’atelier n’a pas pu lire sa liste d’envois, donc rien n’a été envoyé à l’imprimante. Réessayez dans un instant.";
 "send.try_again" = "Réessayer";
+"send.bed.ask.title" = "Le plateau de %@ est-il vide ?";
+"send.bed.ask.body" = "Regardez l’imprimante. Cela ne lance pas d’impression. Cela indique à l’ordinateur de l’atelier que le plateau est libre.";
+"send.bed.away_changed" = "Quelque chose a été imprimé ou modifié sur cette imprimante depuis le dernier dégagement du plateau. Quelqu’un près de l’imprimante doit regarder le plateau et indiquer qu’il est libre.";
+"send.bed.away_unknown" = "Personne n’a indiqué que le plateau de cette imprimante est dégagé. Quelqu’un près de l’imprimante doit regarder le plateau et indiquer qu’il est libre.";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Téléphones jumelés";

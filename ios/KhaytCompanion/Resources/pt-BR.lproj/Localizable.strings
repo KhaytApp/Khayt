@@ -1825,6 +1825,7 @@
 "printer.why.stale" = "A impressora mudou desde então, ou já passou tempo demais. Nada foi alterado. Confira a impressora e tente de novo.";
 "printer.why.stop_late" = "A impressora NÃO foi parada. Seu comando chegou tarde demais. Se ela ainda precisar parar, toque em “Parar” de novo.";
 "printer.why.stop_no_answer" = "Sem resposta. A impressora ainda pode estar funcionando. Verifique-a ou toque em “Parar” de novo.";
+"printer.why.resume_no_answer" = "A impressora não respondeu, então a impressão não foi retomada.";
 "send.title" = "Enviar para a impressora";
 "send.printer" = "Impressora";
 "send.file" = "Arquivo";
@@ -1866,7 +1867,12 @@
 "send.why.no_computer" = "Abra o Khayt uma vez no Wi-Fi da oficina para ele encontrar o Mac e depois envie daqui.";
 "send.why.not_saved" = "O computador não conseguiu salvar este envio, então nada foi enviado. Veja se o disco dele não está cheio e tente de novo.";
 "send.why.log_damaged" = "A lista de envios do computador está danificada, então nada foi enviado. Limpe a lista no computador (Windows e Linux: Configurações, “Celulares pareados”) e tente de novo.";
+"send.why.log_unreadable" = "O computador da oficina não conseguiu ler a lista de envios, então nada foi enviado à impressora. Tente de novo em instantes.";
 "send.try_again" = "Tentar de novo";
+"send.bed.ask.title" = "A mesa de %@ está vazia?";
+"send.bed.ask.body" = "Olhe a impressora. Isso não inicia uma impressão. Informa ao computador da oficina que a mesa está livre.";
+"send.bed.away_changed" = "Algo foi impresso ou mudou nesta impressora desde que a mesa foi liberada pela última vez. Alguém junto à impressora precisa olhar a mesa e informar que está livre.";
+"send.bed.away_unknown" = "Ninguém informou que a mesa desta impressora está livre. Alguém junto à impressora precisa olhar a mesa e informar que está livre.";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Telefones pareados";
