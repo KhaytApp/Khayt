@@ -353,6 +353,22 @@ function parsePrinterHeader(text) {
   return { printerModel, bed };
 }
 
+/**
+ * Every name a sliced file gives its printer, for lib/send-checks.js
+ * `samePrinter`: its model, then its preset (Orca, Bambu Studio, PrusaSlicer),
+ * and Cura's TARGET_MACHINE. Empty when it says none.
+ */
+function parsePrinterNames(text) {
+  const s = edges(String(text || ''));
+  const cura = /^;TARGET_MACHINE\.NAME:(.*)$/m.exec(s);
+  const out = [];
+  for (const v of [commentValue(s, 'printer_model'), commentValue(s, 'printer_settings_id'), cura ? cura[1] : null]) {
+    const name = String(v || '').replace(/^"|"$/g, '').trim().slice(0, 200);
+    if (name && !out.includes(name)) out.push(name);
+  }
+  return out;
+}
+
 function parseGcodeText(text, opts = {}) {
   const s = edges(String(text || ''));
   const cm3 = parseFilamentCm3(s);
@@ -383,7 +399,7 @@ const api = {
   parseFilamentType,
   parseFilamentCost,
   parseFilaments,
-  parsePrinterHeader,
+  parsePrinterHeader, parsePrinterNames,
   detectSlicer,
   EDGE_BYTES,
 };
