@@ -18,9 +18,6 @@ final class PrinterControlTests: XCTestCase {
         XCTAssertEqual(PrinterReply.failed("something-new").sentence, L10n.tr("printer.why.unreachable"))
         // Late, or the printer changed since: said as that, not as a computer out of reach.
         XCTAssertEqual(try reply(#"{"ok":false,"reason":"stale"}"#).sentence, L10n.tr("printer.why.stale"))
-    }
-
-    func testAStopThatDidNotStopSaysSo() {
         // As the computers send it: a phone from before `why` shows the message.
         let relayed = try reply(#"{"ok":false,"reason":"refused","why":"stale","message":"Der Drucker wurde NICHT gestoppt."}"#)
         XCTAssertEqual(relayed.sentence(for: .stop), L10n.tr("printer.why.stop_late"))
@@ -28,6 +25,9 @@ final class PrinterControlTests: XCTestCase {
         // Any other refusal keeps the printer's own words.
         let own = try reply(#"{"ok":false,"reason":"refused","why":"other","message":"Door open"}"#)
         XCTAssertEqual(own.sentence(for: .stop), L10n.format("printer.refused", "Door open"))
+    }
+
+    func testAStopThatDidNotStopSaysSo() {
         let late = PrinterReply.failed("stale")
         XCTAssertTrue(late.sentence(for: .stop).hasPrefix("The printer was NOT stopped."))
         XCTAssertEqual(late.sentence(for: .resume), L10n.tr("printer.why.stale"))
