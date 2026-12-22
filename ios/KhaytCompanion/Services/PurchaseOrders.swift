@@ -445,7 +445,8 @@ enum PurchaseOrderBook {
                     source["tombstones"] = baseline["tombstones"]
                     book = ImportHold.overlay(book, from: source, keys: [key])
                     // An expense goes with its delivery, and the strip keeps it.
-                    if !kept, collection != "expenses" {
+                    // A finished job's grams are taken again (`DeductAgain`).
+                    if !kept, collection != "expenses", !DeductAgain.willRedo(key, after: entry, journal) {
                         let id = String(key.dropFirst(collection.count + 1))
                         back.undone.append(collection == "purchaseOrders" ? back.name : BookReader.recordName(collection, now, id: id))
                     }
@@ -539,18 +540,21 @@ enum PurchaseOrderBook {
     /// Empty: `keys` is one delivery, and cannot be cut.
     nonisolated static func waitingWhole(_ waiting: Set<String>, of keys: [String], journal: [EditJournal.Entry]) -> Set<String> {
         let all = Set(keys)
-        let deliveries = journal.filter { $0.kind == BookEdit.Kind.receiveGoods.rawValue }
-            .map { written($0).intersection(all) }.filter { $0.count > 1 }
-        func grown(_ start: Set<String>) -> Set<String> {
-            var out = start, grew = true
-            while grew {
-                grew = false
-                for d in deliveries where !d.isDisjoint(with: out) && !d.isSubset(of: out) { out.formUnion(d); grew = true }
-            }
-            return out
-        }
-        let whole = grown(waiting)
+        let whole = grown(waiting, in: all, journal: journal)
         guard whole.isSuperset(of: all), let first = keys.first else { return whole }
-        return all.subtracting(grown([first]))
+        return all.subtracting(grown([first], in: all, journal: journal))
+    }
+
+    /// `start` with the rest, within `all`, of every edit it is part of: a
+    /// delivery, or a job (or waste) with the stock it drew (`DeductAgain`).
+    nonisolated static func grown(_ start: Set<String>, in all: Set<String>, journal: [EditJournal.Entry]) -> Set<String> {
+        let edits = journal.filter { $0.kind == BookEdit.Kind.receiveGoods.rawValue || DeductAgain.draws($0) }
+            .map { written($0).intersection(all) }.filter { $0.count > 1 }
+        var out = start, grew = true
+        while grew {
+            grew = false
+            for d in edits where !d.isDisjoint(with: out) && !d.isSubset(of: out) { out.formUnion(d); grew = true }
+        }
+        return out
     }
 }

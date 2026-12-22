@@ -1237,10 +1237,12 @@ final class KhaytAPIClient: ObservableObject {
                 throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
             }
             do {
-                noteNotKept(try await reader.adopt(store, scope: envelope.scope))
-                // The fold may have taken the Mac's copy of part of a delivery.
+                let lost = try await reader.adopt(store, scope: envelope.scope)
+                // The fold may have taken the Mac's copy of part of a delivery,
+                // or of a spool a finished job drew from.
                 // Busy: asked again before anything is sent.
-                _ = try? takeBackSplitReceives(in: book)
+                let whole = try? await keepWhole(in: book, reader: reader)
+                noteNotKept(lost.subtracting(whole?.redone ?? []))
             } catch is BookReader.OtherShopEdits {
                 // Another shop's Mac, and this phone still holds the last
                 // shop's edits: nothing folded, nothing sent to it, said
@@ -1391,7 +1393,7 @@ final class KhaytAPIClient: ObservableObject {
         if otherShopEdits { throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits")) }
         // Before every batch, a round that sends again included: never part
         // of a delivery.
-        if try takeBackSplitReceives(in: book) { await refreshPendingCount() }
+        if try await keepWhole(in: book, reader: reader).changed { await refreshPendingCount() }
         if !settings.maySendToThisMac {
             // A floor phone cannot pull to show whose book this Mac keeps: its
             // edits wait for the Mac they came from, said, not silently.
@@ -1853,6 +1855,18 @@ final class KhaytAPIClient: ObservableObject {
         saidNotKept?.formUnion(keys)
     }
 
+    /// An edit in several records stays one edit, whatever upstream's copy
+    /// took: a delivery comes back whole, a finished job's stock is drawn
+    /// again (`DeductAgain`). What could not be is said by name.
+    private func keepWhole(in book: CompanionBook, reader: BookReader) async throws -> (changed: Bool, redone: Set<String>) {
+        let back = try takeBackSplitReceives(in: book)
+        let again = try await DeductAgain.run(in: book, engine: { try await reader.sharedEngine() })
+        noteNotKept(again.check)
+        // Made again: never counted as "changed on the Mac first" later.
+        saidNotKept?.formUnion(again.redone)
+        return (back || !again.redone.isEmpty || !again.check.isEmpty, again.redone)
+    }
+
     /// Deliveries that no longer stand whole come back whole, and are said on
     /// the "Not saved" strip (`PurchaseOrderBook.takingBackSplitReceives`).
     /// True when any did.
@@ -2090,6 +2104,8 @@ final class KhaytAPIClient: ObservableObject {
         if !staleOnly.isEmpty {
             let named = Dictionary(staleOnly.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
             dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+            let redone = try await keepWhole(in: book, reader: reader).redone
+            dropped.removeAll { redone.contains($0.key) }
             noteNotKept(dropped)
         }
         await refreshPendingCount()
@@ -2120,7 +2136,9 @@ final class KhaytAPIClient: ObservableObject {
         // The Mac's word on each: gone means its rev is null; a record left out
         // of the pull may still be there, newer (#3013 review).
         let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-        let dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+        var dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+        let redone = try await keepWhole(in: book, reader: reader).redone
+        dropped.removeAll { redone.contains($0.key) }
         noteNotKept(dropped)
         await refreshPendingCount()
         let sent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false)
@@ -2522,7 +2540,7 @@ final class KhaytAPIClient: ObservableObject {
             // A whole pull can be this phone's first book.
             refreshHoldsBook()
             // As after the Mac's own pull: the round may have folded part of a delivery.
-            if let book = self.book { _ = try? takeBackSplitReceives(in: book) }
+            if let book = self.book, let reader { _ = try? await keepWhole(in: book, reader: reader) }
             if case .refused(let why) = pushed {
                 // Nothing was adopted or sent: not a sync, and said as such.
                 cloudProblem = Self.refusalText(why)
