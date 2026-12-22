@@ -1063,6 +1063,7 @@
 "printer.stop.message" = "已停止的打印无法继续。";
 "printer.sending" = "正在询问 Mac…";
 "printer.sending.cloud" = "正在通过 Khayt Cloud 询问 Mac…";
+"printer.sending.stop" = "停止指令正在发送…";
 "printer.done.pause" = "已暂停。";
 "printer.done.resume" = "已继续。";
 "printer.done.stop" = "已停止。";

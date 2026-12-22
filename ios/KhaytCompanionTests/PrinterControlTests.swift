@@ -29,6 +29,54 @@ final class PrinterControlTests: XCTestCase {
         XCTAssertEqual(got, PrinterReply(ok: true, state: "paused"))
     }
 
+    /// Which roads a command took, in order.
+    private func roads(_ verb: PrinterVerb, inReach: Bool = true, cloud: Bool = true, there: Bool = true,
+                       lan: PrinterRoads.Lan) async -> (took: [String], reply: PrinterReply) {
+        var took: [String] = []
+        let reply = await PrinterRoads.run(verb, macInReach: inReach, hasCloud: cloud,
+                                           answersSoon: { took.append("ask"); return there },
+                                           lan: { took.append("lan"); return lan },
+                                           cloud: { took.append("cloud"); return PrinterReply(ok: true, state: "cloud") })
+        return (took, reply)
+    }
+
+    func testAStopGoesThroughTheCloudAsSoonAsTheMacIsNotThere() async {
+        let done = PrinterRoads.Lan.answered(PrinterReply(ok: true, state: "stopped"))
+        for verb in PrinterVerb.allCases {
+            let there = await roads(verb, lan: done)
+            XCTAssertEqual(there.took, ["ask", "lan"])
+            XCTAssertEqual(there.reply.state, "stopped")
+            let gone = await roads(verb, there: false, lan: done)
+            XCTAssertEqual(gone.took, ["ask", "cloud"], "no waiting on a Mac that is not there")
+            let away = await roads(verb, inReach: false, lan: done)
+            XCTAssertEqual(away.took, ["cloud"])
+            // No cloud, no other way: sent at once.
+            let only = await roads(verb, cloud: false, there: false, lan: done)
+            XCTAssertEqual(only.took, ["lan"])
+            let unheard = await roads(verb, lan: .notDone)
+            XCTAssertEqual(unheard.took, ["ask", "lan", "cloud"])
+        }
+        // The Mac's own no is the answer.
+        let no = await roads(.stop, lan: .answered(.failed("role-scope")))
+        XCTAssertEqual(no.took, ["ask", "lan"])
+    }
+
+    func testOnlyAStopOrPauseThatMayHaveArrivedGoesTwice() async {
+        for verb in [PrinterVerb.stop, .pause] {
+            let twice = await roads(verb, lan: .lost)
+            XCTAssertEqual(twice.took, ["ask", "lan", "cloud"])
+        }
+        let once = await roads(.resume, lan: .lost)
+        XCTAssertEqual(once.took, ["ask", "lan"], "a second Resume could undo a pause made since")
+        XCTAssertEqual(once.reply.reason, "no-answer")
+        let alone = await roads(.stop, cloud: false, lan: .lost)
+        XCTAssertEqual(alone.reply.reason, "no-answer")
+        XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.transport(URLError(.timedOut))), .lost)
+        XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.transport(URLError(.networkConnectionLost))), .lost)
+        XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.transport(URLError(.cannotConnectToHost))), .notDone)
+        XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.unauthorized), .notDone)
+    }
+
     func testNoAnswerIsSaidAsSuch() async {
         let got = await PrinterReplies.shared.wait(for: "cmd-none", seconds: 0.1)
         XCTAssertEqual(got.reason, "no-answer")

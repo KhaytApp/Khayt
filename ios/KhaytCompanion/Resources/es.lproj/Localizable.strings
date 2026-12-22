@@ -1063,6 +1063,7 @@
 "printer.stop.message" = "Una impresión detenida no se puede reanudar.";
 "printer.sending" = "Consultando al Mac…";
 "printer.sending.cloud" = "Consultando al Mac mediante Khayt Cloud…";
+"printer.sending.stop" = "Tu orden de detener va en camino…";
 "printer.done.pause" = "En pausa.";
 "printer.done.resume" = "Reanudada.";
 "printer.done.stop" = "Detenida.";

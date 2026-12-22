@@ -1063,6 +1063,7 @@
 "printer.stop.message" = "Uma impressão parada não pode ser retomada.";
 "printer.sending" = "Consultando o Mac…";
 "printer.sending.cloud" = "Consultando o Mac pelo Khayt Cloud…";
+"printer.sending.stop" = "Seu comando de parar está a caminho…";
 "printer.done.pause" = "Pausada.";
 "printer.done.resume" = "Retomada.";
 "printer.done.stop" = "Parada.";

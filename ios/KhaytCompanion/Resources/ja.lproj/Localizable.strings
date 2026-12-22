@@ -1063,6 +1063,7 @@
 "printer.stop.message" = "停止した印刷は再開できません。";
 "printer.sending" = "Macに送信中…";
 "printer.sending.cloud" = "Khayt Cloud経由でMacに送信中…";
+"printer.sending.stop" = "停止の指示を送信中…";
 "printer.done.pause" = "一時停止しました。";
 "printer.done.resume" = "再開しました。";
 "printer.done.stop" = "停止しました。";

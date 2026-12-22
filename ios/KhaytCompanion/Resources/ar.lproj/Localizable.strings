@@ -1063,6 +1063,7 @@
 "printer.stop.message" = "لا يمكن استئناف الطباعة بعد إيقافها.";
 "printer.sending" = "جارٍ سؤال الماك…";
 "printer.sending.cloud" = "جارٍ سؤال الماك عبر سحابة خيط…";
+"printer.sending.stop" = "أمر الإيقاف في الطريق…";
 "printer.done.pause" = "أُوقفت مؤقتًا.";
 "printer.done.resume" = "استُؤنفت.";
 "printer.done.stop" = "أُوقفت.";

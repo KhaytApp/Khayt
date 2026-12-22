@@ -1,0 +1,1 @@
+- iPhone: Stop, Pause and Resume reach the printer sooner when you have just left the shop's Wi-Fi. The phone checks for about 3 seconds whether the computer is there, then goes through Khayt Cloud, instead of waiting up to 15. Stop can be pressed while a Pause or Resume is still on its way, and the phone says your Stop is on its way.

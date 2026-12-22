@@ -1063,6 +1063,7 @@
 "printer.stop.message" = "A stopped print cannot be resumed.";
 "printer.sending" = "Asking the Mac…";
 "printer.sending.cloud" = "Asking the Mac through Khayt Cloud…";
+"printer.sending.stop" = "Your Stop is on its way…";
 "printer.done.pause" = "Paused.";
 "printer.done.resume" = "Resumed.";
 "printer.done.stop" = "Stopped.";

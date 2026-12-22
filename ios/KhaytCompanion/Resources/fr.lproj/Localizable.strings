@@ -1063,6 +1063,7 @@
 "printer.stop.message" = "Une impression arrêtée ne peut pas être reprise.";
 "printer.sending" = "Demande au Mac…";
 "printer.sending.cloud" = "Demande au Mac via Khayt Cloud…";
+"printer.sending.stop" = "Votre demande d’arrêt est en route…";
 "printer.done.pause" = "En pause.";
 "printer.done.resume" = "Reprise.";
 "printer.done.stop" = "Arrêtée.";

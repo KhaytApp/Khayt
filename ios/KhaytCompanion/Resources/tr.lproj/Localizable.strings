@@ -1063,6 +1063,7 @@
 "printer.stop.message" = "Durdurulan baskı sürdürülemez.";
 "printer.sending" = "Mac’e soruluyor…";
 "printer.sending.cloud" = "Mac’e Khayt Cloud üzerinden soruluyor…";
+"printer.sending.stop" = "Durdurma komutunuz yolda…";
 "printer.done.pause" = "Duraklatıldı.";
 "printer.done.resume" = "Sürdürüldü.";
 "printer.done.stop" = "Durduruldu.";
