@@ -313,6 +313,37 @@ final class PrinterSendTests: XCTestCase {
         }
     }
 
+    /// The Mac's answer is followed, not only asked for: a send goes to it over
+    /// the Wi-Fi when it said it is there, and nothing is sent to it when not.
+    @MainActor
+    func testTheLiveRoadGoesToTheMacOnlyWhenItAnswered() async {
+        let s = ConnectionSettings()
+        let saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.device, s.macIdentityKey)
+        // The device last: a changed PIN or identity lets go of it.
+        s.host = "khayt-routeless.invalid"; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.macIdentityKey = "send-road-identity"
+        s.device = .init(deviceId: "dev_sendroad01", key: Data(repeating: 7, count: 32).base64EncodedString(),
+                         identityKey: "send-road-identity")
+        let api = KhaytAPIClient(settings: s, protocols: [RouteLessMac.self], withBook: false)
+        defer {
+            api.setCloudForTesting(nil)
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop) = (saved.0, saved.1, saved.2, saved.3, saved.4)
+            s.macIdentityKey = saved.6; s.device = saved.5
+            RouteLessMac.reset()
+        }
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "A", token: "t",
+                                            dek: Data(repeating: 1, count: 32), role: "owner"))
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: false)
+        for there in [true, false] {
+            RouteLessMac.reset()
+            let road = LivePrinterSendRoad(api: api, macInReach: true, answersSoon: { there })
+            // With no computer known the cloud half stops before anything leaves.
+            let said = await road.send(machineId: "M-1", body: body, askedAt: .now)
+            XCTAssertEqual(RouteLessMac.paths, there ? ["/api/printer/M-1/send"] : [], "the Mac is there: \(there)")
+            XCTAssertEqual(said.reason, there ? "not-offered" : "no-computer")
+        }
+    }
+
     /// The sheet's own wiring: these lines can go with every test above green.
     func testTheSheetEndsItsQuestionsAndRepeatsOnlyThroughTheLimit() throws {
         let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
