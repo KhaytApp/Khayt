@@ -167,10 +167,13 @@ final class PrinterControlTests: XCTestCase {
         let relay = Road<PrinterReply>(whenCancelled: .failed("no-answer"))
         let headStart = Road<Bool>(whenCancelled: true)
         func tap(age: Duration = .seconds(1)) -> Task<PrinterReply, Never> {
-            Task { @MainActor in
+            let stop = Task { @MainActor in
                 await PrinterRoads.stop(age: { age }, headStart: { _ = await headStart.go() },
                                         lan: { await wifi.go() }, cloud: { await relay.go() })
             }
+            // A way nobody answers fails the test rather than leaving it waiting.
+            Task { try? await Task.sleep(for: .seconds(5)); stop.cancel() }
+            return stop
         }
     }
 
