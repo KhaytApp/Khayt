@@ -1,1 +1,1 @@
-- iPhone: clearer words when a printer refuses. If something was printed or changed since the bed was last cleared, it says to look at the bed and tap "Bed is clear" again. A Pause, Resume or Stop that arrived too late says nothing was changed.
+- iPhone: clearer words when a printer refuses. If something was printed or changed since the bed was last cleared, it says to look at the bed and tap "Bed is clear" again. A Resume or Stop that arrived too late, or after the printer changed, says nothing was changed.

@@ -1822,7 +1822,7 @@
 "printer.why.read_only" = "Mac はサンプルショップを表示中で、変更できません。";
 "printer.why.not_saved" = "Mac が今は保存できませんでした。もう一度お試しください。";
 "printer.why.role" = "この電話の役割ではできません。オーナーに確認してください。";
-"printer.why.stale" = "時間がたちすぎているため、何も変更されませんでした。";
+"printer.why.stale" = "その後プリンターの状態が変わったか、時間がたちすぎています。何も変更されていません。プリンターを確認して、もう一度お試しください。";
 "send.title" = "プリンタに送信";
 "send.printer" = "プリンタ";
 "send.file" = "ファイル";
@@ -1860,7 +1860,6 @@
 "send.why.stale" = "開始の指示が Mac に届くのが遅すぎたため、何も送信されませんでした。";
 "send.why.unreadable" = "Mac の応答を読み取れませんでした。送信されたかは不明です。";
 "send.why.no_computer" = "一度ショップのWi-FiでKhaytを開いてMacを見つけてから、ここから送信してください。";
-"send.why.not_saved" = "コンピュータがこの送信を保存できなかったため、何も送信されませんでした。もう一度お試しください。";
 "send.try_again" = "再試行";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */

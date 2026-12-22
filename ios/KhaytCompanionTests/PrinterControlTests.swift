@@ -16,7 +16,7 @@ final class PrinterControlTests: XCTestCase {
         XCTAssertEqual(try reply(#"{"ok":false,"reason":"device-key-required"}"#).sentence,
                        L10n.tr("printer.why.device"))
         XCTAssertEqual(PrinterReply.failed("something-new").sentence, L10n.tr("printer.why.unreachable"))
-        // Too old: said as that, not as a computer out of reach.
+        // Late, or the printer changed since: said as that, not as a computer out of reach.
         XCTAssertEqual(try reply(#"{"ok":false,"reason":"stale"}"#).sentence, L10n.tr("printer.why.stale"))
     }
 

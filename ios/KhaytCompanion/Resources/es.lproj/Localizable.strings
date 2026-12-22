@@ -1822,7 +1822,7 @@
 "printer.why.read_only" = "El Mac muestra la tienda de muestra, que no se puede cambiar.";
 "printer.why.not_saved" = "El Mac no pudo guardarlo ahora. Inténtalo de nuevo.";
 "printer.why.role" = "El rol de este teléfono no lo permite. Pregunta al propietario.";
-"printer.why.stale" = "Ha pasado demasiado tiempo, así que no se cambió nada.";
+"printer.why.stale" = "La impresora ha cambiado desde entonces, o ha pasado demasiado tiempo. No se cambió nada. Mira la impresora e inténtalo de nuevo.";
 "send.title" = "Enviar a la impresora";
 "send.printer" = "Impresora";
 "send.file" = "Archivo";
@@ -1860,7 +1860,6 @@
 "send.why.stale" = "El inicio llegó al Mac demasiado tarde, así que no se envió nada.";
 "send.why.unreadable" = "No se pudo leer la respuesta del Mac. No consta que se haya enviado nada.";
 "send.why.no_computer" = "Abre Khayt una vez en la Wi-Fi del taller para que encuentre el Mac y luego envía desde aquí.";
-"send.why.not_saved" = "El ordenador no pudo guardar este envío, así que no se envió nada. Inténtalo de nuevo.";
 "send.try_again" = "Reintentar";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
