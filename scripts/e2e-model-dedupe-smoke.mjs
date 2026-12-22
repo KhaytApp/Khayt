@@ -123,6 +123,34 @@ async function testALookAlikeIsHedged(window) {
   }
 }
 
+/**
+ * A REAL file, dropped. An <input type=file> filled by the browser holds a File that knows where it
+ * is on disk, as one dragged from a folder does; a File built from bytes does not, which is why the
+ * drop could be dead for months with every smoke green.
+ */
+async function testDroppingARealFile(window) {
+  const p = path.join(scratch, 'dropped-bracket.obj');
+  fs.writeFileSync(p, CUBE + '\nv 7 7 7');
+  await window.evaluate(() => {
+    printFiles.length = 0;
+    renderPrintFiles();
+    const i = document.createElement('input');
+    i.type = 'file'; i.id = 'e2eDrop';
+    document.body.appendChild(i);
+  });
+  await window.setInputFiles('#e2eDrop', p);
+  const drop = (real) => window.evaluate((r) => {
+    const dt = new DataTransfer();
+    dt.items.add(r ? document.querySelector('#e2eDrop').files[0] : new File(['x'], 'from-a-page.obj'));
+    document.querySelector('#printfiles-tab').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, real);
+  await drop(true);
+  await window.waitForFunction(() => printFiles.some((f) => f.originalName === 'dropped-bracket.obj'));
+  await drop(false);
+  await window.waitForFunction(() => document.body.textContent.includes(t('plib.drop_no_path')));
+  await window.evaluate(() => { document.querySelector('#e2eDrop').remove(); printFiles.length = 0; renderPrintFiles(); });
+}
+
 try {
   ({ electronApp } = await launchApp(userData));
   const window = await electronApp.firstWindow();
@@ -132,10 +160,11 @@ try {
 
   const hash = await testTheMainProcessHashesOnImport(window);
   await testTheSandboxedRendererCanCompare(window, hash);
+  await testDroppingARealFile(window);
   await testAddingATwinWarns(window, hash);
   await testALookAlikeIsHedged(window);
 
-  console.log('e2e-model-dedupe: ok (hashed on import, compared in the sandbox, twin warned, look-alike hedged)');
+  console.log('e2e-model-dedupe: ok (hashed on import, compared in the sandbox, a real file dropped, twin warned, look-alike hedged)');
 } finally {
   if (electronApp) await electronApp.close().catch(() => {});
   fs.rmSync(userData, { recursive: true, force: true });

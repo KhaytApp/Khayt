@@ -1463,7 +1463,8 @@
         const files = (e.dataTransfer && e.dataTransfer.files) ? Array.prototype.slice.call(e.dataTransfer.files) : [];
         const f = files.find((x) => /\.(3mf|stl)$/i.test(x.name));
         if (!f) { if (files.length) toast(t('conv.drop_bad') || 'Drop a 3MF or STL file.', 'error'); return; }
-        const p = f.path; if (!p) return;
+        const p = await hub().droppedFilePath(f);
+        if (!p) { toast(t('plib.drop_no_path'), 'error'); return; }
         if (/\.3mf$/i.test(f.name)) { openConverter({ path: p, name: f.name }); return; }
         const doConvert = async () => {
           toast(t('conv.stl_working') || 'Converting STL…', 'info', 1600);

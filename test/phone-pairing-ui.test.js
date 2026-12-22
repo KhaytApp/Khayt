@@ -46,7 +46,7 @@ test('hub:lan-device-role is the owner\'s only, by main\'s own reading; the wind
 });
 
 /* The damaged list of sends (lib/phone-printer-send-host.js): said under Paired phones, cleared only after asking. */
-function drawFoot({ damaged, canSignOut, answer }) {
+function drawFoot({ damaged, canSignOut, answer, unreadable = false }) {
   const listeners = {};
   const calls = [], asked = [], toasts = [];
   const button = { addEventListener: (_e, f) => { listeners.clear = f; } };
@@ -54,7 +54,7 @@ function drawFoot({ damaged, canSignOut, answer }) {
   const win = {
     hubAPI: {
       phonePairState: async () => ({ ok: true, enabled: false, grantable: canSignOut ? ['owner'] : [] }),
-      phoneSendsState: async () => ({ damaged }),
+      phoneSendsState: async () => ({ damaged, unreadable }),
       phoneSendsClear: async () => { calls.push('clear'); return { ok: true }; },
     },
   };
@@ -86,4 +86,11 @@ test('a damaged list of sends is said under Paired phones, and cleared only afte
   const staff = drawFoot({ damaged: true, canSignOut: false });
   await staff.draw();
   assert.ok(staff.foot.innerHTML.includes('pp.log_damaged') && !staff.foot.innerHTML.includes('data-pp-log-clear'), 'told, with no button');
+});
+
+test('a list of sends that cannot be read is said, with nothing to clear', async () => {
+  const ui = drawFoot({ damaged: false, unreadable: true, canSignOut: true });
+  await ui.draw();
+  assert.match(ui.foot.innerHTML, /pp\.log_unreadable/);
+  assert.ok(!ui.foot.innerHTML.includes('data-pp-log-clear'));
 });
