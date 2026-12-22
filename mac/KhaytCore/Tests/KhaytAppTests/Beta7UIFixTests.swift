@@ -58,7 +58,8 @@ import KhaytCore
     @Test("one Arabic word for a library model: مجسّم only for the mesh and objects on the plate")
     func oneWordForModel() {
         let meshKeys: Set<String> = ["mac.mesh", "risk.looking", "risk.look", "risk.not_looked",
-                                     "set.risk_hint", "risk.unreadable", "mac.drop_object", "mac.drop_unsupported"]
+                                     "set.risk_hint", "risk.unreadable", "mac.drop_object", "mac.drop_unsupported",
+                                     "mac.sf_label_objects"]
         for (key, langs) in Words.own where !meshKeys.contains(key) {
             let ar = langs["ar"] ?? ""
             #expect(!ar.contains("مجسم") && !ar.contains("مجسّم"), "\(key) says مجسّم for a model: \(ar)")

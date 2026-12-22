@@ -422,8 +422,14 @@ extension Shop {
     ///
     /// `byPhone`: a phone's send, whose role was judged where it arrived (the
     /// LAN gate, the relay), so this Mac's staff lock is not asked again.
-    func sendToPrinter(_ file: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
-                       startGate: (@MainActor () -> String?)? = nil, byPhone: Bool = false) async -> SendOutcome {
+    ///
+    /// `shown`: what the Send sheet had on screen when Send was pressed. A start goes only
+    /// if the check made here, now, finds nothing the shop was not shown.
+    ///
+    /// `waits`: why the shop should look before this file is started; it is sent, not started.
+    func sendToPrinter(_ original: URL, machineId: String, startPrint wanted: Bool, jobId: String? = nil,
+                       startGate: (@MainActor () -> String?)? = nil, byPhone: Bool = false,
+                       route: ForeignPrinter.Route = .sheet, shown: SendRule.Answer? = nil, waits: String? = nil) async -> SendOutcome {
         guard let engine else { return .notSent }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             // Put under service or retired while the sheet was open: said,
@@ -442,12 +448,30 @@ extension Shop {
         // against what the printer holds, whoever called, and one the shared
         // rule BLOCKS (wrong material, a far colour, an empty head, too big)
         // goes nowhere. `SendPathsAreCheckedTests` keeps it the only door.
-        if let refused = await blockingCheck(file, on: machine, engine: engine) {
-            printerProblem[machine.id] = refused
-            sendNote = refused
-            return .blocked(refused)
+        //
+        // On a copy of its own, which is then what is uploaded: a file sliced again under
+        // the same name while the sheet is open, or during the check, is not what goes.
+        let file: URL
+        switch await ForeignPrinter.frozen(original) {
+        case .success(let copy): file = copy
+        case .failure(let error):
+            let said = self.said(error)
+            printerProblem[machine.id] = said
+            sendNote = said
+            return .failed(said)
+        }
+        defer { ForeignPrinter.thaw(file) }
+        let checked = await blockingCheck(file, on: machine, engine: engine, route: byPhone ? .phone : route, start: wanted, shown: shown)
+        if let held = checked.held {
+            if case .blocked(let refused) = held {
+                printerProblem[machine.id] = refused
+                sendNote = refused
+            }
+            return held
         }
         if let why = startGate?() { return .startRefused(why) }
+        let noStart = wanted ? checked.noStart ?? waits : nil
+        let startPrint = wanted && noStart == nil
         sendNote = nil
         printerProblem[machine.id] = nil
         printerBusy.insert(machine.id)
@@ -458,10 +482,15 @@ extension Shop {
         do {
             let key = await PrinterControl.key(for: machine, build: source.build)
             let sent = try await printers.commanding(machine, shop: self) {
-                try await PrinterSend.send(file, to: machine, key: key, startPrint: startPrint, engine: engine)
+                if let uploadInstead { return try await uploadInstead(file, startPrint, machine) }
+                return try await PrinterSend.send(file, to: machine, key: key, startPrint: startPrint, engine: engine)
             }
-            sendNote = words.callIt(sent.started ? "mac.send_started" : "mac.send_uploaded",
-                                    ["name": .string(machine.name)])
+            let to: [String: JSONValue] = ["name": .string(machine.name)]
+            if let why = noStart {
+                sendNote = words.callIt("mac.sf_not_started", to) + " " + why
+            } else {
+                sendNote = words.callIt(sent.started ? "mac.send_started" : "mac.send_uploaded", to)
+            }
             Telemetry.feature(.printSent, in: self)
             if let jobId, !jobId.isEmpty {
                 await recordPrintRun(jobId: jobId, machineId: machine.id, started: sent.started,
@@ -491,29 +520,68 @@ extension Shop {
         case failed(String)
     }
 
-    /// Why `file` may not go to `machine`, in the shop's words, or nil: the
-    /// shared rule's first BLOCKING finding (`lib/send-checks.js`), against
-    /// what the printer reported on its last poll (run-out heads marked), else
-    /// what the shop recorded on the machine. The same question the Send sheet
-    /// asks before it lets the button go.
-    func blockingCheck(_ file: URL, on machine: Machine, engine: KhaytEngine) async -> String? {
-        guard let findings = await sendFindings(file, on: machine, engine: engine),
-              let worst = findings.first(where: \.blocks) else { return nil }
-        let line = SendChecks.line(worst, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine),
-                                   words: words)
-        return [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
+    /// Why `file` may not go to `machine`, or nil: the shared rule's first BLOCKING
+    /// finding (`lib/send-checks.js`), against what the printer reported on its last poll
+    /// (run-out heads marked), else what the shop recorded on the machine. The same
+    /// question the Send sheet asks before it lets the button go. From a phone, also a
+    /// start the file does not allow: one that does not say which printer it is for.
+    ///
+    /// `noStart`: from the sheet, it may be sent and not started, and why: the check could
+    /// not be made, or found something that was not on screen (`shown`) when Send was pressed.
+    func blockingCheck(_ file: URL, on machine: Machine, engine: KhaytEngine, route: ForeignPrinter.Route = .sheet,
+                       start: Bool = false, shown: SendRule.Answer? = nil) async -> (held: SendOutcome?, noStart: String?) {
+        guard let asked = await sendAnswer(file, on: machine, engine: engine, route: route) else {
+            // Not asked is not a pass where nobody is looking, and starts nothing anywhere.
+            if route == .sheet { return (nil, start ? words.callIt("mac.sf_check_failed", ["name": .string(machine.name)]) : nil) }
+            return (.blocked(ForeignPrinter.cannotTell(canAsk: true, route: route, for: machine, in: self)), nil)
+        }
+        if let worst = asked.answer.blocked.first {
+            // The sheet asks again, with what the file says now, even when the tick was for other text.
+            let canAsk = asked.file.read && PrinterIdentity.tickCovers(
+                asked.file.printerNames, asked.file.printerNames, machineRow: ForeignPrinter.row(machine, in: self))
+            return (.blocked(ForeignPrinter.said(worst, route: route, canAsk: canAsk, for: machine, in: self)), nil)
+        }
+        // Blocked, not a refused start: a phone reads a reason it does not know there as
+        // "the printer isn't idle" (Dev Hub, Dec 22).
+        if route == .phone, start, !asked.answer.start {
+            return (.blocked(ForeignPrinter.cannotTell(canAsk: true, route: route, for: machine, in: self)), nil)
+        }
+        // Khayt's own slice goes only when it is shown to be for this printer, whatever
+        // the shared checks found: they read the names in JavaScript, this in Swift.
+        if case .ownSlice = route, !asked.answer.start {
+            return (.blocked(words.callIt("mac.sf_sliced_other", [
+                "name": .string(machine.name), "model": .string(asked.file.carries ?? asked.file.printerNames.first ?? "")])), nil)
+        }
+        if route == .sheet, start, let new = asked.answer.unseen(after: shown) {
+            let line = SendChecks.line(new, printer: machine.name, bounds: asked.check.bounds, bed: SendToPrinterSheet.bed(machine), words: words)
+            let why = [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
+            return (nil, why.isEmpty ? words.callIt("mac.sf_check_failed", ["name": .string(machine.name)]) : why)
+        }
+        return (nil, nil)
     }
 
-    /// The shared rule's findings for `file` on `machine` (`lib/send-checks.js`): what
-    /// `blockingCheck` and the phone's files list (`Shop+PhonePrinterSend`) read. Nil
-    /// when the machine is not in the book or the rule could not be asked.
-    func sendFindings(_ file: URL, on machine: Machine, engine: KhaytEngine) async -> [KhaytEngine.SendFinding]? {
-        guard let row = machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else { return nil }
+    /// The shared checks and the shared rule for `file` on `machine`, by who is sending:
+    /// what `blockingCheck`, the Send sheet and the phone (`Shop+PhonePrinterSend`) read.
+    /// Nil when the machine is not in the book, when its row there is another printer than
+    /// `machine`, or when the rule could not be asked.
+    func sendAnswer(_ file: URL, on machine: Machine, engine: KhaytEngine,
+                    route: ForeignPrinter.Route) async -> (check: KhaytEngine.SendCheck, answer: SendRule.Answer, file: SendRule.File)? {
+        // THE PRINTER CHECKED IS THE PRINTER SENT TO: `machine` holds the address and `row`
+        // the model, and a reload puts them up at different moments. A shop that turned this
+        // record into another printer just then would have the file checked for one and sent
+        // to the other. They disagree: not checked, and the next try reads both anew.
+        // Two records with one id: nobody can say which printer it is.
+        let rows = machineRows.filter { Shop.asObject($0)?["id"] == .string(machine.id) }
+        guard rows.count == 1, let row = rows.first, machine.isPrinter(in: row) else { return nil }
         let read = await SendChecks.gcode(file)
+        let facts = await ForeignPrinter.facts(file)
         let loaded = SendToPrinterSheet.loaded(live: printers.readings[machine.id]?.status?.loaded,
                                                record: Shop.asObject(row)?["loaded"])
-        return (try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
-                                            wholeFile: read?.whole ?? false, machine: row, loaded: loaded))?.findings
+        guard let check = try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
+                                                      wholeFile: read?.whole ?? false, printerNames: facts.printerNames,
+                                                      machine: row, loaded: loaded) else { return nil }
+        // `sure`: the shop's own word, where Khayt could not tell what it had just sliced.
+        return (check, SendRule.decide(route: route.rule, sure: route.sure, file: facts, machine: row, found: check.findings), facts)
     }
 
     /// Write onto a job that it went to `machineId` — `lib/print-runs.js`

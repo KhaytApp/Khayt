@@ -5356,7 +5356,7 @@ extension Shop {
         // three-core Mac (see `LanServer.estimate`). Oct 2026.
         let text: String? = await withCheckedContinuation { (done: CheckedContinuation<String?, Never>) in
             LanServer.measureQueue.async {
-                guard (try? SlicerRun.slice(sliceable, with: slicer, argv: argv, allowed: true)) != nil,
+                guard (try? SlicerRun.slice(sliceable, with: slicer, argv: argv, allowed: true, figuresOnly: true)) != nil,
                       let gcode = SlicerRun.gcode(in: dir, expected: output) else {
                     done.resume(returning: nil); return
                 }

@@ -255,6 +255,26 @@ struct Machine: Identifiable, Decodable, Hashable, Sendable {
         return !(webcam.snapshotUrl ?? "").isEmpty || !(webcam.streamUrl ?? "").isEmpty
     }
 
+    /// Whether `row` is this same printer, as the book has it: every field, so that one
+    /// added later counts by itself. Left out: what only draws the card, and the secrets.
+    func isPrinter(in row: JSONValue) -> Bool {
+        guard let data = try? JSONEncoder().encode(row),
+              let now = try? JSONDecoder().decode(Machine.self, from: data) else { return false }
+        return Self.same(self, now, but: Self.notThePrinter)
+            && Self.same(printerApi, now.printerApi, but: Self.connectionSecrets)
+    }
+
+    /// `printerApi` is here because it is compared on its own, without its keys.
+    static let notThePrinter: Set<String> = ["name", "color", "webcam", "smartPlug", "printerApi"]
+    static let connectionSecrets: Set<String> = ["apiKey", "accessCode"]
+
+    private static func same<T>(_ a: T?, _ b: T?, but left: Set<String>) -> Bool {
+        guard let a, let b else { return a == nil && b == nil }
+        return zip(Mirror(reflecting: a).children, Mirror(reflecting: b).children).allSatisfy { x, y in
+            left.contains(x.label ?? "") || (x.value as? AnyHashable) == (y.value as? AnyHashable)
+        }
+    }
+
     var model: String { printerModelName ?? vendor ?? "" }
 
     /// `270 × 270 × 270`, or nothing when the record does not say. The unit

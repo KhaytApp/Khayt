@@ -162,6 +162,21 @@ enum Converter {
         case notOurs
         case unreadable(String)
         case refused(String)
+        /// The file does not say which temperature belongs to which filament, so nothing
+        /// is written (`unclear_filaments`). The rule's English, for the log.
+        case unclearFilaments(String)
+        /// A Bambu with two nozzles, whose settings can't be written yet (`two_nozzles`).
+        case twoNozzles(String)
+
+        /// The rule's refusal: by its code when the app has words for it.
+        init(code: String?, error: String?) {
+            let why = error ?? "the converter refused it"
+            self = switch code {
+            case "unclear_filaments": .unclearFilaments(why)
+            case "two_nozzles": .twoNozzles(why)
+            default: .refused(why)
+            }
+        }
         /// A colour plan was asked for on a mesh too large to bring in.
         case meshTooBig(String, bytes: Int)
         /// Every member together is more than a conversion will hold.
@@ -171,7 +186,7 @@ enum Converter {
             switch self {
             case .notOurs: return "Another app has this book open."
             case .unreadable(let why): return "Could not read the 3MF: \(why)"
-            case .refused(let why): return why
+            case .refused(let why), .unclearFilaments(let why), .twoNozzles(let why): return why
             case .meshTooBig(let name, let bytes):
                 // The SIZE and the NAME, because "too large" on its own is a
                 // wall. A shop told which member and how big it is can see
@@ -194,6 +209,8 @@ enum Converter {
             case .notOurs: return words.callIt("mac.lib_err_not_ours")
             case .unreadable(let why): return words.callIt("mac.conv_err_unreadable", ["why": .string(why)])
             case .refused(let why): return why
+            case .unclearFilaments: return words.callIt("conv.unclear_filaments")
+            case .twoNozzles: return words.callIt("conv.two_nozzles")
             case .meshTooBig(let name, let bytes):
                 return words.callIt("mac.conv_err_mesh_too_big", [
                     "name": .string(name),
@@ -328,7 +345,7 @@ enum Converter {
 
         let planned = try await engine.convertMembers(described, options: options, meshes: meshes)
         guard planned.ok, let members = planned.members else {
-            throw Failure.refused(planned.error ?? "the converter refused it")
+            throw Failure(code: planned.code, error: planned.error)
         }
 
         let out = try rebuild(members, from: source, entries: entries)
@@ -394,6 +411,8 @@ enum Converter {
         let report: JSONValue?
         /// Why this plate was not written; the others still were.
         let error: String?
+        /// The same as the converter said it, for the shop's language.
+        var failure: Failure? = nil
     }
 
     /// "Split into plates": every plate of `source` converted into a file of
@@ -423,7 +442,7 @@ enum Converter {
                 let planned = try await engine.convertPlateMembers(described, plateIndex: plate.index,
                                                                    options: options, meshes: meshes)
                 guard planned.ok, let members = planned.members else {
-                    throw Failure.refused(planned.error ?? "the converter refused it")
+                    throw Failure(code: planned.code, error: planned.error)
                 }
                 let out = try rebuild(members, from: source, entries: entries)
                 let destination = folder.appending(path: plate.fileName)
@@ -431,7 +450,7 @@ enum Converter {
                 catch { throw Failure.unreadable(ErrorText.plain(error)) }
                 results.append(PlateResult(index: plate.index, url: destination, report: planned.report, error: nil))
             } catch let failure as Failure {
-                results.append(PlateResult(index: plate.index, url: nil, report: nil, error: failure.description))
+                results.append(PlateResult(index: plate.index, url: nil, report: nil, error: failure.description, failure: failure))
             }
         }
         return results

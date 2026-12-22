@@ -16,13 +16,14 @@ struct SplitPlatesTests {
     /// Two plates, six colours: plate 1 prints with filaments 4 and 5, plate 2
     /// with filament 6 alone. Bambu's production layout, each object in a file
     /// of its own, and a thumbnail per plate.
-    static func sixColours(at url: URL) throws {
+    static func sixColours(at url: URL, temperature: String = "220") throws {
         let colours = ["#FFFFFF", "#000000", "#FF0000", "#00FF00", "#0000FF", "#FFFF00"]
         let quoted = colours.map { "\"\($0)\"" }.joined(separator: ",")
         let settings = """
             {"printer_model":"Bambu Lab X1 Carbon","nozzle_diameter":["0.4"],\
             "printable_area":["0x0","256x0","256x256","0x256"],\
             "filament_colour":[\(quoted)],\
+            "nozzle_temperature":[\(Array(repeating: "\"\(temperature)\"", count: 6).joined(separator: ","))],\
             "filament_type":["PLA","PLA","PLA","PLA","PLA","PLA"]}
             """
         let ms = """

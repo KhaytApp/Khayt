@@ -50,6 +50,18 @@ enum SlicerRun {
         case producedNothing(String)
         case tookTooLong(String)
         case failed(String)
+        /// The project has another printer's start code, or none (`StartCode`).
+        case startCode(StartCode.Problem)
+        /// The slicer refused the project's settings (an Orca fork's exit 238).
+        case refusedSettings
+        /// The slice prints its prime tower beside the bed (`StartCode.towerOffBed`).
+        case towerOffBed
+        /// The finished slice could not be read, so not checked.
+        case unreadSlice
+        /// Objects of the plate that are not in the slice, and their names (`PlateObjects`).
+        case objectsLeftOut(Int, [String])
+        /// PrusaSlicer (its name, here) would slice with its bare defaults (`StartCode.bareDefaults`).
+        case noSettings(String)
 
         var description: String {
             switch self {
@@ -59,6 +71,12 @@ enum SlicerRun {
             case .producedNothing(let why): "The slicer produced no G-code. \(why)"
             case .tookTooLong(let name): "\(name) took too long."
             case .failed(let why): why
+            case .startCode(let problem): "The project's start code is \(problem.rawValue)."
+            case .refusedSettings: "The slicer refused the project's settings."
+            case .towerOffBed: "The prime tower would print outside the bed."
+            case .objectsLeftOut(let n, let names): "The slicer left out \(n) object(s): \(names.joined(separator: ", "))"
+            case .unreadSlice: "The finished slice could not be read."
+            case .noSettings(let name): "\(name) has no printer settings to slice with."
             }
         }
 
@@ -72,8 +90,31 @@ enum SlicerRun {
             case .producedNothing(let why): words.callIt("slicer.no_gcode") + " " + why
             case .tookTooLong(let name): words.callIt("slicer.too_long", ["name": .string(name)])
             case .failed(let why): why
+            case .startCode(.lists): words.callIt("slicer.nozzle_lists")
+            case .startCode(.missing): words.callIt("slicer.no_start_code")
+            case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
+            case .refusedSettings: words.callIt("mac.sf_settings_refused")
+            case .towerOffBed: words.callIt("slicer.tower_off_bed")
+            case .objectsLeftOut(let n, let names):
+                ([words.callIt("slicer.objects_left_out", ["n": .string(words.numeral(n))])] + Self.few(names)).joined(separator: " ")
+            case .unreadSlice: words.callIt("mac.sf_unread_slice")
+            case .noSettings(let name): words.callIt("mac.sf_no_settings", ["slicer": .string(name)])
             }
         }
+
+        /// Names from a stranger's file: five at most, and not long ones.
+        private static func few(_ names: [String]) -> [String] {
+            if names.isEmpty { return [] }
+            return [names.prefix(5).map { String($0.prefix(80)) }.joined(separator: ", ") + (names.count > 5 ? ", …" : "")]
+        }
+    }
+
+    /// What was found in a finished slice, before it goes anywhere.
+    struct Look: Sendable, Equatable {
+        /// What keeps it off the printer.
+        var problem: Failure?
+        /// Khayt can't tell whether every object of the plate is in it.
+        var unsure = false
     }
 
     /// What the slicer said about the model.
@@ -103,12 +144,26 @@ enum SlicerRun {
     /// and nobody removed it, so every customer upload left an empty
     /// `khayt-slice-…` folder behind in the temporary directory.
     static func slice(_ model: URL, with slicer: KhaytEngine.Slicer, argv: [String],
-                      allowed: Bool, timeout: TimeInterval = patience) throws {
+                      allowed: Bool, figuresOnly: Bool = false, timeout: TimeInterval = patience) throws {
         guard allowed else { throw Failure.notAllowed(slicer.name) }
         guard !slicer.path.isEmpty, FileManager.default.isExecutableFile(atPath: slicer.path) else {
             throw Failure.noSlicer
         }
         guard FileManager.default.fileExists(atPath: model.path) else { throw Failure.missingModel }
+        // THE LAST LOOK, at the very file the slicer is given, whoever asks for the slice.
+        // `figuresOnly`: a customer's quote, whose G-code is weighed and thrown away.
+        if !figuresOnly {
+            let project = model.pathExtension.lowercased() == "3mf"
+            let entries = project ? try? Zip.entries(of: model) : nil
+            let prusa = entries?.contains { $0.name.wholeMatch(of: /(?i)(?:.*\/)?Metadata\/Slic3r_PE\.config/) != nil } == true
+            let config = project ? projectConfig(model, entries: entries) : nil
+            if let problem = StartCode.problem(config, slicer: slicer.path, args: slicer.args, prusa: prusa) {
+                throw Failure.startCode(problem)
+            }
+            if StartCode.bareDefaults(slicer: slicer.path, args: slicer.args, settings: prusa) {
+                throw Failure.noSettings(slicer.name)
+            }
+        }
         try run(slicer.path, argv, timeout: timeout, name: slicer.name)
     }
 
@@ -298,12 +353,55 @@ enum SlicerRun {
         return try? JSONValue.decode(JSONValue.self, from: data)
     }
 
+    /// The slice of `model`, looked at before anything is sent. One that cannot be read is not
+    /// sent: nobody looked at where it prints.
+    static func look(at gcode: URL, of model: URL) -> Look {
+        guard let made = try? Data(contentsOf: gcode, options: .mappedIfSafe) else { return Look(problem: .unreadSlice) }
+        // No slicer's command line refuses a prime tower beside the bed.
+        if StartCode.towerOffBed(made) { return Look(problem: .towerOffBed) }
+        guard model.pathExtension.lowercased() == "3mf" else { return Look() }
+        // Not readable: no reason to refuse, but it is said.
+        guard let parts = try? plateParts(model) else { return Look(unsure: true) }
+        let plate = gcode.lastPathComponent.firstMatch(of: /(?i)plate_([0-9]+)\.gcode$/).flatMap { Int($0.output.1) } ?? 1
+        let found = PlateObjects.leftOut(gcode: made, settings: parts.settings, build: parts.build, plate: plate)
+        return Look(problem: found.left > 0 ? .objectsLeftOut(found.left, found.names) : nil, unsure: found.unsure)
+    }
+
+    /// A project's object list, and the `<build>` at the end of its model: the mesh before it may
+    /// be hundreds of megabytes, so only the end is kept.
+    private static func plateParts(_ model: URL) throws -> (settings: String, build: String) {
+        let entries = try Zip.entries(of: model)
+        func entry(_ name: String) -> Zip.Entry? { entries.first { ("/" + $0.name).lowercased().hasSuffix("/" + name) } }
+        let settings = try entry("metadata/model_settings.config").map { String(decoding: try Zip.data(of: $0, in: model, limit: 64 << 20), as: UTF8.self) }
+        var end = Data()
+        let keep = 4 << 20
+        if let root = entry("3d/3dmodel.model") {
+            try Zip.stream(root, in: model) { chunk in
+                end.append(contentsOf: chunk)
+                if end.count > keep * 2 { end = Data(end.suffix(keep)) }
+                return true
+            }
+        }
+        let from = end.range(of: Data("<build".utf8), options: .backwards)?.lowerBound ?? end.startIndex
+        return (settings ?? "", String(decoding: end[from...], as: UTF8.self))
+    }
+
     /// A directory of our own to slice into, so nothing lands beside the model.
     static func scratch() throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appending(path: "khayt-slice-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
+    }
+
+    /// Whether `dir` is a folder `scratch` made: one of its names, directly in the temporary
+    /// folder. What is asked before a folder is deleted by its address.
+    static func isScratch(_ dir: URL) -> Bool {
+        let dir = dir.standardizedFileURL
+        let name = dir.lastPathComponent, prefix = "khayt-slice-"
+        return name.hasPrefix(prefix) && UUID(uuidString: String(name.dropFirst(prefix.count))) != nil
+            && dir.deletingLastPathComponent().resolvingSymlinksInPath().path
+                == FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath().path
     }
 
     /// The G-code the slicer wrote: the name we asked for, else the newest one
@@ -371,6 +469,9 @@ enum SlicerRun {
             // signal.
             throw Failure.producedNothing("signal \(sig)")
         }
+        // Snapmaker Orca and its kin: a value outside the range they take ("not in range").
+        // The list they print is no sentence for a shop.
+        if outcome.status == 238 { throw Failure.refusedSettings }
         if outcome.status != 0 {
             let err = String(decoding: outcome.stderr.suffix(400), as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines)

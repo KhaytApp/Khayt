@@ -307,6 +307,7 @@ struct MoveBanners: View {
                 BannerClose(words: shop.words) { shop.convertProblem = nil }
             }
         }
+        ConversionWarningsBanner(shop: shop)
         if let note = shop.convertNote {
             Banner(text: note, symbol: "checkmark.circle", tint: Khayt.done) {
                 BannerClose(words: shop.words) { shop.convertNote = nil }

@@ -2248,6 +2248,8 @@ public actor KhaytEngine {
         /// band-swap can apply. The batch converter offers its colour choice
         /// only for such a printer, as the desktop's does.
         public var supportsMixedFilament: Bool? = nil
+        /// The slicer family its files are written for: `prusa`, `bambu`, `orca`.
+        public var flavour: String? = nil
 
         public init(id: String, name: String, maxColors: Int?, custom: Bool? = nil,
                     supportsMixedFilament: Bool? = nil) {
@@ -2266,10 +2268,10 @@ public actor KhaytEngine {
               const P = KhaytPrinterProfiles;
               const own = (Array.isArray(custom) ? custom : []).map((c) => P.customProfile(c)).filter(Boolean)
                 .map((p) => ({ id: p.id, name: p.name, maxColors: p.maxColors, custom: true,
-                               supportsMixedFilament: !!p.supportsMixedFilament }));
+                               flavour: p.flavour || null, supportsMixedFilament: !!p.supportsMixedFilament }));
               return own.concat(P.listProfiles().map((p) => (
                 { id: p.id, name: p.name, maxColors: p.maxColors == null ? null : p.maxColors,
-                  supportsMixedFilament: !!p.supportsMixedFilament }
+                  flavour: p.flavour || null, supportsMixedFilament: !!p.supportsMixedFilament }
               )));
             })(ARG0)
             """, [.array(custom)], as: [PrinterProfile].self)
@@ -2311,6 +2313,8 @@ public actor KhaytEngine {
     public struct Conversion: Decodable, Sendable {
         public let ok: Bool
         public let error: String?
+        /// Which refusal, for the ones the app says in the shop's language.
+        public var code: String? = nil
         public let members: [ConvertedMember]?
         public let report: JSONValue?
     }
@@ -2349,7 +2353,7 @@ public actor KhaytEngine {
                 return { name: m.name, size: m.size, data: text };
               });
               const planned = KhaytMfConvert.convertMembers(members, opts);
-              if (!planned.ok) return { ok: false, error: planned.error };
+              if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
               return {
                 ok: true,
                 report: planned.report,
@@ -2390,7 +2394,7 @@ public actor KhaytEngine {
                     return { name: m.name, size: m.size, data: text };
                   });
                   const planned = KhaytPlateSplit.convertPlateMembers(members, plateIndex, opts);
-                  if (!planned.ok) return { ok: false, error: planned.error };
+                  if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
                   return {
                     ok: true,
                     report: planned.report,
@@ -2498,6 +2502,8 @@ public actor KhaytEngine {
             public let instructions: [Swap]?
         }
         public let ok: Bool
+        /// The rule's refusal of this printer, by its code: the sheet says why before Convert is pressed.
+        public var code: String? = nil
         public let error: String?
         public let flavour: String?
         public let filaments: [Filament]?
@@ -2520,6 +2526,9 @@ public actor KhaytEngine {
         /// The file carries a variable layer height profile, which Snapmaker
         /// Orca will not slice with a prime tower (`applyVlhGuard`).
         public var variableLayerHeight: Bool? = nil
+        /// What the conversion will ask the shop to check, as its report's
+        /// `notices` say it: `{ code, vars, text }` (`prusaNotices`).
+        public var notices: [JSONValue]? = nil
     }
 
     /// `members` and `meshes` exactly as `convertMembers` takes them.
@@ -2549,6 +2558,12 @@ public actor KhaytEngine {
                   const generic = target.id === P.GENERIC.id;
                   const cross = P.isCrossEcosystem(a.flavour, target);
                   const fsCapable = !generic && P.fullSpectrumCapable(a.flavour, target, used);
+                  if (P.twoNozzlesReady !== true && !cross
+                      && (target.flavour === 'bambu' || P.nozzleCount(target) > 1 || P.targetKind(target) === 'two')) {
+                    // Asked of the conversion itself, the only place that knows which printers are held.
+                    const tried = MF.convertMembers(members.map((x) => Object.assign({}, x)), opts);
+                    if (!tried.ok && tried.code === 'two_nozzles') return { ok: false, code: tried.code, error: tried.error };
+                  }
                   const box = bounds || a.bounds || null;
                   let fs = null, bands = null;
                   if (plans && fsCapable) {
@@ -2572,7 +2587,7 @@ public actor KhaytEngine {
                     targetName: target.name, maxColors: target.maxColors || null, bed: target.bed || null,
                     generic, cross, fullSpectrumCapable: fsCapable, plates, variableLayerHeight: vlh,
                     bandSwapEligible: P.bandSwapEligible(a.flavour, target, used, bands),
-                    fitWarnings: box ? MF.fitWarnings(box, target) : [],
+                    fitWarnings: box ? MF.fitWarnings(box, target) : [], notices: P.prusaNotices(a.prusa, target),
                     fullSpectrum: fs && fs.available ? { available: true,
                       heads: fs.heads.map((h) => ({ hex: h.hex })),
                       mixes: fs.mixes.map((x) => ({ srcHex: x.srcHex, ids: x.ids || [], weights: x.weights || [], deltaE: num(x.deltaE) })) } : null,

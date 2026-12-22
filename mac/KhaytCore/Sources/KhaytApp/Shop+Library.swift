@@ -1413,8 +1413,7 @@ extension Shop {
         } else { options["mode"] = .string("normalize") }
 
         do {
-            _ = try await Converter.convert(source, into: destination,
-                                            options: options, engine: engine)
+            try await runConversion(source, into: destination, options: options, engine: engine)
 
             // AND INTO THE LIBRARY.
             //
@@ -1508,8 +1507,8 @@ extension Shop {
         } else { options["mode"] = .string("normalize") }
 
         do {
-            let results = try await Converter.convertPlates(source, into: folder, options: options,
-                                                            bindMeshes: bindMeshes, engine: engine)
+            let results = try await runPlateSplit(source, into: folder, options: options,
+                                                  bindMeshes: bindMeshes, engine: engine)
             var saved = 0
             var outputs: [ConversionOutput] = []
             var problems: [String] = []
@@ -1517,7 +1516,7 @@ extension Shop {
                 guard let url = result.url else {
                     problems.append(words.callIt("mac.cv_split_failed", [
                         "n": .string(Money.quantity(Double(result.index), decimals: 0)),
-                        "why": .string(result.error ?? "")]))
+                        "why": .string(result.failure?.said(words) ?? result.error ?? "")]))
                     continue
                 }
                 saved += 1

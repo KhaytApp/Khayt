@@ -46,14 +46,35 @@ struct PrinterWiring2Tests {
         #expect(try await engine.pollYieldState(id, now: t0.addingTimeInterval(64)).seq == 3)
     }
 
+    /// Whether `at` stands inside the braces of the nearest `commanding` closure above it.
+    nonisolated static func isInsideCommanding(_ at: String.Index, in source: String) -> Bool {
+        let opener = "printers.commanding(machine, shop: self) {"
+        guard let open = source.range(of: opener, options: .backwards, range: source.startIndex..<at) else { return false }
+        var depth = 1
+        for c in source[open.upperBound..<at] {
+            if c == "{" { depth += 1 }
+            if c == "}" { depth -= 1; if depth == 0 { return false } }
+        }
+        return true
+    }
+
     @Test("every command a person sends goes through the yield, and every poll asks it")
     func commandsYield() throws {
         let printers = try String(contentsOf: Self.sources.appending(path: "Shop+Printers.swift"), encoding: .utf8)
+        // Every one of them, wherever it stands in the closure; the stand-in for an upload too.
         for call in ["PrinterControl.send(verb, to: machine", "PrinterControl.control(control, to: machine",
-                     "PrinterSend.send(file, to: machine", "PrinterControl.drop(object, on: machine"] {
-            let at = try #require(printers.range(of: call), Comment(rawValue: call))
-            let before = printers[..<at.lowerBound].suffix(120)
-            #expect(before.contains("printers.commanding(machine, shop: self)"), Comment(rawValue: call))
+                     "PrinterSend.send(", "uploadInstead(", "PrinterControl.drop(object, on: machine"] {
+            let places = printers.ranges(of: call)
+            #expect(places.count == 1, Comment(rawValue: call))
+            for at in places {
+                #expect(Self.isInsideCommanding(at.lowerBound, in: printers), Comment(rawValue: call))
+            }
+        }
+        // The question itself can say no: before the closure, after it, and after an inner block.
+        let sample = "a(); try await printers.commanding(machine, shop: self) { if x { b() }; c() }; d()"
+        for (call, inside) in [("a()", false), ("b()", true), ("c()", true), ("d()", false)] {
+            let at = try #require(sample.range(of: call))
+            #expect(Self.isInsideCommanding(at.lowerBound, in: sample) == inside, Comment(rawValue: call))
         }
         let phone = try String(contentsOf: Self.sources.appending(path: "Shop+PhonePrinter.swift"), encoding: .utf8)
         #expect(phone.contains("printers.commanding(machine, shop: self)"), "a phone's pause or stop is a person's command too")
