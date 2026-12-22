@@ -361,8 +361,7 @@ struct LanPhonePrinterSendTests {
         shop.phoneSends.release(Self.sendId)
         _ = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(false)), who: Self.me)
         #expect(shop.phoneSends.entries.isEmpty)
-        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
-        #expect(src.contains("if body.start, reason != \"busy\" {"))
+        #expect(!Shop.keepsRefused(start: true, reason: "busy") && Shop.keepsRefused(start: true, reason: "blocked"))
 
         guard case .ok(let body) = PhonePrinterSend.readBody(Self.body(start: .bool(true))) else { Issue.record("body"); return }
         let dir = try Self.sendLogFolder()

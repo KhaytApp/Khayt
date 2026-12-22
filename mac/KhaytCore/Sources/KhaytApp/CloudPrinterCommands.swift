@@ -230,7 +230,7 @@ final class CloudPrinterCommands {
                           newPrintAgo: ago(printers.newPrintAt[machine.id])) { return late(verb, shop.words) }
         guard verb == .resume, !answered else { return nil }
         // The same answer as a command the printer did not take.
-        return ["ok": .bool(false), "reason": .string("refused"),
+        return ["ok": .bool(false), "reason": .string("refused"), "why": .string("no-answer"),
                 "message": .string(reading?.problem ?? shop.words.callIt("mac.pw_timed_out"))]
     }
 
@@ -346,24 +346,25 @@ final class CloudPrinterCommands {
         return (out, spent)
     }
 
-    /// The commands another computer has already answered on this page, and whether it
-    /// said they went (the #3540 review, M2).
-    nonisolated static func answered(_ events: [Event], dek: Data) -> [String: Bool] {
-        var out: [String: Bool] = [:]
+    /// What other computers answered on this page (`cmd-result`), by the command's id.
+    nonisolated static func answers(_ events: [Event], dek: Data) -> [String: [[String: JSONValue]]] {
+        var out: [String: [[String: JSONValue]]] = [:]
         for event in events where event.kind == "cmd-result" {
             guard let blob = event.ciphertext, let plain = try? SyncCrypto.openStore(blob, dek: dek),
                   case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: plain),
                   case .string(let id)? = o["id"] else { continue }
-            out[id] = out[id] == true || o["ok"] == .bool(true)
+            out[id, default: []].append(o)
         }
         return out
     }
 
-    /// A Resume is not run a second time once anybody answered it: the person may have
-    /// paused again by hand since. A Stop is left only when it really stopped.
-    nonisolated static func isDone(_ command: Command, by answered: [String: Bool]) -> Bool {
-        guard case .control(let verb) = command.action, let went = answered[command.id] else { return false }
-        return verb == .resume || (verb == .cancel && went)
+    /// Whether another computer's answer settles a Pause, Resume or Stop, so this one
+    /// leaves it (the #3540 review, M2): it went, and somebody may have paused again by
+    /// hand since; or it was a Resume that came too late, which it is here too. Any other
+    /// refusal settles nothing: a laptop at home that cannot reach the printer must not
+    /// keep the shop's own computer from acting. The desktop's `settledBy`.
+    nonisolated static func settled(_ verb: PrinterVerb, by answer: [String: JSONValue]) -> Bool {
+        answer["ok"] == .bool(true) || (verb == .resume && answer["why"] == .string("stale"))
     }
 
     /// Whether `payload`, sealed, is within the cloud's cap on an event's
@@ -447,9 +448,10 @@ final class CloudPrinterCommands {
         // or stamped ahead is never run once its clock catches up.
         for id in read.spent { handled[id] = serverClock }
         remember()
-        let answered = Self.answered(list.events, dek: dek)
+        let answers = Self.answers(list.events, dek: dek)
         for command in read.run {
-            if Self.isDone(command, by: answered) { continue }
+            if case .control(let verb) = command.action,
+               (answers[command.id] ?? []).contains(where: { Self.settled(verb, by: $0) }) { continue }
             // The server's clock moved on while earlier commands ran: a start
             // queued behind a slow one is judged at the time it actually runs.
             let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))

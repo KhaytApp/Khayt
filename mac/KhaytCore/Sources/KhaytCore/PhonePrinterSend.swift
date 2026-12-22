@@ -60,6 +60,8 @@ public enum PhonePrinterSend {
     /// written, or its contents are damaged and it must be cleared.
     public static let whyNotSaved = "not-saved"
     public static let whyLogDamaged = "log-damaged"
+    /// The list is there and cannot be read (locked, no permission).
+    public static let whyLogUnreadable = "log-unreadable"
     public static let notSavedMessage = "This computer could not save its record of the send, so it sent nothing to the printer. Check that its disk is not full, then send again."
 
     // MARK: - The files list

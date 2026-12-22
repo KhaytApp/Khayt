@@ -245,7 +245,7 @@ extension Shop {
         // without a start, which moves nothing.
         func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
             let answer = Self.refuse(status, reason, more)
-            if body.start, reason != "busy" {
+            if Self.keepsRefused(start: body.start, reason: reason) {
                 phoneSends.keepRefused(sendId, claim, status: answer.0, answer: answer.1, reason: reason, more)
             } else {
                 phoneSends.release(sendId)
@@ -255,9 +255,11 @@ extension Shop {
         // NOT WRITTEN DOWN, NOT SENT: after a restart this Mac would not know the send,
         // and the phone's retry would print it a second time.
         guard kept else {
+            let (why, message) = phoneSends.damaged ? (PhonePrinterSend.whyLogDamaged, PhoneSendLog.damagedMessage)
+                : phoneSends.unreadable ? (PhonePrinterSend.whyLogUnreadable, PhoneSendLog.unreadableMessage)
+                : (PhonePrinterSend.whyNotSaved, PhonePrinterSend.notSavedMessage)
             return refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason,
-                          ["message": .string(phoneSends.damaged ? PhoneSendLog.damagedMessage : PhonePrinterSend.notSavedMessage),
-                           "why": .string(phoneSends.damaged ? PhonePrinterSend.whyLogDamaged : PhonePrinterSend.whyNotSaved)])
+                          ["message": .string(message), "why": .string(why)])
         }
         // Asked on arrival, after the checks, and again right before the upload.
         let arrived = Date()
@@ -310,6 +312,9 @@ extension Shop {
         }
         return (202, Self.jsonText(["ok": .bool(true), "sendId": .string(sendId), "state": .string("sending")]))
     }
+
+    /// Whether a refused send keeps its sendId (`refuse` in `phonePrinterSend` says why).
+    nonisolated static func keepsRefused(start: Bool, reason: String) -> Bool { start && reason != "busy" }
 
     /// The send log's file, beside the book this Mac has open. Named once, before the
     /// log is first asked; the sample shop has no file and sends nothing.
@@ -408,6 +413,8 @@ final class PhoneSendLog {
     private(set) var damaged = false
     nonisolated static let damagedMessage = "The Mac's list of sends from phones is damaged, so it sent nothing to the printer."
 
+    nonisolated static let unreadableMessage = "The Mac could not read its list of sends from phones, so it sent nothing to the printer."
+
     /// `memoryOnly`: the tests that are not about the file.
     init(memoryOnly: Bool = false, legacy: UserDefaults? = .standard) {
         self.memoryOnly = memoryOnly
@@ -462,7 +469,8 @@ final class PhoneSendLog {
     func startAfresh() -> Bool {
         guard damaged, let url = file else { return !unreadable }
         let aside = url.deletingPathExtension().appendingPathExtension("damaged.json")
-        guard rename(url.path, aside.path) == 0 else { return false }
+        // Already gone, by hand: nothing to move.
+        guard !FileManager.default.fileExists(atPath: url.path) || rename(url.path, aside.path) == 0 else { return false }
         file = nil
         keep(in: url)
         return save()

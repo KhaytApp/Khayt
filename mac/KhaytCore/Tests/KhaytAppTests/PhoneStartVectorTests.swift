@@ -65,6 +65,26 @@ struct PhoneStartVectorTests {
         }
     }
 
+    @Test("settledBy: another computer's answer that leaves nothing to do")
+    func settledBy() throws {
+        let cases = try Self.section(Self.relay, "settledBy")
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let verb = try #require(["pause": PrinterVerb.pause, "resume": .resume, "cancel": .cancel, "stop": .cancel][Self.str(c["verb"]) ?? ""])
+            #expect(JSONValue.bool(CloudPrinterCommands.settled(verb, by: Self.obj(c["answer"]))) == c["expect"], Self.note(c))
+        }
+    }
+
+    @Test("refusedKept: which refusals keep their sendId")
+    func refusedKept() throws {
+        let cases = try Self.section(Self.send, "refusedKept")
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let got = Shop.keepsRefused(start: c["start"] == .bool(true), reason: Self.str(c["reason"]) ?? "")
+            #expect(JSONValue.bool(got) == c["kept"], Self.note(c))
+        }
+    }
+
     @Test("newPrint: whether a new print was seen to begin, and when")
     func newPrint() throws {
         let cases = try Self.section(Self.relay, "newPrint")
