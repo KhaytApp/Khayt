@@ -2424,6 +2424,7 @@
 "pair.left.confirm" = "Remove this shop";
 "pair.removed_named" = "%@ was removed from this iPhone. The shop’s computer signed it out.";
 "pair.removed" = "The shop was removed from this iPhone. The shop’s computer signed it out.";
+"pair.other_shop_edits" = "This phone still holds changes for the last shop. They are not sent here. Pair that shop’s Mac again, or delete them with the button below: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ moves to %2$@";

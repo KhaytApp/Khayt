@@ -2424,6 +2424,7 @@
 "pair.left.confirm" = "Remover esta loja";
 "pair.removed_named" = "%@ foi removido deste iPhone. O computador da oficina o desconectou.";
 "pair.removed" = "A loja foi removida deste iPhone. O computador da oficina o desconectou.";
+"pair.other_shop_edits" = "Este iPhone ainda guarda alterações da última oficina. Elas não são enviadas para cá. Pareie de novo o Mac daquela oficina, ou apague-as com o botão abaixo: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ vai para %2$@";

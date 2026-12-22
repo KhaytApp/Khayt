@@ -2424,6 +2424,7 @@
 "pair.left.confirm" = "移除此店铺";
 "pair.removed_named" = "已从此 iPhone 移除“%@”。店铺的电脑已将其退出登录。";
 "pair.removed" = "店铺已从此 iPhone 移除。店铺的电脑已将其退出登录。";
+"pair.other_shop_edits" = "此 iPhone 仍保存着上一家店的更改。它们不会发送到这里。请重新配对那家店的 Mac，或用下面的按钮删除它们：%@。";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ 将移至%2$@";

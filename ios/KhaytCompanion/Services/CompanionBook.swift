@@ -794,13 +794,37 @@ struct CompanionBook {
         pruneJournal()
     }
 
-    /// Forget the shop entirely. Unpairing must not leave a client list behind.
+    // ── ONE SHOP'S BOOK IN ANOTHER'S PLACE ───────────────────────────────
+
+    /// Owed from just before the new shop's book is written until the last
+    /// shop's traces are gone: closed in between, the app finishes at its
+    /// next launch (#3547 F5). It names the NEW book, so a book that never
+    /// landed, or one written since, is never cleared by it.
+    private var replacingURL: URL { directory.appending(path: "replacing-last-shop.sha256") }
+
+    func noteReplacing(with store: [String: JSONValue]) throws {
+        try Data(EditJournal.fingerprint(.object(store)).utf8).write(to: replacingURL, options: [.atomic])
+    }
+
+    func doneReplacing() { try? FileManager.default.removeItem(at: replacingURL) }
+
+    /// The new shop's book, when it landed and the clean-up did not run. A
+    /// book that cannot be read yet (a locked phone) leaves it owed.
+    func replacedButNotCleaned() -> [String: JSONValue]? {
+        guard FileManager.default.fileExists(atPath: replacingURL.path) else { return nil }
+        guard let noted = try? Data(contentsOf: replacingURL), !exists || (try? read()) != nil else { return nil }
+        if exists, let store = try? read(), Data(EditJournal.fingerprint(.object(store)).utf8) == noted { return store }
+        doneReplacing()
+        return nil
+    }
+
     /// The book as it was one write ago (`StoreWriter.atomicWrite`), when it was
     /// another shop's.
     func forgetRollback() {
         try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
     }
 
+    /// Forget the shop entirely. Unpairing must not leave a client list behind.
     func forget() {
         // Inside the gate: the generation moves on first, so a sync still in
         // flight cannot write any of this back (#3029 review, `ShopGate`).
@@ -829,6 +853,7 @@ struct CompanionBook {
             try? FileManager.default.removeItem(at: EditJournal.url(self))
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
+            doneReplacing()
             // The notification extension's index (job id → stage, up to 2,000
             // jobs) is written beside the book from it, and goes with it (privacy
             // audit Dec 2: it outlived Sign out until the app was deleted).

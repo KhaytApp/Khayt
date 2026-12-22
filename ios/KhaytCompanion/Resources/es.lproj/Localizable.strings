@@ -2424,6 +2424,7 @@
 "pair.left.confirm" = "Quitar este taller";
 "pair.removed_named" = "%@ se quitó de este iPhone. El ordenador del taller cerró su sesión.";
 "pair.removed" = "El taller se quitó de este iPhone. El ordenador del taller cerró su sesión.";
+"pair.other_shop_edits" = "Este iPhone aún tiene cambios del último taller. No se envían aquí. Vincula de nuevo el Mac de ese taller o bórralos con el botón de abajo: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ pasa a %2$@";

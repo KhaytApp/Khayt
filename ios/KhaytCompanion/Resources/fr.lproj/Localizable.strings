@@ -2424,6 +2424,7 @@
 "pair.left.confirm" = "Retirer cet atelier";
 "pair.removed_named" = "%@ a été retiré de cet iPhone. L’ordinateur de l’atelier l’a déconnecté.";
 "pair.removed" = "L’atelier a été retiré de cet iPhone. L’ordinateur de l’atelier l’a déconnecté.";
+"pair.other_shop_edits" = "Cet iPhone garde encore des modifications pour le dernier atelier. Elles ne sont pas envoyées ici. Associez de nouveau le Mac de cet atelier, ou supprimez-les avec le bouton ci-dessous : %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ passe à %2$@";

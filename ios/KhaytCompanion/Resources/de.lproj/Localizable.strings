@@ -2424,6 +2424,7 @@
 "pair.left.confirm" = "Diesen Shop entfernen";
 "pair.removed_named" = "%@ wurde von diesem iPhone entfernt. Der Computer des Shops hat es abgemeldet.";
 "pair.removed" = "Der Shop wurde von diesem iPhone entfernt. Der Computer des Shops hat es abgemeldet.";
+"pair.other_shop_edits" = "Dieses iPhone hat noch Änderungen für den letzten Shop. Sie werden nicht hierher gesendet. Kopple den Mac dieses Shops erneut oder lösche sie mit der Taste unten: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ wechselt zu %2$@";

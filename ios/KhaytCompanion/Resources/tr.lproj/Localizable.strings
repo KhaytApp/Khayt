@@ -2424,6 +2424,7 @@
 "pair.left.confirm" = "Bu dükkânı kaldır";
 "pair.removed_named" = "Bu iPhone’dan kaldırıldı: %@. Dükkânın bilgisayarı bu iPhone’un oturumunu kapattı.";
 "pair.removed" = "Dükkân bu iPhone’dan kaldırıldı. Dükkânın bilgisayarı bu iPhone’un oturumunu kapattı.";
+"pair.other_shop_edits" = "Bu iPhone’da önceki atölyenin değişiklikleri hâlâ duruyor. Buraya gönderilmezler. O atölyenin Mac’i ile yeniden eşleştirin veya aşağıdaki düğmeyle silin: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@, %2$@ aşamasına geçiyor";

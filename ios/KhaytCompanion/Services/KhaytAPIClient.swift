@@ -874,6 +874,10 @@ final class KhaytAPIClient: ObservableObject {
         settingsWatch = settings.objectWillChange.sink { [weak self] _ in
             Task { @MainActor in self?.gateEdits() }
         }
+        // Closed while one shop's book took another's place: finished now.
+        if let opened, let store = opened.replacedButNotCleaned() {
+            try? takeThePlaceOfTheLastShop(opened, store, scope: nil)
+        }
     }
 
     /// Read from this phone's own records when it has them, and ask the desktop
@@ -1225,15 +1229,15 @@ final class KhaytAPIClient: ObservableObject {
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
         if replacingLastShop {
-            try book.replace(with: store, scope: envelope.scope)
-            try ImportHold.write([], to: book)
-            forgetLastShopsTraces(book)
-            otherShopEdits = false
-            otherShopMayConfirm = false
-            otherShopName = ""
-            sameShopConfirmed = false
-            settings.pullBeforeSend = false
-            settings.bookMacIdentity = settings.macIdentityKey
+            try book.noteReplacing(with: store)
+            #if DEBUG
+            if Self.closesAfterReplacingForTesting { try book.replace(with: store, scope: envelope.scope); throw CancellationError() }
+            #endif
+            do { try takeThePlaceOfTheLastShop(book, store, scope: envelope.scope) } catch {
+                // Not landed: nothing is owed. Landed: the next launch finishes.
+                _ = book.replacedButNotCleaned()
+                throw error
+            }
         } else if let reader {
             // Whose edits these are: the Mac the book came from. A different
             // Mac while edits wait is another shop (or a re-keyed Mac) until a
@@ -2787,6 +2791,27 @@ final class KhaytAPIClient: ObservableObject {
         macSettingsAt = nil
         Task { await push?.forgetShop(session: session) }
     }
+
+    /// This Mac's book instead of the last shop's, and nothing of the last
+    /// shop's left. Run again at launch when the app was closed part-way
+    /// (`CompanionBook.replacedButNotCleaned`).
+    private func takeThePlaceOfTheLastShop(_ book: CompanionBook, _ store: [String: JSONValue], scope: BookScope.Taken?) throws {
+        try book.replace(with: store, scope: scope)
+        try ImportHold.write([], to: book)
+        forgetLastShopsTraces(book)
+        otherShopEdits = false
+        otherShopMayConfirm = false
+        otherShopName = ""
+        sameShopConfirmed = false
+        settings.pullBeforeSend = false
+        settings.bookMacIdentity = settings.macIdentityKey
+        book.doneReplacing()
+    }
+
+    #if DEBUG
+    /// Tests: the app closed just after the new shop's book was written.
+    nonisolated(unsafe) static var closesAfterReplacingForTesting = false
+    #endif
 
     /// What Sign out clears besides the book, the pairing and the sign-in, for
     /// a phone that goes on to another shop's Mac (`pullBook(replacingLastShop:)`).

@@ -623,7 +623,7 @@ struct PairingView: View {
             summary = nil
             if let why = Self.copyFailureReason(error) {
                 leftShop = api.otherShopEdits ? await LeftShop.count(api, signedOut: false) : nil
-                copyFailure = why
+                copyFailure = leftShop.map { $0.copyFailure(why) } ?? why
                 step = .copyFailed
                 CompanionHaptics.warning()
                 return
@@ -1079,6 +1079,12 @@ struct LeftShop: Equatable {
     var title: String { named("title") }
     var remove: String { named("remove") }
     var ask: String { named("ask") }
+
+    /// Why the copy failed, on the step that shows `remove`: it names that
+    /// button. Everywhere else in the app the button is Sign out.
+    func copyFailure(_ why: String) -> String {
+        why == L10n.tr("sync.other_shop_edits") ? L10n.format("pair.other_shop_edits", remove) : why
+    }
 
     var body: String {
         guard let unsent else { return L10n.tr("pair.left.unknown") }

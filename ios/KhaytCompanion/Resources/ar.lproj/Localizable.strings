@@ -2424,6 +2424,7 @@
 "pair.left.confirm" = "إزالة هذه الورشة";
 "pair.removed_named" = "أُزيلت «%@» من هذا الـ iPhone. سجّل كمبيوتر الورشة خروجه.";
 "pair.removed" = "أُزيلت الورشة من هذا الـ iPhone. سجّل كمبيوتر الورشة خروجه.";
+"pair.other_shop_edits" = "ما زال هذا الـ iPhone يحمل تعديلات للورشة السابقة. لا تُرسل إلى هنا. اقرنه بماك تلك الورشة مرة أخرى، أو احذفها بالزر أدناه: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "سينتقل %1$@ إلى %2$@";
