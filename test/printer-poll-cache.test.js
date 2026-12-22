@@ -550,3 +550,41 @@ test('lastActivityAt: stamped on the first reading and whenever the printer chan
   const f = C.mergePollSuccess(e, { ok: true, state: 'idle' }, 6000);
   assert.equal(f.lastActivityAt, 6000);
 });
+
+test('H1: silence of more than 90 s is told from an answer that never stopped: a whole print fits in it', () => {
+  const PC = require('../lib/printer-poll-cache.js');
+  const idle = { state: 'Operational' };
+  const T = 1797759000000;
+  let e = PC.mergePollSuccess(null, idle, T);
+  assert.equal(PC.changedAt(e), T, 'the first reading counts as a change');
+  e = PC.mergePollSuccess(e, idle, T + 90000);
+  assert.equal(PC.changedAt(e), T, '90 s is not a gap');
+  const woke = PC.mergePollSuccess(e, idle, T + 90000 + 90001);
+  assert.equal(PC.changedAt(woke), T + 180001, 'asleep for longer: what it did is not known');
+  assert.equal(PC.changedAt(PC.mergePollSuccess(woke, idle, T + 200000)), T + 180001, 'and it stays known');
+  // Switched off: failures are not answers.
+  let off = PC.mergePollFailure(e, 'unreachable', T + 120000);
+  off = PC.mergePollFailure(off, 'unreachable', T + 180000);
+  assert.equal(PC.changedAt(PC.mergePollSuccess(off, idle, T + 200000)), T + 200000);
+  // One poll missed is not.
+  const blip = PC.mergePollSuccess(PC.mergePollFailure(e, 'unreachable', T + 120000), idle, T + 150000);
+  assert.equal(PC.changedAt(blip), T);
+  // While this computer was itself sending to it, its polls step aside: not silence.
+  const held = { from: T + 100000, to: T + 400000 };
+  assert.equal(PC.changedAt(PC.mergePollSuccess(e, idle, T + 410000, held)), T);
+  assert.equal(PC.changedAt(PC.mergePollSuccess(e, idle, T + 500000, held)), T + 500000, 'silence after it is');
+  assert.equal(PC.changedAt(PC.mergePollSuccess(e, idle, T + 700000, { from: T + 600000, to: T + 700000 })), T + 700000, 'and silence before it');
+  // The dispatcher's own time is left as it was.
+  assert.equal(woke.lastActivityAt, T);
+  assert.equal(PC.changedAt({}), null);
+});
+
+test('H1: progress that moves under an idle word is a print too, for the bed only', () => {
+  const PC = require('../lib/printer-poll-cache.js');
+  const T = 1797759000000;
+  let e = PC.mergePollSuccess(null, { state: 'Operational', progress: 0 }, T);
+  e = PC.mergePollSuccess(e, { state: 'Operational', progress: 40 }, T + 30000);
+  assert.equal(PC.changedAt(e), T);
+  assert.equal(PC.bedTouchedAt(e), T + 30000);
+  assert.equal(PC.bedTouchedAt({}), null);
+});

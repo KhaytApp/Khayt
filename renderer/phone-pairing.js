@@ -59,6 +59,13 @@ function grantHtml(d) {
   return String(html`<label class="pp-grant"><input type="checkbox" data-pp-grant="${d.deviceId}"${on ? ' checked' : ''}><span class="pp-grant-words"><span class="pp-grant-label">${tr('pp.grant_cancel')}</span><span class="pp-grant-hint">${tr('pp.grant_cancel_hint')}</span></span></label>`);
 }
 
+/** (Figma 407:151, approved Dec 22.) The list of sends from phones is damaged, so no phone can send: said here, with the way out of it. */
+function sendLogHtml(damaged, ctx) {
+  if (!damaged) return '';
+  return `<div class="pp-ask" role="alert" data-pp-log><span style="color:var(--warning);">${esc(tr('pp.log_damaged'))}</span>${ctx.canSignOut
+    ? `<button type="button" class="btn small" data-pp-log-clear>${esc(tr('pp.log_clear'))}…</button>` : ''}</div>`;
+}
+
 /** Under the list: the notes, and Pair a phone, the ask-the-owner line, or Sign in. */
 function footHtml(state, ctx) {
   const out = [];
@@ -85,7 +92,9 @@ async function renderList(box, foot, devices, ctx) {
   const approverRole = (st.grantable || []).includes('owner') ? 'owner' : ((st.grantable || []).length ? 'manager' : null);
   const c = Object.assign({}, ctx, { approverRole, hasCodePhones: devices.some((d) => d.codePaired === true) });
   if (box) box.innerHTML = devices.length ? listHtml(devices, c) : `<div style="color:var(--text-muted);">${esc(tr('lan.phones_none'))}</div>`;
-  if (foot) foot.innerHTML = footHtml(st, c);
+  let sends = null;
+  try { sends = api().phoneSendsState ? await api().phoneSendsState() : null; } catch (_) { sends = null; }
+  if (foot) foot.innerHTML = sendLogHtml(!!(sends && sends.damaged), c) + footHtml(st, c);
   if (box) box.querySelectorAll('[data-pp-role]').forEach((sel) => sel.addEventListener('change', async () => {
     let r = null;
     try { r = await api().setLanDeviceRole({ deviceId: sel.getAttribute('data-pp-role'), role: sel.value }); } catch (_) { r = null; }
@@ -101,6 +110,14 @@ async function renderList(box, foot, devices, ctx) {
     if (typeof ctx.refresh === 'function') ctx.refresh();
   }));
   if (foot) {
+    const clear = foot.querySelector('[data-pp-log-clear]');
+    if (clear) clear.addEventListener('click', async () => {
+      if (!(await confirmModal(tr('pp.log_clear_q'), { title: tr('pp.log_clear_title'), okText: tr('pp.log_clear'), danger: true, focusCancel: true }))) return;
+      let r = null;
+      try { r = await api().phoneSendsClear(); } catch (_) { r = null; }
+      if (!r || !r.ok) { if (typeof toast === 'function') toast(tr('pp.log_clear_failed'), 'error'); }
+      if (typeof ctx.refresh === 'function') ctx.refresh();
+    });
     const open = foot.querySelector('[data-pp-open]');
     if (open) open.addEventListener('click', () => openDialog(ctx.refresh));
     const sin = foot.querySelector('[data-pp-signin]');
@@ -266,7 +283,7 @@ function openDialog(onClose, opts) {
   })();
 }
 
-const exported = { renderList, openDialog, listHtml, footHtml, spaced, ROLES };
+const exported = { renderList, openDialog, listHtml, footHtml, sendLogHtml, spaced, ROLES };
 global.KhaytPhonePairing = exported;
 if (typeof module !== 'undefined' && module.exports) module.exports = exported;
 

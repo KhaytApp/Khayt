@@ -29,9 +29,6 @@ test('the send log keeps a send across a restart; one cut off mid-way reads fail
     assert.ok(b.entry('send-bbbbbbbbbbbbbbbb'), 'still held just under a day');
     t += 2;
     assert.equal(b.entry('send-bbbbbbbbbbbbbbbb'), null, 'gone after a day');
-    // An unreadable log starts empty rather than throwing.
-    fs.writeFileSync(p, '{not json');
-    assert.equal(Host.createSendLog({ fs, path: p, now }).entry('send-bbbbbbbbbbbbbbbb'), null);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -86,23 +83,30 @@ test('lastFinishedByMachine: the latest completedAt per machine; anything unread
 /* ONE sendId, ONE PRINT (Dev Hub, Dec 22): a phone can ask the same start again long after the first,
  * so the computer keeps a start for 30 days, and sends nothing it could not first write down. */
 const DAY = 24 * 60 * 60 * 1000;
-function shop(run) {
+function shop(run, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-sendonce-'));
-  const w = { t: Date.parse('2026-12-21T10:00:00Z'), uploads: [], disk: fs, hang: false };
+  const w = { t: Date.parse('2026-12-21T10:00:00Z'), uploads: [], disk: fs, hang: false, bed: opts.bed || { clearsOwnBed: true }, reading: {}, commands: [], rechecks: 0 };
   const store = {
     printLog: [{ id: 'J1', status: 'printing', parts: [] }],
-    machines: [{ id: 'M1', printerApi: { type: 'moonraker', host: '192.168.1.50' }, clearsOwnBed: true }],
+    machines: [Object.assign({ id: 'M1', printerApi: { type: 'moonraker', host: '192.168.1.50' } }, w.bed)],
   };
+  w.store = store;
+  w.live = () => ({ state: 'ready', lastUpdated: w.t, ...w.reading });
+  w.sends = path.join(dir, 'sends.json');
   const gcode = path.join(dir, 'a.gcode');
   /** The app started: a new log read from disk, and a new host. */
   w.start = () => {
     const now = () => w.t;
     const log = Host.createSendLog({ fs: w.disk, path: path.join(dir, 'sends.json'), now });
+    w.log = log;
     return Host.createPhonePrinterSendHost({
-      getStore: () => store, getLive: () => ({ state: 'ready', lastUpdated: w.t }), now, log,
-      jobFiles: () => [{ name: 'a.gcode', fullPath: gcode }], facts: async () => ({ ok: true, name: 'a.gcode', sliced: false }),
-      upload: async (m, f, start) => { w.uploads.push(start); if (w.hang) await new Promise(() => {}); return { ok: true, started: start }; },
+      getStore: () => store, getLive: () => w.live(), now, log,
+      jobFiles: () => [{ name: 'a.gcode', fullPath: gcode }], facts: async () => { if (w.onFacts) w.onFacts(); return { ok: true, name: 'a.gcode', sliced: false }; },
+      upload: async (m, f, start, look) => { const why = w.lookAt && look ? look(w.lookAt()) : null; if (why) return { ok: false, refused: why }; w.uploads.push(start); if (w.hang) await new Promise(() => {}); return { ok: true, started: start }; },
       recordRun: async () => {},
+      recheck: () => { w.rechecks += 1; },
+      command: async (m, verb) => { w.commands.push(verb); if (w.onCommand) w.onCommand(verb); return { ok: true }; },
+      fresh: async () => { if (w.onFresh) await w.onFresh(); return w.fresh === undefined ? w.live() : w.fresh; },
     });
   };
   w.body = (start) => ({ sendId: 'send-cccccccccccccccc', jobId: 'J1', file: Host.fileId(gcode), start });
@@ -187,3 +191,159 @@ test('a log that is there but cannot be read is not taken for an empty one: noth
   assert.equal((await w.start().send('M1', w.body(true), 'device:x')).body.state, 'printing');
   assert.deepEqual(w.uploads, [true]);
 }));
+
+/* H1 (review of Dec 22): the bed as the printer itself tells it, not only as the book does. */
+const CLEARED = { bed: { bedClearedAt: '2026-12-21T09:00:00.000Z' } };
+const at = (s) => Date.parse('2026-12-21T' + s + 'Z');
+
+test('H1: a print started outside a job (the touchscreen, a slicer, the printer card) is on the bed: a phone\'s start is refused', () => shop(async (w) => {
+  w.reading = { lastActivityAt: at('09:40:00') };
+  const r = await w.start().send('M1', w.body(true), 'device:x');
+  assert.deepEqual([r.status, r.body.reason, r.body.why], [409, 'start-refused', 'bed-not-clear']);
+  const list = await w.start().files('M1', 'J1');
+  assert.deepEqual([list.body.printer.mayStart, list.body.printer.why], [false, 'bed-not-clear'], 'and the phone is told before it asks');
+  assert.equal((await w.start().send('M1', w.body(false), 'device:x')).status, 202, 'a file alone still goes');
+  await settle();
+  assert.deepEqual(w.uploads, [false]);
+}, CLEARED));
+
+test('H1: silence and moving progress count as a change too; none of them known is refused; "Bed is clear" said after lets it start', () => shop(async (w) => {
+  for (const reading of [{ lastActivityAt: at('08:00:00'), unheardUntil: at('09:30:00') },
+    { lastActivityAt: at('08:00:00'), progressChangedAt: at('09:30:00') }, {}]) {
+    w.reading = reading;
+    assert.equal((await w.start().send('M1', w.body(true), 'device:x')).body.why, 'bed-not-clear', JSON.stringify(reading));
+  }
+  w.reading = { lastActivityAt: at('09:30:00') };
+  w.store.machines[0].bedClearedAt = '2026-12-21T09:31:00.000Z';
+  assert.equal((await w.start().send('M1', w.body(true), 'device:x')).status, 202);
+}, CLEARED));
+
+test('H1: the look right before the bytes go asks the same of the reading it has just taken', () => shop(async (w) => {
+  w.reading = { lastActivityAt: at('08:00:00') };
+  w.lookAt = () => ({ ...w.live(), lastActivityAt: at('09:59:00') });
+  const host = w.start();
+  await host.send('M1', w.body(true), 'device:x');
+  await settle();
+  assert.deepEqual(host.status('send-cccccccccccccccc', 'device:x').body,
+    { ok: true, sendId: 'send-cccccccccccccccc', state: 'failed', reason: 'start-refused', why: 'bed-not-clear' });
+  assert.deepEqual(w.uploads, []);
+}, CLEARED));
+
+/* M1: a Resume or Stop through Khayt Cloud that comes late. */
+test('M1: a late Stop or Resume is 409 stale and the printer hears nothing; Pause and the shop\'s Wi-Fi are not judged', () => shop(async (w) => {
+  w.reading = { lastActivityAt: at('08:00:00') };
+  const host = w.start();
+  const said = (s) => ({ relayedAt: w.t - s * 1000, now: w.t });
+  for (const [verb, s] of [['cancel', 61], ['resume', 41]]) {
+    const r = await host.control('M1', verb, said(s));
+    assert.deepEqual([r.status, r.body], [409, { ok: false, reason: 'stale' }]);
+  }
+  assert.deepEqual(w.commands, []);
+  await host.control('M1', 'pause', said(100));
+  await host.control('M1', 'cancel', said(10));
+  await host.control('M1', 'cancel');
+  assert.deepEqual(w.commands, ['pause', 'cancel', 'cancel']);
+}));
+
+test('M1: a Stop said before a new print was seen to begin leaves that print alone; the printer is asked first', () => shop(async (w) => {
+  w.reading = { lastActivityAt: at('08:00:00') };                       // what this computer last knew
+  w.fresh = { state: 'printing', lastUpdated: w.t, lastActivityAt: w.t, newPrintAt: w.t }; // what the printer says now
+  const r = await w.start().control('M1', 'cancel', { relayedAt: w.t - 40000, now: w.t });
+  assert.equal(r.body.reason, 'stale');
+  assert.deepEqual(w.commands, []);
+  assert.equal(w.rechecks, 1, 'and asked again soon, so the next tap is judged by a kept reading');
+  // A computer that has just woken: silence, or a pause since, never refuses a Stop.
+  w.fresh = { state: 'printing', lastUpdated: w.t, lastActivityAt: w.t, unheardUntil: w.t };
+  assert.equal((await w.start().control('M1', 'cancel', { relayedAt: w.t - 40000, now: w.t })).status, 200);
+  assert.equal((await w.start().control('M1', 'resume', { relayedAt: w.t - 30000, now: w.t })).body.reason, 'stale', 'a Resume it does');
+  w.fresh = null;   // no answer: the 60 s alone
+  assert.equal((await w.start().control('M1', 'cancel', { relayedAt: w.t - 40000, now: w.t })).status, 200);
+}));
+
+test('M1: Pause, then Stop said before the Pause had run: the change is the Pause\'s own, so the Stop goes', () => shop(async (w) => {
+  w.reading = { lastActivityAt: at('08:00:00') };
+  w.onCommand = () => { w.t += 2000; w.reading = { lastActivityAt: w.t }; };
+  const host = w.start();
+  const t0 = w.t;
+  await host.control('M1', 'pause', { relayedAt: t0 - 3000, now: t0 });
+  await host.control('M1', 'cancel', { relayedAt: t0 - 1000, now: w.t });
+  assert.deepEqual(w.commands, ['pause', 'cancel']);
+  // The printer changed again much later, by someone else's hand: a Stop from before that is stale.
+  w.t += 40000; w.reading = { lastActivityAt: w.t - 1000 };
+  assert.equal((await host.control('M1', 'resume', { relayedAt: w.t - 5000, now: w.t })).body.reason, 'stale');
+}));
+
+/* A log whose contents are damaged (Dev Hub, Dec 22): it may hold a start, so it is not taken for empty. */
+for (const [name, text] of [['cut short', '{"v":1,"sen'], ['empty file', ''], ['not a log', '[]']]) {
+  test(`a damaged send log (${name}): nothing is sent, the file is left as it is, until the shop clears it`, () => shop(async (w) => {
+    fs.writeFileSync(w.sends, text);
+    const host = w.start();
+    for (const start of [true, false]) {
+      const r = await host.send('M1', w.body(start), 'device:x');
+      assert.deepEqual([r.status, r.body.reason, r.body.why], [500, 'send-failed', 'log-damaged']);
+    }
+    assert.equal(fs.readFileSync(w.sends, 'utf8'), text);
+    assert.deepEqual(host.sendLog(), { damaged: true });
+    assert.deepEqual(host.clearSendLog(), { ok: true });
+    assert.deepEqual(host.sendLog(), { damaged: false });
+    assert.ok(fs.readdirSync(path.dirname(w.sends)).some((f) => f.startsWith('sends.json.damaged-')), 'the damaged file is kept beside it');
+    assert.equal((await host.send('M1', w.body(true), 'device:x')).status, 202);
+    await settle();
+    assert.equal((await w.start().send('M1', w.body(true), 'device:x')).status, 200, 'and it remembers again');
+    assert.deepEqual(w.uploads, [true]);
+  }));
+}
+
+test('a send log that is well is never cleared', () => shop(async (w) => {
+  const host = w.start();
+  await host.send('M1', w.body(true), 'device:x');
+  assert.deepEqual(host.clearSendLog(), { ok: false });
+  assert.equal(host.status('send-cccccccccccccccc', 'device:x').status, 200);
+}));
+
+test('M1: a relayed start is judged again after the checks, before its upload begins; an upload alone is not', () => shop(async (w) => {
+  const t0 = w.t;
+  const host = w.start();
+  w.onFacts = () => { w.t += 20000; };   // slow checks
+  const r = await host.send('M1', w.body(true), 'account:a', { relayedAt: t0 - 25000, now: t0 });
+  assert.deepEqual([r.status, r.body.reason], [409, 'stale']);
+  await settle();
+  assert.deepEqual(w.uploads, []);
+  w.onFacts = null;
+  const ok = await host.send('M1', w.body(true), 'account:a', { relayedAt: w.t - 15000, now: w.t });
+  assert.equal(ok.status, 202, 'the sendId was given back, and a fresh tap goes');
+}));
+
+test('M1: a Resume whose printer is slow to answer is judged after the asking', () => shop(async (w) => {
+  w.reading = { lastActivityAt: at('08:00:00') };
+  const t0 = w.t;
+  w.onFresh = () => { w.t += 10000; };
+  const r = await w.start().control('M1', 'resume', { relayedAt: t0 - 35000, now: t0 });
+  assert.equal(r.body.reason, 'stale');
+  assert.deepEqual(w.commands, []);
+}));
+
+test('M1: no fresh answer from the printer: a relayed Stop goes, a Resume does not', async (tc) => {
+  await shop(async (w) => {
+    w.fresh = null;
+    const said = { relayedAt: w.t - 5000, now: w.t };
+    const r = await w.start().control('M1', 'resume', said);
+    assert.deepEqual([r.status, r.body.ok, r.body.reason], [502, false, 'refused']);
+    assert.ok(r.body.message);
+    assert.deepEqual(w.commands, []);
+    assert.equal((await w.start().control('M1', 'cancel', said)).status, 200);
+    assert.equal((await w.start().control('M1', 'resume')).status, 200, 'on the shop\'s Wi-Fi nothing changes');
+    assert.deepEqual(w.commands, ['cancel', 'resume']);
+  });
+  await shop(async (w) => {
+    // A printer that never answers does not hold a Stop up.
+    tc.mock.timers.enable({ apis: ['setTimeout'] });
+    w.onFresh = () => new Promise(() => {});
+    const going = w.start().control('M1', 'cancel', { relayedAt: w.t - 5000, now: w.t });
+    await Promise.resolve();
+    tc.mock.timers.tick(5000);
+    w.onFresh = null;
+    assert.equal((await going).status, 200);
+    tc.mock.timers.reset();
+  });
+});
