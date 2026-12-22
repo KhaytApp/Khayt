@@ -132,7 +132,8 @@ enum ForeignPrinter {
     static func before(project names: [String]?, left: [String]?, for machine: Machine, in shop: Shop) -> SendRule.Before {
         let row = row(machine, in: shop)
         let first = SendRule.beforeSlice(names, machine: row, route: .window)
-        guard first == .go, let left else { return first }
+        // Only while they still settle nothing: the slice is judged again anyway.
+        guard first == .go, let left, PrinterIdentity.verdict(file: left, machineRow: row) == .unknown else { return first }
         return .notChecked(ask: PrinterIdentity.tickCovers(left, left, machineRow: row), says: left)
     }
 
@@ -153,24 +154,24 @@ enum ForeignPrinter {
     }
 
     /// "Khayt can't tell", with the lasting way out: the printer's model in its settings.
-    /// A printer with no model at all is told that first.
     @MainActor
-    static func cannotTell(canAsk: Bool, for machine: Machine, in shop: Shop) -> String {
+    static func cannotTell(canAsk: Bool, route: Route = .sheet, for machine: Machine, in shop: Shop) -> String {
         let name: [String: JSONValue] = ["name": .string(machine.name)]
+        // A phone has no tick to make.
+        if route == .phone { return shop.words.callIt("mac.sf_unknown_phone", name) }
         let line = shop.words.callIt(canAsk ? "mac.sf_unknown" : "mac.sf_unmatched", name)
         guard let way = wayOut(recorded(machine, in: shop), canAsk: canAsk) else { return line }
-        let said = shop.words.callIt(way.key, name)
-        return way.first ? said + " " + line : line + " " + said
+        return line + " " + shop.words.callIt(way, name)
     }
     @MainActor
     static func recorded(_ machine: Machine, in shop: Shop) -> PrinterIdentity.Recorded {
         PrinterIdentity.recorded(machineRow: row(machine, in: shop))
     }
     /// Nil when a model cannot help: Khayt knows this printer's, or the file's own names disagree.
-    static func wayOut(_ recorded: PrinterIdentity.Recorded, canAsk: Bool) -> (key: String, first: Bool)? {
+    static func wayOut(_ recorded: PrinterIdentity.Recorded, canAsk: Bool) -> String? {
         switch recorded {
-        case .none: ("mac.sf_no_model", true)
-        case .unclear: canAsk ? ("mac.sf_set_model", false) : nil
+        case .none: "mac.sf_no_model"
+        case .unclear: canAsk ? "mac.sf_set_model" : nil
         case .known: nil
         }
     }
@@ -181,26 +182,99 @@ enum ForeignPrinter {
     static func said(_ f: KhaytEngine.SendFinding, route: Route, canAsk: Bool = true, for machine: Machine, in shop: Shop) -> String {
         let to: [String: JSONValue] = ["name": .string(machine.name), "model": .string(f.model ?? "")]
         if case .ownSlice = route, f.code == "sliced-for-other", f.model != nil { return shop.words.callIt("mac.sf_sliced_other", to) }
-        if f.code == "not-checked" { return cannotTell(canAsk: canAsk, for: machine, in: shop) }
+        if f.code == "not-checked" { return cannotTell(canAsk: canAsk, route: route, for: machine, in: shop) }
         let line = SendChecks.line(f, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine), words: shop.words)
         return [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
     }
 }
 
+extension ForeignPrinter {
+    /// A copy of `file` as it is now, in a folder of its own: what is checked is what is
+    /// uploaded. On one disk it costs nothing (a clone); from a network drive it is the
+    /// read the upload needed anyway. A link is followed: a copied link would still move.
+    nonisolated static func frozen(_ file: URL) async -> Result<URL, any Error> {
+        await PinWork.run {
+            Result {
+                let dir = try SlicerRun.scratch()
+                do {
+                    let copy = dir.appending(path: file.lastPathComponent)
+                    try FileManager.default.copyItem(at: file.resolvingSymlinksInPath(), to: copy)
+                    return copy
+                } catch {
+                    try? FileManager.default.removeItem(at: dir)
+                    throw error
+                }
+            }
+        }
+    }
+
+    /// Takes a `frozen` copy, and its folder, away.
+    nonisolated static func thaw(_ copy: URL) {
+        try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
+    }
+
+    /// Which version of a file this is: its size and when it was written. Nil: not reachable.
+    nonisolated static func stamp(_ file: URL) async -> String? {
+        await PinWork.run {
+            guard let a = try? FileManager.default.attributesOfItem(atPath: file.resolvingSymlinksInPath().path),
+                  let size = a[.size] as? NSNumber, let written = a[.modificationDate] as? Date else { return nil }
+            return "\(size)|\(written.timeIntervalSinceReferenceDate)"
+        }
+    }
+}
+
+extension SendRule.Answer {
+    /// The first thing found now that the shop was not shown, or nil: what a start from the
+    /// window waits for. `shown`: the answer the Send sheet had on screen; nil when it had none.
+    func unseen(after shown: Self?) -> KhaytEngine.SendFinding? {
+        // Nobody could read it: a start goes only if that is what was said.
+        guard let findings else { return shown != nil && shown?.findings == nil ? nil : .notChecked }
+        let before = shown?.findings ?? []
+        return findings.first { ($0.severity != "info" || $0.code == "not-checked") && !before.contains($0) }
+    }
+}
+
 extension Shop {
+    /// What a model's slice called its printer when nobody could tell, and what that was
+    /// true of: this version of the file, the printer's model as recorded, the slicer.
+    struct UnsureSend: Equatable {
+        let says: [String]
+        let file: String?
+        let models: [String]
+        let slicer: String
+    }
+
     /// One file and one printer, for `unsureSends`.
     static func unsureKey(_ file: URL, _ machineId: String) -> String { machineId + "|" + file.standardizedFileURL.path }
 
+    func unsure(_ says: [String], stamp: String?, for machine: Machine) -> UnsureSend {
+        UnsureSend(says: says, file: stamp, models: PrinterIdentity.models(ofMachine: ForeignPrinter.row(machine, in: self)),
+                   slicer: [defaultSlicer?.path, defaultSlicer?.args].compactMap { $0 }.joined(separator: "\n"))
+    }
+
+    /// What an earlier slice of `file` for `machine` said, while it still holds. Forgotten
+    /// once the file, the printer's model or the slicer is another: the next slice may
+    /// well say whose it is, and asking about the old one left Send off until a relaunch.
+    func unsureSays(_ file: URL, for machine: Machine) async -> [String]? {
+        let key = Self.unsureKey(file, machine.id)
+        guard unsureSends[key] != nil else { return nil }
+        let stamp = await ForeignPrinter.stamp(file)
+        guard let kept = unsureSends[key] else { return nil }
+        if stamp != nil, kept == unsure(kept.says, stamp: stamp, for: machine) { return kept.says }
+        unsureSends[key] = nil
+        return nil
+    }
+
     /// The library's own record of a job's model, and the converter's target for this
     /// printer: what "Convert It…" in the Send sheet opens. Nil when either is missing.
-    func convertible(_ file: URL, for job: Order?, to machine: Machine) -> (file: LibraryFile, target: String)? {
+    /// Off the main thread: each model is a look at every library folder, maybe on a NAS.
+    func convertible(_ file: URL, for job: Order?, to machine: Machine) async -> (file: LibraryFile, target: String)? {
         guard let job, let target = printerProfiles.first(where: {
             ForeignPrinter.verdict([$0.name], for: machine, in: self) == .same
         }) else { return nil }
-        for part in job.parts {
-            guard let id = part.printFileId, let own = libraryFile(id: id), modelFile(for: own) == file else { continue }
-            return (own, target.id)
-        }
-        return nil
+        let models = job.parts.compactMap { $0.printFileId.flatMap { libraryFile(id: $0) } }
+        let roots = libraryRoots?.roots, trusted = linkedFolders
+        let own = await PinWork.run { models.first { Shop.modelFile(for: $0, roots: roots, linked: trusted) == file } }
+        return own.map { ($0, target.id) }
     }
 }

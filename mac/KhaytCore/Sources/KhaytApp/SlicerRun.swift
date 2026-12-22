@@ -56,6 +56,8 @@ enum SlicerRun {
         case refusedSettings
         /// The slice prints its prime tower beside the bed (`StartCode.towerOffBed`).
         case towerOffBed
+        /// The finished slice could not be read, so not checked.
+        case unreadSlice
         /// PrusaSlicer (its name, here) would slice with its bare defaults (`StartCode.bareDefaults`).
         case noSettings(String)
 
@@ -70,6 +72,7 @@ enum SlicerRun {
             case .startCode(let problem): "The project's start code is \(problem.rawValue)."
             case .refusedSettings: "The slicer refused the project's settings."
             case .towerOffBed: "The prime tower would print outside the bed."
+            case .unreadSlice: "The finished slice could not be read."
             case .noSettings(let name): "\(name) has no printer settings to slice with."
             }
         }
@@ -88,6 +91,7 @@ enum SlicerRun {
             case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
             case .refusedSettings: words.callIt("mac.sf_settings_refused")
             case .towerOffBed: words.callIt("slicer.tower_off_bed")
+            case .unreadSlice: words.callIt("mac.sf_unread_slice")
             case .noSettings(let name): words.callIt("mac.sf_no_settings", ["slicer": .string(name)])
             }
         }
@@ -327,6 +331,13 @@ enum SlicerRun {
             $0.name.caseInsensitiveCompare(SlicerProject.configMember) == .orderedSame
         }), let data = try? Zip.data(of: entry, in: model, limit: 8 << 20) else { return nil }
         return try? JSONValue.decode(JSONValue.self, from: data)
+    }
+
+    /// What keeps a finished slice off the printer. One that cannot be read is not sent:
+    /// nobody looked at where it prints.
+    static func problem(inSlice gcode: URL) -> Failure? {
+        guard let made = try? Data(contentsOf: gcode, options: .mappedIfSafe) else { return .unreadSlice }
+        return StartCode.towerOffBed(made) ? .towerOffBed : nil
     }
 
     /// A directory of our own to slice into, so nothing lands beside the model.

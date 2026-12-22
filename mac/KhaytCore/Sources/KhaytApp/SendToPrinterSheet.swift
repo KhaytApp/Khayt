@@ -36,6 +36,10 @@ struct SendToPrinterSheet: View {
     /// What the findings are about. Until it is this file on this printer, the
     /// button waits: a start pressed before the warning shows is a start unwarned.
     @State private var checkedFor = ""
+    /// The whole answer on screen, which the send compares with what it finds. Nil: the check failed.
+    @State private var shown: SendRule.Answer?
+    /// What "Convert It…" opens, worked out with the check: it looks at the disk.
+    @State private var converts: (file: LibraryFile, target: String)?
     /// The file and printer Start went off for, because of a warning; and what it was.
     @State private var startHeldFor = ""
     @State private var startWas = true
@@ -97,7 +101,7 @@ struct SendToPrinterSheet: View {
                 if slicesFirst, before != .go, let machine {
                     ForeignProjectRows(before: before, recorded: ForeignPrinter.recorded(machine, in: shop), printer: machine.name, words: shop.words,
                                        sure: Binding(get: { sure }, set: { sureOf = $0 ? asking : ""; sureSays = says }),
-                                       convert: converting(machine))
+                                       convert: converting)
                 } else if slicesFirst, let slicer = shop.defaultSlicer {
                     Label(shop.words.callIt("mac.send_will_slice", ["name": .string(slicer.name)]),
                           systemImage: "square.stack.3d.up")
@@ -159,8 +163,8 @@ struct SendToPrinterSheet: View {
     private var asking: String { file.map { Shop.unsureKey($0, machineId) } ?? "" }
 
     /// What "Convert It…" does: this job's model, for this printer. Nil: no button.
-    private func converting(_ machine: Machine) -> (() -> Void)? {
-        guard let file, let own = shop.convertible(file, for: job, to: machine) else { return nil }
+    private var converting: (() -> Void)? {
+        guard checkedFor == asking, let own = converts else { return nil }
         return {
             shop.clearQuestion()
             Task { @MainActor in shop.openConverter(own.file, targetId: own.target) }
@@ -212,24 +216,32 @@ struct SendToPrinterSheet: View {
     private func recheck() async {
         guard let file, let machine, let engine = shop.engine,
               shop.machineRows.contains(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else {
-            findings = []; check = .init(); return
+            findings = []; check = .init(); shown = nil; return
         }
         let asked = asking
         let found = await shop.sendAnswer(file, on: machine, engine: engine, route: .sheet)
         let project = await ForeignPrinter.project(file)
+        // `left`: sliced before, and nobody could tell whose the sliced file was.
+        let left = await shop.unsureSays(file, for: machine)
+        let first = ForeignPrinter.before(project: project, left: left, for: machine, in: shop)
+        var own: (file: LibraryFile, target: String)?
+        if case .convertFirst = first { own = await shop.convertible(file, for: job, to: machine) }
         // The answer to a question the sheet has stopped asking is dropped.
         guard asked == asking else { return }
+        shown = found?.answer
+        converts = own
         check = found?.check ?? .init()
         findings = found?.answer.findings ?? found?.answer.blocked ?? []
         // A file Khayt could not read: said, beside the Start it turned off.
-        if found?.answer.findings == nil, found?.answer.askStart == true {
+        // And a check that could not be made: it starts nothing.
+        let askStart = found?.answer.askStart ?? true
+        if found?.answer.findings == nil, askStart {
             findings.append(.notChecked)
         }
-        // `left`: sliced before, and nobody could tell whose the sliced file was.
-        before = ForeignPrinter.before(project: project, left: shop.unsureSends[asked], for: machine, in: shop)
+        before = first
         // For another printer, or nobody can tell: it starts only if the shop turns that
         // on now, for THIS file and printer.
-        if found?.answer.askStart == true {
+        if askStart {
             if startHeldFor != asked {
                 if startHeldFor.isEmpty { startWas = start }
                 startHeldFor = asked
@@ -273,13 +285,14 @@ struct SendToPrinterSheet: View {
         let go = start
         // The tick, as the text it was about; nil when there was nothing to tick.
         let said = sure ? sureSays : nil
+        let answer = shown
         shop.clearQuestion()
         // The job goes with it, so the job records the machine that ran it.
         let jobId = subject.id
         if slicesFirst {
             Task { await shop.sliceAndSend(file, machineId: id, startPrint: go, jobId: jobId, sure: said) }
         } else {
-            Task { await shop.sendToPrinter(file, machineId: id, startPrint: go, jobId: jobId) }
+            Task { await shop.sendToPrinter(file, machineId: id, startPrint: go, jobId: jobId, shown: answer) }
         }
     }
 }
@@ -308,18 +321,19 @@ struct ForeignProjectRows: View {
     var body: some View {
         let name: [String: JSONValue] = ["name": .string(printer)]
         VStack(alignment: .leading, spacing: 8) {
-            let way = if case .notChecked(let ask, _) = before { ForeignPrinter.wayOut(recorded, canAsk: ask) } else { nil as (key: String, first: Bool)? }
-            if let way, way.first { hint(way.key, name) }
             Label(title(name), systemImage: "exclamationmark.triangle")
                 .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                 .fixedSize(horizontal: false, vertical: true)
             if case .notChecked(let ask, let says) = before {
+                let way = ForeignPrinter.wayOut(recorded, canAsk: ask)
+                // What is missing in Khayt stands under the warning; how to stop the question, by the tick.
+                if recorded == .none, let way { hint(way, name) }
                 Text(says.isEmpty ? words.callIt("mac.sf_says_none")
                      : words.callIt("mac.sf_says", ["model": .string(says.joined(separator: " · "))]))
                     .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if ask { Toggle(words.callIt("mac.sf_sure", name), isOn: $sure) }
-                if let way, !way.first { hint(way.key, name) }
+                if recorded != .none, let way { hint(way, name) }
             } else if let convert {
                 Button(words.callIt("mac.sf_convert"), action: convert)
             }
@@ -335,7 +349,7 @@ struct ForeignProjectRows: View {
         switch before {
         case .convertFirst(let model): words.callIt("mac.sf_convert_first", ["name": .string(printer), "model": .string(model)])
         case .notChecked(ask: false, _): words.callIt("mac.sf_unmatched", name)
-        default: words.callIt("mac.sf_unknown", name)
+        default: words.callIt("mac.sf_unknown_here", name)
         }
     }
 }
