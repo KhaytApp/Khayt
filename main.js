@@ -8084,6 +8084,7 @@ ipcMain.handle('hub:ai-extract', async (_e, { apiKey, model, system, request, im
   if (refusal) return refusal;
   const MAX_ATTEMPTS = 3;
   let lastError = 'AI request failed';
+  let shapeRetried = false;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     let res;
     try {
@@ -8125,8 +8126,12 @@ ipcMain.handle('hub:ai-extract', async (_e, { apiKey, model, system, request, im
     }
     // A 200 with no tool call: the stop reason says whether the model refused,
     // ran out of room, or paused — three different fixes, previously one
-    // message.
-    return { ok: false, error: aiTools.describeStop(out.stop) || 'No structured output returned' };
+    // message. Anything else (no call at all, a schema failure, a reason we do
+    // not know) gets a plain sentence and is asked again ONCE: each try is a
+    // paid answer on the shop's own key.
+    lastError = aiTools.describeStop(out.stop);
+    if (shapeRetried || !aiTools.retryStop(out.stop) || attempt + 1 >= MAX_ATTEMPTS) return { ok: false, error: lastError };
+    shapeRetried = true;
   }
   return { ok: false, error: lastError };
 });

@@ -1857,6 +1857,8 @@
 "send.why.interrupted" = "O Mac fechou durante o envio. Confira a impressora antes de enviar de novo.";
 "send.why.unknown_send" = "O Mac não conhece mais esse envio.";
 "send.why.stale" = "O início chegou tarde demais ao Mac, então nada foi enviado.";
+"send.why.too_old" = "Passou tempo demais para tentar de novo. Veja a impressora e envie novamente se ela não estiver imprimindo.";
+"send.why.too_old_file" = "Passou tempo demais para tentar de novo. Verifique na impressora se o arquivo chegou antes de enviá-lo novamente.";
 "send.why.unreadable" = "Não foi possível ler a resposta do Mac. Não se sabe se algo foi enviado.";
 "send.why.no_computer" = "Abra o Khayt uma vez no Wi-Fi da oficina para ele encontrar o Mac e depois envie daqui.";
 "send.try_again" = "Tentar de novo";
