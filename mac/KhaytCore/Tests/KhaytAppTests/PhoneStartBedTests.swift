@@ -1,0 +1,179 @@
+import Foundation
+import Testing
+import KhaytCore
+@testable import KhaytApp
+
+/// THE BED A PHONE STARTS ONTO (the beta.48 review's HIGH, Dec 22): a print the
+/// book does not know (the printer card, a slicer, the touchscreen) leaves a part
+/// on the bed, and a printer that goes back to idle afterwards said nothing. The
+/// gate now asks when the PRINTER last changed. And a relayed Resume or Stop
+/// that comes late is not run on what the printer does now (M1).
+///
+/// No printer is asked: every reading here is made up.
+@MainActor
+@Suite(.serialized)
+struct PhoneStartBedTests {
+    typealias T = LanPhonePrinterSendTests
+
+    static func said(_ state: String, progress: Int = 0) throws -> PrinterWatch.Heard {
+        .status(try JSONDecoder().decode(KhaytEngine.PrinterStatus.self, from: Data(
+            #"{"state":"\#(state)","progress":\#(progress),"filename":"","type":"octoprint"}"#.utf8)))
+    }
+    /// A machine in no book and with no address: a print's end on it asks no camera.
+    static func loose() throws -> Machine {
+        try MjpegStreamTests.machine(#"{"id":"LOOSE1","name":"P","printerApi":{"type":"octoprint"}}"#)
+    }
+    static func ms(_ d: Date) -> JSONValue { .number(d.timeIntervalSince1970 * 1000) }
+    static let t0 = Date(timeIntervalSince1970: 1_797_760_000)
+
+    // MARK: - The rule
+
+    @Test("idle again after a print the book never heard of: the clear must come after the change")
+    func ruleReadsThePrintersChange() {
+        func gate(cleared: Date?, changed: Date?, ownBed: Bool = false) -> String? {
+            var m: [String: JSONValue] = ["id": .string("M1")]
+            if let cleared { m["bedClearedAt"] = .string(StoreWriter.iso(cleared)) }
+            if ownBed { m["clearsOwnBed"] = .bool(true) }
+            var live: [String: JSONValue] = ["state": .string("Operational")]
+            if let changed { live["lastActivityAt"] = Self.ms(changed) }
+            return PhonePrinterSend.startGate(machine: m, live: live, lastFinishedByMachine: [:])
+        }
+        let nine = Self.t0, eleven = Self.t0.addingTimeInterval(7200)
+        #expect(gate(cleared: nine, changed: eleven) == "bed-not-clear", "the review's steps: cleared 09:00, printed until 11:00")
+        #expect(gate(cleared: eleven, changed: eleven) == "bed-not-clear", "the same moment is not after")
+        #expect(gate(cleared: eleven, changed: nine) == nil)
+        #expect(gate(cleared: nil, changed: nine) == "bed-unknown")
+        #expect(gate(cleared: nine, changed: eleven, ownBed: true) == nil)
+        #expect(gate(cleared: nine, changed: nil) == "bed-not-clear", "no known time of change is not known to be clear")
+    }
+
+    // MARK: - What this Mac keeps
+
+    @Test("the time a printer last changed: its first answer, each new state, progress under idle, and a silence")
+    func changesAreKept() async throws {
+        let shop = await T.sampleShop()
+        let m = try Self.loose()
+        func hear(_ h: PrinterWatch.Heard, _ s: TimeInterval) async {
+            await shop.printers.record(m, h, shop: shop, now: Self.t0.addingTimeInterval(s))
+        }
+        func bed() -> TimeInterval? { shop.printers.bedChangedAt(m.id).map { $0.timeIntervalSince(Self.t0) } }
+        func change() -> TimeInterval? { shop.printers.lastChangedAt(m.id).map { $0.timeIntervalSince(Self.t0) } }
+
+        #expect(bed() == nil, "never heard")
+        await hear(try Self.said("Operational"), 0)
+        #expect(bed() == 0, "the first answer after a start of the app is a change")
+        await hear(try Self.said("Operational"), 10)
+        #expect(bed() == 0, "idle and still idle is not")
+        await hear(try Self.said("Printing", progress: 1), 20)
+        await hear(try Self.said("Printing", progress: 50), 30)
+        #expect(change() == 20, "progress is not a change of what it is doing")
+        await hear(try Self.said("Operational", progress: 50), 40)
+        #expect(change() == 40)
+        #expect(bed() == 40)
+        // Climbing under an idle word: something is printing.
+        await hear(try Self.said("Operational", progress: 60), 50)
+        #expect(bed() == 50)
+        #expect(change() == 40)
+        // One missed answer is a hiccup; a silence long enough for a print is a change.
+        await hear(.problem("no answer", code: "unreachable", http: nil), 60)
+        await hear(try Self.said("Operational", progress: 60), 70)
+        #expect(bed() == 50)
+        await hear(try Self.said("Operational", progress: 60), 70 + 91)
+        #expect(bed() == 161, "asleep or unreachable: a whole print fits in it")
+        #expect(change() == 161)
+        // This Mac's own long upload holds the poll back: not a silence.
+        shop.printers.talkBegan(m.id, at: Self.t0.addingTimeInterval(170))
+        shop.printers.talkEnded(m.id, at: Self.t0.addingTimeInterval(400))
+        await hear(try Self.said("Operational", progress: 60), 410)
+        #expect(bed() == 161)
+        // A silence before the upload still is one.
+        shop.printers.talkBegan(m.id, at: Self.t0.addingTimeInterval(600))
+        #expect(bed() == 600)
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "PrinterWatch.swift" }?.text)
+        let door = try #require(src.range(of: "func commanding<"))
+        #expect(src[door.lowerBound...].prefix(900).contains("talkBegan(machine.id)"))
+    }
+
+    @Test("the gate: a bed cleared before the printer last changed is refused, and so is a printer whose change is not known")
+    func gateAsksThisMac() async throws {
+        let shop = await T.sampleShop()
+        // On no job in the book, so only the printer's own change is judged.
+        let machine = try Self.loose()
+        var row: [String: JSONValue] = ["id": .string(machine.id)]
+        let now = Date()
+        func clear(_ ago: TimeInterval) {
+            row["bedClearedAt"] = .string(StoreWriter.iso(now.addingTimeInterval(-ago)))
+        }
+        let idle = try JSONDecoder().decode(KhaytEngine.PrinterStatus.self, from: Data(#"{"state":"idle","progress":0,"filename":"","type":"octoprint"}"#.utf8))
+        clear(60)
+        // A reading put there with no history: when it last changed is not known.
+        shop.printers.setReadingForTesting(machine.id, .init(status: idle, problem: nil, at: now, lastGood: idle, lastOkAt: now))
+        #expect(shop.phoneStartGate(row, id: machine.id, now: now) == "bed-not-clear")
+        // Heard for the first time after the clear (the app just started): refused.
+        shop.printers.forgetReadingForTesting(machine.id)
+        await shop.printers.record(machine, .status(idle), shop: shop, now: now.addingTimeInterval(-30))
+        #expect(shop.phoneStartGate(row, id: machine.id, now: now) == "bed-not-clear")
+        // Said clear again since: allowed.
+        clear(5)
+        #expect(shop.phoneStartGate(row, id: machine.id, now: now) == nil)
+        // One that clears its own bed needs nobody's word.
+        clear(60)
+        row["clearsOwnBed"] = .bool(true)
+        #expect(shop.phoneStartGate(row, id: machine.id, now: now) == nil)
+    }
+
+    // MARK: - A relayed Resume or Stop that comes late (M1)
+
+    @Test("a relayed Resume or Stop is stale after 60 s, or once the printer has changed since it was said")
+    func lateControl() {
+        typealias C = CloudPrinterCommands
+        for verb in [PrinterVerb.resume, .cancel] {
+            #expect(!C.controlIsStale(verb, saidAgo: 60, changedAgo: 500))
+            #expect(C.controlIsStale(verb, saidAgo: 61, changedAgo: 500))
+            #expect(C.controlIsStale(verb, saidAgo: 30, changedAgo: 10), "a new print began, or somebody paused it")
+            #expect(!C.controlIsStale(verb, saidAgo: 10, changedAgo: 30))
+            #expect(!C.controlIsStale(verb, saidAgo: 30, changedAgo: 10, commandAgo: 15), "Pause then Stop: the change is the Pause's own")
+            #expect(C.controlIsStale(verb, saidAgo: 50, changedAgo: 10, commandAgo: 31), "too long after it to be its own")
+            #expect(C.controlIsStale(verb, saidAgo: 50, changedAgo: 20, commandAgo: 5), "the change came before the command")
+            #expect(C.controlIsStale(verb, saidAgo: 61, changedAgo: 10, commandAgo: 15))
+            #expect(!C.controlIsStale(verb, saidAgo: 30, changedAgo: nil), "the printer did not answer: only the minute applies")
+            #expect(!C.controlIsStale(verb, saidAgo: -6, changedAgo: 5), "a phone whose clock runs ahead can still stop a print")
+        }
+        #expect(!C.controlIsStale(.pause, saidAgo: 100, changedAgo: 1))
+    }
+
+    @Test("when it was said is the oldest of its stamps, and Pause is not held to it")
+    func saidIsTheOldest() throws {
+        let run = CloudPrinterCommands.commands(
+            [try CloudPrinterCommandsTests.event("c1", verb: "stop", ago: 5, saidAgo: 80),
+             try CloudPrinterCommandsTests.event("c2", verb: "pause", ago: 5, saidAgo: 80)],
+            dek: CloudPrinterCommandsTests.dek, now: CloudPrinterCommandsTests.now, handled: [])
+        #expect(run.map(\.id) == ["c1", "c2"], "both still inside the two minutes")
+        let said = try #require(run.first?.said)
+        #expect(abs(CloudPrinterCommandsTests.now.timeIntervalSince(said) - 80) < 1)
+        #expect(PrinterVerb.pause.waitsForNobody && !PrinterVerb.resume.waitsForNobody && !PrinterVerb.cancel.waitsForNobody)
+    }
+
+    @Test("a late Stop is answered stale and reaches no printer; one for a printer this Mac does not have stays quiet")
+    func lateStopAnswered() async throws {
+        let shop = await T.sampleShop()
+        // In memory, with no address: nothing here can reach a printer.
+        shop.machines = [try MjpegStreamTests.machine(#"{"id":"PM1","name":"P","printerApi":{"type":"moonraker","host":"192.0.2.1"}}"#)]
+        let now = Date()
+        func stop(_ machine: String) -> CloudPrinterCommands.Command {
+            var c = CloudPrinterCommands.Command(id: "s", machineId: machine, verb: .cancel)
+            c.said = now.addingTimeInterval(-90)
+            return c
+        }
+        let late = await CloudPrinterCommands.answer(stop("PM1"), shop: shop, now: now)
+        #expect(late?["ok"] == .bool(false) && late?["reason"] == .string("stale"))
+        #expect(shop.printers.phoneCommandedAt["PM1"] == nil, "nothing was sent")
+        let other = await CloudPrinterCommands.answer(stop("NOPE"), shop: shop, now: now)
+        #expect(other == nil)
+        // Asked before the command goes.
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "CloudPrinterCommands.swift" }?.text)
+        let asked = try #require(src.range(of: "if await Self.lateControl(command, verb, shop: shop, now: now)"))
+        let sent = try #require(src.range(of: "await shop.phonePrinterCommand("))
+        #expect(asked.lowerBound < sent.lowerBound)
+    }
+}

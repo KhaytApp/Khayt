@@ -47,11 +47,14 @@ extension Shop {
         } catch PrinterControl.Failure.unsupported(let why) {
             return refuse(409, "unsupported", why)
         } catch {
+            // It may have reached the printer all the same.
+            printers.phoneCommandSent(machine.id)
             let said = PrinterWatch.problem(error, words)
             printerProblem[machine.id] = said
             return refuse(502, "refused", said)
         }
         printerProblem[machine.id] = nil
+        printers.phoneCommandSent(machine.id)
         // Asked straight away, as the card does, so the phone's answer carries
         // what the printer says now rather than what it said before.
         await printers.refresh(machine, shop: self)

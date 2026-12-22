@@ -32,7 +32,7 @@ struct CloudPrinterCommandsTests {
         let run = CloudPrinterCommands.commands(
             [try Self.event("c1"), try Self.event("c2", verb: "stop", machine: "M2"), try Self.event("c3", verb: "resume")],
             dek: Self.dek, now: Self.now, handled: [])
-        #expect(run == [.init(id: "c1", machineId: "M1", verb: .pause, role: "operator", account: "acct-1"),
+        #expect(run.map(\.withoutSaid) == [.init(id: "c1", machineId: "M1", verb: .pause, role: "operator", account: "acct-1"),
                         .init(id: "c2", machineId: "M2", verb: .cancel, role: "operator", account: "acct-1"),
                         .init(id: "c3", machineId: "M1", verb: .resume, role: "operator", account: "acct-1")])
     }

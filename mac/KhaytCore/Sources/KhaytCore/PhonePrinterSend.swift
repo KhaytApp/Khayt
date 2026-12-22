@@ -246,7 +246,8 @@ public enum PhonePrinterSend {
     /// or `bed-unknown`. The bed rule is auto-dispatch `bedState`; a printer that
     /// clears its own bed passes it. `busy`: the computer is sending to or
     /// commanding it now (`not-idle`). A print STARTED after the last clear is on
-    /// the bed (`lastStartedByMachine`), finished or not.
+    /// the bed (`lastStartedByMachine`), finished or not. `live["lastActivityAt"]`
+    /// (ms): when the printer last changed what it was doing, for any reason.
     public static func startGate(machine: [String: JSONValue], live: [String: JSONValue],
                                  lastFinishedByMachine: [String: Double],
                                  lastStartedByMachine: [String: Double] = [:], busy: Bool = false) -> String? {
@@ -255,6 +256,14 @@ public enum PhonePrinterSend {
         if machine["clearsOwnBed"] == .bool(true) { return nil }
         // An idle printer is never "finished", so bedState's ended-print branch does not apply.
         guard let cleared = parseMs(string(machine["bedClearedAt"])) else { return "bed-unknown" }
+        // WHATEVER THE PRINTER DID SINCE (the beta.48 review's HIGH, Dec 22): a print
+        // started from the printer card, a slicer or the touchscreen is on no job, and
+        // a printer that goes back to idle after it says nothing. The clear counts
+        // only when it was said after the printer last changed what it was doing.
+        // No known time of change is not known to be clear.
+        guard case .number(let changed)? = live["lastActivityAt"], changed.isFinite, cleared > changed else {
+            return "bed-not-clear"
+        }
         var finished: [Double] = []
         if let t = parseMs(string(live["lastFinishedAt"])) { finished.append(t) }
         if let t = parseMs(string(machine["lastFinishedAt"])) { finished.append(t) }

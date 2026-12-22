@@ -71,8 +71,15 @@ extension Shop {
     /// "idle" heard is never passed on (the desktop's Fable review, Dec 21).
     func phoneStartGate(_ machine: Machine, now: Date = Date()) -> String? {
         guard case .object(let row)? = machineRow(machine.id) else { return "bed-unknown" }
+        return phoneStartGate(row, id: machine.id, now: now)
+    }
+
+    /// The same, on the machine's row as the book holds it.
+    func phoneStartGate(_ row: [String: JSONValue], id: Machine.ID, now: Date) -> String? {
         var live: [String: JSONValue] = [:]
-        if let seen = printers.readings[machine.id], let state = seen.status?.state,
+        // When the printer last did anything (`bedChangedAt`): the clear must be later.
+        if let changed = printers.bedChangedAt(id) { live["lastActivityAt"] = .number(changed.timeIntervalSince1970 * 1000) }
+        if let seen = printers.readings[id], let state = seen.status?.state,
            now.timeIntervalSince(seen.at) <= Self.phoneStartFreshFor {
             live["state"] = .string(state)
         }
@@ -84,7 +91,7 @@ extension Shop {
         return PhonePrinterSend.startGate(machine: row, live: live,
                                           lastFinishedByMachine: PhonePrinterSend.lastFinishedByMachine(book),
                                           lastStartedByMachine: PhonePrinterSend.lastStartedByMachine(book),
-                                          busy: printerBusy.contains(machine.id) || sendingTo[machine.id] != nil)
+                                          busy: printerBusy.contains(id) || sendingTo[id] != nil)
     }
 
     private nonisolated static func refuse(_ status: Int, _ reason: String,

@@ -445,7 +445,7 @@ struct LanPhonePrinterSendTests {
         let old = CloudPrinterCommands.commands([try CloudPrinterCommandsTests.event("c9", verb: "stop")],
                                                 dek: CloudPrinterCommandsTests.dek, now: CloudPrinterCommandsTests.now,
                                                 handled: [])
-        #expect(old == [.init(id: "c9", machineId: "M1", verb: .cancel, role: "operator", account: "acct-1")])
+        #expect(old.map(\.withoutSaid) == [.init(id: "c9", machineId: "M1", verb: .cancel, role: "operator", account: "acct-1")])
     }
 
     @Test("a relayed start 70 s old is stale on the Mac and sends nothing")
