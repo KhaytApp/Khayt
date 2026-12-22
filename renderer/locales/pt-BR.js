@@ -3145,6 +3145,7 @@
   "po.created_toast": "Pedido de compra criado",
   "po.partial": "Recebido parcialmente",
   "po.item_gone": "O item deste pedido não está mais no estoque, então nada foi recebido. Adicione-o novamente ou feche o pedido manualmente.",
+  "po.changed": "Este pedido foi alterado em outro dispositivo enquanto esta janela estava aberta, então nada foi recebido. Feche a janela e confira o pedido de novo.",
   "po.received_so_far": "Recebido até agora",
   "po.receive_more": "Receber mais",
   "po.close_po": "Encerrar pedido",

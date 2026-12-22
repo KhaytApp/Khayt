@@ -2330,6 +2330,9 @@ function wireEvents() {
       const isCons = po.kind === 'consumable';
       const unitLbl = isCons ? ((po.unit || '').trim() || (t('cons.unit') || 'units')) : 'g';
       const alreadyReceived = po.receivedSoFar || 0;
+      // The order as this sheet shows it. A phone or the Mac may receive the same delivery while it
+      // is open, and the book is then loaded afresh: the rule refuses rather than book it twice.
+      const shown = { receivedSoFar: alreadyReceived, status: po.status };
       // `qty` is the only quantity a purchase order carries — grams for filament,
       // the shop's own unit for a consumable. `weightOrdered` was read here from
       // the day this dialog was written and has never been written by any version
@@ -2357,18 +2360,24 @@ function wireEvents() {
           // this chain has carried — a consumable restocking nothing, and a
           // filament receipt booking no expense — were one of those four
           // records going missing on its own.
+          // The order in the book NOW, not the one this sheet opened on: a reload replaces the rows,
+          // and a receipt written onto the old one would raise the stock and leave the order open.
+          const po = purchaseOrders.find((p) => p.id === recv.dataset.id);
+          if (!po) { toast(t('po.changed'), 'error'); return false; }
           const isConsRecv = KhaytPurchaseOrders.isConsumableOrder(po);
           const cons = isConsRecv ? consumables.find(x => x.id === po.itemId) : null;
           const invItem = isConsRecv ? null : inventory.find(i => i.id === po.itemId);
           const done = KhaytPurchaseOrders.receive({
             po, item: invItem, consumable: cons, quantity: w, notes,
             today: localDateStr(), expenseId: uid('EXP'),
-            expenseLabel: t('po.receive') || 'PO receive',
+            expenseLabel: t('po.receive') || 'PO receive', shown,
           });
           if (!done.ok) {
             // The spool or consumable was deleted after the order was raised:
             // say so, rather than asking for a weight that was typed.
-            toast(done.reason === 'no_item' ? t('po.item_gone') : t('exp.amount_required'), 'error');
+            if (done.reason === 'changed') renderPurchaseOrders();
+            toast(done.reason === 'changed' ? t('po.changed')
+              : done.reason === 'no_item' ? t('po.item_gone') : t('exp.amount_required'), 'error');
             return false;
           }
 

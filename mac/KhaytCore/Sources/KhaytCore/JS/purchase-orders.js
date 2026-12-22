@@ -150,6 +150,12 @@ function defaultQty(item, consumable, unit) {
  *                                    received into (`po.receivedInto`), so a
  *                                    second delivery of the same new lot finds
  *                                    the spool the first one made
+ * @param {{receivedSoFar?: number, status?: string}} [opts.shown] the order as
+ *                                    the sheet showed it when it opened. When the
+ *                                    order in the book differs, another device has
+ *                                    received or closed it meanwhile and this is
+ *                                    refused (`changed`): the same delivery would
+ *                                    be booked twice. Left out: not checked.
  * @returns {{ok: boolean, reason?: string, po?: object, item?: object,
  *            newItem?: object, consumable?: object, expense?: object,
  *            complete?: boolean}}
@@ -177,8 +183,9 @@ function defaultQty(item, consumable, unit) {
  * deliveries of lot B made two lot-B spools.
  */
 function receive({ po, item, consumable, quantity, notes, today, expenseId,
-                   expenseLabel, lot, newSpoolId, receivedSpools } = {}) {
+                   expenseLabel, lot, newSpoolId, receivedSpools, shown } = {}) {
   if (!po || typeof po !== 'object') return { ok: false, reason: 'no_order' };
+  if (changedSince(po, shown)) return { ok: false, reason: 'changed' };
   const amount = num(quantity);
   if (!(amount > 0)) return { ok: false, reason: 'no_quantity' };
 
@@ -363,6 +370,17 @@ function close(po, today) {
 /** Money is rounded to 2dp; so are the quantities, which are typed by hand. */
 function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+/**
+ * Whether the order is not as the sheet showed it: another amount received, or
+ * another status. An older order without a status is an ordered one, as the Mac
+ * and the iPhone read it.
+ */
+function changedSince(po, shown) {
+  if (!shown || typeof shown !== 'object') return false;
+  const status = (o) => str(o.status) || 'ordered';
+  return round2(num(po.receivedSoFar)) !== round2(num(shown.receivedSoFar)) || status(po) !== status(shown);
 }
 
 const api = {

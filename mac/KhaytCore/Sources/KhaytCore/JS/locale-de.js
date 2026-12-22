@@ -3144,6 +3144,7 @@
   "po.created_toast": "Bestellung erstellt",
   "po.partial": "Teilweise eingegangen",
   "po.item_gone": "Der Artikel dieser Bestellung ist nicht mehr im Bestand, daher wurde nichts empfangen. Füge ihn erneut hinzu oder schließe die Bestellung manuell.",
+  "po.changed": "Diese Bestellung wurde auf einem anderen Gerät geändert, während dieses Fenster offen war, daher wurde nichts empfangen. Schließe das Fenster und sieh dir die Bestellung noch einmal an.",
   "po.received_so_far": "Bisher eingegangen",
   "po.receive_more": "Mehr empfangen",
   "po.close_po": "Bestellung abschließen",

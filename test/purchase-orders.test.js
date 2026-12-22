@@ -212,3 +212,12 @@ test('an EMPTY roll refilled takes the delivery\'s weight and price, not the old
   assert.equal(part.item.spoolWeight, 1000);
   assert.equal(part.item.cost, 80);
 });
+
+for (const c of require('./fixtures/po-receive-shown-vectors.json').cases) {
+  test(`a sheet left open: ${c.name}`, () => {
+    const done = PO.receive({ po: { id: 'PO-1', itemId: 'S1', qty: 2000, ...c.order }, item: { id: 'S1', weight: 100 },
+      quantity: 1000, today: '2026-12-22', expenseId: 'E1', ...(c.shown ? { shown: c.shown } : {}) });
+    assert.deepEqual([done.ok, done.reason], c.refused ? [false, 'changed'] : [true, undefined]);
+    if (c.refused) assert.deepEqual(Object.keys(done), ['ok', 'reason'], 'nothing to write');
+  });
+}

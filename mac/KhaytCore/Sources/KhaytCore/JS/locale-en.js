@@ -3145,6 +3145,7 @@
   "po.created_toast": "Purchase order created",
   "po.partial": "Partially received",
   "po.item_gone": "The item this order was for is no longer in stock records, so nothing was received. Re-add it, or close the order by hand.",
+  "po.changed": "This order was changed on another device while this window was open, so nothing was received. Close the window and look at the order again.",
   "po.received_so_far": "Received so far",
   "po.receive_more": "Receive more",
   "po.close_po": "Close PO",

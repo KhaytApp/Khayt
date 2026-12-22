@@ -3144,6 +3144,7 @@
   "po.created_toast": "Satın alma siparişi oluşturuldu",
   "po.partial": "Kısmen teslim alındı",
   "po.item_gone": "Bu siparişin kalemi artık stokta kayıtlı değil, bu yüzden hiçbir şey teslim alınmadı. Yeniden ekleyin veya siparişi elle kapatın.",
+  "po.changed": "Bu pencere açıkken sipariş başka bir cihazda değiştirildi, bu yüzden hiçbir şey teslim alınmadı. Pencereyi kapatıp siparişe yeniden bakın.",
   "po.received_so_far": "Şimdiye kadar teslim alınan",
   "po.receive_more": "Daha fazla teslim al",
   "po.close_po": "SAS'ı Kapat",
