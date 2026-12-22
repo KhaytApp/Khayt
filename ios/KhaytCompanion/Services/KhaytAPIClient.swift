@@ -147,7 +147,11 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     nonisolated static func shopName(_ store: [String: JSONValue]?) -> String? {
-        guard case .object(let s)? = store?["settings"], case .string(let n)? = s["shopName"] else { return nil }
+        guard case .object(let s)? = store?["settings"] else { return nil }
+        // Nothing writes `shopName`: the name a shop types is `bizEn`/`bizAr`
+        // (lib/lan-pages.js `shopNameOf`, the same order).
+        var n = ShopFields.value("biz", s)
+        if case .string(let own)? = s["shopName"], !own.isEmpty { n = own }
         let t = n.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? nil : ImportOnce.stripBidi(String(t.prefix(80)))
     }
@@ -615,6 +619,16 @@ final class KhaytAPIClient: ObservableObject {
     @Published private(set) var lastSync: SyncMark?
     /// Why the last cloud sync did not finish, in a sentence, or nil.
     @Published private(set) var cloudProblem: String?
+    /// "Is this your shop?", waiting for an answer: signed in, and nothing
+    /// adopted or sent (Figma 589:2).
+    @Published private(set) var cloudQuestion: CloudShopQuestion?
+    /// The cloud shop a person said is this one. Kept in memory until the
+    /// first pull that adopts it: a launch before that asks again.
+    private var confirmedCloudShop: String?
+    /// The last round found another shop than this phone's (`.wrongShop`).
+    private var cloudShopRefused = false
+    /// When a round last asked "Is this your shop?".
+    private var cloudAskedAt: Date?
     /// Khayt Cloud has refused this phone's token — revoked from the shop's
     /// device list, most often, which the cloud answers with the same plain
     /// 401 as any bad token (khayt-cloud `docs/api-contract.md`). Nothing but
@@ -874,6 +888,10 @@ final class KhaytAPIClient: ObservableObject {
         settingsWatch = settings.objectWillChange.sink { [weak self] _ in
             Task { @MainActor in self?.gateEdits() }
         }
+        // Closed while one shop's book took another's place: finished now.
+        if let opened, let store = opened.replacedButNotCleaned() {
+            try? takeThePlaceOfTheLastShop(opened, store, scope: nil)
+        }
     }
 
     /// Read from this phone's own records when it has them, and ask the desktop
@@ -1088,7 +1106,7 @@ final class KhaytAPIClient: ObservableObject {
                 lanLiveRetryAt = now.addingTimeInterval(30)
             }
         }
-        guard let session = cloud, let book, let reader else {
+        guard let session = cloudShop, let book, let reader else {
             throw lanError ?? KhaytAPIError.notConfigured
         }
         let sync = CloudSync(book: book, engine: try await reader.sharedEngine())
@@ -1164,17 +1182,21 @@ final class KhaytAPIClient: ObservableObject {
     ///
     /// `store`, when given, is handed the Mac's working set once it is known
     /// to be a book (a stale skip measures edits the cloud took against it).
+    ///
+    /// `replacingLastShop`: the person was told what the last shop still has
+    /// waiting here and said remove it (the pairing screen). Its book, edits
+    /// and traces go only once this Mac's book is in hand.
     @discardableResult
-    func pullBook(into book: CompanionBook, holder: UUID? = nil,
+    func pullBook(into book: CompanionBook, holder: UUID? = nil, replacingLastShop: Bool = false,
                   store seen: (([String: JSONValue]) -> Void)? = nil) async throws -> Int {
         // Tagged: a pull that comes back after Sign out writes nothing
         // (`ShopGate`, #3029 review).
         try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
-            try await pullBookTagged(into: book, holder: holder, store: seen)
+            try await pullBookTagged(into: book, holder: holder, replacingLastShop: replacingLastShop, store: seen)
         }
     }
 
-    private func pullBookTagged(into book: CompanionBook, holder: UUID?,
+    private func pullBookTagged(into book: CompanionBook, holder: UUID?, replacingLastShop: Bool,
                                 store seen: (([String: JSONValue]) -> Void)?) async throws -> Int {
         guard mayUseBook(holder) else { throw KhaytAPIError.server(L10n.tr("reversal.busy")) }
         bookTraffic += 1
@@ -1220,7 +1242,17 @@ final class KhaytAPIClient: ObservableObject {
 
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
-        if let reader {
+        if replacingLastShop {
+            try book.noteReplacing(with: store)
+            #if DEBUG
+            if Self.closesAfterReplacingForTesting { try book.replace(with: store, scope: envelope.scope); throw CancellationError() }
+            #endif
+            do { try takeThePlaceOfTheLastShop(book, store, scope: envelope.scope) } catch {
+                // Not landed: nothing is owed. Landed: the next launch finishes.
+                _ = book.replacedButNotCleaned()
+                throw error
+            }
+        } else if let reader {
             // Whose edits these are: the Mac the book came from. A different
             // Mac while edits wait is another shop (or a re-keyed Mac) until a
             // counted Sign out or that Mac again (review of #3076, item 2).
@@ -1660,7 +1692,7 @@ final class KhaytAPIClient: ObservableObject {
             let before = notKeptCount
             let baselineSent = book.baseline() ?? [:]
             var round: CloudSync.Pushed?
-            if cloud != nil { round = await syncThroughCloud() }
+            if cloud != nil { round = await cloudRoundUnlessAsked() }
             var macStore: [String: JSONValue] = [:]
             do { _ = try await pullBook(into: book, holder: holder, store: { macStore = $0 }) } catch {
                 await refreshPendingCount()
@@ -2187,7 +2219,7 @@ final class KhaytAPIClient: ObservableObject {
         var cloudDone = false
         if cloud != nil {
             // A refused round adopted nothing: the Mac's book still comes down.
-            let round = await syncThroughCloud()
+            let round = await cloudRoundUnlessAsked()
             if case .refused? = round { cloudDone = false } else { cloudDone = round != nil }
         }
         var pulled = false
@@ -2353,7 +2385,7 @@ final class KhaytAPIClient: ObservableObject {
         if settings.isConfigured, (try? await sendPendingChanges()) != nil {
             lastSync = SyncMark(route: .mac, at: Date())
         }
-        if throughCloud, pendingCount > 0, cloud != nil, !Task.isCancelled { await syncThroughCloud() }
+        if throughCloud, pendingCount > 0, cloud != nil, !Task.isCancelled { _ = await cloudRoundUnlessAsked() }
     }
 
     /// Edits waiting that this phone can deliver at all. A floor phone or a
@@ -2389,6 +2421,17 @@ final class KhaytAPIClient: ObservableObject {
         return result
     }
 
+    /// A round nobody tapped for. While "Is this your shop?" waits, the shop
+    /// asked about is read again only every few minutes: each round takes its
+    /// whole book. The sheet and "Sync now" always ask.
+    private func cloudRoundUnlessAsked(now: Date = Date()) async -> CloudSync.Pushed? {
+        if let cloudQuestion, let session = cloud, !isConfirmed(session), let cloudAskedAt,
+           now.timeIntervalSince(cloudAskedAt) < 300 {
+            return .refused(.whichShop(cloudQuestion))
+        }
+        return await syncThroughCloud()
+    }
+
     /// The round `syncThroughCloud` callers share while it runs.
     private var cloudRound: SharedRound<CloudSync.Pushed?>?
     /// A cloud round is out: the Sign out buttons wait for it (#3029 review).
@@ -2412,13 +2455,15 @@ final class KhaytAPIClient: ObservableObject {
         guard var session = cloud, let book, let reader else { return nil }
         // "Use this shop instead" is for a phone with no Mac: a paired phone
         // takes the Mac's shop or none, whatever was stored.
-        if session.adoptOtherShop, settings.isConfigured { session.adoptOtherShop = false }
+        if session.adoptOtherShop, settings.isMacLinked { session.adoptOtherShop = false }
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
             sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
             sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
-            sync.macPaired = settings.isConfigured
+            sync.macPaired = settings.isMacLinked
+            sync.editsAreAMacs = !settings.isMacLinked && (settings.signedOutByMac || !settings.bookMacIdentity.isEmpty)
+            sync.asksWhichShop = settings.isMacLinked && !isConfirmed(session)
             sync.withheldForMac = { [weak self] keys in self?.waitingForTheMac = keys.count }
             // A price cut from another device is settled here as the Mac's LAN
             // server settles a phone's write (#120, item 105).
@@ -2450,8 +2495,19 @@ final class KhaytAPIClient: ObservableObject {
             if case .refused(let why) = pushed {
                 // Nothing was adopted or sent: not a sync, and said as such.
                 cloudProblem = Self.refusalText(why)
+                if case .whichShop(let question) = why { cloudQuestion = question; cloudAskedAt = Date() } else { cloudQuestion = nil }
+                if case .wrongShop = why { cloudShopRefused = true }
                 cloudNeedsSignIn = false
                 return pushed
+            }
+            cloudQuestion = nil
+            cloudShopRefused = false
+            if session.seenRev == nil, next.seenRev != nil {
+                confirmedCloudShop = nil
+                // Held back while the shop was in question.
+                if saves, pushRegistered == nil {
+                    Task { await registerForPush(); await liveActivityPush?.sendAll() }
+                }
             }
             lastSync = SyncMark(route: .cloud, at: Date())
             cloudProblem = pushed == .needsTheMac ? L10n.tr("cloud.needs_mac") : nil
@@ -2469,6 +2525,13 @@ final class KhaytAPIClient: ObservableObject {
         } catch CloudReader.Failure.http(429, _) {
             // Back off and try again — never "signed out".
             cloudProblem = L10n.tr("cloud.busy")
+            return nil
+        } catch is BookReader.OtherShopEdits {
+            // Another book, with changes waiting here that must not go to it.
+            // Asked again, so the question says so before the next Yes.
+            confirmedCloudShop = nil
+            cloudProblem = settings.isMacLinked
+                ? cloudQuestion?.otherBookWords ?? L10n.tr("cloud.ask.other_book_unnamed") : L10n.tr("cloud.unsure_shop")
             return nil
         } catch {
             cloudProblem = Self.say(error)
@@ -2534,7 +2597,7 @@ final class KhaytAPIClient: ObservableObject {
     /// newest — so it is done on every launch and after every sign-in: a
     /// sign-out drops the registrations made with that sign-in.
     func registerForPush(now: Date = Date()) async {
-        guard let session = cloud, session.canWrite, let token = pushToken else { return }
+        guard let session = cloudShop, session.canWrite, let token = pushToken else { return }
         let hex = token.map { String(format: "%02x", $0) }.joined()
         guard var request = try? CloudReader.request(
             CloudReader.Connection(url: session.url, shopId: session.shopId, storedToken: ""),
@@ -2642,6 +2705,9 @@ final class KhaytAPIClient: ObservableObject {
         // then kept the real shop, counting nothing unsent. Synchronous up to
         // `cloud = session` below, so the screen never passes through pairing.
         if settings.isSampleShop { unpair() }
+        // A PIN typed on the pairing screen and abandoned for the cloud would
+        // read as a paired Mac once this sign-in marks the phone paired.
+        if !settings.isPaired, !settings.pin.isEmpty { settings.pin = "" }
         // Signing in again — to another shop, or as someone else — withdraws
         // this phone from the old sign-in FIRST, while its credential still
         // works: otherwise the old shop kept alerting a phone that had moved
@@ -2654,17 +2720,25 @@ final class KhaytAPIClient: ObservableObject {
                 await ShopBadge.shared.clear()
             }
         }
+        // Signing in again to the shop this phone already follows: not a question.
+        confirmedCloudShop = cloud.flatMap { $0.shopId == session.shopId && $0.seenRev != nil ? answer(for: session) : nil }
         session.save()
         cloud = session
         cloudNeedsSignIn = false
         cloudProblem = nil
+        cloudQuestion = nil
+        cloudShopRefused = false
         if let refusal = signedInToAnotherShop(session) {
             SyncDiagnostics.refused(.wrongShop, cloudShopId: session.shopId)
             cloudProblem = Self.refusalText(refusal)
             return refusal
         }
-        await registerForPush()
-        await liveActivityPush?.sendAll()
+        // Neither reaches a shop that may not be this one: they follow the
+        // first pull, once it is adopted.
+        if cloudShop != nil {
+            await registerForPush()
+            await liveActivityPush?.sendAll()
+        }
         if case .refused(let why)? = await syncThroughCloud() { return why }
         return nil
     }
@@ -2677,9 +2751,48 @@ final class KhaytAPIClient: ObservableObject {
         return CloudSync.shopRefusal(book: store, cloudShop: session.shopId)
     }
 
+    /// Might the first pull of this sign-in ask which shop it is
+    /// (`CloudSync.asksWhichShop`)? Known before anything reaches the shop.
+    func mayAskWhichShop(_ session: CloudSession) -> Bool {
+        guard settings.isMacLinked, session.seenRev == nil, !isConfirmed(session),
+              let book, book.exists, let store = try? book.read() else { return false }
+        return CloudSync.linkedShop(store).shopId == nil
+    }
+
+    /// The sign-in, for anything that reaches the shop itself: a printer
+    /// command, a token, a message, a photo, its live readings. Nil while that
+    /// shop may not be this phone's, so nothing goes there before the person
+    /// has answered; the round that asks is the one thing that uses `cloud`.
+    var cloudShop: CloudSession? {
+        guard let session = cloud, cloudQuestion == nil, !cloudShopRefused, !mayAskWhichShop(session) else { return nil }
+        return session.seenRev == nil && signedInToAnotherShop(session) != nil ? nil : session
+    }
+
+    /// Why `cloudShop` is nil, in a sentence.
+    var cloudShopWords: String {
+        guard cloud != nil else { return L10n.tr("cloud.signed_out") }
+        return cloudProblem ?? L10n.tr("cloud.ask.pending_unnamed")
+    }
+
+    /// An answer is about one cloud shop beside one Mac's book: pairing with
+    /// another Mac asks again.
+    private func answer(for session: CloudSession) -> String {
+        session.shopId + "\n" + settings.macIdentityKey + "\n" + settings.host
+    }
+
+    private func isConfirmed(_ session: CloudSession) -> Bool { confirmedCloudShop == answer(for: session) }
+
+    /// "Yes, use this shop": the shop in the question is the one on this
+    /// phone, so the next first pull takes its book. The caller runs the round.
+    func confirmCloudShop() {
+        guard cloudQuestion != nil, let session = cloud else { return }
+        confirmedCloudShop = answer(for: session)
+        cloudProblem = nil
+    }
+
     /// May "Use this shop instead" be offered? Only with no Mac paired: a
     /// paired phone signs in with the Mac's account or unpairs.
-    var mayAdoptOtherShop: Bool { cloud != nil && !settings.isConfigured }
+    var mayAdoptOtherShop: Bool { cloud != nil && !settings.isMacLinked }
 
     /// "Use this shop instead", confirmed: the NEXT whole pull adopts the
     /// signed-in shop over the book, once. False, and nothing changed, when a
@@ -2697,9 +2810,12 @@ final class KhaytAPIClient: ObservableObject {
     /// A refused pull, as the sentence a person reads.
     static func refusalText(_ refusal: CloudSync.Refusal) -> String {
         switch refusal {
+        case .wrongShop("", nil): return L10n.tr("cloud.unsure_shop")
         case .wrongShop(_, let email?): return L10n.format("cloud.wrong_shop.as", email)
         case .wrongShop: return L10n.tr("cloud.wrong_shop")
         case .emptyShop: return L10n.tr("cloud.empty_shop")
+        case .whichShop(let q):
+            return q.cloud.name.map { L10n.format("cloud.ask.pending", $0) } ?? L10n.tr("cloud.ask.pending_unnamed")
         }
     }
 
@@ -2715,6 +2831,9 @@ final class KhaytAPIClient: ObservableObject {
         Task { await ShopBadge.shared.clear() }
         CloudSession.forget()
         cloud = nil
+        cloudQuestion = nil
+        confirmedCloudShop = nil
+        cloudShopRefused = false
         cloudProblem = nil
         cloudNeedsSignIn = false
         if lastSync?.route == .cloud { lastSync = nil }
@@ -2769,6 +2888,59 @@ final class KhaytAPIClient: ObservableObject {
         Task { await push?.forgetShop(session: session) }
     }
 
+    /// This Mac's book instead of the last shop's, and nothing of the last
+    /// shop's left. Run again at launch when the app was closed part-way
+    /// (`CompanionBook.replacedButNotCleaned`).
+    private func takeThePlaceOfTheLastShop(_ book: CompanionBook, _ store: [String: JSONValue], scope: BookScope.Taken?) throws {
+        try book.replace(with: store, scope: scope)
+        try ImportHold.write([], to: book)
+        forgetLastShopsTraces(book)
+        otherShopEdits = false
+        otherShopMayConfirm = false
+        otherShopName = ""
+        sameShopConfirmed = false
+        settings.pullBeforeSend = false
+        settings.bookMacIdentity = settings.macIdentityKey
+        book.doneReplacing()
+    }
+
+    #if DEBUG
+    /// Tests: the app closed just after the new shop's book was written.
+    nonisolated(unsafe) static var closesAfterReplacingForTesting = false
+    #endif
+
+    /// What Sign out clears besides the book, the pairing and the sign-in, for
+    /// a phone that goes on to another shop's Mac (`pullBook(replacingLastShop:)`).
+    private func forgetLastShopsTraces(_ book: CompanionBook) {
+        PendingRoutes.clearAll()
+        dismissNotKept()
+        forgetNotSaved()
+        try? FileManager.default.removeItem(at: book.libraryURL)
+        // The write that put the new shop's book in place kept the last one as
+        // its rollback copy (#3547 F5).
+        book.forgetRollback()
+        SyncDiagnostics.forget()
+        UserDefaults.standard.removeObject(forKey: Self.picturesKeptAtKey)
+        ShopTraces.forget()
+        ConnectorTraces.forget()
+        thumbs.removeAllObjects()
+        ThumbnailCache.clear()
+        MakerRunCover.forget()
+        Task { await PhoneMakerRun.client.unlink() }
+        Task { await CompanionCache.shared.clear() }
+        Task { await LibraryThumbs.shared.clear() }
+        historyWindow = nil
+        lastSync = nil
+    }
+
+    /// A shop left on a phone that is connected to nothing (review of Dec 22,
+    /// M7): signed out by the Mac with changes waiting, or left behind by an
+    /// earlier version. The pairing screen offers both ways on (584:2).
+    var holdsLeftShop: Bool { !settings.isPaired && !settings.isSampleShop && holdsBookOnDisk }
+
+    /// The name of the shop whose book is on this phone, if it says one.
+    var heldShopName: String? { book.flatMap { try? $0.read() }.flatMap { Self.shopName($0) } }
+
     /// Whether "Sign out of Khayt Cloud" is this phone leaving the shop. With
     /// no Mac paired, the cloud is its only link: signing out and keeping the
     /// book would leave the shop on the phone with no way to it, the same leak
@@ -2780,16 +2952,20 @@ final class KhaytAPIClient: ObservableObject {
     /// does not unpair a phone, and an address left from an abandoned pairing
     /// or a Mac that signed this phone out is no link at all.
     var cloudSignOutLeavesShop: Bool {
-        // And only once pairing succeeded (`isPaired`): a PIN typed into the
-        // pairing field and abandoned is no link either.
-        let pairedWithAMac = settings.isPaired && (settings.device != nil || !settings.pin.isEmpty)
-        return !pairedWithAMac && !settings.isSampleShop
+        !settings.isMacLinked && !settings.isSampleShop
     }
 
     /// "Sign out of Khayt Cloud": the whole unpair when that leaves the shop,
-    /// the sign-in alone otherwise.
-    func leaveCloud() {
-        if cloudSignOutLeavesShop { unpair() } else { signOutOfCloud() }
+    /// the sign-in alone otherwise. `saidItWipes`: what the question just
+    /// answered said. The Mac can sign this phone out while it is on screen,
+    /// and then nothing is deleted that it did not say (#3547 F4): the phone,
+    /// linked to nothing now, goes to the pairing screen, which counts what is
+    /// left and offers to remove it.
+    func leaveCloud(saidItWipes: Bool) {
+        guard cloudSignOutLeavesShop else { return signOutOfCloud() }
+        if saidItWipes { return unpair() }
+        signOutOfCloud()
+        settings.isPaired = false
     }
 
     /// What Sign out would delete that has not reached the shop yet: this
@@ -2815,6 +2991,11 @@ final class KhaytAPIClient: ObservableObject {
         // editing still holds them (review of #3076, item 3).
         guard holdsBookOnDisk, let reader else { return routes + held.count }
         do {
+            // With no baseline to compare with, the outbox is empty whatever was
+            // edited here: unknown, not nothing (#3547 F3).
+            if let book, !(try await OffMain.run({ if case .held = book.readBaseline() { return true }; return false })) {
+                return nil
+            }
             let outbox = try await reader.pendingChanges()
             pendingCount = outbox?.count ?? 0
             // Each record once: one edited again after the handover is one change lost.
@@ -5217,12 +5398,33 @@ final class KhaytAPIClient: ObservableObject {
                     throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
                 }
             }
-            settings.forgetMac(keepShop: cloud != nil)
+            await signedOutByTheMac(device)
             enrolNotBefore = nil
             throw KhaytAPIError.server(L10n.tr("pair.signed_out"))
         case nil:
             return (data, response)
         }
+    }
+
+    /// The Mac's verified word that it signed this phone out. With Khayt Cloud
+    /// signed in, the phone keeps the shop through it. Without, the shop leaves
+    /// this phone as Sign out would take it: the owner removed it, and Settings,
+    /// where "Sign out" is, cannot be reached any more (review of Dec 22, M7).
+    /// Changes that never reached the Mac are not thrown away unasked: then
+    /// everything stays, and the pairing screen offers both ways on.
+    private func signedOutByTheMac(_ device: DeviceKey.Credential) async {
+        let unsent = cloud == nil ? await unsentBeforeSignOut() : nil
+        // Answered twice, or paired again while that was counted: not this pairing.
+        guard settings.device == device else { return }
+        guard cloud == nil, unsent == 0, !settings.isSampleShop else {
+            settings.forgetMac(keepShop: cloud != nil, keepUnanswered: cloud == nil)
+            return
+        }
+        let name = heldShopName ?? "", held = holdsBookOnDisk
+        unpair()
+        settings.signedOutByMac = true
+        // It went without being asked about, so it is said (#3547 F6).
+        if held { settings.removedShop = name }
     }
 
     private enum Revocation { case revoked, notRevoked, noSignedAnswer }

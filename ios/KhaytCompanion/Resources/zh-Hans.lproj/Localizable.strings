@@ -1393,6 +1393,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "此 Khayt Cloud 账户与你的 Mac 不是同一个店铺。请以 %@ 登录。";
 "cloud.wrong_shop" = "此 Khayt Cloud 账户与你的 Mac 不是同一个店铺。请使用你的 Mac 所用的账户登录。";
+"cloud.unsure_shop" = "此 iPhone 上有使用已不再连接的一台 Mac 时所做的更改，无法确定这是否为同一店铺。这些更改不会发送到这里。请与那台 Mac 重新配对以发送。";
 "cloud.empty_shop" = "Khayt Cloud 上此店铺的副本是空的。你的 iPhone 保留了自己的副本。";
 "cloud.adopt.action" = "改用此店铺";
 "cloud.adopt.title" = "使用此 Khayt Cloud 店铺？";
@@ -1401,6 +1402,7 @@
 "diag.cloud_refused" = "最近一次被拒绝的云端拉取";
 "diag.refused.wrong_shop" = "已拒绝：店铺不符";
 "diag.refused.empty" = "已拒绝：为空";
+"diag.refused.unanswered" = "尚未使用：是你的店铺吗？";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "需要在 Mac 上确认";
@@ -2218,6 +2220,33 @@
 "cloud.team.reason.bad_role" = "此处不能授予该角色。一个店铺始终只有一位所有者。";
 "cloud.team.reason.changed" = "刚刚有其他人更改了此成员的角色。下面是当前的团队。";
 "cloud.team.reason.role_change" = "此店铺目前更改角色的次数过多。请稍后再试。";
+"cloud.ask.title" = "%@ 是你的店铺吗？";
+"cloud.ask.title_same" = "这个 %@ 是你的店铺吗？";
+"cloud.ask.title_unnamed" = "这是你的店铺吗？";
+"cloud.ask.lead" = "此 iPhone 无法判断它们是不是同一个店铺。继续之前请先比较。";
+"cloud.ask.same_name" = "两者都叫 %@，但可能是两个不同的店铺。请核对各自的最后一个订单。";
+"cloud.ask.here" = "在此 iPhone 上，来自你的 Mac";
+"cloud.ask.there" = "在 Khayt Cloud 中";
+"cloud.ask.no_jobs" = "还没有订单";
+"cloud.ask.last" = "最后一个订单：%@";
+"cloud.ask.fewer" = "Khayt Cloud 中的订单比此 iPhone 上的少。";
+"cloud.ask.older" = "Khayt Cloud 中的最后一个订单比此 iPhone 上的最后一个更早。";
+"cloud.ask.yes" = "是，使用 %@";
+"cloud.ask.yes_same" = "是，使用这个 %@";
+"cloud.ask.yes_unnamed" = "是，使用这个店铺";
+"cloud.ask.not_mine" = "不是我的店铺";
+"cloud.ask.foot" = "选择“是”会用 Khayt Cloud 中的副本替换此 iPhone 上的店铺。选择“不是我的店铺”会让此 iPhone 退出 Khayt Cloud，其他都不变。";
+"cloud.ask.edits_wait" = "此 iPhone 上尚未发送的更改也会发送到那个店铺。";
+"cloud.ask.out_title" = "已退出 Khayt Cloud";
+"cloud.ask.out" = "没有从 %1$@ 添加任何内容，也没有删除任何内容。%2$@ 仍在此 iPhone 上，并仍与你的 Mac 相连。";
+"cloud.ask.out_unnamed" = "没有添加也没有删除任何内容。你的店铺仍在此 iPhone 上，并仍与你的 Mac 相连。";
+"cloud.ask.pending" = "尚未同步。%@ 是你的店铺吗？";
+"cloud.ask.pending_unnamed" = "尚未同步。Khayt Cloud 中的店铺是你的吗？";
+"cloud.ask.compare" = "比较两个店铺";
+"cloud.ask.other_book" = "%@ 有自己的记录，因此此 iPhone 上等待发送的更改不能进入其中。请先将此 iPhone 连接到店铺的 Wi-Fi，让更改送达你的 Mac。等待店主处理的更改需要在那里答复。然后再打开此页面。";
+"cloud.ask.other_book_unnamed" = "那个店铺有自己的记录，因此此 iPhone 上等待发送的更改不能进入其中。请先将此 iPhone 连接到店铺的 Wi-Fi，让更改送达你的 Mac。等待店主处理的更改需要在那里答复。然后再打开此页面。";
+"cloud.ask.out_only" = "没有添加也没有删除任何内容。";
+"cloud.ask.out_waiting_some" = "在此 iPhone 上所做的更改会继续等待你的 Mac。";
 "expense.refused.bad_date" = "这个日期不是真实存在的日子。请选择收据的日期。没有保存任何内容。";
 "exp.date.label" = "收据日期";
 "exp.date.not_real" = "这个日期不是真实存在的日子。请选择收据的日期。";
@@ -2413,6 +2442,20 @@
 "pair.copy_failed.body" = "已配对，但店铺的账本没有传到这部手机。没有账本，离开 Mac 时手机将无法显示任何内容。";
 "pair.copy_failed.retry" = "重试";
 "pair.copy_failed.continue" = "不复制，继续";
+"pair.left.title_named" = "“%@”仍在此 iPhone 上";
+"pair.left.title" = "店铺仍在此 iPhone 上";
+"pair.left.remove_named" = "从此 iPhone 移除“%@”";
+"pair.left.remove" = "从此 iPhone 移除此店铺";
+"pair.left.ask_named" = "从此 iPhone 移除“%@”？";
+"pair.left.ask" = "从此 iPhone 移除此店铺？";
+"pair.left.nothing" = "此 iPhone 已不再与它连接。请移除其记录和图片，或在下方重新连接。";
+"pair.left.unknown" = "无法统计从未送达店铺的更改。请与该店铺的 Mac 重新配对以发送，或从此 iPhone 移除店铺。";
+"pair.left.warning" = "其记录和图片会从此 iPhone 删除。";
+"pair.left.warning_unknown" = "无法统计从未发送的更改。如有，也会一并删除，且无法恢复。";
+"pair.left.confirm" = "移除此店铺";
+"pair.removed_named" = "已从此 iPhone 移除“%@”。店铺的电脑已将其退出登录。";
+"pair.removed" = "店铺已从此 iPhone 移除。店铺的电脑已将其退出登录。";
+"pair.other_shop_edits" = "此 iPhone 仍保存着上一家店的更改。它们不会发送到这里。请重新配对那家店的 Mac，或用下面的按钮删除它们：%@。";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ 将移至%2$@";

@@ -134,6 +134,287 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertEqual(s.seenRev, 3)
     }
 
+    // MARK: "Is this your shop?" (M13)
+
+    private func asking() -> CloudSync {
+        var s = sync()
+        s.asksWhichShop = true
+        return s
+    }
+
+    /// Paired with a Mac whose book names no cloud shop: the other shop's book
+    /// replaced the Mac's. Both are called Ward, as two shops can be.
+    func testAPairedPhoneIsAskedBeforeAShopOfTheSameNameIsAdopted() async throws {
+        try macBook(shopId: nil, email: nil, orders: 3)
+        try cloud.setBase(shop(orders: 1), rev: 3)
+        let before = onDisk()
+        let (s, pushed) = try await asking().push(session(Self.otherShop), holdsAGrant: true)
+        guard case .refused(.whichShop(let q)) = pushed else { return XCTFail("\(pushed)") }
+        XCTAssertTrue(q.sameName)
+        XCTAssertEqual([q.here.jobs, q.cloud.jobs], [3, 1])
+        XCTAssertEqual(q.lesser, .fewerJobs)
+        XCTAssertEqual(q.here.lastJob, "O-2")
+        XCTAssertEqual(q.here.lastDay, "2026-11-01")
+        XCTAssertEqual(q.waiting, .nothing)
+        XCTAssertNil(q.waitingWords)
+        XCTAssertNil(s.seenRev, "stays a first pull, so it is asked again")
+        XCTAssertEqual(onDisk(), before, "nothing adopted, nothing deleted")
+        XCTAssertTrue(cloud.chain.isEmpty, "nothing sent")
+        XCTAssertEqual(SyncDiagnostics.recorded().refused, .unanswered)
+    }
+
+    /// With a change waiting it went up to the other shop in the same round.
+    func testAPairedPhonesWaitingChangeIsNotSentBeforeTheAnswer() async throws {
+        try macBook(shopId: nil, email: nil)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "qc", engine: engine)
+        try cloud.setBase(shop(orders: 4), rev: 3)
+        let (_, pushed) = try await asking().push(session(Self.otherShop), holdsAGrant: true)
+        guard case .refused(.whichShop(let q)) = pushed else { return XCTFail("\(pushed)") }
+        XCTAssertEqual(q.waiting, .init(unsent: 1, held: 0))
+        XCTAssertFalse(q.isBlocked)
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        XCTAssertEqual(q.waitingWords, "1 change made on this iPhone that hasn’t been sent yet will go to \u{2068}Ward\u{2069} too.")
+        XCTAssertFalse(cloud.requests.contains { $0.httpMethod != "GET" })
+        let still = try await BookReader(book: book).pendingChanges()?.count
+        XCTAssertEqual(still, 1)
+    }
+
+    func testBooksThatShowTheyAreOneShopAreNotAskedAbout() async throws {
+        // The Mac's book names this cloud shop.
+        try macBook()
+        try cloud.setBase(shop(orders: 4), rev: 3)
+        guard case .whole = try await asking().pull(session(Self.macShop)).1 else { return XCTFail("linked") }
+        // Both carry one book id.
+        func withId(_ store: [String: JSONValue]) -> [String: JSONValue] {
+            var out = store
+            if case .object(var s)? = out["settings"] { s["bookId"] = .string("bk-1"); out["settings"] = .object(s) }
+            return out
+        }
+        try book.replace(with: withId(shop(orders: 2)), scope: nil)
+        try cloud.setBase(withId(shop(orders: 4)), rev: 4)
+        guard case .whole = try await asking().pull(session(Self.otherShop)).1 else { return XCTFail("one id") }
+    }
+
+    func testAPhoneAlreadyFollowingTheShopIsNotAsked() async throws {
+        try book.replace(with: shop(orders: 2), scope: nil)
+        try cloud.setBase(shop(orders: 4), rev: 9)
+        guard case .whole = try await asking().pull(session(Self.otherShop, seenRev: 4)).1 else { return XCTFail() }
+    }
+
+    /// An empty copy is refused, not offered: Yes could not be kept.
+    func testAnEmptyCopyIsRefusedRatherThanAskedAbout() async throws {
+        try macBook(shopId: nil, email: nil)
+        try cloud.setBase(shop(orders: 0), rev: 1)
+        let (_, pulled) = try await asking().pull(session(Self.otherShop))
+        XCTAssertEqual(pulled, .refused(.emptyShop))
+    }
+
+    private func withId(_ id: String, _ store: [String: JSONValue]) -> [String: JSONValue] {
+        var out = store
+        if case .object(var s)? = out["settings"] { s["bookId"] = .string(id); out["settings"] = .object(s) }
+        return out
+    }
+
+    /// A phone paired with a Mac and signed in to the other shop, over the fake
+    /// cloud. The device's own settings are put back afterwards.
+    private func pairedClient(_ signedIn: CloudSession, _ body: (KhaytAPIClient) async throws -> Void) async throws {
+        let s = ConnectionSettings()
+        let saved = (s.host, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        defer { (s.host, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved }
+        s.isSampleShop = false
+        s.host = "khayt-which.invalid"; s.pin = "12345678"; s.isPaired = true; s.pairedByCode = false; s.deviceRole = nil
+        let api = KhaytAPIClient(settings: s, book: book)
+        api.setCloudForTesting(signedIn)
+        defer { api.setCloudForTesting(nil) }
+        let fake = cloud!
+        api.cloudFetchForTesting = { try fake.answer($0) }
+        try await body(api)
+    }
+
+    /// Two books with their own ids and a change waiting: every Yes ended in a
+    /// raw system error, for good. Yes waits, and the words say what to do.
+    func testChangesForAnotherBookBlockYesInPlainWords() async throws {
+        try book.replace(with: withId("bk-1", shop(orders: 2)), scope: nil)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "qc", engine: engine)
+        try cloud.setBase(withId("bk-2", shop(orders: 4)), rev: 3)
+        try await pairedClient(session(Self.otherShop)) { api in
+            guard case .refused(.whichShop(let q))? = await api.syncThroughCloud() else { return XCTFail("not asked") }
+            XCTAssertTrue(q.isBlocked)
+            XCTAssertEqual(q.waitingWords, L10n.tr("cloud.ask.other_book_unnamed"))
+            // Made after the question was drawn: the round itself says it too.
+            api.confirmCloudShop()
+            let round = await api.syncThroughCloud()
+            XCTAssertNil(round)
+            XCTAssertEqual(api.cloudProblem, L10n.tr("cloud.ask.other_book_unnamed"))
+        }
+        XCTAssertTrue(cloud.chain.isEmpty, "nothing sent")
+        let still = try await BookReader(book: book).pendingChanges()?.count
+        XCTAssertEqual(still, 1)
+        // Two names: the sentence says which shop.
+        let named = CloudShopQuestion(here: .init(name: "Ward 3D", jobs: 1), cloud: .init(name: "Ward Prints", jobs: 1),
+                                      waiting: .init(unsent: 1, held: 0), otherBook: true)
+        XCTAssertEqual(named.waitingWords, L10n.format("cloud.ask.other_book", "\u{2068}Ward Prints\u{2069}"))
+        // Held for the owner blocks as well; nothing waiting does not.
+        func q(_ w: CloudShopQuestion.Waiting) -> Bool {
+            CloudShopQuestion(here: .init(name: "A", jobs: 1), cloud: .init(name: "B", jobs: 1), waiting: w, otherBook: true).isBlocked
+        }
+        XCTAssertTrue(q(.init(unsent: 0, held: 1)))
+        XCTAssertTrue(q(.init(unsent: nil, held: 0)))
+        XCTAssertFalse(q(.nothing))
+    }
+
+    /// Before the answer nothing reaches the shop asked about, not only the
+    /// book: no command, token, message, photo or camera call.
+    func testNothingReachesTheShopBeforeTheAnswer() async throws {
+        try macBook(shopId: nil, email: nil, orders: 2)
+        try cloud.setBase(shop(orders: 4), rev: 3)
+        try await pairedClient(session(Self.otherShop)) { api in
+            var asked: [String] = []
+            api.remoteCameraFetchForTesting = { request in
+                asked.append(request.url?.path ?? "")
+                return (Data(#"{"ok":true}"#.utf8),
+                        HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+            XCTAssertNil(api.cloudShop, "before the first round, too")
+            _ = await api.syncThroughCloud()
+            for confirmed in [false, true] {
+                if confirmed { api.confirmCloudShop() }       // said, but not pulled yet
+                XCTAssertNil(api.cloudShop)
+                _ = await api.watchCamera("m1")
+                XCTAssertEqual(asked, [])
+                do { _ = try await api.addOrderPhoto(token: "t", bytes: Data([1])); XCTFail("photo sent") } catch {
+                    XCTAssertEqual(error.localizedDescription, api.cloudShopWords)
+                }
+                do { try await api.replyOnPortal(token: "t", text: "hello"); XCTFail("message sent") } catch {
+                    XCTAssertEqual(error.localizedDescription, api.cloudShopWords)
+                }
+            }
+            _ = await api.syncThroughCloud()
+            XCTAssertEqual(api.cloudShop?.shopId, Self.otherShop, "answered and adopted: it is this shop")
+            _ = await api.watchCamera("m1")
+            XCTAssertEqual(asked.count, 1)
+        }
+    }
+
+    /// With the shop in question there is no cloud to go to, so Send to printer
+    /// asks nothing first: it goes to the paired Mac on the Wi-Fi.
+    func testSendToPrinterDoesNotCountOnAShopInQuestion() async throws {
+        try macBook(shopId: nil, email: nil, orders: 2)
+        try cloud.setBase(shop(orders: 4), rev: 3)
+        final class Asked: @unchecked Sendable { var times = 0 }
+        try await pairedClient(session(Self.otherShop)) { api in
+            let asked = Asked()
+            let road = LivePrinterSendRoad(api: api, macInReach: true, answersSoon: { asked.times += 1; return false })
+            _ = await road.files(machineId: "m1", jobId: "J")
+            XCTAssertEqual(asked.times, 0, "read the sign-in, not the shop")
+        }
+    }
+
+    /// Signed in to a shop the Mac's book says is another one.
+    func testNothingReachesAShopThatIsNotThisOne() async throws {
+        try macBook()
+        try cloud.setBase(shop(orders: 4), rev: 3)
+        try await pairedClient(session(Self.otherShop)) { api in
+            XCTAssertNil(api.cloudShop)
+            _ = await api.syncThroughCloud()
+            XCTAssertNil(api.cloudShop)
+            api.setCloudForTesting(self.session(Self.macShop, seenRev: 3))
+            _ = await api.syncThroughCloud()
+            XCTAssertEqual(api.cloudShop?.shopId, Self.macShop)
+        }
+    }
+
+    /// The senders with no test road of their own take `cloudShop` as well.
+    func testEverySenderAsksForTheShopNotTheSignIn() throws {
+        let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Services")
+        for file in ["PrinterControl", "PrinterSend", "LiveActivityPush", "PortalMessages", "PayLink", "PhoneVault",
+                     "RemoteCamera", "LiveChannel", "ShopFeed"] {
+            let src = try String(contentsOf: dir.appending(path: file + ".swift"), encoding: .utf8)
+            XCTAssertTrue(src.contains("cloudShop"), file)
+            XCTAssertNil(src.range(of: #"(let session = (given \?\? )?|session = api\.|await api\.)cloud\b"#, options: .regularExpression), file)
+        }
+    }
+
+    /// "Not my shop": the changes keep waiting for the Mac, and it says so. A
+    /// phone whose Mac has gone is not called connected to it.
+    func testTheSignedOutWordsSayWhatWaits() {
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        var q = CloudShopQuestion(here: .init(name: "Ward", jobs: 1), cloud: .init(name: "Other", jobs: 1),
+                                  waiting: .init(unsent: 2, held: 1))
+        XCTAssertTrue(q.signedOutWords(macLinked: true).hasSuffix(" 3 changes made on this iPhone keep waiting for your Mac."))
+        XCTAssertEqual(q.signedOutWords(macLinked: false), "Nothing was added, and nothing was deleted.")
+        q.waiting = .init(unsent: nil, held: 0)
+        XCTAssertTrue(q.signedOutWords(macLinked: true).hasSuffix(" Changes made on this iPhone keep waiting for your Mac."))
+        q.waiting = .nothing
+        XCTAssertTrue(q.signedOutWords(macLinked: true).hasSuffix("still connected to your Mac."))
+    }
+
+    /// The whole way through the client: asked, no answer, asked again, Yes.
+    func testTheAnswerIsAskedForUntilItIsGiven() async throws {
+        try macBook(shopId: nil, email: nil, orders: 2)
+        try cloud.setBase(shop(orders: 4), rev: 3)
+        let signedIn = session(Self.otherShop)
+        try await pairedClient(signedIn) { api in
+        XCTAssertTrue(api.mayAskWhichShop(signedIn), "nothing registers with that shop first")
+        for _ in 0..<2 {                                 // the sheet closed is no answer
+            guard case .refused(.whichShop)? = await api.syncThroughCloud() else { return XCTFail("not asked") }
+            XCTAssertNotNil(api.cloudQuestion)
+            XCTAssertEqual(api.cloudProblem, L10n.format("cloud.ask.pending", "Ward"))
+        }
+        api.confirmCloudShop()
+        let outcome = await api.syncThroughCloud()
+        XCTAssertEqual(outcome, .nothingToSend)
+        XCTAssertNil(api.cloudQuestion)
+        XCTAssertNil(api.cloudProblem)
+        }
+        guard case .array(let log)? = try book.read()["printLog"] else { return XCTFail() }
+        XCTAssertEqual(log.count, 4)
+    }
+
+    func testTheSmallerCopyIsSaidAndOnlyTheFullerOneLeads() {
+        func q(_ here: Int, _ mine: String?, _ there: Int, _ theirs: String?) -> CloudShopQuestion.Lesser? {
+            CloudShopQuestion(here: .init(name: "A", jobs: here, lastJob: "1", lastDay: mine),
+                              cloud: .init(name: "B", jobs: there, lastJob: "2", lastDay: theirs)).lesser
+        }
+        XCTAssertEqual(q(214, "2026-12-20", 6, "2026-12-21"), .fewerJobs)
+        XCTAssertEqual(q(6, "2026-12-20", 6, "2026-11-02"), .olderLastJob)
+        XCTAssertEqual(q(6, "2026-12-20", 9, "2026-11-02"), .olderLastJob)
+        XCTAssertNil(q(6, "2026-12-20", 6, "2026-12-20"))
+        XCTAssertNil(q(0, nil, 4, "2026-11-02"))
+    }
+
+    /// The number is the shop's, not the part of it a phone carries; the name
+    /// is the one the shop typed.
+    func testASideSaysTheWholeShop() {
+        var store = shop(orders: 3)
+        store["settings"] = .object(["bizEn": .string("Ward 3D")])
+        let scope = BookScope.Taken(collections: ["printLog": .init(whole: false, sent: 3, available: 3140)],
+                                    omitted: [], takenAt: "2026-12-22")
+        let side = CloudShopQuestion.Side(store: store, scope: scope)
+        XCTAssertEqual(side, .init(name: "Ward 3D", jobs: 3140, lastJob: "O-2", lastDay: "2026-11-01"))
+    }
+
+    func testTheQuestionsWordsInEveryLanguage() {
+        let keys = ["title", "title_same", "title_unnamed", "lead", "same_name", "here", "there", "no_jobs", "last",
+                    "fewer", "older", "yes", "yes_same", "yes_unnamed", "not_mine", "foot", "edits_wait", "out_title",
+                    "out", "out_unnamed", "pending", "pending_unnamed", "compare",
+                    "other_book", "other_book_unnamed", "out_only", "out_waiting_some"].map { "cloud.ask." + $0 }
+        for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            for key in keys + ["diag.refused.unanswered"] {
+                let words = L10n.tr(key, language: lang)
+                XCTAssertNotEqual(words, key)
+                XCTAssertEqual(words.contains("%"), L10n.tr(key, language: "en").contains("%"), "\(lang): \(key)")
+                if lang != "en" { XCTAssertNotEqual(words, L10n.tr(key, language: "en"), "\(lang): \(key)") }
+            }
+            for key in ["waiting", "waiting_unnamed", "out_waiting"].map({ "cloud.ask." + $0 }) {
+                XCTAssertNotEqual(L10n.tr(key, language: lang), key, "\(lang): \(key)")
+            }
+        }
+    }
+
     func testPushAfterARefusalSendsNothing() async throws {
         try macBook()
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "qc", engine: engine)
@@ -148,6 +429,34 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertTrue(cloud.chain.isEmpty)
         let still = try await BookReader(book: book).pendingChanges()?.count ?? 0
         XCTAssertEqual(still, 1, "the edit stays pending for the Mac")
+    }
+
+    /// The Mac signed this phone out with a change waiting and its book names
+    /// no cloud shop. Signing in to a cloud shop next folded that change in and
+    /// sent it there (#3547). It is asked about first; the same shop is not.
+    func testAMacsWaitingChangesAreNotFoldedIntoACloudShop() async throws {
+        try macBook(shopId: nil, email: nil)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "qc", engine: engine)
+        try cloud.setBase(shop(orders: 4), rev: 3)
+        let before = onDisk()
+        var held = sync()
+        held.editsAreAMacs = true
+        let (s, pushed) = try await held.push(session(Self.otherShop), holdsAGrant: true)
+        XCTAssertEqual(pushed, .refused(.wrongShop(macShop: "", email: nil)))
+        XCTAssertNil(s.seenRev)
+        XCTAssertEqual(onDisk(), before, "nothing folded, nothing deleted")
+        XCTAssertTrue(cloud.chain.isEmpty, "nothing sent")
+        XCTAssertEqual(KhaytAPIClient.refusalText(.wrongShop(macShop: "", email: nil)), L10n.tr("cloud.unsure_shop"))
+    }
+
+    func testOnlyAnIdBothBooksCarrySaysTheSameShop() {
+        func store(_ s: [String: JSONValue]) -> [String: JSONValue] { ["settings": .object(s)] }
+        let a = store(["bookId": .string("A")])
+        XCTAssertTrue(CloudSync.isSameShop(a, a, cloudShop: "s1"))
+        XCTAssertFalse(CloudSync.isSameShop(a, store(["bookId": .string("B")]), cloudShop: "s1"))
+        XCTAssertFalse(CloudSync.isSameShop(a, store([:]), cloudShop: "s1"))
+        XCTAssertFalse(CloudSync.isSameShop(store([:]), store([:]), cloudShop: "s1"))
+        XCTAssertTrue(CloudSync.isSameShop(store(["cloud": .object(["shopId": .string("s1")])]), store([:]), cloudShop: "s1"))
     }
 
     // MARK: An empty copy
@@ -273,7 +582,9 @@ final class CloudShopGuardTests: XCTestCase {
         session(Self.otherShop).save()
 
         let paired = ConnectionSettings()
-        paired.host = "192.168.1.20"; paired.port = 3219
+        let pin = paired.pin, wasPaired = paired.isPaired
+        defer { paired.pin = pin; paired.isPaired = wasPaired }
+        paired.host = "192.168.1.20"; paired.port = 3219; paired.pin = "12345678"; paired.isPaired = true
         let withMac = KhaytAPIClient(settings: paired, withBook: false)
         XCTAssertTrue(paired.isConfigured)
         XCTAssertFalse(withMac.mayAdoptOtherShop)
@@ -281,10 +592,11 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertEqual(withMac.cloud?.adoptOtherShop, false)
         XCTAssertEqual(CloudSession.load()?.adoptOtherShop, false)
 
+        // The Mac signed it out: its address stays, and is no pairing (#3547 F1).
         let alone = ConnectionSettings()
-        alone.host = ""
+        alone.host = "192.168.1.20"; alone.pin = ""; alone.isPaired = false
         let noMac = KhaytAPIClient(settings: alone, withBook: false)
-        XCTAssertFalse(alone.isConfigured)
+        XCTAssertTrue(alone.isConfigured)
         XCTAssertTrue(noMac.mayAdoptOtherShop)
         XCTAssertTrue(noMac.useThisCloudShop())
         XCTAssertEqual(noMac.cloud?.adoptOtherShop, true)

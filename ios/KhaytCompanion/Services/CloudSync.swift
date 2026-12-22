@@ -48,6 +48,13 @@ struct CloudSync {
     /// (`withheldForMac`). With none, nothing would ever judge it, so the
     /// cloud's copy is taken and the loss said by name (`notKept`).
     var macPaired = true
+    /// The book came from a Mac this phone is no longer paired with, so its
+    /// waiting changes are that shop's (`pull`).
+    var editsAreAMacs = false
+    /// A Mac is paired and nobody has said on this phone that the shop signed
+    /// in to is the Mac's (`KhaytAPIClient.confirmCloudShop`): a first pull
+    /// that cannot tell asks, and adopts nothing (`Refusal.whichShop`).
+    var asksWhichShop = false
     /// Edits replaced with the cloud's copy, by name (no Mac to judge them).
     var notKeptNamed: ([BookReader.Dropped]) -> Void = { _ in }
     /// The edits a push held back for the Mac (empty when none).
@@ -89,6 +96,10 @@ struct CloudSync {
         /// The cloud's copy holds no orders, customers, spools or machines
         /// (`CompanionAPIRecordCount.core`), and the book does.
         case emptyShop
+        /// The two books cannot show they are one shop: the phone's names no
+        /// cloud shop and they do not carry the same book id. The person says
+        /// (Figma 589:2).
+        case whichShop(CloudShopQuestion)
     }
 
     enum Pushed: Equatable {
@@ -270,6 +281,15 @@ struct CloudSync {
             // book too, but its phone keeps what a manager's book holds.
             let owner = s.role == "owner"
             let taken = try await OffMain.run { BookScope.take(from: store, now: now, owner: owner) }
+            // Changes made for a Mac this phone is no longer paired with, on
+            // the first pull of a new sign-in: folded in, they would go up to
+            // this shop next. Only for the shop they were made in, so a book
+            // that cannot show it is the same one is asked about first.
+            if !override, editsAreAMacs, s.seenRev == nil, let current,
+               try await editsWait(), !Self.isSameShop(current, store, cloudShop: s.shopId) {
+                SyncDiagnostics.refused(.wrongShop, cloudShopId: s.shopId, at: now)
+                return (s, .refused(.wrongShop(macShop: "", email: nil)))
+            }
             // An empty copy over a book that holds something is data loss
             // whichever shop it is, so the same shop is refused it too.
             // "Empty" is the shop's core collections only (`core`): a new
@@ -278,6 +298,20 @@ struct CloudSync {
                CompanionAPIRecordCount.core(current) > 0 {
                 SyncDiagnostics.refused(.empty, cloudShopId: s.shopId, at: now)
                 return (s, .refused(.emptyShop))
+            }
+            // Two shops can carry one name, and nothing here says these books
+            // are one shop. Folded in, a wrong one replaces the Mac's book and
+            // takes this phone's next edits (review of Dec 22, M13). Asked
+            // with edits waiting too: they would go up in this same round.
+            if !override, asksWhichShop, s.seenRev == nil, let current,
+               CompanionAPIRecordCount.core(current) > 0,
+               !Self.isSameShop(current, store, cloudShop: s.shopId) {
+                SyncDiagnostics.refused(.unanswered, cloudShopId: s.shopId, at: now)
+                return (s, .refused(.whichShop(.init(
+                    here: .init(store: current, scope: book.scope()),
+                    cloud: .init(store: taken.store, scope: taken.taken),
+                    waiting: try await changesWaiting(),
+                    otherBook: Self.isOtherBook(current, store)))))
             }
             // "Use this shop instead" REPLACES the book, never folds into it:
             // the old shop's unsent and held edits must not be pushed into
@@ -502,6 +536,31 @@ struct CloudSync {
     }
 
     nonisolated static let secretMask = "__KHAYT_MASKED__"
+
+    /// Whether this phone holds changes that never reached a shop.
+    private func editsWait() async throws -> Bool { try await changesWaiting() != .nothing }
+
+    private func changesWaiting() async throws -> CloudShopQuestion.Waiting {
+        let held = try ImportHold.heldKeys(ImportHold.read(book)).count
+        // Nothing to compare the book with: it may hold some (#3547 F3).
+        guard case .held = book.readBaseline() else { return .init(unsent: nil, held: held) }
+        return .init(unsent: try await BookReader(book: book).pendingChanges()?.count ?? 0, held: held)
+    }
+
+    /// The two books SAY they are one shop: the phone's names this cloud shop,
+    /// or both carry the same book id. Not knowing is not the same shop.
+    nonisolated static func isSameShop(_ mine: [String: JSONValue], _ theirs: [String: JSONValue], cloudShop: String) -> Bool {
+        if let linked = linkedShop(mine).shopId { return linked == cloudShop }
+        guard let a = BookReader.bookId(mine), let b = BookReader.bookId(theirs) else { return false }
+        return a == b
+    }
+
+    /// Both carry a book id and they differ. Changes made in the one are never
+    /// folded into the other (`BookReader.OtherShopEdits`).
+    nonisolated static func isOtherBook(_ mine: [String: JSONValue], _ theirs: [String: JSONValue]) -> Bool {
+        guard let a = BookReader.bookId(mine), let b = BookReader.bookId(theirs) else { return false }
+        return a != b
+    }
 
     /// `.wrongShop` when the book names a shop and it is not `cloudShop`;
     /// nil when they match or the book names none.

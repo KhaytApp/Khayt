@@ -874,6 +874,7 @@ struct SettingsMacPage: View {
 struct SettingsCloudPage: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @State private var showCloudSignIn = false
+    @State private var comparingShops = false
     @State private var cloudSyncing = false
     /// A phone with no Mac leaving the shop: asked first (frame 333:2).
     @State private var confirmLeave = false
@@ -897,6 +898,15 @@ struct SettingsCloudPage: View {
                             .padding(.horizontal, 16).padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+                    }
+                    if api.cloudQuestion != nil {
+                        Button { comparingShops = true } label: {
+                            SettingsPieces.row(L10n.tr("cloud.ask.compare")) {
+                                Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                            }
+                            .foregroundStyle(KhaytDesign.brand)
+                        }
+                        .buttonStyle(.plain)
                     }
                     if api.cloudNeedsSignIn {
                         Button { showCloudSignIn = true } label: {
@@ -952,8 +962,9 @@ struct SettingsCloudPage: View {
         }
         .settingsPageTitle(L10n.tr("cloud.title"))
         .sheet(isPresented: $showCloudSignIn) { CloudSignInSheet() }
+        .sheet(isPresented: $comparingShops) { CloudSignInSheet(comparing: true) }
         .confirmationDialog(L10n.tr("cloud.leave.title"), isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud() }
+            Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud(saidItWipes: true) }
         } message: {
             Text(Self.leaveMessage(unsent: unsentAtLeave, held: api.heldAtSignOut))
         }

@@ -1393,6 +1393,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Esta cuenta de Khayt Cloud es de un taller distinto al de tu Mac. Inicia sesión como %@.";
 "cloud.wrong_shop" = "Esta cuenta de Khayt Cloud es de un taller distinto al de tu Mac. Inicia sesión con la cuenta que usa tu Mac.";
+"cloud.unsure_shop" = "Este iPhone tiene cambios hechos con un Mac al que ya no está conectado y no puede saber si este es el mismo taller. No se envían aquí. Vuelve a vincularlo con ese Mac para enviarlos.";
 "cloud.empty_shop" = "Khayt Cloud tiene una copia vacía de este taller. Tu iPhone conservó la suya.";
 "cloud.adopt.action" = "Usar este taller en su lugar";
 "cloud.adopt.title" = "¿Usar este taller de Khayt Cloud?";
@@ -1401,6 +1402,7 @@
 "diag.cloud_refused" = "Última descarga de la nube rechazada";
 "diag.refused.wrong_shop" = "rechazada: otro taller";
 "diag.refused.empty" = "rechazada: vacía";
+"diag.refused.unanswered" = "aún sin usar: ¿es tu taller?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Necesita tu OK en el Mac";
@@ -2218,6 +2220,33 @@
 "cloud.team.reason.bad_role" = "Ese rol no se puede dar aquí. Un taller siempre conserva a su único propietario.";
 "cloud.team.reason.changed" = "Otra persona acaba de cambiar el rol de este miembro. Este es el equipo tal como está.";
 "cloud.team.reason.role_change" = "Este taller ha cambiado roles demasiadas veces por ahora. Inténtalo más tarde.";
+"cloud.ask.title" = "¿Es %@ tu taller?";
+"cloud.ask.title_same" = "¿Es este %@ tu taller?";
+"cloud.ask.title_unnamed" = "¿Es este tu taller?";
+"cloud.ask.lead" = "Este iPhone no puede saber si son el mismo taller. Compáralos antes de continuar.";
+"cloud.ask.same_name" = "Los dos se llaman %@, pero pueden ser dos talleres distintos. Revisa el último trabajo de cada uno.";
+"cloud.ask.here" = "En este iPhone, desde tu Mac";
+"cloud.ask.there" = "En Khayt Cloud";
+"cloud.ask.no_jobs" = "Aún no hay trabajos";
+"cloud.ask.last" = "Último trabajo: %@";
+"cloud.ask.fewer" = "Khayt Cloud tiene menos trabajos que este iPhone.";
+"cloud.ask.older" = "El último trabajo de Khayt Cloud es anterior al último de este iPhone.";
+"cloud.ask.yes" = "Sí, usar %@";
+"cloud.ask.yes_same" = "Sí, usar este %@";
+"cloud.ask.yes_unnamed" = "Sí, usar este taller";
+"cloud.ask.not_mine" = "No es mi taller";
+"cloud.ask.foot" = "«Sí» sustituye el taller de este iPhone por la copia de Khayt Cloud. «No es mi taller» cierra la sesión de Khayt Cloud en este iPhone y no cambia nada más.";
+"cloud.ask.edits_wait" = "Los cambios hechos en este iPhone que aún no se han enviado también van a ese taller.";
+"cloud.ask.out_title" = "Sesión de Khayt Cloud cerrada";
+"cloud.ask.out" = "No se añadió nada de %1$@ ni se eliminó nada. %2$@ sigue en este iPhone y conectado a tu Mac.";
+"cloud.ask.out_unnamed" = "No se añadió ni se eliminó nada. Tu taller sigue en este iPhone y conectado a tu Mac.";
+"cloud.ask.pending" = "Aún no se sincroniza. ¿Es %@ tu taller?";
+"cloud.ask.pending_unnamed" = "Aún no se sincroniza. ¿Es tuyo el taller de Khayt Cloud?";
+"cloud.ask.compare" = "Comparar los dos talleres";
+"cloud.ask.other_book" = "%@ lleva sus propios datos, así que los cambios que esperan en este iPhone no pueden ir allí. Conecta este iPhone a la red Wi-Fi del taller para que lleguen primero a tu Mac. Los que esperan al propietario tienen que responderse allí. Después vuelve a abrir esto.";
+"cloud.ask.other_book_unnamed" = "Ese taller lleva sus propios datos, así que los cambios que esperan en este iPhone no pueden ir allí. Conecta este iPhone a la red Wi-Fi del taller para que lleguen primero a tu Mac. Los que esperan al propietario tienen que responderse allí. Después vuelve a abrir esto.";
+"cloud.ask.out_only" = "No se añadió ni se eliminó nada.";
+"cloud.ask.out_waiting_some" = "Los cambios hechos en este iPhone siguen esperando a tu Mac.";
 "expense.refused.bad_date" = "Esta fecha no es un día real. Elige la fecha del recibo. No se guardó nada.";
 "exp.date.label" = "Fecha del recibo";
 "exp.date.not_real" = "Esta fecha no es un día real. Elige la fecha del recibo.";
@@ -2413,6 +2442,20 @@
 "pair.copy_failed.body" = "Vinculado, pero el libro del taller no llegó a este teléfono. Sin él, el teléfono no muestra nada lejos del Mac.";
 "pair.copy_failed.retry" = "Reintentar";
 "pair.copy_failed.continue" = "Continuar sin él";
+"pair.left.title_named" = "%@ sigue en este iPhone";
+"pair.left.title" = "El taller sigue en este iPhone";
+"pair.left.remove_named" = "Quitar %@ de este iPhone";
+"pair.left.remove" = "Quitar este taller de este iPhone";
+"pair.left.ask_named" = "¿Quitar %@ de este iPhone?";
+"pair.left.ask" = "¿Quitar este taller de este iPhone?";
+"pair.left.nothing" = "Este iPhone ya no está conectado a él. Quita sus registros e imágenes, o vuelve a conectarte abajo.";
+"pair.left.unknown" = "No se pudieron contar los cambios que nunca llegaron al taller. Vuelve a vincular el iPhone con su Mac para enviarlos, o quita el taller de este iPhone.";
+"pair.left.warning" = "Sus registros e imágenes se borran de este iPhone.";
+"pair.left.warning_unknown" = "No se pudieron contar los cambios que nunca se enviaron. Si los hay, también se borran y no se pueden recuperar.";
+"pair.left.confirm" = "Quitar este taller";
+"pair.removed_named" = "%@ se quitó de este iPhone. El ordenador del taller cerró su sesión.";
+"pair.removed" = "El taller se quitó de este iPhone. El ordenador del taller cerró su sesión.";
+"pair.other_shop_edits" = "Este iPhone aún tiene cambios del último taller. No se envían aquí. Vincula de nuevo el Mac de ese taller o bórralos con el botón de abajo: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ pasa a %2$@";

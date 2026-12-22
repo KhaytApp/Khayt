@@ -191,7 +191,7 @@ extension KhaytAPIClient {
     /// Ask the Mac to pause, resume or stop the print on `machineId`.
     /// `now` is the tap's time, whatever is waited for before the command goes.
     func printer(_ verb: PrinterVerb, machineId: String, macInReach: Bool, now: Date = Date()) async -> PrinterReply {
-        let session = cloud, tapped = ContinuousClock.now
+        let session = cloudShop, tapped = ContinuousClock.now
         return await PrinterRoads.run(verb, macInReach: macInReach, hasCloud: session != nil,
                                       age: { tapped.duration(to: .now) },
                                       answersSoon: { await macAnswersSoon() },

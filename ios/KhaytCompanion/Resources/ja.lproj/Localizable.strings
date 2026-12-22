@@ -1393,6 +1393,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "このKhayt CloudアカウントはMacとは別のショップです。%@ でサインインしてください。";
 "cloud.wrong_shop" = "このKhayt CloudアカウントはMacとは別のショップです。Macが使っているアカウントでサインインしてください。";
+"cloud.unsure_shop" = "このiPhoneには、もう接続していないMacで行った変更が残っていますが、同じショップかどうか確認できません。変更はここには送信されません。送信するには、そのMacともう一度ペアリングしてください。";
 "cloud.empty_shop" = "Khayt Cloud上のこのショップのコピーは空です。iPhoneは自分のコピーを保持しました。";
 "cloud.adopt.action" = "代わりにこのショップを使う";
 "cloud.adopt.title" = "このKhayt Cloudのショップを使いますか？";
@@ -1401,6 +1402,7 @@
 "diag.cloud_refused" = "最後に拒否したクラウドの取得";
 "diag.refused.wrong_shop" = "拒否：別のショップ";
 "diag.refused.empty" = "拒否：空";
+"diag.refused.unanswered" = "未使用：あなたのショップですか？";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Macでの承認待ち";
@@ -2218,6 +2220,33 @@
 "cloud.team.reason.bad_role" = "その役割はここでは付与できません。ショップのオーナーは常に1人です。";
 "cloud.team.reason.changed" = "ほかの人がたった今このメンバーの役割を変更しました。現在のチームを表示しています。";
 "cloud.team.reason.role_change" = "このショップでは役割の変更が多すぎます。しばらくしてからもう一度お試しください。";
+"cloud.ask.title" = "%@はあなたのショップですか？";
+"cloud.ask.title_same" = "この%@はあなたのショップですか？";
+"cloud.ask.title_unnamed" = "これはあなたのショップですか？";
+"cloud.ask.lead" = "同じショップかどうか、このiPhoneでは判断できません。続ける前に比べてください。";
+"cloud.ask.same_name" = "どちらも%@という名前ですが、別のショップの可能性があります。それぞれの最後のジョブを確認してください。";
+"cloud.ask.here" = "このiPhone（Macから）";
+"cloud.ask.there" = "Khayt Cloud";
+"cloud.ask.no_jobs" = "ジョブはまだありません";
+"cloud.ask.last" = "最後のジョブ：%@";
+"cloud.ask.fewer" = "Khayt Cloudのジョブは、このiPhoneより少なくなっています。";
+"cloud.ask.older" = "Khayt Cloudの最後のジョブは、このiPhoneの最後のジョブより古いものです。";
+"cloud.ask.yes" = "はい、%@を使う";
+"cloud.ask.yes_same" = "はい、この%@を使う";
+"cloud.ask.yes_unnamed" = "はい、このショップを使う";
+"cloud.ask.not_mine" = "自分のショップではない";
+"cloud.ask.foot" = "「はい」を選ぶと、このiPhoneのショップがKhayt Cloudのコピーに置き換わります。「自分のショップではない」を選ぶと、このiPhoneはKhayt Cloudからサインアウトし、ほかは何も変わりません。";
+"cloud.ask.edits_wait" = "このiPhoneでまだ送信されていない変更も、そのショップに送られます。";
+"cloud.ask.out_title" = "Khayt Cloudからサインアウトしました";
+"cloud.ask.out" = "%1$@からは何も追加されず、何も削除されていません。%2$@は引き続きこのiPhoneにあり、Macに接続されています。";
+"cloud.ask.out_unnamed" = "何も追加されず、何も削除されていません。ショップは引き続きこのiPhoneにあり、Macに接続されています。";
+"cloud.ask.pending" = "まだ同期していません。%@はあなたのショップですか？";
+"cloud.ask.pending_unnamed" = "まだ同期していません。Khayt Cloudのショップはあなたのものですか？";
+"cloud.ask.compare" = "2つのショップを比べる";
+"cloud.ask.other_book" = "%@には独自の記録があるため、このiPhoneで待機中の変更を入れることはできません。まずこのiPhoneをショップのWi-Fiに接続し、変更をMacに届けてください。オーナーの確認を待っている変更は、Macで回答が必要です。その後、もう一度この画面を開いてください。";
+"cloud.ask.other_book_unnamed" = "そのショップには独自の記録があるため、このiPhoneで待機中の変更を入れることはできません。まずこのiPhoneをショップのWi-Fiに接続し、変更をMacに届けてください。オーナーの確認を待っている変更は、Macで回答が必要です。その後、もう一度この画面を開いてください。";
+"cloud.ask.out_only" = "何も追加されず、何も削除されていません。";
+"cloud.ask.out_waiting_some" = "このiPhoneで行った変更は、引き続きMacを待っています。";
 "expense.refused.bad_date" = "この日付は実在しない日です。レシートの日付を選んでください。何も保存されていません。";
 "exp.date.label" = "レシートの日付";
 "exp.date.not_real" = "この日付は実在しない日です。レシートの日付を選んでください。";
@@ -2413,6 +2442,20 @@
 "pair.copy_failed.body" = "ペアリングはできましたが、お店の帳簿がこのiPhoneに届きませんでした。帳簿がないと、Macから離れた場所では何も表示されません。";
 "pair.copy_failed.retry" = "もう一度試す";
 "pair.copy_failed.continue" = "帳簿なしで続ける";
+"pair.left.title_named" = "「%@」がまだこのiPhoneに残っています";
+"pair.left.title" = "ショップがまだこのiPhoneに残っています";
+"pair.left.remove_named" = "「%@」をこのiPhoneから削除";
+"pair.left.remove" = "このショップをこのiPhoneから削除";
+"pair.left.ask_named" = "「%@」をこのiPhoneから削除しますか？";
+"pair.left.ask" = "このショップをこのiPhoneから削除しますか？";
+"pair.left.nothing" = "このiPhoneはもう接続されていません。記録と画像を削除するか、下からもう一度接続してください。";
+"pair.left.unknown" = "ショップに届かなかった変更の数を確認できませんでした。送信するにはショップのMacともう一度ペアリングするか、ショップをこのiPhoneから削除してください。";
+"pair.left.warning" = "記録と画像がこのiPhoneから削除されます。";
+"pair.left.warning_unknown" = "送信されなかった変更の数を確認できませんでした。残っている場合はそれも削除され、元に戻せません。";
+"pair.left.confirm" = "このショップを削除";
+"pair.removed_named" = "「%@」はこのiPhoneから削除されました。お店のコンピュータがこのiPhoneをサインアウトさせました。";
+"pair.removed" = "ショップはこのiPhoneから削除されました。お店のコンピュータがこのiPhoneをサインアウトさせました。";
+"pair.other_shop_edits" = "この iPhone には前のショップの変更がまだ残っています。ここには送信されません。そのショップの Mac と再度ペアリングするか、下のボタンで削除してください：%@。";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@を%2$@に移動します";

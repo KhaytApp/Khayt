@@ -1393,6 +1393,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Esta conta do Khayt Cloud é de uma oficina diferente da do seu Mac. Entre como %@.";
 "cloud.wrong_shop" = "Esta conta do Khayt Cloud é de uma oficina diferente da do seu Mac. Entre com a conta que o seu Mac usa.";
+"cloud.unsure_shop" = "Este iPhone tem alterações feitas com um Mac ao qual ele não está mais conectado e não consegue saber se esta é a mesma loja. Elas não são enviadas para cá. Pareie de novo com aquele Mac para enviá-las.";
 "cloud.empty_shop" = "O Khayt Cloud tem uma cópia vazia desta oficina. Seu iPhone manteve a própria.";
 "cloud.adopt.action" = "Usar esta oficina";
 "cloud.adopt.title" = "Usar esta oficina do Khayt Cloud?";
@@ -1401,6 +1402,7 @@
 "diag.cloud_refused" = "Último download da nuvem recusado";
 "diag.refused.wrong_shop" = "recusado: outra oficina";
 "diag.refused.empty" = "recusado: vazio";
+"diag.refused.unanswered" = "ainda não usada: é a sua oficina?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Precisa do seu OK no Mac";
@@ -2218,6 +2220,33 @@
 "cloud.team.reason.bad_role" = "Essa função não pode ser dada aqui. Uma loja sempre mantém seu único proprietário.";
 "cloud.team.reason.changed" = "Outra pessoa acabou de mudar a função deste membro. Esta é a equipe como está agora.";
 "cloud.team.reason.role_change" = "Esta loja mudou funções vezes demais por enquanto. Tente mais tarde.";
+"cloud.ask.title" = "%@ é a sua oficina?";
+"cloud.ask.title_same" = "Esta %@ é a sua oficina?";
+"cloud.ask.title_unnamed" = "Esta é a sua oficina?";
+"cloud.ask.lead" = "Este iPhone não consegue saber se são a mesma oficina. Compare as duas antes de continuar.";
+"cloud.ask.same_name" = "As duas se chamam %@, mas podem ser oficinas diferentes. Confira o último pedido de cada uma.";
+"cloud.ask.here" = "Neste iPhone, do seu Mac";
+"cloud.ask.there" = "No Khayt Cloud";
+"cloud.ask.no_jobs" = "Nenhum pedido ainda";
+"cloud.ask.last" = "Último pedido: %@";
+"cloud.ask.fewer" = "O Khayt Cloud tem menos pedidos que este iPhone.";
+"cloud.ask.older" = "O último pedido no Khayt Cloud é mais antigo que o último neste iPhone.";
+"cloud.ask.yes" = "Sim, usar %@";
+"cloud.ask.yes_same" = "Sim, usar esta %@";
+"cloud.ask.yes_unnamed" = "Sim, usar esta oficina";
+"cloud.ask.not_mine" = "Não é a minha oficina";
+"cloud.ask.foot" = "“Sim” substitui a oficina deste iPhone pela cópia no Khayt Cloud. “Não é a minha oficina” encerra a sessão deste iPhone no Khayt Cloud e não muda mais nada.";
+"cloud.ask.edits_wait" = "As alterações feitas neste iPhone que ainda não foram enviadas também vão para essa oficina.";
+"cloud.ask.out_title" = "Sessão do Khayt Cloud encerrada";
+"cloud.ask.out" = "Nada de %1$@ foi adicionado e nada foi apagado. %2$@ continua neste iPhone e conectada ao seu Mac.";
+"cloud.ask.out_unnamed" = "Nada foi adicionado e nada foi apagado. Sua oficina continua neste iPhone e conectada ao seu Mac.";
+"cloud.ask.pending" = "Ainda não está sincronizando. %@ é a sua oficina?";
+"cloud.ask.pending_unnamed" = "Ainda não está sincronizando. A oficina no Khayt Cloud é a sua?";
+"cloud.ask.compare" = "Comparar as duas oficinas";
+"cloud.ask.other_book" = "%@ tem os próprios registros, então as alterações que esperam neste iPhone não podem ir para lá. Conecte este iPhone ao Wi-Fi da oficina para que elas cheguem primeiro ao seu Mac. As que esperam pelo proprietário precisam ser respondidas lá. Depois abra isto de novo.";
+"cloud.ask.other_book_unnamed" = "Essa oficina tem os próprios registros, então as alterações que esperam neste iPhone não podem ir para lá. Conecte este iPhone ao Wi-Fi da oficina para que elas cheguem primeiro ao seu Mac. As que esperam pelo proprietário precisam ser respondidas lá. Depois abra isto de novo.";
+"cloud.ask.out_only" = "Nada foi adicionado e nada foi apagado.";
+"cloud.ask.out_waiting_some" = "As alterações feitas neste iPhone continuam esperando pelo seu Mac.";
 "expense.refused.bad_date" = "Esta data não é um dia real. Escolha a data do recibo. Nada foi salvo.";
 "exp.date.label" = "Data do recibo";
 "exp.date.not_real" = "Esta data não é um dia real. Escolha a data do recibo.";
@@ -2413,6 +2442,20 @@
 "pair.copy_failed.body" = "Pareado, mas o livro da oficina não chegou a este celular. Sem ele, o celular não mostra nada longe do Mac.";
 "pair.copy_failed.retry" = "Tentar de novo";
 "pair.copy_failed.continue" = "Continuar sem ele";
+"pair.left.title_named" = "%@ ainda está neste iPhone";
+"pair.left.title" = "A loja ainda está neste iPhone";
+"pair.left.remove_named" = "Remover %@ deste iPhone";
+"pair.left.remove" = "Remover esta loja deste iPhone";
+"pair.left.ask_named" = "Remover %@ deste iPhone?";
+"pair.left.ask" = "Remover esta loja deste iPhone?";
+"pair.left.nothing" = "Este iPhone não está mais conectado a ela. Remova os registros e as imagens, ou conecte-se de novo abaixo.";
+"pair.left.unknown" = "Não foi possível contar as alterações que nunca chegaram à loja. Pareie de novo com o Mac dela para enviá-las, ou remova a loja deste iPhone.";
+"pair.left.warning" = "Os registros e as imagens dela são apagados deste iPhone.";
+"pair.left.warning_unknown" = "Não foi possível contar as alterações que nunca foram enviadas. Se houver alguma, ela também é apagada e não pode ser recuperada.";
+"pair.left.confirm" = "Remover esta loja";
+"pair.removed_named" = "%@ foi removido deste iPhone. O computador da oficina o desconectou.";
+"pair.removed" = "A loja foi removida deste iPhone. O computador da oficina o desconectou.";
+"pair.other_shop_edits" = "Este iPhone ainda guarda alterações da última oficina. Elas não são enviadas para cá. Pareie de novo o Mac daquela oficina, ou apague-as com o botão abaixo: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ vai para %2$@";

@@ -1393,6 +1393,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Ce compte Khayt Cloud correspond à un autre atelier que celui de votre Mac. Connectez-vous en tant que %@.";
 "cloud.wrong_shop" = "Ce compte Khayt Cloud correspond à un autre atelier que celui de votre Mac. Connectez-vous avec le compte qu’utilise votre Mac.";
+"cloud.unsure_shop" = "Cet iPhone contient des modifications faites avec un Mac auquel il n’est plus connecté et ne peut pas savoir s’il s’agit du même atelier. Elles ne sont pas envoyées ici. Associez-le de nouveau à ce Mac pour les envoyer.";
 "cloud.empty_shop" = "Khayt Cloud détient une copie vide de cet atelier. Votre iPhone a gardé la sienne.";
 "cloud.adopt.action" = "Utiliser plutôt cet atelier";
 "cloud.adopt.title" = "Utiliser cet atelier Khayt Cloud ?";
@@ -1401,6 +1402,7 @@
 "diag.cloud_refused" = "Dernière récupération cloud refusée";
 "diag.refused.wrong_shop" = "refusée : autre atelier";
 "diag.refused.empty" = "refusée : vide";
+"diag.refused.unanswered" = "pas encore utilisée : est-ce votre atelier ?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Attend votre accord sur le Mac";
@@ -2218,6 +2220,33 @@
 "cloud.team.reason.bad_role" = "Ce rôle ne peut pas être donné ici. Un atelier garde toujours son unique propriétaire.";
 "cloud.team.reason.changed" = "Quelqu’un d’autre vient de changer le rôle de ce membre. Voici l’équipe telle qu’elle est.";
 "cloud.team.reason.role_change" = "Cet atelier a changé des rôles trop souvent pour le moment. Réessayez plus tard.";
+"cloud.ask.title" = "%@ est-il votre atelier ?";
+"cloud.ask.title_same" = "Cet atelier %@ est-il le vôtre ?";
+"cloud.ask.title_unnamed" = "Est-ce votre atelier ?";
+"cloud.ask.lead" = "Cet iPhone ne peut pas savoir s’il s’agit du même atelier. Comparez-les avant de continuer.";
+"cloud.ask.same_name" = "Les deux s’appellent %@, mais il peut s’agir de deux ateliers différents. Vérifiez la dernière commande de chacun.";
+"cloud.ask.here" = "Sur cet iPhone, depuis votre Mac";
+"cloud.ask.there" = "Dans Khayt Cloud";
+"cloud.ask.no_jobs" = "Aucune commande pour l’instant";
+"cloud.ask.last" = "Dernière commande : %@";
+"cloud.ask.fewer" = "Khayt Cloud contient moins de commandes que cet iPhone.";
+"cloud.ask.older" = "La dernière commande dans Khayt Cloud est plus ancienne que la dernière sur cet iPhone.";
+"cloud.ask.yes" = "Oui, utiliser %@";
+"cloud.ask.yes_same" = "Oui, utiliser cet atelier %@";
+"cloud.ask.yes_unnamed" = "Oui, utiliser cet atelier";
+"cloud.ask.not_mine" = "Ce n’est pas mon atelier";
+"cloud.ask.foot" = "« Oui » remplace l’atelier de cet iPhone par la copie de Khayt Cloud. « Ce n’est pas mon atelier » déconnecte cet iPhone de Khayt Cloud et ne change rien d’autre.";
+"cloud.ask.edits_wait" = "Les modifications faites sur cet iPhone et pas encore envoyées iront aussi à cet atelier.";
+"cloud.ask.out_title" = "Déconnecté de Khayt Cloud";
+"cloud.ask.out" = "Rien n’a été ajouté depuis %1$@ et rien n’a été supprimé. %2$@ est toujours sur cet iPhone et connecté à votre Mac.";
+"cloud.ask.out_unnamed" = "Rien n’a été ajouté ni supprimé. Votre atelier est toujours sur cet iPhone et connecté à votre Mac.";
+"cloud.ask.pending" = "Pas encore synchronisé. %@ est-il votre atelier ?";
+"cloud.ask.pending_unnamed" = "Pas encore synchronisé. L’atelier dans Khayt Cloud est-il le vôtre ?";
+"cloud.ask.compare" = "Comparer les deux ateliers";
+"cloud.ask.other_book" = "%@ a ses propres données : les modifications en attente sur cet iPhone ne peuvent donc pas y aller. Connectez cet iPhone au Wi-Fi de l’atelier pour qu’elles arrivent d’abord sur votre Mac. Celles qui attendent le propriétaire doivent y recevoir une réponse. Rouvrez ensuite cette page.";
+"cloud.ask.other_book_unnamed" = "Cet atelier a ses propres données : les modifications en attente sur cet iPhone ne peuvent donc pas y aller. Connectez cet iPhone au Wi-Fi de l’atelier pour qu’elles arrivent d’abord sur votre Mac. Celles qui attendent le propriétaire doivent y recevoir une réponse. Rouvrez ensuite cette page.";
+"cloud.ask.out_only" = "Rien n’a été ajouté ni supprimé.";
+"cloud.ask.out_waiting_some" = "Les modifications faites sur cet iPhone attendent toujours votre Mac.";
 "expense.refused.bad_date" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu. Rien n’a été enregistré.";
 "exp.date.label" = "Date du reçu";
 "exp.date.not_real" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu.";
@@ -2413,6 +2442,20 @@
 "pair.copy_failed.body" = "Associé, mais le registre de l’atelier n’est pas arrivé sur ce téléphone. Sans lui, le téléphone n’affiche rien loin du Mac.";
 "pair.copy_failed.retry" = "Réessayer";
 "pair.copy_failed.continue" = "Continuer sans";
+"pair.left.title_named" = "%@ est encore sur cet iPhone";
+"pair.left.title" = "L’atelier est encore sur cet iPhone";
+"pair.left.remove_named" = "Retirer %@ de cet iPhone";
+"pair.left.remove" = "Retirer cet atelier de cet iPhone";
+"pair.left.ask_named" = "Retirer %@ de cet iPhone ?";
+"pair.left.ask" = "Retirer cet atelier de cet iPhone ?";
+"pair.left.nothing" = "Cet iPhone n’y est plus connecté. Retirez ses données et ses images, ou reconnectez-vous ci-dessous.";
+"pair.left.unknown" = "Les modifications qui ne sont jamais arrivées à l’atelier n’ont pas pu être comptées. Associez de nouveau l’iPhone à son Mac pour les envoyer, ou retirez l’atelier de cet iPhone.";
+"pair.left.warning" = "Ses données et ses images sont supprimées de cet iPhone.";
+"pair.left.warning_unknown" = "Les modifications jamais envoyées n’ont pas pu être comptées. S’il y en a, elles sont aussi supprimées, sans retour possible.";
+"pair.left.confirm" = "Retirer cet atelier";
+"pair.removed_named" = "%@ a été retiré de cet iPhone. L’ordinateur de l’atelier l’a déconnecté.";
+"pair.removed" = "L’atelier a été retiré de cet iPhone. L’ordinateur de l’atelier l’a déconnecté.";
+"pair.other_shop_edits" = "Cet iPhone garde encore des modifications pour le dernier atelier. Elles ne sont pas envoyées ici. Associez de nouveau le Mac de cet atelier, ou supprimez-les avec le bouton ci-dessous : %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ passe à %2$@";

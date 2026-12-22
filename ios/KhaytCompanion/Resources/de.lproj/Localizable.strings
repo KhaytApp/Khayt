@@ -1393,6 +1393,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Dieses Khayt Cloud-Konto gehört zu einer anderen Werkstatt als dein Mac. Melde dich als %@ an.";
 "cloud.wrong_shop" = "Dieses Khayt Cloud-Konto gehört zu einer anderen Werkstatt als dein Mac. Melde dich mit dem Konto an, das dein Mac verwendet.";
+"cloud.unsure_shop" = "Dieses iPhone enthält Änderungen, die mit einem Mac gemacht wurden, mit dem es nicht mehr verbunden ist, und kann nicht erkennen, ob dies derselbe Shop ist. Sie werden nicht hierher gesendet. Koppele es erneut mit diesem Mac, um sie zu senden.";
 "cloud.empty_shop" = "Khayt Cloud hat eine leere Kopie dieser Werkstatt. Dein iPhone hat seine eigene behalten.";
 "cloud.adopt.action" = "Stattdessen diese Werkstatt verwenden";
 "cloud.adopt.title" = "Diese Khayt Cloud-Werkstatt verwenden?";
@@ -1401,6 +1402,7 @@
 "diag.cloud_refused" = "Zuletzt abgelehnter Cloud-Abruf";
 "diag.refused.wrong_shop" = "abgelehnt: falsche Werkstatt";
 "diag.refused.empty" = "abgelehnt: leer";
+"diag.refused.unanswered" = "noch nicht verwendet: Ist es deine Werkstatt?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Braucht dein OK am Mac";
@@ -2218,6 +2220,33 @@
 "cloud.team.reason.bad_role" = "Diese Rolle kann hier nicht vergeben werden. Ein Shop behält immer seinen einen Inhaber.";
 "cloud.team.reason.changed" = "Jemand anderes hat die Rolle dieses Mitglieds gerade geändert. Hier ist das Team, wie es jetzt ist.";
 "cloud.team.reason.role_change" = "In diesem Shop wurden Rollen zu oft geändert. Versuchen Sie es später erneut.";
+"cloud.ask.title" = "Ist %@ deine Werkstatt?";
+"cloud.ask.title_same" = "Ist dieses %@ deine Werkstatt?";
+"cloud.ask.title_unnamed" = "Ist das deine Werkstatt?";
+"cloud.ask.lead" = "Dieses iPhone kann nicht erkennen, ob das dieselbe Werkstatt ist. Vergleiche beide, bevor du fortfährst.";
+"cloud.ask.same_name" = "Beide heißen %@, können aber zwei verschiedene Werkstätten sein. Sieh dir jeweils den letzten Auftrag an.";
+"cloud.ask.here" = "Auf diesem iPhone, von deinem Mac";
+"cloud.ask.there" = "In Khayt Cloud";
+"cloud.ask.no_jobs" = "Noch keine Aufträge";
+"cloud.ask.last" = "Letzter Auftrag: %@";
+"cloud.ask.fewer" = "Khayt Cloud hat weniger Aufträge als dieses iPhone.";
+"cloud.ask.older" = "Der letzte Auftrag in Khayt Cloud ist älter als der letzte auf diesem iPhone.";
+"cloud.ask.yes" = "Ja, %@ verwenden";
+"cloud.ask.yes_same" = "Ja, dieses %@ verwenden";
+"cloud.ask.yes_unnamed" = "Ja, diese Werkstatt verwenden";
+"cloud.ask.not_mine" = "Nicht meine Werkstatt";
+"cloud.ask.foot" = "„Ja“ ersetzt die Werkstatt auf diesem iPhone durch die Kopie in Khayt Cloud. „Nicht meine Werkstatt“ meldet dieses iPhone von Khayt Cloud ab und ändert sonst nichts.";
+"cloud.ask.edits_wait" = "Noch nicht gesendete Änderungen von diesem iPhone gehen ebenfalls an diese Werkstatt.";
+"cloud.ask.out_title" = "Von Khayt Cloud abgemeldet";
+"cloud.ask.out" = "Aus %1$@ wurde nichts hinzugefügt und es wurde nichts gelöscht. %2$@ ist weiterhin auf diesem iPhone und mit deinem Mac verbunden.";
+"cloud.ask.out_unnamed" = "Es wurde nichts hinzugefügt und nichts gelöscht. Deine Werkstatt ist weiterhin auf diesem iPhone und mit deinem Mac verbunden.";
+"cloud.ask.pending" = "Noch keine Synchronisierung. Ist %@ deine Werkstatt?";
+"cloud.ask.pending_unnamed" = "Noch keine Synchronisierung. Ist die Werkstatt in Khayt Cloud deine?";
+"cloud.ask.compare" = "Die beiden Werkstätten vergleichen";
+"cloud.ask.other_book" = "%@ führt eigene Daten, deshalb können die wartenden Änderungen auf diesem iPhone nicht dorthin. Verbinde dieses iPhone zuerst mit dem WLAN der Werkstatt, damit sie deinen Mac erreichen. Was auf den Inhaber wartet, muss dort beantwortet werden. Öffne dies danach erneut.";
+"cloud.ask.other_book_unnamed" = "Diese Werkstatt führt eigene Daten, deshalb können die wartenden Änderungen auf diesem iPhone nicht dorthin. Verbinde dieses iPhone zuerst mit dem WLAN der Werkstatt, damit sie deinen Mac erreichen. Was auf den Inhaber wartet, muss dort beantwortet werden. Öffne dies danach erneut.";
+"cloud.ask.out_only" = "Es wurde nichts hinzugefügt und nichts gelöscht.";
+"cloud.ask.out_waiting_some" = "Änderungen auf diesem iPhone warten weiter auf deinen Mac.";
 "expense.refused.bad_date" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs. Nichts wurde gespeichert.";
 "exp.date.label" = "Belegdatum";
 "exp.date.not_real" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs.";
@@ -2413,6 +2442,20 @@
 "pair.copy_failed.body" = "Gekoppelt, aber das Buch des Shops hat dieses Telefon nicht erreicht. Ohne es zeigt das Telefon fern vom Mac nichts an.";
 "pair.copy_failed.retry" = "Erneut versuchen";
 "pair.copy_failed.continue" = "Ohne fortfahren";
+"pair.left.title_named" = "%@ ist noch auf diesem iPhone";
+"pair.left.title" = "Der Shop ist noch auf diesem iPhone";
+"pair.left.remove_named" = "%@ von diesem iPhone entfernen";
+"pair.left.remove" = "Diesen Shop von diesem iPhone entfernen";
+"pair.left.ask_named" = "%@ von diesem iPhone entfernen?";
+"pair.left.ask" = "Diesen Shop von diesem iPhone entfernen?";
+"pair.left.nothing" = "Dieses iPhone ist nicht mehr damit verbunden. Entferne die Daten und Bilder oder verbinde dich unten erneut.";
+"pair.left.unknown" = "Die Änderungen, die den Shop nie erreicht haben, konnten nicht gezählt werden. Koppele das iPhone erneut mit seinem Mac, um sie zu senden, oder entferne den Shop von diesem iPhone.";
+"pair.left.warning" = "Die Daten und Bilder werden von diesem iPhone gelöscht.";
+"pair.left.warning_unknown" = "Die nie gesendeten Änderungen konnten nicht gezählt werden. Vorhandene werden ebenfalls gelöscht und lassen sich nicht wiederherstellen.";
+"pair.left.confirm" = "Diesen Shop entfernen";
+"pair.removed_named" = "%@ wurde von diesem iPhone entfernt. Der Computer des Shops hat es abgemeldet.";
+"pair.removed" = "Der Shop wurde von diesem iPhone entfernt. Der Computer des Shops hat es abgemeldet.";
+"pair.other_shop_edits" = "Dieses iPhone hat noch Änderungen für den letzten Shop. Sie werden nicht hierher gesendet. Kopple den Mac dieses Shops erneut oder lösche sie mit der Taste unten: %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ wechselt zu %2$@";

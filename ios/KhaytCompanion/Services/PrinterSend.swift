@@ -404,7 +404,7 @@ extension KhaytAPIClient {
     /// back could fall behind the computer's cursor and never be read.
     func printerSendOverCloud(_ fields: [String: JSONValue], machineId: String?, seconds: Double,
                               saidAgo: Duration = .zero, now: Date = Date()) async -> Data? {
-        guard let session = cloud else { return nil }
+        guard let session = cloudShop else { return nil }
         let id = BookWriter.lanId("cmd", now: now)
         var payload = fields
         payload["id"] = .string(id)
@@ -450,7 +450,7 @@ struct LivePrinterSendRoad: PrinterSendRoad {
     /// there is no other way, so nothing is asked (as `PrinterRoads.run`).
     private func tryLan() async -> Bool {
         guard macInReach else { return false }
-        guard await api.cloud != nil else { return true }
+        guard await api.cloudShop != nil else { return true }
         if let answersSoon { return await answersSoon() }
         return await api.macAnswersSoon()
     }
