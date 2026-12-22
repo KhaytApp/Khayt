@@ -46,11 +46,18 @@ public enum StartCode {
         switch family(slicer: path) {
         case .orca: return problem(config)
         case .prusa:
-            guard case .object? = config, !prusa, args.firstMatch(of: /--load(?![A-Za-z0-9_])/) == nil else { return nil }
+            guard case .object? = config, !prusa, !loads(args) else { return nil }
             return .missing
         case .other: return nil
         }
     }
+
+    /// PrusaSlicer or its kin, given a model with no settings, and none in the shop's own
+    /// arguments: it slices with its bare defaults, for no printer the shop has.
+    public static func bareDefaults(slicer path: String, args: String, settings: Bool) -> Bool {
+        family(slicer: path) == .prusa && !settings && !loads(args)
+    }
+    private static func loads(_ args: String) -> Bool { args.firstMatch(of: /--load(?![A-Za-z0-9_])/) != nil }
 
     /// Whether the prime tower in a finished slice PRINTS outside the bed the G-code itself
     /// names (`lib/slicer-project.js towerOffBed`): a project converted from a bigger printer

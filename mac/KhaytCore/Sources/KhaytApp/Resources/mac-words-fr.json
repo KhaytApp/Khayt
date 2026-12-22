@@ -2920,6 +2920,7 @@
  "mac.sf_says_none": "Ce fichier n'indique aucune imprimante",
  "mac.sf_no_model": "{name} n'a pas de modèle d'imprimante dans Khayt. Indiquez-le dans les réglages de l'imprimante pour que Khayt puisse vérifier ses fichiers.",
  "mac.sf_set_model": "Pour ne plus avoir cette question, indiquez le modèle exact de {name} dans ses réglages dans Khayt.",
+ "mac.sf_no_settings": "{slicer} n'a pas ici de réglages pour votre imprimante. Tranchez le fichier dans {slicer} et envoyez le G-code obtenu.",
  "mac.sf_sure": "J'ai vérifié : ce fichier est destiné à {name}",
  "mac.sf_convert": "Convertir…",
  "mac.sf_start_off": "Le démarrage est désactivé. Activez-le seulement si vous êtes sûr que ce fichier est destiné à {name}.",

@@ -7135,6 +7135,8 @@ final class Words {
                  "ar": "لا يوجد طراز مسجّل للطابعة {name} في خيط. حدّده في إعدادات الطابعة ليتمكن خيط من فحص ملفاتها."],
         "mac.sf_set_model": ["en": "To stop being asked, set the exact printer model of {name} in its settings in Khayt.",
                  "ar": "لكي لا يتكرر السؤال، حدّد الطراز الدقيق للطابعة {name} في إعداداتها في خيط."],
+        "mac.sf_no_settings": ["en": "{slicer} has no settings for your printer here. Slice the file in {slicer} and send the finished G-code.",
+                 "ar": "لا توجد هنا إعدادات لطابعتك في {slicer}. قطّع الملف في {slicer} ثم أرسل ملف G-code الناتج."],
         "mac.sf_sure": ["en": "I've checked: this file is for {name}",
                  "ar": "تحققت: هذا الملف لـ{name}"],
         "mac.sf_convert": ["en": "Convert It…",

@@ -121,6 +121,33 @@ struct ForeignPrinterTests {
         }
     }
 
+    @Test("PrusaSlicer with no settings slices nothing to send, ticked or not; with the shop's own, or for a quote, it does")
+    func bareDefaults() async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let own = try #require(b.shop.defaultSlicer), prusa = b.dir.appending(path: "PrusaSlicer")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: own.path), to: prusa)
+        func slicer(_ args: String) -> KhaytEngine.Slicer { .init(id: "p", name: "PrusaSlicer", path: prusa.path, args: args) }
+        let stl = b.dir.appending(path: "cube.stl"), plain = try Self.project(b.dir, nil)
+        try Data("solid c\nendsolid c\n".utf8).write(to: stl)
+        let line = b.shop.words.callIt("mac.sf_no_settings", ["slicer": .string("PrusaSlicer")])
+        b.shop.defaultSlicer = slicer("{output} {model}")
+        for model in [stl, plain] {
+            for sure in [nil, []] as [[String]?] {
+                await b.shop.sliceAndSend(model, machineId: "PM1", startPrint: true, sure: sure)
+                #expect(!b.sliced && b.problem?.hasSuffix(line) == true, "\(model.lastPathComponent): \(b.problem ?? "nothing said")")
+            }
+        }
+        // A quote's figures, the shop's own settings, and a project that brings PrusaSlicer's.
+        let out = b.dir.appending(path: "q.gcode")
+        let ini = try Self.project(b.dir, "; printer_model = MK4S\n", member: "Metadata/Slic3r_PE.config")
+        for (model, args, figures) in [(stl, "", true), (stl, "--load /a.ini {model}", false), (ini, "", false)] {
+            try? FileManager.default.removeItem(at: out)
+            try SlicerRun.slice(model, with: slicer(args), argv: [out.path], allowed: true, figuresOnly: figures)
+            #expect(FileManager.default.fileExists(atPath: out.path), "\(model.lastPathComponent) \(args)")
+        }
+    }
+
     @Test("a customer's quote is still sliced: its settings are gone, and only its figures are kept")
     func quoteStillSliced() async throws {
         let b = try await Self.bench("; filament used [g] = 57.18\n; estimated printing time (normal mode) = 2h 5m 0s\n")

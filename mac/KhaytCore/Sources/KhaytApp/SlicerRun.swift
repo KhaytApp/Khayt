@@ -56,6 +56,8 @@ enum SlicerRun {
         case refusedSettings
         /// The slice prints its prime tower beside the bed (`StartCode.towerOffBed`).
         case towerOffBed
+        /// PrusaSlicer (its name, here) would slice with its bare defaults (`StartCode.bareDefaults`).
+        case noSettings(String)
 
         var description: String {
             switch self {
@@ -68,6 +70,7 @@ enum SlicerRun {
             case .startCode(let problem): "The project's start code is \(problem.rawValue)."
             case .refusedSettings: "The slicer refused the project's settings."
             case .towerOffBed: "The prime tower would print outside the bed."
+            case .noSettings(let name): "\(name) has no printer settings to slice with."
             }
         }
 
@@ -85,6 +88,7 @@ enum SlicerRun {
             case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
             case .refusedSettings: words.callIt("mac.sf_settings_refused")
             case .towerOffBed: words.callIt("slicer.tower_off_bed")
+            case .noSettings(let name): words.callIt("mac.sf_no_settings", ["slicer": .string(name)])
             }
         }
     }
@@ -124,11 +128,17 @@ enum SlicerRun {
         guard FileManager.default.fileExists(atPath: model.path) else { throw Failure.missingModel }
         // THE LAST LOOK, at the very file the slicer is given, whoever asks for the slice.
         // `figuresOnly`: a customer's quote, whose G-code is weighed and thrown away.
-        if !figuresOnly, model.pathExtension.lowercased() == "3mf" {
-            let entries = try? Zip.entries(of: model)
+        if !figuresOnly {
+            let project = model.pathExtension.lowercased() == "3mf"
+            let entries = project ? try? Zip.entries(of: model) : nil
             let prusa = entries?.contains { $0.name.wholeMatch(of: /(?i)(?:.*\/)?Metadata\/Slic3r_PE\.config/) != nil } == true
-            if let problem = StartCode.problem(projectConfig(model, entries: entries), slicer: slicer.path,
-                                               args: slicer.args, prusa: prusa) { throw Failure.startCode(problem) }
+            let config = project ? projectConfig(model, entries: entries) : nil
+            if let problem = StartCode.problem(config, slicer: slicer.path, args: slicer.args, prusa: prusa) {
+                throw Failure.startCode(problem)
+            }
+            if StartCode.bareDefaults(slicer: slicer.path, args: slicer.args, settings: prusa) {
+                throw Failure.noSettings(slicer.name)
+            }
         }
         try run(slicer.path, argv, timeout: timeout, name: slicer.name)
     }
