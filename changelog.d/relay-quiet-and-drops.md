@@ -1,0 +1,4 @@
+- Dropping a file on the Library or the 3MF converter works again. Nothing happened before, and nothing was said. If Khayt can't tell where a dropped item came from, it now says so.
+- With two computers signed in to the shop, a phone away from the shop no longer hears "refused", or gets an empty file list, from the computer that can't reach the printer.
+- The camera setting no longer says that the camera stays on your network. It now says when its pictures go through Khayt Cloud.
+- A camera picture over 4096 pixels a side is no longer sent to phones, because reading one could freeze the window for a moment.

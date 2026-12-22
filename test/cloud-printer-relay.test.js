@@ -46,6 +46,7 @@ function rig(opts = {}) {
     host: () => host,
     roleAllows: (role, verb) => !(opts.limits && opts.limits[role] && opts.limits[role][verb] === false),
     computer: () => 'PC-1',
+    heardAgo: opts.heardAgo,
     memory: opts.memory || R.createRelayMemory({ fs: memFile ? fs : null, path: memFile }),
     now: () => clock,
     log: (m) => logs.push(m),
@@ -121,6 +122,24 @@ test('another computer\'s answers stay quiet: unknown-send, not-found, not-conne
   await r.relay.start();
   assert.equal(r.calls.length, 2);
   assert.equal(r.posted.length, 0);
+});
+
+for (const c of require('./fixtures/relay-quiet-vectors.json').cases) {
+  test(`M2: ${c.name}`, () => assert.equal(R.staysQuiet(c), c.quiet));
+}
+
+test('M2: a computer that does not hear the printer still tries a Stop, and speaks only if it worked', async () => {
+  const page = { events: [ev(1, cmd({ id: 'x', verb: 'stop' })), ev(2, cmd({ id: 'f', verb: 'files', jobId: 'J1' }))], now: SERVER_NOW };
+  const failed = rig({ page, heardAgo: () => null, controlAnswer: { status: 502, body: { ok: false, reason: 'refused' } } });
+  await failed.relay.start();
+  assert.deepEqual(failed.calls.map((c) => c[0]), ['control', 'files']);
+  assert.equal(failed.posted.length, 0);
+  const worked = rig({ page, heardAgo: () => null });
+  await worked.relay.start();
+  assert.deepEqual(worked.posted.map((p) => p.id), ['r.x']);
+  const shop = rig({ page, heardAgo: () => 1000, controlAnswer: { status: 502, body: { ok: false, reason: 'refused' } } });
+  await shop.relay.start();
+  assert.deepEqual(shop.posted.map((p) => p.id), ['r.x', 'r.f']);
 });
 
 test('every command that opened is remembered across a restart, run or not; another shop starts afresh', async () => {

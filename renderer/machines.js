@@ -1503,7 +1503,7 @@ function openMachineEditor(machineId = null) {
           <input type="checkbox" id="machWebcamEnabled" style="width:auto;margin:0;" ${draft.webcam?.enabled ? 'checked' : ''}>
           ${t('cam.section') || 'Camera'}
         </label>
-        <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:6px 0 8px;">${t('cam.hint') || 'Show a live view of this printer. The camera stays on your network — Khayt only reads it from the printer’s own address.'}</p>
+        <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:6px 0 8px;">${t('cam.hint')}</p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div>
             <label style="margin:0;">${t('cam.snapshot_url') || 'Snapshot URL'}</label>

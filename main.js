@@ -5632,6 +5632,13 @@ ipcMain.handle('hub:mf-pick', async (_e) => {
   return { ok: true, path: p, name: path.basename(p) };
 });
 
+// A file DROPPED on the window counts as picked. Only the preload sends this (droppedFilePath), with
+// the path Electron gives for a real File from the person's own disk; the window cannot name a path.
+ipcMain.handle('hub:dropped-file', (_e, p) => {
+  if (typeof p === 'string' && path.isAbsolute(p) && /\.(3mf|stl)$/i.test(p)) approvedConvertSources.add(path.resolve(p));
+  return true;
+});
+
 // Multi-select 3MF picker for batch conversion.
 ipcMain.handle('hub:mf-pick-multi', async (_e) => {
   const win = BrowserWindow.fromWebContents(_e.sender);
@@ -8276,6 +8283,11 @@ const cloudPrinterRelay = require('./lib/main/cloud-printer-relay.js').createClo
     lockEnabled: true, limits: lanServerStore && lanServerStore.settings ? lanServerStore.settings.roleLimits : undefined,
   }) === true,
   computer: () => linkedFolders.computerId(),
+  heardAgo: (machineId) => {
+    const e = printerStatusCache[machineId];
+    const at = e && (e.error ? e.lastOkAt : (e.lastOkAt || e.lastUpdated));
+    return typeof at === 'number' ? Date.now() - at : null;
+  },
   memory: require('./lib/main/cloud-printer-relay.js').createRelayMemory({
     fs, path: path.join(app.getPath('userData'), 'khayt-cloud-printer-relay.json'),
     log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },

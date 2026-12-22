@@ -1,0 +1,75 @@
+{
+  "about": "Whether a computer leaves the answer to a phone's relayed command to another computer of the shop (lib/main/cloud-printer-relay.js staysQuiet). heardAgo: ms since the printer last answered THIS computer, null when it never did. ok: the command's own answer. A quiet computer still runs a pause, resume or stop.",
+  "cases": [
+    {
+      "name": "a stop this computer could not deliver, to a printer it hears",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": 30000,
+      "quiet": false
+    },
+    {
+      "name": "a stop it could not deliver, to a printer it never heard: the shop's own computer answers",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": null,
+      "quiet": true
+    },
+    {
+      "name": "the same, last heard 3 minutes ago",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": 180000,
+      "quiet": false
+    },
+    {
+      "name": "the same, a moment longer",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": 180001,
+      "quiet": true
+    },
+    {
+      "name": "a stop that worked is said, heard or not",
+      "kind": "control",
+      "ok": true,
+      "heardAgo": null,
+      "quiet": false
+    },
+    {
+      "name": "a file list for a printer it hears",
+      "kind": "files",
+      "ok": true,
+      "heardAgo": 30000,
+      "quiet": false
+    },
+    {
+      "name": "a file list for a printer it does not hear",
+      "kind": "files",
+      "ok": true,
+      "heardAgo": null,
+      "quiet": true
+    },
+    {
+      "name": "a file list refused, for a printer it does not hear",
+      "kind": "files",
+      "ok": false,
+      "heardAgo": null,
+      "quiet": true
+    },
+    {
+      "name": "a send names its computer: always answered",
+      "kind": "send",
+      "ok": false,
+      "heardAgo": null,
+      "quiet": false
+    },
+    {
+      "name": "a send's progress: only the computer that has it answers",
+      "kind": "status",
+      "ok": true,
+      "heardAgo": null,
+      "quiet": false
+    }
+  ]
+}
