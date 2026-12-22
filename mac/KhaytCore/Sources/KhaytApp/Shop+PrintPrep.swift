@@ -294,7 +294,7 @@ extension Shop {
             let base = source.deletingPathExtension().lastPathComponent
             let destination = folder.appending(path: base + "-" + (tag.isEmpty ? "out" : tag) + ".3mf")
             do {
-                _ = try await Converter.convert(source, into: destination, options: options, engine: engine)
+                try await runConversion(source, into: destination, options: options, engine: engine)
                 if let added = try? await LibraryImport.add(destination, shop: self, keepOriginal: true) {
                     outputs.append(ConversionOutput(originalId: file.id, newId: added.id))
                 }

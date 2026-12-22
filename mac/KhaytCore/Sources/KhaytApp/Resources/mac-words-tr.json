@@ -4344,6 +4344,8 @@
  "mac.cv_split_folder": "Plaka dosyaları için bir klasör seçin.",
  "mac.cv_split_done": "{n} plakadan {ok} tanesi {folder} klasörüne kaydedildi.",
  "mac.cv_split_failed": "Plaka {n}: {why}",
+ "mac.cv_check_first": "Yazdırmadan önce kontrol edin:",
+ "mac.cv_check_all": "Tümünü göster ({n})",
  "mac.cv_keep_tower": "Temizleme kulesini koru (değişken katman yüksekliğini kaldır)",
  "mac.cv_keep_tower_note": "Snapmaker Orca, değişken katman yüksekliğini temizleme kulesiyle dilimleyemez. Kapalıyken kule kapatılır. Açıkken kule kalır ve değişken katman yüksekliği kaldırılır; yükseklik aralıkları filament değişimlerini korur.",
  "mac.cp_apply": "Bakım planı uygula…",

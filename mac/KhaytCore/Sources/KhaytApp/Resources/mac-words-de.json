@@ -4344,6 +4344,8 @@
  "mac.cv_split_folder": "Wählen Sie einen Ordner für die Plattendateien.",
  "mac.cv_split_done": "{ok} von {n} Platten in {folder} gespeichert.",
  "mac.cv_split_failed": "Platte {n}: {why}",
+ "mac.cv_check_first": "Vor dem Drucken prüfen:",
+ "mac.cv_check_all": "Alle anzeigen ({n})",
  "mac.cv_keep_tower": "Reinigungsturm behalten (variable Schichthöhe entfernen)",
  "mac.cv_keep_tower_note": "Snapmaker Orca kann variable Schichthöhe nicht mit Reinigungsturm slicen. Aus: Der Turm wird abgeschaltet. An: Der Turm bleibt, die variable Schichthöhe wird entfernt; Höhenbereiche behalten ihre Filamentwechsel.",
  "mac.cp_apply": "Pflegeplan anwenden…",

@@ -4244,6 +4244,8 @@ final class Shop {
     /// What the last conversion had to say, and whether one is running.
     var convertNote: String?
     var convertProblem: String?
+    /// What finished conversions asked the shop to check (`ConversionWarnings`).
+    var convertWarnings: [ConversionWarning] = []
     var converting = false
 
     /// The ids of the spools running low — the shared rule's answer, asked
