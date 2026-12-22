@@ -185,26 +185,35 @@ final class CloudPrinterCommands {
     /// How long after this Mac's own phone command a change is still that command's.
     nonisolated static let commandSettles: TimeInterval = 20
 
-    /// `controlIsStale` for one command on this Mac's own printer; false for a printer
-    /// it does not watch, which the route answers. The printer is asked first, for at
+    /// The refusal for a Resume or a Stop that must not be sent now, or nil to send it;
+    /// `controlIsStale` on this Mac's own printer. Nil for a printer it does not watch, which the route answers. The printer is asked first, for at
     /// most five seconds, and what it says is kept, so a second tap is judged against a
     /// change already known. Ages, never stamps: `now` is the server's clock and the
     /// change is on this Mac's.
-    static func lateControl(_ command: Command, _ verb: PrinterVerb, shop: Shop, now: Date) async -> Bool {
+    ///
+    /// A RESUME NEEDS THE PRINTER'S OWN ANSWER (Dev Hub, Dec 22): it starts the machine
+    /// moving, so one that did not answer just now is not resumed. A Stop goes ahead.
+    static func lateControl(_ command: Command, _ verb: PrinterVerb, shop: Shop, now: Date) async -> [String: JSONValue]? {
+        let stale: [String: JSONValue] = ["ok": .bool(false), "reason": .string("stale")]
         guard verb != .pause, let machine = shop.machinesInUse.first(where: { $0.id == command.machineId }),
-              PrinterWatch.notWatched(machine) == nil else { return false }
-        guard let said = command.said else { return true }
+              PrinterWatch.notWatched(machine) == nil else { return nil }
+        guard let said = command.said else { return stale }
         let began = Date()
-        if controlIsStale(verb, saidAgo: now.timeIntervalSince(said)) { return true }
+        if controlIsStale(verb, saidAgo: now.timeIntervalSince(said)) { return stale }
         await askBriefly(machine, shop: shop)
         let asked = Date()
         func ago(_ d: Date?) -> TimeInterval? { d.map { asked.timeIntervalSince($0) } }
         let printers = shop.printers
-        let answered = printers.readings[machine.id]?.status != nil
-        return controlIsStale(verb, saidAgo: now.timeIntervalSince(said) + asked.timeIntervalSince(began),
-                              changedAgo: answered ? ago(printers.lastChangedAt(machine.id)) : nil,
-                              commandAgo: ago(printers.phoneCommandedAt[machine.id]),
-                              newPrintAgo: ago(printers.newPrintAt[machine.id]))
+        let reading = printers.readings[machine.id]
+        let answered = reading?.status != nil && (reading?.lastOkAt).map { $0 >= began } == true
+        if controlIsStale(verb, saidAgo: now.timeIntervalSince(said) + asked.timeIntervalSince(began),
+                          changedAgo: answered ? ago(printers.lastChangedAt(machine.id)) : nil,
+                          commandAgo: ago(printers.phoneCommandedAt[machine.id]),
+                          newPrintAgo: ago(printers.newPrintAt[machine.id])) { return stale }
+        guard verb == .resume, !answered else { return nil }
+        // The same answer as a command the printer did not take.
+        return ["ok": .bool(false), "reason": .string("refused"),
+                "message": .string(reading?.problem ?? shop.words.callIt("mac.pw_timed_out"))]
     }
 
     /// One fresh reading, waited for at most `limit`: a printer slow to answer must not
@@ -415,9 +424,7 @@ final class CloudPrinterCommands {
         let body: String
         switch command.action {
         case .control(let verb):
-            if await Self.lateControl(command, verb, shop: shop, now: now) {
-                return ["ok": .bool(false), "reason": .string("stale")]
-            }
+            if let refused = await Self.lateControl(command, verb, shop: shop, now: now) { return refused }
             body = await shop.phonePrinterCommand(command.machineId, verb).1
         case .files(let job): body = await shop.phonePrinterFiles(command.machineId, jobId: job).1
         case .send(let send, let at, let computer):

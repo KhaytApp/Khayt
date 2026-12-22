@@ -245,9 +245,19 @@ struct PhoneStartBedTests {
         #expect(shop.printers.phoneCommandedAt["PM1"] == nil, "nothing was sent")
         let other = await CloudPrinterCommands.answer(stop("NOPE"), shop: shop, now: now)
         #expect(other == nil)
+        // In time, but the printer (an address nobody has) does not answer: not resumed.
+        var resume = CloudPrinterCommands.Command(id: "r", machineId: "PM1", verb: .resume)
+        resume.said = now
+        let unheard = await CloudPrinterCommands.answer(resume, shop: shop, now: now)
+        #expect(unheard?["ok"] == .bool(false) && unheard?["reason"] == .string("refused"))
+        #expect(shop.printers.phoneCommandedAt["PM1"] == nil, "nothing was sent")
+        // The same silence lets a Stop through.
+        var inTime = stop("PM1")
+        inTime.said = now
+        #expect(await CloudPrinterCommands.lateControl(inTime, .cancel, shop: shop, now: now) == nil)
         // Asked before the command goes.
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "CloudPrinterCommands.swift" }?.text)
-        let asked = try #require(src.range(of: "if await Self.lateControl(command, verb, shop: shop, now: now)"))
+        let asked = try #require(src.range(of: "if let refused = await Self.lateControl(command, verb, shop: shop, now: now)"))
         let sent = try #require(src.range(of: "await shop.phonePrinterCommand("))
         #expect(asked.lowerBound < sent.lowerBound)
     }
