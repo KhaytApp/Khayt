@@ -228,8 +228,10 @@ struct ForeignPrinterTests {
         #expect(left == ["Workshop"])
         #expect(ForeignPrinter.before(project: nil, left: left, for: machine, in: b.shop) == .notChecked(ask: true, says: ["Workshop"]))
         // Two names that disagree: no tick at all.
-        let two = ["Creality K1 Max", "Creality K1 0.8 nozzle"]
+        let two = ["Bambu Lab A1", "Snapmaker U1 (0.4 nozzle)"]
         #expect(ForeignPrinter.before(project: nil, left: two, for: machine, in: b.shop) == .notChecked(ask: false, says: two))
+        // Names that settle it leave no question: the file is sliced again, and stopped by what comes out.
+        #expect(ForeignPrinter.before(project: nil, left: ["Creality K1 Max"], for: machine, in: b.shop) == .go)
     }
 
     @Test("where Khayt can't tell, it says how to settle it for good: the printer's model")
