@@ -443,10 +443,12 @@ extension Shop {
         // against what the printer holds, whoever called, and one the shared
         // rule BLOCKS (wrong material, a far colour, an empty head, too big)
         // goes nowhere. `SendPathsAreCheckedTests` keeps it the only door.
-        if let refused = await blockingCheck(file, on: machine, engine: engine, route: byPhone ? .phone : route) {
-            printerProblem[machine.id] = refused
-            sendNote = refused
-            return .blocked(refused)
+        if let held = await blockingCheck(file, on: machine, engine: engine, route: byPhone ? .phone : route, start: startPrint) {
+            if case .blocked(let refused) = held {
+                printerProblem[machine.id] = refused
+                sendNote = refused
+            }
+            return held
         }
         if let why = startGate?() { return .startRefused(why) }
         sendNote = nil
@@ -492,46 +494,42 @@ extension Shop {
         case failed(String)
     }
 
-    /// Why `file` may not go to `machine`, in the shop's words, or nil: the
-    /// shared rule's first BLOCKING finding (`lib/send-checks.js`), against
-    /// what the printer reported on its last poll (run-out heads marked), else
-    /// what the shop recorded on the machine. The same question the Send sheet
-    /// asks before it lets the button go.
+    /// Why `file` may not go to `machine`, or nil: the shared rule's first BLOCKING
+    /// finding (`lib/send-checks.js`), against what the printer reported on its last poll
+    /// (run-out heads marked), else what the shop recorded on the machine. The same
+    /// question the Send sheet asks before it lets the button go. From a phone, also a
+    /// start the file does not allow: one that does not say which printer it is for.
     func blockingCheck(_ file: URL, on machine: Machine, engine: KhaytEngine,
-                       route: ForeignPrinter.Route = .sheet) async -> String? {
-        // A file Khayt sliced itself, for another printer or for one nobody can tell.
-        if case .ownSlice(let sure) = route,
-           let refused = ForeignPrinter.refusal(sliced: await ForeignPrinter.sliced(file), for: machine, sure: sure, in: self) {
-            return refused
+                       route: ForeignPrinter.Route = .sheet, start: Bool = false) async -> SendOutcome? {
+        guard let asked = await sendAnswer(file, on: machine, engine: engine, route: route) else {
+            // Not asked is not a pass where nobody is looking.
+            return route == .sheet ? nil : .blocked(words.callIt("mac.sf_unknown", ["name": .string(machine.name)]))
         }
-        guard let findings = await sendFindings(file, on: machine, engine: engine, strict: route == .phone),
-              let worst = findings.first(where: \.blocks) else { return nil }
-        let line = SendChecks.line(worst, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine),
-                                   words: words)
-        return [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
+        if let worst = asked.answer.blocked.first { return .blocked(ForeignPrinter.said(worst, route: route, for: machine, in: self)) }
+        if route == .phone, start, !asked.answer.start { return .startRefused("not-checked") }
+        return nil
     }
 
-    /// The shared rule's findings for `file` on `machine` (`lib/send-checks.js`): what
-    /// `blockingCheck` and the phone's files list (`Shop+PhonePrinterSend`) read. Nil
-    /// when the machine is not in the book or the rule could not be asked.
-    ///
-    /// `strict`: a send nobody sees the sheet for (a phone's): a file sliced for
-    /// another printer holds it, instead of warning.
-    func sendFindings(_ file: URL, on machine: Machine, engine: KhaytEngine, strict: Bool = false) async -> [KhaytEngine.SendFinding]? {
-        await sendCheck(file, on: machine, engine: engine, strict: strict)?.findings
-    }
-
-    /// The same, whole: the Send sheet also shows the size it judged.
-    func sendCheck(_ file: URL, on machine: Machine, engine: KhaytEngine, strict: Bool = false) async -> KhaytEngine.SendCheck? {
+    /// The shared checks and the shared rule for `file` on `machine`, by who is sending:
+    /// what `blockingCheck`, the Send sheet and the phone (`Shop+PhonePrinterSend`) read.
+    /// Nil when the machine is not in the book or the rule could not be asked.
+    func sendAnswer(_ file: URL, on machine: Machine, engine: KhaytEngine,
+                    route: ForeignPrinter.Route) async -> (check: KhaytEngine.SendCheck, answer: SendRule.Answer)? {
         guard let row = machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else { return nil }
         let read = await SendChecks.gcode(file)
+        let facts = await ForeignPrinter.facts(file)
         let loaded = SendToPrinterSheet.loaded(live: printers.readings[machine.id]?.status?.loaded,
                                                record: Shop.asObject(row)?["loaded"])
         guard let check = try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
-                                                      wholeFile: read?.whole ?? false, machine: row, loaded: loaded) else { return nil }
-        let names = await ForeignPrinter.sliced(file)
-        return check.judged(ForeignPrinter.verdict(names, for: machine, in: self), model: names.first,
-                            machineBed: SendToPrinterSheet.bed(machine), strict: strict)
+                                                      wholeFile: read?.whole ?? false, printerNames: facts.printerNames,
+                                                      machine: row, loaded: loaded) else { return nil }
+        // The shop's own word, where Khayt could not tell what it had just sliced.
+        let verdict = ForeignPrinter.verdict(facts.printerNames, for: machine, in: self)
+        var answer = SendRule.decide(route: route.rule, file: facts, verdict: verdict, found: check.findings)
+        if case .ownSlice(sure: true) = route, facts.read, verdict == .unknown {
+            answer = SendRule.decide(route: .window, seen: true, file: facts, verdict: verdict, found: check.findings)
+        }
+        return (check, answer)
     }
 
     /// Write onto a job that it went to `machineId` — `lib/print-runs.js`

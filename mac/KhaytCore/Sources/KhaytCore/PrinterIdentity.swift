@@ -8,8 +8,8 @@ import Foundation
 /// "Snapmaker U1 (0.4 nozzle)", "snapmaker-u1" (Khayt's catalogue), "COREONE" and
 /// "MK4ISMMU3" (PrusaSlicer's codes). Those must match, and "A1" and "A1 mini" must
 /// not. Three answers, because "not sure" is neither: only names this rule
-/// recognises can be said to differ. `test/fixtures/printer-identity-vectors.json`
-/// holds it.
+/// recognises can be said to differ. The same rule as `lib/send-checks.js samePrinter`:
+/// `test/fixtures/send-rule-vectors.json` holds both.
 public enum PrinterIdentity {
     public enum Verdict: String, Sendable, Equatable { case same, other, unknown }
 
@@ -24,8 +24,10 @@ public enum PrinterIdentity {
     /// shop calls it, which can only ever say "same": a renamed printer is still
     /// the printer it was.
     public static func verdict(file: [String], machine: [String], name: String = "") -> Verdict {
-        let mine = machine.filter { !$0.isEmpty }
-        if mine.isEmpty { return file.contains { compare($0, name) == .same } ? .same : .unknown }
+        let file = file.filter { !blank($0) }
+        // A machine recorded as "Generic FDM printer" has no model recorded.
+        let mine = machine.filter { parse($0) != nil }
+        if mine.isEmpty { return !file.isEmpty && file.allSatisfy { compare($0, name) == .same } ? .same : .unknown }
         var same = false, differs = false
         for f in file {
             let answers = mine.map { compare(f, $0) }
@@ -48,26 +50,32 @@ public enum PrinterIdentity {
     }
 
     static func parse(_ raw: String) -> Model? {
-        var s = raw.lowercased().replacing("_", with: " ")
+        // A name is a few words; a longer one is not a name.
+        var s = String(raw.prefix(200)).lowercased().replacing("_", with: " ")
         // "Prusa CORE One && CORE One+": the first names the printer.
         if let amp = s.firstIndex(of: "&") { s = String(s[..<amp]) }
         s = s.replacing(/\([^)]*\)/, with: " ")
         // The nozzle, and whatever a preset adds after it.
-        s = s.replacing(/(?:hf\s*)?\d+(?:\.\d+)?\s*(?:mm)?\s*nozzle.*$/, with: " ")
-        var words = s.split { !($0.isLetter || $0.isNumber || $0 == "." || $0 == "+") }.map(String.init)
+        s = s.replacing(/(?:hf\s*|\b)\d+(?:\.\d+)?\s*(?:mm)?\s*nozzle.*$/.wordBoundaryKind(.simple), with: " ")
+        // "0.4 HF nozzle", "0.4 High-Speed nozzle".
+        s = s.replacing(/\b\d+\.\d+\s+[a-z\-]+\s+nozzle.*$/.wordBoundaryKind(.simple), with: " ")
+        // "Voron2 350", the slicer's id for a Voron 2.4 of 350 mm.
+        s = s.replacing(/^voron2 (?=\d)/, with: "voron 2.4 ").replacing(/^voron2 (?=[a-z])/, with: "voron ")
+        var words = s.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "+")) }.map(String.init)
         guard !words.isEmpty, !words.contains(where: unnamed.contains) else { return nil }
         var vendor: String?
         words = words.filter { word in
             if let v = vendors[word] { vendor = vendor ?? v; return false }
-            return !noise.contains(word)
+            return word != "+" && !noise.contains(word)
         }
         var core = words.joined().replacing(".", with: "")
         let prusa = vendor == "prusa" || (vendor == nil && core.prefixMatch(of: /(?:mk\d|mini|xl|coreone)/) != nil)
         if prusa {
             // PrusaSlicer's codes: MK4ISMMU3, XL5IS, MINIIS; a "+" is the same printer.
-            core = core.replacing("+", with: "").replacing(/inputshaper$/, with: "")
-                .replacing(/mmu\d?s?$/, with: "").replacing(/is$/, with: "").replacing(/^i3/, with: "")
-                .replacing(/^xl(?:\dt?)?$/, with: "xl")
+            // How many heads an XL or an INDX has is the head checks' question.
+            core = core.replacing("+", with: "").replacing(/mmu\d?s?$/, with: "").replacing(/is$/, with: "")
+                .replacing(/^i3/, with: "").replacing(/^xl(?:\dt?)?$/, with: "xl")
+                .replacing(/^coreoneindx\d?t?$/, with: "coreoneindx")
             vendor = "prusa"
         } else {
             core = core.replacing("+", with: "plus")
@@ -79,37 +87,47 @@ public enum PrinterIdentity {
     }
 
     /// A preset that says no printer ("Generic Klipper Printer", "MyKlipper").
-    static let unnamed: Set<String> = ["generic", "custom", "myklipper", "mymarlin", "myrrf", "mytoolchanger", "fdm"]
+    static let unnamed: Set<String> = ["generic", "custom", "myklipper", "mymarlin", "myrrf", "mytoolchanger", "fdm", "resin"]
     /// Words that do not make it another printer.
-    static let noise: Set<String> = ["lab", "original", "3d", "printer", "combo", "ams", "cfs", "ace", "hf", "input", "shaper"]
+    static let noise: Set<String> = ["lab", "original", "3d", "printer", "combo", "ams", "cfs", "canvas", "hf", "input", "shaper"]
     static let vendors: [String: String] = {
-        var out: [String: String] = ["bambu": "bambu", "bambulab": "bambu", "bbl": "bambu"]
+        var out: [String: String] = ["bambu": "bambu", "bambulab": "bambu", "bbl": "bambu", "sm": "snapmaker", "ankermake": "anker"]
         for v in ["prusa", "creality", "anycubic", "elegoo", "sovol", "snapmaker", "qidi", "voron", "flsun", "ultimaker",
-                  "raise3d", "anker", "ankermake", "artillery", "tronxy", "flashforge", "biqu", "kingroon", "infimech",
+                  "raise3d", "anker", "artillery", "tronxy", "flashforge", "biqu", "kingroon", "infimech",
                   "ratrig", "vivedino", "twotrees", "geeetech", "sunlu", "wanhao", "lulzbot"] { out[v] = v }
         return out
     }()
-    static let aliases: [String: String] = ["x1c": "x1carbon", "plus4": "xplus4"]
+    /// Other names of one model: short forms, and the ids Bambu writes in a sliced project.
+    static let aliases: [String: String] = [
+        "x1c": "x1carbon", "plus4": "xplus4", "ad5m": "adventurer5m", "ad5mpro": "adventurer5mpro",
+        "blp001": "x1carbon", "blp002": "x1", "c11": "p1p", "c12": "p1s", "c13": "x1e", "n1": "a1mini", "n2s": "a1",
+        "n7": "p2s", "n6": "x2d", "n9": "a2l", "o1d": "h2d", "o1e": "h2dpro", "o1s": "h2s", "o1c2": "h2c",
+    ]
     /// The models said without their maker ("U1", "A1 mini") that are still known.
     static let known: Set<String> = [
         "x1", "x1carbon", "x1e", "x2d", "p1s", "p1p", "p2s", "a1", "a1mini", "a2l", "h2d", "h2dpro", "h2s", "h2c",
         "u1", "j1", "artisan", "k1", "k1max", "k1c", "k2plus", "ender3", "ender3v3", "ender3v3se", "ender3v3ke",
-        "sv06", "sv07", "sv08", "xplus4", "xmax3", "xplus3", "kobra2", "kobra3", "neptune4", "neptune4pro", "centauricarbon",
+        "sv06", "sv07", "sv08", "xplus4", "xmax3", "xplus3", "kobra2", "kobra3", "kobras1", "neptune4", "neptune4pro", "centauricarbon",
+        "adventurer5m", "adventurer5mpro",
     ]
 
     // MARK: - What a file says
 
-    /// The printer names in a sliced file's comments: Orca, Bambu Studio and
-    /// PrusaSlicer's settings block, and Cura's header.
+    static func blank(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// The printer names in a sliced file's comments (`lib/gcode-parse.js
+    /// parsePrinterNames`): Orca, Bambu Studio and PrusaSlicer's model, then preset,
+    /// then Cura's header. The first of each.
     public static func names(inGcode text: String) -> [String] {
-        var out: [String] = []
-        text.enumerateLines { line, _ in
-            guard line.hasPrefix(";") else { return }
-            for key in ["printer_model", "printer_settings_id"] {
-                if let v = value(line, key) { add(v, to: &out) }
-            }
-            if line.hasPrefix(";TARGET_MACHINE.NAME:") { add(String(line.dropFirst(21)), to: &out) }
+        var model: String?, preset: String?, cura: String?
+        text.enumerateLines { line, stop in
+            if model == nil { model = value(line, "printer_model") }
+            if preset == nil { preset = value(line, "printer_settings_id") }
+            if cura == nil, line.hasPrefix(";TARGET_MACHINE.NAME:") { cura = String(line.dropFirst(21)) }
+            if model != nil, preset != nil { stop = true }
         }
+        var out: [String] = []
+        for v in [model, preset, cura] { if let v { add(v, to: &out) } }
         return out
     }
 
@@ -124,15 +142,18 @@ public enum PrinterIdentity {
     }
 
     private static func value(_ line: String, _ key: String) -> String? {
-        let body = line.dropFirst().drop { $0 == " " }
-        guard body.hasPrefix(key) else { return nil }
-        let rest = body.dropFirst(key.count).drop { $0 == " " }
-        guard rest.first == "=" else { return nil }
+        let space: (Character) -> Bool = { $0 == " " || $0 == "\t" }
+        var rest = line.drop(while: space)
+        guard rest.first == ";" else { return nil }
+        rest = rest.dropFirst().drop(while: space)
+        guard rest.prefix(key.count).lowercased() == key else { return nil }
+        rest = rest.dropFirst(key.count).drop(while: space)
+        guard rest.first == "=" || rest.first == ":" else { return nil }
         return String(rest.dropFirst())
     }
 
     private static func add(_ raw: String, to out: inout [String]) {
-        let v = raw.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\"")))
+        let v = String(raw.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\""))).prefix(200))
         if !v.isEmpty, !out.contains(v) { out.append(v) }
     }
 
@@ -143,38 +164,5 @@ public enum PrinterIdentity {
             if case .string(let s)? = o[$0], !s.trimmingCharacters(in: .whitespaces).isEmpty { return s }
             return nil
         }
-    }
-}
-
-extension KhaytEngine.SendCheck {
-    /// The shared rule's findings with this rule's answer about the printer.
-    ///
-    /// The shared `sliced-for-other` matches by words, so it calls an A1's file
-    /// fine for an A1 mini and "COREONE" wrong for a CORE One: here it is raised
-    /// for a different printer and dropped for the same one (unless the file's bed
-    /// is the bigger, which it also says). `strict`: nobody sees the warning, so
-    /// it holds the send.
-    public func judged(_ verdict: PrinterIdentity.Verdict, model: String?, machineBed: KhaytEngine.SendFinding.Size?,
-                       strict: Bool) -> KhaytEngine.SendCheck {
-        let code = "sliced-for-other"
-        var out = findings
-        if verdict == .same {
-            out.removeAll { $0.code == code && !Self.bigger($0.bed, than: machineBed) }
-        } else if verdict == .other, !out.contains(where: { $0.code == code }) {
-            out.append(.init(code: code, severity: "warn", slot: nil, want: nil, have: nil, model: model, bed: nil, over: nil))
-        }
-        if strict {
-            out = out.map { f in
-                f.code == code ? .init(code: f.code, severity: "block", slot: f.slot, want: f.want, have: f.have,
-                                       model: f.model, bed: f.bed, over: f.over) : f
-            }
-        }
-        return .init(findings: out, bounds: bounds, boundsSource: boundsSource)
-    }
-
-    /// `lib/send-checks.js slicedForChecks`: bigger however it is turned.
-    static func bigger(_ file: KhaytEngine.SendFinding.Size?, than machine: KhaytEngine.SendFinding.Size?) -> Bool {
-        guard let fx = file?.x, let fy = file?.y, let mx = machine?.x, let my = machine?.y, mx > 0, my > 0 else { return false }
-        return (fx > mx + 1 || fy > my + 1) && (fx > my + 1 || fy > mx + 1)
     }
 }

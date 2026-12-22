@@ -192,7 +192,7 @@ extension Shop {
             await SlicerPicture.add(to: gcode, from: input.model, engine: engine)
             // Whose printer did the slicer make it for? Asked here too, to remember a file
             // nobody can tell about; `sendToPrinter` is the stop.
-            if !sure, ForeignPrinter.verdict(await ForeignPrinter.sliced(gcode), for: machine, in: self) == .unknown {
+            if !sure, ForeignPrinter.verdict(await ForeignPrinter.facts(gcode).printerNames, for: machine, in: self) == .unknown {
                 unsureSends.insert(Self.unsureKey(model, machine.id))
             }
             await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId, route: .ownSlice(sure: sure))

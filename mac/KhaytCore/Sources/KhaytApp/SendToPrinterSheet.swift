@@ -36,8 +36,10 @@ struct SendToPrinterSheet: View {
     /// What the findings are about. Until it is this file on this printer, the
     /// button waits: a start pressed before the warning shows is a start unwarned.
     @State private var checkedFor = ""
-    /// Start was turned off because the file is for another printer.
-    @State private var startHeld = false
+    /// The file and printer Start went off for, because of a warning; and what it was.
+    @State private var startHeldFor = ""
+    @State private var startWas = true
+    private var startHeld: Bool { !startHeldFor.isEmpty }
     /// The model's own printer, against this one (`ForeignPrinter`).
     @State private var projectIs: PrinterIdentity.Verdict = .same
     @State private var projectModel = ""
@@ -82,7 +84,7 @@ struct SendToPrinterSheet: View {
                     }
                 }
                 Toggle(shop.words.callIt("mac.send_start"), isOn: $start)
-                if startHeld { StartHeldLine(words: shop.words) }
+                if startHeld { StartHeldLine(printer: machine?.name ?? "", words: shop.words) }
                 if slicesFirst, projectIs != .same, let machine {
                     ForeignProjectRows(verdict: projectIs, model: projectModel, printer: machine.name, words: shop.words,
                                        sure: Binding(get: { sure }, set: { sureOf = $0 ? asking : "" }),
@@ -204,20 +206,25 @@ struct SendToPrinterSheet: View {
             findings = []; check = .init(); return
         }
         let asked = asking
-        let found = await shop.sendCheck(file, on: machine, engine: engine) ?? .init()
+        let found = await shop.sendAnswer(file, on: machine, engine: engine, route: .sheet)
         let project = await ForeignPrinter.project(file)
         // The answer to a question the sheet has stopped asking is dropped.
         guard asked == asking else { return }
-        check = found
-        findings = found.findings
+        check = found?.check ?? .init()
+        findings = found?.answer.findings ?? found?.answer.blocked ?? []
         projectModel = project?.first ?? ""
         projectIs = project.map { ForeignPrinter.verdict($0, for: machine, in: shop) } ?? .same
         // Sliced before, and the sliced file did not say whose it was.
         if projectIs == .same, shop.unsureSends.contains(asked) { projectIs = .unknown }
-        // Sliced for another printer: it starts only if the shop turns that on now.
-        let foreign = findings.contains { $0.code == "sliced-for-other" }
-        if foreign, !startHeld { startHeld = true; start = false }
-        if !foreign, startHeld { startHeld = false; start = true }
+        // For another printer, or nobody can tell: it starts only if the shop turns that
+        // on now, for THIS file and printer.
+        if found?.answer.askStart == true {
+            if startHeldFor != asked {
+                if startHeldFor.isEmpty { startWas = start }
+                startHeldFor = asked
+                start = false
+            }
+        } else if startHeld { startHeldFor = ""; start = startWas }
         checkedFor = asked
     }
 
@@ -265,11 +272,12 @@ struct SendToPrinterSheet: View {
     }
 }
 
-/// Why Start went off: the file was sliced for another printer.
+/// Why Start went off: the file was sliced for another printer, or does not say.
 struct StartHeldLine: View {
+    let printer: String
     let words: Words
     var body: some View {
-        Text(words.callIt("mac.sf_start_off"))
+        Text(words.callIt("mac.sf_start_off", ["name": .string(printer)]))
             .font(TypeScale.caption()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }

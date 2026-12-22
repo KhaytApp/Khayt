@@ -144,26 +144,90 @@ struct ForeignPrinterTests {
         try Data(Self.a1.utf8).write(to: file)
         let outcome = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: true, byPhone: true)
         guard case .blocked = outcome else { Issue.record("not held: \(outcome)"); return }
-        let phone = try #require(await b.shop.sendFindings(file, on: machine, engine: engine, strict: true))
-        #expect(phone.first { $0.code == "sliced-for-other" }?.blocks == true)
-        let sheet = try #require(await b.shop.sendFindings(file, on: machine, engine: engine))
-        #expect(sheet.first { $0.code == "sliced-for-other" }?.severity == "warn")
-        #expect(!SendChecks.holds(sheet) && SendChecks.asksAnyway(sheet))
+        #expect(b.problem == Self.says(b, "mac.sc_sliced_for") + ". " + Self.says(b, "mac.sc_sliced_hint"))
+        let phone = try #require(await b.shop.sendAnswer(file, on: machine, engine: engine, route: .phone)).answer
+        #expect(!phone.send && phone.blocked.map(\.code) == ["sliced-for-other"])
+        let sheet = try #require(await b.shop.sendAnswer(file, on: machine, engine: engine, route: .sheet)).answer
+        #expect(sheet.send && sheet.askStart && !sheet.start)
+        #expect(SendChecks.asksAnyway(sheet.findings ?? []))
         // Its own file: nothing to say, from either.
         try Data(Self.u1.utf8).write(to: file)
-        let own = try #require(await b.shop.sendFindings(file, on: machine, engine: engine, strict: true))
-        #expect(!own.contains { $0.code == "sliced-for-other" })
+        let own = try #require(await b.shop.sendAnswer(file, on: machine, engine: engine, route: .phone)).answer
+        #expect(own.start && own.findings?.isEmpty == true)
+    }
+
+    @Test("from a phone, a file that names no printer may be sent and never started; one nobody read has no findings")
+    func phoneUnnamed() async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let engine = try #require(b.shop.engine), machine = try #require(b.shop.machines.first)
+        let file = b.dir.appending(path: "own.gcode")
+        try Data(Self.mute.utf8).write(to: file)
+        let started = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: true, byPhone: true)
+        #expect(started == .startRefused("not-checked"))
+        let answer = try #require(await b.shop.sendAnswer(file, on: machine, engine: engine, route: .phone)).answer
+        #expect(answer.send && !answer.start && answer.findings?.map(\.code) == ["not-checked"])
+        let held = try #require(await b.shop.sendAnswer(file, on: machine, engine: engine, route: .sheet)).answer
+        #expect(held.send && held.askStart, "the sheet turns Start off until it is ticked")
+        let nc = b.dir.appending(path: "own.nc")
+        try Data(Self.u1.utf8).write(to: nc)
+        let unread = try #require(await b.shop.sendAnswer(nc, on: machine, engine: engine, route: .phone)).answer
+        #expect(unread.findings == nil && unread.send && !unread.start)
+    }
+
+    @Test("not asked is not a pass: a printer that is not in the book takes nothing from a phone or from Khayt's own slice")
+    func notAsked() async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        b.shop.machineRows = []
+        let file = b.dir.appending(path: "own.gcode")
+        try Data(Self.u1.utf8).write(to: file)
+        for own in [false, true] {
+            let outcome = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: false, byPhone: !own, route: .ownSlice(sure: false))
+            guard case .blocked = outcome else { Issue.record("\(outcome)"); continue }
+        }
+    }
+
+    @Test("a .3mf is opened: whether there is G-code in it, and for which printer")
+    func insideA3mf() async throws {
+        let dir = ConverterTests.temp()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func pack(_ name: String, plate: String?, info: String?, config: String?) throws -> URL {
+            var members: [ZipWrite.Member] = [.init("3D/3dmodel.model", Data("<model/>".utf8))]
+            if let plate { members.append(.init("Metadata/plate_1.gcode", Data(plate.utf8))) }
+            if let info { members.append(.init("Metadata/slice_info.config", Data(info.utf8))) }
+            if let config { members.append(.init("Metadata/project_settings.config", Data(config.utf8))) }
+            let url = dir.appending(path: name)
+            try ZipWrite.archive(members).write(to: url)
+            return url
+        }
+        let n2s = #"<config><plate><metadata key="index" value="1"/><metadata key="printer_model_id" value="N2S"/></plate></config>"#
+        let a1 = #"{"printer_model":"Bambu Lab A1"}"#, mini = #"{"printer_model":"Bambu Lab A1 mini"}"#
+        let sliced = await ForeignPrinter.facts(try pack("a.gcode.3mf", plate: "G28\n", info: n2s, config: a1))
+        #expect(sliced.read && sliced.sliced == true && sliced.printerNames == ["Bambu Lab A1", "N2S"])
+        #expect(PrinterIdentity.verdict(file: sliced.printerNames, machine: ["Bambu Lab A1"]) == .same)
+        #expect(PrinterIdentity.verdict(file: sliced.printerNames, machine: ["Bambu Lab A1 mini"]) == .other)
+        // Changed after it was sliced: its two records disagree, so nobody can tell.
+        let mixed = await ForeignPrinter.facts(try pack("b.gcode.3mf", plate: "G28\n", info: n2s, config: mini))
+        #expect(PrinterIdentity.verdict(file: mixed.printerNames, machine: ["Bambu Lab A1"]) == .unknown)
+        // A name proves nothing, and neither does an empty plate.
+        let named = await ForeignPrinter.facts(try pack("c.gcode.3mf", plate: "", info: nil, config: a1))
+        #expect(named.read && named.sliced == false)
+        let broken = dir.appending(path: "d.gcode.3mf")
+        try Data("not a zip".utf8).write(to: broken)
+        #expect(await ForeignPrinter.facts(broken) == .init(name: "d.gcode.3mf", read: false))
     }
 
     @Test("both of the phone's checks are the strict one, and the sheet's tick names its file and printer")
     func wiring() throws {
         let phone = MenuCoverageTests.source("Shop+PhonePrinterSend.swift")
-        #expect(phone.matches(of: /await sendFindings\(/).count == 2)
-        #expect(phone.matches(of: /engine: engine, strict: true\)/).count == 2)
+        #expect(phone.matches(of: /await sendAnswer\(/).count == 2)
+        #expect(phone.matches(of: /engine: engine, route: \.phone\)/).count == 2)
         let sheet = MenuCoverageTests.source("SendToPrinterSheet.swift")
         #expect(sheet.contains("set: { sureOf = $0 ? asking : \"\" }"))
         #expect(sheet.contains("private var sure: Bool { !asking.isEmpty && sureOf == asking }"))
         #expect(sheet.contains("|| checkedFor != asking"), "Send is on before the warning can show")
-        #expect(sheet.contains("if foreign, !startHeld { startHeld = true; start = false }"))
+        #expect(sheet.contains("if startHeldFor != asked {"))
     }
 }

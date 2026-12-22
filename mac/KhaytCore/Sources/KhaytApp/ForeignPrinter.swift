@@ -16,6 +16,14 @@ enum ForeignPrinter {
         case ownSlice(sure: Bool)
         /// From a phone, here or through the relay: nobody sees the Mac's sheet.
         case phone
+
+        var rule: SendRule.Route {
+            switch self {
+            case .sheet: .window
+            case .ownSlice: .ownSlice
+            case .phone: .phone
+            }
+        }
     }
 
     /// The printer names a PROJECT carries. Nil for a model with no slicer settings
@@ -47,10 +55,34 @@ enum ForeignPrinter {
         }
     }
 
-    /// The printer names in a sliced file's comments. Empty when it is not plain
-    /// G-code or says none.
-    nonisolated static func sliced(_ url: URL) async -> [String] {
-        PrinterIdentity.names(inGcode: await SendChecks.gcodeText(url) ?? "")
+    /// What a file says of itself, read off the main thread: the printer it names, and for
+    /// a .3mf whether there is G-code in it.
+    nonisolated static func facts(_ url: URL) async -> SendRule.File {
+        let name = url.lastPathComponent
+        if url.pathExtension.lowercased() == "3mf" {
+            return await withCheckedContinuation { done in
+                DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: projectFacts(url)) }
+            }
+        }
+        guard let text = await SendChecks.gcodeText(url) else { return .init(name: name, read: false) }
+        return .init(name: name, read: true, printerNames: PrinterIdentity.names(inGcode: text))
+    }
+
+    /// Bambu's slicer keeps the G-code it made as `Metadata/plate_1.gcode`, and which
+    /// printer it was made for in `slice_info.config` (an id: "N2S" is an A1), beside the
+    /// project's own settings. When they disagree nobody can tell.
+    nonisolated static func projectFacts(_ url: URL) -> SendRule.File {
+        let name = url.lastPathComponent
+        guard let entries = try? Zip.entries(of: url) else { return .init(name: name, read: false) }
+        let sliced = entries.contains { $0.size > 0 && $0.name.wholeMatch(of: /(?i)\/?Metadata\/plate_\d+\.gcode/) != nil }
+        var names = projectNames(url) ?? []
+        if sliced, let info = SlicerRun.member(url, entries: entries, name: "Metadata/slice_info.config") {
+            for m in info.matches(of: /key="printer_model_id"\s+value="([^"]+)"/) {
+                let id = String(m.output.1)
+                if !names.contains(id) { names.append(id) }
+            }
+        }
+        return .init(name: name, read: true, printerNames: names, sliced: sliced)
     }
 
     @MainActor
@@ -72,16 +104,14 @@ enum ForeignPrinter {
         }
     }
 
-    /// Why a file Khayt just sliced may not go to `machine`; nil when it may.
+    /// Why the rule holds a send, in the shop's words.
     @MainActor
-    static func refusal(sliced names: [String], for machine: Machine, sure: Bool, in shop: Shop) -> String? {
-        let to: [String: JSONValue] = ["name": .string(machine.name)]
-        switch verdict(names, for: machine, in: shop) {
-        case .same: return nil
-        case .other:
-            return shop.words.callIt("mac.sf_sliced_other", to.merging(["model": .string(names.first ?? "")]) { a, _ in a })
-        case .unknown: return sure ? nil : shop.words.callIt("mac.sf_unknown", to)
-        }
+    static func said(_ f: KhaytEngine.SendFinding, route: Route, for machine: Machine, in shop: Shop) -> String {
+        let to: [String: JSONValue] = ["name": .string(machine.name), "model": .string(f.model ?? "")]
+        if case .ownSlice = route, f.code == "sliced-for-other", f.model != nil { return shop.words.callIt("mac.sf_sliced_other", to) }
+        if f.code == "not-checked" { return shop.words.callIt("mac.sf_unknown", to) }
+        let line = SendChecks.line(f, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine), words: shop.words)
+        return [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
     }
 }
 

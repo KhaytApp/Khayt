@@ -761,7 +761,7 @@ import KhaytCore
                 Divider()
                 ForeignProjectRows(verdict: .unknown, model: "", printer: "Big U1", words: words, sure: .constant(false), convert: nil)
                 Divider()
-                StartHeldLine(words: words)
+                StartHeldLine(printer: "Big U1", words: words)
             }
             .padding(18).frame(width: SendToPrinterSheet.width, alignment: .leading)
         }

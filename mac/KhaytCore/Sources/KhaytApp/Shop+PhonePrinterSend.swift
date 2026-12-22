@@ -180,7 +180,7 @@ extension Shop {
         var out: [JSONValue] = []
         for row in rows {
             var found: [KhaytEngine.SendFinding]?
-            if row.sendable, let url = urls[row.id] { found = await sendFindings(url, on: machine, engine: engine, strict: true) }
+            if row.sendable, let url = urls[row.id] { found = await sendAnswer(url, on: machine, engine: engine, route: .phone)?.answer.findings }
             out.append(Self.fileRowJSON(row, findings: found))
         }
         let why = phoneStartGate(machine)
@@ -191,8 +191,8 @@ extension Shop {
     }
 
     /// A files row as the phone reads it. `findings` on a sendable row: `[]` when
-    /// the shared check ran and found nothing, LEFT OUT only when it could not be
-    /// asked (nil), so a phone never reads "not checked" as "clean".
+    /// the shared check ran and found nothing, LEFT OUT when it could not be asked or the
+    /// file's contents were not read (nil: a .bgcode), so a phone never reads "not checked" as "clean".
     nonisolated static func fileRowJSON(_ row: PhonePrinterSend.Row, findings: [KhaytEngine.SendFinding]?) -> JSONValue {
         guard case .object(var o) = row.json else { return row.json }
         if row.sendable, let findings { o["findings"] = .array(findings.map(findingJSON)) }
@@ -292,10 +292,11 @@ extension Shop {
             let code = fit.code ?? "unsupported"
             return refuse(422, code, code == "wrong_kind" ? ["kind": fit.kind.map(JSONValue.string) ?? .null] : [:])
         }
-        let found = await sendFindings(url, on: machine, engine: engine, strict: true) ?? []
-        if found.contains(where: \.blocks) {
-            return refuse(422, "blocked", ["findings": .array(found.filter(\.blocks).map(Self.findingJSON))])
-        }
+        // Not asked is not a pass: "busy", which the phone asks again.
+        guard let asked = await sendAnswer(url, on: machine, engine: engine, route: .phone)?.answer else { return refuse(503, "busy") }
+        if !asked.send { return refuse(422, "blocked", ["findings": .array(asked.blocked.map(Self.findingJSON))]) }
+        // Nothing shows that the file is for this printer: it may be sent, not started.
+        if body.start, !asked.start { return refuse(409, "start-refused", ["why": .string("not-checked")]) }
         if body.start, let why = phoneStartGate(machine) {
             return refuse(409, "start-refused", ["why": .string(why)])
         }
