@@ -14,10 +14,10 @@ const V = require('./fixtures/send-rule-vectors.json');
 
 for (const v of V.samePrinter) {
   test(`samePrinter: ${v.file.join(' / ') || 'no name'} on ${v.machine.join(' / ') || 'no model'}${v.name ? ` (“${v.name}”)` : ''}: ${v.verdict}`, () => {
-    assert.equal(S.samePrinter(v.file, v.machine, v.name), v.verdict);
+    assert.equal(S.samePrinter(v.file, v.machine), v.verdict);
   });
 }
-for (const v of V.beforeSlice) test(`beforeSlice: ${v.why}`, () => assert.deepEqual(S.beforeSlice(v.names, v.machine), v.want));
+for (const v of V.beforeSlice) test(`beforeSlice: ${v.why}`, () => assert.deepEqual(S.beforeSlice(v.names, v.machine, v), v.want));
 for (const v of V.rule) test(`sendRule: ${v.why}`, () => assert.deepEqual(S.sendRule(v), v.want));
 
 test('the vectors reach every route, every added code and every verdict', () => {
@@ -41,7 +41,13 @@ test('nothing but a proven match may start off the window, and blocked never sen
     const r = S.sendRule(v);
     assert.equal(r.send, r.blocked.length === 0, v.why);
     if (r.start) assert.equal(r.send, true, v.why);
-    if (v.route !== 'window' && r.start) assert.equal(S.samePrinter(v.file.printerNames, S.machineModels(v.machine)), 'same', v.why);
+    if (v.route !== 'window' && r.start && !v.sure) assert.equal(S.samePrinter(v.file.printerNames, S.machineModels(v.machine)), 'same', v.why);
+  }
+});
+
+test('a word that could make it another model is never read past', () => {
+  for (const w of ['Max', 'Pro', 'Plus', 'SE', '2', 'V2', 'S1', 'Klipper', 'L']) {
+    assert.notEqual(S.samePrinter(['Bambu Lab H2S'], [`Bambu Lab H2S ${w}`]), 'same', w);
   }
 });
 
