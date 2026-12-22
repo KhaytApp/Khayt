@@ -1,2 +1,0 @@
-- Converter: files saved by newer versions of Bambu Studio, and by Snapmaker Orca 2.4, keep the right temperature and flow limit for each filament. A project mixing materials, such as PLA and PETG, could come out with one filament's temperature on another. If you converted a project that mixes materials from a newer Bambu Studio, convert it again before you print it.
-- Converter: when a file doesn't say which temperature belongs to which filament, nothing is converted and the message says why.
