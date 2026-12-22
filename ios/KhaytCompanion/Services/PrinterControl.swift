@@ -127,10 +127,24 @@ enum PrinterRoads {
     /// at worst it finds the printer already stopped. A Resume does not: the
     /// Mac may have done it, somebody may have paused the printer since, and
     /// the Wi-Fi request carries no id the Mac could know the second one by.
-    static func run(_ verb: PrinterVerb, macInReach: Bool, hasCloud: Bool, answersSoon: () async -> Bool,
-                    lan: () async -> Lan, cloud: () async -> PrinterReply) async -> PrinterReply {
+    ///
+    /// A Mac slower than the question (waking, busy) is still there: when the
+    /// cloud then brings no answer either, a Stop or Pause tries the Wi-Fi
+    /// after all. A Resume does not: the cloud may have delivered it.
+    ///
+    /// `age`: how long ago the tap was, by a clock that runs while the phone
+    /// sleeps. The Wi-Fi request carries no time the Mac could judge, so one
+    /// held up here past `freshFor` is never sent: it would act on whatever
+    /// prints by then.
+    static func run(_ verb: PrinterVerb, macInReach: Bool, hasCloud: Bool, age: () -> Duration,
+                    answersSoon: () async -> Bool, lan: () async -> Lan,
+                    cloud: () async -> PrinterReply) async -> PrinterReply {
         var tryLan = macInReach, mayBeDone = false
-        if tryLan, hasCloud { tryLan = await answersSoon() }
+        if tryLan, hasCloud {
+            tryLan = await answersSoon()
+            guard age() < freshFor else { return .failed("no-answer") }
+        }
+        let slow = macInReach && !tryLan
         if tryLan {
             switch await lan() {
             case .answered(let reply): return reply
@@ -142,10 +156,23 @@ enum PrinterRoads {
         }
         guard hasCloud else { return .failed("unreachable") }
         let reply = await cloud()
-        // The first one may have been done, so a no to the second does not say
-        // the printer was not stopped. "Nothing is printing" is still true.
-        if mayBeDone, !reply.ok, reply.reason != "no-job" { return .failed("no-answer") }
-        return reply
+        if mayBeDone { return afterOneThatMayBeDone(reply) }
+        guard slow, verb != .resume, !reply.ok, ["unreachable", "no-answer"].contains(reply.reason ?? ""),
+              age() < freshFor else { return reply }
+        switch await lan() {
+        case .answered(let second): return afterOneThatMayBeDone(second)
+        case .notDone: return reply
+        case .lost: return .failed("no-answer")
+        }
+    }
+
+    /// Both computers ignore a relayed command older than this, too.
+    static let freshFor: Duration = .seconds(120)
+
+    /// The first one may have been done, so a no to the second does not say
+    /// the printer was not stopped. "Nothing is printing" is still true.
+    private static func afterOneThatMayBeDone(_ reply: PrinterReply) -> PrinterReply {
+        reply.ok || reply.reason == "no-job" ? reply : .failed("no-answer")
     }
 
     /// A request that failed: did the Mac hear it?
@@ -164,8 +191,9 @@ extension KhaytAPIClient {
     /// Ask the Mac to pause, resume or stop the print on `machineId`.
     /// `now` is the tap's time, whatever is waited for before the command goes.
     func printer(_ verb: PrinterVerb, machineId: String, macInReach: Bool, now: Date = Date()) async -> PrinterReply {
-        let session = cloud
+        let session = cloud, tapped = ContinuousClock.now
         return await PrinterRoads.run(verb, macInReach: macInReach, hasCloud: session != nil,
+                                      age: { tapped.duration(to: .now) },
                                       answersSoon: { await macAnswersSoon() },
                                       lan: { await printerOverLAN(verb, machineId: machineId) },
                                       cloud: {

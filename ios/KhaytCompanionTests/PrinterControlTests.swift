@@ -31,9 +31,10 @@ final class PrinterControlTests: XCTestCase {
 
     /// Which roads a command took, in order.
     private func roads(_ verb: PrinterVerb, inReach: Bool = true, cloud: Bool = true, there: Bool = true,
-                       lan: PrinterRoads.Lan, second: PrinterReply = PrinterReply(ok: true, state: "cloud")) async -> (took: [String], reply: PrinterReply) {
-        var took: [String] = []
+                       ages: [Double] = [], lan: PrinterRoads.Lan, second: PrinterReply = PrinterReply(ok: true, state: "cloud")) async -> (took: [String], reply: PrinterReply) {
+        var took: [String] = [], ages = ages
         let reply = await PrinterRoads.run(verb, macInReach: inReach, hasCloud: cloud,
+                                           age: { .seconds(ages.isEmpty ? 1 : ages.removeFirst()) },
                                            answersSoon: { took.append("ask"); return there },
                                            lan: { took.append("lan"); return lan },
                                            cloud: { took.append("cloud"); return second })
@@ -75,6 +76,48 @@ final class PrinterControlTests: XCTestCase {
         XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.transport(URLError(.networkConnectionLost))), .lost)
         XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.transport(URLError(.cannotConnectToHost))), .notDone)
         XCTAssertEqual(PrinterRoads.failed(KhaytAPIError.unauthorized), .notDone)
+    }
+
+    /// The Mac was slower than the question and the cloud brought nothing: a
+    /// Stop must not be left untried on the Wi-Fi.
+    func testAStopTriesASlowMacWhenTheCloudBringsNothing() async {
+        let stopped = PrinterRoads.Lan.answered(PrinterReply(ok: true, state: "stopped"))
+        for reason in ["unreachable", "no-answer"] {
+            for verb in [PrinterVerb.stop, .pause] {
+                let slow = await roads(verb, there: false, lan: stopped, second: .failed(reason))
+                XCTAssertEqual(slow.took, ["ask", "cloud", "lan"], "\(verb) \(reason)")
+                XCTAssertEqual(slow.reply.state, "stopped")
+                // The cloud's may have been done: only a yes, or nothing printing, is news.
+                let no = await roads(verb, there: false, lan: .answered(.failed("busy")), second: .failed(reason))
+                XCTAssertEqual(no.reply, .failed("no-answer"))
+                let idle = await roads(verb, there: false, lan: .answered(.failed("no-job")), second: .failed(reason))
+                XCTAssertEqual(idle.reply.reason, "no-job")
+                let lost = await roads(verb, there: false, lan: .lost, second: .failed(reason))
+                XCTAssertEqual(lost.reply, .failed("no-answer"))
+                let gone = await roads(verb, there: false, lan: .notDone, second: .failed(reason))
+                XCTAssertEqual(gone.reply, .failed(reason))
+                let away = await roads(verb, inReach: false, lan: stopped, second: .failed(reason))
+                XCTAssertEqual(away.took, ["cloud"], "off the Wi-Fi there is nothing to try")
+            }
+            let resume = await roads(.resume, there: false, lan: stopped, second: .failed(reason))
+            XCTAssertEqual(resume.took, ["ask", "cloud"], "never a second Resume")
+        }
+        // The Mac heard it through the cloud and said no: that is the answer.
+        let heard = await roads(.stop, there: false, lan: stopped, second: .failed("busy"))
+        XCTAssertEqual(heard.took, ["ask", "cloud"])
+        XCTAssertEqual(heard.reply.reason, "busy")
+    }
+
+    /// The phone slept while it waited: what prints by then is another print.
+    func testACommandHeldUpOnThePhoneIsNotSentLate() async {
+        let done = PrinterRoads.Lan.answered(PrinterReply(ok: true))
+        for verb in PrinterVerb.allCases {
+            let asleep = await roads(verb, ages: [7200], lan: done)
+            XCTAssertEqual(asleep.took, ["ask"], "\(verb)")
+            XCTAssertEqual(asleep.reply, .failed("no-answer"))
+        }
+        let later = await roads(.stop, there: false, ages: [3, 7200], lan: done, second: .failed("no-answer"))
+        XCTAssertEqual(later.took, ["ask", "cloud"])
     }
 
     /// The first Stop's answer was lost: the second one's refusal is not news
