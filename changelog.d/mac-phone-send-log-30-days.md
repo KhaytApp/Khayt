@@ -1,0 +1,1 @@
+- **Mac: a print started from a phone is never started twice, even weeks later.** The Mac now remembers each start for 30 days instead of 24 hours, and refuses a send it could not write down before anything reaches the printer.

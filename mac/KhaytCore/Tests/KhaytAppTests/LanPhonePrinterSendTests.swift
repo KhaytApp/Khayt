@@ -157,7 +157,7 @@ struct LanPhonePrinterSendTests {
     @Test("a phone's send is not asked this Mac's staff lock: the phone's role is (beta.48 review, M4)")
     func phoneSendSkipsMacLock() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 1)) { shop, _ in
-            shop.phoneSends = PhoneSendLog(defaults: nil)
+            shop.phoneSends = PhoneSendLog(memoryOnly: true)
             shop.lockDefaults = UserDefaults(suiteName: "khayt.lock.test.\(UUID().uuidString)")!
             await shop.useLockFixture(operators: OperatorLockTests.staff(), settings: ["operatorLockEnabled": .bool(true)])
             // In memory only, and with no address: nothing here can reach a printer.
@@ -196,7 +196,7 @@ struct LanPhonePrinterSendTests {
     static func sampleShop() async -> Shop {
         let shop = Shop()
         shop.useEngine(OperatorLockTests.sharedEngine)
-        shop.phoneSends = PhoneSendLog(defaults: nil)
+        shop.phoneSends = PhoneSendLog(memoryOnly: true)
         await shop.load(.sample)
         return shop
     }
@@ -260,18 +260,84 @@ struct LanPhonePrinterSendTests {
 
     // MARK: - The send log
 
-    @Test("the log outlives a restart, forgets after 24 hours, and a failed upload never reads as printing")
-    func log() throws {
+    /// A log on a file of its own, read afresh as after a restart.
+    static func logOn(_ file: URL, legacy: UserDefaults? = nil) -> PhoneSendLog {
+        let log = PhoneSendLog(legacy: legacy)
+        log.keep(in: file)
+        return log
+    }
+    static func sendLogFolder() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-phone-sends-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    @Test("a send that cannot be written down is refused, before anything is asked of the printer")
+    func notSavedIsRefused() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let entry = PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "sending", at: now)
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        // A folder that is not there; then no file named at all.
+        let gone = Self.logOn(dir.appending(path: "missing/sends.json"))
+        #expect(!gone.put(Self.sendId, entry))
+        #expect(gone.entries.isEmpty, "not kept, so not claimed")
+        #expect(!PhoneSendLog(legacy: nil).put(Self.sendId, entry))
+
+        // A file that cannot be read: not written over, and nothing is sent.
+        let bad = dir.appending(path: "bad.json")
+        try Data("{ cut off".utf8).write(to: bad)
+        let log = Self.logOn(bad)
+        #expect(log.unreadable)
+        #expect(!log.put(Self.sendId, entry))
+        #expect(try Data(contentsOf: bad) == Data("{ cut off".utf8))
+
+        // In the route: the refusal comes before the machine, the job and the checks.
+        let src = try #require(try SendPathsAreCheckedTests.sources()
+            .first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        let refusal = try #require(src.range(of: "guard kept else { return refuse(503, PhoneSendLog.notSaved) }"))
+        let machine = try #require(src.range(of: "switch phoneSendMachine(machineId) {\n        case .failure(let r): return refuse("))
+        let send = try #require(src.range(of: "await self.sendToPrinter("))
+        #expect(refusal.lowerBound < machine.lowerBound && machine.lowerBound < send.lowerBound)
+    }
+
+    @Test("the log kept in the defaults until beta.48 is read once, then only the file is")
+    func legacyLogMoves() throws {
         let suite = "khayt-test-phone-sends-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
-        let log = PhoneSendLog(defaults: defaults)
-        log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
-        let restarted = PhoneSendLog(defaults: defaults)
+        let old = [Self.sendId: PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "printing", at: now)]
+        defaults.set(try JSONEncoder().encode(old), forKey: PhoneSendLog.legacyKey)
+        #expect(Self.logOn(file, legacy: defaults).entry(Self.sendId, now: now)?.state == "printing")
+        #expect(defaults.data(forKey: PhoneSendLog.legacyKey) == nil)
+        #expect(Self.logOn(file).entry(Self.sendId, now: now)?.state == "printing")
+    }
+
+    @Test("the log outlives a restart, holds a start for 30 days and a file for 24 hours, and a failed upload never reads as printing")
+    func log() throws {
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let fileOnly = PhonePrinterSend.Body(sendId: "file-only-send-0001", jobId: "S-1", file: "f3", start: false)
+        let day: TimeInterval = 24 * 3600
+        let log = Self.logOn(file)
+        #expect(log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now)))
+        #expect(log.put(fileOnly.sendId, .init(machineId: "M1", body: fileOnly, who: Self.me, state: "sent", at: now)))
+        let restarted = Self.logOn(file)
         #expect(restarted.entry(Self.sendId, now: now)?.body == body)
-        #expect(restarted.entry(Self.sendId, now: now.addingTimeInterval(24 * 3600)) == nil)
+        #expect(restarted.entry(Self.sendId, now: now.addingTimeInterval(30 * day - 1)) != nil)
+        #expect(restarted.entry(Self.sendId, now: now.addingTimeInterval(30 * day)) == nil)
+        #expect(restarted.entry(fileOnly.sendId, now: now.addingTimeInterval(day - 1)) != nil)
+        #expect(restarted.entry(fileOnly.sendId, now: now.addingTimeInterval(day)) == nil)
 
         let cases: [(Shop.SendOutcome, String, String?)] = [
             (.sent(started: true), "printing", nil), (.sent(started: false), "sent", nil),
@@ -279,17 +345,18 @@ struct LanPhonePrinterSendTests {
             (.startRefused("bed-not-clear"), "failed", "refused"), (.notSent, "failed", "send-failed"),
         ]
         for (outcome, state, reason) in cases {
-            let l = PhoneSendLog(defaults: nil)
+            let l = PhoneSendLog(memoryOnly: true)
             l.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
             l.finish(Self.sendId, outcome)
             let e = try #require(l.entry(Self.sendId, now: now))
             #expect(e.state == state && e.reason == reason, "\(outcome)")
         }
         // An old entry is dropped when the next is written.
-        let l = PhoneSendLog(defaults: nil)
-        l.put("old-send-id-0000000", .init(machineId: "M1", body: body, who: Self.me, state: "sent", at: now))
+        let l = PhoneSendLog(memoryOnly: true)
+        l.put(fileOnly.sendId, .init(machineId: "M1", body: fileOnly, who: Self.me, state: "sent", at: now))
+        l.put("old-start-id-000000", .init(machineId: "M1", body: body, who: Self.me, state: "printing", at: now))
         l.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now.addingTimeInterval(25 * 3600)))
-        #expect(Array(l.entries.keys) == [Self.sendId])
+        #expect(Set(l.entries.keys) == ["old-start-id-000000", Self.sendId], "the start is still held")
     }
 
     // MARK: - The one door, and the gate inside it
@@ -474,7 +541,7 @@ struct PhonePrinterSendReviewTests {
         let fn = try #require(src.range(of: "    func phonePrinterSend("))
         let body = String(src[fn.lowerBound...])
         let check = try #require(body.range(of: "if let held = phoneSends.entry(body.sendId, now: now)"))
-        let claim = try #require(body.range(of: "phoneSends.put(sendId, .init(machineId: machineId"))
+        let claim = try #require(body.range(of: "let kept = phoneSends.put(sendId, .init(machineId: machineId"))
         // Code only: the comments there say "await" on purpose.
         let code = body[check.lowerBound..<claim.lowerBound].split(separator: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
@@ -659,20 +726,20 @@ struct PhonePrinterSendReviewTests {
 
     @Test("a send still sending when the Mac starts again is said as failed, not left waiting")
     func cutOffAtLaunch() throws {
-        let suite = "khayt-test-phone-sends-cut-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let dir = try T.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
         let now = Date()
         let body = PhonePrinterSend.Body(sendId: T.sendId, jobId: "S-1", file: "f3", start: true)
-        let log = PhoneSendLog(defaults: defaults)
+        let log = T.logOn(file)
         log.put(T.sendId, .init(machineId: "M1", body: body, who: T.me, state: "sending", at: now))
         log.put("done-send-id-000000", .init(machineId: "M1", body: body, who: T.me, state: "sending", at: now))
         log.finish("done-send-id-000000", .sent(started: false))
-        let again = PhoneSendLog(defaults: defaults)
+        let again = T.logOn(file)
         let cut = try #require(again.entry(T.sendId, now: now))
         #expect(cut.state == "failed" && cut.reason == "send-failed")
         #expect(again.entry("done-send-id-000000", now: now)?.state == "sent")
-        #expect(PhoneSendLog(defaults: defaults).entry(T.sendId, now: now)?.state == "failed", "and saved so")
+        #expect(T.logOn(file).entry(T.sendId, now: now)?.state == "failed", "and saved so")
     }
 
     @Test("each relayed command is judged at the time it runs, not when the poll was answered")

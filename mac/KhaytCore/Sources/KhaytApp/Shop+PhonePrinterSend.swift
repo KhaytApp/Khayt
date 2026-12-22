@@ -21,8 +21,10 @@ import KhaytCore
 ///   the reason; nothing is uploaded "instead".
 /// - **Only a file this Mac listed for that job.** The phone sends back an id,
 ///   never a path; an id not in the job's list now is `404 no-file`.
-/// - **At most once per `sendId`** for 24 hours, across a restart
-///   (`PhoneSendLog`): a retry is told how the first went and sends nothing.
+/// - **At most once per `sendId`**, across a restart (`PhoneSendLog`): 30 days for
+///   a send that starts a print, 24 hours for one that only sends the file. A retry
+///   is told how the first went and sends nothing. A send this Mac cannot write
+///   down is refused before anything reaches the printer.
 ///
 /// Reached from `LanServer` (signed, enrolled phones whose role allows
 /// `machines:control` and the shop's per-printer "send") and from the cloud
@@ -201,6 +203,7 @@ extension Shop {
                           now: Date = Date()) async -> (Int, String) {
         // lock: system — a paired phone's send; the LAN route takes a signed enrolled device whose role allows machines:control and the shop's per-printer "send", the relay a sealed command from a write-role member holding the shop key; the phone's role is the authority, so this Mac's staff lock is not asked (sendToPrinter byPhone)
         guard engine != nil else { return Self.refuse(503, "busy") }
+        keepPhoneSendsOnDisk()
         let body: PhonePrinterSend.Body
         switch PhonePrinterSend.readBody(value) {
         case .bad(let field): return Self.refuse(400, "bad-body", ["field": field.map(JSONValue.string) ?? .null])
@@ -220,11 +223,14 @@ extension Shop {
         // while this one awaits the checks is a repeat, never a second send.
         // Every refusal below gives the claim back.
         let sendId = body.sendId
-        phoneSends.put(sendId, .init(machineId: machineId, body: body, who: who, state: "sending", at: now))
+        let kept = phoneSends.put(sendId, .init(machineId: machineId, body: body, who: who, state: "sending", at: now))
         func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
             phoneSends.release(sendId)
             return Self.refuse(status, reason, more)
         }
+        // NOT WRITTEN DOWN, NOT SENT: after a restart this Mac would not know the send,
+        // and the phone's retry would print it a second time.
+        guard kept else { return refuse(503, PhoneSendLog.notSaved) }
         if body.start, let relayedAt, now.timeIntervalSince(relayedAt) > Self.relayedStartMaxAge {
             return refuse(409, "stale")
         }
@@ -272,12 +278,20 @@ extension Shop {
         return (202, Self.jsonText(["ok": .bool(true), "sendId": .string(sendId), "state": .string("sending")]))
     }
 
+    /// The send log's file, beside the book this Mac has open. Named once, before the
+    /// log is first asked; the sample shop has no file and sends nothing.
+    func keepPhoneSendsOnDisk() {
+        guard let build = source.build else { return }
+        phoneSends.keep(in: build.storeURL.deletingLastPathComponent().appending(path: PhoneSendLog.fileName))
+    }
+
     // MARK: - GET /api/printer/sends/{sendId}
 
     /// Only to whoever made the send (`who`): another device asking is told
     /// there is no such send.
     func phonePrinterSendStatus(_ sendId: String, who: String, now: Date = Date()) -> (Int, String) {
         // lock: system — a paired phone reading how its send went; nothing is written
+        keepPhoneSendsOnDisk()
         guard PhonePrinterSend.isSendId(sendId), let held = phoneSends.entry(sendId, now: now), held.who == who else {
             return Self.refuse(404, "unknown-send")
         }
@@ -285,12 +299,25 @@ extension Shop {
     }
 }
 
-/// Every send a phone asked for in the last 24 hours, by `sendId`, kept in the
-/// defaults so a Mac restarted between a send and its retry still knows it.
+/// The sends phones asked for, by `sendId`, in a small file beside the book so a
+/// Mac restarted between a send and its retry still knows it. This Mac's own: never
+/// in the book, never synced.
+///
+/// A file, not the defaults (where it was until beta.48): a write to the defaults
+/// cannot say that it failed, and a send that cannot be written down is refused.
 @MainActor
 final class PhoneSendLog {
-    nonisolated static let keep: TimeInterval = 24 * 3600
-    nonisolated static let key = "phone.printerSends"
+    /// A send of the file only.
+    nonisolated static let keepFile: TimeInterval = 24 * 3600
+    /// A send that starts a print: a phone that asks again weeks later must not
+    /// print the job a second time.
+    nonisolated static let keepStart: TimeInterval = 30 * 24 * 3600
+    nonisolated static func keeps(start: Bool) -> TimeInterval { start ? keepStart : keepFile }
+    nonisolated static let fileName = "mac-phone-printer-sends.json"
+    /// Where the log was kept until beta.48; read once, then removed.
+    nonisolated static let legacyKey = "phone.printerSends"
+    /// Why a send was refused when it could not be written down.
+    nonisolated static let notSaved = "not-saved"
 
     struct Entry: Codable, Equatable {
         let machineId: String
@@ -329,15 +356,38 @@ final class PhoneSendLog {
     }
 
     private(set) var entries: [String: Entry] = [:]
-    private let defaults: UserDefaults?
+    private let memoryOnly: Bool
+    private let legacy: UserDefaults?
+    private var file: URL?
+    /// The file is there and could not be read: what it holds is not known, so
+    /// nothing may be sent and nothing is written over it.
+    private(set) var unreadable = false
 
-    /// `defaults` nil: kept in memory only (the tests).
-    init(defaults: UserDefaults? = .standard) {
-        self.defaults = defaults
-        if let data = defaults?.data(forKey: Self.key),
-           let stored = try? JSONDecoder().decode([String: Entry].self, from: data) {
-            entries = stored
+    /// `memoryOnly`: the tests that are not about the file.
+    init(memoryOnly: Bool = false, legacy: UserDefaults? = .standard) {
+        self.memoryOnly = memoryOnly
+        self.legacy = legacy
+    }
+
+    /// Names the file and reads it: the first call only, unless that read failed.
+    func keep(in url: URL) {
+        guard !memoryOnly, file == nil || unreadable else { return }
+        file = url
+        unreadable = false
+        var stored: [String: Entry] = [:]
+        if FileManager.default.fileExists(atPath: url.path) {
+            guard let data = try? Data(contentsOf: url),
+                  let read = try? JSONDecoder().decode([String: Entry].self, from: data) else {
+                unreadable = true
+                return
+            }
+            stored = read
         }
+        let old = legacy?.data(forKey: Self.legacyKey)
+        if let old, let before = try? JSONDecoder().decode([String: Entry].self, from: old) {
+            stored.merge(before) { mine, _ in mine }
+        }
+        entries = stored
         // A send still "sending" when this Mac started again was cut off by the
         // quit: it did not finish here, and nothing will finish it. Said as
         // failed, never left "sending" for a phone to wait on for a day.
@@ -348,19 +398,25 @@ final class PhoneSendLog {
             entries[id] = f
             cut = true
         }
-        if cut { save() }
+        if (cut || old != nil), save(), old != nil { legacy?.removeObject(forKey: Self.legacyKey) }
     }
 
     func entry(_ sendId: String, now: Date) -> Entry? {
         guard let e = entries[sendId] else { return nil }
-        return now.timeIntervalSince1970 - e.at < Self.keep ? e : nil
+        return now.timeIntervalSince1970 - e.at < Self.keeps(start: e.start) ? e : nil
     }
 
-    func put(_ sendId: String, _ entry: Entry) {
+    /// Whether the entry is on disk. When it is not, it is not held either.
+    @discardableResult
+    func put(_ sendId: String, _ entry: Entry) -> Bool {
         let now = entry.at
-        entries = entries.filter { now - $0.value.at < Self.keep }
+        entries = entries.filter { now - $0.value.at < Self.keeps(start: $0.value.start) }
         entries[sendId] = entry
-        save()
+        guard save() else {
+            entries.removeValue(forKey: sendId)
+            return false
+        }
+        return true
     }
 
     /// A claim given back: the send was refused before anything was sent.
@@ -384,9 +440,14 @@ final class PhoneSendLog {
         save()
     }
 
-    private func save() {
-        guard let defaults, let data = try? JSONEncoder().encode(entries) else { return }
-        defaults.set(data, forKey: Self.key)
+    /// Whole-file and atomic. False when it is not on disk.
+    @discardableResult
+    private func save() -> Bool {
+        // lock: system — this Mac's own record of what phones sent; not the book
+        if memoryOnly { return true }
+        guard let file, !unreadable, let data = try? JSONEncoder().encode(entries) else { return false }
+        do { try data.write(to: file, options: .atomic) } catch { return false }
+        return true
     }
 }
 
