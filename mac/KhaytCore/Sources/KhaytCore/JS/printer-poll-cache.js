@@ -248,8 +248,83 @@
     return { timeRemaining: Math.max(0, Math.round(a.left - (now - a.at) / 1000)), anchor: a };
   }
 
+  /** Silence longer than this may have held a whole print (review of Dec 22, H1). */
+  const GAP_MS = 90 * 1000;
+
+  /**
+   * Whether the printer was silent for more than GAP_MS before this answer. `held` ({from, to}) is
+   * when this computer was itself sending to it or commanding it, which its polls step aside for:
+   * a long upload is not silence, but time before or after it is.
+   */
+  function wasSilent(p, now, held) {
+    const last = p.error ? p.lastOkAt : p.lastUpdated;
+    if (!Number.isFinite(last)) return false;   // the first reading, or none ever: counted as a change already
+    const h = held && Number.isFinite(held.from) && Number.isFinite(held.to) && held.to > last && held.from <= now ? held : null;
+    return h ? h.from - last > GAP_MS || now - h.to > GAP_MS : now - last > GAP_MS;
+  }
+
+  const latest = (...times) => {
+    const known = times.filter((v) => typeof v === 'number' && Number.isFinite(v));
+    return known.length ? Math.max(...known) : null;
+  };
+  /** When the printer last changed what it was doing, as far as this computer can know (ms), or null. */
+  function changedAt(entry) {
+    const e = entry || {};
+    return latest(e.lastActivityAt, e.unheardUntil);
+  }
+  /**
+   * When something may last have reached its BED (ms), or null: the same, but a finished or failed
+   * print going to idle put nothing there, so "Bed is clear" said while it read "finished" stands;
+   * and progress that ROSE, even under an idle word, was a print (a fall is a file loaded or reset).
+   */
+  function bedTouchedAt(entry) {
+    const e = entry || {};
+    return latest(Number.isFinite(e.bedChangedAt) ? e.bedChangedAt : e.lastActivityAt, e.unheardUntil, e.progressRoseAt);
+  }
+
+  /** Progress falling from the first or more to under the second is a print begun again, not a step back. */
+  const WELL_IN_PCT = 10;
+  /** The busy words that say a print is on; the others (preparing, resuming, homing, updating) are on the way to or from one. */
+  const PRINTING_WORDS = ['printing', 'printing from sd', 'running', 'dropping', 'exposing', 'lifting',
+    'processing'];   // Duet's word for it
+  /** Where a printer rests: printing, paused, idle, finished; null for everything on the way between them. */
+  function restOf(cls, state) {
+    if (cls === 'busy') return PRINTING_WORDS.includes(stateWord(state)) ? 'printing' : null;
+    return cls === 'paused' || cls === 'idle' || cls === 'finished' ? cls : null;
+  }
+  const START_PCT = 5;
+
+  /** A print on its way in; and on its way out. */
+  const STARTING_WORDS = ['preparing', 'starting', 'slicing', 'sending file to sd', 'transferring', 'file checking', 'homing'];
+  const ENDING_WORDS = ['finishing', 'cancelling', 'canceling', 'stopping'];
+
+  /**
+   * Whether this answer shows a NEW print, given the last reading the printer RESTED in (`rest`:
+   * {cls, filename, progress}; so idle → preparing → printing counts, and printing A → preparing B →
+   * printing B by its name). It cancels a Stop said earlier (lib/cloud-printer-commands.js
+   * lateControl), so only what is certain counts: printing now, and another file, or from idle or
+   * finished, or the same file back at its start.
+   */
+  function beganNewPrint(rest, status, now) {
+    if (now !== 'printing' || !rest) return false;
+    const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : +v);
+    const was = num(rest.progress);
+    const is = num(status.progress);
+    const before = fileStem(rest.filename);
+    const after = fileStem(status.filename);
+    if (before && after && before !== after) return true;
+    if (rest.cls === 'idle' || rest.cls === 'finished') {
+      // One idle word in the middle of a print is not a new one: the same file simply went on.
+      return !(before && before === after && was !== null && is !== null && is >= WELL_IN_PCT && is >= was);
+    }
+    if (status.type === 'sdcp') return false;   // its progress may be a layer's, not the print's
+    // Read another way (Moonraker's layers, then its bytes), a lower figure is not a step back.
+    if ((rest.progressSource || '') !== (status.progressSource || '')) return false;
+    return was !== null && is !== null && was >= WELL_IN_PCT && is < START_PCT;
+  }
+
   /** A poll that answered. Fresh object — a previous `error` must not survive. */
-  function mergePollSuccess(prev, status, now) {
+  function mergePollSuccess(prev, status, now, held) {
     // "Not set up" (no address, a bad port, a missing serial: nothing was
     // asked) comes back as { ok: false, error } rather than a throw. It is
     // not an answer: it must not stamp lastOkAt (the Mac's not-set-up).
@@ -281,7 +356,29 @@
     const pct = status && Number.isFinite(+status.progress) ? +status.progress : null;
     const prevPct = p && Number.isFinite(+p.progress) ? +p.progress : null;
     const progressChangedAt = pct === prevPct && Number.isFinite(p.progressChangedAt) ? p.progressChangedAt : now;
+    // The bed's own two (bedTouchedAt).
+    const tidied = cls === 'idle' && (p.activityClass === 'finished' || p.activityClass === 'person');
+    const bedChangedAt = (keep || tidied) && Number.isFinite(p.bedChangedAt) ? p.bedChangedAt : now;
+    const progressRoseAt = (pct || 0) > (prevPct || 0) ? now : p.progressRoseAt;
     const ticked = anchorTimeLeft(p.timeLeftAnchor, status, now);
+    // Idle, silent, idle again: the word never changed, but nobody knows what happened between.
+    // Its own field: the dispatcher and the send checks read lastActivityAt as they always have.
+    const silent = wasSilent(p, now, held);
+    const unheardUntil = silent ? now : p.unheardUntil;
+    // When a new print was last SEEN to begin. Not across a silence: it may have begun hours ago.
+    const rests = restOf(cls, status && status.state);
+    const was = silent ? null : p.rest;
+    const began = beganNewPrint(was, status || {}, rests);
+    // Dated from the first word that it was on its way (a Stop tapped while the phone says
+    // "Preparing" is for that print), or from the end of this computer's own send, whichever came
+    // first; with neither, from this answer. A word that the one before is ending starts afresh.
+    const word = stateWord(status && status.state);
+    let startingAt = silent || ENDING_WORDS.includes(word) ? null : (p.startingAt || null);
+    if (startingAt === null && STARTING_WORDS.includes(word)) startingAt = now;
+    const sentAt = was && held && Number.isFinite(held.to) && held.to > was.at && held.to < now ? held.to : now;
+    const newPrintAt = began ? Math.min(sentAt, startingAt === null ? now : startingAt) : p.newPrintAt;
+    const rest = rests ? { cls: rests, filename: status.filename, progress: status.progress, progressSource: status.progressSource, at: now } : was;
+    if (rests) startingAt = null;
 
     return {
       ...(status || {}),
@@ -296,14 +393,27 @@
       activityClass: cls,
       lastActivityAt,
       progressChangedAt,
+      bedChangedAt,
+      ...(Number.isFinite(progressRoseAt) ? { progressRoseAt } : {}),
+      ...(Number.isFinite(unheardUntil) ? { unheardUntil } : {}),
+      ...(rest ? { rest } : {}),
+      ...(startingAt ? { startingAt } : {}),
+      ...(Number.isFinite(newPrintAt) ? { newPrintAt } : {}),
     };
   }
 
+  function printerActivity() {
+    return (typeof globalThis !== 'undefined' && globalThis.KhaytPrinterActivity)
+      || (typeof require === 'function' ? (() => { try { return require('./printer-activity.js'); } catch (_) { return null; } })() : null);
+  }
+  function stateWord(state) {
+    const PA = printerActivity();
+    return PA ? PA.word(state) : String(state || '').toLowerCase().trim();
+  }
   /** The word class of a state (printer-activity), else the word itself. */
   function activityClass(state) {
-    const PA = (typeof globalThis !== 'undefined' && globalThis.KhaytPrinterActivity)
-      || (typeof require === 'function' ? (() => { try { return require('./printer-activity.js'); } catch (_) { return null; } })() : null);
-    const w = PA ? PA.word(state) : String(state || '').toLowerCase().trim();
+    const PA = printerActivity();
+    const w = stateWord(state);
     return PA && Object.prototype.hasOwnProperty.call(PA.WORDS, w) ? PA.WORDS[w] : 'word:' + w;
   }
 
@@ -524,6 +634,7 @@
   }
 
   const api = {
+    GAP_MS, changedAt, bedTouchedAt,
     mergePollSuccess, mergePollFailure, failureCode, ERROR_CODES, isOffline, captureCompletion, endedAs,
     isPrintingState, isInJob, findCompletion, mergePersisted, COMPLETIONS_KEPT,
     completionsToPersist, restoreCompletions, completionIsNew,
