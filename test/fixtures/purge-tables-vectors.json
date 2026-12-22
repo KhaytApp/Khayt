@@ -1,0 +1,942 @@
+{
+ "about": "lib/mf-convert.js fitPurgeTables: one purge table and one multiplier per nozzle of the target. Written by scripts/write-purge-tables-vectors.js; do not edit by hand.",
+ "cases": [
+  {
+   "name": "one nozzle to one: nothing changes",
+   "targetId": "bambu-p1s",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "0.3"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "0.3"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "two nozzles to two: nothing changes",
+   "targetId": "bambu-h2d",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "300",
+     "500",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "0.8"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "300",
+     "500",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "0.8"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "one nozzle to an H2D: the table twice, the multiplier twice",
+   "targetId": "bambu-h2d",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "0.3"
+    ],
+    "flush_multiplier_fast": [
+     "1.2"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "0.3",
+     "0.3"
+    ],
+    "flush_multiplier_fast": [
+     "1.2",
+     "1.2"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "one nozzle to an H2D, the multiplier a single value",
+   "targetId": "bambu-h2d",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": "0.3"
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "0.3",
+     "0.3"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "one nozzle to an H2D, no multiplier in the file",
+   "targetId": "bambu-h2d",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "1"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "two nozzles to one: the larger of each pair, the larger multiplier",
+   "targetId": "bambu-p1s",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "300",
+     "500",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "0.8"
+    ],
+    "flush_multiplier_fast": [
+     "1.2",
+     "1.4"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "300",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ],
+    "flush_multiplier_fast": [
+     "1.4"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "two nozzles to the U1: one table, one multiplier",
+   "targetId": "snapmaker-u1",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "300",
+     "500",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "0.8"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "300",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "a U1 file has four nozzles and one table",
+   "targetId": "bambu-p1s",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "150",
+     "150",
+     "150",
+     "150",
+     "0",
+     "150",
+     "150",
+     "150",
+     "150",
+     "0",
+     "150",
+     "150",
+     "150",
+     "150",
+     "0"
+    ],
+    "flush_multiplier": "0.3",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4",
+     "0.4",
+     "0.4"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "150",
+     "150",
+     "150",
+     "150",
+     "0",
+     "150",
+     "150",
+     "150",
+     "150",
+     "0",
+     "150",
+     "150",
+     "150",
+     "150",
+     "0"
+    ],
+    "flush_multiplier": "0.3",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4",
+     "0.4",
+     "0.4"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "four nozzles, four tables and multipliers",
+   "targetId": "bambu-a1",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "300",
+     "500",
+     "0",
+     "0",
+     "200",
+     "600",
+     "0",
+     "0",
+     "300",
+     "500",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "1",
+     "1",
+     "1"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "300",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "a 4 x 4 table for two filaments is one wide table, read from its top left",
+   "targetId": "bambu-h2d",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "11",
+     "12",
+     "13",
+     "21",
+     "0",
+     "23",
+     "24",
+     "31",
+     "32",
+     "0",
+     "34",
+     "41",
+     "42",
+     "43",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "11",
+     "21",
+     "0",
+     "0",
+     "11",
+     "21",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "1"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "an older U1 file: 7 x 7 for four filaments",
+   "targetId": "bambu-p1s",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "101",
+     "102",
+     "103",
+     "104",
+     "105",
+     "106",
+     "107",
+     "0",
+     "109",
+     "110",
+     "111",
+     "112",
+     "113",
+     "114",
+     "115",
+     "0",
+     "117",
+     "118",
+     "119",
+     "120",
+     "121",
+     "122",
+     "123",
+     "0",
+     "125",
+     "126",
+     "127",
+     "128",
+     "129",
+     "130",
+     "131",
+     "0",
+     "133",
+     "134",
+     "135",
+     "136",
+     "137",
+     "138",
+     "139",
+     "0",
+     "141",
+     "142",
+     "143",
+     "144",
+     "145",
+     "146",
+     "147",
+     "0"
+    ],
+    "flush_multiplier": "0.3",
+    "flush_volumes_vector": [
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000",
+     "#00FF00"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "101",
+     "102",
+     "103",
+     "107",
+     "0",
+     "109",
+     "110",
+     "114",
+     "115",
+     "0",
+     "117",
+     "121",
+     "122",
+     "123",
+     "0"
+    ],
+    "flush_multiplier": "0.3",
+    "flush_volumes_vector": [
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140",
+     "140"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "two tables, no multiplier, two nozzles",
+   "targetId": "bambu-a1-mini",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "101",
+     "102",
+     "103",
+     "0",
+     "105",
+     "106",
+     "107",
+     "0",
+     "0",
+     "110",
+     "111",
+     "112",
+     "0",
+     "114",
+     "115",
+     "116",
+     "0"
+    ],
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "110",
+     "111",
+     "112",
+     "0",
+     "114",
+     "115",
+     "116",
+     "0"
+    ],
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "a table for fewer filaments: the rest is the default, and said",
+   "targetId": "bambu-p1s",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "280",
+     "600",
+     "0",
+     "280",
+     "280",
+     "280",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "defaulted": true
+  },
+  {
+   "name": "a length no table has: all default, and said",
+   "targetId": "bambu-h2d",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "280",
+     "280",
+     "0",
+     "0",
+     "280",
+     "280",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "1"
+    ]
+   },
+   "defaulted": true
+  },
+  {
+   "name": "a value that is not a number: the default, and said",
+   "targetId": "bambu-p1s",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "nil",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "280",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "defaulted": true
+  },
+  {
+   "name": "a 0 between two colours: the default, and said",
+   "targetId": "bambu-h2d",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "0",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "280",
+     "600",
+     "0",
+     "0",
+     "280",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "1"
+    ]
+   },
+   "defaulted": true
+  },
+  {
+   "name": "a 0 between two spools of the same colour and material stays",
+   "targetId": "bambu-h2d",
+   "input": {
+    "filament_colour": [
+     "#FF0000",
+     "#ff0000"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#FF0000",
+     "#ff0000"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1",
+     "1"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "the same colour in two materials: the default, and said",
+   "targetId": "bambu-p1s",
+   "input": {
+    "filament_colour": [
+     "#FF0000",
+     "#FF0000"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ],
+    "filament_type": [
+     "PLA",
+     "PETG"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#FF0000",
+     "#FF0000"
+    ],
+    "flush_volumes_matrix": [
+     "0",
+     "280",
+     "280",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ],
+    "filament_type": [
+     "PLA",
+     "PETG"
+    ]
+   },
+   "defaulted": true
+  },
+  {
+   "name": "no filaments known: left alone",
+   "targetId": "bambu-h2d",
+   "input": {
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "output": {
+    "flush_volumes_matrix": [
+     "0",
+     "200",
+     "600",
+     "0"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "defaulted": false
+  },
+  {
+   "name": "no table: the slicer uses its own",
+   "targetId": "bambu-p1s",
+   "input": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "output": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "flush_multiplier": [
+     "1"
+    ]
+   },
+   "defaulted": false
+  }
+ ]
+}

@@ -203,6 +203,7 @@
   "conv.prusa_reconvert": "Die Einstellungen in dieser Datei sind unvollständig oder gehören zu einem anderen Drucker, vermutlich weil sie schon einmal konvertiert wurde. Wenn Sie die Originaldatei noch haben, konvertieren Sie stattdessen diese.",
   "conv.prusa_pick_first": "Die Drucker-, Filament- und Druckeinstellungen dieser Datei gehören zu einem anderen Drucker und werden deshalb weggelassen. Wählen Sie in PrusaSlicer zuerst {t} und Ihr Filament und öffnen Sie die Datei dann als Projekt. Form, Bemalung und Werkzeugnummern bleiben erhalten.",
   "conv.prusa_layout": "Prüfen Sie vor dem Slicen die Anordnung in PrusaSlicer: Schieben Sie den Reinigungsturm vom Modell weg und nutzen Sie „Anordnen“, wenn Teile neben dem Druckbett liegen. Teile, die im Bett versenkt sind, werden darauf angehoben. Fragt PrusaSlicer nach Objekten auf mehreren Höhen, antworten Sie mit Nein.",
+  "conv.purge_default": "Einige Spülmengen in dieser Datei fehlten oder können nicht stimmen und sind deshalb auf 280 mm³ gesetzt. Prüfen Sie die Spülvolumen im Slicer, bevor Sie drucken.",
   "conv.prusa_batch_note": "Dateien, die für einen anderen Prusa eingerichtet sind, werden ohne Drucker-, Filament- und Druckeinstellungen gespeichert: Diese wählen Sie in PrusaSlicer.",
   "conv.tool": "Werkzeug",
   "conv.prusa_unused": "nicht benutzt",

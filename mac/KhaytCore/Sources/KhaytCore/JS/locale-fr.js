@@ -203,6 +203,7 @@
   "conv.prusa_reconvert": "Les réglages de ce fichier sont incomplets ou appartiennent à une autre imprimante, sans doute parce qu’il a déjà été converti. Si vous avez encore le fichier d’origine, convertissez plutôt celui-là.",
   "conv.prusa_pick_first": "Les réglages d’imprimante, de filament et d’impression de ce fichier appartiennent à une autre imprimante : ils sont donc retirés. Dans PrusaSlicer, choisissez d’abord {t} et votre filament, puis ouvrez le fichier comme projet. La forme, la peinture et les numéros d’outil sont conservés.",
   "conv.prusa_layout": "Vérifiez la disposition dans PrusaSlicer avant de trancher : éloignez la tour de purge du modèle et utilisez Agencer si des pièces sont hors du plateau. Les pièces enfoncées dans le plateau sont remontées dessus. Si PrusaSlicer vous interroge sur des objets à plusieurs hauteurs, répondez Non.",
+  "conv.purge_default": "Certaines quantités de purge de ce fichier manquaient ou ne peuvent pas être justes ; elles sont donc réglées sur 280 mm³. Vérifiez les volumes de purge dans votre slicer avant d’imprimer.",
   "conv.prusa_batch_note": "Les fichiers préparés pour une autre Prusa sont enregistrés sans leurs réglages d’imprimante, de filament et d’impression : vous les choisissez dans PrusaSlicer.",
   "conv.tool": "Outil",
   "conv.prusa_unused": "inutilisé",

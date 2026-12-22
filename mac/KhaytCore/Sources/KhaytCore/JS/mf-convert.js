@@ -1617,6 +1617,94 @@
     return typeof v === 'number' ? nv : String(nv);
   }
 
+  // ── PURGE TABLES ─────────────────────────────────────────────────────────────────────────────
+  const PURGE_DEFAULT = '280'; // what Orca writes for an untuned pair
+  /** How many nozzles, so purge tables and multipliers, the target's slicer counts: the H2D has two (a shop's own profile by its model name).
+   *  The U1 has four hot ends and ONE table (Snapmaker Orca reads one table and one multiplier). */
+  const purgeTablesOf = (target) => (target && /^Bambu Lab (H2D|H2C|X2D)\b/.test(String(target.printerModel || '')) ? 2 : 1);
+
+  /**
+   * THE PURGE TABLES FOLLOW THE TARGET'S NOZZLES. flush_volumes_matrix holds one n x n table per
+   * nozzle and flush_multiplier one value per table. Bambu Studio and OrcaSlicer divide the list by
+   * the number of multipliers without checking: with a wrong count they refuse to export, or resize
+   * the list with the wrong width, which leaves pairs of filaments with NO purge between them.
+   * Two tables into one give the larger volume of each pair; one into two is written twice.
+   * Which part of a source list is whose, in this order: as many tables as multipliers (the U1 has
+   * four nozzles and one table), else one table; a wider table (an older U1 file's 7 x 7 for four
+   * filaments) is read from its top left, as the slicers do; then any whole number of tables.
+   * What no reading explains gets PURGE_DEFAULT, and `defaulted` says so: the maker is told. So does
+   * a 0 between two filaments of another colour or material: they would print into each other.
+   * Run BEFORE anything moves the filaments: the source's order is what makes the list readable.
+   * @returns {{changed: boolean, defaulted: boolean}}
+   */
+  function fitPurgeTables(obj, target) {
+    const cols = Array.isArray(obj.filament_colour) ? obj.filament_colour : (Array.isArray(obj.filament_type) ? obj.filament_type : []);
+    const n = cols.length, want = purgeTablesOf(target);
+    const res = { changed: false, defaulted: false };
+    if (!n) return res;
+    const src = Array.isArray(obj.flush_volumes_matrix) && obj.flush_volumes_matrix.length ? obj.flush_volumes_matrix : null;
+    const good = (v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+    const mults = [].concat(obj.flush_multiplier == null ? [] : obj.flush_multiplier).length;
+    if (src) {
+      const said = mults || (Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length : 1);
+      const width = (b) => { const k = Math.round(Math.sqrt(src.length / b)); return k * k * b === src.length ? k : 0; };
+      let b = 0, k = 0;
+      for (const fits of [(w) => w === n, (w) => w > n]) {
+        for (const c of [said, 1]) if (!b && fits(width(c))) { b = c; k = width(c); }
+      }
+      if (!b && src.length % (n * n) === 0) { b = src.length / (n * n); k = n; }
+      if (!b) for (const c of [said, 1]) if (!b && width(c)) { b = c; k = width(c); }
+      const at = (z, i, j) => (b && i < k && j < k ? src[z * k * k + i * k + j] : null);
+      const types = Array.isArray(obj.filament_type) ? obj.filament_type : [];
+      const word = (v) => String(v == null ? '' : v).trim().toLowerCase();
+      const same = (i, j) => i === j || (word(cols[i]) === word(cols[j]) && word(types[i]) === word(types[j]));
+      const pair = (z, i, j) => {
+        const from = b === want ? [z] : Array.from({ length: b || 1 }, (_, x) => x);
+        const own = from.map((x) => at(x, i, j)).filter((v) => good(v) && (Number(v) > 0 || same(i, j)));
+        if (own.length === from.length) return own.reduce((a, v) => (Number(v) > Number(a) ? v : a));
+        if (i === j) return '0';
+        res.defaulted = true;
+        return own.reduce((a, v) => (Number(v) > Number(a) ? v : a), PURGE_DEFAULT);
+      };
+      const out = [];
+      for (let z = 0; z < want; z++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push(pair(z, i, j));
+      if (out.length !== src.length || out.some((v, x) => v !== src[x])) { obj.flush_volumes_matrix = out; res.changed = true; }
+      const vec = obj.flush_volumes_vector;
+      if (Array.isArray(vec) && vec.length !== 2 * n) {
+        obj.flush_volumes_vector = Array.from({ length: 2 * n }, (_, x) => (good(vec[x]) ? vec[x] : '140'));
+        res.changed = true;
+      }
+    }
+    for (const key of ['flush_multiplier', 'flush_multiplier_fast']) {
+      const cur = obj[key];
+      if (cur == null && !(want > 1 && src && key === 'flush_multiplier')) continue; // the slicer's own
+      const list = [].concat(cur == null ? [] : cur);
+      if (list.length === want || (!Array.isArray(cur) && want === 1)) continue;
+      const own = list.filter(good);
+      const top = own.length ? own.reduce((a, v) => (Number(v) > Number(a) ? v : a)) : '1';
+      obj[key] = new Array(want).fill(String(top));
+      res.changed = true;
+    }
+    return res;
+  }
+
+  /**
+   * The nozzles themselves, on another printer than the file's: as many nozzle_diameter entries as
+   * the target has, and its flow types all Standard. Bambu Studio picks the speeds by
+   * extruder_nozzle_stats before nozzle_volume_type, so the two always say the same. The U1 has its
+   * own (applyPrinterIdentity).
+   */
+  function fitNozzles(obj, target) {
+    if (isU1Target(target) || !target.printerModel || obj.printer_model === target.printerModel) return false;
+    const want = purgeTablesOf(target), before = JSON.stringify([obj.nozzle_diameter, obj.nozzle_volume_type, obj.extruder_nozzle_stats]);
+    if (Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length !== want : obj.nozzle_diameter != null && want > 1) {
+      obj.nozzle_diameter = new Array(want).fill([].concat(obj.nozzle_diameter)[0]);
+    }
+    if (obj.nozzle_volume_type != null) obj.nozzle_volume_type = new Array(want).fill('Standard');
+    if (obj.extruder_nozzle_stats != null) obj.extruder_nozzle_stats = new Array(want).fill('Standard#1');
+    return JSON.stringify([obj.nozzle_diameter, obj.nozzle_volume_type, obj.extruder_nozzle_stats]) !== before;
+  }
+
   /** An n×n matrix (or e stacked ones), flattened, reindexed on both axes. Null if not that shape. */
   function reshapeSquare(arr, srcOf, n) {
     const blk = n * n;
@@ -2603,8 +2691,7 @@
    * So an Orca target always gets exactly n x n: 0 on the diagonal; the creator's own value for a
    * pair the file's matrix already has (the earlier re-index put it in the output's filament
    * order); for any other pair the U1 reference's (on the U1), else 280, what Orca writes for an
-   * untuned pair. A matrix with one n x n block per nozzle (Bambu's multi-nozzle machines) gives
-   * its first block. The vector keeps its own values and is filled to 2n (the U1's, else 140).
+   * untuned pair. fitPurgeTables has already made one table of a two-nozzle source's. The vector keeps its own values and is filled to 2n (the U1's, else 140).
    * Returns whether anything changed.
    */
   function fitFlushMatrix(obj, target, report) {
@@ -3109,11 +3196,20 @@
     // One value per filament before anything reads or moves them (see oneValuePerFilament). A Bambu
     // printer's slicer reads its own long lists, so those stay whole there while no filament moves
     // (Snapmaker Orca's never do), and an unclear one is left as it is: the slot map and the merge
-    // below refuse it on their own (hasVariantArrays).
+    // below refuse it on their own (hasVariantArrays). The purge tables too (fitPurgeTables).
+    let purgeDefaulted = opts.purgeDefaulted === true;
     if (mode === 'retarget' && (target.flavour === 'orca' || target.flavour === 'bambu')) {
       const at = members.findIndex((m) => /project_settings\.config$/i.test(m.name) && m.data != null);
       const proj = at >= 0 ? tryJson(members[at].data.toString('utf8')) : null;
       const count = proj && Array.isArray(proj.filament_colour) ? proj.filament_colour.length : 0;
+      if (proj) {
+        const purge = fitPurgeTables(proj, target);
+        purgeDefaulted = purgeDefaulted || purge.defaulted;
+        if (fitNozzles(proj, target) || purge.changed) {
+          members = members.slice();
+          members[at] = { name: members[at].name, data: JSON.stringify(proj, null, 4) };
+        }
+      }
       const moves = (Array.isArray(opts.slotMap) && opts.slotMap.some((s, i) => s !== i))
         || ((opts.mergeToSlots || Array.isArray(opts.plateColours)) && target.maxColors >= 1 && count > target.maxColors); // as planMerge
       if (count) {
@@ -3138,11 +3234,16 @@
     // Not for a Bambu/Orca → PrusaSlicer project: that writes its own config, and its plan already
     // takes any slot below the tool count, the spool colours included (prusa-project plan).
     if (mode === 'retarget' && opts.growToSlots && !notices.length && !(prusaProject && prusaProject.applies(flavour, target, members))) {
-      const grown = growForSpools(members, opts, flavour);
+      const grown = growForSpools(members, purgeDefaulted ? Object.assign({}, opts, { purgeDefaulted }) : opts, flavour);
       if (grown) return grown;
     }
     const filaments = extractFilaments(members);
     const report = { flavour, target: target.id, targetName: target.name, mode, fieldsChanged: [], colorsRemapped: 0, warnings: [], notices: [] };
+    if (purgeDefaulted) {
+      const note = profiles.purgeNotice();
+      report.notices.push(note);
+      report.warnings.push(note.text);
+    }
 
     // The members themselves, not copies of their bytes: an entry that survives to the
     // end untouched still carries its `src`, and gets copied across still compressed.
@@ -3757,7 +3858,7 @@
     });
   }
 
-  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
+  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

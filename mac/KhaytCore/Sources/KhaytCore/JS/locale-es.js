@@ -203,6 +203,7 @@
   "conv.prusa_reconvert": "Los ajustes de este archivo están incompletos o son de otra impresora, probablemente porque ya se convirtió antes. Si aún tienes el archivo original, convierte ese.",
   "conv.prusa_pick_first": "Los ajustes de impresora, filamento e impresión de este archivo son de otra impresora, así que se omiten. En PrusaSlicer, elige primero {t} y tu filamento y después abre el archivo como proyecto. Se conservan la forma, el pintado y los números de herramienta.",
   "conv.prusa_layout": "Revisa la disposición en PrusaSlicer antes de laminar: aparta la torre de purga del modelo y usa Organizar si hay piezas fuera de la cama. Las piezas hundidas en la cama se suben sobre ella. Si PrusaSlicer pregunta por objetos a varias alturas, responde No.",
+  "conv.purge_default": "Algunas cantidades de purga de este archivo faltaban o no pueden ser correctas, así que se han fijado en 280 mm³. Revisa los volúmenes de purga en tu laminador antes de imprimir.",
   "conv.prusa_batch_note": "Los archivos preparados para otra Prusa se guardan sin sus ajustes de impresora, filamento e impresión: los eliges en PrusaSlicer.",
   "conv.tool": "Herramienta",
   "conv.prusa_unused": "sin usar",

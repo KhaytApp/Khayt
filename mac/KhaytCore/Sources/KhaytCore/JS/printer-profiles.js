@@ -409,6 +409,7 @@ const NOTICE_EN = {
   prusa_reconvert: 'The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead.',
   prusa_pick_first: 'This file\u2019s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose {t} and your filament, then open the file as a project. The shape, painting and tool numbers are kept.',
   prusa_layout: 'Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No.',
+  purge_default: 'Some purge amounts in this file were missing or can\u2019t be right, so they are set to 280 mm³. Check the flushing volumes in your slicer before you print.',
 };
 
 /** What to tell the maker about a PrusaSlicer project aimed at `target`: [{ code, vars, text }], in order; [] = nothing. */
@@ -421,7 +422,10 @@ function prusaNotices(facts, target) {
   }));
 }
 
-const api = { PROFILES, prusaSettingsOf, prusaNotices, GENERIC, FLAVOURS, listProfiles, getProfile, customProfile, configFamily,
+/** The file's purge tables did not fit its filaments (lib/mf-convert.js fitPurgeTables). */
+function purgeNotice() { return { code: 'purge_default', vars: {}, text: NOTICE_EN.purge_default }; }
+
+const api = { PROFILES, prusaSettingsOf, prusaNotices, purgeNotice, GENERIC, FLAVOURS, listProfiles, getProfile, customProfile, configFamily,
   isPrusaProjectTarget, compatibleWith, isCrossEcosystem, fullSpectrumCapable, bandSwapEligible,
   prusaProjectReady: false };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;

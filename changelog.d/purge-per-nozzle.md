@@ -1,0 +1,3 @@
+- Converting a Bambu project between a printer with one nozzle and one with two (H2D, H2C, X2D) now keeps the purge amounts of the file. Before, the file had the wrong number of purge tables: Bambu Studio replaced your amounts with its own, and changing the filaments there could mix them up. If you still have such a converted file, convert it again from the original.
+- An H2D project sent to the Snapmaker U1 slices in OrcaSlicer 2.5 again. Before, OrcaSlicer stopped with "Flush volumes matrix do not match to the correct size!".
+- If some of a file's purge amounts are missing or can't be right, Khayt sets them to 280 mm³ and tells you to check them before printing.

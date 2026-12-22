@@ -203,6 +203,7 @@
   "conv.prusa_reconvert": "The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead.",
   "conv.prusa_pick_first": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose {t} and your filament, then open the file as a project. The shape, painting and tool numbers are kept.",
   "conv.prusa_layout": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No.",
+  "conv.purge_default": "Some purge amounts in this file were missing or can’t be right, so they are set to 280 mm³. Check the flushing volumes in your slicer before you print.",
   "conv.prusa_batch_note": "Files set up for a different Prusa are saved without their printer, filament and print settings: you choose those in PrusaSlicer.",
   "conv.tool": "Tool",
   "conv.prusa_unused": "not used",

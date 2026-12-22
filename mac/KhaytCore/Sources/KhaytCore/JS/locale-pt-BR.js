@@ -203,6 +203,7 @@
   "conv.prusa_reconvert": "As configurações deste arquivo estão incompletas ou são de outra impressora, provavelmente porque ele já foi convertido antes. Se você ainda tem o arquivo original, converta esse.",
   "conv.prusa_pick_first": "As configurações de impressora, filamento e impressão deste arquivo são de outra impressora, por isso ficam de fora. No PrusaSlicer, escolha primeiro {t} e o seu filamento e depois abra o arquivo como projeto. A forma, a pintura e os números das ferramentas são mantidos.",
   "conv.prusa_layout": "Confira a disposição no PrusaSlicer antes de fatiar: afaste a torre de purga do modelo e use Organizar se houver peças fora da mesa. Peças afundadas na mesa são erguidas sobre ela. Se o PrusaSlicer perguntar sobre objetos em várias alturas, responda Não.",
+  "conv.purge_default": "Algumas quantidades de purga deste arquivo faltavam ou não podem estar certas, por isso foram definidas como 280 mm³. Confira os volumes de purga no seu fatiador antes de imprimir.",
   "conv.prusa_batch_note": "Arquivos preparados para outra Prusa são salvos sem as configurações de impressora, filamento e impressão: você as escolhe no PrusaSlicer.",
   "conv.tool": "Ferramenta",
   "conv.prusa_unused": "não usada",

@@ -203,6 +203,7 @@
   "conv.prusa_reconvert": "Bu dosyadaki ayarlar eksik ya da başka bir yazıcıya ait; büyük olasılıkla dosya daha önce dönüştürülmüş. Özgün dosya hâlâ sizdeyse onu dönüştürün.",
   "conv.prusa_pick_first": "Bu dosyanın yazıcı, filament ve baskı ayarları başka bir yazıcıya ait olduğu için çıkarılır. PrusaSlicer'da önce {t} yazıcısını ve filamentinizi seçin, sonra dosyayı proje olarak açın. Şekil, boyama ve takım numaraları korunur.",
   "conv.prusa_layout": "Dilimlemeden önce PrusaSlicer'da yerleşimi kontrol edin: temizleme kulesini modelden uzaklaştırın, tabla dışında kalan parça varsa Düzenle'yi kullanın. Tablaya gömülü parçalar tablanın üstüne kaldırılır. PrusaSlicer birden çok yükseklikteki nesneleri sorarsa Hayır deyin.",
+  "conv.purge_default": "Bu dosyadaki bazı temizleme miktarları eksikti veya doğru olamaz, bu yüzden 280 mm³ olarak ayarlandı. Yazdırmadan önce dilimleyicinizde temizleme hacimlerini kontrol edin.",
   "conv.prusa_batch_note": "Başka bir Prusa için hazırlanmış dosyalar yazıcı, filament ve baskı ayarları olmadan kaydedilir: bunları PrusaSlicer'da seçersiniz.",
   "conv.tool": "Araç",
   "conv.prusa_unused": "kullanılmıyor",

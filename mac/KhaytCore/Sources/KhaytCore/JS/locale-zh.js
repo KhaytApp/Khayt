@@ -203,6 +203,7 @@
   "conv.prusa_reconvert": "此文件中的设置不完整或属于另一台打印机，很可能是因为它之前已转换过。如果您还有原始文件，请改为转换原始文件。",
   "conv.prusa_pick_first": "此文件的打印机、耗材和打印设置属于另一台打印机，因此会被去除。请在 PrusaSlicer 中先选择 {t} 和您的耗材，再将文件作为项目打开。形状、上色和工具编号都会保留。",
   "conv.prusa_layout": "切片前请在 PrusaSlicer 中检查布局：把擦料塔移到不碰模型的位置；如有零件在热床之外，请使用“排列”。沉入热床的零件会被抬到床面上。如果 PrusaSlicer 询问多个高度的对象，请选择“否”。",
+  "conv.purge_default": "此文件中的部分冲刷量缺失或不正确，因此已设为 280 mm³。打印前请在切片软件中检查冲刷体积。",
   "conv.prusa_batch_note": "为其他 Prusa 准备的文件在保存时不含打印机、耗材和打印设置：请在 PrusaSlicer 中选择。",
   "conv.tool": "工具头",
   "conv.prusa_unused": "未使用",
