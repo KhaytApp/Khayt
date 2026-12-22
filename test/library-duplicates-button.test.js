@@ -29,7 +29,7 @@ test('n is what Health\'s Same file and Looks the same sections count, on any li
 
 test('the button, the card link and Health opening on duplicates are wired (source)', () => {
   const pf = read('renderer/printfiles.js');
-  assert.match(pf, /\$\{isGallery \? '' : duplicatesButton\(\)\}/, 'beside Library Health, never in the gallery');
+  assert.match(pf, /\$\{isGallery \|\| !_LH\(\) \? '' : `<button [^\n]*data-act=\"pf-health\"[^\n]*<\/button>\$\{duplicatesButton\(\)\}`\}/, 'beside Library Health, never in the gallery');
   assert.match(pf, /if \(!n\) return '';/, 'hidden while there are no duplicates');
   assert.match(pf, /case 'pf-dups': openDuplicates\(null\); break;/);
   assert.match(pf, /case 'pf-dup-compare': e\.stopPropagation\(\); openDuplicates\(id\); break;/);
@@ -44,10 +44,11 @@ test('the button, the card link and Health opening on duplicates are wired (sour
   }
 });
 
-test('the button shows its amber: its rule outranks .btn.ghost, and the count is not white on amber', () => {
-  // .pf-dups-btn alone lost to styles.css .btn.ghost (transparent, grey), so frame F's button was never drawn.
+test('the button shows its amber: its rule outranks each theme for .btn, and the count is not white on amber', () => {
+  // .pf-dups-btn alone lost to .btn.ghost, and a longer class selector to the Workbench theme's .btn:not(…) (the
+  // E2E drew it white), so frame F's button was never drawn. Only the tab's id beats every theme.
   const css = read('renderer/css/library-duplicates.css');
-  assert.match(css, /button\.btn\.ghost\.pf-dups-btn \{[^}]*border-color:[^}]*background:/);
+  assert.match(css, /#printfiles-tab button\.pf-dups-btn \{[^}]*border-color:[^}]*background:/);
   assert.match(css, /\.pf-dups-n \{[^}]*color: var\(--bg/);
   assert.match(css, /\.pf-dup-compare \{[^}]*color: inherit/);
 });

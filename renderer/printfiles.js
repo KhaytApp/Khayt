@@ -2169,8 +2169,7 @@
             </div>
             ${isGallery ? '' : `<input type="search" id="pfSearch" class="pf-search" placeholder="${escapeHtml(t('common.search') || 'Search')}" value="${escapeHtml(_query)}" aria-label="${escapeHtml(t('common.search') || 'Search')}">`}
             ${isGallery ? '' : `<button class="btn ghost${_selectMode ? ' state-on' : ''}" data-act="pf-select-toggle" aria-pressed="${_selectMode}" title="${escapeHtml(t('plib.select_hint') || 'Work on several files at once — group, categorise, tag or delete them together')}">${_bi('check', '✓')}${escapeHtml(t('plib.select') || 'Select')}</button>`}
-            ${isGallery || !_LH() ? '' : `<button class="btn ghost${_healthOpen ? ' state-on' : ''}" data-act="pf-health" aria-pressed="${_healthOpen}">${_bi('check', '✓')}${escapeHtml(t('plib.lh_title'))}</button>`}
-            ${isGallery ? '' : duplicatesButton()}
+            ${isGallery || !_LH() ? '' : `<button class="btn ghost${_healthOpen ? ' state-on' : ''}" data-act="pf-health" aria-pressed="${_healthOpen}">${_bi('check', '✓')}${escapeHtml(t('plib.lh_title'))}</button>${duplicatesButton()}`}
             ${typeof openCalibration === 'function' ? `<button class="btn ghost" data-act="pf-calibrate">${_bi('target', '🎯')}${escapeHtml(t('plib.calibrate') || 'Calibrate')}</button>` : ''}
             ${_cloudOn() ? `<button class="btn ghost" data-act="pf-sync" title="${escapeHtml(t('plib.sync_hint') || 'Push this library to Khayt Cloud now, instead of waiting for the next automatic sync.')}">${_bi('cloud', '☁')}${escapeHtml(t('plib.sync') || 'Sync')}</button>` : ''}
             <button class="btn primary" data-act="pf-add" ${hasHub ? '' : 'disabled'} title="${escapeHtml(t('plib.add_multi_hint') || 'Add one or more files — select several at once')}">＋ ${escapeHtml(t('plib.add') || 'Add file')}</button>
