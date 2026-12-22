@@ -1684,7 +1684,7 @@ struct AssistantPane: View {
                         .labelsHidden().frame(width: 220)
                         .onChange(of: draft.provider) { _, id in
                             // The model belongs to the provider: asking OpenAI
-                            // for `claude-opus-5` is a 404 that reads as a bad
+                            // for `claude-opus-5-6` is a 404 that reads as a bad
                             // key. Cleared so the new default shows through.
                             draft.model = ""
                             Task { await pickProvider(id) }

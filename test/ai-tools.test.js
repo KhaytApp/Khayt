@@ -131,11 +131,39 @@ test('stop reasons explain a 200 that carried no tool call', () => {
   assert.match(ai.describeStop('refusal'), /declin/i);
   assert.match(ai.describeStop('max_tokens'), /cut off/i);
   assert.ok(ai.describeStop('pause_turn'));
-  // A normal turn must NOT be reported as an error — for a forced tool_choice
-  // the stop reason is 'tool_use', and end_turn is normal too.
-  assert.equal(ai.describeStop('tool_use'), null);
-  assert.equal(ai.describeStop('end_turn'), null);
-  assert.equal(ai.describeStop(undefined), null);
+  // Only reached when no tool call arrived, so every other reason is a failed
+  // answer and gets the same plain sentence: a turn that ended without the call,
+  // the 5.6 models' schema_enforcement_failed, no reason at all, or one nobody
+  // has seen yet. Silence used to fall back to 'No structured output returned'.
+  for (const s of ['end_turn', 'tool_use', 'schema_enforcement_failed', 'some_new_reason', undefined, null]) {
+    assert.match(ai.describeStop(s), /expected shape\. Try again/, String(s));
+  }
+});
+
+test('a 200 without the tool call is asked again unless it would come back the same', () => {
+  assert.equal(ai.retryStop('refusal'), false);
+  assert.equal(ai.retryStop('max_tokens'), false);
+  for (const s of ['pause_turn', 'end_turn', 'schema_enforcement_failed', 'some_new_reason', undefined]) {
+    assert.equal(ai.retryStop(s), true, String(s));
+  }
+});
+
+test('the stop vectors are what the lib answers', () => {
+  const v = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'ai-stop-vectors.json'), 'utf8'));
+  assert.ok(v.cases.length >= 8);
+  for (const c of v.cases) {
+    const stop = c.stop === undefined ? undefined : c.stop;
+    assert.equal(ai.describeStop(stop), c.message, c.name);
+    assert.equal(ai.retryStop(stop), c.retry, c.name);
+  }
+});
+
+test('the AI handler asks again once, only for a stop worth retrying', () => {
+  const main = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const h = main.slice(main.indexOf("ipcMain.handle('hub:ai-extract'"));
+  const body = h.slice(0, h.indexOf('\n});'));
+  assert.match(body, /let shapeRetried = false;/);
+  assert.match(body, /lastError = aiTools\.describeStop\(out\.stop\);\n\s*if \(shapeRetried \|\| !aiTools\.retryStop\(out\.stop\) \|\| attempt \+ 1 >= MAX_ATTEMPTS\) return \{ ok: false, error: lastError \};\n\s*shapeRetried = true;/);
 });
 
 test('every aiExtract call site declares its task', () => {
