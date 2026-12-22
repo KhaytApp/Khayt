@@ -241,16 +241,20 @@ final class CloudShopGuardTests: XCTestCase {
         try await pairedClient(session(Self.otherShop)) { api in
             guard case .refused(.whichShop(let q))? = await api.syncThroughCloud() else { return XCTFail("not asked") }
             XCTAssertTrue(q.isBlocked)
-            XCTAssertEqual(q.waitingWords, L10n.tr("cloud.ask.other_book"))
+            XCTAssertEqual(q.waitingWords, L10n.tr("cloud.ask.other_book_unnamed"))
             // Made after the question was drawn: the round itself says it too.
             api.confirmCloudShop()
             let round = await api.syncThroughCloud()
             XCTAssertNil(round)
-            XCTAssertEqual(api.cloudProblem, L10n.tr("cloud.ask.other_book"))
+            XCTAssertEqual(api.cloudProblem, L10n.tr("cloud.ask.other_book_unnamed"))
         }
         XCTAssertTrue(cloud.chain.isEmpty, "nothing sent")
         let still = try await BookReader(book: book).pendingChanges()?.count
         XCTAssertEqual(still, 1)
+        // Two names: the sentence says which shop.
+        let named = CloudShopQuestion(here: .init(name: "Ward 3D", jobs: 1), cloud: .init(name: "Ward Prints", jobs: 1),
+                                      waiting: .init(unsent: 1, held: 0), otherBook: true)
+        XCTAssertEqual(named.waitingWords, L10n.format("cloud.ask.other_book", "\u{2068}Ward Prints\u{2069}"))
         // Held for the owner blocks as well; nothing waiting does not.
         func q(_ w: CloudShopQuestion.Waiting) -> Bool {
             CloudShopQuestion(here: .init(name: "A", jobs: 1), cloud: .init(name: "B", jobs: 1), waiting: w, otherBook: true).isBlocked
@@ -383,7 +387,7 @@ final class CloudShopGuardTests: XCTestCase {
         let keys = ["title", "title_same", "title_unnamed", "lead", "same_name", "here", "there", "no_jobs", "last",
                     "fewer", "older", "yes", "yes_same", "yes_unnamed", "not_mine", "foot", "edits_wait", "out_title",
                     "out", "out_unnamed", "pending", "pending_unnamed", "compare",
-                    "other_book", "out_only", "out_waiting_some"].map { "cloud.ask." + $0 }
+                    "other_book", "other_book_unnamed", "out_only", "out_waiting_some"].map { "cloud.ask." + $0 }
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             for key in keys + ["diag.refused.unanswered"] {
                 let words = L10n.tr(key, language: lang)

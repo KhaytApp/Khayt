@@ -101,12 +101,18 @@ struct CloudShopQuestion: Equatable, Sendable {
 
     /// What happens to the changes waiting here, above the two answers.
     var waitingWords: String? {
-        if isBlocked { return L10n.tr("cloud.ask.other_book") }
+        if isBlocked { return otherBookWords }
         guard let n = waiting.unsent else { return L10n.tr("cloud.ask.edits_wait") }
         guard n > 0 else { return nil }
         guard let name = cloud.name else { return L10n.count("cloud.ask.waiting_unnamed", n) }
         // The name goes in after the count: a plural rule takes the number alone.
         return L10n.count("cloud.ask.waiting", n).replacingOccurrences(of: "{shop}", with: Self.isolated(name))
+    }
+
+    /// Why Yes has to wait. Of two shops with one name, the name would not say which.
+    var otherBookWords: String {
+        guard let name = cloud.name, !sameName else { return L10n.tr("cloud.ask.other_book_unnamed") }
+        return L10n.format("cloud.ask.other_book", Self.isolated(name))
     }
 
     /// After "Not my shop". `macLinked`: a Mac is paired still.

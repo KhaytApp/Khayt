@@ -2530,7 +2530,8 @@ final class KhaytAPIClient: ObservableObject {
             // Another book, with changes waiting here that must not go to it.
             // Asked again, so the question says so before the next Yes.
             confirmedCloudShop = nil
-            cloudProblem = L10n.tr(settings.isMacLinked ? "cloud.ask.other_book" : "cloud.unsure_shop")
+            cloudProblem = settings.isMacLinked
+                ? cloudQuestion?.otherBookWords ?? L10n.tr("cloud.ask.other_book_unnamed") : L10n.tr("cloud.unsure_shop")
             return nil
         } catch {
             cloudProblem = Self.say(error)

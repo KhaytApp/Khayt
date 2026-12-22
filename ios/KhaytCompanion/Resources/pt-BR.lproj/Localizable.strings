@@ -2240,7 +2240,8 @@
 "cloud.ask.pending" = "Ainda não está sincronizando. %@ é a sua oficina?";
 "cloud.ask.pending_unnamed" = "Ainda não está sincronizando. A oficina no Khayt Cloud é a sua?";
 "cloud.ask.compare" = "Comparar as duas oficinas";
-"cloud.ask.other_book" = "São dois registros diferentes, então as alterações que esperam neste iPhone não podem ir para o outro. Conecte este iPhone ao Wi-Fi da oficina para que elas cheguem primeiro ao seu Mac. As que esperam pelo proprietário precisam ser respondidas lá. Depois abra isto de novo.";
+"cloud.ask.other_book" = "%@ tem os próprios registros, então as alterações que esperam neste iPhone não podem ir para lá. Conecte este iPhone ao Wi-Fi da oficina para que elas cheguem primeiro ao seu Mac. As que esperam pelo proprietário precisam ser respondidas lá. Depois abra isto de novo.";
+"cloud.ask.other_book_unnamed" = "Essa oficina tem os próprios registros, então as alterações que esperam neste iPhone não podem ir para lá. Conecte este iPhone ao Wi-Fi da oficina para que elas cheguem primeiro ao seu Mac. As que esperam pelo proprietário precisam ser respondidas lá. Depois abra isto de novo.";
 "cloud.ask.out_only" = "Nada foi adicionado e nada foi apagado.";
 "cloud.ask.out_waiting_some" = "As alterações feitas neste iPhone continuam esperando pelo seu Mac.";
 "expense.refused.bad_date" = "Esta data não é um dia real. Escolha a data do recibo. Nada foi salvo.";

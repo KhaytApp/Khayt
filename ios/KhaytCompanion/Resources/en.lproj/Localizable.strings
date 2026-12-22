@@ -2240,7 +2240,8 @@
 "cloud.ask.pending" = "Not syncing yet. Is %@ your shop?";
 "cloud.ask.pending_unnamed" = "Not syncing yet. Is the shop in Khayt Cloud yours?";
 "cloud.ask.compare" = "Compare the two shops";
-"cloud.ask.other_book" = "These are two different books, so the changes waiting on this iPhone can’t go into that one. Take this iPhone to the shop’s Wi-Fi so they reach your Mac first. The owner has to answer any that wait for them there. Then open this again.";
+"cloud.ask.other_book" = "%@ keeps its own records, so the changes waiting on this iPhone can’t go into it. Take this iPhone to the shop’s Wi-Fi so they reach your Mac first. The owner has to answer any that wait for them there. Then open this again.";
+"cloud.ask.other_book_unnamed" = "That shop keeps its own records, so the changes waiting on this iPhone can’t go into it. Take this iPhone to the shop’s Wi-Fi so they reach your Mac first. The owner has to answer any that wait for them there. Then open this again.";
 "cloud.ask.out_only" = "Nothing was added, and nothing was deleted.";
 "cloud.ask.out_waiting_some" = "Changes made on this iPhone keep waiting for your Mac.";
 "expense.refused.bad_date" = "This date isn’t a real day. Pick the receipt’s date. Nothing was saved.";

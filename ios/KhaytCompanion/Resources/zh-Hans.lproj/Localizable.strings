@@ -2240,7 +2240,8 @@
 "cloud.ask.pending" = "尚未同步。%@ 是你的店铺吗？";
 "cloud.ask.pending_unnamed" = "尚未同步。Khayt Cloud 中的店铺是你的吗？";
 "cloud.ask.compare" = "比较两个店铺";
-"cloud.ask.other_book" = "这是两本不同的账本，因此此 iPhone 上等待发送的更改不能进入另一本。请先将此 iPhone 连接到店铺的 Wi-Fi，让更改送达你的 Mac。等待店主处理的更改需要在那里答复。然后再打开此页面。";
+"cloud.ask.other_book" = "%@ 有自己的记录，因此此 iPhone 上等待发送的更改不能进入其中。请先将此 iPhone 连接到店铺的 Wi-Fi，让更改送达你的 Mac。等待店主处理的更改需要在那里答复。然后再打开此页面。";
+"cloud.ask.other_book_unnamed" = "那个店铺有自己的记录，因此此 iPhone 上等待发送的更改不能进入其中。请先将此 iPhone 连接到店铺的 Wi-Fi，让更改送达你的 Mac。等待店主处理的更改需要在那里答复。然后再打开此页面。";
 "cloud.ask.out_only" = "没有添加也没有删除任何内容。";
 "cloud.ask.out_waiting_some" = "在此 iPhone 上所做的更改会继续等待你的 Mac。";
 "expense.refused.bad_date" = "这个日期不是真实存在的日子。请选择收据的日期。没有保存任何内容。";
