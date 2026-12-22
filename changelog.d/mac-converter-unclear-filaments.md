@@ -1,2 +1,0 @@
-- **Mac: a conversion Khayt can't do safely says why in your language.** When a project doesn't say which temperature belongs to which filament, nothing is written, and the reason no longer appears in English only.
-- **Mac: warnings from a conversion now show.** The Mac left them out, such as a nozzle temperature lowered to what the printer can run, or colours that were merged. They now appear under “Check before you print” and stay until you close them. Most of the warnings themselves are still in English.
