@@ -22,6 +22,18 @@ test('a phone may start a print only on an idle printer whose bed was said clear
   for (const c of V.start) assert.equal(P.startGate(c.machine, c.live, c.opts), c.expect, c.why);
 });
 
+for (const c of V.refusedKept) test(`refused: ${c.name}`, () => assert.equal(P.keepsRefusal(c.start, c.reason), c.kept));
+
+test('R1: when something may last have reached the bed', () => {
+  const PC = require('../lib/printer-poll-cache.js');
+  for (const c of V.bedChanged) {
+    const T = 1797759000000;
+    let e = null;
+    c.readings.forEach((r, i) => { e = PC.mergePollSuccess(e, r, T + i * c.everyMs); });
+    assert.equal(T + (c.readings.length - 1) * c.everyMs - PC.bedTouchedAt(e), c.changedAgo, c.name);
+  }
+});
+
 test('M12: a start refused at the last look says why in our own code, not as the printer\'s words', () => {
   for (const c of V.lastLook) assert.deepEqual(P.refusedAtLastLook(c.why), c.expect);
 });

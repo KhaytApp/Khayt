@@ -243,7 +243,7 @@ test('an owner\'s phone sends and starts a print: 202, then printing; the run wr
   assert.equal(nosy.json.reason, 'unknown-send');
 });
 
-test('a start is refused, and nothing uploaded, when the printer is not idle; the sendId is given back', async () => {
+test('a start is refused, and nothing uploaded, when the printer is not idle; the same send again is refused the same', async () => {
   const owner = await enrolPhone('owner');
   const file = await gcodeId(owner);
   live.M1 = fresh('printing');
@@ -254,10 +254,15 @@ test('a start is refused, and nothing uploaded, when the printer is not idle; th
     assert.equal(r.res.status, 409, r.text);
     assert.deepEqual(r.json, { ok: false, reason: 'start-refused', why: 'not-idle' });
     assert.equal(uploads.length, before);
-    // Upload-only has no start gate, and the same sendId is free again.
-    const up = await call(owner, 'POST', '/api/printer/M1/send', { sendId: id, jobId: 'J1', file, start: false });
+    live.M1 = fresh('ready');
+    const again = await call(owner, 'POST', '/api/printer/M1/send', { sendId: id, jobId: 'J1', file, start: true });
+    assert.deepEqual([again.res.status, again.json], [409, r.json]);
+    live.M1 = fresh('printing');
+    // Upload-only has no start gate; another tap is another sendId.
+    const next = sendId();
+    const up = await call(owner, 'POST', '/api/printer/M1/send', { sendId: next, jobId: 'J1', file, start: false });
     assert.equal(up.res.status, 202, up.text);
-    assert.equal((await settled(owner, id)).json.state, 'sent');
+    assert.equal((await settled(owner, next)).json.state, 'sent');
   } finally { live.M1 = fresh('ready'); }
 });
 

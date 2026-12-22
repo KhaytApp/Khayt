@@ -579,7 +579,7 @@ test('H1: silence of more than 90 s is told from an answer that never stopped: a
   assert.equal(PC.changedAt({}), null);
 });
 
-test('H1: progress that moves under an idle word is a print too, for the bed only', () => {
+test('H1: progress that rises under an idle word is a print too, for the bed only', () => {
   const PC = require('../lib/printer-poll-cache.js');
   const T = 1797759000000;
   let e = PC.mergePollSuccess(null, { state: 'Operational', progress: 0 }, T);

@@ -47,7 +47,7 @@ for (const c of V.newPrint) {
     let e = PC.mergePollSuccess(null, c.before, T);
     assert.equal(e.newPrintAt, undefined, 'a first answer is never seen to begin');
     steps.forEach((s, i) => { e = PC.mergePollSuccess(e, s, T + Math.round((c.gapMs * (i + 1)) / steps.length)); });
-    assert.equal(e.newPrintAt === T + c.gapMs, c.expect);
+    assert.equal(e.newPrintAt === undefined ? null : T + c.gapMs - e.newPrintAt, c.beganAgo);
   });
 }
 
@@ -56,16 +56,27 @@ test('a new print this computer sent itself began by the end of its own send, no
   const idle = PC.mergePollSuccess(null, { state: 'standby' }, T);
   const e = PC.mergePollSuccess(idle, { state: 'printing', filename: 'a.gcode', progress: 0 }, T + 25000, { from: T + 1000, to: T + 5000 });
   assert.equal(e.newPrintAt, T + 5000);
+  // Its own send ended before the word that it was preparing, or after it: the earlier of the two.
+  const prep = PC.mergePollSuccess(idle, { state: 'preparing' }, T + 10000, { from: T + 1000, to: T + 5000 });
+  assert.equal(PC.mergePollSuccess(prep, { state: 'printing' }, T + 40000, { from: T + 1000, to: T + 5000 }).newPrintAt, T + 5000);
+  assert.equal(PC.mergePollSuccess(prep, { state: 'printing' }, T + 40000, { from: T + 20000, to: T + 21000 }).newPrintAt, T + 10000);
   const later = PC.mergePollSuccess(PC.mergePollFailure(e, 'no answer', T + 55000), { state: 'printing', filename: 'a.gcode', progress: 3 }, T + 85000);
   assert.equal(later.newPrintAt, T + 5000, 'kept while it goes on, across a missed poll');
 });
 
-test('a control carries when it was said: the oldest of its stamps, and one stamped a little ahead still runs', () => {
+for (const c of V.settledBy) test(`settled by another: ${c.name}`, () => assert.equal(CPC.settledBy(c.verb, c.answer), c.expect));
+for (const c of V.lateAnswer) test(`late answer: ${c.verb}`, () => assert.deepEqual(CPC.lateAnswer(c.verb), { status: c.status, body: c.body }));
+
+test('a control carries when it was said, and one stamped a little ahead still runs', () => {
   const now = Date.parse(V.now);
   const at = (s) => new Date(now + s * 1000).toISOString();
-  const read = (o) => CPC.read([{ id: 1, kind: 'cmd-printer', by: { role: 'owner', account: 'a' }, ciphertext: { id: 'c1', machineId: 'M1', verb: 'stop', at: at(o.sealed) }, at: at(o.at), receivedAt: at(o.received) }],
+  const read = (o) => CPC.read([{ id: 1, kind: 'cmd-printer', by: { role: 'owner', account: 'a' }, ciphertext: { id: 'c1', machineId: 'M1', verb: o.verb || 'stop', at: at(o.sealed) }, at: at(o.at), ...(o.received === undefined ? {} : { receivedAt: at(o.received) }) }],
     { open: (b) => b, now, handled: new Set() }).run[0];
-  assert.equal(read({ sealed: -20, at: -10, received: -5 }).saidAt, now - 20000);
+  assert.equal(read({ sealed: -20, at: -10, received: -5 }).saidAt, now - 5000, 'a Stop is as old as the server says');
+  assert.equal(read({ verb: 'resume', sealed: -20, at: -10, received: -5 }).saidAt, now - 20000, 'a Resume by its oldest stamp');
+  assert.equal(read({ sealed: -20, at: -10 }).saidAt, now - 20000, 'no server stamp: the older of the phone\'s');
+  assert.equal(read({ verb: 'resume', sealed: 6, at: 0 }).saidAt, -Infinity, 'a Resume stamped ahead, with nothing to check it by');
+  assert.equal(read({ verb: 'resume', sealed: 6, at: 6, received: -1 }).saidAt, now - 1000);
   assert.equal(read({ sealed: 6, at: 6, received: -1 }).saidAt, now - 1000, 'a phone whose clock is 6 s fast can still stop a print');
 });
 

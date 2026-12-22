@@ -62,7 +62,7 @@ function grantHtml(d) {
 /** (Figma 407:151, approved Dec 22.) The list of sends from phones is damaged, so no phone can send: said here, with the way out of it. */
 function sendLogHtml(damaged, ctx) {
   if (!damaged) return '';
-  return `<div class="pp-ask" role="alert" data-pp-log><span style="color:var(--warning);">${esc(tr('pp.log_damaged'))}</span>${ctx.canSignOut
+  return `<div class="pp-ask" role="alert" data-pp-log><span class="pp-log-words">${esc(tr('pp.log_damaged'))}</span>${ctx.canSignOut
     ? `<button type="button" class="btn small" data-pp-log-clear>${esc(tr('pp.log_clear'))}…</button>` : ''}</div>`;
 }
 

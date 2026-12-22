@@ -1,5 +1,5 @@
 {
-  "about": "lib/cloud-printer-commands.js read(), the Mac's CloudPrinterCommands.read. `plain` stands for the opened seal (null: it did not open). `at: \"ahead\"` is a send stamped more than 5 s ahead (-Infinity / distantPast). `late`: lateControl(), whether a relayed Resume, Stop or start is `409 stale`, asked right before the act (a start: before its upload begins; review of Dec 22, M1). Ages in ms: said (its oldest stamp), the printer's last change (null: not known), this computer's last phone command to that printer (null: none), and the last new print it SAW begin (null: none). A Stop reads the first and the last only: when it is not certain, a Stop goes through. `newPrint`: whether two answers in a row, gapMs apart, show a new print beginning (lib/printer-poll-cache.js newPrintAt; the state words as the printer says them; `between`: answers in between, evenly spaced).",
+  "about": "lib/cloud-printer-commands.js read(), the Mac's CloudPrinterCommands.read. `plain` stands for the opened seal (null: it did not open). `at: \"ahead\"` is a send stamped more than 5 s ahead (-Infinity / distantPast). `late`: lateControl(), whether a relayed Resume, Stop or start is `409 stale`, asked right before the act (a start: before its upload begins; review of Dec 22, M1). Ages in ms: said (its oldest stamp), the printer's last change (null: not known), this computer's last phone command to that printer (null: none), and the last new print it SAW begin (null: none). A Stop reads the first and the last only: when it is not certain, a Stop goes through. `newPrint`: when a new print was seen to begin, `beganAgo` ms before the `after` answer, or null when none was (lib/printer-poll-cache.js newPrintAt; `before` and `after` are gapMs apart, with the state words as the printer says them; `between`: answers in between, evenly spaced). `lateAnswer`: what a late Resume or Stop is answered. A Stop's ages are taken before the printer is asked (newPrintAgo is negative when the print was noticed during the asking); a Resume's after. `message` is the English one; an app may say it in its own language. `settledBy`: whether another computer's `cmd-result` on the same page settles a pause, resume or stop, so this computer does not run it.",
   "now": "2026-12-21T10:00:00Z",
   "cases": [
     {
@@ -1005,33 +1005,6 @@
       "expect": true
     },
     {
-      "name": "stop, a new print was seen to begin after it was said",
-      "verb": "cancel",
-      "saidAgo": 40000,
-      "changedAgo": 10000,
-      "commandAgo": null,
-      "newPrintAgo": 10000,
-      "expect": true
-    },
-    {
-      "name": "stop, a new print seen at the very moment it was said: it is for that print",
-      "verb": "cancel",
-      "saidAgo": 10000,
-      "changedAgo": 10000,
-      "commandAgo": null,
-      "newPrintAgo": 10000,
-      "expect": false
-    },
-    {
-      "name": "stop, the new print was there before it was said: it is for that print",
-      "verb": "cancel",
-      "saidAgo": 10000,
-      "changedAgo": 30000,
-      "commandAgo": null,
-      "newPrintAgo": 30000,
-      "expect": false
-    },
-    {
       "name": "stop, the printer paused or resumed since, or was silent, or this is the first answer: it goes",
       "verb": "cancel",
       "saidAgo": 40000,
@@ -1050,15 +1023,6 @@
       "expect": false
     },
     {
-      "name": "stop, a new print after this computer's own command counts as much",
-      "verb": "cancel",
-      "saidAgo": 40000,
-      "changedAgo": 10000,
-      "commandAgo": 12000,
-      "newPrintAgo": 10000,
-      "expect": true
-    },
-    {
       "name": "stop, when it was said is not known",
       "verb": "cancel",
       "saidAgo": null,
@@ -1066,6 +1030,60 @@
       "commandAgo": null,
       "newPrintAgo": null,
       "expect": true
+    },
+    {
+      "name": "stop, a new print seen more than 15 s after it was said",
+      "verb": "cancel",
+      "saidAgo": 40000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": 24999,
+      "expect": true
+    },
+    {
+      "name": "stop, a new print seen 15 s after it was said: a slow clock or a late poll, so it is for that print",
+      "verb": "cancel",
+      "saidAgo": 40000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": 25000,
+      "expect": false
+    },
+    {
+      "name": "stop, a new print seen at the moment it was said",
+      "verb": "cancel",
+      "saidAgo": 10000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": 10000,
+      "expect": false
+    },
+    {
+      "name": "stop, the new print was there before it was said",
+      "verb": "cancel",
+      "saidAgo": 10000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": 30000,
+      "expect": false
+    },
+    {
+      "name": "stop, a new print noticed while the printer was being asked (after the age was taken)",
+      "verb": "cancel",
+      "saidAgo": 13000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": -3000,
+      "expect": true
+    },
+    {
+      "name": "stop, the same, said just before",
+      "verb": "cancel",
+      "saidAgo": 5000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": -3000,
+      "expect": false
     }
   ],
   "newPrint": [
@@ -1082,7 +1100,7 @@
         "progress": 1
       },
       "gapMs": 30000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "finished, then printing the next file",
@@ -1097,7 +1115,7 @@
         "progress": 0
       },
       "gapMs": 30000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "finished, then the same file again",
@@ -1112,7 +1130,7 @@
         "progress": 3
       },
       "gapMs": 30000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "finished, then the same file again, already past 10% at the next look",
@@ -1127,7 +1145,7 @@
         "progress": 12
       },
       "gapMs": 60000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "idle, preparing, then printing: seen across the preparing",
@@ -1142,14 +1160,14 @@
         "progress": 1
       },
       "gapMs": 30000,
-      "expect": true,
       "between": [
         {
           "state": "Preparing",
           "filename": "vase.gcode",
           "progress": 0
         }
-      ]
+      ],
+      "beganAgo": 15000
     },
     {
       "name": "printing, then printing another file: the end was missed",
@@ -1164,7 +1182,7 @@
         "progress": 1
       },
       "gapMs": 30000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "paused, then printing another file",
@@ -1179,7 +1197,7 @@
         "progress": 1
       },
       "gapMs": 30000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "the same file back at the start: it was begun again",
@@ -1194,7 +1212,7 @@
         "progress": 4.9
       },
       "gapMs": 30000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "no name, back at the start",
@@ -1209,7 +1227,7 @@
         "progress": 0
       },
       "gapMs": 30000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "fell back, but not to the start",
@@ -1224,7 +1242,7 @@
         "progress": 5
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "a small step back early on",
@@ -1239,7 +1257,7 @@
         "progress": 0
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "a reading with no progress is not a start",
@@ -1254,7 +1272,7 @@
         "progress": null
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "the same print, further on",
@@ -1269,7 +1287,7 @@
         "progress": 41
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "paused, then on with it",
@@ -1284,7 +1302,7 @@
         "progress": 40
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "paused, resuming, then on with it",
@@ -1299,14 +1317,14 @@
         "progress": 40
       },
       "gapMs": 30000,
-      "expect": false,
       "between": [
         {
           "state": "Resuming",
           "filename": "dragon.gcode",
           "progress": 40
         }
-      ]
+      ],
+      "beganAgo": null
     },
     {
       "name": "the name dropped for one reading",
@@ -1321,7 +1339,7 @@
         "progress": 40
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "the name came back",
@@ -1336,7 +1354,7 @@
         "progress": 41
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "the same print by its path and by its short name",
@@ -1351,7 +1369,7 @@
         "progress": 41
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "one idle reading in the middle of a print: it plainly went on",
@@ -1366,7 +1384,7 @@
         "progress": 51
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "another file, but not printing yet",
@@ -1381,7 +1399,7 @@
         "progress": 0
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "exactly 90 s between the answers",
@@ -1396,7 +1414,7 @@
         "progress": 1
       },
       "gapMs": 90000,
-      "expect": true
+      "beganAgo": 0
     },
     {
       "name": "over 90 s: nobody knows when it began",
@@ -1411,7 +1429,7 @@
         "progress": 1
       },
       "gapMs": 90001,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "over 90 s, another file: nobody knows when it began",
@@ -1426,7 +1444,7 @@
         "progress": 60
       },
       "gapMs": 90001,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "idle, then homing: busy, but not a print",
@@ -1441,7 +1459,7 @@
         "progress": 0
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "idle, then updating: not a print",
@@ -1456,7 +1474,7 @@
         "progress": 0
       },
       "gapMs": 30000,
-      "expect": false
+      "beganAgo": null
     },
     {
       "name": "idle, then preparing: not printing yet",
@@ -1471,6 +1489,283 @@
         "progress": 0
       },
       "gapMs": 30000,
+      "beganAgo": null
+    },
+    {
+      "name": "dated from the first word on its way in, not the last",
+      "before": {
+        "state": "Idle",
+        "filename": "",
+        "progress": 0
+      },
+      "after": {
+        "state": "Printing",
+        "filename": "vase.gcode",
+        "progress": 1
+      },
+      "gapMs": 60000,
+      "between": [
+        {
+          "state": "Preparing",
+          "filename": "vase.gcode",
+          "progress": 0
+        },
+        {
+          "state": "Homing",
+          "filename": "vase.gcode",
+          "progress": 0
+        }
+      ],
+      "beganAgo": 40000
+    },
+    {
+      "name": "printing, preparing the next, then printing it: new by its name against the last resting reading",
+      "before": {
+        "state": "Printing",
+        "filename": "dragon.gcode",
+        "progress": 97
+      },
+      "after": {
+        "state": "Printing",
+        "filename": "vase.gcode",
+        "progress": 0
+      },
+      "gapMs": 30000,
+      "between": [
+        {
+          "state": "Preparing",
+          "filename": "vase.gcode",
+          "progress": 0
+        }
+      ],
+      "beganAgo": 15000
+    },
+    {
+      "name": "printing, finishing, then printing the next: dated at the printing, for a Stop during the finishing was for the one before",
+      "before": {
+        "state": "Printing",
+        "filename": "dragon.gcode",
+        "progress": 99
+      },
+      "after": {
+        "state": "Printing",
+        "filename": "vase.gcode",
+        "progress": 0
+      },
+      "gapMs": 30000,
+      "between": [
+        {
+          "state": "Finishing",
+          "filename": "dragon.gcode",
+          "progress": 100
+        }
+      ],
+      "beganAgo": 0
+    },
+    {
+      "name": "an ending word clears the date of an earlier one on its way in",
+      "before": {
+        "state": "Idle",
+        "filename": "",
+        "progress": 0
+      },
+      "after": {
+        "state": "Printing",
+        "filename": "vase.gcode",
+        "progress": 0
+      },
+      "gapMs": 60000,
+      "between": [
+        {
+          "state": "Starting",
+          "filename": "dragon.gcode",
+          "progress": 0
+        },
+        {
+          "state": "Cancelling",
+          "filename": "dragon.gcode",
+          "progress": 0
+        }
+      ],
+      "beganAgo": 0
+    },
+    {
+      "name": "an error in between is skipped over",
+      "before": {
+        "state": "Idle",
+        "filename": "",
+        "progress": 0
+      },
+      "after": {
+        "state": "Printing",
+        "filename": "vase.gcode",
+        "progress": 0
+      },
+      "gapMs": 30000,
+      "between": [
+        {
+          "state": "Error",
+          "filename": "",
+          "progress": 0
+        }
+      ],
+      "beganAgo": 0
+    },
+    {
+      "name": "Duet says processing while it prints",
+      "before": {
+        "state": "idle",
+        "filename": "",
+        "progress": 0
+      },
+      "after": {
+        "state": "processing",
+        "filename": "vase.gcode",
+        "progress": 0
+      },
+      "gapMs": 30000,
+      "beganAgo": 0
+    },
+    {
+      "name": "progress read another way (layers, then bytes) is not a step back",
+      "before": {
+        "state": "printing",
+        "filename": "vase.gcode",
+        "progress": 12,
+        "progressSource": "layers"
+      },
+      "after": {
+        "state": "printing",
+        "filename": "vase.gcode",
+        "progress": 3,
+        "progressSource": "bytes"
+      },
+      "gapMs": 30000,
+      "beganAgo": null
+    },
+    {
+      "name": "SDCP: a fall in progress is never a new print",
+      "before": {
+        "type": "sdcp",
+        "state": "printing",
+        "filename": "vase.goo",
+        "progress": 40,
+        "progressSource": "layers"
+      },
+      "after": {
+        "type": "sdcp",
+        "state": "printing",
+        "filename": "vase.goo",
+        "progress": 1,
+        "progressSource": "layers"
+      },
+      "gapMs": 30000,
+      "beganAgo": null
+    }
+  ],
+  "lateAnswer": [
+    {
+      "verb": "cancel",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "reason": "refused",
+        "why": "stale",
+        "message": "The printer was NOT stopped. Your Stop arrived too late. If it still needs to stop, press Stop again."
+      }
+    },
+    {
+      "verb": "resume",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "reason": "refused",
+        "why": "stale",
+        "message": "Not resumed: it came too late, or the printer has changed since. Check the printer, then try again."
+      }
+    }
+  ],
+  "settledBy": [
+    {
+      "name": "a resume another computer did",
+      "verb": "resume",
+      "answer": {
+        "ok": true,
+        "state": "printing"
+      },
+      "expect": true
+    },
+    {
+      "name": "a stop another computer did",
+      "verb": "cancel",
+      "answer": {
+        "ok": true,
+        "state": null
+      },
+      "expect": true
+    },
+    {
+      "name": "a pause another computer did",
+      "verb": "pause",
+      "answer": {
+        "ok": true,
+        "state": "paused"
+      },
+      "expect": true
+    },
+    {
+      "name": "a stop another computer could not do: this one tries",
+      "verb": "cancel",
+      "answer": {
+        "ok": false,
+        "reason": "refused"
+      },
+      "expect": false
+    },
+    {
+      "name": "a stop another computer found too late: this one judges for itself",
+      "verb": "cancel",
+      "answer": {
+        "ok": false,
+        "reason": "refused",
+        "why": "stale",
+        "message": "…"
+      },
+      "expect": false
+    },
+    {
+      "name": "a resume another computer could not do: this one tries",
+      "verb": "resume",
+      "answer": {
+        "ok": false,
+        "reason": "refused"
+      },
+      "expect": false
+    },
+    {
+      "name": "a resume another computer found too late",
+      "verb": "resume",
+      "answer": {
+        "ok": false,
+        "reason": "refused",
+        "why": "stale",
+        "message": "…"
+      },
+      "expect": true
+    },
+    {
+      "name": "a pause another computer could not do: this one tries",
+      "verb": "pause",
+      "answer": {
+        "ok": false,
+        "reason": "refused"
+      },
+      "expect": false
+    },
+    {
+      "name": "no answer that can be read",
+      "verb": "resume",
+      "answer": null,
       "expect": false
     }
   ]

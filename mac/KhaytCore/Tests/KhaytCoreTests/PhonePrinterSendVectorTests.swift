@@ -129,7 +129,7 @@ struct PhonePrinterSendVectorTests {
         for c in cases {
             #expect(c["status"] == .number(Double(PhonePrinterSend.notSavedStatus)))
             let mine: JSONValue = .object(["ok": .bool(false), "reason": .string(PhonePrinterSend.notSavedReason),
-                                           "message": .string(PhonePrinterSend.notSavedMessage)])
+                                           "why": .string(PhonePrinterSend.whyNotSaved), "message": .string(PhonePrinterSend.notSavedMessage)])
             #expect(c["answer"] == mine)
             #expect(PhonePrinterSend.replyKey(mine) == Self.str(c["expect"]))
         }
