@@ -278,8 +278,8 @@ final class CloudPrinterCommands {
     /// ciphertext (`ShopEventPublisher.maxCiphertextBytes`, the cloud's
     /// EVENT_CIPHERTEXT_MAX), measured as `send` measures it.
     nonisolated static func fits(_ payload: [String: JSONValue], dek: Data) -> Bool {
-        guard let sealed = try? SyncCrypto.seal(payload, dek: dek),
-              let bytes = try? JSONEncoder().encode(sealed) else { return false }
+        guard let sealed = try? ShopEventPublisher.seal(payload, dek: dek),
+              let bytes = try? ShopEventPublisher.wire.encode(sealed) else { return false }
         return bytes.count <= ShopEventPublisher.maxCiphertextBytes
     }
 
