@@ -1,5 +1,5 @@
 {
-  "about": "lib/order-edit.js applyJobEdit and the not-business flag (Dev Hub, Nov 18). Once a tax invoice is issued VAT is due, so the revenue is reported and the flag no longer moves, either way; nor on a frozen job. Before an invoice it is the shop's to set. The Mac and the phone run this file. Decision A (Dev Hub, Nov 18): an issued invoice whose total is ZERO (price net of credit notes 0) moves no revenue and no VAT, so the flag may move; frozen jobs stay refused regardless.",
+  "about": "lib/order-edit.js applyJobEdit and the not-business flag (Dev Hub, Nov 18). Once a tax invoice is issued VAT is due, so the revenue is reported and the flag no longer moves, either way; nor on a frozen job. Before an invoice it is the shop's to set. The Mac and the phone run this file. Decision A (Dev Hub, Nov 18): an issued invoice whose total is ZERO (price net of credit notes 0) moves no revenue and no VAT, so the flag may move; frozen jobs stay refused regardless. Decision A of Dec 22 (Dev Hub for Turki): the mark may come OFF an invoiced, priced job when no filed VAT return covers its tax date (lib/payment-terms.js invoiceDate); the shop is asked first ('ask_business', with the VAT period it goes back into) and `ctx.businessOk` says it agreed. Refused when that period is filed, when the settings (so the filed returns) are not known, or when the job has no readable tax date. Putting it ON an invoiced, priced job stays refused. And a marked job invoiced at zero takes no price until the mark comes off ('mark_first'), whichever field would bring the price. `settings` (default {}) and `ctx` are per case; `steps` is a sequence, each step { next, ok, reason? }.",
   "cases": [
     {
       "why": "a quote may be marked not business",
@@ -81,7 +81,7 @@
       }
     },
     {
-      "why": "taking the flag OFF a booked not-business job would put revenue into a reported period: refused too",
+      "why": "taking the flag OFF a booked job, the shop's settings not known (none, or empty): refused",
       "order": {
         "id": "J3",
         "status": "pending",
@@ -93,7 +93,7 @@
       },
       "want": {
         "ok": false,
-        "reason": "invoice_issued",
+        "reason": "no_settings",
         "step": "business"
       }
     },
@@ -225,6 +225,675 @@
       },
       "want": {
         "ok": true,
+        "nonBusiness": false
+      }
+    },
+    {
+      "why": "off, open period, not asked yet: asks, naming the period",
+      "order": {
+        "id": "A1",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "want": {
+        "ok": false,
+        "reason": "ask_business",
+        "step": "business",
+        "period": "2026-Q4"
+      }
+    },
+    {
+      "why": "off, the shop files monthly: the question names the month",
+      "order": {
+        "id": "A1m",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "monthly"
+      },
+      "want": {
+        "ok": false,
+        "reason": "ask_business",
+        "step": "business",
+        "period": "2026-11"
+      }
+    },
+    {
+      "why": "off, open period, the shop agreed",
+      "order": {
+        "id": "A2",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": true,
+        "nonBusiness": false
+      }
+    },
+    {
+      "why": "off, a filed return covers the tax date: refused even when agreed",
+      "order": {
+        "id": "A3",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-08-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "filedAt": "2026-10-10T09:00:00.000Z"
+          }
+        ]
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "filed_period",
+        "step": "business",
+        "period": "2026-Q3"
+      }
+    },
+    {
+      "why": "off, a month filed before the shop went quarterly still protects its month",
+      "order": {
+        "id": "A3m",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-08-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          "2026-08"
+        ]
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "filed_period",
+        "step": "business",
+        "period": "2026-08"
+      }
+    },
+    {
+      "why": "the TAX date decides: a quote made in a filed quarter, accepted in an open one",
+      "order": {
+        "id": "A4",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-09-20",
+        "nonBusiness": true,
+        "hasQuote": true,
+        "quoteAcceptedAt": "2026-10-05"
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "filedAt": "2026-10-10T09:00:00.000Z"
+          }
+        ]
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": true,
+        "nonBusiness": false
+      }
+    },
+    {
+      "why": "and the other way: dated in an open quarter, accepted in the filed one",
+      "order": {
+        "id": "A4b",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-10-02",
+        "nonBusiness": true,
+        "hasQuote": true,
+        "quoteAcceptedAt": "2026-09-29"
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "filedAt": "2026-10-10T09:00:00.000Z"
+          }
+        ]
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "filed_period",
+        "step": "business",
+        "period": "2026-Q3"
+      }
+    },
+    {
+      "why": "settings lost on load: which returns were filed is unknown: refused",
+      "order": {
+        "id": "A5",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "settingsLostAt": "2026-12-01T00:00:00Z"
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "settings_lost",
+        "step": "business"
+      }
+    },
+    {
+      "why": "empty settings are no settings: refused",
+      "order": {
+        "id": "A5e",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {},
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "no_settings",
+        "step": "business"
+      }
+    },
+    {
+      "why": "no readable tax date: refused",
+      "order": {
+        "id": "A6",
+        "status": "completed",
+        "price": 100,
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "bad_date",
+        "step": "business"
+      }
+    },
+    {
+      "why": "off on a job reported to ZATCA: refused, agreed or not",
+      "order": {
+        "id": "A7z",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true,
+        "zatcaUuid": "u-1"
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "zatca",
+        "step": "business"
+      }
+    },
+    {
+      "why": "off on a voided job: refused, agreed or not",
+      "order": {
+        "id": "A7v",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true,
+        "voidedAt": "2026-11-12"
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "voided",
+        "step": "business"
+      }
+    },
+    {
+      "why": "off on a credited job: refused, agreed or not",
+      "order": {
+        "id": "A7c",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true,
+        "creditedAt": "2026-11-12"
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "credited",
+        "step": "business"
+      }
+    },
+    {
+      "why": "off on a cancelled job: refused, agreed or not",
+      "order": {
+        "id": "A7x",
+        "status": "cancelled",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "cancelled",
+        "step": "business"
+      }
+    },
+    {
+      "why": "ON an invoiced, priced job in an open period: still refused, agreed or not",
+      "order": {
+        "id": "A8",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10"
+      },
+      "next": {
+        "nonBusiness": true
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "ctx": {
+        "businessOk": true
+      },
+      "want": {
+        "ok": false,
+        "reason": "invoice_issued",
+        "step": "business"
+      }
+    },
+    {
+      "why": "off with a new price in one save: asked before anything is written",
+      "order": {
+        "id": "A9",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false,
+        "price": 0
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "want": {
+        "ok": false,
+        "reason": "ask_business",
+        "step": "business",
+        "period": "2026-Q4"
+      }
+    },
+    {
+      "why": "on with a price, in one save, on a job charged nothing: refused",
+      "order": {
+        "id": "M1",
+        "status": "completed",
+        "price": 0,
+        "date": "2026-11-10"
+      },
+      "next": {
+        "nonBusiness": true,
+        "price": 100
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "want": {
+        "ok": false,
+        "reason": "mark_first",
+        "step": "price"
+      }
+    },
+    {
+      "why": "off with a price, in one save, on a marked job charged nothing: the mark comes off, so it may be priced",
+      "order": {
+        "id": "M2",
+        "status": "completed",
+        "price": 0,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "nonBusiness": false,
+        "price": 100
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "want": {
+        "ok": true,
+        "nonBusiness": false
+      }
+    },
+    {
+      "why": "a marked quote is not an invoice: its price may be set",
+      "order": {
+        "id": "M3",
+        "status": "quote",
+        "price": 0,
+        "nonBusiness": true
+      },
+      "next": {
+        "price": 100
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "want": {
+        "ok": true,
+        "nonBusiness": true
+      }
+    },
+    {
+      "why": "a marked job that already had a price keeps it editable",
+      "order": {
+        "id": "M4",
+        "status": "completed",
+        "price": 100,
+        "date": "2026-11-10",
+        "nonBusiness": true
+      },
+      "next": {
+        "price": 120
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "want": {
+        "ok": true,
+        "nonBusiness": true
+      }
+    }
+  ],
+  "sequences": [
+    {
+      "why": "price to zero, mark it, price it again: stopped at the last step",
+      "order": {
+        "id": "S",
+        "status": "completed",
+        "price": 100,
+        "paidAmount": 0,
+        "date": "2026-11-10"
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "steps": [
+        {
+          "next": {
+            "price": 0
+          },
+          "ok": true
+        },
+        {
+          "next": {
+            "nonBusiness": true
+          },
+          "ok": true
+        },
+        {
+          "next": {
+            "price": 100
+          },
+          "ok": false,
+          "reason": "mark_first"
+        }
+      ],
+      "want": {
+        "price": 0,
+        "nonBusiness": true
+      }
+    },
+    {
+      "why": "the same by a 100% discount, taken off again",
+      "order": {
+        "id": "S",
+        "status": "completed",
+        "price": 100,
+        "paidAmount": 0,
+        "date": "2026-11-10"
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "steps": [
+        {
+          "next": {
+            "discountPct": 100
+          },
+          "ok": true
+        },
+        {
+          "next": {
+            "nonBusiness": true
+          },
+          "ok": true
+        },
+        {
+          "next": {
+            "discountPct": 0,
+            "price": 100
+          },
+          "ok": false,
+          "reason": "mark_first"
+        }
+      ],
+      "want": {
+        "price": 0,
+        "nonBusiness": true
+      }
+    },
+    {
+      "why": "a job always charged nothing, marked, then given shipping or an extra line",
+      "order": {
+        "id": "S",
+        "status": "completed",
+        "price": 0,
+        "paidAmount": 0,
+        "date": "2026-11-10"
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly"
+      },
+      "steps": [
+        {
+          "next": {
+            "nonBusiness": true
+          },
+          "ok": true
+        },
+        {
+          "next": {
+            "shippingCost": 20
+          },
+          "ok": false,
+          "reason": "mark_first"
+        },
+        {
+          "next": {
+            "extraLines": [
+              {
+                "label": "Rush",
+                "amount": 15
+              }
+            ]
+          },
+          "ok": false,
+          "reason": "mark_first"
+        }
+      ],
+      "want": {
+        "price": 0,
+        "nonBusiness": true
+      }
+    },
+    {
+      "why": "the way that is open: the mark off first, then the price, in a filed period too (the filed return keeps its figures; the change lands in the next open one)",
+      "order": {
+        "id": "S",
+        "status": "completed",
+        "price": 0,
+        "paidAmount": 0,
+        "date": "2026-08-10",
+        "nonBusiness": true
+      },
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "filedAt": "2026-10-10T09:00:00.000Z"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "next": {
+            "nonBusiness": false
+          },
+          "ok": true
+        },
+        {
+          "next": {
+            "price": 100
+          },
+          "ok": true
+        }
+      ],
+      "want": {
+        "price": 100,
         "nonBusiness": false
       }
     }

@@ -163,9 +163,10 @@
     const detailsOpen = !!(order.internalNotes || order.invoiceNotes || tagsOf(order).length
       || shopFields.some((sf) => (order.customData || {})[sf.id]));
     // Not business moves revenue in or out of the books: the shared rule
-    // refuses it once a tax invoice is issued, or on a frozen job.
+    // refuses it once a tax invoice is issued, or on a frozen job; coming off an
+    // invoiced job it is asked about at Save instead (Dev Hub, Dec 22).
     // (The rule's own answer: lib/order-edit.js nonBusinessLock.)
-    const nbLock = isNew ? null : ED().nonBusinessLock(order, { clients: list('clients') });
+    const nbLock = isNew ? null : ED().nonBusinessLock(order, { settings, clients: list('clients') });
 
     // Only a job that is printing is asked which printer it is on. Its own
     // printer is chosen already when that printer is in service.
@@ -202,7 +203,7 @@
       </details>
       <label class="js-check" data-simple-pro><input type="checkbox" data-js="nonBusiness"${order.nonBusiness === true ? ' checked' : ''}${nbLock ? ' disabled' : ''}>
         <span>${escapeHtml(t('oe.non_business'))}</span></label>
-      <small class="js-hint" data-simple-pro>${escapeHtml(nbLock ? t(nbLock === 'invoice_issued' ? 'js.nb_invoice' : 'js.nb_locked') : t('oe.non_business_hint'))}</small>
+      <small class="js-hint" data-simple-pro>${escapeHtml(nbLock ? nonBusinessReasonText(ED().nonBusinessMove(order, { settings, clients: list('clients'), businessOk: true })) : t('oe.non_business_hint'))}</small>
       <h4 class="js-sec" data-js="partsHead"></h4>
       <div class="js-parts" data-js="parts"></div>
       ${lock.edit ? `<div class="js-add" data-js="addRow">
@@ -363,7 +364,7 @@
         return { verdict: { ok: true }, trial: { price: shown.total, currency: shown.currency, priceSource: shown.quote.priceSource } };
       }
       const trial = JSON.parse(JSON.stringify(order));
-      const verdict = ED().applyJobEdit(trial, nextOf(), ctxOf(Object.assign({ keepPrice: st.keepPrice, priceSeenOk: true }, extra || {})));
+      const verdict = ED().applyJobEdit(trial, nextOf(), ctxOf(Object.assign({ keepPrice: st.keepPrice, priceSeenOk: true, businessOk: true }, extra || {})));
       return { verdict, trial };
     }
     const billed = (o) => (Money() && Money().orderGrossRaw ? Money().orderGrossRaw(o, { settings }) : +o.price || 0);
@@ -373,7 +374,7 @@
       if (v.step === 'markup' && ['price_fixed', 'bad_markup', 'ask_price'].includes(v.reason)) {
         return t({ price_fixed: 'js.markup_fixed', bad_markup: 'js.markup_bad', ask_price: 'js.markup_q' }[v.reason]);
       }
-      if (v.step === 'business') return t(v.reason === 'invoice_issued' ? 'js.nb_invoice' : 'js.nb_locked');
+      if (v.step === 'business' || v.reason === 'mark_first') return nonBusinessReasonText(v);
       if (v.step === 'customer') return typeof oeCustomerReasonText === 'function' ? oeCustomerReasonText(v.reason) : t('js.refused_other');
       if (['name_only', 'delivered_part', 'no_parts'].includes(v.reason)) return t('js.refused_' + v.reason);
       if (['zatca', 'voided', 'credited', 'cancelled'].includes(v.reason)) return t('js.parts_locked');
@@ -764,7 +765,12 @@
             if (keep && termsMove()) st.keepTotal = +order.price || 0;
           }
         }
-        const verdict = ED().applyJobEdit(order, nextOf(), ctxOf({ keepPrice: st.keepPrice, priceSeenOk: seenOk }));
+        let verdict = ED().applyJobEdit(order, nextOf(), ctxOf({ keepPrice: st.keepPrice, priceSeenOk: seenOk }));
+        // The mark comes off an invoiced job: nothing is written until the shop has said yes.
+        if (!verdict.ok && verdict.reason === 'ask_business') {
+          if (!(await askBackInBusiness([verdict.period], 1))) return false;
+          verdict = ED().applyJobEdit(order, nextOf(), ctxOf({ keepPrice: st.keepPrice, priceSeenOk: seenOk, businessOk: true }));
+        }
         if (!verdict.ok) {
           refresh();
           // Say why THIS save was refused, even where the dry run (asked as

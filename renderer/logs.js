@@ -801,33 +801,56 @@ async function disbandKit(kitId) {
  * Not business, for many jobs at once — the Mac's markNotBusiness. A job that
  * is a test, a gift or something for the shop itself is left out of revenue
  * and reports (lib/business-scope.js). If every selected job already is, the
- * press takes them back in. One undo for the lot.
+ * press takes them back in.
+ *
+ * Each job moves by lib/order-edit.js applyNonBusiness, as in the job sheet:
+ * invoiced jobs coming back in are asked about once for the lot, and the jobs
+ * the rule refuses are named with why. One undo, where the rule would take
+ * every change back (an invoiced job just counted as business it would not).
  */
-function setNonBusinessFor(ids, on) {
-  const before = [];
+async function setNonBusinessFor(ids, on) {
+  const E = KhaytOrderEdit;
+  const ctx = (businessOk) => ({ settings, clients, businessOk });
+  const todo = [], refused = [], periods = [];
   for (const id of ids) {
     const o = printLog.find(x => x.id === id);
-    if (!o) continue;
-    before.push([o, o.nonBusiness === true]);
-    KhaytBusinessScope.setNonBusiness(o, on);
+    if (!o || (o.nonBusiness === true) === on) continue;
+    const why = E.nonBusinessMove(o, ctx(false));
+    if (why && why.reason !== 'ask_business') { refused.push([o, why]); continue; }
+    if (why) periods.push(why.period);
+    todo.push(id);
   }
-  if (!before.length) return;
-  saveAll();
-  renderLogs();
-  renderUnpricedBanner();
-  toast(t('unpriced.done', { n: before.length }), 'success', 6000, {
-    undo: () => {
-      for (const [o, was] of before) KhaytBusinessScope.setNonBusiness(o, was);
-      saveAll(); renderLogs(); renderUnpricedBanner();
-    },
+  if (periods.length && !(await askBackInBusiness(periods, periods.length))) return false;
+  // By id, not the records read above: a sync can put new ones in the book while the question is open.
+  const move = (list, to, agreed) => list.filter((id) => {
+    const o = printLog.find(x => x.id === id);
+    return !!o && E.applyNonBusiness(o, to, ctx(agreed)).changed;
   });
+  const moved = move(todo, on, true);
+  if (moved.length) {
+    saveAll();
+    renderLogs();
+    renderUnpricedBanner();
+    const back = moved.every((id) => !E.nonBusinessMove(printLog.find(x => x.id === id), ctx(false)));
+    toast(t(on ? 'unpriced.done' : 'js.nb_back_done', { n: moved.length }), 'success', 6000, back ? {
+      undo: () => {
+        move(moved, !on, false);
+        saveAll(); renderLogs(); renderUnpricedBanner();
+      },
+    } : {});
+  }
+  if (refused.length) {
+    const lines = refused.map(([o, why]) => `${jobRef(o)}${o.project ? ' · ' + o.project : ''}: ${nonBusinessReasonText(why)}`);
+    await confirmModal(lines.join('\n\n'), { title: t('js.nb_refused', { n: refused.length }), okText: t('common.close') });
+  }
+  return true;
 }
 
-function batchNonBusiness() {
+async function batchNonBusiness() {
   const ids = [...selectedOrders];
   if (!ids.length) return;
   const all = ids.every((id) => (printLog.find(x => x.id === id) || {}).nonBusiness === true);
-  setNonBusinessFor(ids, !all);
+  if (!(await setNonBusinessFor(ids, !all))) return;
   selectedOrders.clear();
   renderBatchBar();
 }

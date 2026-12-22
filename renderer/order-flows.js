@@ -2751,8 +2751,19 @@ function openOrderEditor(orderId) {
         const typed = String(document.querySelector('[data-f="priceOverride"]')?.value ?? '').trim();
         const next = { discountPct: draft.discountPct, shippingCost: draft.shippingCost, extraLines: draft.extraLines };
         if (typed !== '') next.price = Math.max(0, +typed || 0);
+        if (!!draft.nonBusiness !== (order.nonBusiness === true)) next.nonBusiness = !!draft.nonBusiness;
         const trial = JSON.parse(JSON.stringify(order));
-        const verdict = EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings, clients: typeof clients !== 'undefined' ? clients : [] });
+        const ask = (businessOk) => EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings, businessOk, clients: typeof clients !== 'undefined' ? clients : [] });
+        let verdict = ask(false);
+        // Not business coming off an invoiced job: the shop is asked before anything is written.
+        if (!verdict.ok && verdict.reason === 'ask_business') {
+          if (!(await askBackInBusiness([verdict.period], 1))) return false;
+          verdict = ask(true);
+        }
+        if (!verdict.ok && (verdict.step === 'business' || verdict.reason === 'mark_first')) {
+          oeShowRefusal(nonBusinessReasonText(verdict));
+          return false;
+        }
         if (!verdict.ok && verdict.reason === 'paid_exceeds_price') {
           const code = KhaytOrderMoney.orderCurrency ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
           oeShowRefusal(t('oe.paid_exceeds_price', { paid: fmtMoneyIn(+order.paidAmount || 0, code) }));
@@ -2819,7 +2830,10 @@ function openOrderEditor(orderId) {
       order.dueDate = draft.dueDate || null;
       // `true` or gone — never `false`. Every existing order predates this, so
       // an absent key must mean one thing rather than two.
-      KhaytBusinessScope.setNonBusiness(order, !!draft.nonBusiness);
+      // Asked about and allowed above, on the job as it was; its price is written further down.
+      // Refused here only if the job or the filed returns changed since: said, never silent.
+      const marked = EditRules().applyNonBusiness(order, !!draft.nonBusiness, { settings, clients, businessOk: true });
+      if (!marked.ok) toast(nonBusinessReasonText(marked), 'error', 8000);
       Object.assign(order, EditRules().priorityFrom(
         draft.priorityLevel || (draft.priority ? 'high' : 'normal')));
       order.operatorId = draft.operatorId || undefined;
@@ -3626,6 +3640,24 @@ function oeCustomerReasonText(reason) {
   return t('oe.customer_unknown');
 }
 
+/** Why the Not business mark did not move, or a marked job took no price (lib/order-edit.js
+ *  nonBusinessMove, pricesMarkedJob), in words. */
+function nonBusinessReasonText(v) {
+  const period = v && v.period ? (typeof vatPeriodLabel === 'function' ? vatPeriodLabel(v.period) : v.period) : '';
+  const key = { invoice_issued: 'js.nb_invoice', filed_period: 'js.nb_filed', settings_lost: 'js.nb_settings', no_settings: 'js.nb_settings',
+    bad_date: 'js.nb_date', mark_first: 'js.nb_mark_first' }[v && v.reason] || 'js.nb_locked';
+  return t(key, { period });
+}
+
+/** The question before `n` invoiced jobs go back into the figures for `periods`. Resolves to yes or no. */
+function askBackInBusiness(periods, n) {
+  const label = (p) => (typeof vatPeriodLabel === 'function' ? vatPeriodLabel(p) : p);
+  const names = [...new Set(periods)].sort().map(label);
+  let period = names.join(', ');
+  try { period = new Intl.ListFormat((typeof i18n !== 'undefined' && i18n.current) || 'en', { style: 'long', type: 'conjunction' }).format(names); } catch (_) { /* the plain join */ }
+  return confirmModal(t(n === 1 ? 'js.nb_ask' : 'js.nb_ask_many', { n, period }), { title: t('js.nb_ask_title'), okText: t('js.nb_ask_yes'), focusCancel: true });
+}
+
 /** Write an edit into the job's history. The rule is lib/order-edit.js's. */
 function recordOrderEdit(order, changedFields) {
   EditRules().recordEdit(order, changedFields, { now: Date.now(), id: uid('edit') });
@@ -3859,6 +3891,11 @@ function openChangeOrderModal(orderId) {
       const description = modal.querySelector('#coDescription').value.trim();
       if (!description) { toast(t('co.describe_required'), 'error'); return false; }
       const newPrice    = modal.querySelector('#coNewPrice').value;
+      // A marked job invoiced at zero takes no price here either (lib/order-edit.js pricesMarkedJob).
+      if (newPrice && EditRules().pricesMarkedJob(order, Object.assign({}, order, { price: num(newPrice, order.price) }))) {
+        toast(nonBusinessReasonText({ reason: 'mark_first' }), 'error', 8000);
+        return false;
+      }
       const newDueDate  = modal.querySelector('#coNewDueDate').value;
       const entry = {
         at: new Date().toISOString(),
@@ -4001,6 +4038,8 @@ async function captureFailurePhoto(orderId) {
     openOrderEditor,
     suggestDueDate,
     oeCustomerReasonText,
+    nonBusinessReasonText,
+    askBackInBusiness,
     recordNewJob,
     openBatchPlannerModal,
     openOrderTimeline,
