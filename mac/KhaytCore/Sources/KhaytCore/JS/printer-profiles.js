@@ -360,7 +360,65 @@ function bandSwapEligible(sourceFlavour, p, usedColours, bands) {
   return !!(bands && bands.available && bands.banded && fullSpectrumCapable(sourceFlavour, p, usedColours));
 }
 
-const api = { PROFILES, GENERIC, FLAVOURS, listProfiles, getProfile, customProfile, configFamily,
+// ── WHOSE SETTINGS A PRUSASLICER PROJECT CARRIES ──────────────────────────────────────────────
+// A project holds its printer's whole profile, start G-code included. Khayt used to put another
+// Prusa's name on it and keep the rest, so a CORE One file could still home and level like an MK3S
+// (Dec 22). Settings now stay only when they are the chosen printer's own.
+//
+// For each printer_model: the PRINTER_MODEL_ words of its printer_notes, then the names its start
+// G-code may check for (M862.3 P). From Prusa's own profile bundle and real projects.
+const PRUSA_OWN = {
+  MK2S: 'MK2', MK2SMM: 'MK2', 'MK2.5': 'MK2', 'MK2.5MMU2': 'MK2', 'MK2.5S': 'MK2', 'MK2.5SMMU2S': 'MK2',
+  MK3: 'MK3', MK3S: 'MK3', MK3MMU2: 'MK3', MK3SMMU2S: 'MK3', MK3SMMU3: 'MK3',
+  'MK3.5': 'MK3', 'MK3.5MMU3': 'MK3|MK3.5', 'MK3.9': 'MK4IS', 'MK3.9MMU3': 'MK4IS|MK3.9',
+  'MK3.9S': 'MK4S', 'MK3.9SMMU3': 'MK4S MK4SMMU3|MK3.9S',
+  MK4: 'MK4', MK4IS: 'MK4IS|MK4', MK4ISMMU3: 'MK4IS MK4MMU3|MK4', MK4S: 'MK4S', MK4SMMU3: 'MK4S MK4SMMU3|MK4S',
+  MINI: 'MINI', MINIIS: 'MINIIS|MINI',
+  XL: 'XL|XL', XL2: 'XL|XL', XL5: 'XL|XL', XLIS: 'XLIS|XL', XL2IS: 'XLIS|XL', XL5IS: 'XLIS|XL',
+  COREONE: 'COREONE|COREONE', COREONEMMU3: 'COREONE|COREONE', COREONEOAK: 'COREONE|COREONEOAK',
+  COREONEL: 'COREONE|COREONEL', COREONELMMU3: 'COREONE|COREONEL',
+  COREONE_INDX4T: 'COREONE_INDX|COREONEINDX', COREONE_INDX8T: 'COREONE_INDX|COREONEINDX',
+};
+/** Printers told apart only by how many tools they have. */
+const PRUSA_TOOLS = { XL2: 2, XL5: 5, XL2IS: 2, XL5IS: 5, COREONE_INDX4T: 4, COREONE_INDX8T: 8 };
+
+/**
+ * Whose settings are these, for `target`? 'own', 'other' (a different printer, or none named), or
+ * 'mixed': they name this printer and show signs of another's, as a file converted before does.
+ * `facts` is `analysis.prusa` (lib/mf-convert.js prusaFacts).
+ */
+function prusaSettingsOf(facts, target) {
+  const model = String((target && target.printerModel) || '');
+  if (!facts || !model || facts.model !== model || !Object.prototype.hasOwnProperty.call(PRUSA_OWN, model)) return 'other';
+  if (!facts.hasParts || !facts.hasStart) return 'mixed';
+  const [notes, check] = PRUSA_OWN[model].split('|');
+  const said = (facts.notes || []).slice().sort().join(' ');
+  if (said && said !== notes.split(' ').sort().join(' ')) return 'mixed';
+  // A model name the start G-code checks for: this one's, whether spelled out or as Prusa's id.
+  if (facts.check && facts.check !== check && facts.check !== model) return 'mixed';
+  if (PRUSA_TOOLS[model] && facts.tools && facts.tools !== PRUSA_TOOLS[model]) return 'mixed';
+  if (/^Original Prusa |^Prusa /.test(facts.preset || '') && /MMU/.test(facts.preset) !== /MM/.test(model)) return 'mixed';
+  return 'own';
+}
+
+/** A notice in English, for `report.warnings`; the screens say `conv.<code>` in the maker's language. */
+const NOTICE_EN = {
+  prusa_reconvert: 'The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead.',
+  prusa_pick_first: 'This file\u2019s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose {t} and your filament, then open the file as a project. The shape, painting and tool numbers are kept.',
+  prusa_layout: 'Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No.',
+};
+
+/** What to tell the maker about a PrusaSlicer project aimed at `target`: [{ code, vars, text }], in order; [] = nothing. */
+function prusaNotices(facts, target) {
+  if (!facts || !target || target.flavour !== 'prusa') return [];
+  const of = prusaSettingsOf(facts, target);
+  if (of === 'own') return [];
+  return [...(of === 'mixed' ? ['prusa_reconvert'] : []), 'prusa_pick_first', 'prusa_layout'].map((code) => ({
+    code, vars: code === 'prusa_pick_first' ? { t: target.name } : {}, text: NOTICE_EN[code].replace('{t}', () => target.name),
+  }));
+}
+
+const api = { PROFILES, prusaSettingsOf, prusaNotices, GENERIC, FLAVOURS, listProfiles, getProfile, customProfile, configFamily,
   isPrusaProjectTarget, compatibleWith, isCrossEcosystem, fullSpectrumCapable, bandSwapEligible,
   prusaProjectReady: false };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
