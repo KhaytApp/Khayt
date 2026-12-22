@@ -125,7 +125,9 @@ final class SendSheetModel {
         bedProblem = nil
         // Newer than the files list, and it outlives this answer: a file sent
         // alone next must not give the switch back.
-        answer?.printer = .init(state: answer?.printer?.state, mayStart: false, why: why)
+        // Read first: read inside the assignment, `answer` is in use twice and the app stops.
+        let state = answer?.printer?.state
+        answer?.printer = .init(state: state, mayStart: false, why: why)
     }
 
     /// One tap: a new send id. `again`: the same body, the same id.
