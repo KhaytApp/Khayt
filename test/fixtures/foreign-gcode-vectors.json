@@ -1,0 +1,383 @@
+{
+ "about": "lib/mf-convert.js dropForeignGcode and fitNozzles, before the target writes its own settings: no G-code of another printer stays in a converted file. Written by scripts/write-foreign-gcode-vectors.js; do not edit by hand.",
+ "cases": [
+  {
+   "name": "A1 to the U1: nothing of the A1 stays, the filaments are blank",
+   "target": {
+    "flavour": "orca",
+    "printerModel": "Snapmaker U1"
+   },
+   "input": {
+    "printer_model": "Bambu Lab A1",
+    "machine_start_gcode": "G28\nM1002 gcode_claim_action : 2",
+    "machine_end_gcode": "M400",
+    "change_filament_gcode": "M620 S1A",
+    "layer_change_gcode": "; layer",
+    "time_lapse_gcode": "G1 X-48.2 F3000",
+    "wrapping_detection_gcode": "G39",
+    "emit_machine_limits_to_gcode": "1",
+    "gcode_flavor": "marlin",
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "; pla"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ]
+   },
+   "output": {
+    "printer_model": "Bambu Lab A1",
+    "gcode_flavor": "marlin",
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": false
+  },
+  {
+   "name": "A1 to another Bambu: the filaments keep theirs",
+   "target": {
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab P1S"
+   },
+   "input": {
+    "printer_model": "Bambu Lab A1",
+    "machine_start_gcode": "G28\nM1002 gcode_claim_action : 2",
+    "machine_end_gcode": "M400",
+    "change_filament_gcode": "M620 S1A",
+    "layer_change_gcode": "; layer",
+    "time_lapse_gcode": "G1 X-48.2 F3000",
+    "wrapping_detection_gcode": "G39",
+    "emit_machine_limits_to_gcode": "1",
+    "gcode_flavor": "marlin",
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "; pla"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ]
+   },
+   "output": {
+    "printer_model": "Bambu Lab A1",
+    "gcode_flavor": "marlin",
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "; pla"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": false
+  },
+  {
+   "name": "a key nobody has heard of goes too",
+   "target": {
+    "flavour": "orca",
+    "printerModel": "Snapmaker U1"
+   },
+   "input": {
+    "printer_model": "Bambu Lab X9",
+    "air_swirl_gcode": "M9999",
+    "layer_height": "0.2"
+   },
+   "output": {
+    "printer_model": "Bambu Lab X9",
+    "layer_height": "0.2"
+   },
+   "ownGcode": false,
+   "highFlow": false
+  },
+  {
+   "name": "the same printer: nothing changes",
+   "target": {
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab A1"
+   },
+   "input": {
+    "printer_model": "Bambu Lab A1",
+    "machine_start_gcode": "G28\nM1002 gcode_claim_action : 2",
+    "machine_end_gcode": "M400",
+    "change_filament_gcode": "M620 S1A",
+    "layer_change_gcode": "; layer",
+    "time_lapse_gcode": "G1 X-48.2 F3000",
+    "wrapping_detection_gcode": "G39",
+    "emit_machine_limits_to_gcode": "1",
+    "gcode_flavor": "marlin",
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "; pla"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ]
+   },
+   "output": {
+    "printer_model": "Bambu Lab A1",
+    "machine_start_gcode": "G28\nM1002 gcode_claim_action : 2",
+    "machine_end_gcode": "M400",
+    "change_filament_gcode": "M620 S1A",
+    "layer_change_gcode": "; layer",
+    "time_lapse_gcode": "G1 X-48.2 F3000",
+    "wrapping_detection_gcode": "G39",
+    "emit_machine_limits_to_gcode": "1",
+    "gcode_flavor": "marlin",
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "; pla"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": false
+  },
+  {
+   "name": "a U1 file for the U1 keeps the shop’s own code",
+   "target": {
+    "flavour": "orca",
+    "printerModel": "Snapmaker U1"
+   },
+   "input": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "time_lapse_gcode": "TIMELAPSE_TAKE_FRAME",
+    "filament_start_gcode": [
+     "; mine"
+    ],
+    "different_settings_to_system": [
+     "",
+     "",
+     "time_lapse_gcode"
+    ]
+   },
+   "output": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "time_lapse_gcode": "TIMELAPSE_TAKE_FRAME",
+    "filament_start_gcode": [
+     "; mine"
+    ],
+    "different_settings_to_system": [
+     "",
+     "",
+     "time_lapse_gcode"
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": false
+  },
+  {
+   "name": "a U1 file for a Bambu: the filaments are blank too",
+   "target": {
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab P1S"
+   },
+   "input": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "time_lapse_gcode": "TIMELAPSE_TAKE_FRAME",
+    "filament_start_gcode": [
+     "; mine"
+    ]
+   },
+   "output": {
+    "printer_model": "Snapmaker U1",
+    "filament_start_gcode": [
+     ""
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": false
+  },
+  {
+   "name": "own code, declared: gone, no longer declared, and said",
+   "target": {
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab P1S"
+   },
+   "input": {
+    "printer_model": "Bambu Lab A1",
+    "machine_start_gcode": "G28\nM1002 gcode_claim_action : 2",
+    "machine_end_gcode": "M400",
+    "change_filament_gcode": "M620 S1A",
+    "layer_change_gcode": "; layer",
+    "time_lapse_gcode": "G1 X-48.2 F3000",
+    "wrapping_detection_gcode": "G39",
+    "emit_machine_limits_to_gcode": "1",
+    "gcode_flavor": "marlin",
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "; pla"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "layer_height;wall_loops",
+     "filament_start_gcode",
+     "",
+     "machine_start_gcode;printable_area"
+    ]
+   },
+   "output": {
+    "printer_model": "Bambu Lab A1",
+    "gcode_flavor": "marlin",
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "; pla"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "layer_height;wall_loops",
+     "filament_start_gcode",
+     "",
+     "printable_area"
+    ]
+   },
+   "ownGcode": true,
+   "highFlow": false
+  },
+  {
+   "name": "a declared switch is not code of their own",
+   "target": {
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab P1S"
+   },
+   "input": {
+    "printer_model": "Bambu Lab A1",
+    "emit_machine_limits_to_gcode": "0",
+    "different_settings_to_system": [
+     "",
+     "emit_machine_limits_to_gcode"
+    ]
+   },
+   "output": {
+    "printer_model": "Bambu Lab A1",
+    "different_settings_to_system": [
+     "",
+     ""
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": false
+  },
+  {
+   "name": "High Flow to an H2D: two Standard nozzles, and said",
+   "target": {
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab H2D"
+   },
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "nozzle_diameter": [
+     "0.4"
+    ],
+    "nozzle_volume_type": [
+     "High Flow"
+    ],
+    "extruder_nozzle_stats": [
+     "High Flow#1"
+    ]
+   },
+   "output": {
+    "printer_model": "Bambu Lab P1S",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "nozzle_volume_type": [
+     "Standard",
+     "Standard"
+    ],
+    "extruder_nozzle_stats": [
+     "Standard#1",
+     "Standard#1"
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": true
+  },
+  {
+   "name": "an H2D to a P1S: one nozzle",
+   "target": {
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab P1S"
+   },
+   "input": {
+    "printer_model": "Bambu Lab H2D",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "nozzle_volume_type": [
+     "Standard",
+     "Standard"
+    ],
+    "extruder_nozzle_stats": [
+     "Standard#1",
+     "Standard#1"
+    ]
+   },
+   "output": {
+    "printer_model": "Bambu Lab H2D",
+    "nozzle_diameter": [
+     "0.4"
+    ],
+    "nozzle_volume_type": [
+     "Standard"
+    ],
+    "extruder_nozzle_stats": [
+     "Standard#1"
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": false
+  },
+  {
+   "name": "a U1 file to a shop’s own four-tool printer keeps four nozzles",
+   "target": {
+    "flavour": "orca",
+    "printerModel": "Shop 4T"
+   },
+   "input": {
+    "printer_model": "Snapmaker U1",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4",
+     "0.4",
+     "0.4"
+    ]
+   },
+   "output": {
+    "printer_model": "Snapmaker U1",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4",
+     "0.4",
+     "0.4"
+    ]
+   },
+   "ownGcode": false,
+   "highFlow": false
+  }
+ ]
+}

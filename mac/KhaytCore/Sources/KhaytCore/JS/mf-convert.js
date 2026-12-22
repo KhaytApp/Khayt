@@ -1646,7 +1646,7 @@
     const good = (v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
     const mults = [].concat(obj.flush_multiplier == null ? [] : obj.flush_multiplier).length;
     if (src) {
-      const said = mults || (Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length : 1);
+      const said = mults || (Array.isArray(obj.nozzle_diameter) && !/^Snapmaker\b/.test(String(obj.printer_model || '')) ? obj.nozzle_diameter.length : 1);
       const width = (b) => { const k = Math.round(Math.sqrt(src.length / b)); return k * k * b === src.length ? k : 0; };
       let b = 0, k = 0;
       for (const fits of [(w) => w === n, (w) => w > n]) {
@@ -1657,7 +1657,8 @@
       const at = (z, i, j) => (b && i < k && j < k ? src[z * k * k + i * k + j] : null);
       const types = Array.isArray(obj.filament_type) ? obj.filament_type : [];
       const word = (v) => String(v == null ? '' : v).trim().toLowerCase();
-      const same = (i, j) => i === j || (word(cols[i]) === word(cols[j]) && word(types[i]) === word(types[j]));
+      const same = (i, j) => i === j || (!!word(types[i]) && word(types[i]) === word(types[j])
+        && Array.isArray(obj.filament_colour) && word(cols[i]) === word(cols[j]));
       const pair = (z, i, j) => {
         const from = b === want ? [z] : Array.from({ length: b || 1 }, (_, x) => x);
         const own = from.map((x) => at(x, i, j)).filter((v) => good(v) && (Number(v) > 0 || same(i, j)));
@@ -1688,21 +1689,70 @@
     return res;
   }
 
+  /** The file is for another printer than the target. A target that names no printer is another one. */
+  const otherPrinter = (obj, target) => !target.printerModel || String(obj.printer_model || '') !== target.printerModel;
+
   /**
-   * The nozzles themselves, on another printer than the file's: as many nozzle_diameter entries as
-   * the target has, and its flow types all Standard. Bambu Studio picks the speeds by
-   * extruder_nozzle_stats before nozzle_volume_type, so the two always say the same. The U1 has its
-   * own (applyPrinterIdentity).
+   * The nozzles themselves, on another printer than the file's: for a Bambu target as many
+   * nozzle_diameter entries as it has, and its flow types all Standard. Bambu Studio picks the
+   * speeds by extruder_nozzle_stats before nozzle_volume_type, so the two always say the same.
+   * An Orca target's nozzles are its own (a shop's profile with four tools keeps four). `flow`: a
+   * High Flow choice was lost, which the maker is told.
+   * @returns {{changed: boolean, flow: boolean}}
    */
   function fitNozzles(obj, target) {
-    if (isU1Target(target) || !target.printerModel || obj.printer_model === target.printerModel) return false;
-    const want = purgeTablesOf(target), before = JSON.stringify([obj.nozzle_diameter, obj.nozzle_volume_type, obj.extruder_nozzle_stats]);
-    if (Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length !== want : obj.nozzle_diameter != null && want > 1) {
+    if (!otherPrinter(obj, target)) return { changed: false, flow: false };
+    const seen = () => JSON.stringify([obj.nozzle_diameter, obj.nozzle_volume_type, obj.extruder_nozzle_stats]);
+    const before = seen(), bambu = target.flavour === 'bambu', want = purgeTablesOf(target);
+    const flow = /high flow|high_flow|hybrid/i.test(before);
+    if (bambu && (Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length !== want : obj.nozzle_diameter != null && want > 1)) {
       obj.nozzle_diameter = new Array(want).fill([].concat(obj.nozzle_diameter)[0]);
     }
-    if (obj.nozzle_volume_type != null) obj.nozzle_volume_type = new Array(want).fill('Standard');
-    if (obj.extruder_nozzle_stats != null) obj.extruder_nozzle_stats = new Array(want).fill('Standard#1');
-    return JSON.stringify([obj.nozzle_diameter, obj.nozzle_volume_type, obj.extruder_nozzle_stats]) !== before;
+    if (!isU1Target(target)) {
+      for (const [k, v] of [['nozzle_volume_type', 'Standard'], ['extruder_nozzle_stats', 'Standard#1']]) {
+        if (obj[k] != null) obj[k] = new Array(bambu ? want : [].concat(obj[k]).length).fill(v);
+      }
+    }
+    return { changed: seen() !== before, flow };
+  }
+
+  // ── G-CODE OF ANOTHER PRINTER ────────────────────────────────────────────────────────────────
+  const GCODE_KEY = /_gcode$/i;
+  /**
+   * NO G-CODE OF THE SOURCE'S PRINTER GOES TO ANOTHER ONE. Start, end, tool change, layer change,
+   * time-lapse, wrapping detection, pause and every *_gcode key this converter has never heard of
+   * are taken out here, before the target's own are written (the installed slicer's preset, the
+   * U1's identity). What the target doesn't bring stays out: the slicer uses its own default. An
+   * A1's time-lapse code left in a U1 file was sliced into it by the command line: "G1 X-48.2" on
+   * every layer (Dec 22 2026). The keys are never declared as the user's own either
+   * (different_settings_to_system), or the slicer would keep them over the target's preset.
+   * The filaments' G-code too (Bambu's M106 P3, M142), except between two Bambu printers, whose
+   * filament presets it belongs to: blank, one entry per filament.
+   * Nothing is touched for the file's own printer. `own`: the maker had written code of their own.
+   * @returns {{changed: boolean, own: boolean}}
+   */
+  function dropForeignGcode(obj, target) {
+    const res = { changed: false, own: false };
+    if (!otherPrinter(obj, target)) return res;
+    const bambu = (v) => /^Bambu Lab\b/.test(String(v || ''));
+    const filamentsToo = target.flavour !== 'bambu' || !bambu(obj.printer_model);
+    const goes = (k) => GCODE_KEY.test(k) && (filamentsToo || !/^filament_/i.test(k));
+    const d = Array.isArray(obj.different_settings_to_system) ? obj.different_settings_to_system : [];
+    const split = (entry) => String(entry == null ? '' : entry).split(';').map((k) => k.trim()).filter(Boolean);
+    const declared = new Set(d.flatMap(split));
+    for (const k of Object.keys(obj)) {
+      if (!goes(k)) continue;
+      const text = [].concat(obj[k] == null ? [] : obj[k]).map((v) => String(v).trim()).filter(Boolean);
+      if (declared.has(k) && text.some((v) => !/^[01]$/.test(v))) res.own = true;
+      if (/^filament_/i.test(k) && Array.isArray(obj[k])) {
+        if (obj[k].some((v) => v !== '')) { obj[k] = obj[k].map(() => ''); res.changed = true; }
+      } else { delete obj[k]; res.changed = true; }
+    }
+    if ([...declared].some(goes)) {
+      obj.different_settings_to_system = d.map((entry) => split(entry).filter((k) => !goes(k)).join(';'));
+      res.changed = true;
+    }
+    return res;
   }
 
   /** An n×n matrix (or e stacked ones), flattened, reindexed on both axes. Null if not that shape. */
@@ -2506,6 +2556,9 @@
     if (!native) {
       for (const k of Object.keys(u1.machine)) obj[k] = copy(u1.machine[k]);
       if (report) report.fieldsChanged.push('printer_gcode');
+    } else {
+      // What the installed preset doesn't name (time-lapse) is the U1's own too: blank.
+      for (const k of Object.keys(u1.machine)) if (GCODE_KEY.test(k) && obj[k] == null) obj[k] = copy(u1.machine[k]);
     }
     if (sourceNozzles <= 1) {
       for (const k of Object.keys(u1.idle)) {
@@ -3196,16 +3249,23 @@
     // One value per filament before anything reads or moves them (see oneValuePerFilament). A Bambu
     // printer's slicer reads its own long lists, so those stay whole there while no filament moves
     // (Snapmaker Orca's never do), and an unclear one is left as it is: the slot map and the merge
-    // below refuse it on their own (hasVariantArrays). The purge tables too (fitPurgeTables).
-    let purgeDefaulted = opts.purgeDefaulted === true;
+    // below refuse it on their own (hasVariantArrays). The purge tables (fitPurgeTables), the nozzles
+    // (fitNozzles) and another printer's G-code (dropForeignGcode) too.
+    // What the maker is told of all this, by code (printer-profiles fileNotice); growForSpools
+    // starts the conversion again with the file already put right, so it is carried in `opts`.
+    const say = new Set(Array.isArray(opts.saidBefore) ? opts.saidBefore : []);
     if (mode === 'retarget' && (target.flavour === 'orca' || target.flavour === 'bambu')) {
       const at = members.findIndex((m) => /project_settings\.config$/i.test(m.name) && m.data != null);
       const proj = at >= 0 ? tryJson(members[at].data.toString('utf8')) : null;
       const count = proj && Array.isArray(proj.filament_colour) ? proj.filament_colour.length : 0;
       if (proj) {
         const purge = fitPurgeTables(proj, target);
-        purgeDefaulted = purgeDefaulted || purge.defaulted;
-        if (fitNozzles(proj, target) || purge.changed) {
+        const nozzles = fitNozzles(proj, target);
+        const gcode = dropForeignGcode(proj, target);
+        if (gcode.own) say.add('own_gcode');
+        if (nozzles.flow) say.add('flow_standard');
+        if (purge.defaulted) say.add('purge_default');
+        if (nozzles.changed || gcode.changed || purge.changed) {
           members = members.slice();
           members[at] = { name: members[at].name, data: JSON.stringify(proj, null, 4) };
         }
@@ -3234,13 +3294,13 @@
     // Not for a Bambu/Orca → PrusaSlicer project: that writes its own config, and its plan already
     // takes any slot below the tool count, the spool colours included (prusa-project plan).
     if (mode === 'retarget' && opts.growToSlots && !notices.length && !(prusaProject && prusaProject.applies(flavour, target, members))) {
-      const grown = growForSpools(members, purgeDefaulted ? Object.assign({}, opts, { purgeDefaulted }) : opts, flavour);
+      const grown = growForSpools(members, say.size ? Object.assign({}, opts, { saidBefore: [...say] }) : opts, flavour);
       if (grown) return grown;
     }
     const filaments = extractFilaments(members);
     const report = { flavour, target: target.id, targetName: target.name, mode, fieldsChanged: [], colorsRemapped: 0, warnings: [], notices: [] };
-    if (purgeDefaulted) {
-      const note = profiles.purgeNotice();
+    for (const code of say) {
+      const note = profiles.fileNotice(code);
       report.notices.push(note);
       report.warnings.push(note.text);
     }
@@ -3858,7 +3918,7 @@
     });
   }
 
-  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
+  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

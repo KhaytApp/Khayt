@@ -91,7 +91,7 @@ test('a table that cannot be read: the default, and the maker is told, on a grow
     const r = M.convertMembers(members(src), opts);
     check(cfgOf(r.members), P.getProfile(opts.targetId), opts.targetId, (i, j) => !!opts.growToSlots && Math.min(i, j) === 1);
     assert.equal(r.report.notices.filter((x) => x.code === 'purge_default').length, 1);
-    assert.equal(r.report.warnings.filter((w) => w === P.purgeNotice().text).length, 1);
+    assert.equal(r.report.warnings.filter((w) => w === P.fileNotice('purge_default').text).length, 1);
   }
 });
 
