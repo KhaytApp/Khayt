@@ -138,10 +138,79 @@ enum PrinterSend {
     /// Cloud): after the phone changes roads the status is 404 unknown-send,
     /// and the same send again (same id, body, printer) answers its state,
     /// never a second send (#3504).
-    static func state(of body: Body, on machineId: String, road: any PrinterSendRoad) async -> Answer {
+    ///
+    /// Only for `sameSendFor` after the tap. The Mac forgets a `sendId` after
+    /// 24 hours, and the same send would then be a NEW one, a start included:
+    /// a phone locked during an upload and opened a day later, its sheet still
+    /// up, would have started the print again with nobody asking. Older than
+    /// that, nothing is sent and the answer is "too-old": NOT that the Mac
+    /// forgot it, since on another road it may still be uploading.
+    static func state(of body: Body, askedAt: ContinuousClock.Instant, on machineId: String,
+                      road: any PrinterSendRoad) async -> Answer {
         let now = await road.status(sendId: body.sendId)
         guard !now.ok, now.reason == "unknown-send" else { return now }
-        return await road.send(machineId: machineId, body: body)
+        guard isSameSend(body, askedAt) else { return tooLate(body) }
+        return await road.send(machineId: machineId, body: body, askedAt: askedAt)
+    }
+
+    /// "Try again" after no answer: the same send while it may still go, else
+    /// only a question (`status` sends nothing), so a Mac that did take it
+    /// says so. With no word from the Mac, "too-old" says what is true.
+    static func again(_ body: Body, askedAt: ContinuousClock.Instant, on machineId: String,
+                      road: any PrinterSendRoad) async -> Answer {
+        if isSameSend(body, askedAt) {
+            let got = await road.send(machineId: machineId, body: body, askedAt: askedAt)
+            if got.reason != tooOld { return got }
+        }
+        let now = await road.status(sendId: body.sendId)
+        return now.ok ? now : tooLate(body)
+    }
+
+    /// The phone's own reason: too long after the tap, so nothing was sent.
+    static let tooOld = "too-old"
+    /// `why` "file": it was sent to wait on the printer, so whether the
+    /// printer is printing says nothing about it.
+    static func tooLate(_ body: Body) -> Answer {
+        var a = Answer.failed(tooOld)
+        if !body.start { a.why = "file" }
+        return a
+    }
+
+    /// How long after the tap a send may leave through Khayt Cloud. Both
+    /// computers ignore, without an answer, a command said more than two
+    /// minutes ago, and they look every 15 s or so.
+    static let relayFor: Duration = .seconds(90)
+
+    /// One send over the shop's Wi-Fi, else Khayt Cloud. The time since the
+    /// tap is asked right before EACH: the Wi-Fi try can wait, and a phone
+    /// asleep during it would otherwise send, and start, hours later on
+    /// waking (review of #3538, F1). `cloud` is given how long ago the tap
+    /// was, for the command's stamp: the tap's time, never the waking's.
+    static func overTheRoads(_ body: Body, askedAt: ContinuousClock.Instant,
+                             clock: () -> ContinuousClock.Instant = { .now },
+                             lan: () async -> Answer?, cloud: (Duration) async -> Answer) async -> Answer {
+        guard isSameSend(body, askedAt, now: clock()) else { return tooLate(body) }
+        if let answer = await lan() { return answer }
+        let now = clock()
+        let age = askedAt.duration(to: now)
+        guard isSameSend(body, askedAt, now: now), age < relayFor else { return tooLate(body) }
+        return await cloud(age)
+    }
+
+    /// How long after the tap a send may go again under its own id, far
+    /// shorter than the Mac's 24 hours: an hour for a file, 10 minutes for a
+    /// start, where asking the person again costs little (Dev Hub, #3538).
+    static func sameSendFor(start: Bool) -> Duration { .seconds(start ? 600 : 3600) }
+
+    /// By a clock that runs while the phone sleeps and that nobody can set.
+    static func isSameSend(_ body: Body, _ askedAt: ContinuousClock.Instant,
+                           now: ContinuousClock.Instant = .now) -> Bool {
+        askedAt.duration(to: now) < sameSendFor(start: body.start)
+    }
+
+    /// The time on this phone's clock `ago` before `now`.
+    static func said(_ ago: Duration, before now: Date) -> Date {
+        now.addingTimeInterval(-(ago / .seconds(1)))
     }
 
     static func newSendId() -> String { UUID().uuidString.lowercased() }
@@ -185,6 +254,7 @@ enum PrinterSend {
         case "not-offered": return "printer.why.old_mac"
         case "unknown-send": return "send.why.unknown_send"
         case "stale": return "send.why.stale"
+        case tooOld: return a.why == "file" ? "send.why.too_old_file" : "send.why.too_old"
         // The phone's own: nothing came back, on either road.
         case "no-answer": return "printer.why.no_answer"
         case "unreachable": return "printer.why.unreachable"
@@ -276,7 +346,8 @@ enum PrinterSend {
 /// without a Mac.
 protocol PrinterSendRoad: Sendable {
     func files(machineId: String, jobId: String) async -> PrinterSend.FilesAnswer
-    func send(machineId: String, body: PrinterSend.Body) async -> PrinterSend.Answer
+    /// `askedAt`: when the person tapped. Too long after it, nothing is sent.
+    func send(machineId: String, body: PrinterSend.Body, askedAt: ContinuousClock.Instant) async -> PrinterSend.Answer
     func status(sendId: String) async -> PrinterSend.Answer
 }
 
@@ -326,13 +397,18 @@ extension KhaytAPIClient {
 
     /// One sealed `cmd-printer` through Khayt Cloud, answered by the Mac's
     /// sealed `cmd-result` with the same id. Nil with no answer in time.
+    ///
+    /// `saidAgo`: how long ago the person asked. It goes in the SEALED `at`
+    /// only, and both computers judge a command by its oldest stamp. The
+    /// envelope's `at` is now: the cloud lists events by it, and one dated
+    /// back could fall behind the computer's cursor and never be read.
     func printerSendOverCloud(_ fields: [String: JSONValue], machineId: String?, seconds: Double,
-                              now: Date = Date()) async -> Data? {
+                              saidAgo: Duration = .zero, now: Date = Date()) async -> Data? {
         guard let session = cloud else { return nil }
         let id = BookWriter.lanId("cmd", now: now)
         var payload = fields
         payload["id"] = .string(id)
-        payload["at"] = .string(StoreWriter.iso(now))
+        payload["at"] = .string(StoreWriter.iso(PrinterSend.said(saidAgo, before: now)))
         if let machineId { payload["machineId"] = .string(machineId) }
         struct Envelope: Encodable { let kind: String; let at: String; let ciphertext: SyncCrypto.Blob }
         guard let sealed = try? SyncCrypto.seal(payload, dek: session.dek),
@@ -363,6 +439,8 @@ extension KhaytAPIClient {
 struct LivePrinterSendRoad: PrinterSendRoad {
     let api: KhaytAPIClient
     let macInReach: Bool
+    /// What time it is, asked before each request a send makes.
+    var clock: @Sendable () -> ContinuousClock.Instant = { .now }
 
     private static func path(_ s: String) -> String {
         s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_."))) ?? s
@@ -378,18 +456,26 @@ struct LivePrinterSendRoad: PrinterSendRoad {
         return (try? JSONDecoder().decode(PrinterSend.FilesAnswer.self, from: data)) ?? .failed("unreadable")
     }
 
-    func send(machineId: String, body: PrinterSend.Body) async -> PrinterSend.Answer {
-        if macInReach, let encoded = try? JSONEncoder().encode(body),
-           let lan = await api.printerSendOverLAN(path: "/api/printer/\(Self.path(machineId))/send", method: "POST", body: encoded) {
+    func send(machineId: String, body: PrinterSend.Body, askedAt: ContinuousClock.Instant) async -> PrinterSend.Answer {
+        // Read first, so nothing is waited for between the check and the relay.
+        let computer = await api.macComputer
+        return await PrinterSend.overTheRoads(body, askedAt: askedAt, clock: clock, lan: {
+            guard macInReach, let encoded = try? JSONEncoder().encode(body),
+                  let lan = await api.printerSendOverLAN(path: "/api/printer/\(Self.path(machineId))/send", method: "POST", body: encoded)
+            else { return nil }
             return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: lan.body)) ?? .failed("unreadable")
-        }
+        }, cloud: { age in await relay(body, to: machineId, computer: computer, saidAgo: age) })
+    }
+
+    private func relay(_ body: PrinterSend.Body, to machineId: String, computer: String?,
+                       saidAgo: Duration) async -> PrinterSend.Answer {
         // Away from the shop the relay must say which Mac it is for; without
         // that the Mac answers 400, so say why here instead.
-        guard let computer = await api.macComputer else { return .failed("no-computer") }
+        guard let computer else { return .failed("no-computer") }
         let fields: [String: JSONValue] = ["verb": .string("send"), "sendId": .string(body.sendId),
                                            "jobId": .string(body.jobId), "file": .string(body.file), "start": .bool(body.start),
                                            "computer": .string(computer)]
-        guard let data = await api.printerSendOverCloud(fields, machineId: machineId, seconds: 45) else { return .failed("no-answer") }
+        guard let data = await api.printerSendOverCloud(fields, machineId: machineId, seconds: 45, saidAgo: saidAgo) else { return .failed("no-answer") }
         return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: data)) ?? .failed("unreadable")
     }
 
@@ -433,7 +519,7 @@ struct SampleSendRoad: PrinterSendRoad {
         return PrinterSend.FilesAnswer(ok: true, files: files, printer: printer, reason: nil)
     }
 
-    func send(machineId: String, body: PrinterSend.Body) async -> PrinterSend.Answer {
+    func send(machineId: String, body: PrinterSend.Body, askedAt: ContinuousClock.Instant) async -> PrinterSend.Answer {
         PrinterSend.Answer(ok: true, sendId: body.sendId, state: "sending")
     }
 

@@ -134,6 +134,10 @@ function rows(findings, ctx) {
         title = say('sc.unreported', { n: tool });
         hint = say('sc.not_checked');
         break;
+      case 'objects-unsure':
+        title = say('sc.objects_unsure');
+        hint = say('sc.objects_unsure_hint');
+        break;
       case 'bed-not-cleared': {
         const at = Number(f.since);
         title = Number.isFinite(at) && at > 0 && typeof c.time === 'function'
@@ -267,7 +271,9 @@ function withSubstitutes(findings, substituted) {
 
 function openSendChecks(opts) {
   return new Promise((resolve) => {
-    const findings = withSubstitutes(sendChecksFor(opts.machine, opts.facts), opts.substituted);
+    const findings = withSubstitutes(sendChecksFor(opts.machine, opts.facts), opts.substituted)
+      // Khayt's own slice of a plate with several objects, whose labels don't say they are all in it.
+      .concat(opts.objectsUnsure ? [{ code: 'objects-unsure', severity: 'warn' }] : []);
     // The shell's stacked modal: it traps Tab inside and gives focus back on close.
     const overlay = appendStackedModal(dialogHtml({ ...opts, findings }));
     overlay.classList.add('sc-overlay');
@@ -348,7 +354,7 @@ async function sendToPrinterChecked(opts) {
     const r = await api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material,
       chosen: choice && choice.chosen, substitutes: subs });
     if (!r || !r.ok) throw fail(r);
-    const ok = await openSendChecks({ machine, facts: r.facts, model: false, substituted: r.substituted });
+    const ok = await openSendChecks({ machine, facts: r.facts, model: false, substituted: r.substituted, objectsUnsure: r.objectsUnsure });
     if (!ok) { try { await api.sliceDiscard({ token: r.token }); } catch (_) { /* gone anyway when it expires */ } return { ok: false, cancelled: true }; }
     const sent = await api.printerSendSliced({ token: r.token, machine, startPrint: true });
     if (!sent || !sent.ok) throw fail(sent);

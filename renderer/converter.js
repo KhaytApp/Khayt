@@ -603,6 +603,7 @@
   function convertErrorText(r) {
     if (r && r.code === 'too_large') return tf('conv.plate_too_large', 'This file is too large to convert in one piece. If it has several plates, pick one in the plate list to convert or save it on its own.');
     if (r && r.code === 'unclear_filaments') return t('conv.unclear_filaments');
+    if (r && r.code === 'two_nozzles') return t('conv.two_nozzles');
     return (r && r.error) || (t('conv.failed') || 'Conversion failed.');
   }
   /* ---------------- end one plate ---------------- */

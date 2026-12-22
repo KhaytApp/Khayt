@@ -1663,7 +1663,7 @@ ipcMain.handle('hub:read-receipt-qr', async (event) => {
 // all three call sites here kept the denylist, so every one of the binaries
 // above was accepted as a slicer for as long as it existed. Measured, not
 // assumed — the denylist said yes to all ten.
-const { isAllowedSlicerBinary, sliceArgv, sliceFailure, sliceFailureReason, slicerFamily, usesDefaultArgs } = require('./lib/slicers');
+const { isAllowedSlicerBinary, sliceArgv, sliceFailure, sliceFailureReason, slicerFamily, slicerDisplayName, usesDefaultArgs } = require('./lib/slicers');
 const slicerPresets = require('./lib/slicer-presets');
 
 /**
@@ -1838,8 +1838,43 @@ function jobPrinterOf(machine) {
   return typeof n === 'string' && n.trim() ? n.trim() : undefined;
 }
 
+/** PrusaSlicer or its kin, given a model with no Prusa settings, and none in the shop's own arguments. */
+function prusaBareDefaults(p, slicerPath, args) {
+  if (slicerFamily(slicerPath) !== 'prusa' || /--load(?![A-Za-z0-9_])/.test(String(args || ''))) return false;
+  return !/\.3mf$/i.test(p) || !require('./lib/zip-read').listEntries(fs.readFileSync(p)).some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name));
+}
+
+/** What is wrong with the start code of the project the slicer is about to get (lib/slicer-project.js startCodeProblem). */
+function projectStartCode(p, slicerPath, args) {
+  const family = slicerFamily(slicerPath);
+  if (!/\.3mf$/i.test(p) || (family !== 'orca' && family !== 'prusa')) return null;
+  const buf = fs.readFileSync(p);
+  const listed = require('./lib/zip-read').listEntries(buf);
+  const config = require('./lib/main/orca-project.js').readProjectConfig(buf, listed);
+  // PrusaSlicer passes over a Bambu or Orca project's settings and slices the shape with its bare
+  // defaults: "G28" for a start, whatever the printer. Only with settings the shop loads itself.
+  if (family === 'prusa') {
+    return config && !listed.some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name)) && !/--load(?![A-Za-z0-9_])/.test(String(args || '')) ? 'missing' : null;
+  }
+  return require('./lib/slicer-project.js').startCodeProblem(config);
+}
+
+/** Which objects of the project are not in its finished slice (lib/slicer-project.js objectsLeftOut). */
+function objectsMissing(projectPath, gcode, gcodePath) {
+  if (!/\.3mf$/i.test(projectPath)) return { left: 0, names: [], unsure: false };
+  const ZipRead = require('./lib/zip-read');
+  try {
+    const buf = fs.readFileSync(projectPath);
+    const listed = ZipRead.listEntries(buf);
+    const text = (re) => { const e = listed.find((x) => re.test(x.name)); return e ? ZipRead.readEntry(buf, e).toString('utf8') : ''; };
+    const model = text(/(^|\/)3D\/3dmodel\.model$/i);
+    return require('./lib/slicer-project.js').objectsLeftOut({ gcode, modelSettings: text(/(^|\/)Metadata\/model_settings\.config$/i),
+      build: model.slice(Math.max(0, model.lastIndexOf('<build'))), plate: Number((/plate_(\d+)\.gcode$/i.exec(gcodePath) || [])[1] || 1) });
+  } catch (_) { return { left: 0, names: [], unsure: true }; }   // not read: no reason to refuse, but it is said
+}
+
 const SLICE_TIMEOUT_MS = 180000;
-async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads }) {
+async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads, send }) {
   const { spawn } = require('node:child_process');
   const os = require('os');
   // `said`: the same failure as parts the window says in the shop's language
@@ -1884,6 +1919,22 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return { ok: false, error: target.error };
   }
+  // Whatever route asked for this slice: never with no start code, or another printer's.
+  const start = projectStartCode(target.path, slicerPath, args);
+  // To SEND, never with PrusaSlicer's bare defaults: they are for no printer the shop has. A quote
+  // may, as it only weighs the shape.
+  if (!start && send === true && prusaBareDefaults(target.path, slicerPath, args)) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    const slicer = slicerDisplayName(slicerPath);
+    return { ok: false, error: `${slicer} has no settings for your printer here. Slice the file in ${slicer} and send the finished G-code. Or add your exported settings to "Slice command" in Settings → Slicer: --load /path/to/profile.ini`, said: [{ key: 'slicer.no_settings', params: { slicer } }] };
+  }
+  if (start) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    if (start === 'lists') return { ok: false, error: 'The settings in this project don\'t fit a printer with two nozzles, so Khayt won\'t slice it. Open the original file in Bambu Studio, choose your printer and slice it there.', said: [{ key: 'slicer.nozzle_lists' }] };
+    return start === 'foreign'
+      ? { ok: false, error: 'This project still has G-code written for another printer, so Khayt won\'t slice it. Open it in your slicer, choose your printer and slice it there.', said: [{ key: 'slicer.foreign_start_code' }] }
+      : { ok: false, error: 'This project has no start code for its printer, so Khayt can\'t slice it safely. Open it in your slicer, choose your printer and slice it there.', said: [{ key: 'slicer.no_start_code' }] };
+  }
   const argv = sliceArgv(args, { model: target.path, output: outPath, outdir: outDir, slicer: slicerPath });
   const startedAt = Date.now();
   const result = await new Promise((resolve) => {
@@ -1916,12 +1967,23 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
     return { ok: false, error: 'No G-code produced. ' + (timedOut ? `${path.basename(String(slicerPath))} took too long.` : sliceFailureReason(result)) + why, said };
   }
   const buf = fs.readFileSync(gpath);
+  if (require('./lib/slicer-project.js').towerOffBed(buf)) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return { ok: false, error: 'The prime tower would print outside the printer\'s bed, so Khayt didn\'t keep this slice. Open the project in your slicer, move the tower onto the bed and slice it there.', said: [{ key: 'slicer.tower_off_bed' }] };
+  }
+  const missing = objectsMissing(target.path, buf, gpath);
+  if (missing.left) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    const names = missing.names.slice(0, 5).map((n) => n.slice(0, 80)).join(', ') + (missing.names.length > 5 ? ', …' : '');
+    const said = [{ key: 'slicer.objects_left_out', params: { n: missing.left } }].concat(names ? [{ text: names }] : []);
+    return { ok: false, error: `The slicer left out ${missing.left} object(s) of this plate, probably because they lie outside the printer's bed. Khayt didn't keep this slice. Open the project in your slicer, move everything onto the bed and slice it there. ${names}`.trim(), said };
+  }
   const head = buf.subarray(0, 65536).toString('utf8');
   const tail = buf.subarray(Math.max(0, buf.length - 65536)).toString('utf8');
   // The shop's density lets a profile-less slice still be weighed: PrusaSlicer
   // reports the volume exactly but writes 0.00 g when no filament profile is
   // loaded, which is most of the time from a bare STL.
-  return { ok: true, gcodePath: gpath, outDir, project: target.path, presets: bare.names || null, substituted: bare.substituted || [], meta: parseGcodeText(head + '\n' + tail, { densityGPerCm3 }) };
+  return { ok: true, gcodePath: gpath, outDir, project: target.path, presets: bare.names || null, substituted: bare.substituted || [], objectsUnsure: missing.unsure, meta: parseGcodeText(head + '\n' + tail, { densityGPerCm3 }) };
 }
 const rmDir = (d) => { try { if (d) fs.rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } };
 
@@ -1930,7 +1992,7 @@ ipcMain.handle('hub:slice', async (_e, opts = {}) => {
     const r = await runSlice(opts);
     if (!r.ok) return r;
     rmDir(r.outDir);
-    return { ok: true, ...r.meta, presets: r.presets };
+    return { ok: true, ...r.meta, presets: r.presets, objectsUnsure: r.objectsUnsure === true };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
@@ -2119,13 +2181,18 @@ const pollYield = require('./lib/poll-yield.js').createPollYield();
 // go after 20 s, so it cannot say "someone else is at this printer"; this can, and a phone's start
 // is refused while it does (Fable M-2 on #3527).
 const printersCommanded = new Map();
+// When this computer last sent to or commanded each printer, {from, to}: its polls step aside then, so
+// that time is not the printer's silence (lib/printer-poll-cache.js mergePollSuccess `held`).
+const printerHolds = require('./lib/main/printer-holds.js').createPrinterHolds();
 // The phones' printer host lan-server built (lib/phone-printer-send-host.js), for Khayt Cloud's relay.
 let phonePrinterHost = null;
 async function commanding(machine, fn) {
   const id = machine && machine.id ? String(machine.id) : '';
   if (id) printersCommanded.set(id, (printersCommanded.get(id) || 0) + 1);
+  if (id) printerHolds.begin(id, Date.now());
   try { return await fn(); } finally {
     if (id) {
+      printerHolds.end(id, Date.now());
       const left = (printersCommanded.get(id) || 1) - 1;
       if (left > 0) printersCommanded.set(id, left); else printersCommanded.delete(id);
     }
@@ -2162,7 +2229,7 @@ function pollPrinterSoon(machine, tries = 0) {
       const status = await fetchPrinterStatus(machine);
       if (pollYield.seq(id) !== sent || pollYield.yielding(id, Date.now())) return;
       const before = printerStatusCache[id];
-      printerStatusCache[id] = mergePollSuccess(before, status, Date.now());
+      printerStatusCache[id] = mergePollSuccess(before, status, Date.now(), printerHolds.of(id, Date.now()));
       if (completionIsNew(before, printerStatusCache[id])) persistCompletions().catch(() => {});
       noteHeadActuals(machine, before, printerStatusCache[id]);
       BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('printer-status-update', printerStatusCache));
@@ -2175,7 +2242,7 @@ async function freshPrinterReading(machine) {
   try {
     const st = await fetchPrinterStatus(machine);
     if (!st || st.ok === false) return null;
-    return mergePollSuccess(printerStatusCache[machine.id], st, Date.now());
+    return mergePollSuccess(printerStatusCache[machine.id], st, Date.now(), printerHolds.of(machine.id, Date.now()));
   } catch (_) { return null; }
 }
 /**
@@ -2456,7 +2523,7 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
   try {
     // The machine it is sent to names the printer to slice for, when its model
     // is a slicer printer (lib/slicer-presets.js printerFor, #2776).
-    const r = await runSlice({ modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(machine), heads: await headsFor(machine, material, { chosen, substitutes }) });
+    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(machine), heads: await headsFor(machine, material, { chosen, substitutes }) });
     if (!r.ok) return r;
     outDir = r.outDir;
     // The picture a headless slice leaves out, from the project's own plate
@@ -2472,7 +2539,7 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     // as "has to be sliced first" and blocked every Slice & print).
     return { ok: true, token, facts: Object.assign({}, facts, { name: path.basename(source), sentAs: path.basename(r.gcodePath) }), presets: r.presets || null, meta: r.meta,
       // The heads chosen on the sheet, on purpose: the send checks say them, not stop on them.
-      substituted: r.substituted || [] };
+      substituted: r.substituted || [], objectsUnsure: r.objectsUnsure === true };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   finally { if (outDir) rmDir(outDir); }
 });
@@ -6374,6 +6441,7 @@ registerLanServer({
     // Pause, resume, stop: the printer card's own command, then the printer read again for the answer.
     command: (machine, verb) => yieldingFor(machine, () => sendPrinterCommand(machine, verb)),
     fresh: (machine) => freshPrinterReading(machine),
+    recheck: (machine) => pollPrinterSoon(machine),
     // The host lan-server built: Khayt Cloud's relay answers through the very same one.
     ready: (host) => { phonePrinterHost = host; },
     busy: (id) => pollYield.yielding(id, Date.now()) || printersCommanded.has(String(id)),
@@ -6918,7 +6986,7 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
         const status = await fetchPrinterStatus(machine);
         if (pollYield.seq(machine.id) !== sentBefore || pollYield.yielding(machine.id, Date.now())) continue;
         const before = printerStatusCache[machine.id];
-        printerStatusCache[machine.id] = mergePollSuccess(before, status, Date.now());
+        printerStatusCache[machine.id] = mergePollSuccess(before, status, Date.now(), printerHolds.of(machine.id, Date.now()));
         // A job just ended. This is the only moment its figures are true, and
         // now the only moment they are written down.
         if (completionIsNew(before, printerStatusCache[machine.id])) captured = true;
@@ -8078,6 +8146,7 @@ ipcMain.handle('hub:ai-extract', async (_e, { apiKey, model, system, request, im
   if (refusal) return refusal;
   const MAX_ATTEMPTS = 3;
   let lastError = 'AI request failed';
+  let shapeRetried = false;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     let res;
     try {
@@ -8119,8 +8188,12 @@ ipcMain.handle('hub:ai-extract', async (_e, { apiKey, model, system, request, im
     }
     // A 200 with no tool call: the stop reason says whether the model refused,
     // ran out of room, or paused — three different fixes, previously one
-    // message.
-    return { ok: false, error: aiTools.describeStop(out.stop) || 'No structured output returned' };
+    // message. Anything else (no call at all, a schema failure, a reason we do
+    // not know) gets a plain sentence and is asked again ONCE: each try is a
+    // paid answer on the shop's own key.
+    lastError = aiTools.describeStop(out.stop);
+    if (shapeRetried || !aiTools.retryStop(out.stop) || attempt + 1 >= MAX_ATTEMPTS) return { ok: false, error: lastError };
+    shapeRetried = true;
   }
   return { ok: false, error: lastError };
 });
