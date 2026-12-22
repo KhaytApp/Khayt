@@ -11,7 +11,7 @@ struct StartCodeVectorTests {
         guard case .object(let root) = try JSONValue.decode(JSONValue.self, from: data), case .array(let cases)? = root["cases"] else {
             Issue.record("no cases"); return
         }
-        #expect(cases.count >= 33)
+        #expect(cases.count >= 45)
         for item in cases {
             guard let row = SendRuleVectorTests.object(item) else { continue }
             #expect(StartCode.problem(row["config"])?.rawValue == SendRuleVectorTests.text(row["problem"]), "\(SendRuleVectorTests.text(row["name"]) ?? "")")

@@ -165,7 +165,12 @@ struct ForeignPrinterTests {
         let foreign = try Self.project(b.dir, #"{"printer_model":"Snapmaker U1"}"#), out = b.dir.appending(path: "q.gcode")
         let slicer = try #require(b.shop.defaultSlicer)
         #expect(throws: SlicerRun.Failure.startCode(.missing)) { try SlicerRun.slice(foreign, with: slicer, argv: [out.path], allowed: true) }
-        try SlicerRun.slice(foreign, with: slicer, argv: [out.path], allowed: true, figuresOnly: true)
+        // Converted for a Bambu with two nozzles by an older Khayt.
+        let nozzles = try Self.project(b.dir, #"{"printer_model":"Bambu Lab H2D","nozzle_diameter":["0.4"],"machine_start_gcode":";===== machine: H2D ====="}"#)
+        #expect(throws: SlicerRun.Failure.startCode(.lists)) { try SlicerRun.slice(nozzles, with: slicer, argv: [out.path], allowed: true) }
+        #expect(!FileManager.default.fileExists(atPath: out.path))
+        let same = try Self.project(b.dir, #"{"printer_model":"Snapmaker U1"}"#)
+        try SlicerRun.slice(same, with: slicer, argv: [out.path], allowed: true, figuresOnly: true)
         #expect(FileManager.default.fileExists(atPath: out.path))
     }
 

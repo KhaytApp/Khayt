@@ -7,6 +7,8 @@ import Foundation
 /// `test/fixtures/start-code-vectors.json` holds both.
 public enum StartCode {
     public enum Problem: String, Sendable, Equatable {
+        /// A Bambu with two nozzles, with settings written for one (`listsWrong`).
+        case lists
         /// It names its printer but has no start code: the command line would write a bare G28.
         case missing
         /// Some of its G-code, the filaments' too, is another printer's.
@@ -16,6 +18,7 @@ public enum StartCode {
     public static func problem(_ config: JSONValue?) -> Problem? {
         guard case .object(let c)? = config else { return nil }
         let model = text(c["printer_model"])
+        if listsWrong(c) { return .lists }
         var none = false
         if case .null = c["machine_start_gcode"] ?? .null { none = !model.isEmpty || !text(c["printer_settings_id"]).isEmpty }
         let missing: Problem? = none ? .missing : nil
@@ -26,6 +29,21 @@ public enum StartCode {
             if owner(of: code(value).replacing("\\n", with: "\n"), model: model, named: named) != nil { return .foreign }
         }
         return missing
+    }
+
+    /// A project for a Bambu with more than one nozzle whose lists are too short for them: an older
+    /// Khayt converted it from a printer with one (`nozzleListsWrong`). Bambu Studio's window throws
+    /// its settings away; its command line slices it. One nozzle is never judged.
+    static func listsWrong(_ c: [String: JSONValue]) -> Bool {
+        guard case .string(let model)? = c["printer_model"], model.hasPrefix("Bambu Lab ") else { return false }
+        func list(_ key: String) -> [JSONValue] { if case .array(let a)? = c[key] { return a }; return [] }
+        let nozzles = list("nozzle_diameter").count, variants = list("extruder_variant_list").count
+        let ids = Set(list("printer_extruder_id").map { String(describing: $0) }).count
+        // By name, or, for a model nobody here knows, by its own lists. A long nozzle_diameter alone says nothing.
+        guard model.prefixMatch(of: /Bambu Lab (?:H2D|H2C|X2D)(?![A-Za-z0-9_])/) != nil || (nozzles > 1 && (variants > 1 || ids > 1)),
+              c.keys.contains(where: { $0.prefixMatch(of: /machine_|extruder_|printer_extruder_|nozzle_/) != nil }) else { return false }
+        let n = max(nozzles, 2)
+        return nozzles != n || variants != n || ids != n
     }
 
     /// The slicer's family by its program's name (`lib/slicers.js slicerFamily`).

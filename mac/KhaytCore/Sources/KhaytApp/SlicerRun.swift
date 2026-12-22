@@ -90,6 +90,7 @@ enum SlicerRun {
             case .producedNothing(let why): words.callIt("slicer.no_gcode") + " " + why
             case .tookTooLong(let name): words.callIt("slicer.too_long", ["name": .string(name)])
             case .failed(let why): why
+            case .startCode(.lists): words.callIt("slicer.nozzle_lists")
             case .startCode(.missing): words.callIt("slicer.no_start_code")
             case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
             case .refusedSettings: words.callIt("mac.sf_settings_refused")
