@@ -30,7 +30,8 @@
  *
  * These budgets were raised 4x when the default model moved to `claude-opus-5`,
  * and the reason is not that answers got longer. On that model **thinking is on
- * unless you ask for it not to be**, and `max_tokens` caps thinking PLUS the
+ * unless you ask for it not to be** (and on `claude-opus-5-6`, the default since
+ * Dec 2026, it is always on), and `max_tokens` caps thinking PLUS the
  * answer — so a budget sized around the answer alone can now be spent before
  * the tool call is ever emitted. That surfaces exactly as the truncation this
  * comment already warned about, which is why the numbers moved rather than the
@@ -117,6 +118,9 @@ function retryDelayMs(attempt, retryAfterHeader) {
   return Math.min(1000 * Math.pow(2, attempt), 30000);
 }
 
+/** Names a model that does not need the data kept. */
+const RETENTION_MESSAGE = 'This AI model needs the AI provider to keep your data for 30 days, and your account is set not to allow that. Choose another model in Settings, such as claude-opus-5-5.';
+
 /**
  * Turn an error response into something the owner can act on. The handler used
  * to report bare 'HTTP 400', which is indistinguishable between a malformed
@@ -125,6 +129,10 @@ function retryDelayMs(attempt, retryAfterHeader) {
  */
 function describeHttpError(status, body) {
   const detail = String((body && body.error && body.error.message) || '').trim();
+  // Some models (Claude Opus 5.6) are refused to an account that keeps no data. The
+  // service answers 400 in its own terms, with no code to tell it by, only the
+  // words. The key is fine and another model works, so say that instead.
+  if (status === 400 && /data retention/i.test(detail)) return RETENTION_MESSAGE;
   const suffix = detail ? ` — ${detail}` : '';
   if (status === 401) return 'AI key rejected. Check the API key in Settings.' + suffix;
   if (status === 403) return 'This AI key lacks access to that model.' + suffix;
@@ -142,13 +150,31 @@ function describeHttpError(status, body) {
  * `stop_reason` says why, and the three failure modes need different messages —
  * they were all collapsed into 'No structured output returned', which reads to
  * the owner as an unexplained failure.
- * @returns {string|null} an error message, or null when the turn ended normally.
+ *
+ * Any other reason gets one plain sentence, not silence. Since the tool is asked
+ * for rather than forced (lib/ai-providers.js), a turn can end normally with no
+ * call (`end_turn`); the 5.6 models add `schema_enforcement_failed` when an answer
+ * cannot match the schema; and a model released next month can add a reason
+ * nobody has seen yet. The caller only gets here when no tool call arrived, so a
+ * missing or unknown reason is still a failed answer.
+ * @returns {string} an error message for the owner.
  */
+const SHAPE_MESSAGE = 'The AI couldn\'t answer in the expected shape. Try again.';
 function describeStop(stopReason) {
   if (stopReason === 'refusal') return 'The AI declined this request. Rephrase it, or fill the form in manually.';
   if (stopReason === 'max_tokens') return 'The AI answer was cut off before it finished. Try a shorter request.';
   if (stopReason === 'pause_turn') return 'The AI paused before finishing. Try again.';
-  return null;
+  return SHAPE_MESSAGE;
+}
+
+/**
+ * Whether a 200 with no tool call is worth asking again, once. A refusal and a
+ * cut-off answer would come back the same (and both cost a full answer), so they
+ * are not; a pause, a turn that ended without the call, a schema failure and any
+ * reason we do not know are usually fine the second time.
+ */
+function retryStop(stopReason) {
+  return stopReason !== 'refusal' && stopReason !== 'max_tokens';
 }
 
 const api = {
@@ -159,6 +185,7 @@ const api = {
   retryDelayMs,
   describeHttpError,
   describeStop,
+  retryStop,
 };
 
 // Dual export: CommonJS (node tests + main process) and global (renderer script tag).

@@ -1858,6 +1858,8 @@
 "send.why.interrupted" = "The Mac closed during the send. Check the printer before sending again.";
 "send.why.unknown_send" = "The Mac no longer knows that send.";
 "send.why.stale" = "The start reached the Mac too late, so nothing was sent.";
+"send.why.too_old" = "That was too long ago to try again. Look at the printer, and send again if it isn't printing.";
+"send.why.too_old_file" = "That was too long ago to try again. Check on the printer whether the file arrived before you send it again.";
 "send.why.unreadable" = "The Mac’s answer couldn’t be read. Nothing is known to have been sent.";
 "send.why.no_computer" = "Open Khayt on the shop's Wi-Fi once so it can find the Mac, then send from here.";
 "send.try_again" = "Try again";

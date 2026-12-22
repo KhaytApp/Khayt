@@ -1,0 +1,14 @@
+{
+  "rule": "lib/ai-tools.js describeStop and retryStop: a 200 reply that carried no tool call, by its stop reason. A case without a stop key is a reply with no stop reason at all.",
+  "cases": [
+    { "name": "refused", "stop": "refusal", "message": "The AI declined this request. Rephrase it, or fill the form in manually.", "retry": false },
+    { "name": "cut off", "stop": "max_tokens", "message": "The AI answer was cut off before it finished. Try a shorter request.", "retry": false },
+    { "name": "paused", "stop": "pause_turn", "message": "The AI paused before finishing. Try again.", "retry": true },
+    { "name": "ended without the call", "stop": "end_turn", "message": "The AI couldn't answer in the expected shape. Try again.", "retry": true },
+    { "name": "schema could not be met (5.6 models)", "stop": "schema_enforcement_failed", "message": "The AI couldn't answer in the expected shape. Try again.", "retry": true },
+    { "name": "a reason nobody has seen yet", "stop": "some_new_reason", "message": "The AI couldn't answer in the expected shape. Try again.", "retry": true },
+    { "name": "tool_use with no readable call", "stop": "tool_use", "message": "The AI couldn't answer in the expected shape. Try again.", "retry": true },
+    { "name": "null reason", "stop": null, "message": "The AI couldn't answer in the expected shape. Try again.", "retry": true },
+    { "name": "no reason at all", "message": "The AI couldn't answer in the expected shape. Try again.", "retry": true }
+  ]
+}
