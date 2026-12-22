@@ -70,7 +70,8 @@ function rankSearch(items, query, getHaystack, limit) {
 function toast(msg, kind = 'info', ms = 2800, opts = {}) {
   const c = $('#toastContainer');
   // Cap at 6 visible toasts — remove oldest if over limit
-  const existing = c.querySelectorAll('.toast');
+  // A sticky one (`opts.sticky`: a safety line) stays until it is closed, and is never the one removed.
+  const existing = c.querySelectorAll('.toast:not(.sticky)');
   if (existing.length >= 6) existing[0].remove();
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
@@ -96,6 +97,19 @@ function toast(msg, kind = 'info', ms = 2800, opts = {}) {
       el.remove();
     });
     el.appendChild(btn);
+  }
+  if (opts.sticky) {
+    for (const old of c.querySelectorAll('.toast.sticky')) if (old.dataset.msg === msg) old.remove();
+    el.classList.add('sticky');
+    el.dataset.msg = msg;
+    Object.assign(el.style, { whiteSpace: 'pre-line', maxWidth: 'min(460px, 90vw)' });
+    const btn = document.createElement('button');
+    btn.className = 'undo-btn';
+    btn.textContent = t('common.close');
+    btn.addEventListener('click', () => el.remove());
+    el.appendChild(btn);
+    c.appendChild(el);
+    return;
   }
   c.appendChild(el);
   setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .2s'; }, ms - 250);

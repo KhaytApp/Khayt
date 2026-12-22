@@ -91,7 +91,7 @@ test('1: a spool merge that does not fit is refused, and ColorMix steps aside fo
 
 const PRUSA_MESH = '<?xml version="1.0"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/><vertex x="0" y="10" z="0"/><vertex x="0" y="0" z="10"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/><triangle v1="0" v2="1" v3="3"/></triangles></mesh></object></resources><build><item objectid="1" transform="1 0 0 0 1 0 0 0 1 100 100 0"/></build></model>';
 function prusa(cfgLines) {
-  return writeZip([{ name: '3D/3dmodel.model', data: PRUSA_MESH }, { name: 'Metadata/Slic3r_PE.config', data: cfgLines.join('\n') + '\n' }]);
+  return writeZip([{ name: '3D/3dmodel.model', data: PRUSA_MESH }, { name: 'Metadata/Slic3r_PE.config', data: ['; start_gcode = M862.3 P "MK4S"\\nG28 ; home\\nG29', ...cfgLines].join('\n') + '\n' }, { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' }]);
 }
 
 test('2: growing a one-filament PrusaSlicer project keeps string vectors ;-separated and printer values single', () => {
@@ -120,7 +120,8 @@ test('2: convert refuses a rewritten PrusaSlicer config whose colour vector is c
   // output check catches what PrusaSlicer would read as one material.
   const buf = writeZip([
     { name: '3D/3dmodel.model', data: PRUSA_MESH.replace(/<triangle v1="0" v2="1" v3="2"\/>/, '<triangle v1="0" v2="1" v3="2" slic3rpe:mmu_segmentation="4"/>') },
-    { name: 'Metadata/Slic3r_PE.config', data: '; printer_model = MK4SMMU3\n; extruder_colour = #FF0000;#00FF00\n; filament_colour = #FF0000;#00FF00\n; filament_type = PLA,PETG\n' },
+    { name: 'Metadata/Slic3r_PE.config', data: '; printer_model = MK4SMMU3\n; start_gcode = M862.3 P "MK4S"\\nG28\n; extruder_colour = #FF0000;#00FF00\n; filament_colour = #FF0000;#00FF00\n; filament_type = PLA,PETG\n' },
+    { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' },
   ]);
   const r = mf.convert(buf, { targetId: 'prusa-mk4s-mmu3', slotMap: [1, 0] });
   assert.equal(r.ok, false);

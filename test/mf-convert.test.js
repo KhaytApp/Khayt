@@ -272,9 +272,9 @@ test('convert bandSwap is a no-op when the model is NOT vertically banded (falls
   assert.notEqual(r.report.bandSwap, true);
 });
 
-test('same-family Prusa retarget rewrites bed_shape and max_print_height', () => {
-  const cfg = 'printer_model = MK3S\nnozzle_diameter = 0.4\nbed_shape = 0x0,250x0,250x210,0x210\nmax_print_height = 210\nfilament_colour = #AA0000\n';
-  const src = writeZip([{ name: '3D/3dmodel.model', data: MODEL }, { name: 'Metadata/Slic3r_PE.config', data: cfg }]);
+test('a Prusa file already set up for the chosen printer gets its bed_shape and max_print_height', () => {
+  const cfg = 'printer_model = XL5IS\nstart_gcode = M862.3 P "XL"\\nG28\nnozzle_diameter = 0.4,0.4,0.4,0.4,0.4\nbed_shape = 0x0,250x0,250x210,0x210\nmax_print_height = 210\nfilament_colour = #FF0000;#00FF00;#0000FF;#FFFF00;#FFFFFF\n';
+  const src = writeZip([{ name: '3D/3dmodel.model', data: MODEL }, { name: 'Metadata/Slic3r_PE.config', data: cfg }, { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' }]);
   const r = convert(src, { targetId: 'prusa-xl-5t' }); // 360×360×360
   assert.equal(r.ok, true);
   const text = openZip(r.buffer).file('Metadata/Slic3r_PE.config').toString('utf8');
@@ -384,17 +384,22 @@ test('Prusa flavour: a real commented Slic3r_PE.config is read and really rewrit
   assert.equal(a.meta.layerHeight, 0.15);
   assert.deepEqual(a.meta.bed, { x: 250, y: 210 });
 
-  const r = convert(src, { targetId: 'prusa-xl-5t', slotMap: [2, 1, 0] });
+  const own = REAL_PRUSA_CFG.replace('printer_model = MK3S', 'printer_model = MK4SMMU3').replace('Original Prusa MK3S', 'My MMU3') + '; start_gcode = M862.3 P "MK4S"\\nG28\n';
+  const r = convert(writeZip([
+    { name: '3D/3dmodel.model', data: MODEL },
+    { name: 'Metadata/Slic3r_PE.config', data: own },
+    { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' },
+  ]), { targetId: 'prusa-mk4s-mmu3', slotMap: [2, 1, 0] });
   assert.equal(r.ok, true);
   const text = openZip(r.buffer).file('Metadata/Slic3r_PE.config').toString('utf8');
   // Rewritten, and still in the dialect it came in as.
-  assert.match(text, /^; printer_model = XL5IS$/m);
-  assert.match(text, /^; bed_shape = 0x0,360x0,360x360,0x360$/m);
-  assert.match(text, /^; max_print_height = 360$/m);
+  assert.match(text, /^; printer_model = MK4SMMU3$/m);
+  assert.match(text, /^; printer_settings_id = Original Prusa MK4S MMU3 0\.4 nozzle$/m);
+  assert.match(text, /^; bed_shape = 0x0,250x0,250x210,0x210$/m);
+  assert.match(text, /^; max_print_height = 220$/m);
   assert.match(text, /^; filament_colour = #0000CC;#00BB00;#AA0000$/m);
   // One nozzle per extruder, as many as there were: PrusaSlicer counts extruders from this list.
   assert.match(text, /^; nozzle_diameter = 0.4,0.4,0.4$/m);
-  assert.doesNotMatch(text, /printer_model = MK3S/, 'the source printer model survived');
   // An empty line is not a value, and a longer key is not this key.
   assert.match(text, /^; physical_printer_settings_id = $/m);
   assert.equal(r.report.colorsRemapped, 1);
@@ -404,7 +409,8 @@ test('Prusa flavour: a real commented Slic3r_PE.config is read and really rewrit
 test('Prusa flavour: a field that is not in the file is not reported as changed', () => {
   const src = writeZip([
     { name: '3D/3dmodel.model', data: MODEL },
-    { name: 'Metadata/Slic3r_PE.config', data: '; printer_model = MK3S\n; filament_colour = #AA0000\n' },
+    { name: 'Metadata/Slic3r_PE.config', data: '; printer_model = XL5IS\n; start_gcode = M862.3 P "XL"\\nG28\n; filament_colour = #AA0000\n' },
+    { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' },
   ]);
   const r = convert(src, { targetId: 'prusa-xl-5t' });
   assert.ok(r.report.fieldsChanged.includes('printer_model'));
@@ -412,10 +418,11 @@ test('Prusa flavour: a field that is not in the file is not reported as changed'
 });
 
 test('Prusa flavour: filament_colour list + printer_model rewrite (uncommented form)', () => {
-  const cfg = 'printer_model = MK3S\nnozzle_diameter = 0.4\nfilament_colour = #AA0000;#00BB00;#0000CC\n';
+  const cfg = 'printer_model = MK4ISMMU3\nstart_gcode = M862.3 P "MK4"\\nG28\nnozzle_diameter = 0.4\nfilament_colour = #AA0000;#00BB00;#0000CC\n';
   const src = writeZip([
     { name: '3D/3dmodel.model', data: MODEL },
     { name: 'Metadata/Slic3r_PE.config', data: cfg },
+    { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' },
   ]);
   const a = analyze(src);
   assert.equal(a.flavour, 'prusa');

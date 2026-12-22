@@ -90,5 +90,6 @@ test('a fixed mixed-colour layer height switches to the fixed-step pipeline', ()
 test('a plain retarget touches none of it', () => {
   const c = cfgOf(convert(fiveColours({ flush_into_support: '1' }), { targetId: 'snapmaker-u1' }));
   assert.equal(c.flush_into_support, '1');
-  assert.equal(c.different_settings_to_system, undefined);
+  // Only the filaments' G-code, blank (test/foreign-gcode.test.js).
+  assert.deepEqual(c.different_settings_to_system, ['', ...c.filament_colour.map(() => 'filament_start_gcode;filament_end_gcode'), '']);
 });

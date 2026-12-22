@@ -1,0 +1,203 @@
+{
+ "about": "lib/slicer-project.js objectsLeftOut: which objects of a plate are not in its finished slice. modelSettings is shared unless a case has its own.",
+ "modelSettings": "<config><object id=\"2\"><metadata key=\"name\" value=\"Lid (1).stl\"/><part id=\"1\" subtype=\"normal_part\"><metadata key=\"name\" value=\"inner\"/></part><part id=\"2\" subtype=\"modifier_part\"/></object><object id=\"4\"><metadata key=\"name\" value=\"Wheel.stl\"/><part id=\"1\" subtype=\"normal_part\"><metadata key=\"name\" value=\"inner\"/></part><part id=\"2\" subtype=\"modifier_part\"/></object><object id=\"6\"><metadata key=\"name\" value=\"Bolt &amp; nut.stl\"/><part id=\"1\" subtype=\"normal_part\"><metadata key=\"name\" value=\"inner\"/></part><part id=\"2\" subtype=\"modifier_part\"/></object><object id=\"8\"><metadata key=\"name\" value=\"Bolt &amp; nut.stl\"/><part id=\"1\" subtype=\"normal_part\"><metadata key=\"name\" value=\"inner\"/></part><part id=\"2\" subtype=\"modifier_part\"/></object><object id=\"10\"><metadata key=\"name\" value=\"قطعة\"/><part id=\"1\" subtype=\"normal_part\"><metadata key=\"name\" value=\"inner\"/></part><part id=\"2\" subtype=\"modifier_part\"/></object><plate><metadata key=\"plater_id\" value=\"1\"/><model_instance><metadata key=\"object_id\" value=\"2\"/><metadata key=\"instance_id\" value=\"0\"/><metadata key=\"identify_id\" value=\"71\"/></model_instance><model_instance><metadata key=\"object_id\" value=\"4\"/><metadata key=\"instance_id\" value=\"0\"/><metadata key=\"identify_id\" value=\"72\"/></model_instance><model_instance><metadata key=\"object_id\" value=\"4\"/><metadata key=\"instance_id\" value=\"1\"/><metadata key=\"identify_id\" value=\"73\"/></model_instance></plate><plate><metadata key=\"plater_id\" value=\"2\"/><model_instance><metadata key=\"object_id\" value=\"6\"/><metadata key=\"instance_id\" value=\"0\"/></model_instance><model_instance><metadata key=\"object_id\" value=\"8\"/><metadata key=\"instance_id\" value=\"0\"/></model_instance></plate><plate><metadata key=\"plater_id\" value=\"3\"/><model_instance><metadata key=\"object_id\" value=\"2\"/><metadata key=\"instance_id\" value=\"0\"/></model_instance><model_instance><metadata key=\"object_id\" value=\"10\"/><metadata key=\"instance_id\" value=\"0\"/></model_instance></plate><plate><metadata key=\"plater_id\" value=\"4\"/><model_instance><metadata key=\"object_id\" value=\"4\"/><metadata key=\"instance_id\" value=\"0\"/></model_instance></plate></config>",
+ "cases": [
+  {
+   "name": "all three",
+   "gcode": "\n; printing object Lid (1).stl id:0 copy 0\nG1 X1\n; printing object Wheel.stl id:1 copy 0\nG1 X1\n; printing object Wheel.stl id:1 copy 1\nG1 X1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": false
+   }
+  },
+  {
+   "name": "one is not in the slice, and it has a name",
+   "gcode": "\n; printing object Wheel.stl id:1 copy 0\nG1 X1\n; printing object Wheel.stl id:1 copy 1\nG1 X1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 1,
+    "names": [
+     "Lid (1).stl"
+    ],
+    "unsure": false
+   }
+  },
+  {
+   "name": "a copy is not in the slice",
+   "gcode": "EXCLUDE_OBJECT_DEFINE NAME=Lid__1__stl_id_0_copy_0 CENTER=1,1\nEXCLUDE_OBJECT_DEFINE NAME=Wheel_stl_id_1_copy_0 CENTER=1,1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 1,
+    "names": [
+     "Wheel.stl"
+    ],
+    "unsure": false
+   }
+  },
+  {
+   "name": "a label seen on many layers counts once",
+   "gcode": "\n; printing object Lid (1).stl id:0 copy 0\nG1 X1\n; printing object Lid (1).stl id:0 copy 0\nG1 X1\n; printing object Wheel.stl id:1 copy 0\nG1 X1\n; printing object Wheel.stl id:1 copy 0\nG1 X1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 1,
+    "names": [
+     "Wheel.stl"
+    ],
+    "unsure": false
+   }
+  },
+  {
+   "name": "Bambu Studio: all ids",
+   "gcode": "; model label id: 71,72,73\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": false
+   }
+  },
+  {
+   "name": "Bambu Studio: one id is missing",
+   "gcode": "; model label id: 72,73\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 1,
+    "names": [
+     "Lid (1).stl"
+    ],
+    "unsure": false
+   }
+  },
+  {
+   "name": "Bambu Studio: ids that are not the project's",
+   "gcode": "; model label id: 5,6\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 1,
+    "names": [],
+    "unsure": false
+   }
+  },
+  {
+   "name": "one is switched off in the project",
+   "gcode": "\n; printing object Wheel.stl id:1 copy 0\nG1 X1\n; printing object Wheel.stl id:1 copy 1\nG1 X1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"0\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": false
+   }
+  },
+  {
+   "name": "the second copy is switched off",
+   "gcode": "\n; printing object Lid (1).stl id:0 copy 0\nG1 X1\n; printing object Wheel.stl id:1 copy 0\nG1 X1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"0\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": false
+   }
+  },
+  {
+   "name": "two objects of one name share a label",
+   "gcode": "\n; printing object Bolt & nut.stl id:0 copy 0\nG1 X1\n",
+   "plate": 2,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": true
+   }
+  },
+  {
+   "name": "a name with no letters to compare",
+   "gcode": "\n; printing object Lid (1).stl id:0 copy 0\nG1 X1\n",
+   "plate": 3,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": true
+   }
+  },
+  {
+   "name": "a label nobody in the project has",
+   "gcode": "\n; printing object Other.stl id:0 copy 0\nG1 X1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": true
+   }
+  },
+  {
+   "name": "no labels at all",
+   "gcode": "G1 X1 Y1 E1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": true
+   }
+  },
+  {
+   "name": "one object alone is never dropped quietly",
+   "gcode": "G1 X1 Y1 E1\n",
+   "plate": 4,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": false
+   }
+  },
+  {
+   "name": "no plate list, enough labels",
+   "gcode": "\n; printing object a id:0 copy 0\nG1 X1\n; printing object b id:1 copy 0\nG1 X1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/></build>",
+   "modelSettings": "",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": false
+   }
+  },
+  {
+   "name": "no plate list, fewer labels",
+   "gcode": "\n; printing object a id:0 copy 0\nG1 X1\n",
+   "plate": 1,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/></build>",
+   "modelSettings": "",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": true
+   }
+  },
+  {
+   "name": "a plate the project does not have",
+   "gcode": "\n; printing object a id:0 copy 0\nG1 X1\n",
+   "plate": 9,
+   "build": "<build><item objectid=\"2\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"4\" printable=\"1\"/><item objectid=\"6\" printable=\"1\"/><item objectid=\"8\" printable=\"1\"/><item objectid=\"2\" printable=\"1\"/><item objectid=\"10\" printable=\"1\"/></build>",
+   "want": {
+    "left": 0,
+    "names": [],
+    "unsure": false
+   }
+  }
+ ]
+}

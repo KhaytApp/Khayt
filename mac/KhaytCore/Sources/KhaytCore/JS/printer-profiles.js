@@ -160,7 +160,7 @@ const PROFILES = [
     maxColors: 4, bed: { x: 350, y: 320, z: 325 }, nozzle: 0.4,
     // Bambu's own preset (Bambu Studio 2.09.02.62 machine/"Bambu Lab H2D 0.4 nozzle.json"), as bedready.io's
     // bambu-h2d target; Bambu Studio maps each filament to one of the two nozzles itself.
-    printerModel: 'Bambu Lab H2D', printerSettingsId: 'Bambu Lab H2D 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS 2 Pro',
+    printerModel: 'Bambu Lab H2D', printerSettingsId: 'Bambu Lab H2D 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS 2 Pro', nozzles: 2,
   },
   {
     id: 'bambu-x1e', name: 'Bambu Lab X1E', vendor: 'Bambu Lab', flavour: 'bambu',
@@ -270,6 +270,45 @@ function configFamily(flavour) {
  * safe range so a malformed custom printer degrades gracefully (never corrupts geometry).
  * The `id` is supplied by the caller (renderer uid) so it stays stable across sessions.
  */
+/** How many nozzles a printer says it has: a count, or a list with one diameter per nozzle. 0: it doesn't say. */
+function nozzleCount(p) {
+  const n = Math.round(Number(p.nozzles));
+  if (n > 0) return n;
+  const list = [p.nozzle_diameter, p.nozzle].find((v) => Array.isArray(v) && v.length);
+  return list ? list.length : 0;
+}
+
+/**
+ * Which kind of printer a name says, however the shop wrote it: 'two' (a Bambu with two nozzles:
+ * "H2D", "My H2D", "bambulab h2d pro"), 'other' (another model, or another maker), or null (no
+ * printer we know). The model named first counts, so a P1S "next to H2D" is a P1S.
+ */
+const TWO_NOZZLES = /^(?:bambu(?:lab)?)?(?:h2d|h2dpro|h2c|x2d)$/;
+const OTHER_MAKER = /^(?:snapmaker|prusa|creality|anycubic|elegoo|sovol|qidi|voron|flashforge|artillery|ratrig|raise3d|ultimaker|anker|flsun)$/;
+const OTHER_MODEL = /^(?:bambu(?:lab)?)?(?:p1s|p1p|p2s|x1|x1c|x1e|a1|a2l|h2s|u1|j1s?|k1|k1c|k1max|k1se|k2|k2plus|mk[2-4].*|xl|coreone|ender.*|kobra.*|neptune.*|centauri.*|sv0\d.*)$/;
+function bambuKind(name) {
+  const words = String(name == null ? '' : name).slice(0, 200).toLowerCase()
+    .replace(/([a-z0-9])(?=[^\x00-\x7f])/g, '$1 ').replace(/([^\x00-\x7f])(?=[a-z0-9])/g, '$1 ')
+    .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  if (words.some((w) => OTHER_MAKER.test(w))) return 'other';
+  for (let i = 0; i < words.length; i++) {
+    // "H2 D" and "H2-D" too; "Core One" is one name.
+    for (const w of [words[i] + (words[i + 1] || ''), words[i]]) {
+      if (TWO_NOZZLES.test(w)) return 'two';
+      if (OTHER_MODEL.test(w)) return 'other';
+    }
+  }
+  return null;
+}
+/** The same for a target: its preset's name and its recorded model come before what the shop calls it. */
+function targetKind(p) {
+  for (const name of [p.orcaMachine, p.printerSettingsId, p.printerModel, p.name]) {
+    const kind = bambuKind(name);
+    if (kind) return kind;
+  }
+  return null;
+}
+
 function customProfile(spec) {
   if (!spec || typeof spec !== 'object') return null;
   const name = String(spec.name || '').trim().slice(0, 48);
@@ -285,7 +324,7 @@ function customProfile(spec) {
     flavour: FLAVOURS.includes(spec.flavour) ? spec.flavour : 'generic',
     maxColors: Math.min(16, Math.max(1, Math.round(numPos(spec.maxColors, 1)))),
     bed,
-    nozzle: numPos(spec.nozzle, 0.4),
+    nozzle: numPos([].concat(spec.nozzle)[0], 0.4),
     printerModel: String(spec.printerModel || spec.name || '').trim().slice(0, 64),
     gcodeFlavour: 'marlin',
     system: String(spec.system || 'custom').trim().slice(0, 32),
@@ -300,6 +339,7 @@ function customProfile(spec) {
     ...(Array.isArray(spec.printableArea) ? { printableArea: spec.printableArea.slice(0, 8).map((s) => String(s).slice(0, 24)) } : {}),
     ...(spec.printableHeight ? { printableHeight: String(spec.printableHeight).slice(0, 12) } : {}),
     ...(spec.fromOrca ? { fromOrca: true } : {}),
+    ...(nozzleCount(spec) > 1 ? { nozzles: Math.min(16, nozzleCount(spec)) } : {}),
   };
 }
 
@@ -360,9 +400,91 @@ function bandSwapEligible(sourceFlavour, p, usedColours, bands) {
   return !!(bands && bands.available && bands.banded && fullSpectrumCapable(sourceFlavour, p, usedColours));
 }
 
-const api = { PROFILES, GENERIC, FLAVOURS, listProfiles, getProfile, customProfile, configFamily,
+// ── WHOSE SETTINGS A PRUSASLICER PROJECT CARRIES ──────────────────────────────────────────────
+// A project holds its printer's whole profile, start G-code included. Khayt used to put another
+// Prusa's name on it and keep the rest, so a CORE One file could still home and level like an MK3S
+// (Dec 22). Settings now stay only when they are the chosen printer's own.
+//
+// For each printer_model: the PRINTER_MODEL_ words of its printer_notes, then the names its start
+// G-code may check for (M862.3 P). From Prusa's own profile bundle (PrusaResearch 2.5.10) and real projects.
+const PRUSA_OWN = {
+  MK2S: 'MK2', MK2SMM: 'MK2', 'MK2.5': 'MK2', 'MK2.5MMU2': 'MK2.5', 'MK2.5S': 'MK2', 'MK2.5SMMU2S': 'MK2.5',
+  MK3: 'MK3', MK3S: 'MK3', MK3MMU2: 'MK3', MK3SMMU2S: 'MK3', MK3SMMU3: 'MK3',
+  'MK3.5': 'MK3.5|MK3.5', 'MK3.5MMU3': 'MK3.5MMU|MK3.5', 'MK3.9': 'MK4IS', 'MK3.9MMU3': 'MK4IS|MK3.9',
+  'MK3.9S': 'MK4S', 'MK3.9SMMU3': 'MK4S MK4SMMU3|MK3.9S',
+  MK4: 'MK4', MK4IS: 'MK4IS|MK4', MK4ISMMU3: 'MK4IS MK4MMU3|MK4', MK4S: 'MK4S', MK4SMMU3: 'MK4S MK4SMMU3|MK4S',
+  MINI: 'MINI', MINIIS: 'MINIIS|MINI',
+  XL: 'XL|XL', XL2: 'XL|XL', XL5: 'XL|XL', XLIS: 'XLIS|XL', XL2IS: 'XLIS|XL', XL5IS: 'XLIS|XL',
+  XLP1T: 'XLP|XLP', XLP2T: 'XLP|XLP', XLP5T: 'XLP|XLP',
+  COREONE: 'COREONE|COREONE', COREONEMMU3: 'COREONE|COREONE', COREONEOAK: 'COREONE|COREONEOAK',
+  COREONEL: 'COREONE|COREONEL', COREONELMMU3: 'COREONE|COREONEL',
+  COREONE_INDX4T: 'COREONE_INDX|COREONEINDX', COREONE_INDX8T: 'COREONE_INDX|COREONEINDX',
+};
+/** Printers told apart only by how many tools they have. */
+const PRUSA_TOOLS = { XL: 1, XL2: 2, XL5: 5, XLIS: 1, XL2IS: 2, XL5IS: 5, XLP1T: 1, XLP2T: 2, XLP5T: 5, COREONE_INDX4T: 4, COREONE_INDX8T: 8 };
+
+/**
+ * Whose settings are these, for `target`? 'own', 'other' (a different printer, or none named), or
+ * 'mixed': they name this printer and show signs of another's, as a file converted before does.
+ * `facts` is `analysis.prusa` (lib/mf-convert.js prusaFacts).
+ */
+function prusaSettingsOf(facts, target) {
+  const model = String((target && target.printerModel) || '');
+  if (!facts || !model || facts.model !== model || !Object.prototype.hasOwnProperty.call(PRUSA_OWN, model)) return 'other';
+  if (!facts.hasParts || !facts.hasStart) return 'mixed';
+  const [notes, check] = PRUSA_OWN[model].split('|');
+  const said = (facts.notes || []).slice().sort().join(' ');
+  if (said && said !== notes.split(' ').sort().join(' ')) return 'mixed';
+  // A model name the start G-code checks for: this one's, whether spelled out or as Prusa's id.
+  if (facts.check && facts.check !== check && facts.check !== model) return 'mixed';
+  // Neither says whose start G-code it is: a copy renamed before could be anybody's.
+  if (!said && !facts.check) return 'mixed';
+  if (PRUSA_TOOLS[model] && facts.tools && facts.tools !== PRUSA_TOOLS[model]) return 'mixed';
+  if (/^Original Prusa |^Prusa /.test(facts.preset || '') && /MMU/.test(facts.preset) !== /MM/.test(model)) return 'mixed';
+  return 'own';
+}
+
+/** A notice in English, for `report.warnings`; the screens say `conv.<code>` in the maker's language. */
+const NOTICE_EN = {
+  prusa_reconvert: 'The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead.',
+  prusa_pick_first: 'This file\u2019s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose {t} and your filament, then open the file as a project. The shape, painting and tool numbers are kept.',
+  prusa_layout: 'Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No.',
+  purge_default: 'Some purge amounts in this file were missing or can\u2019t be right, so they are set to a safe amount, at least 280 mm³. Check the flushing volumes in your slicer before you print.',
+  own_gcode: 'This file had its own G-code, written for another printer. It is left out, because it could make this printer do the wrong thing. If you still need it, add it again in your slicer.',
+  height_gcode: 'G-code typed in at a layer of this file was written for another printer, so it is left out. Height: {z} mm. The pauses and colour changes are kept.',
+  flow_standard: 'The High Flow nozzle setting doesn\u2019t carry over to another printer, so it is set to Standard. If your nozzle is High Flow, choose it in your slicer.',
+  filament_again: 'Choose your filament again in the slicer, so its fan and filter settings are right for this printer.',
+};
+
+/** What to tell the maker about a PrusaSlicer project aimed at `target`: [{ code, vars, text }], in order; [] = nothing. */
+function prusaNotices(facts, target) {
+  if (!facts || !target || target.flavour !== 'prusa') return [];
+  const of = prusaSettingsOf(facts, target);
+  if (of === 'own') return [];
+  return [...(of === 'mixed' ? ['prusa_reconvert'] : []), 'prusa_pick_first', 'prusa_layout'].map((code) => ({
+    code, vars: code === 'prusa_pick_first' ? { t: target.name } : {}, text: NOTICE_EN[code].replace('{t}', () => target.name),
+  }));
+}
+
+/**
+ * What had to change in the file itself (lib/mf-convert.js): 'purge_default', 'own_gcode', 'flow_standard', 'filament_again',
+ * or 'height_gcode:5, 12.4' with the heights in mm.
+ */
+function fileNotice(said) {
+  const [code, z] = String(said).split(/:(.*)/s);
+  return { code, vars: z ? { z } : {}, text: NOTICE_EN[code].replace('{z}', () => z || '') };
+}
+
+const api = { PROFILES, prusaSettingsOf, prusaNotices, fileNotice, GENERIC, FLAVOURS, listProfiles, getProfile, customProfile, configFamily,
   isPrusaProjectTarget, compatibleWith, isCrossEcosystem, fullSpectrumCapable, bandSwapEligible,
-  prusaProjectReady: false };
+  prusaProjectReady: false,
+  /**
+   * HELD (Dec 22 2026): a project converted FOR a Bambu printer with two nozzles. Its preset has one
+   * value per nozzle and flow type in some sixty lists; the file kept the old printer's lengths, and Bambu
+   * Studio's window dropped every setting ("invalid config, load geometry data only"). On again only
+   * when a real window opens such a file with the right printer.
+   */
+  twoNozzlesReady: false, nozzleCount, bambuKind, targetKind };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof globalThis !== 'undefined') globalThis.KhaytPrinterProfiles = api;
 

@@ -209,7 +209,7 @@ function assertConsistent(c) {
     assert.equal(c.nozzle_temperature[j], String(200 + i), `slot ${j + 1} temperature`);
     assert.equal(c.hot_plate_temp[j], String(50 + i), `slot ${j + 1} plate`);
     assert.deepEqual(c.flush_volumes_vector.slice(2 * j, 2 * j + 2), [`u${i}`, `l${i}`]);
-    assert.equal(c.different_settings_to_system[j + 1], `diff${i}`);
+    assert.equal(c.different_settings_to_system[j + 1].replace(/;filament_start_gcode;filament_end_gcode$/, ''), `diff${i}`);
   });
   for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) assert.equal(c.flush_volumes_matrix[a * m + b], String(src[a] * 10 + src[b]));
   assert.ok(Number(c.wall_filament) >= 1 && Number(c.wall_filament) <= m, 'filament numbers stay inside the palette');
@@ -402,6 +402,7 @@ test('growth still refuses k×n per-variant arrays, and a slot past the printer'
 // Prusa MMU: the same growth through the INI config, extruder vectors and wiping volumes included.
 const PRUSA2 = [
   '; printer_model = MK4SMMU3',
+  '; start_gcode = M862.3 P "MK4S" ; printer model check\\nG28',
   '; nozzle_diameter = 0.4,0.4',
   '; extruder_colour = #FF0000;#00FF00',
   '; filament_colour = #FF0000;#00FF00',
@@ -421,6 +422,7 @@ test('end to end: a 2-colour PrusaSlicer project grows onto slots 3 and 4 of an 
   const buf = writeZip([
     { name: '3D/3dmodel.model', data: meshXml([1, 2, 0]).replace(/paint_color=/g, 'slic3rpe:mmu_segmentation=') },
     { name: 'Metadata/Slic3r_PE.config', data: PRUSA2 },
+    { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' },
   ]);
   const a = analyze(buf);
   assert.equal(a.flavour, 'prusa');
