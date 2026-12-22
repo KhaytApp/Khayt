@@ -167,8 +167,11 @@ final class PrinterSendTests: XCTestCase {
         let sent = await forgot.sent
         XCTAssertTrue(sent.isEmpty, "a start nobody tapped")
         let now = ContinuousClock.now
-        XCTAssertTrue(PrinterSend.isSameSend(now.advanced(by: .seconds(-3599)), now: now))
-        XCTAssertFalse(PrinterSend.isSameSend(now.advanced(by: .seconds(-3600)), now: now))
+        let file = PrinterSend.Body(sendId: body.sendId, jobId: "S-1041", file: "f3", start: false)
+        for (send, limit) in [(body, 600), (file, 3600)] {
+            XCTAssertTrue(PrinterSend.isSameSend(send, now.advanced(by: .seconds(1 - limit)), now: now), "start: \(send.start)")
+            XCTAssertFalse(PrinterSend.isSameSend(send, now.advanced(by: .seconds(-limit)), now: now), "start: \(send.start)")
+        }
     }
 
     func testTheStartSwitchSaysWhyItIsOff() {

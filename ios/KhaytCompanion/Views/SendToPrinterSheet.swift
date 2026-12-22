@@ -236,7 +236,7 @@ struct SendToPrinterSheet: View {
         let body: PrinterSend.Body
         if again {
             // Too old to be the same send any more: Send (and its ask) is the way.
-            guard let held = pending, PrinterSend.isSameSend(askedAt) else {
+            guard let held = pending, PrinterSend.isSameSend(held, askedAt) else {
                 pending = nil
                 result = .failed("unknown-send")
                 return

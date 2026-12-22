@@ -147,17 +147,19 @@ enum PrinterSend {
     static func state(of body: Body, askedAt: ContinuousClock.Instant, on machineId: String,
                       road: any PrinterSendRoad) async -> Answer {
         let now = await road.status(sendId: body.sendId)
-        guard !now.ok, now.reason == "unknown-send", isSameSend(askedAt) else { return now }
+        guard !now.ok, now.reason == "unknown-send", isSameSend(body, askedAt) else { return now }
         return await road.send(machineId: machineId, body: body)
     }
 
-    /// How long after the tap a send may go again under its own id: longer
-    /// than any upload, far shorter than the Mac's 24 hours.
-    static let sameSendFor: Duration = .seconds(3600)
+    /// How long after the tap a send may go again under its own id, far
+    /// shorter than the Mac's 24 hours: an hour for a file, 10 minutes for a
+    /// start, where asking the person again costs little (Dev Hub, #3538).
+    static func sameSendFor(start: Bool) -> Duration { .seconds(start ? 600 : 3600) }
 
     /// By a clock that runs while the phone sleeps and that nobody can set.
-    static func isSameSend(_ askedAt: ContinuousClock.Instant, now: ContinuousClock.Instant = .now) -> Bool {
-        askedAt.duration(to: now) < sameSendFor
+    static func isSameSend(_ body: Body, _ askedAt: ContinuousClock.Instant,
+                           now: ContinuousClock.Instant = .now) -> Bool {
+        askedAt.duration(to: now) < sameSendFor(start: body.start)
     }
 
     static func newSendId() -> String { UUID().uuidString.lowercased() }
