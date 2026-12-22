@@ -471,12 +471,17 @@ enum PurchaseOrderBook {
         // Another edit waited on it before the receive: every write moves the
         // rev on from the one the waiting edits started from.
         let without = theirs == nil || (was != nil && rev(was) > (noted[key] ?? rev(theirs))) ? was : theirs
-        guard let wrote = entry.after[key] ?? nil, EditJournal.fingerprint(.object(now)) != wrote else { return (without, true) }
+        // As the receive wrote it, stamped again by a pull or not (#3545 R3).
+        func asWritten(_ row: [String: JSONValue]) -> Bool {
+            if let content = entry.content?[key] { return EditJournal.content(.object(row)) == content }
+            return EditJournal.fingerprint(.object(row)) == (entry.after[key] ?? nil)
+        }
+        guard entry.wrote(key) != nil, !asWritten(now) else { return (without, true) }
         // Edited since. The next edit's own "before" is what the receive left.
         guard let without, let was,
               let next = journal.filter({ $0.seq > entry.seq && $0.before[key] != nil }).min(by: { $0.seq < $1.seq }),
               case .object(let left)? = next.before[key]?.value,
-              EditJournal.fingerprint(.object(left)) == wrote else { return (without, false) }
+              asWritten(left) else { return (without, false) }
         let stamps: Set<String> = ["rev", "updatedAt"]
         let edited = Set(now.keys).union(left.keys).filter { !stamps.contains($0) && now[$0] != left[$0] }
         guard edited.allSatisfy({ left[$0] == was[$0] }) else { return (without, false) }

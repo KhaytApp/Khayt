@@ -79,6 +79,9 @@ enum EditJournal {
         /// A send carried it, or may have (the Mac may hold it even though
         /// the baseline never moved: a reply lost). Never undone (#3376 3).
         var attempted: Bool? = nil
+        /// Each record as this edit left it, without its stamps
+        /// (`EditJournal.content`). Nil: written by an earlier build.
+        var content: [Key: String]? = nil
 
         /// No Undo: a money kind, a kind this build does not know, or a money
         /// field changed.
@@ -197,6 +200,15 @@ enum EditJournal {
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    /// The same without `rev` and `updatedAt`: what a person can change. A
+    /// pull that keeps this phone's copy stamps it again and edits nothing.
+    static func content(_ value: JSONValue) -> String {
+        guard case .object(var o) = value else { return fingerprint(value) }
+        o["rev"] = nil
+        o["updatedAt"] = nil
+        return fingerprint(.object(o))
+    }
+
     /// What one write changed, as an entry (nil when it changed nothing).
     static func entry(for edit: BookEdit, before: [String: JSONValue], after: [String: JSONValue],
                       seq: Int, now: Date = Date()) -> Entry? {
@@ -213,6 +225,9 @@ enum EditJournal {
             prints.updateValue(b.map { fingerprint($0.value) }, forKey: key)
         }
         guard !slots.isEmpty else { return nil }
+        let contents = Dictionary(uniqueKeysWithValues: slots.keys.compactMap { key in
+            now0[key].map { (key, content($0.value)) }
+        })
         let absent = Set(after.keys).subtracting(before.keys).sorted()
         let created = slots.filter { $0.key.hasPrefix("printLog/") && $0.value.value == nil }.map(\.key).sorted()
         // A job edited (not made, not removed): judged by the fields it changed.
@@ -222,7 +237,7 @@ enum EditJournal {
         }
         var entry = Entry(id: UUID().uuidString.lowercased(), seq: seq, at: now, kind: edit.kind.rawValue,
                           subject: edit.subject, name: nil, detail: nil, before: slots, after: prints, created: created,
-                          absent: absent.isEmpty ? nil : absent, money: money, attempted: nil)
+                          absent: absent.isEmpty ? nil : absent, money: money, attempted: nil, content: contents)
         let subjectRecord: [String: JSONValue]? = {
             let keys = slots.keys.sorted()
             let pick = keys.first { k in edit.subject.map { k.hasSuffix("/" + $0) } ?? false } ?? keys.first { !$0.hasPrefix("@") && !$0.hasPrefix("tombstones/") }
