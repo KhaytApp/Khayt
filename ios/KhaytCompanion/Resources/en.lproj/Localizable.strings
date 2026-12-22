@@ -1823,6 +1823,8 @@
 "printer.why.not_saved" = "The Mac could not save it just now. Try again.";
 "printer.why.role" = "This phone's role cannot do that. Ask the owner.";
 "printer.why.stale" = "The printer has changed since then, or that was too long ago. Nothing was changed. Check the printer and try again.";
+"printer.why.stop_late" = "The printer was NOT stopped. Your Stop came too late. If it still needs to stop, press Stop again.";
+"printer.why.stop_no_answer" = "No answer. The printer may still be running. Check it, or press Stop again.";
 "send.title" = "Send to printer";
 "send.printer" = "Printer";
 "send.file" = "File";

@@ -1046,6 +1046,42 @@
     "state": "warming"
    },
    "expect": "send.why.unreadable"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "state": "failed",
+    "reason": "start-refused",
+    "why": "not-idle"
+   },
+   "expect": "send.why.not_idle"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "state": "failed",
+    "reason": "start-refused",
+    "why": "bed-not-clear"
+   },
+   "expect": "send.why.bed_not_clear"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "state": "failed",
+    "reason": "start-refused",
+    "why": "bed-unknown"
+   },
+   "expect": "send.why.bed_unknown"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "state": "failed",
+    "reason": "start-refused",
+    "why": "stale"
+   },
+   "expect": "send.why.stale"
   }
  ],
  "lastStarted": [

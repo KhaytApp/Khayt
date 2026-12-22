@@ -250,7 +250,17 @@ public enum PhonePrinterSend {
             case "printing": return "send.done.printing"
             case "sent": return "send.done.sent"
             case "sending": return "send.sending"
-            case "failed": return string(a["reason"]) == "refused" ? "printer.refused" : "send.why.failed"
+            case "failed":
+                if string(a["reason"]) == "start-refused" {
+                    // Taken, then refused at the last look before the start.
+                    switch string(a["why"]) {
+                    case "bed-not-clear": return "send.why.bed_not_clear"
+                    case "bed-unknown": return "send.why.bed_unknown"
+                    case "stale": return "send.why.stale"
+                    default: return "send.why.not_idle"
+                    }
+                }
+                return string(a["reason"]) == "refused" ? "printer.refused" : "send.why.failed"
             default: return "send.why.unreadable"
             }
         }

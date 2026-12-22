@@ -20,6 +20,19 @@ final class PrinterControlTests: XCTestCase {
         XCTAssertEqual(try reply(#"{"ok":false,"reason":"stale"}"#).sentence, L10n.tr("printer.why.stale"))
     }
 
+    func testAStopThatDidNotStopSaysSo() {
+        let late = PrinterReply.failed("stale")
+        XCTAssertTrue(late.sentence(for: .stop).hasPrefix("The printer was NOT stopped."))
+        XCTAssertEqual(late.sentence(for: .resume), L10n.tr("printer.why.stale"))
+        for reason in ["no-answer", "unreachable"] {
+            let said = PrinterReply.failed(reason).sentence(for: .stop)
+            XCTAssertEqual(said, L10n.tr("printer.why.stop_no_answer"))
+            XCTAssertFalse(said.contains("NOT"), "it may have stopped")
+            XCTAssertEqual(PrinterReply.failed(reason).sentence(for: .pause), PrinterReply.failed(reason).sentence)
+        }
+        XCTAssertEqual(PrinterReply.failed("role-scope").sentence(for: .stop), L10n.tr("printer.why.role"))
+    }
+
     func testARelayedReplyFindsItsCommand() async throws {
         let dek = Data(repeating: 7, count: 32)
         let sealed = try SyncCrypto.seal(["id": .string("cmd-1"), "ok": .bool(true), "state": .string("paused")], dek: dek)

@@ -63,7 +63,7 @@ struct PrinterControls: View {
         let reply = await api.printer(verb, machineId: machine.id, macInReach: health.macInReach)
         working = nil
         failed = !reply.ok
-        note = reply.ok ? L10n.tr("printer.done." + verb.rawValue) : reply.sentence
+        note = reply.ok ? L10n.tr("printer.done." + verb.rawValue) : reply.sentence(for: verb)
         if reply.ok {
             CompanionHaptics.success()
             await printers.refresh()

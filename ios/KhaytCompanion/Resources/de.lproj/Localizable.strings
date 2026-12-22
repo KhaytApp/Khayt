@@ -1823,6 +1823,8 @@
 "printer.why.not_saved" = "Der Mac konnte es gerade nicht speichern. Versuchen Sie es erneut.";
 "printer.why.role" = "Die Rolle dieses Telefons erlaubt das nicht. Fragen Sie den Inhaber.";
 "printer.why.stale" = "Der Drucker hat sich seitdem verändert, oder es ist zu lange her. Es wurde nichts ausgeführt. Sehen Sie nach dem Drucker und versuchen Sie es erneut.";
+"printer.why.stop_late" = "Der Drucker wurde NICHT gestoppt. Dein Stopp kam zu spät. Wenn er noch anhalten soll, tippe erneut auf „Stopp“.";
+"printer.why.stop_no_answer" = "Keine Antwort. Der Drucker läuft vielleicht noch. Sieh nach oder tippe erneut auf „Stopp“.";
 "send.title" = "An Drucker senden";
 "send.printer" = "Drucker";
 "send.file" = "Datei";

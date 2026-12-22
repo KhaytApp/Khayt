@@ -25,6 +25,18 @@ struct PrinterReply: Decodable, Equatable, Sendable {
     var message: String?
 
     /// What to tell the person when it did not happen.
+    /// The same, for the command it answers. A Stop that did not stop must say
+    /// so first: the general words ("nothing was changed") read as good news.
+    /// With no answer it may have stopped, so that is not denied.
+    func sentence(for verb: PrinterVerb) -> String {
+        guard verb == .stop, !ok else { return sentence }
+        switch reason {
+        case "stale": return L10n.tr("printer.why.stop_late")
+        case "no-answer", "unreachable": return L10n.tr("printer.why.stop_no_answer")
+        default: return sentence
+        }
+    }
+
     var sentence: String {
         if ok { return "" }
         if reason == "refused", let message, !message.isEmpty { return L10n.format("printer.refused", message) }

@@ -1823,6 +1823,8 @@
 "printer.why.not_saved" = "Mac şu anda kaydedemedi. Yeniden deneyin.";
 "printer.why.role" = "Bu telefonun rolü buna izin vermiyor. Sahibine sorun.";
 "printer.why.stale" = "Yazıcı o zamandan beri değişti veya üzerinden çok zaman geçti. Hiçbir şey değiştirilmedi. Yazıcıya bakın ve yeniden deneyin.";
+"printer.why.stop_late" = "Yazıcı DURDURULMADI. Durdurma komutunuz çok geç ulaştı. Hâlâ durması gerekiyorsa “Durdur” düğmesine yeniden basın.";
+"printer.why.stop_no_answer" = "Yanıt yok. Yazıcı hâlâ çalışıyor olabilir. Kontrol edin veya “Durdur” düğmesine yeniden basın.";
 "send.title" = "Yazıcıya gönder";
 "send.printer" = "Yazıcı";
 "send.file" = "Dosya";

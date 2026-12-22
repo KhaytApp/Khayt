@@ -1823,6 +1823,8 @@
 "printer.why.not_saved" = "El Mac no pudo guardarlo ahora. Inténtalo de nuevo.";
 "printer.why.role" = "El rol de este teléfono no lo permite. Pregunta al propietario.";
 "printer.why.stale" = "La impresora ha cambiado desde entonces, o ha pasado demasiado tiempo. No se cambió nada. Mira la impresora e inténtalo de nuevo.";
+"printer.why.stop_late" = "La impresora NO se detuvo. Tu orden llegó demasiado tarde. Si aún debe detenerse, pulsa «Detener» de nuevo.";
+"printer.why.stop_no_answer" = "Sin respuesta. Puede que la impresora siga en marcha. Revísala o pulsa «Detener» de nuevo.";
 "send.title" = "Enviar a la impresora";
 "send.printer" = "Impresora";
 "send.file" = "Archivo";

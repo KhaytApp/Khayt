@@ -1823,6 +1823,8 @@
 "printer.why.not_saved" = "Le Mac n’a pas pu l’enregistrer pour le moment. Réessayez.";
 "printer.why.role" = "Le rôle de ce téléphone ne le permet pas. Demandez au propriétaire.";
 "printer.why.stale" = "L’imprimante a changé depuis, ou c’était il y a trop longtemps. Rien n’a été modifié. Vérifiez l’imprimante et réessayez.";
+"printer.why.stop_late" = "L’imprimante n’a PAS été arrêtée. Votre demande est arrivée trop tard. S’il faut encore l’arrêter, touchez « Arrêter » à nouveau.";
+"printer.why.stop_no_answer" = "Pas de réponse. L’imprimante tourne peut-être encore. Vérifiez-la ou touchez « Arrêter » à nouveau.";
 "send.title" = "Envoyer à l’imprimante";
 "send.printer" = "Imprimante";
 "send.file" = "Fichier";

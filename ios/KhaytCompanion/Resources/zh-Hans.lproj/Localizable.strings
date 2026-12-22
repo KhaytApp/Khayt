@@ -1823,6 +1823,8 @@
 "printer.why.not_saved" = "Mac 暂时无法保存。请重试。";
 "printer.why.role" = "这部手机的角色不能执行此操作。请询问店主。";
 "printer.why.stale" = "打印机的状态此后已变化，或时间过去太久。没有进行任何更改。请查看打印机后重试。";
+"printer.why.stop_late" = "打印机没有停止。停止指令到得太晚。如果仍需停止，请再次按“停止”。";
+"printer.why.stop_no_answer" = "没有回应。打印机可能仍在运行。请查看打印机，或再次按“停止”。";
 "send.title" = "发送到打印机";
 "send.printer" = "打印机";
 "send.file" = "文件";
