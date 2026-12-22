@@ -288,3 +288,159 @@ final class FinishedJobStockTests: XCTestCase {
         XCTAssertGreaterThan(api.pendingCount, 0, "it still waits")
     }
 }
+
+/// The same through Khayt Cloud, whose merge goes by rev and refuses nothing:
+/// what the phone sends is what every other device then has.
+@MainActor
+final class FinishedJobStockCloudTests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var engine: KhaytEngine!
+    private var cloud: CloudSyncTests.FakeCloud!
+    private var session: CloudSession!
+    private var lost: Set<String> = []
+    private var named: [String] = []
+
+    override func setUp() async throws {
+        dir = FileManager.default.temporaryDirectory.appending(path: "again-cloud-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        engine = try KhaytEngine()
+        let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+        cloud = CloudSyncTests.FakeCloud(dek: key)
+        session = CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok", dek: key, role: "owner", seenRev: nil)
+        lost = []; named = []
+    }
+
+    override func tearDown() async throws { try? FileManager.default.removeItem(at: dir) }
+
+    /// `losingAnswer`: the cloud takes what is sent, and the phone never hears.
+    private func sync(macPaired: Bool, losingAnswer: Bool = false) -> CloudSync {
+        var s = CloudSync(book: book, engine: engine)
+        let fake = cloud!
+        s.macPaired = macPaired
+        s.notKept = { [weak self] in self?.lost.formUnion($0) }
+        s.notKeptNamed = { [weak self] in self?.named += $0.map(\.key) }
+        s.fetch = { request in
+            let answer = try fake.answer(request)
+            if losingAnswer, request.httpMethod == "POST" { throw URLError(.networkConnectionLost) }
+            return answer
+        }
+        return s
+    }
+
+    private func spool(_ id: String, _ grams: Double, rev: Double) -> JSONValue {
+        .object(["id": .string(id), "name": .string("Roll \(id)"), "material": .string("PLA"), "weight": .number(grams), "rev": .number(rev)])
+    }
+    private var shop: [String: JSONValue] {
+        ["settings": .object(["autoDeduct": .bool(true), "currency": .string("SAR")]), "machines": .array([]), "clients": .array([]),
+         "inventory": .array([spool("S-1", 1000, rev: 1), spool("S-2", 500, rev: 1)]),
+         "printLog": .array([.object([
+            "id": .string("J-1"), "project": .string("Arm"), "status": .string("printing"), "rev": .number(1), "date": .string("2026-12-20"),
+            "parts": .array([("S-1", 200.0), ("S-2", 50.0)].map {
+                .object(["filamentId": .string($0.0), "printWeight": .number($0.1), "qty": .number(1)])
+            })])])]
+    }
+    /// Another device's change, already in the cloud.
+    private func elsewhere(_ collection: String, _ record: JSONValue) throws {
+        try cloud.append(["deltas": .array([.object(["collection": .string(collection), "record": record])]), "tombstones": .array([]),
+                          "cursor": .object(["rev": .number(0), "ts": .string("")])])
+    }
+    private func finish() async throws {
+        _ = try await BookWriter(book: book).setOrderStatus(orderId: "J-1", to: "completed", engine: engine)
+    }
+    private func grams(_ id: String) throws -> JSONValue? { ImportHold.row(try book.read(), "inventory/" + id)?["weight"] }
+    private func status() throws -> JSONValue? { ImportHold.row(try book.read(), "printLog/J-1")?["status"] }
+
+    /// What one entry of the cloud's chain carries: each record by its key.
+    private func carried(_ i: Int) throws -> [String: [String: JSONValue]] {
+        let store = try JSONDecoder().decode([String: JSONValue].self, from: try SyncCrypto.openStore(cloud.chain[i].blob, dek: cloud.dek))
+        guard case .array(let deltas)? = store["deltas"] else { return [:] }
+        var out: [String: [String: JSONValue]] = [:]
+        for case .object(let d) in deltas {
+            guard case .string(let c)? = d["collection"], case .object(let r)? = d["record"], case .string(let id)? = r["id"] else { continue }
+            out[c + "/" + id] = r
+        }
+        return out
+    }
+
+    /// With a Mac paired and without: one spool changed elsewhere first.
+    func testAFinishedJobTakesItsGramsFromTheClouds() async throws {
+        for macPaired in [true, false] {
+            try await tearDown(); try await setUp()
+            try cloud.setBase(shop, rev: 1)
+            var (s, _) = try await sync(macPaired: macPaired).pull(session)
+            try await finish()
+            XCTAssertEqual(try grams("S-1"), .number(800))
+            try elsewhere("inventory", spool("S-1", 900, rev: 5))
+            let pushed: CloudSync.Pushed
+            (s, pushed) = try await sync(macPaired: macPaired).push(s, holdsAGrant: true)
+            guard case .sent = pushed else { XCTFail("\(macPaired): \(pushed)"); continue }
+            XCTAssertEqual(try grams("S-1"), .number(700), "\(macPaired)")
+            XCTAssertEqual(try grams("S-2"), .number(450), "\(macPaired): once")
+            XCTAssertEqual(cloud.chain.count, 2, "one send, whole")
+            let sent = try carried(1)
+            XCTAssertEqual(sent["printLog/J-1"]?["status"], .string("completed"))
+            XCTAssertEqual(sent["inventory/S-1"]?["weight"], .number(700), "\(macPaired): the job went without its spool")
+            XCTAssertEqual(sent["inventory/S-2"]?["weight"], .number(450))
+            XCTAssertEqual(sent["inventory/S-1"]?["rev"], .number(6), "above the copy it was drawn from")
+            XCTAssertEqual(lost, [], "nothing was lost"); XCTAssertEqual(named, [])
+
+            // Nothing more goes, and nothing more is taken.
+            (_, _) = try await sync(macPaired: macPaired).push(s, holdsAGrant: true)
+            XCTAssertEqual(cloud.chain.count, 2)
+            XCTAssertEqual(try grams("S-1"), .number(700))
+        }
+    }
+
+    /// The cloud took all of it and only the answer was lost. The Mac then
+    /// used some of the spool: that is not a draw to make again.
+    func testAnAnswerLostOnTheWayFromTheCloudDeductsOnce() async throws {
+        for macPaired in [true, false] {
+            try await tearDown(); try await setUp()
+            try cloud.setBase(shop, rev: 1)
+            let (s, _) = try await sync(macPaired: macPaired).pull(session)
+            try await finish()
+            do {
+                _ = try await sync(macPaired: macPaired, losingAnswer: true).push(s, holdsAGrant: true)
+                XCTFail("read as sent")
+            } catch {}
+            XCTAssertEqual(cloud.chain.count, 1, "it is in the cloud")
+            var used = try XCTUnwrap(carried(0)["inventory/S-1"])
+            used["weight"] = .number(750); used["rev"] = .number(9)
+            try elsewhere("inventory", .object(used))
+            let (after, _) = try await sync(macPaired: macPaired).push(s, holdsAGrant: true)
+            XCTAssertEqual(try grams("S-1"), .number(750), "\(macPaired): taken twice")
+            XCTAssertEqual(try grams("S-2"), .number(450), "\(macPaired)")
+            XCTAssertEqual(try status(), .string("completed"))
+            let chain = cloud.chain.count
+            (_, _) = try await sync(macPaired: macPaired).push(after, holdsAGrant: true)
+            XCTAssertEqual(cloud.chain.count, chain, "nothing left to send")
+            for i in 1..<cloud.chain.count {
+                if let weight = try carried(i)["inventory/S-1"]?["weight"] { XCTAssertEqual(weight, .number(750), "\(macPaired)") }
+            }
+        }
+    }
+
+    /// The job itself was changed elsewhere: that copy stands, and the shelf
+    /// gets back what this finish took, on both spools.
+    func testAJobChangedElsewhereGivesItsGramsBack() async throws {
+        for macPaired in [true, false] {
+            try await tearDown(); try await setUp()
+            try cloud.setBase(shop, rev: 1)
+            let (s, _) = try await sync(macPaired: macPaired).pull(session)
+            try await finish()
+            var theirs = try XCTUnwrap(ImportHold.row(shop, "printLog/J-1"))
+            theirs["status"] = .string("cancelled"); theirs["rev"] = .number(9)
+            try elsewhere("printLog", .object(theirs))
+            _ = try await sync(macPaired: macPaired).push(s, holdsAGrant: true)
+            XCTAssertEqual(try status(), .string("cancelled"))
+            XCTAssertEqual(try grams("S-1"), .number(1000), "\(macPaired)")
+            XCTAssertEqual(try grams("S-2"), .number(500), "\(macPaired)")
+            XCTAssertTrue(lost.union(named).contains("printLog/J-1"), "\(macPaired): the finish is said to be lost")
+            for i in 1..<max(1, cloud.chain.count) {
+                XCTAssertNil(try carried(i)["inventory/S-1"], "\(macPaired): a shelf nobody drew from went up")
+            }
+        }
+    }
+}
