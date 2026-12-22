@@ -147,7 +147,9 @@ extension LibraryEditPerfTests {
                 let vatBlock = c["vatBlock"] == .bool(true)
                 let net = shop.words.callIt("cn.net_amount")
                 #expect(doc.html.contains(net) == vatBlock, Comment(rawValue: "\(name): VAT block"))
-                let shown = String(format: "%.2f", vatBlock && fig.mode == "exclusive" ? fig.net : fig.total)
+                // Paper money is grouped (UI review Dec 13, item A): 1,150.00, as lib/invoice-document.js groupDigits.
+                let plain = String(format: "%.2f", vatBlock && fig.mode == "exclusive" ? fig.net : fig.total)
+                let shown = plain.replacingOccurrences(of: "(\\d)(?=(\\d{3})+\\.)", with: "$1,", options: .regularExpression)
                 #expect(doc.html.contains("−" + shown), Comment(rawValue: "\(name): the line prints \(shown)"))
                 if let vat = Self.str(c["vatNumber"]), !vat.isEmpty, facts.stamped {
                     #expect(doc.html.contains(vat), Comment(rawValue: "\(name): the seller's VAT number"))
@@ -178,7 +180,10 @@ extension LibraryEditPerfTests {
             #expect(note["vat"] == nil, "\(label): the note is not worked out in a 0% tax")
             #expect(o["invoiceTax"] == nil, "\(label): the invoice is never stamped from these settings")
             #expect(kept["vatNumber"] == nil && kept["shopAddress"] == nil, "\(label): no seller VAT kept on an untaxed note")
-            #expect(kept["zatcaQr"] == .string("0"), "\(label): issued without a QR, and reprints so")
+            // Not the shop's settings: whether its switch was on is not known,
+            // so the shared rule leaves the mark unset (#3172, as the desktop
+            // and the phone do). The Mac's own copy used to write "0" here.
+            #expect(kept["zatcaQr"] == nil, "\(label): no mark when the settings are not the shop's")
             if label == "lost" { #expect(o["invoiceTaxHeld"] == .bool(true), "lost: the invoice is held") }
         }
     }

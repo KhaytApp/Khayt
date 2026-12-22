@@ -28,13 +28,13 @@ struct RecalculateSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("mac.rc_title")).font(.headline)
+            Text(shop.words.callIt("mac.rc_title")).font(TypeScale.title())
             HStack(spacing: 6) {
                 Text(shop.words.callIt("mac.markup")).foregroundStyle(.secondary)
                 TextField("", text: $markup)
                     .textFieldStyle(.roundedBorder).frame(width: 64).monospacedDigit()
                     .accessibilityLabel(shop.words.callIt("mac.markup"))
-                Text(shop.words.callIt("mac.rc_markup_note")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.rc_markup_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             switch preview {
             case .ready(_, let was, let now, _)?:
@@ -56,8 +56,8 @@ struct RecalculateSheet: View {
                         Text(Money.text(now, currency)).monospacedDigit().fontWeight(.semibold)
                     }
                 }
-                Text(shop.words.callIt("mac.rc_terms")).font(.caption).foregroundStyle(.secondary)
-                Text(shop.words.callIt("mac.rc_typed_dropped")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.rc_terms")).font(TypeScale.caption()).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.rc_typed_dropped")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .refused(let why)?:
                 Label(why, systemImage: "exclamationmark.circle")
@@ -70,11 +70,11 @@ struct RecalculateSheet: View {
                     Text(asking == "ask_price"
                          ? shop.words.callIt("mac.rc_seen_title", ["price": .string(Money.text(was, currency))])
                          : shop.words.callIt("mac.rc_milestones"))
-                        .font(.callout.weight(.semibold)).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body(weight: .semibold)).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                     if asking == "ask_price" {
                         Text(shop.words.callIt("mac.rc_seen_body", ["new": .string(Money.text(now, currency))]))
-                            .font(.callout)
+                            .font(TypeScale.body())
                     }
                     HStack {
                         Button(shop.words.callIt("mac.rc_keep", ["price": .string(Money.text(was, currency))])) { done(false) }

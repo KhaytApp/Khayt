@@ -14,7 +14,7 @@ struct PairingView: View {
     @EnvironmentObject private var settings: ConnectionSettings
     @EnvironmentObject private var api: KhaytAPIClient
 
-    enum Step { case find, manual, code, approved, notPaired, pin, pull }
+    enum Step { case find, manual, code, approved, notPaired, pin, pull, copyFailed }
     /// Why pairing by number stopped (frame "Pair 3 · Denied or ran out").
     enum NotPaired: Equatable { case denied, expired, busy, refused, unreachable, otherMac }
 
@@ -40,6 +40,8 @@ struct PairingView: View {
     @State private var pinTooShort = false
     @State private var failure: String?
     @State private var summary: PairingSummary?
+    /// Why the first copy of the book failed (UI review P2): said, with Try again.
+    @State private var copyFailure: String?
     @State private var sampleFailure: String?
     @FocusState private var pinFocused: Bool
     /// Pairing by number (C1): the offer the Mac made and this phone checked.
@@ -67,6 +69,7 @@ struct PairingView: View {
                 case .notPaired: notPairedStep
                 case .pin: pinStep
                 case .pull: pullStep
+                case .copyFailed: copyFailedStep
                 }
             }
             .padding(.horizontal, 24)
@@ -100,6 +103,7 @@ struct PairingView: View {
                 // `retired`: the Mac answered the PIN with "pairs by number only".
                 if shot == .retired { pinRetired = true; settings.markPairsByNumberOnly() }
                 if shot == .copied { summary = PairShot.copiedSummary }
+                if shot == .copyFailed { copyFailure = L10n.tr("pair.not.unreachable.title") }
             }
         }
         #endif
@@ -117,7 +121,7 @@ struct PairingView: View {
             Image("KhaytMark")
                 .resizable().scaledToFit()
                 .frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                 .padding(.bottom, 20)
                 .accessibilityHidden(true)
             title(L10n.tr("pair.find.title"))
@@ -143,7 +147,7 @@ struct PairingView: View {
             foot(L10n.tr("pair.use_cloud.footer"))
             quietLink(L10n.tr("pair.sample")) {
                 Task {
-                    do { try await api.openSampleShopIfNothingUnsent() } catch { sampleFailure = error.localizedDescription }
+                    do { try await api.openSampleShopIfNothingUnsent() } catch { sampleFailure = ErrorWords.say(error) }
                 }
             }
             .padding(.top, 10)
@@ -218,9 +222,7 @@ struct PairingView: View {
         .overlay(alignment: .leading) {
             if shop.servesBook { Rectangle().fill(KhaytDesign.done).frame(width: 3) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 13))
-        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 13))
+        .khaytCardChrome(clips: true)
     }
 
     private func choose(_ shop: ShopBrowser.Shop) async {
@@ -477,8 +479,7 @@ struct PairingView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 24)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
             HStack(spacing: 8) {
                 Circle().fill(KhaytDesign.brand).frame(width: 7, height: 7)
                 Text(L10n.tr(ticket == nil && sampleCheck == nil ? "pair.code.starting" : "pair.code.waiting"))
@@ -526,8 +527,7 @@ struct PairingView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
             foot(L10n.tr("pair.approved.foot")).padding(.top, 12)
             Spacer(minLength: 18)
             primary(L10n.tr("pair.approved.continue"), busy: isConnecting) {
@@ -542,14 +542,66 @@ struct PairingView: View {
         guard settings.mayHoldBook else { return finished() }
         isConnecting = true
         defer { isConnecting = false }
+        await copyTheBook()
+    }
+
+    /// The first copy of the book, after pairing. A failure is said, with Try
+    /// again, and only "Continue without it" opens the app (UI review P2: it
+    /// used to open an empty app as if all went well). A computer that serves
+    /// no book (the Electron desktop) and a floor phone are not failures.
+    private func copyTheBook() async {
         do {
             let book = try CompanionBook.inSharedContainer()
             _ = try await api.pullBook(into: book)
             summary = await api.fetchPairingSummary()
         } catch {
             summary = nil
+            if let why = Self.copyFailureReason(error) {
+                copyFailure = why
+                step = .copyFailed
+                CompanionHaptics.warning()
+                return
+            }
         }
         if summary != nil { step = .pull } else { finished() }
+    }
+
+    /// What to say when the first copy failed, or nil when it is not a
+    /// failure: no book is served here, or this phone keeps none.
+    nonisolated static func copyFailureReason(_ error: Error) -> String? {
+        if error is KhaytAPIClient.BookNotServed { return nil }
+        if case KhaytAPIError.notConfigured = error { return nil }
+        return ErrorWords.say(error)
+    }
+
+    private var copyFailedStep: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            title(L10n.tr("pair.copy_failed.title"))
+                .padding(.bottom, 18)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(copyFailure ?? "")
+                    .font(.khayt(15, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(KhaytDesign.late)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(L10n.tr("pair.copy_failed.body"))
+                    .font(.khayt(13.5, relativeTo: .footnote))
+                    .foregroundStyle(KhaytDesign.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .khaytCardChrome()
+            Spacer(minLength: 18)
+            primary(L10n.tr("pair.copy_failed.retry"), busy: isConnecting) {
+                Task {
+                    isConnecting = true
+                    defer { isConnecting = false }
+                    await copyTheBook()
+                }
+            }
+            centredLink(L10n.tr("pair.copy_failed.continue")) { finished() }
+                .padding(.top, 8)
+        }
     }
 
     private var notPairedStep: some View {
@@ -568,13 +620,22 @@ struct PairingView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
             Spacer(minLength: 18)
             primary(L10n.tr("pair.not.again")) { goToCode() }
+            // A way back on every variant (UI review P1): a mistyped address or
+            // the wrong Mac on a number-only Mac used to leave no route but
+            // killing the app. Pairing again from the strip hands back instead.
+            if let onDone {
+                centredLink(L10n.tr("common.cancel")) { onDone() }
+                    .padding(.top, 8)
+            } else {
+                centredLink(L10n.tr("pair.not.choose_mac")) { ticket = nil; failure = nil; step = .find }
+                    .padding(.top, 8)
+            }
             if !settings.pairsByNumberOnly, onDone == nil {
                 centredLink(L10n.tr("pair.code.use_pin")) { olderMac = false; goToPin() }
-                    .padding(.top, 8)
+                    .padding(.top, 4)
             }
         }
     }
@@ -614,8 +675,8 @@ struct PairingView: View {
                 .khaytTracking(8)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 64)
-                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12)
+                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
                     .strokeBorder(pinRefused ? KhaytDesign.late : KhaytDesign.hairline, lineWidth: 1))
                 .onChange(of: settings.pin) { _, _ in pinRefused = false; pinTooShort = false; failure = nil }
                 .onAppear { pinFocused = true }
@@ -667,7 +728,7 @@ struct PairingView: View {
             CompanionHaptics.warning()
             return
         } catch {
-            failure = error.localizedDescription
+            failure = ErrorWords.say(error)
             CompanionHaptics.warning()
             return
         }
@@ -713,19 +774,8 @@ struct PairingView: View {
         // NOT be able to fail the pairing: the Electron desktop does not serve
         // `/api/store`, and a phone that refused to pair with the app the shop
         // actually runs would be worse than one that cannot work offline.
-        do {
-            let book = try CompanionBook.inSharedContainer()
-            _ = try await api.pullBook(into: book)
-            summary = await api.fetchPairingSummary()
-        } catch {
-            summary = nil
-        }
         CompanionHaptics.success()
-        if summary != nil {
-            step = .pull
-        } else {
-            finished()
-        }
+        await copyTheBook()
     }
 
     // MARK: - 3. Copying the shop's book
@@ -737,7 +787,7 @@ struct PairingView: View {
                 .padding(.bottom, 22)
             if let summary {
                 VStack(spacing: 0) {
-                    pullRow(L10n.tr("pair.pull.settings"), value: summary.settings ? "✓" : "—",
+                    pullRow(L10n.tr("pair.pull.settings"), value: "—", valueSymbol: summary.settings ? "checkmark" : nil,
                             tone: summary.settings ? KhaytDesign.done : KhaytDesign.note)
                     pullRow(L10n.tr("pair.pull.open_orders"), value: summary.openOrders.formatted(.number.locale(L10n.locale)))
                     pullRow(L10n.tr("pair.pull.newest_finished"), value: summary.newestFinished.formatted(.number.locale(L10n.locale)),
@@ -747,8 +797,7 @@ struct PairingView: View {
                     pullRow(L10n.tr("tab.machines"), value: summary.machines.formatted(.number.locale(L10n.locale)), last: true)
                 }
                 .background(KhaytDesign.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                .khaytCardChrome(clips: true)
                 if summary.omittedAnything {
                     foot(L10n.tr("pair.pull.foot")).padding(.top, 12)
                 }
@@ -758,7 +807,10 @@ struct PairingView: View {
         }
     }
 
-    private func pullRow(_ label: String, value: String, tone: Color = KhaytDesign.ink, last: Bool = false) -> some View {
+    /// `valueSymbol` draws the value as an SF Symbol (C2: no characters
+    /// standing in for icons), read as `value`'s place by VoiceOver.
+    private func pullRow(_ label: String, value: String, valueSymbol: String? = nil, tone: Color = KhaytDesign.ink,
+                         last: Bool = false) -> some View {
         HStack(spacing: 11) {
             Image(systemName: "checkmark")
                 .font(.system(size: 11, weight: .bold))
@@ -769,9 +821,16 @@ struct PairingView: View {
                 .font(.khayt(14.5, .medium, relativeTo: .subheadline))
                 .foregroundStyle(KhaytDesign.ink)
             Spacer(minLength: 8)
-            Text(value)
-                .font(.khayt(14.5, .semibold, relativeTo: .subheadline).monospacedDigit())
-                .foregroundStyle(tone)
+            if let valueSymbol {
+                Image(systemName: valueSymbol)
+                    .font(.khayt(14.5, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(tone)
+                    .accessibilityLabel(L10n.tr("common.done"))
+            } else {
+                Text(value)
+                    .font(.khayt(14.5, .semibold, relativeTo: .subheadline).monospacedDigit())
+                    .foregroundStyle(tone)
+            }
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 13)
@@ -843,7 +902,7 @@ struct PairingView: View {
             .font(.khayt(17, .semibold, relativeTo: .headline))
             .foregroundStyle(KhaytDesign.onBrand)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(KhaytDesign.brand.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: 14))
+            .background(KhaytDesign.brand.opacity(disabled && !busy ? 0.45 : 1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -868,7 +927,7 @@ struct PairingView: View {
                 .font(.khayt(17, .semibold, relativeTo: .headline))
                 .foregroundStyle(KhaytDesign.brand)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
         .padding(.top, 6)
@@ -890,7 +949,7 @@ struct PairingView: View {
 /// The pairing-by-number screens with sample data (`-KhaytPairStep …`),
 /// DEBUG only, for comparing the built screens with the signed-off frames.
 enum PairShot: String {
-    case code, approved, viewer, denied, expired, busy, older, retired, copied
+    case code, approved, viewer, denied, expired, busy, older, retired, copied, copyFailed = "copy-failed"
 
     /// What a shop with a history copies: the newest finished jobs only.
     static let copiedSummary = PairingSummary(settings: true, openOrders: 12, newestFinished: 50, finishedWindowed: true,
@@ -907,6 +966,7 @@ enum PairShot: String {
         case .busy: step = .notPaired; notPaired = .busy
         case .older: step = .pin; olderMac = true
         case .copied: step = .pull
+        case .copyFailed: step = .copyFailed
         }
     }
 }
@@ -919,7 +979,6 @@ private struct BigField: ViewModifier {
             .foregroundStyle(KhaytDesign.ink)
             .padding(.horizontal, 16)
             .frame(minHeight: 56)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
     }
 }

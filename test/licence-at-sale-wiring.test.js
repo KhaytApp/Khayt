@@ -21,7 +21,7 @@ test('the product editor draws it, redraws it with the parts, and can add the cr
   const src = read('renderer/inventory.js');
   const body = src.slice(src.indexOf('function openProductEditor('));
   assert.match(body, /<div id="prodLicence">\$\{licenceHtml\(\)\}<\/div>/);
-  assert.match(body, /function refreshParts\(\) \{\s*partsContainer\.innerHTML = partsHtml\(\);\s*refreshLicence\(\);/);
+  assert.match(body, /function refreshParts\(\) \{\s*partsContainer\.innerHTML = html`\$\{partsHtml\(\)\}`;\s*refreshLicence\(\);/);
   assert.match(body, /data-act="licence-credit-add"/);
 });
 

@@ -28,7 +28,7 @@ test('an unset prep/post time costs at the default; a typed 0 is kept', () => {
 test('the part row draws an unset time empty, with the default as a hint', () => {
   assert.doesNotMatch(EDITOR, /data-f="(prep|post)Time" value="\$\{part\.\w+ \?\? 0\}"/);
   for (const f of ['prepTime', 'postTime']) {
-    assert.match(EDITOR, new RegExp(`data-f="${f}" value="\\$\\{rateValue\\(part\\.${f}\\)\\}" placeholder="\\$\\{escapeHtml\\(String\\(partDefaults\\.${f}`));
+    assert.match(EDITOR, new RegExp(`data-f="${f}" value="\\$\\{rateValue\\(part\\.${f}\\)\\}" placeholder="\\$\\{String\\(partDefaults\\.${f}`));
   }
 });
 

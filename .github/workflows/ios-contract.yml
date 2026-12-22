@@ -27,6 +27,14 @@ on:
   # after each merge. A queue run is a `merge_group` event; the relevance
   # jobs below diff it against the queue's base, as a PR is diffed against its.
   merge_group:
+  # TEMPORARY (Dec 19 2026): the iPhone job below runs ONLY when started by
+  # hand (Actions ▸ iOS contract ▸ Run workflow), until
+  # https://github.com/actions/runner-images/issues/15553 is fixed. Until then
+  # the companion unit tests hang on the xcode-27 image, and a run holds a
+  # macOS runner for the full 90 min, stalling Mac app tests in the queue. To
+  # revert, drop the `github.event_name == 'workflow_dispatch' &&` from the
+  # `contract` job's `if:`.
+  workflow_dispatch:
 
 # A newer run of the same PR (a push, or the `full-ci` label) replaces the
 # older one, as in ci.yml; queue and main runs are never cancelled.
@@ -52,8 +60,12 @@ jobs:
   ios-relevant:
     name: Does this touch the iPhone app?
     runs-on: ubuntu-latest
+    # A check that takes seconds. Without a limit a stuck runner holds it for
+    # GitHub's default 6 h, and Linux minutes count against the monthly cap.
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      release: ${{ steps.decide.outputs.release }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,9 +76,16 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
-          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then printf 'run=true\nrelease=true\n' >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only "$BASE"...HEAD)
           echo "$files"
+          # The App Store build (`release` below) compiles only the app and the
+          # package it links, so it runs on those paths alone, on PRs too.
+          if grep -qE '^(ios/|mac/KhaytCore/Package\.(swift|resolved)$|mac/KhaytCore/Sources/(KhaytCore|KhaytWebSave)/|\.github/workflows/ios-contract\.yml$)' <<< "$files"; then
+            echo "release=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "release=false" | tee -a "$GITHUB_OUTPUT"
+          fi
           # IPHONE-RELEVANT PATHS: only what the phone builds from, or a test or
           # the contract reads. Until Dec 2026 this matched all of lib/ and all
           # of mac/KhaytCore/, so the iOS job ran on 268 of main's last 300
@@ -91,7 +110,7 @@ jobs:
           #   the locale sources.
           # - renderer/invoice.css (the phone's copy must not drift) and the
           #   shared vectors under docs/ and test/fixtures/.
-          pattern='^(ios/|mac/KhaytCore/Package\.(swift|resolved)$|mac/KhaytCore/Sources/(KhaytCore|KhaytWebSave)/|mac/KhaytCore/Sources/KhaytApp/Resources/sample-shop\.json$|lib/(api-token-scopes|api-tokens|attention|bambu-faults|calculator-cost|care-plans|carrier-webhook|carriers|color-bands|colour-family|connector-price|connector-queue|connector-slice|content-languages|depreciation|device-roles|estimate-calibration|estimate-ledger|expense-book|filament-mixer|full-spectrum|gcode-parse|inventory-units|lan-auth|lan-calendar|lan-devices|lan-idempotency|lan-identity|lan-intake|lan-library|lan-order-page|lan-owed|lan-pages|lan-quote-page|lan-rest|lan-server|library-archive|live-snapshot|loaded-colours|machine-status|main/connector-pairing|main/connector-routes|main/connector-slices|main/phone-pairing|main/printer-permission|main/slicer-inbox|main/slicer-upload|maintenance|mf-convert|mf-mesh|model-file-type|model-intake|moonraker-problems|obj-parse|orca-db|order-deduction|order-edit|order-file-link|order-money|order-new|order-payment|order-status|organise|outbound|part-from-print-file|part-ids|payment-plan|payment-terms|pin-phone-grace|plugin-manifest|pricing|print-energy|print-fit|print-history|print-rates|print-risk|printed-outside|printer-activity|printer-needs|printer-problems|printer-profiles|privacy|product-price|product-pricing|prusa-project|public-quote|rbac|receivables|reorder|send-retry|shelf-sale|spool-edit|spool-match|status-html|stl-estimate|stl-parse|store-order-job|store-validate|storefront-orders|storefront-webhook|swap-pauses|tax|thumb-store|u1-identity|vat-periods|waiting-at-machine|webcam|webhook-replay|working-week|zatca-qr|zip-read|zip-write)\.js$|plugins/|renderer/analytics\.js$|renderer/invoice\.css$|renderer/locales/|docs/lan-device-keys\.vectors\.json$|test/fixtures/quote-draft-vectors\.json$|test/fixtures/parts-edit-vectors\.json$|test/fixtures/business-flag-vectors\.json$|test/fixtures/part-colour-vectors\.json$|test/fixtures/actual-times-vectors\.json$|test/fixtures/payment-plan-apply-vectors\.json$|test/fixtures/line-labour-vectors\.json$|test/fixtures/printer-activity-vectors\.json$|scripts/ios-contract-|\.github/workflows/ios-contract\.yml$|test/fixtures/printer-problems-vectors\.json$|test/fixtures/waiting-at-machine-vectors\.json$|test/fixtures/printer-success-vectors\.json$|docs/connector-pair\.vectors\.json$|docs/phone-pair\.vectors\.json$|test/fixtures/device-roles-vectors\.json$|test/fixtures/outbound-vectors\.json$|test/fixtures/head-spools-vectors\.json$|test/fixtures/colour-name-vectors\.json$|test/fixtures/expense-refusal-vectors\.json$|test/fixtures/milestone-vectors\.json$|test/fixtures/pin-pairing-retired-vectors\.json$|test/fixtures/pin-phone-grace-vectors\.json$|test/fixtures/expense-deltas-refused\.json$|test/fixtures/credit-note-vat-vectors\.json$|test/fixtures/price-cut-paid-vectors\.json$|test/fixtures/payment-status-vectors\.json$)'
+          pattern='^(ios/|mac/KhaytCore/Package\.(swift|resolved)$|mac/KhaytCore/Sources/(KhaytCore|KhaytWebSave)/|mac/KhaytCore/Sources/KhaytApp/Resources/sample-shop\.json$|lib/(api-token-scopes|api-tokens|attention|bambu-faults|calculator-cost|care-plans|carrier-webhook|carriers|color-bands|colour-family|connector-price|connector-queue|connector-slice|content-languages|depreciation|device-roles|estimate-calibration|estimate-ledger|expense-book|filament-mixer|full-spectrum|gcode-parse|inventory-units|invoice-document|json-depth|lan-auth|lan-calendar|lan-devices|lan-idempotency|lan-identity|lan-intake|lan-library|lan-order-page|lan-owed|lan-pages|lan-quote-page|lan-rest|lan-server|lan-store-deltas|library-archive|live-snapshot|loaded-colours|machine-status|main/connector-pairing|main/connector-routes|main/connector-slices|main/phone-pairing|main/printer-permission|main/slicer-inbox|main/slicer-upload|maintenance|mf-convert|mf-mesh|model-file-type|model-intake|moonraker-problems|obj-parse|orca-db|order-deduction|order-edit|order-file-link|order-money|order-new|order-payment|order-status|organise|outbound|part-from-print-file|part-ids|payment-plan|payment-terms|pin-phone-grace|plugin-host|plugin-manifest|pricing|print-energy|print-fit|print-history|print-rates|print-risk|printed-outside|printer-activity|printer-needs|printer-problems|printer-profiles|privacy|product-price|product-pricing|prusa-project|public-quote|rbac|receivables|record-duplicate|reorder|safe-json|send-retry|shelf-sale|spool-edit|spool-match|status-html|stock-ledger|stl-estimate|stl-parse|store-order-job|store-validate|storefront-orders|storefront-webhook|swap-pauses|sync|tax|thumb-store|timelapse-attach|u1-identity|vat-periods|waiting-at-machine|webcam|webhook-replay|working-week|zatca-qr|zip-read|zip-write|phone-printer-send|phone-printer-send-host|print-runs|printer-upload|send-checks|quote-form-intake|printer-commands|duet)\.js$|plugins/|renderer/analytics\.js$|renderer/invoice\.css$|renderer/locales/|docs/lan-device-keys\.vectors\.json$|test/fixtures/quote-draft-vectors\.json$|test/fixtures/parts-edit-vectors\.json$|test/fixtures/business-flag-vectors\.json$|test/fixtures/part-colour-vectors\.json$|test/fixtures/actual-times-vectors\.json$|test/fixtures/payment-plan-apply-vectors\.json$|test/fixtures/line-labour-vectors\.json$|test/fixtures/printer-activity-vectors\.json$|scripts/ios-contract-|\.github/workflows/ios-contract\.yml$|test/fixtures/printer-problems-vectors\.json$|test/fixtures/waiting-at-machine-vectors\.json$|test/fixtures/printer-success-vectors\.json$|docs/connector-pair\.vectors\.json$|docs/phone-pair\.vectors\.json$|test/fixtures/device-roles-vectors\.json$|test/fixtures/outbound-vectors\.json$|test/fixtures/head-spools-vectors\.json$|test/fixtures/colour-name-vectors\.json$|test/fixtures/expense-refusal-vectors\.json$|test/fixtures/milestone-vectors\.json$|test/fixtures/pin-pairing-retired-vectors\.json$|test/fixtures/pin-phone-grace-vectors\.json$|test/fixtures/expense-deltas-refused\.json$|test/fixtures/credit-note-vat-vectors\.json$|test/fixtures/price-cut-paid-vectors\.json$|test/fixtures/payment-status-vectors\.json$|test/fixtures/plan-chase-vectors\.json$|test/fixtures/payment-plan-places-vectors\.json$|test/fixtures/safe-record-id-vectors\.json$|test/fixtures/ends-at-vectors\.json$|test/fixtures/synced-above-bill-vectors\.json$|test/fixtures/overdue-invoices-vectors\.json$|test/fixtures/timelapse-phone-vectors\.json$|test/fixtures/duplicate-job-vectors\.json$|test/fixtures/phone-writable-vectors\.json$|test/fixtures/stale-replacements-vectors\.json$|test/fixtures/beta-thanks-vectors\.json$|test/fixtures/invoice-number-owed-vectors\.json$|test/fixtures/camera-upload-vectors\.json$|test/fixtures/po-phone-write-vectors\.json$|test/fixtures/phone-printer-send-vectors\.json$|test/fixtures/credit-note-places-vectors\.json$)'
           # A here-string, not `printf | grep -q`: under pipefail grep's early
           # exit can SIGPIPE printf on a long list and flip the answer.
           if grep -qE "$pattern" <<< "$files"; then run=true; else run=false; fi
@@ -111,7 +130,10 @@ jobs:
   contract:
     name: LAN server and companion models
     needs: ios-relevant
-    if: needs.ios-relevant.outputs.run == 'true'
+    # Hand-started runs only until runner-images#15553 is fixed: see the
+    # TEMPORARY note at `workflow_dispatch` above. On PRs, the merge queue and
+    # main this job is skipped, so its check still reports (skipped).
+    if: github.event_name == 'workflow_dispatch' && needs.ios-relevant.outputs.run == 'true'
     # iOS 27 is the companion's minimum (Oct 2026), so it builds with an iOS 27
     # SDK. `macos-latest` (macos-26) tops out at Xcode 26.6 / iOS 26.5; GitHub's
     # `xcode-27` image (public preview) has Xcode 27.0 as default and iOS 27.0
@@ -119,6 +141,11 @@ jobs:
     # GitHub-hosted only: no self-hosted runner on a public repository (the
     # laptop option of #2877 is gone, Dec 9).
     runs-on: xcode-27
+    # A run that never ends held a macOS runner for hours (Dec 17: main's push run
+    # sat in the unit tests 02:40-05:25 until cancelled). The job ends at 90 min;
+    # the unit-test step at 60, so the log steps below (each limited too) still
+    # run and upload in the 30 min left.
+    timeout-minutes: 90
     # This job runs PR and merge-queue code: contents: read only. Deleting the
     # DerivedData entries a main push replaces needs actions: write, so that is
     # the `prune-derived-data` job below, which runs on main pushes alone.
@@ -145,6 +172,7 @@ jobs:
         run: npm ci
 
       - name: Decode live server responses with the shipping Swift models
+        timeout-minutes: 10
         run: npm run test:ios-contract
 
       # ── PACKAGES: CACHED, AND RESOLVED WITH RETRIES ─────────────────────
@@ -207,6 +235,7 @@ jobs:
           restore-keys: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-
 
       - name: Resolve Swift packages (three tries)
+        timeout-minutes: 15
         run: |
           for try in 1 2 3; do
             if xcodebuild -resolvePackageDependencies \
@@ -224,6 +253,7 @@ jobs:
       # says the package, and it is the package that changed.
       - name: KhaytCore still builds for the phone
         working-directory: mac/KhaytCore
+        timeout-minutes: 30
         # pipefail: without it the step's status is `tail`'s, always 0.
         run: |
           set -o pipefail
@@ -257,6 +287,7 @@ jobs:
       # no "N failures" count). A test that fails is never retried.
       # 2>&1: the simulator's faults are on stderr, and the log missed them.
       - name: Companion unit tests
+        timeout-minutes: 60
         run: |
           set -o pipefail
           LOG="$RUNNER_TEMP/companion-tests.log"
@@ -271,33 +302,139 @@ jobs:
           if [ -z "$UDID" ]; then
             echo "::error::No available iPhone 18 Pro on iOS 27.0"; xcrun simctl list devices available; exit 1
           fi
+          # Dec 17 2026: runs sat in this step for hours and NO test ever started
+          # (#3441's own run: an empty scheduling.log, the log ending mid-build).
+          # The hang is the launch: simulator boot, app install or the test
+          # runner's bootstrap. So the step is split and every stage has a limit:
+          #   1. build-for-testing (no simulator involved);
+          #   2. boot, with bootstatus limited to 5 min;
+          #   3. test-without-building, killed if no "Test Suite '…' started"
+          #      line appears within 10 min; then the simulator is erased and
+          #      the tests run once more; a second such hang fails, saying so.
+          # A test that runs past 300 s fails, named. NSUnbufferedIO keeps
+          # xcodebuild's output live in the pipe, so the log is never a stale
+          # chunk. The step log shows each suite as it starts and ends, then the
+          # last 60 lines; the whole logs are uploaded below whatever the outcome.
+          export NSUnbufferedIO=YES
+          BUILDLOG="$RUNNER_TEMP/companion-build.log"
+          # GNU timeout is not on macOS; perl's alarm is.
+          limit() { perl -e 'alarm shift @ARGV; exec @ARGV or exit 127' "$@"; }
+          show() {
+            awk '
+              /Test Suite .* (started|passed|failed)/ { print; fflush() }
+              { last[NR % 60] = $0 }
+              END { print "--- the last 60 lines ---"; for (i = NR - 59; i <= NR; i++) if (i > 0) print last[i % 60] }'
+          }
+          common=(
+            -scheme KhaytCompanion
+            -project ios/KhaytCompanion.xcodeproj
+            -destination "id=$UDID"
+            -derivedDataPath "$RUNNER_TEMP/dd-app"
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
+          )
+          # Every simctl call has a limit: on a starved runner (Dec 17, #3443)
+          # `simctl boot` alone took 4 min, and one that never returns would use
+          # up the whole step with nothing in the log.
           boot() {
-            xcrun simctl boot "$UDID" 2>/dev/null || true
-            xcrun simctl bootstatus "$UDID" -b
+            limit 300 xcrun simctl boot "$UDID" 2>/dev/null || true
+            if ! limit 300 xcrun simctl bootstatus "$UDID" -b; then
+              echo "::warning::The simulator did not finish booting in 5 min."; return 1
+            fi
           }
+          # Also restarts CoreSimulatorService: the same run's xcodebuild then
+          # saw no simulator at all ("Unable to find a device"), only placeholders.
+          fresh() {
+            limit 120 xcrun simctl shutdown all || true
+            pkill -9 -f com.apple.CoreSimulator.CoreSimulatorService || true
+            sleep 5
+            limit 300 xcrun simctl erase "$UDID" || true
+            boot
+          }
+          # The pipeline and everything under it: xcodebuild's own children keep
+          # the pipe open, so killing xcodebuild alone leaves `wait` hanging.
+          # The tree is listed before anything is signalled: a parent that dies
+          # first hands its children to launchd, and a walk after that misses them.
+          tree() {
+            local child
+            echo "$1"
+            for child in $(pgrep -P "$1"); do tree "$child"; done
+          }
+          # 0 passed; 124 no test started within 10 min (killed); else xcodebuild's failure.
           run() {
-            xcodebuild test \
-              -scheme KhaytCompanion \
-              -project ios/KhaytCompanion.xcodeproj \
-              -destination "id=$UDID" \
-              -derivedDataPath "$RUNNER_TEMP/dd-app" \
-              -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
-              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
-              2>&1 | tee "$LOG" | tail -60
+            rm -rf "$RUNNER_TEMP/companion.xcresult"   # xcodebuild refuses an existing bundle
+            : > "$LOG"
+            ( xcodebuild test-without-building "${common[@]}" \
+                -resultBundlePath "$RUNNER_TEMP/companion.xcresult" \
+                -test-timeouts-enabled YES \
+                -default-test-execution-time-allowance 300 \
+                2>&1 | tee "$LOG" | show ) &
+            local pid=$! waited=0 started="" size=0 last=0 quiet=0
+            stop() {
+              local pids
+              pids=$(tree "$pid")
+              kill -TERM $pids 2>/dev/null || true
+              sleep 10
+              kill -KILL $pids 2>/dev/null || true
+              pkill -KILL -f "xcodebuild test-without-building" || true
+              wait "$pid" 2>/dev/null || true
+            }
+            while kill -0 "$pid" 2>/dev/null; do
+              if [ -z "$started" ] && LC_ALL=C grep -qa "Test Suite '.*' started" "$LOG"; then started=1; fi
+              if [ -z "$started" ] && [ "$waited" -ge 600 ]; then
+                echo "::warning::No test started within 10 min of launching the tests; stopping xcodebuild."
+                stop; return 124
+              fi
+              # A test stuck in a loop that prints fills the runner's disk; at 1 GB
+              # it is stopped and judged here, while the runner still answers
+              # (Dec 17: two such runs lost every log and ran into the job's limit).
+              size=$(wc -c < "$LOG")
+              if [ "$size" -gt 1073741824 ]; then
+                echo "::error::The test log passed 1 GB: a test is stuck printing in a loop. Stopping the tests."
+                stop; return 125
+              fi
+              # A frozen run: once the tests start, a log that has not grown for
+              # 10 min means the test host has stopped, and Xcode's own 300 s
+              # allowance did not fire (Dec 17, run 50177717151: 50 min of
+              # silence). Stopped and failed, not retried, naming the test.
+              if [ "$size" -ne "$last" ]; then last=$size; quiet=0; fi
+              if [ -n "$started" ] && [ "$quiet" -ge 600 ]; then
+                echo "::error::No test output for 10 min; stopping the tests. The last test started: $(LC_ALL=C grep -aF "' started" "$LOG" | tail -1)"
+                stop; return 126
+              fi
+              sleep 10; waited=$((waited + 10)); quiet=$((quiet + 10))
+            done
+            wait "$pid"
           }
-          boot
-          if run; then exit 0; fi
-          failed='error: -\[|recorded an issue|[1-9][0-9]* failures? \('
-          fault='deviceservice\.lockdown|Invalid device state|before establishing connection|never finished bootstrapping|app fetch canary test failed|Unable to boot|CoreSimulatorService'
-          if grep -qE "$failed" "$LOG"; then echo "A test failed: not retried."; exit 1; fi
-          if ! grep -qE "$fault" "$LOG"; then echo "No simulator fault in the log: not retried."; exit 1; fi
-          echo "::warning::The simulator failed and no test did; erasing it and running the tests once more."
-          grep -E "$fault" "$LOG" | head -5
+
+          echo "::group::Build for testing"
+          # 25 min: a build that hangs fails here, saying so, with the step's
+          # remaining time left for the logs rather than spent on the hang.
+          limit 1500 xcodebuild build-for-testing "${common[@]}" 2>&1 | tee "$BUILDLOG" | tail -40 \
+            || { echo "::error::Building the tests failed or passed 25 min (the whole log is kept below)."; exit 1; }
+          echo "::endgroup::"
+
+          boot || fresh || { echo "::error::The simulator would not boot, twice."; exit 1; }
+          # The step runs under bash -e: read the status in an || so a failure is ours to judge.
+          rc=0; run || rc=$?
+          if [ "$rc" -eq 0 ]; then exit 0; fi
+          if [ "$rc" -eq 125 ]; then echo "A test ran away: not retried."; exit 1; fi
+          if [ "$rc" -eq 126 ]; then echo "The tests froze: not retried."; exit 1; fi
+          if [ "$rc" -ne 124 ]; then
+            failed='error: -\[|recorded an issue|[1-9][0-9]* failures? \('
+            fault='deviceservice\.lockdown|Invalid device state|before establishing connection|never finished bootstrapping|app fetch canary test failed|Unable to boot|CoreSimulatorService|Unable to find a device matching'
+            if grep -qE "$failed" "$LOG"; then echo "A test failed: not retried."; exit 1; fi
+            if ! grep -qE "$fault" "$LOG"; then echo "No simulator fault in the log: not retried."; exit 1; fi
+            echo "::warning::The simulator failed and no test did; erasing it and running the tests once more."
+            grep -E "$fault" "$LOG" | head -5
+          else
+            echo "::warning::The simulator never started the tests; erasing it and running them once more."
+          fi
           cp "$LOG" "$RUNNER_TEMP/companion-tests-attempt1.log"
-          xcrun simctl shutdown "$UDID" || true
-          xcrun simctl erase "$UDID" || true
-          boot
-          run
+          fresh || { echo "::error::The simulator would not boot again after erasing it."; exit 1; }
+          rc=0; run || rc=$?
+          if [ "$rc" -eq 124 ]; then echo "::error::The simulator never started the tests, twice (10 min each)."; exit 1; fi
+          exit "$rc"
 
       # Main's build, for every later run to start from. Not from a PR or a
       # queue group: their caches are scoped to their own ref and would only
@@ -311,14 +448,134 @@ jobs:
             ${{ runner.temp }}/dd-app
           key: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
 
+      # What filled the log, first and fast. Dec 17 (#3443): a run whose tests
+      # started never finished, and its log grew so large that the grep below
+      # took 3.5 min and the upload ran into the job's limit, which threw every
+      # log away. So: the sizes, the last test that started, the lines repeated
+      # most (a test stuck in a loop that prints), and the log's last lines.
+      - name: What the test log holds
+        if: failure() || cancelled()
+        timeout-minutes: 5
+        run: |
+          LOG="$RUNNER_TEMP/companion-tests.log"
+          ls -la "$RUNNER_TEMP"/companion-*.log 2>/dev/null || true
+          [ -f "$LOG" ] || exit 0
+          echo "--- the last test that started ---"
+          # The whole log, with a fixed string (fast even at gigabytes): the start may be far above any tail.
+          LC_ALL=C grep -aF "' started" "$LOG" | tail -3 || true
+          echo "--- the lines repeated most in the last 200 MB (first 160 characters, digits folded) ---"
+          tail -c 200000000 "$LOG" | cut -c1-160 | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | head -15 || true
+          echo "--- the last 80 lines ---"
+          tail -n 80 "$LOG" | cut -c1-400
+
       # The assertion lines are spread through the log, above tail's 60.
       - name: Which assertions failed
-        if: failure()
+        if: failure() || cancelled()
+        timeout-minutes: 5
         run: |
           # Also a test that never reached an assertion: a crash, a hang the
           # runner timed out, or a restarted test host (#2546 failed with no
           # `error:` line at all).
           grep -E 'error: |Failing tests:|^\s+[A-Za-z]+Tests\.test|Testing failed|[Cc]rash|[Tt]imed out|timeout|Restarting after|unexpected exit|lost connection|lockdown|Invalid device state|bootstrapping|Test Case .* failed' "$RUNNER_TEMP/companion-tests.log" | head -200 || true
+          # The test running when the host died or hung: the last one that
+          # started before each restart (#3339: one hang, then ~60 red tests
+          # in the relaunched host, and nothing named the hung one).
+          awk '/Test Case .* started/ { last = $0 } /Restarting after/ { print "Running when the test host stopped: " last }' \
+            "$RUNNER_TEMP/companion-tests.log" || true
+
+      # The logs and the result bundle, kept a week, whatever the outcome: a
+      # cancelled or timed-out run keeps no step log worth reading (the three
+      # cancelled runs of #3439 on Dec 17 left nothing to name the test). Each
+      # log goes up as its first 5 MB and last 20 MB, and the result bundle only
+      # under 300 MB: an upload of a runaway log ran into the job's limit (#3443).
+      - name: Trim the logs for keeping
+        if: always()
+        timeout-minutes: 5
+        run: |
+          mkdir -p "$RUNNER_TEMP/keep"
+          for f in companion-build.log companion-tests.log companion-tests-attempt1.log; do
+            src="$RUNNER_TEMP/$f"; [ -f "$src" ] || continue
+            size=$(wc -c < "$src")
+            if [ "$size" -le 26214400 ]; then cp "$src" "$RUNNER_TEMP/keep/$f"
+            else
+              { head -c 5242880 "$src"; printf '\n\n[... %s bytes cut ...]\n\n' "$((size - 26214400))"; tail -c 20971520 "$src"; } > "$RUNNER_TEMP/keep/$f"
+            fi
+          done
+          if [ -d "$RUNNER_TEMP/companion.xcresult" ] && [ "$(du -sm "$RUNNER_TEMP/companion.xcresult" | cut -f1)" -lt 300 ]; then
+            cp -R "$RUNNER_TEMP/companion.xcresult" "$RUNNER_TEMP/keep/"
+          fi
+          ls -la "$RUNNER_TEMP/keep"
+
+      - name: Keep the test log and results
+        if: always()
+        timeout-minutes: 8
+        uses: actions/upload-artifact@v7
+        with:
+          name: companion-tests-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/keep
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # THE APP STORE BUILD (Release). Every other build here, and every local
+  # gate, is Debug, so code that reads a `#if DEBUG`-only name compiles and
+  # tests green while the archive fails. That is how #3499 reached main and
+  # broke the week-52 TestFlight cut (Dec 21 2026, fixed in #3511). This job
+  # builds the companion, its widget and its extension as the archive does,
+  # unsigned, with no simulator, so runner-images#15553 (the hanging unit
+  # tests) does not touch it. One job, on iPhone and KhaytCore paths only.
+  release:
+    name: Companion builds for the App Store (Release)
+    needs: ios-relevant
+    if: needs.ios-relevant.outputs.release == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same package cache and three-try resolve as the contract job:
+      # SwiftPM resolves Sparkle too, and a download blip must retry.
+      - name: Hash the package pins
+        id: keys
+        run: echo "packages=$(cat mac/KhaytCore/Package.resolved ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum -a 256 | cut -c1-64)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Swift packages
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/spm
+          key: ios-spm-${{ steps.keys.outputs.packages }}
+          restore-keys: ios-spm-
+
+      - name: Resolve Swift packages (three tries)
+        timeout-minutes: 15
+        run: |
+          for try in 1 2 3; do
+            if xcodebuild -resolvePackageDependencies \
+                 -project ios/KhaytCompanion.xcodeproj -scheme KhaytCompanion \
+                 -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"; then exit 0; fi
+            [ "$try" = 3 ] && break
+            echo "::warning::Resolving packages failed (try $try); retrying in $((try * 20)) s."
+            sleep $((try * 20))
+          done
+          echo "::error::Could not resolve Swift packages after three tries."; exit 1
+
+      - name: Build the companion in Release, as the archive does
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/KhaytCompanion.xcodeproj -scheme KhaytCompanion \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -derivedDataPath "$RUNNER_TEMP/dd-release" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/release.log" | tail -40 || {
+              echo "::error::The App Store (Release) build failed. A name declared only under #if DEBUG used outside it is the usual cause."
+              grep -E 'error:' "$RUNNER_TEMP/release.log" | sort -u | head -20
+              exit 1
+            }
 
   # ONE DerivedData entry on main, ever: the one the contract job just saved.
   # A cache key cannot be overwritten, and ~650 MB per main push would
@@ -332,6 +589,7 @@ jobs:
     needs: contract
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.contract.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: write
     continue-on-error: true

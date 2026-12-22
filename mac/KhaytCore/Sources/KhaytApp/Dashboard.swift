@@ -30,11 +30,8 @@ struct Dashboard: View {
         // First, and above the figures: a late job under a revenue tile is a
         // late job nobody sees.
         if !items.isEmpty { NeedsAttention(items: items, shop: shop) }
-        // Every machine on the floor, with what the printing ones are making.
-        MachineCards(shop: shop)
-        // What the queue is about to make late: under "this is already wrong".
-        RunningOut(shop: shop)
-        // And what went wrong while nobody was looking.
+        // What the queue is about to make late is the last group of Due this
+        // week (UI review C3). What went wrong while nobody was looking:
         WentWrong(shop: shop)
     }
 
@@ -48,80 +45,39 @@ struct Dashboard: View {
         }
     }
 
-    /// The width from which the right column (372 pt) sits beside the work.
-    private static let twoColumnFrom: CGFloat = 1120
-    /// Below this the four figures wrap to two rows of two.
-    private static let fourAcrossFrom: CGFloat = 900
-
-    /// The longest time left on any machine that is printing, if one reports.
-    private var latestFinish: Double? {
-        shop.siteMachinesInUse.compactMap { machine -> Double? in
-            guard let status = shop.printers.readings[machine.id]?.status,
-                  PrinterWatch.isPrinting(status.state),
-                  let left = status.timeRemaining, left > 0 else { return nil }
-            return left
-        }.max()
-    }
-
-    private func statCards(_ facts: DashboardFacts, showsMoney: Bool,
-                           items: [DashboardFacts.Item]) -> [TodayStatCard] {
-        let words = shop.words
-        var cards: [TodayStatCard] = []
-        if showsMoney {
-            let overdue = shop.invoicesToChase.count
-            cards.append(TodayStatCard(
-                label: words.callIt("mac.owed_to_you"),
-                value: shop.owedTotal.map { Money.text($0, shop.currency) } ?? "—",
-                detail: overdue > 0
-                    ? words.callIt("mac.today_overdue", ["n": .number(Double(overdue))]) : nil,
-                detailColor: Khayt.late))
-            let range = Self.ranges.first { $0.0 == shop.kpiRange }?.1 ?? "an.range.month"
-            var change: String?
-            var changeColor = Color.secondary
-            // Only beside a figure: "—" over "▲ 203% vs last month" was a
-            // change on a number the card does not show (beta.19 review).
-            if shop.monthNet != nil, let outlook = shop.outlook, outlook.method == "trend",
-               let pct = outlook.trendPct {
-                change = (pct >= 0 ? "▲ " : "▼ ")
-                    + words.callIt("mac.today_trend", ["pct": .string(Money.figure(abs(pct)))])
-                changeColor = pct >= 0 ? Khayt.done : Khayt.late
+    /// Money (weighted 1) and Machines (weighted 1.7), side by side when
+    /// there is room. Without the money (a level that may not see it, or a
+    /// shop that turned it off) Machines has the row.
+    @ViewBuilder private func topCards(showsMoney: Bool, width: CGFloat) -> some View {
+        let machines = !shop.siteMachinesInUse.isEmpty
+        let across = width >= Self.cardsAcrossFrom
+        // Beside the money card, the machines card is what is left of the width.
+        let machinesWidth = across && showsMoney ? width - Self.moneyCardWidth - 14 : width
+        if across {
+            HStack(alignment: .top, spacing: 14) {
+                if showsMoney {
+                    TodayMoneyCard(shop: shop)
+                        .frame(maxWidth: machines ? Self.moneyCardWidth : .infinity)
+                }
+                if machines { TodayMachinesCard(shop: shop, showsEnds: machinesWidth >= Self.machinesEndsFrom) }
             }
-            _ = range
-            // The month's NET, the figure the money strip has always shown
-            // (`Shop.monthNet`, TriageModel) — not a second calculation.
-            cards.append(TodayStatCard(
-                label: shop.monthNetLabel,
-                value: shop.monthNet.map { Money.text($0, shop.currency) } ?? "—",
-                detail: change ?? shop.monthNetNote, detailColor: change == nil ? .secondary : changeColor))
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(spacing: 14) {
+                if showsMoney { TodayMoneyCard(shop: shop) }
+                if machines { TodayMachinesCard(shop: shop, showsEnds: machinesWidth >= Self.machinesEndsFrom) }
+            }
         }
-        cards.append(TodayStatCard(
-            label: words.callIt("mac.on_machines"),
-            value: words.callIt("mac.n_of_m", ["n": .number(Double(facts.printingCount)),
-                                               "m": .number(Double(facts.fleet.total))]),
-            detail: latestFinish.map { words.callIt("mac.eta") + " " + PrinterWatch.spell($0, words) }
-                ?? fleetNote(facts)))
-        let low = items.filter { $0.kind == "stock" }.count
-        cards.append(TodayStatCard(
-            label: words.callIt("mac.filament_shelf"),
-            value: words.numeral(shop.siteSpools.count),
-            detail: low > 0 ? words.callIt("mac.today_low", ["n": .number(Double(low))]) : nil,
-            detailColor: Khayt.attention))
-        return cards
     }
 
-    /// Why machines are not printing: the shop's own Under service, said as
-    /// that, apart from the ones that have stopped answering. The fleet count
-    /// hands an under-service machine to the shared rule as down
-    /// (`Shop.machineFleet`), so "1 not answering" was said of a printer the
-    /// shop had switched off on purpose.
-    private func fleetNote(_ facts: DashboardFacts) -> String? {
-        let words = shop.words
-        let service = shop.machines.filter { $0.isUnderService && shop.inSite(machine: $0.id) }.count
-        let silent = max(0, facts.fleet.offline - service)
-        if silent > 0 { return words.callIt("mac.fleet_offline", ["n": .number(Double(silent))]) }
-        if service > 0 { return words.callIt("mac.fleet_service", ["n": .number(Double(service))]) }
-        return nil
-    }
+    /// The width from which Needs you and Due this week sit side by side.
+    private static let twoColumnFrom: CGFloat = 900
+    /// Below this the Money and Machines cards stack.
+    private static let cardsAcrossFrom: CGFloat = 900
+    /// The money card's width beside the machines card.
+    private static let moneyCardWidth: CGFloat = 380
+    /// The machines card's width from which a row also says when the print ends.
+    private static let machinesEndsFrom: CGFloat = 640
 
     var body: some View {
         GeometryReader { geo in
@@ -136,33 +92,18 @@ struct Dashboard: View {
                 VStack(alignment: .leading, spacing: 22) {
                     if let facts = shop.facts {
                         TodayHeader(shop: shop, facts: facts, attention: items.count, dueToday: due.today)
-                        let cards = statCards(facts, showsMoney: showsMoney, items: items)
-                        if geo.size.width >= Self.fourAcrossFrom || cards.count < 3 {
-                            HStack(alignment: .top, spacing: 14) {
-                                ForEach(Array(cards.enumerated()), id: \.offset) { $1 }
-                            }
-                        } else {
-                            let half = (cards.count + 1) / 2
-                            VStack(spacing: 14) {
-                                HStack(alignment: .top, spacing: 14) {
-                                    ForEach(Array(cards.prefix(half).enumerated()), id: \.offset) { $1 }
-                                }
-                                HStack(alignment: .top, spacing: 14) {
-                                    ForEach(Array(cards.dropFirst(half).enumerated()), id: \.offset) { $1 }
-                                }
-                            }
-                        }
+                        topCards(showsMoney: showsMoney, width: geo.size.width)
                     }
                     if wide {
-                        HStack(alignment: .top, spacing: 24) {
-                            VStack(alignment: .leading, spacing: 22) {
-                                theWork(items: items)
-                                if showsMoney { theMoney }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        // Needs you and Due this week, two equal cards (frame
+                        // 410:223); the shop's figures under both.
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 22) { theWork(items: items) }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             VStack(alignment: .leading, spacing: 22) { sideColumn(due) }
-                                .frame(width: 372, alignment: .leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        if showsMoney { theMoney }
                     } else {
                         VStack(alignment: .leading, spacing: 22) {
                             theWork(items: items)
@@ -216,27 +157,27 @@ private struct DuplicateNumbers: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(shop.words.callIt("dupnum.why"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(shop.duplicateNumbers) { group in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(group.number).font(.callout.weight(.semibold)).monospacedDigit()
+                        Text(group.number).font(TypeScale.body(weight: .semibold)).monospacedDigit()
                         if group.kind == "credit_note" {
-                            Text(shop.words.callIt("dupnum.cn")).font(.caption).foregroundStyle(.secondary)
+                            Text(shop.words.callIt("dupnum.cn")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                     }
                     ForEach(group.jobs) { job in
                         HStack(spacing: 8) {
                             Text(job.project.isEmpty ? job.ref : job.project).lineLimit(1)
-                            Text(job.date).font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                            Text(job.date).font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                             Spacer(minLength: 8)
                             // A credit note that has left the shop (printed or
                             // sent) keeps its number: corrected by a new note,
                             // never renumbered (#3075).
                             if group.kind == "credit_note", job.sent == true {
                                 Text(shop.words.callIt("dupnum.cn_out"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             } else {
                                 Button(shop.words.callIt("dupnum.renumber")) { asking = (job, group) }
@@ -248,7 +189,7 @@ private struct DuplicateNumbers: View {
                 }
             }
             if let done {
-                Text(done).font(.caption).foregroundStyle(Khayt.done)
+                Text(done).font(TypeScale.caption()).foregroundStyle(Khayt.done)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -298,7 +239,7 @@ private struct TodayHeader: View {
                                  + " · " + words.say(context.date, Date.FormatStyle(date: .omitted, time: .shortened)))
                 }
                 Text(title)
-                    .font(.system(size: 30, weight: .bold)).lineLimit(2)
+                    .font(TypeScale.hero()).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 16)
@@ -307,7 +248,7 @@ private struct TodayHeader: View {
                 "printing": .number(Double(facts.printingCount)),
                 "due": .number(Double(dueToday)),
             ]))
-            .font(.system(size: 13)).foregroundStyle(.secondary)
+            .font(TypeScale.body()).foregroundStyle(.secondary)
             .multilineTextAlignment(.trailing)
         }
     }
@@ -334,14 +275,7 @@ private struct HeaderLine<Content: View>: View {
     }
 }
 
-/// The invoices and quotes the shop said it wanted chasing.
-///
-/// `lib/payment-reminder.js` and `lib/quote-followup.js` choose the rows —
-/// each with its own grace period, cooldown and cap — and both return nothing
-/// until the shop turns them on. So this draws nothing on a book that has not
-/// asked for it, which is the point: a permanently empty section is a section
-/// people stop reading.
-private /// Jobs the queue is going to make late, before they are.
+/// Jobs the queue is going to make late, before they are.
 ///
 /// ── A DIFFERENT KIND OF NEWS ───────────────────────────────────────────────
 ///
@@ -368,25 +302,30 @@ struct RunningOut: View {
     private var shown: [Order] { Array(late.prefix(6)) }
     private var hidden: Int { max(0, late.count - shown.count) }
 
+    /// Whether there is anything to show: the group is absent when empty.
+    var hasRows: Bool { !late.isEmpty }
+
+    /// The last group of the Due this week card (UI review C3): a label, then
+    /// the rows. The card around it is Due this week's.
     var body: some View {
         if !late.isEmpty {
-            TodaySection(shop.words.callIt("mac.will_be_late") + " · " + shop.words.numeral(late.count)) {
-                VStack(spacing: 0) {
-                    ForEach(shown) { job in
-                        row(job)
-                        if job.id != shown.last?.id || hidden > 0 { LayerRule() }
-                    }
-                    if hidden > 0 {
-                        HStack {
-                            Text(shop.words.callIt("mac.attn_more",
-                                                   ["n": .number(Double(hidden))]))
-                                .font(.callout).foregroundStyle(.secondary)
-                            Spacer()
-                        }
-                        .padding(.vertical, 5)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                CapsLabel(shop.words.callIt("mac.will_be_late") + " · " + shop.words.numeral(late.count),
+                          tint: Khayt.attention)
+                    .padding(.bottom, 4)
+                ForEach(shown) { job in
+                    row(job)
+                    if job.id != shown.last?.id || hidden > 0 { LayerRule() }
                 }
-                .card()
+                if hidden > 0 {
+                    HStack {
+                        Text(shop.words.callIt("mac.attn_more",
+                                               ["n": .number(Double(hidden))]))
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.vertical, 5)
+                }
             }
         }
     }
@@ -395,14 +334,14 @@ struct RunningOut: View {
     private func row(_ job: Order) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(job.project.isEmpty ? job.reference : job.project)
-                .font(.callout).lineLimit(1)
+                .font(TypeScale.body()).lineLimit(1)
             // The order number, as the attention list and the chase list both
             // show it. Not decoration: the sample book has two jobs called
             // "HVAC duct adapter" — one finished and unpaid, one pending and
             // about to be late — and without the number this section and the
             // chase list below it read as the same job written twice.
             Text(job.reference)
-                .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
             Spacer(minLength: 12)
             // Both dates, because the gap is the point: "due the 12th, expected
             // the 15th" says how much trouble it is in, and one date alone does
@@ -411,7 +350,7 @@ struct RunningOut: View {
                 Text(shop.words.callIt("mac.due_expected",
                                        ["due": .string(Self.day(due, shop.words)),
                                         "eta": .string(Self.day(eta, shop.words))]))
-                    .font(.caption).monospacedDigit()
+                    .font(TypeScale.caption()).monospacedDigit()
                     .foregroundStyle(Khayt.attention)
             }
         }
@@ -433,6 +372,13 @@ struct RunningOut: View {
     }
 }
 
+/// The invoices and quotes the shop said it wanted chasing.
+///
+/// `lib/payment-reminder.js` and `lib/quote-followup.js` choose the rows —
+/// each with its own grace period, cooldown and cap — and both return nothing
+/// until the shop turns them on. So this draws nothing on a book that has not
+/// asked for it, which is the point: a permanently empty section is a section
+/// people stop reading.
 struct ToChase: View {
     let shop: Shop
 
@@ -489,10 +435,10 @@ struct ToChase: View {
                         // of the same shape reading differently is the reader
                         // wondering what the difference means.
                         Text(row.name?.isEmpty == false ? row.name! : shop.reference(ofJob: row.id)).lineLimit(1)
-                        Text(shop.reference(ofJob: row.id)).font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                        Text(shop.reference(ofJob: row.id)).font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                         Spacer(minLength: 8)
                         Text(age(row, overdue: overdue))
-                            .font(.callout).monospacedDigit()
+                            .font(TypeScale.body()).monospacedDigit()
                             .foregroundStyle(Khayt.attention)
                         // Chase it from here: the reminder goes the shop's way
                         // and is recorded, so the row leaves the list for the
@@ -590,13 +536,13 @@ private struct Goal: View {
                             if let delta = pace.deltaPct {
                                 Text(verbatim: (delta >= 0 ? "\u{25B2} " : "\u{25BC} ")
                                      + shop.words.numeral(Int(abs(delta).rounded())) + "%")
-                                    .font(.caption.weight(.semibold)).monospacedDigit()
+                                    .font(TypeScale.caption(weight: .semibold)).monospacedDigit()
                                     .foregroundStyle(delta >= 0 ? Khayt.done : Khayt.attention)
                                     .help(shop.words.callIt("mac.goal_vs_last_month"))
                             }
                             if let forecast = pace.forecast {
                                 Text(shop.words.callIt("dash.forecast") + " " + Money.text(forecast, shop.currency))
-                                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                                     .help(shop.words.callIt("dash.forecast_tip"))
                             }
                             Spacer(minLength: 0)
@@ -680,7 +626,7 @@ private struct NeedsAttention: View {
     private var hidden: Int { max(0, items.count - Self.atMost) }
 
     var body: some View {
-        TodaySection(shop.words.callIt("mac.needs_attention") + " · " + shop.words.numeral(items.count)) {
+        TodaySection(shop.words.callIt("mac.needs_you") + " · " + shop.words.numeral(items.count)) {
             VStack(spacing: 0) {
                 ForEach(shown) { item in
                     Row(item: item, shop: shop)
@@ -691,12 +637,12 @@ private struct NeedsAttention: View {
                     // a list that says the shop has six problems.
                     HStack {
                         Text(shop.words.callIt("mac.attn_more", ["n": .number(Double(hidden))]))
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(TypeScale.body()).foregroundStyle(.secondary)
                         Spacer()
                         Button(shop.words.callIt("mac.attn_see_all")) {
                             shop.shelf = .jobs(nil)
                         }
-                        .buttonStyle(.borderless).font(.callout)
+                        .buttonStyle(.borderless).font(TypeScale.body())
                     }
                     .padding(.vertical, 8)
                 }
@@ -730,7 +676,7 @@ private struct NeedsAttention: View {
                 TodayTile(symbol: NeedsAttentionAction.symbol(item.kind), tint: tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        .font(TypeScale.title()).lineLimit(1)
                     HStack(spacing: 6) {
                         Text(subtitle).monospacedDigit().foregroundStyle(.secondary)
                         if let late = item.daysLate, late > 0 {
@@ -742,7 +688,7 @@ private struct NeedsAttention: View {
                                 .monospacedDigit().foregroundStyle(ink)
                         }
                     }
-                    .font(.system(size: 12.5)).lineLimit(1)
+                    .font(TypeScale.body()).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 // And the thing that fixes it: every row knows which screen.
@@ -806,9 +752,9 @@ private struct WentWrong: View {
                                   ? "pause.circle" : "exclamationmark.triangle.fill")
                                 .foregroundStyle(Khayt.attention)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(notice.title).font(.body)
+                                Text(notice.title).font(TypeScale.body())
                                 if !notice.body.isEmpty {
-                                    Text(notice.body).font(.caption).foregroundStyle(.secondary)
+                                    Text(notice.body).font(TypeScale.caption()).foregroundStyle(.secondary)
                                         .lineLimit(1).truncationMode(.middle)
                                 }
                             }
@@ -823,7 +769,7 @@ private struct WentWrong: View {
                                 .controlSize(.small)
                             }
                             Text(shop.words.say(notice.at, Date.FormatStyle(date: .omitted, time: .shortened)))
-                                .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                         }
                         .padding(.vertical, 5)
                         if notice.id != notices.prefix(5).last?.id { Divider() }
@@ -902,7 +848,7 @@ private struct MoneyTiles: View {
                 // exact trap the comment further down was written about.
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("mac.revenue"))
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(TypeScale.label(weight: .semibold))
                         .textCase(.uppercase).tracking(Words.spaced(0.6))
                         .foregroundStyle(.secondary)
                     BigFigure(value: Money.figure(k.revenue), unit: Money.mark(shop.currency))
@@ -933,7 +879,7 @@ private struct MoneyTiles: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .lineLimit(1)
                 }
                 .card(padding: 14)
@@ -1040,7 +986,7 @@ private struct Takings: View {
             return shop.words.callIt("mac.takings_flat")
         }()
         Text(text)
-            .font(.callout)
+            .font(TypeScale.body())
             // The headline changes as the pointer moves along the bars, so it
             // must not resize the section under it — a chart that jumps while
             // you read it is worse than one with no headline.
@@ -1077,7 +1023,7 @@ private struct Takings: View {
                         .fill(Khayt.brand.opacity(strength))
                         .frame(height: height)
                     Text(Self.monthName(month.key, shop.words))
-                        .font(.caption2)
+                        .font(TypeScale.caption())
                         .foregroundStyle(lit ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 }
                 .frame(maxWidth: 64)

@@ -22,7 +22,7 @@ struct AppLockView: View {
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 72, height: 72)
-                    .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     .accessibilityHidden(true)
                 Text(verbatim: "خيط Khayt")
                     .font(.khayt(28, .bold, relativeTo: .title))

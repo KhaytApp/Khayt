@@ -66,10 +66,6 @@ struct ClientsView: View {
     private var listPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                KhaytSearchField(text: $searchText, prompt: L10n.tr("clients.search"))
-                    .padding(.horizontal, 16)
-                    .padding(.top, 14)
-                    .padding(.bottom, 10)
                 content
                 if api.holdsAll("clients"), !clients.isEmpty {
                     windowLine
@@ -80,6 +76,9 @@ struct ClientsView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
         .refreshable { await load() }
+        // O1: the system search field, as Jobs has it (C4).
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: L10n.tr("clients.search"))
         .khaytScreen(title: L10n.tr("tab.clients"))
         .background(KhaytDesign.ground.ignoresSafeArea())
         .task {
@@ -135,7 +134,7 @@ struct ClientsView: View {
                                       total: totalsByName.map { count($0, client) })
                         }
                         .buttonStyle(.plain)
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(KhaytDesign.accent, lineWidth: 2)
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).stroke(KhaytDesign.accent, lineWidth: 2)
                             .opacity(openClientId == client.id ? 1 : 0))
                     } else if api.holdsBook {
                         NavigationLink { CustomerPage(client: client) } label: {
@@ -203,7 +202,7 @@ struct ClientsView: View {
             }
         } catch {
             clients = []
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 }
@@ -246,9 +245,7 @@ private struct ClientRow: View {
         }
         .padding(.vertical, 12).padding(.horizontal, 14)
         .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .khaytCardChrome()
         .accessibilityElement(children: .combine)
     }
 }

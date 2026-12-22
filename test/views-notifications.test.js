@@ -173,7 +173,8 @@ test('buildNotifications surfaces due/overdue installments (payment-plan)', () =
   global.machMaintTasks = [];
   global.payStatus = () => 'partial'; // not fully paid → installments matter
   global.printLog = [
-    { id: 'o1', project: 'A', instalments: [{ amount: 50, dueDate: '2020-01-01', paid: false }] }, // overdue
+    // A price: a job that owes nothing is not chased (money fuzz p2).
+    { id: 'o1', project: 'A', status: 'completed', price: 100, instalments: [{ amount: 50, dueDate: '2020-01-01', paid: false }] }, // overdue
     { id: 'o2', project: 'B', instalments: [{ amount: 50, dueDate: '2999-01-01', paid: false }] }, // future
     { id: 'o3', project: 'C', instalments: [{ amount: 50, dueDate: '2020-01-01', paid: true }] },  // paid
   ];

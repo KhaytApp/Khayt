@@ -410,7 +410,7 @@ verify. Per connector: 600 requests, 30 announces and 30 files an hour (429 with
 | `PUT /api/connectors/slices/{sliceId}/file` | the raw file, exact `Content-Length`, `x-khayt-content-sha256` | 201 `{sliceId, state:"in-inbox"}`; 422 `hash-mismatch` (`retry` once) |
 | `GET /api/connectors/slices/{sliceId}` | none | `{sliceId, state}`: `awaiting-file`, `in-inbox`, `left-inbox`, `expired` |
 | `GET /api/connectors/queue` | none | 200 sealed `{v, at, shop:{name}, jobs:[{id, number, stage, machine, file}], machines:[{id, name, state}], inbox:{waiting}, more?}` with `ETag`; 304 on a matching `If-None-Match`; 1 per 10 s |
-| `POST /api/connectors/price` | sealed slice facts, ≤ 8 KB opened: `{v, qty, timeSec, filaments:[{type, colour, grams}], printer:{preset}}` | 200 sealed `{prices:"off"}` when the shop's "Show prices in OrcaSlicer" is off or this device has no grant, and **always on the desktop until prices ship** (v1.1 of the plugin; main's `KHAYT_CONNECTOR_PRICES=1`, as the Mac's `pricesShipped`); `{prices:"on", currency, qty, unit, total, rounded, basis}` for the `price` grant, with `round:{step}` only when `rounded` is true; plus `cost:{unit, total}` and `margin:{pct, pctOnCost, amount}` for `cost` (`pctOnCost` is absent when the cost shows as 0.00; `amount` is `total − cost.total` to the cent); `{prices:"on", unpriced:"no-material"\|"no-currency"\|"bad-facts"}`; 120 an hour |
+| `POST /api/connectors/price` | sealed slice facts, ≤ 8 KB opened: `{v, qty, timeSec, filaments:[{type, colour, grams}], printer:{preset}}` | 200 sealed `{prices:"off"}` when the shop's "Show prices in OrcaSlicer" is off (the default) or this device has no grant (none by default; prices shipped Dec 9, Orca #7; main's `KHAYT_CONNECTOR_PRICES=0` is a kill switch, as the Mac's `pricesShipped`); `{prices:"on", currency, qty, unit, total, unitExact, rounded, basis, tax:{name, percent, included}}` for the `price` grant (every shown figure to the currency's own places, total first: `total` is what the shop's job for the same plate and qty would hold, `unit` is `total ÷ qty` to the places, and `unitExact` is false when `unit × qty` does not give `total` back, so a tab says "about … each"; a step finer than the currency's smallest unit is not a rounding) (`tax` is the shop's tax as its invoice charges it: `percent` every rate together, 0 when none; `included` true when the price already holds it), with `round:{step}` only when `rounded` is true; plus `cost:{unit, total}` (`cost.unit` is a rate, 4 places in every currency; `cost.total` is to the currency's places) and `margin:{pct, pctOnCost, amount}` for `cost` (`pctOnCost` is absent when the cost shows as 0.00; `amount` is `total − cost.total` to the currency's places); `{prices:"on", unpriced:"no-material"\|"no-currency"\|"bad-facts"}`; 120 an hour |
 
 **Sealed capture.** `{"v":1,"alg":"A256GCM","nonce":b64(12 bytes),"ct":b64(ciphertext ‖ 16-byte tag)}`
 under `HKDF-SHA256(K, salt "khayt-connector-seal-v1", info connectorId)`, AAD
@@ -706,6 +706,54 @@ never "there are none". A collection the shop simply does not have comes back as
 not an empty book: a client that accepted `{}` would replace a shop it already had
 with nothing.
 
+#### Signed and sealed answers (#3151)
+
+A phone that can open a sealed answer asks **`GET /api/store?seal=1`** (and
+`/api/store/settings?seal=1`). The request MAC already covers the target,
+query included, so the flag cannot be removed on the network without the request
+failing (`401 device-auth`). The server verifies the raw target as it arrived,
+then reads `seal`:
+
+* no `seal`, or exactly `seal=0`: the book in the clear, signed (`x-khayt-reply-mac`);
+* exactly one `seal=1`: the book **sealed** and signed;
+* `seal` twice, any other value, or on a request with no device signature: `400 bad-seal`, no book.
+
+The sealed body is the connector envelope `{"v":1,"alg":"A256GCM","nonce","ct"}`:
+AES-256-GCM under `HKDF-SHA256(device key, empty salt, "khayt-seal-v1")`, with the
+AAD `"khayt-seal-v1\n" + METHOD + "\n" + target + "\n" + request nonce + "\n" + status`,
+so an old sealed book cannot answer a new request. The reply MAC is over the
+envelope bytes. A phone that asked refuses anything else, and never retries without `seal=1` (no fallback). The rule and its
+vectors: `lib/lan-store-seal.js`, `test/fixtures/lan-store-seal-vectors.json`
+(the Mac and the iPhone implement it in CryptoKit). Base64 is standard and padded; nothing else is read.
+
+On the Mac (the server, since #3151's Mac half):
+
+* **Every answer to a verified device is signed:** the 200, the 400, the 403 and the 500 all carry
+  `x-khayt-reply-mac` and `Cache-Control: no-store`. A refusal is signed, never sealed. A PIN-only or
+  API-token caller is answered as before, unsigned.
+* **When a phone asks.** A Mac from before this ignores `seal=1` and answers plain and unsigned. So a
+  phone asks only once the **signed** `GET /api/devices/self` lists `"store-seal"` in `can`, which is
+  sent to any role holding `book:read`. Having seen it once from a Mac, the phone keeps asking: a later
+  list without it is a downgrade, not a reason to stop. An mDNS TXT key is unsigned, so it isn't used.
+* **`device-clock` is signed.** The 401 that carries the server's `now` is signed under the phone's
+  key. The request MAC is checked before the clock, so a request that couldn't prove its key gets
+  `device-auth`, unsigned, and nothing on the Wi-Fi can set a phone's clock.
+
+On the iPhone (the client, since #3151's phone half):
+
+* **Asks sealed only on the Mac's signed word.** A key-paired phone asks the signed
+  `GET /api/devices/self` once per launch until it sees `"store-seal"`, and remembers it per Mac
+  identity (cleared on unpair, or when the Mac signs the phone out). Until then it reads
+  `/api/store` and `/api/store/settings` as before. A PIN-only phone never sends `seal`; a phone
+  that has seen `"store-seal"` and holds no key enrolled with that Mac refuses to read at all. A
+  hand move waiting on its proof is proved first, then asked sealed.
+* **Then every answer goes through `LanStoreSeal.phoneVerdict`.** Whether it asked is read from the
+  target it signed. Only a signed envelope that opens is taken. A signed 401/403 goes the usual way.
+  Anything else (unsigned, plain, a signed 400 or 500, an envelope that does not open) is a
+  network fault, and the next read asks with `seal=1` again.
+* **A retry draws a fresh nonce.** After a signed `device-clock` or a `device-replay`, the retry is
+  signed with a new nonce, and its answer is checked under that one.
+
 ### `GET /api/store/settings`
 
 The shop's settings on their own, for a client that refreshes its records
@@ -734,7 +782,7 @@ what this returns.
 
 ### `POST /api/store/deltas`
 
-A paired client's changes, folded into the shop's book. **Requires owner PIN.**
+A paired client's changes, folded into the shop's book. **Requires the owner PIN, or a verified device whose role holds `book:write`** (the owner's; a manager's phone is `403 role-scope`).
 
 A delta may carry **`baseRev`**: the `rev` of the copy the client held before its first
 unsent edit to that record (`{"collection":"printLog","record":{…,"rev":9},"baseRev":7}`).
@@ -744,11 +792,22 @@ client's copy replaces one the Mac held at a higher `rev` than `baseRev`, or win
 the Mac keeps its own copy beside the book and shows the shop a "changed on another
 device" notice with **Put back**. A delta without `baseRev` is folded as before.
 
-> **Served by the native Mac app only.** `LanServer.Host.fold` is `nil` by
-> default — a build that has not wired it answers `405` and says so, rather than
-> failing as though something broke. The shipping Mac app wires it, so the
-> companion's offline edits land; `lib/lan-server.js` does not implement this
-> route at all.
+> **Served by both hosts (desktop since Dec 2026, parity item 10).** The native Mac's
+> `LanServer.Host.fold` is `nil` by default, and a build that has not wired it answers
+> `405` and says so, rather than failing as though something broke. The shipping Mac app
+> wires it. On Windows and Linux `lib/lan-server.js` serves it with `lib/lan-store-deltas.js`,
+> in the Mac's order and with its answers: only what a phone writes (`phoneWritable`, the
+> rest counted in `dropped`), ledger tombstones ignored, the id door (`idRefused`), the ledger
+> door (`ledgerRefused`, or `413 ledger-too-large` with nothing applied), then inside the
+> write `409 refused` / `409 stale` for a phone that sends `handlesRefused` / `handlesStale`.
+> What the fold replaced is kept in `sync-conflicts/` **before** the book is written, and a
+> loss that cannot be kept writes nothing (`500`). Every answer is signed
+> (`x-khayt-reply-mac`) for a verified device and never for the PIN alone, and
+> `/api/devices/self` lists `"signs-deltas"` in `can` where the route is served. The rules
+> are held to shared vectors on both hosts: `test/fixtures/phone-writable-vectors.json`,
+> `stale-replacements-vectors.json`, `expense-deltas-refused.json`,
+> `sync-baserev-vectors.json`, `stock-ledger-door-vectors.json` and
+> `safe-record-id-vectors.json`.
 
 **Request** — an outbox, the shape `KhaytCloudOutbox.changesToSend` produces and
 `KhaytSync.applyDeltas` consumes:
@@ -791,10 +850,90 @@ all about the 2,940 it was never given.
 equal or higher revision. An empty outbox answers `200` with all zeros without
 writing — a write with no change still rewrites the file and still rolls `.prev`.
 
+**The doors (Mac audit M3, Dec 2026).** Before the fold, every record and tombstone is held to the
+shared rules: `lib/store-validate.js` `isSafeRecordId`, then `lib/stock-ledger.js` `doorCheck` in
+refuse mode. The Mac implements both natively in KhaytCore `LedgerDoor`, against the vectors in
+`test/fixtures/safe-record-id-vectors.json` and `test/fixtures/stock-ledger-door-vectors.json`.
+
+- **A record or tombstone whose id isn't safe to carry** is left out and named in `idRefused`. A safe
+  id is 1–200 UTF-16 units with no control character and none of `< > " ' \` & \`.
+- **An invalid ledger row** (`stockMoves` by `StockLedger.validate`, `stockSuperseded` by
+  `validateSuperseded`) is left out and named in `ledgerRefused`.
+- **Both lists hold objects:** `[{"collection": String, "id": String|null, "reason": String}]`.
+  - In `idRefused`, the reason is always `unsafe_id`, and `id` is cut to 64 UTF-16 units (or `null`
+    when it isn't a string).
+  - In `ledgerRefused`, the reason is the rule's (`bad_id`, `kind_mismatch`, `bad_covers`, …; for a
+    stub, `bad_of` or `not_object`).
+  - Both keys are **absent** when empty, so a clean write's reply is unchanged.
+- **Counted in `skipped`, never in `dropped`.** A phone holds its whole outbox while anything is
+  `dropped`, and a row the door leaves out will never land, so counting it there would wedge the
+  phone. The client treats a refused row as delivered and settled, and doesn't resend it.
+
+```json
+{ "applied": 2, "skipped": 3, "removed": 0, "dropped": 0,
+  "ledgerRefused": [{ "collection": "stockMoves", "id": "waste|w2", "reason": "kind_mismatch" }],
+  "idRefused": [{ "collection": "clients", "id": "C<1>", "reason": "unsafe_id" }] }
+```
+
 **Response 400** — the payload is not `{deltas, tombstones, cursor}` with both
 arrays present. Checked before the engine sees it.
 
 **Response 405** — this Mac does not take changes from a client.
+
+**Response 413: two shapes.**
+
+- **`{"reason":"ledger-too-large","collection":"stockMoves"|"stockSuperseded"}`** comes from the ledger
+  door, and nothing of the write is applied. It is **signed** (see below). Two limits raise it:
+  - more than **50,000** ledger rows of one collection in one write;
+  - any single ledger row whose JSON is over **1,024,000 UTF-8 bytes** (`COVERS_CAP × 512`), counted as
+    `JSON.stringify` writes it.
+
+  Halving the batch fixes the first. It doesn't fix the second: an oversized row is refused even alone.
+- **`{"ok":false,"reason":"too-large"}`** is the server's body cap (1,048,576 bytes). It is decided from
+  the request head **before** the body is read, so no door has run and it is **not signed**. It means
+  only "split the batch". A conforming phone never meets it, because its own batches stay under
+  900,000 bytes (#3203).
+
+**Signing (Dec 2026, #3237).** For a key-paired phone, every reply the fold gives on this route is
+signed, whatever its status: the 200 (with or without `ledgerRefused`/`idRefused`), the 409 `stale` and
+the 409 `refused` (with `handlesRefused`, which makes the phone take back expense changes), the 413
+`ledger-too-large`, and the 400/405/500. The signature is
+`x-khayt-reply-mac` = `replyMac(key, request nonce, status, body)`, as `signedForPhone` signs every other
+phone answer. A reply is signed only when the request carried a device signature, and on this route that
+signature has already been verified before the fold runs. A PIN-only request is never signed. This Mac
+says so in `GET /api/devices/self`: `can` includes **`"signs-deltas"`**.
+
+**What a phone may set aside** (agreed with the iPhone lane). A refusal anyone on the Wi-Fi could forge
+must never lose a real change, and a real refusal must never wedge the outbox:
+
+1. The phone sets a row aside **only** on:
+   - a **signed** 413 `ledger-too-large` for a batch of **one** ledger row;
+   - a **signed** `ledgerRefused`/`idRefused` entry, matched by collection and id. A cut id (64 UTF-16
+     units) is matched only against an outbox id of the same collection that itself fails
+     `isSafeRecordId`.
+   - its own pre-send check, and only for a **ledger** row whose JSON is over 1,024,000 bytes.
+2. A **non-ledger** record over the phone's 900,000-byte body cap is **not** set aside: it is a person's
+   real edit (a long note, say). It is held back from the send, kept on the phone and said "too big",
+   and everything else still goes.
+3. An **unsigned** answer never drops anything:
+   - an unsigned 413 of either shape means "split the batch", and a lone change is held back and kept;
+   - an unsigned `ledgerRefused`/`idRefused` sets nothing aside: those rows stay pending;
+   - so a PIN-only phone, or a Mac before #3237, resends a refused row harmlessly. It is never lost, and
+     the outbox is never blocked.
+4. **A forged 200 is closed by the phone** (`ios/m3-door-replies`). Once a phone has read `"signs-deltas"`
+   from a **verified** `devices/self`, it keeps that per Mac (cleared only by a verified answer without
+   it). From then on, an unsigned or unverified 2xx on this route marks nothing delivered and is retried
+   like a network error. The same holds for the 409s: an unsigned or unverified 409 `stale` or
+   `refused` pulls nothing and undoes nothing, and the changes stay pending. Talking to an older Mac,
+   or as a PIN-only phone, it behaves as before.
+   A Mac that stops signing (moved back to an older build) is a fault, so the flag does not lapse on
+   its own. It heals at the phone's next refresh: the role check every round already makes is a
+   signed `devices/self`, and a verified answer without `"signs-deltas"` clears the flag. Unpairing,
+   or Forget this Mac, also clears it. Until then the phone says "The Mac's answer couldn't be read"
+   in its pending banner, and its edits stay on the phone.
+
+A row Khayt's own writers make never comes near the limits (a full 2,000-cover checkpoint is about
+248 KB).
 
 **Response 500** — the book could not be written. Nothing was changed, and a
 client must not treat this as delivered.
@@ -881,6 +1020,27 @@ Update order status. **Requires owner PIN.**
 ```
 
 Pass `"machineId": null` to unassign a printer.
+
+**Cancelling (J11 B2, Dec 2026; both computers).** `{ "status": "cancelled" }` is taken through the status gate, as the board's Cancel is: history, the timer stopped, `cancelledAt` (the VAT leaves its period), payments kept.
+
+- A quote awaiting its customer is **declined** under `quote:write` (a manager). Any other job needs `orders:cancel`, a **grant** the owner ticks on one manager phone at the computer (`lib/device-roles.js` GRANTS): no role but the owner carries it, it counts only on a manager, a change of role clears it, and no LAN route writes it. An API token never holds it (403 `{"error":"insufficient_scope","required":"orders:cancel"}`).
+- Missing scope: 403 `{"reason":"role-scope","required":"orders:cancel"}` (or `"quote:write"` for a quote), signed, the book untouched.
+- A job in QC: 409 `{"error":"Move refused","code":"qc_fail_not_cancel","params":{}}`. It is failed, never cancelled.
+- Voided or credited: 409 `{"error":"This job is voided or credited.","code":"not_cancellable"}`.
+- Already cancelled (a quote already declined too): 200 with the same body and nothing written.
+- Judged again on the job inside the write: a decline that loses the race to the customer's yes (the job is an order by then) is 403 `{"reason":"role-scope","required":"orders:cancel"}` unless the caller holds the scope, and nothing is written.
+- **Every** answer to a signed phone is signed back (`x-khayt-reply-mac`): the 200s, the 403, 404, 409s, a 400 for a broken body, and an `Idempotency-Key` replay or refusal. The iPhone treats an unsigned answer here as no answer. The route is a keyed action: a key replays the first answer.
+- Only `/api/orders/:id` exactly. A `PATCH` (or `PUT`/`DELETE`) on an order's sub-path (`…/delivered`, `…/photos`, `…/ship`) is no move and needs the owner (`lib/device-roles.js`); every write under an order is a `POST`.
+
+### `POST /api/orders/:id/delivered`
+
+**Both computers** (J11 B2). A finished job handed over: `deliveredAt` stamped, the status left `completed` (`KhaytOrderStatus.markDelivered`; `lib/lan-rest.js` `orderDelivered`). `orders:write`, as `/ship` and `/shipped` are; a token is refused (`orders:manage`). Signed back, and a keyed action (`Idempotency-Key`).
+
+- 200 `{"ok":true,"order":{"id","status":"completed","deliveredAt"}}`.
+- Already delivered: 200 `{"ok":true,"unchanged":true,"order":{…}}`, nothing written or sent again.
+- Not finished: 409 `{"error":"Only a finished job can be marked delivered.","code":"not_completed"}`. Unknown job: 404.
+- **Every** answer to a signed phone is signed, as for the cancel above, replays included.
+- Owes what the desk's own Delivered does: the activity line, and the customer's WhatsApp update (recorded with the write on the desktop, `lib/lan-owed.js`; sent after the write on the Mac).
 
 **Valid status values:** `pending`, `printing`, `post`, `qc`, `completed`, `on_hold`
 
@@ -1236,7 +1396,9 @@ A phone paired with this Mac carries a **role**: owner, manager, operator or vie
 
 Signed by a paired device. Answers what that device is: `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`. A request with the owner PIN and no device signature is 403 `device-auth`. A role change takes effect on the next request; nothing is re-keyed.
 
-`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Today one value: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served. An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
+`can` (Nov 2026): a list of the phone writes this computer serves for THIS device that are not a scope in the role table. Among them: `"network-switch"`, for an owner's phone, when `POST /api/network/switch` is served; `"timelapse-keep"`, for a phone whose role has `orders:write`, when `POST /api/orders/{id}/timelapse/keep` is served; `"duplicate-job"`, for a phone whose role has `orders:write` (`POST /api/orders/{id}/duplicate`, on both computers); `"qc-fail"`, for a phone whose role has `orders:write`, where `POST /api/orders/{id}/qc-fail` is served (both computers). An older computer sends no `can`; a phone reads a missing list as empty and offers none of those controls.
+
+Since J11 B2 (Dec 2026), on both computers: `scopes` is what the phone HOLDS, its role's scopes plus the owner's grants that count on it (`orders:cancel` on a ticked manager phone); and `can` adds `"cancel-job"` (holds `orders:cancel`), `"decline-quote"` (holds `quote:write`) and `"mark-delivered"` (holds `orders:write`). `quote:write` stays the role's.
 
 #### A signed `device-revoked` (Mac only)
 
@@ -1347,7 +1509,7 @@ Cloud, so a phone or the PWA away from the shop sees the same printers.
 
 ### `POST /api/printer/{machineId}/{pause|resume|stop}`
 
-> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+> **Both computers** since desktop 4.17: the native Mac and `lib/lan-server.js` (`lib/phone-printer-send-host.js control`, through the printer card's own `sendPrinterCommand`). The desktop judges the shop's per-printer **"control"** limit on every spelling, as for Send ("send"), and does not ask its staff lock (M4). It cannot tell "nothing is printing" from the printer refusing, so it never answers `409 no-job`: that is a `502 refused` with the printer's words.
 
 A paired phone pausing, resuming or stopping a print. `stop` cancels the job (`cancel` is accepted too). The body is empty. The command is the Mac printer card's own path (`PrinterControl.send`), so the phone sends the printer exactly what the Mac's button would.
 
@@ -1549,9 +1711,122 @@ A paired phone saying a machine's plate is empty: the phone's **"Bed is clear"**
 
 It is not refused while the printer is printing: a stamp made before a print ends is simply older than that print's end, and the rules ignore it. Sending it twice writes a newer stamp and changes nothing else.
 
+### Send to printer from a phone: `GET /api/printer/{machineId}/files`, `POST /api/printer/{machineId}/send`, `GET /api/printer/sends/{sendId}`
+
+> **Contract, Dec 2026 (Dev Hub).** Served by the native Mac and, since desktop 4.17, by `lib/lan-server.js` (`lib/phone-printer-send-host.js`, the three LAN routes). The cloud relay verbs (`files`, `send`, `send-status`) are served by both since desktop 4.17; a desktop from before 4.17 answers `404`, which the phone reads as "this computer cannot do it" (`not-offered`). The rules both ends hold are `lib/phone-printer-send.js`, held to `test/fixtures/phone-printer-send-vectors.json`. The Mac does not run that file: it holds itself to the vectors natively, as the iPhone does. iPhone frame: R9W19Jakt19nKs1yM5GEde 563:3 (approved Dec 20).
+
+A paired phone sends a job's sliced file to a printer, the Mac's **Send to printer** sheet (`SendToPrinterSheet`, `Shop.sendToPrinter`) asked from the phone. **The phone never holds the file and never talks to the printer.** It names a printer, a job and a file id from the list below. The Mac checks the file with the shared rules (`printer-upload check`, `send-checks sendChecks`) and sends its own bytes over its own connection, exactly as its own button would. The phone does not slice: a model is listed, but it is never sendable from a phone.
+
+**Who.** A **signed**, enrolled phone. The PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`. **Role:** `machines:control` in `lib/device-roles.js`, as Pause/Resume/Stop (operator, manager, owner). A viewer is `403 role-scope`, signed back. The shop's per-printer limit applies too (Roles ▸ Printers, `settings.roleLimits[role].printers.send`), asked on every spelling of the three routes (a trailing slash, `/v1/…`): a role whose "send" is off is `403 {"reason":"role-scope","required":"machines:control","limit":"printers.send"}`. The computer's own staff lock is **not** asked: the phone's role is the authority, as for Pause and Stop (beta.48 review, M4), so a computer sitting at its lock screen still takes a send from the owner's phone. The sample book is `409 read-only`. Every answer to a request whose signature verified carries `x-khayt-reply-mac`. A phone believes a send happened only from a verified answer.
+
+#### `GET /api/printer/{machineId}/files?job=<jobId>`
+
+The files beside the job's models that this printer could be sent, in the phone's order (`fileRows`): sliced files first, newest first, then models, each by name. Each row is judged for **this** printer.
+
+```json
+{ "ok": true,
+  "files": [
+    { "id": "f3", "name": "Dragon_0.2mm_PLA.gcode.3mf", "kind": "3mf", "slicedAt": "2026-12-20T09:48:00Z", "sendable": true,
+      "findings": [{ "code": "bed-unknown", "severity": "info" }] },
+    { "id": "f4", "name": "Dragon_plate.bgcode", "kind": "bgcode", "slicedAt": "2026-12-20T08:00:00Z", "sendable": false, "code": "wrong_kind" },
+    { "id": "f2", "name": "Dragon.stl", "kind": null, "slicedAt": null, "sendable": false, "code": "not_sliced" }
+  ],
+  "printer": { "state": "IDLE", "mayStart": true, "why": null } }
+```
+
+- `id` is the Mac's own handle for the file, `[A-Za-z0-9_-]{1,64}`, stable while the file is there. **It is never a path.** The phone sends it back as-is, and the Mac sends only a file it listed for that job. A file id the Mac did not hand out for that job is `404 no-file`, whatever it looks like.
+- `slicedAt` is when the file was written (ISO 8601), or `null` for a model.
+- `code` (when `sendable` is false): `not_sliced` (a model), `wrong_kind` (this printer cannot run it), `unsupported` (this kind of printer can't be sent files yet). These are `printer-upload check`'s codes.
+- `findings` (sendable rows only): `sendChecks` for this file on this printer, for the phone to show before Send. **Present whenever the check ran; `[]` means it ran and found nothing**, which the phone shows as "No problems found for this printer" (Dev Hub, Dec 20). Absent only when the check could not run, which says nothing either way. A `block` finding means the send will be refused (`422 blocked`). `warn` and `info` are the phone's to show; Send anyway is the phone's choice, as on the Mac.
+- `printer.mayStart` / `printer.why`: `startGate` now, so the phone can say why the Start switch is off before anyone taps it (`not-idle`, `bed-not-clear`, `bed-unknown`). It is advice: the send route asks again.
+- **The desktop's list** (`lib/phone-printer-send-host.js`): the job's attached files, as its own Send to printer offers them. A machine file a quote-form visitor sent (`fromVisitor`; `lib/quote-form-intake.js offeredToPrinter`) is never listed. A row is sendable only when the name it is shown by **and** the file that would go both pass `printer-upload check` as the same kind. A reading whose last poll failed, or older than 90 s, has no `state`, so `mayStart` is false (`not-idle`) until the printer answers again. A start is asked once more from inside the upload, on a reading taken from the printer then (on a Bambu, also between the upload and the start), and is refused while anything else on this computer is uploading to that printer.
+
+Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no such job; on the desktop, also a job that is completed or cancelled), `409 not-connected` / `not-watched`, `503 busy`.
+
+#### `POST /api/printer/{machineId}/send`
+
+**Body** (JSON, at most 4 KB, read by `readBody`; any other field is `400 bad-body`):
+
+```json
+{ "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11", "jobId": "S-1041", "file": "f3", "start": false }
+```
+
+- `sendId` (required, `[A-Za-z0-9-]{16,64}`): made by the phone **once per tap**, and sent again unchanged on a retry. **A send is done at most once per `sendId`.** The Mac keeps each `sendId` for 24 hours. A repeat gets that send's current state and never sends or starts again. A repeat with a different body is `409 changed`.
+- `start`: **false unless the body says JSON `true`.** Left out means false. A non-boolean (`"true"`, `1`) is `400 bad-body field:"start"`, never read as true.
+
+**Starting is gated; uploading is not.** With `start: true`, the Mac asks `startGate` at the moment it would send. It refuses the whole request, sending nothing, unless the printer is **idle** and its **bed was said clear after its last print** (auto-dispatch `bedState`; a printer that clears its own bed passes). A printer the Mac is already sending to or commanding is not idle, whatever it reports. A print **started** on it after the last clear (a job's `printRuns`, `started: true`) is on the bed until someone says otherwise, finished or not (`startGate` `busy`, `lastStartedByMachine`). That holds on both roads. A start is never queued for "when it's free". With `start: false` there is no such gate: a busy printer can take a file.
+
+**Response 202** (checks passed; the upload has begun): `{"ok":true,"sendId":"…","state":"sending"}`. An upload can take minutes (a Bambu over FTPS), so the answer does not wait for it.
+
+**Refusals** (`{"ok":false,"reason":…}`; nothing was sent):
+
+| Status | `reason` |
+|---|---|
+| 400 | `bad-body`, with `field` |
+| 403 | `device-key-required`, `role-scope` |
+| 404 | `not-found` (machine), `no-job`, `no-file` |
+| 409 | `start-refused` with `why`: `not-idle`, `bed-not-clear`, `bed-unknown`. `not-connected`, `not-watched`. `changed` (the `sendId` was used for another body). `read-only` |
+| 422 | `not_sliced`, `wrong_kind` (with `kind`), `unsupported`; `blocked` with `findings` (a `block` finding) |
+| 503 | `busy`: the app is starting |
+
+#### `GET /api/printer/sends/{sendId}`
+
+The state of one send, for the phone to poll (every 2 s while its sheet waits, then on demand): `{"ok":true,"sendId":"…","state":…,"reason"?:…,"message"?:…}`.
+
+| `state` | Meaning |
+|---|---|
+| `sending` | still uploading |
+| `sent` | on the printer, not started (`start` was false) |
+| `printing` | on the printer and the printer said it started |
+| `failed` | `reason`: `send-failed` (the upload failed; `message` says how) or `refused` (the printer said no; `message` is what it said). **A failed upload never starts anything** |
+
+`404 unknown-send` is a `sendId` this Mac does not hold (never sent, or over 24 hours old). The phone's words for every answer are `replyKey`.
+
+#### The same away from the shop: Khayt Cloud's relay
+
+> **Both computers** since desktop 4.17: the Mac's `CloudPrinterCommands` and the desktop's `lib/main/cloud-printer-relay.js`, which reads the commands with the shared `lib/cloud-printer-commands.js` (held to `test/fixtures/cloud-printer-commands-vectors.json`) and answers through the same host as its LAN routes. The desktop asks `GET /events?afterId=` (the server's cursor) every 15 s while Khayt Cloud is unlocked for the book's shop with a role that may write, and judges every age on the server's `now`.
+>
+> **The desktop's answers.** A `cmd-result` the cloud does not take (anything but 200) is logged by its status. A pause, resume, stop or send answer is posted once more on a 429, a 5xx or no answer, under the event `id` `r.<command id>`, so the cloud keeps one. The cloud takes a sealed answer of at most 3 KB: a `files` answer that would pass it keeps its rows from the top and adds `filesLeftOut` (how many it left out). A phone that does not read `filesLeftOut` shows the shorter list. A command id outside `[A-Za-z0-9._:-]{1,64}` is not run. A command that gets no answer from the printer in 60 s is not answered. After a 403 the desktop asks again 30 minutes later.
+>
+> **A send asked again over the other road.** A phone that changed roads asks again with the same `sendId`, body and printer, and is told how the send went (never a second send). The desktop's paired phones carry no Khayt Cloud account, so it cannot tell whether the account asking is the person the phone belongs to: a repeat from the **other** road (Wi-Fi ↔ Khayt Cloud) is answered; a different requester on the **same** road is `409 changed`.
+
+Three more `cmd-printer` verbs, sealed with the shop's key exactly as Pause/Resume/Stop (`{id, machineId, verb, at}`, answered by a sealed `cmd-result` with the same `id` whose body is the LAN answer above):
+
+- `files`: plus `jobId`. The answer is the `GET …/files` body.
+- `send`: plus `sendId`, `jobId`, `file`, `start`, and `computer`: the Mac it is for (`/api/devices/self` `computer`). Another Mac stays quiet, so two Macs watching one printer never both send. Without `computer` the answer is `400 bad-body field:"computer"`. The answer is the `POST …/send` body.
+- `send-status`: plus `sendId`. The answer is the `GET …/sends/{sendId}` body.
+
+The same reading, gate and once-per-`sendId` rule apply. **Who:** the Mac runs a `cmd-printer` only when the cloud stamped it (`by: {role, account}`, server-set from the posting token, Khayt Cloud since Dec 6). An unstamped command is never run, Pause/Resume/Stop included. The stamped role is asked against the shop's rule with its per-printer limits: `control` for Pause/Resume/Stop, `send` for `files`, `send` and `send-status`; refused is `403 role-scope`. A send's state is answered only to the account that made it.
+
+**When:** **a relayed `send` with `start: true` is `409 stale` when the OLDEST of its stamps (the cloud's `receivedAt` when present, the event's `at`, the phone's sealed `at`) is more than 60 s before the Mac's clock, or when any of them is more than 5 s ahead of it**, sending nothing. No one clock can make a start look fresh. A start must never arrive later than the person meant it. Every command the Mac opens is spent, run or not, so one refused for its time never runs later. An upload-only `send` is not refused for age. A Mac that predates these verbs answers `cmd-result` `{"ok":false,"reason":"not-offered"}`, or nothing, which the phone shows as "Update Khayt on the Mac".
+
+**How a phone knows the route is there.** `GET /api/devices/self` carries `"can": ["printer-send"]` on a computer that serves the three routes, for a role that holds `machines:control` and whose per-printer "send" is on. Both computers also serve the relay verbs (the desktop since 4.17). Without it, the phone hides Send to printer.
+
+### `POST /api/machines/{machineId}/camera/awake`
+
+> **Mac only** (Dec 2026). `lib/lan-server.js` does not serve it: the desktop answers `404`, which the phone reads as "not supported" and goes on reading the still by itself.
+
+A paired phone showing a printer's camera asks the Mac to keep it awake. A Snapmaker U1 on stock firmware rewrites its picture (`/server/files/camera/monitor.jpg`) only while one of its clients asks, about every 2 seconds (~0.5 fps, a firmware limit), so a phone reading the still by itself saw the plate as it was minutes ago. The body is empty.
+
+**A lease, not a switch.** Each call holds the camera awake for **90 seconds** from now. The phone calls when its camera page opens and every 45 seconds while it stays open. There is no stop: when the phone goes, the lease lapses and the Mac stops renewing (it never sends the printer a stop). One lease per machine, shared by every phone: a call sets its end to the later of what it was and now + 90 s, so calls never stack. While a lease is live the Mac renews the printer's `camera.start_monitor` once a minute, as it does for a tile on its own screen.
+
+**Requires a signed, enrolled phone.** The owner PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`.
+
+**Role:** `machines:read` in `lib/device-roles.js`: any phone that may see the machines, a viewer's included. It sends the printer `camera.start_monitor` and nothing else (`lib/webcam.js wsMethodAllowed`).
+
+**Responses** (signed back):
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"ok":true,"until":"<ISO 8601>"}` | the printer was asked and answered; kept awake until then |
+| 200 | `{"ok":true,"needed":false}` | this camera needs no waking (not a U1, no camera, or not in service): the phone stops calling for this page |
+| 200 | `{"ok":false,"reason":"unreachable"}` | the printer did not answer this time; the lease stands, so the phone keeps calling every 45 s |
+| 404 | `{"ok":false,"reason":"no-machine"}` | no machine in use with that id. A bare 404 (no body) is a Mac that predates the route, or the desktop: the same "not supported" |
+| 503 | `{"ok":false,"reason":"busy"}` | the app is starting |
+
 ### `GET /api/orders/{id}/timelapse`
 
-> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+> **Both computers** (the Mac since Nov 2026; Windows/Linux since Dec 2026, `lib/lan-server.js` with `lib/main/timelapse-keep.js`). The answers are `lib/timelapse-attach.js phoneState` / `keepAnswer` on both, held to `test/fixtures/timelapse-phone-vectors.json`.
 
 Whether a finished job has a time-lapse on its printer, and whether it has been kept with the job.
 
@@ -1576,9 +1851,9 @@ Whether a finished job has a time-lapse on its printer, and whether it has been 
 
 ### `POST /api/orders/{id}/timelapse/keep`
 
-> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+> **Both computers** (the Mac since Nov 2026; Windows/Linux since Dec 2026, `lib/lan-server.js` with `lib/main/timelapse-keep.js`). The answers are `lib/timelapse-attach.js phoneState` / `keepAnswer` on both, held to `test/fixtures/timelapse-phone-vectors.json`.
 
-**Keep as proof**: the Mac copies the job's time-lapse from the printer into the job's files (`order-files/`, the folder the Windows/Linux app keeps a job's files in) and adds it to the job's `attachedFiles`, as the other app's own button does. No body. **The answer comes when the copy is done**, which over the shop's network can take a minute for a large video: use a long timeout.
+**Keep as proof**: the computer copies the job's time-lapse from the printer into the job's files (`order-files/`, the folder the Windows/Linux app keeps a job's files in) and adds it to the job's `attachedFiles`, as the other app's own button does. No body. **The answer comes when the copy is done**, which over the shop's network can take a minute for a large video: use a long timeout.
 
 **What it does, and nothing else:** one `GET` to the printer for that one file; one file written; one row added to the job. The printer is told nothing.
 
@@ -1586,7 +1861,9 @@ Whether a finished job has a time-lapse on its printer, and whether it has been 
 
 **Requires a signed, enrolled phone**, as above.
 
-**Role:** `orders:write` in `lib/device-roles.js`: an operator's, a manager's or the owner's phone, the phone's form of the computers' own rule (whoever may edit jobs). A viewer's phone is refused with `403 {"reason":"role-scope","required":"orders:write"}`. `GET /api/devices/self` lists `"timelapse-keep"` in `can` when this Mac serves it and the role may ask.
+**Role:** `orders:write` in `lib/device-roles.js`: an operator's, a manager's or the owner's phone, the phone's form of the computers' own rule (whoever may edit jobs). A viewer's phone is refused with `403 {"reason":"role-scope","required":"orders:write"}`. `GET /api/devices/self` lists `"timelapse-keep"` in `can` when this computer serves it and the role may ask.
+
+**Windows/Linux only:** no body is taken. A request with one is `413 {"ok":false,"reason":"no-body-expected"}`, and a `Content-Type` other than JSON is `415 {"ok":false,"reason":"unsupported-type"}`; the phone sends neither. A job id that decodes to a slash, a backslash, a control character or a dot segment is never looked up.
 
 **Response 201:** `{"ok":true,"state":"kept","bytes":35651584,"filename":"J-12-timelapse-mb3k2a1.mp4"}`. `bytes` is what was written.
 **Response 200:** `{"ok":true,"state":"kept"}` (it was kept already), or `{"ok":true,"state":"link","reason":"over-budget"|"size-unknown","bytes"?:…,"maxBytes":157286400}` (not copied; it stays on the printer).
@@ -1599,7 +1876,7 @@ Whether a finished job has a time-lapse on its printer, and whether it has been 
 | 409 | `no-timelapse`: the job has none a copy could be made of |
 | 409 | `no-machine`: its printer is no longer one of the shop's Moonraker printers |
 | 409 | `copying`: a copy for this job is already running |
-| 409 | `cancelled`: somebody at the Mac stopped that copy; nothing was kept |
+| 409 | `cancelled`: somebody at the computer stopped that copy; nothing was kept |
 | 409 | `read-only`: this Mac is showing the sample book, or another computer holds the book |
 | 500 | `not-saved`: the copy was made and the job could not be written (the copy is removed); `message` says why |
 | 502 | `printer-unreachable`: the printer did not hand the file over |
@@ -1640,6 +1917,62 @@ A Klipper printer's own recent prints, read by the computer for the phone (Figma
 | 404 | `{"error":"Machine not found"}`: no machine in use with that id (a retired printer is not one) |
 | 409 | `{"error":"This printer does not keep a history Khayt can read. …","code":"no-history"}`: not a Klipper (Moonraker) printer, or under service |
 | 502 | `{"error":"Could not read the printer's history.","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`). One fixed sentence; the printer's own error stays in this computer's log |
+
+### `POST /api/orders/{id}/duplicate`
+
+**Both** (Windows/Linux, and the Mac since its port). Another of a job, built by this computer from the job itself — the rule the desk's Duplicate and the Mac's ⌘D save by (`lib/record-duplicate.js` `jobInput`, then `lib/order-new.js` `newOrder`; `lib/lan-rest.js` `orderDuplicate`). On the Mac the same rule is Swift (`KhaytCore` `DuplicateJob`, which the phone's offline path calls too), with the money (today's rate, part costs, `newOrder`) through one seam (`KhaytEngine.duplicateMoney`). Both are held to `test/fixtures/duplicate-job-vectors.json`.
+
+Body (all optional; `{}` is "another of this job, as it was"):
+
+| Key | Rule |
+|---|---|
+| `project` | 1–200 characters, after control and direction characters are removed and it is trimmed; else `400 bad_project` |
+| `dueDate` | `YYYY-MM-DD`, a job's copy only (`400 quote_has_no_due` on a quote's); else `400 bad_due`. Absent: estimated from the queue |
+| `machineId` | a machine in the book; else `404 Machine not found` |
+
+Any other key — judged on the keys as sent, `__proto__` included — is `400 { code: 'bad_field', field }` and nothing is written: a copy is priced by the shop's rules (its parts costed again, the shop's default margin), never by the phone.
+
+A **signed, enrolled phone only**: the PIN alone, an API token, or a token beside a signed phone is `403 { ok: false, reason: 'device-key-required' }`.
+
+What is carried: the parts (their run and delivery removed), customer — dropped when the book no longer has them (a walk-in) — reference, product, currency (back through today's rate), notes, components, discount, shipping, extra lines (a percentage line priced again), a once-job's labour and packaging. Charged as a new job is: the shop's overhead per print hour (`lib/public-quote.js` `overheadPerHourFor`, the figure both desks' sheets add). Never: payments, invoice number, dates, shipping state, archive, tags, priority, a typed or rounded price, rush, deposit, "from stock", photos and files. A quote still waiting (on hold too) copies as a quote; a voided original copies like any other (the desk's "New invoice" after a void is this copy).
+
+- `201 { ok, order: { id, project, client, status, price, material, dueDate, quoteExpiresAt }, duplicateOf }`, and `lan-order-created` to the window.
+- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries).
+- `503 { ok: false, reason: 'busy' }` with `Retry-After` while the book is not read yet; never kept for the `Idempotency-Key`.
+- Role: `orders:write`; a copy of a quote still waiting is `quote:write`.
+- Every answer is signed (`x-khayt-reply-mac`), the idempotency layer's replay and refusals included, over the retry's own nonce. `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.
+- `Idempotency-Key`: keyed, and a money key (kept 48 h): a retry after a lost answer replays the first copy.
+
+### `POST /api/orders/{id}/qc-fail`
+
+**Both computers** (the Mac since Dec 19: `Shop+PhoneQcFail.swift`, its rule `QcFailureBook.plan`, held to the same vectors, and its write the Mac's own Fail QC, with the move back to Pending made by the Mac's own status move in the same write). A failed inspection recorded from a phone at the bench: the desk's Fail QC as **one write**. That write records the failure on the job (`qcStatus: "fail"`, a defect), adds a waste row with the whole cost beside the filament, takes the grams off the job's spools, and ends the job. The rule is `lib/qc-failure.js` `plan`, held to `test/fixtures/qc-fail-route-vectors.json`. The write is `lib/lan-rest.js` `orderQcFail`.
+
+A **signed, enrolled phone only**: the PIN, an API token, or a token beside a signed phone gets `403 {"ok":false,"reason":"device-key-required"}`. The role is asked first: `orders:write`. Every answer is signed (`x-khayt-reply-mac`). `GET /api/devices/self` lists `"qc-fail"` in `can` when the phone's role holds `orders:write`; a phone offers the sheet only then.
+
+Body (all optional):
+
+| Field | Meaning |
+|---|---|
+| `failureType` | one of the QC failure types; an old alias is mapped, anything unknown is `other` |
+| `severity` | `major` (default) or `minor` |
+| `reason` | free text, trimmed, at most 500 characters |
+| `weight` | grams the failed print used, a number or a plain decimal string. At most twice the job's own estimate (`lib/qc-failure.js` `maxWeightFor`, the desk form's cap too), or 100000 for a job with no estimate. Taken off the job's spools |
+| `inspector` | who found it, at most 120 characters |
+| `outcome` | the ending the phone showed, `scrap` or `requeue`. It is **checked, never obeyed**: the shop's own QC setting decides |
+
+**How it ends.** The shop's QC setting decides, as on the desk. With QC switched on, the job stays in QC as a scrapped record (`scrapped: true`). With QC switched off, it goes back to Pending through the normal status move, with WIP limits, history and webhooks, and the history line is noted `QC failed`. **A job in QC is never cancelled.** A reprint is not made here: a new job is priced, so it stays at the computer.
+
+| Status | Body |
+|---|---|
+| 200 | `{"ok":true,"ending":"scrap"\|"requeue","order":{id,status,qcStatus,scrapped},"waste":{…},"deducted":<g>}` |
+| 400 | `code`: `idempotency_key_required` (no `Idempotency-Key` header), `bad_body`, `cancel_not_an_outcome`, `bad_outcome`, `bad_weight` (past the cap: with `params.max`), `severity_required` (no `severity`: missing, `null` or empty; it is never assumed), `bad_severity`, `unknown_inspector` (an `inspector` who is not one of the book's active `operators`, by id) |
+| 404 | `{"error":"Order not found","code":"gone"}` |
+| 409 | `code`: `not_in_qc` or `scrapped` (`lib/qc-failure.js` `check`); `outcome_changed` with `params.ending`, the ending the setting gives now; `inspector_required`; or the status rule's own code (`wip_blocked`, …) with its `params`, when QC is off and the move back to Pending is refused |
+| 503 | `{"ok":false,"reason":"busy"}`, `Retry-After: 2`: the book is not read yet |
+
+**Retries.** An `Idempotency-Key` is **required**: without one the answer is `400 idempotency_key_required` and nothing is written, because a retry with no key could not tell its own success from a refusal. The write books waste and stock, so its key is kept 48 hours, like a payment's, and a retry gets the first answer back. A 503, a 4xx and a 500 are **not** kept: the next try is judged again, for example after the owner changes the QC setting.
+
+The `qc_failed` webhook is sent, then (QC off) what the move to Pending owes. Its `status` is `qc`, the status the job failed in, also when the job is back in Pending by the time it goes out. Both are recorded with the write (`lib/lan-owed.js`).
 
 ### `POST /api/orders/{id}/printed-outside`
 

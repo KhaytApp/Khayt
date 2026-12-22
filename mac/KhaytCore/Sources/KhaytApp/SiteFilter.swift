@@ -122,17 +122,17 @@ struct SitePicker: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(TypeScale.glyph(10, weight: .semibold))
                     // Two lines, not a truncation: a branch's name is the
                     // whole point of the row, and "Riyadh work…" was measured
                     // at the sidebar's width.
                     Text(shop.siteName ?? shop.words.callIt("loc.show_all"))
-                        .font(TypeScale.body(10.5))
+                        .font(TypeScale.caption())
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
+                        .font(TypeScale.glyph(8, weight: .semibold))
                 }
                 // Lit when narrowed: a sidebar that looks the same filtered
                 // and not is how a shop forgets it filtered.
@@ -170,7 +170,7 @@ struct SiteScopeBanner: View {
             HStack(spacing: 8) {
                 Image(systemName: "mappin.and.ellipse").foregroundStyle(Khayt.brand)
                 Text(line(name, scope))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .lineLimit(1)
                     .help(shop.words.callIt("mac.site_banner_hint"))
                 Spacer(minLength: 8)

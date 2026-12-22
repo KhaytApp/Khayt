@@ -128,7 +128,7 @@ struct ModelConsumablesSection: View {
                         // will charge, so it can be checked here.
                         if let item = shop.consumables.first(where: { $0.id == use.consumableId }) {
                             Text(Money.short(Self.lineCost(item.cost, qty: use.qty), shop.currency))
-                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                         }
                         Button(role: .destructive) { write(uses.filter { $0.id != use.id }) } label: {
                             Image(systemName: "minus.circle")
@@ -144,7 +144,7 @@ struct ModelConsumablesSection: View {
                     // "priced into a print here", which on a model's page is
                     // not what here is for.
                     Text(shop.words.callIt("mac.model_consumables_empty_shelf"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Button {
@@ -158,7 +158,7 @@ struct ModelConsumablesSection: View {
                     .buttonStyle(.borderless)
                     .controlSize(.small)
                     Text(shop.words.callIt("mac.model_consumables_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

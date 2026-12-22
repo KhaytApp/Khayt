@@ -86,6 +86,94 @@ struct FinishPhotoTests {
         #expect(next == ["b.gcode"])
     }
 
+    /// How far a stopped print got, kept at the edge — the desktop's rule
+    /// (`KhaytPrintEnds.recordEnd`): the printer's word now, else its last
+    /// word while printing, since some firmware zero it on a cancel. A failed
+    /// print is costed at this (`QcFailureBook`, Turki Dec 16).
+    @Test("a stopped print keeps how far it got at the end, even when the printer zeroes it on the cancel")
+    func progressAtTheEnd() async throws {
+        let engine = try KhaytEngine()
+        let said = FinishCamera()
+        for s in [Self.status("printing", 10), Self.status("printing", 42), Self.status("error", 44)] {
+            _ = await said.observe("M1", status: s, engine: engine)
+        }
+        #expect(said.endProgress["M1"] == 44, "the printer's own word on the edge")
+
+        let zeroed = FinishCamera()
+        for s in [Self.status("printing", 10), Self.status("printing", 40), Self.status("cancelled", 0)] {
+            _ = await zeroed.observe("M1", status: s, engine: engine)
+        }
+        #expect(zeroed.endProgress["M1"] == 40, "zeroed on the cancel: its last word while printing")
+
+        // Later polls that end nothing leave it alone, so the QC failure logged
+        // minutes later still reads the end's 40, not the idle printer's 0.
+        _ = await zeroed.observe("M1", status: Self.status("standby", 0), engine: engine)
+        #expect(zeroed.endProgress["M1"] == 40)
+
+        let never = FinishCamera()
+        for s in [Self.status("printing", 0), Self.status("cancelled", 0)] {
+            _ = await never.observe("M1", status: s, engine: engine)
+        }
+        #expect(never.endProgress["M1"] == nil, "never said: nothing to scale by")
+    }
+
+    /// THE WIRING, end to end on a Shop (Fable on #3418): the progress the
+    /// finish camera kept at the edge reaches the finish seam
+    /// (`printEnded` → `lastPrintEnded`), and the seam is what a failed
+    /// print's costing reads (`failedCosting`) — never the printer's status
+    /// when the failure is logged.
+    @Test("printEnded carries the end's progress to lastPrintEnded, and failedCosting costs at it")
+    func endProgressReachesTheCosting() async throws {
+        let shop = await Self.shop()
+        let engine = try #require(shop.engine)
+        let machine = try JSONDecoder().decode(Machine.self, from: JSONEncoder().encode(
+            JSONValue.object(["id": .string("M-W"), "name": .string("Wired")])))
+        var edge: KhaytEngine.FinishTrack?
+        for s in [Self.status("printing", 10), Self.status("printing", 40), Self.status("cancelled", 0)] {
+            if let e = await shop.printers.finishCamera.observe("M-W", status: s, engine: engine) { edge = e }
+        }
+        await shop.printEnded(machine, edge: try #require(edge))
+        #expect(shop.lastPrintEnded["M-W"]?.progress == 40, "the end's progress, not the cancel's 0")
+
+        // The seam, read by the costing: the end counts for THIS job only.
+        shop.lastPrintEnded["M-W"] = FinishCamera.Ended(
+            machineId: "M-W", machineName: "Wired", orderId: "J-W", outcome: "cancelled",
+            durationS: nil, photoTaken: false, filename: "lamp.gcode",
+            progress: shop.lastPrintEnded["M-W"]?.progress)
+        let job: JSONValue = .object(["id": .string("J-W"), "machineId": .string("M-W"), "printTime": .number(5)])
+        guard case .object(let c) = shop.failedCosting(order: job, machines: [], settings: [:], inspected: false).costing
+        else { Issue.record("not an object"); return }
+        #expect(c["progress"] == .number(40))
+        let other: JSONValue = .object(["id": .string("J-OTHER"), "machineId": .string("M-W"), "printTime": .number(5)])
+        guard case .object(let d) = shop.failedCosting(order: other, machines: [], settings: [:], inspected: false).costing
+        else { return }
+        #expect(d["progress"] == nil, "another job's end is not this one's")
+    }
+
+    /// An end the Mac did not see (it was closed): the memo is the one kept on
+    /// disk, from near the start of the print, so only the printer's own word
+    /// counts — a cancel reported at 0 is not costed at the stale 2%.
+    @Test("an end nobody saw takes only the printer's own progress, never the restored memo's")
+    func missedEndIgnoresTheOldMemo() async throws {
+        let engine = try KhaytEngine()
+        let suite = "finish-missed-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // Before the relaunch: the print starts, and the memo is kept at 2%.
+        let before = FinishCamera()
+        before.keepFor = ("book-A", defaults)
+        _ = await before.observe("M1", status: Self.status("printing", 2), engine: engine)
+
+        // After it: the memo comes back, and the printer reports the cancel at 0.
+        let after = FinishCamera()
+        after.restore(book: "book-A", defaults: defaults)
+        #expect(after.resumed.contains("M1"))
+        let edge = await after.observe("M1", status: Self.status("cancelled", 0), engine: engine)
+        #expect(edge != nil, "the end is still seen")
+        #expect(after.endProgress["M1"] == nil, "the stale 2% from before the gap is not this end's")
+    }
+
     @Test("a cancelled or failed print is an edge, but takes no photo")
     func noPhotoOnFailure() async throws {
         let engine = try KhaytEngine()

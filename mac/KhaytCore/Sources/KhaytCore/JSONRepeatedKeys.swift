@@ -72,6 +72,54 @@ public enum JSONRepeatedKeys {
         }
     }
 
+    /// The keys of a top-level object, in the order they were SENT (a
+    /// dictionary forgets it; JavaScript's `Object.keys` does not). Nil when
+    /// the text does not start as an object or a key's escape is not JSON's.
+    /// Only the outermost object's keys: a nested object's are skipped.
+    public static func topLevelKeys(in data: Data) -> [String]? {
+        data.withUnsafeBytes { raw -> [String]? in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            let n = bytes.count
+            var i = 0
+            while i < n, bytes[i] == 0x20 || bytes[i] == 0x0A || bytes[i] == 0x0D || bytes[i] == 0x09 { i += 1 }
+            guard i < n, bytes[i] == UInt8(ascii: "{") else { return nil }
+            var out: [String] = []
+            var depth = 0
+            var expectingKey = false
+            while i < n {
+                let c = bytes[i]
+                switch c {
+                case UInt8(ascii: "{"), UInt8(ascii: "["):
+                    depth += 1; expectingKey = depth == 1; i += 1
+                case UInt8(ascii: "}"), UInt8(ascii: "]"):
+                    depth -= 1; expectingKey = false; i += 1
+                    if depth == 0 { return out }
+                case UInt8(ascii: ","):
+                    expectingKey = depth == 1; i += 1
+                case UInt8(ascii: "\""):
+                    var j = i + 1, escaped = false, closed = false
+                    while j < n {
+                        let b = bytes[j]
+                        if b == UInt8(ascii: "\\") { escaped = true; j += 2; continue }
+                        if b == UInt8(ascii: "\"") { closed = true; break }
+                        j += 1
+                    }
+                    guard closed else { return nil }
+                    if expectingKey {
+                        let inner = UnsafeBufferPointer(rebasing: bytes[(i + 1)..<j])
+                        guard let key = escaped ? unescape(inner) : String(decoding: inner, as: UTF8.self) else { return nil }
+                        out.append(key)
+                        expectingKey = false
+                    }
+                    i = j + 1
+                default:
+                    i += 1
+                }
+            }
+            return nil
+        }
+    }
+
     /// A key's text with its escapes read, as JSON defines them; nil for an
     /// escape JSON does not have (then the text is not JSON, and not this
     /// check's question).

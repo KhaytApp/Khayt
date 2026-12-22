@@ -18,13 +18,13 @@ struct CycleTimeCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(words.callIt("an.cycle_time"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase).tracking(Words.spaced(0.6))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if let avg = cycle?.avgDays {
                     Text(Self.said(avg, words))
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                 }
             }
 
@@ -33,7 +33,7 @@ struct CycleTimeCard: View {
                     .frame(height: 74)
             } else {
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
 
             // Three is the other app's threshold too: two jobs are two
@@ -41,7 +41,7 @@ struct CycleTimeCard: View {
             if let lead, lead.jobs >= 3, !lead.rows.isEmpty {
                 Divider().padding(.vertical, 2)
                 Text(words.callIt("an.lead_time"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 4) {
                     GridRow {
                         Text(words.callIt("ord.project")).gridColumnAlignment(.leading)
@@ -50,7 +50,7 @@ struct CycleTimeCard: View {
                         Text(words.callIt("an.lead_time_slowest"))
                         Text("#")
                     }
-                    .font(.caption2).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     ForEach(lead.rows) { row in
                         GridRow {
                             // The catalogue's name for the product when the
@@ -63,7 +63,7 @@ struct CycleTimeCard: View {
                                 .foregroundStyle(row.slowest > row.avgDays * 2 ? Khayt.attention : .secondary)
                             Text("\(row.jobs)").foregroundStyle(Khayt.faint)
                         }
-                        .font(.callout).monospacedDigit()
+                        .font(TypeScale.body()).monospacedDigit()
                     }
                 }
             }
@@ -99,7 +99,7 @@ struct CycleTimeCard: View {
                         Spacer(minLength: 0)
                         if let avg = month.avgDays {
                             Text(CycleTimeCard.days(avg))
-                                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                             RoundedRectangle(cornerRadius: 2)
                                 .fill(Khayt.brand)
                                 .frame(height: max(0.05, min(1, avg / peak)) * 40)
@@ -108,7 +108,7 @@ struct CycleTimeCard: View {
                             Rectangle().fill(Khayt.hairline).frame(height: 1)
                         }
                         Text(MonthLabel.short(month.key))
-                            .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                             .padding(.top, 2)
                     }
                     .frame(maxWidth: .infinity)

@@ -55,7 +55,7 @@ final class PendingChangesTests: XCTestCase {
 
     func testAnEditOnThePhoneIsWhatTravels() async throws {
         try book.replace(with: pulled(), scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { record in
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { record in
             record["name"] = .string("Sara Al-Otaibi")
         }
 
@@ -77,7 +77,7 @@ final class PendingChangesTests: XCTestCase {
 
     func testTheUNTOUCHEDRecordsStayHome() async throws {
         try book.replace(with: pulled(), scope: nil)
-        try book.updateRecord(collection: "clients", id: "C-1") { $0["name"] = .string("Changed") }
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["name"] = .string("Changed") }
 
         let produced = try await reader.pendingChanges()
         let outbox = try XCTUnwrap(produced)

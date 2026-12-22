@@ -118,7 +118,9 @@ final class CreditNoteVatVectorTests: XCTestCase {
             let vatBlock = c["vatBlock"] == .bool(true)
             let net = try await engine.translations(language: "en")["cn.net_amount"] ?? "cn.net_amount"
             XCTAssertEqual(doc.html.contains(net), vatBlock, "\(name): VAT block")
-            let shown = String(format: "%.2f", vatBlock && fig.mode == "exclusive" ? fig.net : fig.total)
+            // Paper money is grouped (UI review Dec 13, item A): 1,150.00, as lib/invoice-document.js groupDigits.
+            let plain = String(format: "%.2f", vatBlock && fig.mode == "exclusive" ? fig.net : fig.total)
+            let shown = plain.replacingOccurrences(of: "(\\d)(?=(\\d{3})+\\.)", with: "$1,", options: .regularExpression)
             XCTAssertTrue(doc.html.contains("−" + shown), "\(name): the line prints \(shown)")
         }
     }

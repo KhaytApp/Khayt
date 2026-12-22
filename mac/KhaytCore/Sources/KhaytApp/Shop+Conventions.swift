@@ -306,22 +306,25 @@ extension Shop {
     /// `jobParts` a product's are.
     func duplicateSeed(of row: JSONValue) async -> JobFromModel? {
         guard let engine else { return nil }
-        // A job saved in a customer's currency holds its shipping, extra lines
-        // and agreed prices in THAT currency; the sheet reads every figure as
-        // the shop's and `newOrder` converts on save. Back into the shop's
-        // currency first (`inShopCurrency`, today's rate), or a euro job's
-        // copy would be converted twice. A job in the shop's currency is
-        // left exactly as it is.
-        var source = row
-        if case .object(var o) = row,
-           let back = try? await engine.inShopCurrency(row, settings: settingsDict),
-           case .number(let fx)? = back["fx"], fx != 1 {
-            for key in ["shippingCost", "extraLines", "parts"] { if let v = back[key] { o[key] = v } }
-            source = .object(o)
-        }
-        guard let input = try? await engine.duplicateJobInput(source) else { return nil }
+        // The shared rule, in Swift (`DuplicateJob.jobInput`, held to the
+        // desktop's vectors): back in the shop's currency (a euro job's copy
+        // is not converted twice), the run gone from each part, the shop's
+        // margin, and a customer the book no longer has dropped: the copy is
+        // a walk-in rather than "looks linked and is not". Its money (today's
+        // rate, the part costs) comes through the one seam, `duplicateMoney`.
+        let book = DuplicateJob.Book(settings: settingsDict, inventory: inventoryRows,
+                                     consumables: consumableRows, clients: clientRows, overheadPerHour: nil)
+        guard let input = try? await DuplicateJob.jobInput(row, book: book, money: engine.duplicateMoney) else { return nil }
         var parts: [JSONValue] = []
-        if case .array(let rows)? = input["parts"] { parts = rows }
+        // `onceGroup` is the cart's bookkeeping, not the job's: the desk's Save
+        // strips it, and so does the route (`DuplicateJob.answer`).
+        if case .array(let rows)? = input["parts"] {
+            parts = rows.map { p in
+                guard case .object(var row) = p else { return p }
+                row.removeValue(forKey: "onceGroup")
+                return .object(row)
+            }
+        }
         var seed = JobFromModel(project: Self.plainString(input["project"]) ?? "",
                                 parts: await jobParts(fromRows: parts),
                                 margin: defaultMargin,

@@ -257,7 +257,7 @@ struct GateItemsPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text(head).font(.system(size: 12, weight: .semibold))
+                Text(head).font(TypeScale.body(weight: .semibold))
                 ForEach(releases) { release in
                     ForEach(Array(release.items.enumerated()), id: \.offset) { _, item in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -267,7 +267,7 @@ struct GateItemsPanel: View {
                                 .textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .font(.system(size: 12))
+                        .font(TypeScale.body())
                     }
                 }
             }
@@ -298,18 +298,18 @@ struct UpdateGateSheet: View {
     var body: some View {
         let releases = offer?.releases ?? []
         VStack(alignment: .leading, spacing: 12) {
-            Text(words.callIt("mac.upgate_title")).font(.system(size: 15, weight: .semibold))
+            Text(words.callIt("mac.upgate_title")).font(TypeScale.title())
             Text(Self.summary(version: offer?.version ?? "", running: pretend?.running ?? Shop.runningVersion ?? "",
                               count: releases.reduce(0) { $0 + $1.items.count }, words: words))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             GateItemsPanel(head: words.callIt("mac.upgate_head"), releases: releases)
             Toggle(words.callIt("mac.gate_read"), isOn: $read)
                 .toggleStyle(.checkbox)
-                .font(.system(size: 12, weight: .medium))
+                .font(TypeScale.body(weight: .medium))
             HStack {
                 Link(words.callIt("mac.gate_notes"), destination: LaunchGate.releaseNotes)
-                    .font(.system(size: 12))
+                    .font(TypeScale.body())
                 Spacer()
                 // Nothing is installed yet and the shop may be mid-job.
                 Button(words.callIt("mac.upgate_later")) { shop.putOffUpdate() }

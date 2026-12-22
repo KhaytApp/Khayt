@@ -94,9 +94,21 @@ public enum PaymentTerms {
         return utc.dateComponents([.day], from: a, to: b).day
     }
 
+    /// The day the invoice PRINTS (`paperDate`, lib/payment-terms.js): a numbered job's
+    /// `issueDate` (a phone job numbered late, the day it was numbered, whose year its number
+    /// carries), else `invoiceDate`. The tax period, P&L and due date stay on `invoiceDate` in
+    /// this release (Fable #12, decided for Turki, Dec 21).
+    public static func paperDate(_ order: [String: JSONValue]) -> String {
+        if case .string(let issued)? = order["issueDate"], day(String(issued.prefix(10))) != nil,
+           JSSemantics.truthy(order["invoiceNumber"]) || JSSemantics.truthy(order["invoiceNum"]) {
+            return String(issued.prefix(10))
+        }
+        return invoiceDate(order)
+    }
+
     /// The day the invoice was ISSUED — `invoiceDate` in `lib/payment-terms.js`,
-    /// the one day the VAT summary, the accountant's CSV, the printed paper
-    /// and the due date all use (VAT is due on issued invoices, Oct 21 2026).
+    /// the one day the VAT summary, the accountant's CSV and the due date use
+    /// (the printed paper too, except a late-numbered job: `paperDate`) (VAT is due on issued invoices, Oct 21 2026).
     ///
     /// A job that began as a quote is invoiced when it is accepted:
     /// `quoteAcceptedAt`, else `clientApprovedAt` (JavaScript's `a || b`) — a

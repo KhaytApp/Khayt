@@ -109,6 +109,7 @@ extension Shop {
         let gone = words.callIt("mac.move_gone")
         var undo: [ChangedRecord] = []
         let owes = Flag()
+        let unreturned = GiftUnreturned()
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -116,13 +117,16 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 owes.on = false
+                unreturned.amount = 0
                 undo = try await Self.applyVoid(&root, id: id, reason: reason, logWaste: logWaste,
                                                 engine: engine, now: Date(), wasteId: Self.uid("W"),
                                                 today: Self.localDay(), wasteNote: note,
-                                                refused: refused, gone: gone, republish: owes)
+                                                refused: refused, gone: gone, republish: owes,
+                                                unreturned: unreturned)
             }
             registerMoveUndo(undo, named: words.callIt("inv.void_btn"))
             await load(source)
+            sayGiftUnreturned(unreturned)
             // A voided invoice is asked for nothing: the page and its `due` must say so (#85).
             if owes.on { await republishPortalIfPublished(id) }
             return true
@@ -139,7 +143,7 @@ extension Shop {
     static func applyVoid(_ root: inout [String: JSONValue], id: String, reason: String, logWaste: Bool,
                           engine: KhaytEngine, now: Date, wasteId: String, today: String,
                           wasteNote: String, refused: String, gone: String,
-                          republish: Flag? = nil) async throws -> [ChangedRecord] {
+                          republish: Flag? = nil, unreturned: GiftUnreturned? = nil) async throws -> [ChangedRecord] {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == id }) else {
             throw MoveRefused(sentence: gone)
@@ -149,7 +153,11 @@ extension Shop {
         guard out.ok else { throw MoveRefused(sentence: refused) }
         if out.republish == true { republish?.on = true }
         var undo: [ChangedRecord] = []
-        write(&root, "printLog", changed: [out.order], before: orders, into: &undo)
+        // The gift-card money back to its cards, in this write (#3211): the job written once, with
+        // what went back recorded on it.
+        let job = restoreGiftCards(&root, job: out.order, now: now, today: today, unreturned: unreturned,
+                                   settings: settings(root), into: &undo)
+        write(&root, "printLog", changed: [job], before: orders, into: &undo)
         if let waste = out.waste, case .object(var row) = waste {
             StoreWriter.stamp(&row)
             var log = rows(root, "wasteLog")
@@ -173,16 +181,24 @@ extension Shop {
 
     /// Issue a credit note, then show it to save or print.
     @discardableResult
-    func issueCreditNote(_ id: Order.ID, amount: Double, reason: String) async -> Bool {
+    /// `seenRoom`: the "up to" the sheet showed; if the job moved since, nothing is issued (`cn.room_changed`).
+    func issueCreditNote(_ id: Order.ID, amount: Double, reason: String, full: Bool = false,
+                         seenRoom: Double? = nil) async -> Bool {
         moveProblem = nil
         guard permitted("invoicing", "edit") else { return false }
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return false }
         guard let engine else { moveProblem = words.callIt("mac.move_no_engine"); return false }
         let nothing = words.callIt("cn.nothing_left")
+        let noAmount = words.callIt("cn.no_amount")
         let gone = words.callIt("mac.move_gone")
+        let code = orders.first { $0.id == id }.map { $0.currency.isEmpty ? currency : $0.currency } ?? currency
+        let roomChanged: (Double) -> String = { [words] now in
+            words.callIt("cn.room_changed", ["amount": .string(Money.text(now, code))])
+        }
         var undo: [ChangedRecord] = []
         var issued: JSONValue?
         let owes = Flag()
+        let unreturned = GiftUnreturned()
         // What this paper says about whom and what, frozen onto the note as
         // it is issued (#2977): the values it is printed with below.
         // With the invoice's seller VAT number and address (#3119): kept only
@@ -196,15 +212,19 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 owes.on = false
+                unreturned.amount = 0
                 let out = try await Self.applyCredit(&root, id: id, amount: amount, reason: reason,
                                                      engine: engine, now: Date(), noteId: Self.creditNoteId(),
-                                                     nothing: nothing, gone: gone,
-                                                     issued: snapshot, language: language, republish: owes)
+                                                     nothing: nothing, gone: gone, noAmount: noAmount, full: full,
+                                                     seenRoom: seenRoom, changed: roomChanged,
+                                                     issued: snapshot, language: language, republish: owes,
+                                                     unreturned: unreturned, today: Self.localDay())
                 undo = out.undo
                 issued = out.note
             }
             registerMoveUndo(undo, named: words.callIt("cn.title"))
             await load(source)
+            sayGiftUnreturned(unreturned)
             // The job owes less cash: the page and its `due` follow (#85).
             if owes.on { await republishPortalIfPublished(id) }
             if let issued { await showCreditNote(id, note: issued) }
@@ -225,9 +245,11 @@ extension Shop {
     /// The credit note's write, on a book in memory.
     static func applyCredit(_ root: inout [String: JSONValue], id: String, amount: Double, reason: String,
                             engine: KhaytEngine, now: Date, noteId: String,
-                            nothing: String, gone: String,
+                            nothing: String, gone: String, noAmount: String? = nil, full: Bool = false,
+                            seenRoom: Double? = nil, changed: ((Double) -> String)? = nil,
                             issued: [String: String]? = nil, language: String = "en",
-                            republish: Flag? = nil, year: Int? = nil)
+                            republish: Flag? = nil, year: Int? = nil, unreturned: GiftUnreturned? = nil,
+                            today: String? = nil)
         async throws -> (undo: [ChangedRecord], note: JSONValue?) {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == id }) else {
@@ -260,24 +282,29 @@ extension Shop {
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
                                               issued: kept, settings: live, language: language,
                                               counter: creditCounter(root), year: shopYear, book: orders,
-                                              tax: tax, stampInvoice: true, liveTax: liveTax)
-        guard out.ok else { throw MoveRefused(sentence: nothing) }
-        if out.republish == true { republish?.on = true }
-        // Whether the paper was issued with its ZATCA QR, kept on the snapshot
-        // (`zatcaQr`, "1" or "0") so a reprint follows the paper given, not
-        // today's switch, as the phone keeps it.
-        var written = out.order
-        var note = out.note
-        if kept != nil, case .object(var job) = out.order, case .array(var list)? = job["creditNotes"],
-           case .object(var made)? = list.last, case .object(var snap)? = made["issued"] {
-            snap["zatcaQr"] = .string(live["enableZatca"] == .bool(true) && taxed ? "1" : "0")
-            made["issued"] = .object(snap)
-            list[list.count - 1] = .object(made)
-            job["creditNotes"] = .array(list)
-            written = .object(job)
-            note = .object(made)
+                                              tax: tax, stampInvoice: true, liveTax: liveTax, full: full,
+                                              seenRoom: seenRoom)
+        // What the sheet showed is no longer what is left (#3317, as the desktop and the phone): nothing
+        // is issued, and the sentence names the room now, so a typed figure is never quietly held to it.
+        if !out.ok, out.error == "changed" {
+            throw MoveRefused(sentence: changed?(out.room ?? 0) ?? nothing)
         }
+        // No amount (and not in full, #3292) is its own refusal: "nothing left" would say the job is credited.
+        guard out.ok else { throw MoveRefused(sentence: out.error == "no_amount" ? (noAmount ?? nothing) : nothing) }
+        if out.republish == true { republish?.on = true }
+        // Whether the paper was issued with its ZATCA QR (`issued.zatcaQr`,
+        // "1" or "0") is written by the shared rule now (#3172,
+        // lib/invoice-reversal.js creditNote, handed the shop's settings in
+        // the engine's crossing), so a reprint follows the paper given. This
+        // used to be a Swift copy of the rule, which wrote a mark on LOST
+        // settings too, where the rule leaves it unset as the desktop does.
+        let note = out.note
         var undo: [ChangedRecord] = []
+        // Credited in full (the note set `creditedAt`): the gift-card money goes back to its cards in
+        // this write (#3211). A part credit leaves the job unreversed, and the rule gives nothing back.
+        // `today`: the shop's day, from which a card that had expired is reopened (#3243).
+        let written = restoreGiftCards(&root, job: out.order, now: now, today: today ?? localDay(now),
+                                       unreturned: unreturned, settings: live, into: &undo)
         write(&root, "printLog", changed: [written], before: orders, into: &undo)
         // The counter is written OUTSIDE the undo: Edit ▸ Undo takes the note
         // back but never its number, which may already be on a customer's paper.

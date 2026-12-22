@@ -13,6 +13,7 @@ struct OffsiteBackupSettings: View {
     let shop: Shop
     @State private var summary: (ready: Bool, text: String)?
     @State private var restoring = false
+    @State private var signingIn = false
 
     private var driveConnected: Bool { CloudLibrary.driveConnected(shop.settingsDict) }
 
@@ -25,9 +26,13 @@ struct OffsiteBackupSettings: View {
         @Bindable var state = shop.offsite
         Section(shop.words.callIt("mac.offsite_title")) {
             Text(shop.words.callIt("mac.offsite_why"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(shop.words.callIt("mac.offsite_on"), isOn: $state.settings.enabled)
+                // UI review B1: a switch that cannot work is not offered on. One already on stays
+                // switchable, so it can always be turned off.
+                .disabled(Self.switchLocked(keyMissing: shop.offsiteKeyProblem != nil,
+                                            enabled: state.settings.enabled))
             // Drive first, as on the library's pane above: the easy path.
             Picker(shop.words.callIt("mac.offsite_where"), selection: $state.settings.destination) {
                 Text(verbatim: "Google Drive").tag(OffsiteBackupState.Destination.drive)
@@ -37,7 +42,7 @@ struct OffsiteBackupSettings: View {
             if OffsiteBackupState.suggestsDrive(state.settings, driveConnected: driveConnected) {
                 HStack(alignment: .firstTextBaseline) {
                     Label(shop.words.callIt("mac.offsite_drive_suggest"), systemImage: "externaldrive.badge.icloud")
-                        .font(.callout).foregroundStyle(Role.text2)
+                        .font(TypeScale.body()).foregroundStyle(Role.text2)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: Space.md)
                     Button(shop.words.callIt("mac.offsite_use_drive")) { state.settings.destination = .drive }
@@ -51,9 +56,11 @@ struct OffsiteBackupSettings: View {
                     }
                 }
             }
-            if let summary {
+            // UI review B2: one blocker at a time, the key first. Where the book would go is said
+            // once there is a key to send it with.
+            if let summary, Self.showsSummary(ready: summary.ready, keyMissing: shop.offsiteKeyProblem != nil) {
                 Label(summary.text, systemImage: summary.ready ? "externaldrive" : "exclamationmark.triangle")
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(summary.ready ? AnyShapeStyle(.secondary) : AnyShapeStyle(Khayt.attention))
                     .lineLimit(3).truncationMode(.middle)
                     .fixedSize(horizontal: false, vertical: true)
@@ -63,21 +70,25 @@ struct OffsiteBackupSettings: View {
             // is the worst kind of backup.
             if let why = shop.offsiteKeyProblem {
                 Label(why, systemImage: "lock.slash")
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
+                // UI review B1: the pane said "sign in" and offered nowhere to do it.
+                if Self.offersSignIn(keyMissing: true, cloudConnected: Shop.cloudConnected(shop.settingsDict)) {
+                    Button(shop.words.callIt("mac.offsite_sign_in") + "\u{2026}") { signingIn = true }
+                }
             } else {
                 Label(shop.words.callIt("mac.offsite_encrypted"), systemImage: "lock")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             lastLine(state.status)
             if let problem = state.problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let note = state.note {
-                Text(note).font(.callout).foregroundStyle(Khayt.done)
+                Text(note).font(TypeScale.body()).foregroundStyle(Khayt.done)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -100,7 +111,18 @@ struct OffsiteBackupSettings: View {
             summary = await shop.offsiteDestinationSummary()
         }
         .shopSheet(isPresented: $restoring) { OffsiteRestoreSheet(shop: shop) }
+        .shopSheet(isPresented: $signingIn) { CloudSignInSheet(shop: shop) }
     }
+
+    /// The switch is held off while nothing could be sent; one already on is never locked on.
+    static func switchLocked(keyMissing: Bool, enabled: Bool) -> Bool { keyMissing && !enabled }
+
+    /// Sign in is offered where the missing key is because this Mac is not signed in at all; a
+    /// signed-in Mac whose key is locked is told to unlock it instead (`mac.offsite_needs_unlock`).
+    static func offersSignIn(keyMissing: Bool, cloudConnected: Bool) -> Bool { keyMissing && !cloudConnected }
+
+    /// The destination's line: always when it is ready; a destination problem only once the key is there.
+    static func showsSummary(ready: Bool, keyMissing: Bool) -> Bool { ready || !keyMissing }
 
     @ViewBuilder
     private func lastLine(_ status: OffsiteBackup.Status) -> some View {
@@ -109,17 +131,17 @@ struct OffsiteBackupSettings: View {
                     "when": .string(shop.words.say(at, Date.FormatStyle(date: .abbreviated, time: .shortened))),
                     "size": .string(Format.fileSize(Int64(status.lastBytes ?? 0)))]),
                   systemImage: "clock.arrow.circlepath")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
         } else {
             Label(shop.words.callIt("mac.offsite_never"), systemImage: "clock.arrow.circlepath")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
         }
         if let since = status.failingSince, let why = status.lastError {
             Label(shop.words.callIt("mac.offsite_failing", [
                     "when": .string(shop.words.say(since, Date.FormatStyle(date: .abbreviated, time: .shortened))),
                     "why": .string(why)]),
                   systemImage: "exclamationmark.triangle")
-                .font(.callout).foregroundStyle(Khayt.attention)
+                .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -156,9 +178,9 @@ struct OffsiteRestoreSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.offsite_restore_title")).font(.headline)
+            Text(shop.words.callIt("mac.offsite_restore_title")).font(TypeScale.title())
             Text(shop.words.callIt("mac.offsite_restore_explain"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Group {
@@ -189,10 +211,10 @@ struct OffsiteRestoreSheet: View {
             Text(shop.words.callIt("mac.restore_what"))
                 .fixedSize(horizontal: false, vertical: true)
             Text(shop.words.callIt("mac.restore_safety"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }

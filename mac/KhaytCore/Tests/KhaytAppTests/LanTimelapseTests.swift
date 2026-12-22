@@ -94,7 +94,7 @@ struct LanTimelapseTests {
         let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "Op")
         for (method, path, want) in [("GET", "/api/orders/J1/timelapse", 200), ("POST", "/api/orders/J1/timelapse/keep", 201)] {
             let headers = phone.headers(method, path)
-            let reply = try await bench.send(method, path, body: nil, headers: headers, timeout: 30)
+            let reply = try await bench.send(method, path, body: nil, headers: headers)
             #expect(reply.status == want, Comment(rawValue: path))
             let mac = try #require(reply.headers["x-khayt-reply-mac"], Comment(rawValue: path))
             #expect(mac == LanServer.replyMac(key: phone.key, nonce: headers["x-khayt-nonce"] ?? "", status: reply.status, body: reply.body),
@@ -103,6 +103,42 @@ struct LanTimelapseTests {
         // A viewer's refusal is signed too (the gate's); the PIN-only refusal is not: nobody's key was shown.
         let pin = try await bench.get("/api/orders/J1/timelapse", headers: ["x-khayt-pin": LanDeviceKeysTests.pin])
         #expect(pin.status == 403 && pin.headers["x-khayt-reply-mac"] == nil)
+    }
+
+    @Test("an API token beside a phone's device id and a nonce it chose gets the refusal UNSIGNED: no signature under that phone's key")
+    func tokenGetsNoSignature() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "Op")
+        let token = LanRestTests.withToken(bench, scopes: ["orders:read", "orders:write"])
+        for (method, path) in [("GET", "/api/orders/J1/timelapse"), ("POST", "/api/orders/J1/timelapse/keep")] {
+            // The phone's real headers (its id, a nonce), signature and all, plus the token.
+            var headers = phone.headers(method, path)
+            headers.merge(LanRestTests.bearer(token)) { _, b in b }
+            let reply = try await bench.send(method, path, body: nil, headers: headers)
+            #expect(reply.status == 403 && reply.text.contains("device-key-required"), Comment(rawValue: path))
+            #expect(reply.headers["x-khayt-reply-mac"] == nil, Comment(rawValue: path))
+        }
+        #expect(bench.lapseCalls.calls.isEmpty)
+    }
+
+    @Test("Keep takes no body and no other type, as the desktop: 413 and 415, both signed")
+    func keepTakesNoBody() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "Op")
+        let path = "/api/orders/J1/timelapse/keep"
+        let body = Data(#"{"file":"/etc/passwd"}"#.utf8)
+        var headers = phone.headers("POST", path, body: body)
+        headers["Content-Type"] = "application/json"
+        let sent = try await bench.send("POST", path, body: body, headers: headers)
+        #expect(sent.status == 413 && sent.text.contains("no-body-expected"))
+        #expect(sent.headers["x-khayt-reply-mac"] == LanServer.replyMac(key: phone.key, nonce: headers["x-khayt-nonce"] ?? "", status: sent.status, body: sent.body))
+        var typed = phone.headers("POST", path)
+        typed["Content-Type"] = "text/plain"
+        let wrong = try await bench.send("POST", path, body: nil, headers: typed)
+        #expect(wrong.status == 415 && wrong.text.contains("unsupported-type"))
+        #expect(wrong.headers["x-khayt-reply-mac"] == LanServer.replyMac(key: phone.key, nonce: typed["x-khayt-nonce"] ?? "", status: wrong.status, body: wrong.body))
     }
 
     @Test("a paired slicer is refused both; the rule names the scopes and the wrong direction is the owner's")

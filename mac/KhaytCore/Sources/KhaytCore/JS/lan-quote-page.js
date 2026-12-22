@@ -11,6 +11,14 @@
  */
 (function (global) {
 
+/** JSON safe to sit inside an inline <script>: the server's `scriptSafeJson` (lib/lan-order-page.js). */
+function scriptSafeJson(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+}
+
 /** 2·n hex characters from n random bytes. */
 function randomHex(bytes) {
   const buf = new Uint8Array(bytes);
@@ -132,7 +140,7 @@ function renderLanQuoteApprovalPage({
           btn.disabled = true;
           btn.textContent = 'Submitting…';
           try {
-            const r = await fetch(${JSON.stringify(approvePath)}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'approve', approvalToken: ${JSON.stringify(approvalToken)} }) });
+            const r = await fetch(${scriptSafeJson(approvePath)}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'approve', approvalToken: ${scriptSafeJson(approvalToken)} }) });
             if (r.ok) { location.reload(); return; }
             btn.disabled = false;
             btn.textContent = '✅ Approve Quote';

@@ -49,6 +49,22 @@ struct PrinterNeedsTests {
         return .object(o)
     }
 
+    @Test("the shared needs vectors, through the Mac's engine: the desktop's lib/printer-needs.js answers the same")
+    func needsVectors() async throws {
+        let cases = try Self.cases("printer-needs-vectors.json")
+        #expect(cases.count >= 10)
+        for c in cases {
+            let i = Self.obj(c["input"])
+            let machines: [JSONValue] = { if case .array(let a)? = i["machines"] { return a }; return [] }()
+            let orders: [JSONValue] = { if case .array(let a)? = i["orders"] { return a }; return [] }()
+            let polled: [String: [JSONValue]] = Self.obj(i["polled"]).compactMapValues { if case .array(let a) = $0 { return a }; return nil }
+            let needs = try await Self.engine.printerNeeds(machines: machines, cache: Self.obj(i["cache"]), polled: polled,
+                                                           completions: i["completions"], orders: orders)
+            let got = JSONValue.object(needs.mapValues { .object(["problems": .array($0.problems), "waiting": .array($0.waiting)]) })
+            #expect(got == c["expect"], Self.why(c))
+        }
+    }
+
     @Test("needs per printer: polled problems, a state word, a stored completion, and nothing for a printer never linked")
     func needs() async throws {
         let runout: JSONValue = .object(["code": .string("filament-runout"), "severity": .string("serious"),

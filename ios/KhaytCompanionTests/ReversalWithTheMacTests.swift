@@ -84,12 +84,14 @@ final class ReversalWithTheMacTests: XCTestCase {
         XCTAssertNotNil(id)
         XCTAssertEqual(try credits().count, 1)
         XCTAssertEqual(api.pendingCount, 0)
-        XCTAssertEqual(ReversalMac.asked.first, "GET /api/store", "the Mac's copy is read first")
+        // The signed "store-seal" question (`learnStoreSeal`) may go before it: a read that changes nothing.
+        XCTAssertEqual(ReversalMac.asked.first { $0 != "GET /api/devices/self" }, "GET /api/store",
+                       "the Mac's copy is read first")
     }
 
     func testNothingElseSendsOrPullsWhileTheBookIsHeld() async throws {
         let api = client()
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
         _ = try await api.holdingTheBook { _ in
             let sent = try await api.sendPendingChanges()
             XCTAssertNil(sent, "a background send passes while the book is held")
@@ -108,7 +110,7 @@ final class ReversalWithTheMacTests: XCTestCase {
     /// rather than spinning on the main actor until its wait runs out.
     func testAHoldWaitingIsCancelledNotSpun() async throws {
         let api = client()
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
         ReversalMac.hangPosts = true
         // A background send under way that does not finish.
         let send = Task { @MainActor in try await api.sendPendingChanges() }
@@ -168,7 +170,7 @@ final class ReversalWithTheMacTests: XCTestCase {
             _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
             XCTFail("credited twice")
         } catch {
-            XCTAssertEqual(error.localizedDescription, L10n.format("reversal.credit.changed", Money.text(140, nil)))
+            XCTAssertEqual(error.localizedDescription, L10n.format("cn.room_changed", Money.text(140, nil)))
         }
         XCTAssertEqual(ReversalMac.posts, sent, "nothing more was sent")
         let ids = try credits().compactMap { n -> String? in
@@ -207,7 +209,7 @@ final class ReversalWithTheMacTests: XCTestCase {
         let held = book!
         ReversalMac.failPosts = true
         ReversalMac.onPost = {
-            try? held.update { root in
+            try? held.edit(.test) { root in
                 guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
                 o["notes"] = .string("moved"); rows[0] = .object(o); root["printLog"] = .array(rows)
             }
@@ -255,7 +257,7 @@ final class ReversalWithTheMacTests: XCTestCase {
             _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
             XCTFail("issued against a room that moved")
         } catch {
-            XCTAssertEqual(error.localizedDescription, L10n.format("reversal.credit.changed", Money.text(30, nil)))
+            XCTAssertEqual(error.localizedDescription, L10n.format("cn.room_changed", Money.text(30, nil)))
         }
         XCTAssertEqual(ReversalMac.posts, 0)
         XCTAssertEqual(try credits().count, 1, "only the Mac's note")

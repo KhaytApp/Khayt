@@ -82,7 +82,7 @@ struct BnplSettings: View {
                 field("bnpl.country", text: $draft.tamara.country, prompt: "SA")
             }
             Text(shop.words.callIt("mac.bnpl_note"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(shop.words.callIt("common.save")) { Task { await save() } }
@@ -111,7 +111,7 @@ struct BnplSettings: View {
                 .frame(maxWidth: 240)
         }
         if stored.contains(path) && text.wrappedValue.isEmpty {
-            Toggle(shop.words.callIt("mac.bnpl_forget"), isOn: forget).font(.caption)
+            Toggle(shop.words.callIt("mac.bnpl_forget"), isOn: forget).font(TypeScale.caption())
         }
     }
 

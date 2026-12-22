@@ -620,11 +620,17 @@
       // the refund or carry is undone first (refused, nothing changed).
       const owed = Pay0.owedBackOf(order, Array.isArray(c.orders) ? c.orders : [order], c);
       if (owed + 0.0005 < over) return { ok: false, amount: 0, refused: 'already_refunded' };
-      const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : {};
-      const receipts = (Array.isArray(op.receipts) ? op.receipts : []).filter((x) => !(x && String(x.key) === String(key)));
-      const refunds = Array.isArray(op.refunds) ? op.refunds : [];
-      if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
-      else delete order.overpaid;
+      // A DATED REVERSAL on the day it is undone (#3108 phase 2 review), never a deletion: the receipt
+      // keeps its day in any period already exported.
+      if (typeof Pay0.reverseKeptReceipt === 'function') {
+        Pay0.reverseKeptReceipt(order, key, typeof Pay0.correctionDay === 'function' ? Pay0.correctionDay(c) : null);
+      } else {
+        const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : {};
+        const receipts = (Array.isArray(op.receipts) ? op.receipts : []).filter((x) => !(x && String(x.key) === String(key)));
+        const refunds = Array.isArray(op.refunds) ? op.refunds : [];
+        if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
+        else delete order.overpaid;
+      }
     }
     let paid;
     if (exact) {
@@ -638,9 +644,11 @@
     } else {
       paid = Math.max(0, cents((+order.paidAmount || 0) - back));
     }
-    order.paidAmount = paid;
-    if (!(paid > 0)) { order.paidAt = null; order.paymentMethod = null; }
     const Pay = sibling('KhaytOrderPayment');
+    // Logged as a lowering on the day it is taken back (#3108 phase 2 review 1).
+    if (Pay && typeof Pay.lowerPaid === 'function' && paid < (+order.paidAmount || 0)) Pay.lowerPaid(order, paid, c, 'lowered');
+    else order.paidAmount = paid;
+    if (!(paid > 0)) { order.paidAt = null; order.paymentMethod = null; }
     if (Pay && typeof Pay.statusOf === 'function') order.paymentStatus = Pay.statusOf(order, c);
     entry.outcome = 'undone';
     if (c.now) entry.undoneAt = String(c.now);

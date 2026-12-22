@@ -437,6 +437,8 @@ final class ConnectionSettings: ObservableObject {
         pin = ""
         macIdentityKey = ""
         device = nil
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.storeSealKey)
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.signsDeltasKey)
         KeychainHelper.delete(Keys.pinKeychain)
         signedOutByMac = true
         needsPairAgain = false
@@ -472,6 +474,8 @@ final class ConnectionSettings: ObservableObject {
         Task { await LibraryThumbs.shared.clear() }
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.picturesKeptAtKey)
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.macSettingsAtKey)
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.storeSealKey)
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.signsDeltasKey)
         SyncDiagnostics.forget()
         // And the book, which is the same argument with more in it: the cache
         // holds the answers this phone happened to ask for, the book holds the

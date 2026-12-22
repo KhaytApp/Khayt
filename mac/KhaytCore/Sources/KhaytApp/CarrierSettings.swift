@@ -34,7 +34,7 @@ struct CarrierSettings: View {
     var body: some View {
         Section(shop.words.callIt("ship.section")) {
             Text(shop.words.callIt("mac.carriers_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(carriers.filter { $0.id != "manual" }) { carrier in
                 VStack(alignment: .leading, spacing: 6) {
@@ -59,7 +59,7 @@ struct CarrierSettings: View {
                         if let base = shop.lanURL {
                             LabeledContent(shop.words.callIt("ship.webhook_url")) {
                                 Text(base + "api/webhook/" + carrier.id)
-                                    .font(.caption.monospaced()).textSelection(.enabled)
+                                    .font(TypeScale.caption().monospaced()).textSelection(.enabled)
                             }
                         }
                     }

@@ -228,6 +228,6 @@ test('the job page: ONE owed-back card, on a live job too (Figma 223:154); a voi
   assert.match(jp, /const lines = \[reversed \? pavLine\(o\) : '', overpaidLine\(o\)\]\.filter\(Boolean\);/);
   assert.match(jp, /\(owedBack > 0 \|\| excess > 0\) && lines\.length \?/);
   assert.match(jp, /t\(reversed \? 'jp\.pav_sub' : 'jp\.overpaid_sub'\)/);
-  assert.match(jp, /\$\{reversed \? `<button type="button" class="btn small" data-jp="pav-reinvoice">/);
+  assert.match(jp, /\$\{reversed \? html`<button type="button" class="btn small" data-jp="pav-reinvoice">/);
   assert.match(jp, /step="\$\{amountStep\(o\)\}"/);
 });

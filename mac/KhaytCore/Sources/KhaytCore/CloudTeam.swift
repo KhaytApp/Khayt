@@ -15,7 +15,26 @@ public enum CloudTeam {
         public let email: String
         public let role: String
         public let verified: Bool?
+        /// Whether this member may watch the printers' cameras away from the
+        /// shop (khayt-cloud #295). Always true for owner, manager and
+        /// operator; for a viewer it is the owner's switch, off by default.
+        /// Nil from a cloud older than the switch.
+        public var canWatchCameras: Bool?
         public var id: String { email }
+        public init(email: String, role: String, verified: Bool?, canWatchCameras: Bool? = nil) {
+            self.email = email; self.role = role; self.verified = verified; self.canWatchCameras = canWatchCameras
+        }
+        private enum Keys: String, CodingKey { case email, role, verified, canWatchCameras }
+        /// A flag that is not a JSON boolean reads as absent, like the
+        /// desktop's `cell` (member-cameras vectors), instead of failing
+        /// the whole list.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            email = try c.decode(String.self, forKey: .email)
+            role = try c.decode(String.self, forKey: .role)
+            verified = try? c.decodeIfPresent(Bool.self, forKey: .verified)
+            canWatchCameras = try? c.decodeIfPresent(Bool.self, forKey: .canWatchCameras)
+        }
     }
 
     public struct Device: Decodable, Sendable, Equatable, Identifiable {
@@ -76,6 +95,47 @@ public enum CloudTeam {
         _ = try await send(connection, token, "DELETE", "/members/" + email.uriComponent, fetch: fetch)
     }
 
+    /// What `PUT /members/{email}/role` answers (khayt-cloud #298).
+    public struct RoleChange: Decodable, Sendable, Equatable {
+        public let email: String
+        public let role: String
+        /// The role before; equal to `role` when nothing changed.
+        public let previous: String?
+        /// False when the member already had that role (a no-op 200).
+        public let changed: Bool?
+    }
+
+    /// Give a member another role (khayt-cloud #298): the owner any of
+    /// `invitableRoles`, a manager only operator ↔ viewer. The cloud decides;
+    /// refusals keep its reason (`owner-only`, `owner`, `no-member`,
+    /// `bad-role`, `changed`, `role`, 429 `role-change`). Becoming a viewer
+    /// turns "Can watch cameras" off, so the caller reads the members again.
+    public static func setRole(_ email: String, role: String, _ connection: CloudReader.Connection,
+                               token: String, fetch: S3.Fetch) async throws -> RoleChange {
+        let data = try await send(connection, token, "PUT", "/members/" + email.uriComponent + "/role",
+                                  body: ["role": role], fetch: fetch)
+        return try decode(RoleChange.self, data)
+    }
+
+    /// The owner turns a viewer's "Can watch cameras" on or off. Turning it
+    /// off ends that viewer's camera leases at once. Owner sign-in only.
+    /// Never throws: every outcome, a lost connection included, is an
+    /// answer the row reads (`MemberCameras.answer`).
+    public static func setCameras(_ email: String, allowed: Bool, _ connection: CloudReader.Connection,
+                                  token: String, fetch: S3.Fetch) async -> MemberCameras.Answer {
+        guard var request = try? CloudReader.request(connection, token: token, method: "PUT",
+                                                     tail: "/members/" + email.uriComponent + "/cameras"),
+              let body = try? JSONSerialization.data(withJSONObject: MemberCameras.body(allowed) ?? [:]) else {
+            return .refused(.unexpected)
+        }
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        guard let (data, response) = try? await fetch(request) else {
+            return MemberCameras.answer(status: nil, body: nil, sentEmail: email)
+        }
+        return MemberCameras.answer(status: S3.status(response), body: data, sentEmail: email)
+    }
+
     public static func devices(_ connection: CloudReader.Connection, token: String,
                                fetch: S3.Fetch) async throws -> [Device] {
         struct List: Decodable { let devices: [Device] }
@@ -86,6 +146,24 @@ public enum CloudTeam {
     public static func signOut(device id: String, _ connection: CloudReader.Connection, token: String,
                                fetch: S3.Fetch) async throws {
         _ = try await send(connection, token, "DELETE", "/devices/" + id.uriComponent, fetch: fetch)
+    }
+
+    /// `POST /v1/account/leave` (khayt-cloud, since 2026-12-09): a member leaves the shop's team
+    /// themselves, with their OWN password. Not under `/v1/shops/`, so it is built here rather than
+    /// by `CloudReader.request`. The cloud deletes the account and revokes every one of its device
+    /// tokens, this one included, so the caller signs out after a 200. The password goes in this one
+    /// body and nowhere else. Refusals keep the cloud's reason: `wrong-password` (403), `owner` and
+    /// `not-member` (409), `no-account` and `web-token` (403), and a 429 for too many tries.
+    public static func leave(password: String, _ connection: CloudReader.Connection, token: String,
+                             fetch: S3.Fetch) async throws {
+        var request = try CloudPlans.plain(connection.url, "/v1/account/leave")
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["shopId": connection.shopId, "password": password])
+        let (data, response) = try await fetch(request)
+        let code = S3.status(response)
+        guard (200..<300).contains(code) else { throw refusal(code, data) }
     }
 
     // MARK: - Plumbing
@@ -99,12 +177,14 @@ public enum CloudTeam {
         }
         let (data, response) = try await fetch(request)
         let code = S3.status(response)
-        guard (200..<300).contains(code) else {
-            let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            throw Refusal(status: code, error: (o?["error"] as? String) ?? "",
-                          reason: (o?["reason"] as? String) ?? "")
-        }
+        guard (200..<300).contains(code) else { throw refusal(code, data) }
         return data
+    }
+
+    /// A refused answer: the cloud's sentence and, where the route gives one, its reason.
+    static func refusal(_ code: Int, _ data: Data) -> Refusal {
+        let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return Refusal(status: code, error: (o?["error"] as? String) ?? "", reason: (o?["reason"] as? String) ?? "")
     }
 
     static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {

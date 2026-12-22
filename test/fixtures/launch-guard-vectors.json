@@ -1,0 +1,218 @@
+{
+  "about": "lib/launch-guard.js: what a file handed to the system to open really is, from its first bytes (launcherKind: null for a document; a PE needs \"PE\\0\\0\" where e_lfanew points), and whether a macOS FinderInfo marks it a Finder alias (finderInfoIsAlias: finderFlags at offset 8, kIsAlias 0x8000). Every expected value written by hand in the generator.",
+  "headBytes": 4096,
+  "launcherKind": [
+    {
+      "name": "ascii STL",
+      "head": "736f6c696420627261636b65740a20206661636574206e6f726d616c2030203020310a",
+      "kind": null
+    },
+    {
+      "name": "binary STL, exporter header",
+      "head": "4578706f727465642066726f6d205072757361536c696365722020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020",
+      "kind": null
+    },
+    {
+      "name": "binary STL, zero header",
+      "head": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "kind": null
+    },
+    {
+      "name": "3MF (a zip)",
+      "head": "504b030414000000080000000000",
+      "kind": null
+    },
+    {
+      "name": "OBJ with a comment",
+      "head": "2320426c656e64657220342e320a6d746c6c696220706172742e6d746c0a6f20506172740a762030203020300a",
+      "kind": null
+    },
+    {
+      "name": "G-code",
+      "head": "3b2067656e657261746564206279204f726361536c696365720a4732380a",
+      "kind": null
+    },
+    {
+      "name": "PDF",
+      "head": "255044462d312e370a",
+      "kind": null
+    },
+    {
+      "name": "PNG",
+      "head": "89504e470d0a1a0a0000000d49484452",
+      "kind": null
+    },
+    {
+      "name": "JPEG",
+      "head": "ffd8ffe000104a464946",
+      "kind": null
+    },
+    {
+      "name": "CSV",
+      "head": "69642c6e616d650a312c4e6f7572610a",
+      "kind": null
+    },
+    {
+      "name": "HTML",
+      "head": "3c21646f63747970652068746d6c3e3c68746d6c3e",
+      "kind": null
+    },
+    {
+      "name": "empty file",
+      "head": "",
+      "kind": null
+    },
+    {
+      "name": "text that mentions a desktop entry later",
+      "head": "6e6f7465730a5b4465736b746f7020456e7472795d0a",
+      "kind": null
+    },
+    {
+      "name": "any text that starts #! is a script",
+      "head": "23216e6f742066697273740a",
+      "kind": "shebang"
+    },
+    {
+      "name": "ELF program",
+      "head": "7f454c46020101000000000000000000",
+      "kind": "elf"
+    },
+    {
+      "name": "Mach-O 64",
+      "head": "cffaedfe0c000001",
+      "kind": "mach-o"
+    },
+    {
+      "name": "Mach-O 32",
+      "head": "cefaedfe07000000",
+      "kind": "mach-o"
+    },
+    {
+      "name": "universal binary",
+      "head": "cafebabe00000002",
+      "kind": "mach-o"
+    },
+    {
+      "name": "Windows program",
+      "head": "4d5a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000050450000000000000000000000000000",
+      "kind": "pe"
+    },
+    {
+      "name": "a CSV that starts \"MZ\" (a postcode column)",
+      "head": "4d5a2c4d757a61686d697961680a52592c5269796164680a",
+      "kind": null
+    },
+    {
+      "name": "\"MZ\" whose e_lfanew points at no PE signature",
+      "head": "4d5a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "kind": null
+    },
+    {
+      "name": "\"MZ\" whose e_lfanew points past the head",
+      "head": "4d5a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "kind": null
+    },
+    {
+      "name": "universal binary, 64-bit",
+      "head": "cafebabf00000002",
+      "kind": "mach-o"
+    },
+    {
+      "name": "universal binary, little-endian",
+      "head": "bebafeca02000000",
+      "kind": "mach-o"
+    },
+    {
+      "name": "universal binary 64, little-endian",
+      "head": "bfbafeca02000000",
+      "kind": "mach-o"
+    },
+    {
+      "name": "script after a UTF-8 BOM",
+      "head": "efbbbf23212f62696e2f73680a",
+      "kind": "shebang"
+    },
+    {
+      "name": "script",
+      "head": "23212f62696e2f73680a6f70656e202d612043616c63756c61746f720a",
+      "kind": "shebang"
+    },
+    {
+      "name": ".desktop entry",
+      "head": "5b4465736b746f7020456e7472795d0a547970653d4170706c69636174696f6e0a457865633d7863616c630a",
+      "kind": "desktop-entry"
+    },
+    {
+      "name": ".desktop entry with a BOM, comments and blank lines",
+      "head": "efbbbf23206d61646520686572650a0a20205b4465736b746f7020456e7472795d20200a457865633d780a",
+      "kind": "desktop-entry"
+    },
+    {
+      "name": ".desktop entry, other case",
+      "head": "5b6465736b746f7020656e7472795d0a457865633d780a",
+      "kind": "desktop-entry"
+    },
+    {
+      "name": "Windows shortcut (.lnk)",
+      "head": "4c0000000114020000000000c0000000000000469b00080020000000",
+      "kind": "windows-shortcut"
+    },
+    {
+      "name": "internet shortcut (.url)",
+      "head": "5b496e7465726e657453686f72746375745d0d0a55524c3d66696c653a2f2f2f433a2f57696e646f77732f53797374656d33322f63616c632e6578650d0a",
+      "kind": "internet-shortcut"
+    },
+    {
+      "name": "internet shortcut, after a ; comment",
+      "head": "3b20780d0a5b496e7465726e657453686f72746375745d0d0a",
+      "kind": "internet-shortcut"
+    },
+    {
+      "name": "macOS bookmark (Finder alias data)",
+      "head": "626f6f6b000000006d61726b0000000000000000",
+      "kind": "mac-bookmark"
+    },
+    {
+      "name": "\"book\" without the bookmark layout",
+      "head": "626f6f6b6d61726b7320666f72207468652073686f700a",
+      "kind": null
+    }
+  ],
+  "finderInfoIsAlias": [
+    {
+      "name": "no flags",
+      "hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "alias": false
+    },
+    {
+      "name": "kIsAlias (0x8000)",
+      "hex": "0000000000000000800000000000000000000000000000000000000000000000",
+      "alias": true
+    },
+    {
+      "name": "alias with other flags, xattr -px layout",
+      "hex": "00 00 00 00 00 00 00 00 84 00 00 00 00 00 00 00\n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n",
+      "alias": true
+    },
+    {
+      "name": "custom icon only (0x0400)",
+      "hex": "0000000000000000040000000000000000000000000000000000000000000000",
+      "alias": false
+    },
+    {
+      "name": "type and creator set, no alias flag",
+      "hex": "5445585454545854000000000000000000000000000000000000000000000000",
+      "alias": false
+    },
+    {
+      "name": "too short",
+      "hex": "0000",
+      "alias": false
+    },
+    {
+      "name": "the alias flag beside another (0x8100)",
+      "hex": "0000000000000000810000000000000000000000000000000000000000000000",
+      "alias": true
+    }
+  ]
+}

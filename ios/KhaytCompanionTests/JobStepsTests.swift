@@ -130,7 +130,7 @@ final class JobStepsTests: XCTestCase {
         let stamped = try await api.quoteShareEnded(orderId: id, completed: true)
         XCTAssertTrue(stamped)
         guard case .string(let at)? = try sharedAt(book, id) else { return XCTFail("no quoteSharedAt") }
-        XCTAssertNotNil(ISO8601DateFormatter().date(from: at))
+        XCTAssertNotNil(ISO8601DateFormatter.khaytLenient(at), "a book stamp, milliseconds as toISOString writes them")
         let step2 = await api.nextSteps(orderId: id)
         XCTAssertEqual(step2?.primary?.code, "take_job", "a shared quote leads with Take job")
         // A second share keeps the first stamp.

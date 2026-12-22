@@ -41,7 +41,74 @@ enum SampleShop {
         return settings.merging(["mode": .string(mode)]) { _, new in new }
     }
 
-    static func book(now: Date = Date(), mode: String? = nil) -> [String: JSONValue] {
+    /// The sample's finished-print photos, drawn rather than shipped: a print
+    /// on a dark bed in its filament's colour, as a 240 px JPEG data URL the
+    /// way both apps keep a thumbnail inside the job (`printPhotos`). Without
+    /// them the portfolio of the sample shop was empty, and the job pages had
+    /// no photo to show (`sample-data-must-span-its-cases`).
+    static func samplePhotos(_ looks: [(hue: Double, shape: Int)], source: String) -> JSONValue {
+        .array(looks.compactMap { look in
+            let size = CGSize(width: 240, height: 240)
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+                let g = ctx.cgContext
+                UIColor(white: 0.16, alpha: 1).setFill(); g.fill(CGRect(origin: .zero, size: size))
+                UIColor(white: 0.24, alpha: 1).setStroke(); g.setLineWidth(1)
+                for i in stride(from: 0.0, through: 240.0, by: 24.0) {
+                    g.move(to: CGPoint(x: i, y: 0)); g.addLine(to: CGPoint(x: i, y: 240))
+                    g.move(to: CGPoint(x: 0, y: i)); g.addLine(to: CGPoint(x: 240, y: i))
+                }
+                g.strokePath()
+                let body = UIColor(hue: look.hue, saturation: 0.55, brightness: 0.85, alpha: 1)
+                let shade = UIColor(hue: look.hue, saturation: 0.65, brightness: 0.55, alpha: 1)
+                let r: CGRect
+                let path: UIBezierPath
+                switch look.shape % 3 {
+                case 0: r = CGRect(x: 60, y: 50, width: 120, height: 140); path = UIBezierPath(roundedRect: r, cornerRadius: 26)
+                case 1: r = CGRect(x: 40, y: 70, width: 160, height: 100); path = UIBezierPath(ovalIn: r)
+                default: r = CGRect(x: 50, y: 60, width: 140, height: 120); path = UIBezierPath(roundedRect: r, cornerRadius: 10)
+                }
+                shade.setFill(); UIBezierPath(roundedRect: r.offsetBy(dx: 6, dy: 8), cornerRadius: 20).fill()
+                body.setFill(); path.fill()
+                UIColor(white: 1, alpha: 0.22).setStroke(); g.setLineWidth(2)
+                for k in 1..<6 { let y = r.minY + CGFloat(k) * r.height / 6; g.move(to: CGPoint(x: r.minX + 8, y: y)); g.addLine(to: CGPoint(x: r.maxX - 8, y: y)) }
+                g.strokePath()
+            }
+            guard let jpeg = image.jpegData(compressionQuality: 0.8) else { return nil }
+            return .object(["thumb": .string("data:image/jpeg;base64," + jpeg.base64EncodedString()),
+                            "source": .string(source)])
+        })
+    }
+
+    /// The sample's job and customer names in Arabic. A sample shop opened
+    /// in Arabic read «ورشة تجريبية» over English jobs ("Planter"), Dev Hub,
+    /// Dec 9. Written in the language the app is in when the sample opens.
+    static let arabicNames: [String: String] = [
+        "Drone arm set": "طقم ذراع طائرة مسيّرة", "Cable clips": "مشابك كابلات",
+        "Aligner trays": "قوالب تقويم أسنان", "Phone stand": "حامل جوال",
+        "Terrain tiles": "بلاطات تضاريس", "Enclosure lid": "غطاء صندوق",
+        "Bracket v3": "حامل تثبيت v3", "Trophy bases": "قواعد كؤوس",
+        "Prototype housing": "غلاف نموذج أولي", "Planter": "أصيص نباتات",
+        "Gear housing": "غلاف تروس", "Crown models": "نماذج تيجان أسنان",
+        "Dice tower": "برج نرد",
+        "Acme Robotics": "أكمي للروبوتات", "Northside Dental": "عيادة نورث سايد للأسنان",
+        "Maya Chen": "مايا تشن", "Tabletop Guild": "نادي ألعاب الطاولة", "Omar Haddad": "عمر حداد",
+    ]
+
+    static func book(now: Date = Date(), mode: String? = nil,
+                     language: String = L10n.engineLanguage) -> [String: JSONValue] {
+        let arabic = language == "ar"
+        func named(_ s: String) -> String { arabic ? (arabicNames[s] ?? s) : s }
+        /// A customer in Arabic: the resolved `name` the app shows first, and
+        /// `nameAr`, beside the English `nameEn` the desk keeps.
+        func localised(_ clients: [JSONValue]) -> [JSONValue] {
+            guard arabic else { return clients }
+            return clients.map { v in
+                guard case .object(var c) = v, case .string(let en)? = c["nameEn"], let ar = arabicNames[en] else { return v }
+                c["name"] = .string(ar); c["nameAr"] = .string(ar)
+                return .object(c)
+            }
+        }
         let cal = Calendar(identifier: .gregorian)
         let f = DateFormatter()
         f.calendar = cal; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
@@ -51,8 +118,8 @@ enum SampleShop {
                    placed: Int, due: Int?, price: Double, paid: Double, material: String, qty: Int,
                    machine: (String, String)? = nil, extra: [String: JSONValue] = [:]) -> JSONValue {
             var o: [String: JSONValue] = [
-                "id": .string(id), "status": .string(status), "project": .string(project),
-                "client": .string(client), "clientId": .string(clientId), "date": day(placed),
+                "id": .string(id), "status": .string(status), "project": .string(named(project)),
+                "client": .string(named(client)), "clientId": .string(clientId), "date": day(placed),
                 "price": .number(price), "paidAmount": .number(paid), "material": .string(material),
                 "parts": .array([.object(["qty": .number(Double(qty))])]), "priority": .bool(false),
                 "rev": .number(1),
@@ -154,14 +221,14 @@ enum SampleShop {
                                  "deferUntilHours": .null,
                                  "deferUntilAt": .string(StoreWriter.iso(now.addingTimeInterval(3 * 86_400)))]),
             ]),
-            "clients": .array([
+            "clients": .array(localised([
                 .object(["id": .string("C-1"), "nameEn": .string("Acme Robotics"), "phone": .string("+15555550101"), "rev": .number(1),
                          "plugins": .object([lamhaId: .object(["city": .string("Riyadh")])])]),
                 .object(["id": .string("C-2"), "nameEn": .string("Northside Dental"), "email": .string("lab@example.com"), "rev": .number(1)]),
                 .object(["id": .string("C-3"), "nameEn": .string("Maya Chen"), "phone": .string("+15555550142"), "rev": .number(1)]),
                 .object(["id": .string("C-4"), "nameEn": .string("Tabletop Guild"), "rev": .number(1)]),
                 .object(["id": .string("C-5"), "nameEn": .string("Omar Haddad"), "rev": .number(1)]),
-            ]),
+            ])),
             "printLog": .array([
                 order("S-1041", "printing", "Drone arm set", "Acme Robotics", "C-1", placed: -3, due: 1, price: 180, paid: 90, material: "PETG", qty: 4, machine: x1c),
                 order("S-1042", "printing", "Cable clips", "Tabletop Guild", "C-4", placed: -2, due: 2, price: 45, paid: 0, material: "PLA", qty: 40, machine: mk4),
@@ -193,20 +260,24 @@ enum SampleShop {
                 // metered too little, which shows nothing.
                 order("S-1038", "completed", "Planter", "Maya Chen", "C-3", placed: 0, due: 0, price: 35, paid: 35, material: "PLA", qty: 1,
                       machine: mk4,
-                      extra: ["completedAt": .string(f.string(from: now) + "T08:30:00.000Z"),
+                      extra: ["printPhotos": samplePhotos([(0.33, 0), (0.30, 1)], source: "printer"),
+                              "completedAt": .string(f.string(from: now) + "T08:30:00.000Z"),
                               "actualPrintTime": .number(2.6),
                               "actualEnergyWh": .number(318.4),
                               "actualEnergy": energy(coveredS: 9_540, spanS: 9_540, samples: 160)]),
                 order("S-1036", "completed", "Gear housing", "Acme Robotics", "C-1", placed: -12, due: -5, price: 150, paid: 150, material: "Nylon", qty: 3,
                       machine: x1c,
-                      extra: ["actualPrintTime": .number(9.4),
+                      extra: ["printPhotos": samplePhotos([(0.58, 2)], source: "shop"),
+                              "actualPrintTime": .number(9.4),
                               "actualEnergyWh": .number(1_712.6),
                               "actualEnergy": energy(coveredS: 33_100, spanS: 34_480, samples: 552, gaps: 1)]),
                 order("S-1031", "completed", "Crown models", "Northside Dental", "C-2", placed: -20, due: -14, price: 310, paid: 310, material: "Resin", qty: 8,
                       machine: saturn,
-                      extra: ["actualEnergyWh": .number(96.2),
+                      extra: ["printPhotos": samplePhotos([(0.10, 3), (0.12, 4)], source: "phone"),
+                              "actualEnergyWh": .number(96.2),
                               "actualEnergy": energy(coveredS: 4_100, spanS: 10_800, samples: 70, gaps: 3)]),
-                order("S-1024", "completed", "Dice tower", "Tabletop Guild", "C-4", placed: -40, due: -33, price: 55, paid: 55, material: "PLA", qty: 1),
+                order("S-1024", "completed", "Dice tower", "Tabletop Guild", "C-4", placed: -40, due: -33, price: 55, paid: 55, material: "PLA", qty: 1,
+                      extra: ["printPhotos": samplePhotos([(0.75, 5)], source: "printer")]),
             ]),
             // Three low, each bought from someone else, so the shopping list
             // (`lib/reorder.js shoppingList`) has three suppliers: the PLA by
@@ -608,6 +679,43 @@ enum SampleShop {
     }
 
     /// A supplier in the shape every app writes one (`BookWriter.addSupplier`).
+    /// The sample book as a debug launch asks for it: with `-KhaytOrderShot YES`,
+    /// purchase orders on the On order card (frame 558:3). Unchanged in release.
+    static func forScreenshots(_ store: [String: JSONValue], _ defaults: UserDefaults = .standard) -> [String: JSONValue] {
+        #if DEBUG
+        return defaults.bool(forKey: "KhaytOrderShot") ? withPurchaseOrders(store) : store
+        #else
+        return store
+        #endif
+    }
+
+    #if DEBUG
+    /// The book with three purchase orders on it, for `-KhaytOrderShot`
+    /// (frame 558:3): one placed, one part received, one draft.
+    static func withPurchaseOrders(_ store: [String: JSONValue]) -> [String: JSONValue] {
+        func order(_ id: String, _ item: String, _ name: String, _ supplier: String, received: Double,
+                   price: JSONValue, status: String, at: String, due: JSONValue) -> JSONValue {
+            let row: [String: JSONValue] = [
+                "id": .string(id), "itemId": .string(item), "itemName": .string(name),
+                "supplierName": .string(supplier), "qty": .number(1000), "receivedSoFar": .number(received),
+                "unit": .string(""), "unitPrice": price, "status": .string(status),
+                "orderedAt": .string(at), "estimatedDelivery": due, "rev": .number(1),
+            ]
+            return .object(row)
+        }
+        var next = store
+        next["purchaseOrders"] = .array([
+            order("PO-S1", "SP-201", "Bambu PLA Basic · Black", "Bambu Lab Store", received: 0,
+                  price: .number(0.08), status: "ordered", at: "2026-12-14", due: .string("2026-12-22")),
+            order("PO-S2", "SP-204", "eSun ABS · White", "Filament Depot", received: 500,
+                  price: .number(0.018), status: "partial", at: "2026-12-09", due: .null),
+            order("PO-S3", "SP-205", "Elegoo Resin · Grey", "Elegoo Official", received: 0,
+                  price: .null, status: "draft", at: "2026-12-18", due: .null),
+        ])
+        return next
+    }
+    #endif
+
     private static func supplier(_ id: String, _ name: String, prices: [(String, Double)], leadDays: Double) -> JSONValue {
         .object(["id": .string(id), "name": .string(name), "vat": .string(""), "category": .string("filament"),
                  "phone": .string(""), "website": .string(""), "notes": .string(""),

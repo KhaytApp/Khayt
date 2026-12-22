@@ -57,7 +57,7 @@ enum CareWords {
     static func day(_ iso: String) -> String {
         guard let ms = CareRules.parseISO(iso) else { return iso }
         let d = Date(timeIntervalSince1970: ms / 1000)
-        return "\u{2068}" + d.formatted(.dateTime.day().month(.abbreviated).year().locale(L10n.locale)) + "\u{2069}"
+        return "\u{2068}" + d.formatted(.dateTime.day().month(.abbreviated).year().locale(L10n.locale).gregorian()) + "\u{2069}"
     }
 
     static func orderBy(_ row: CareRules.BuyRow) -> String {
@@ -115,8 +115,7 @@ struct MachineCareLink: View {
             .font(.khayt(14, .medium, relativeTo: .subheadline))
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
-            .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+            .khaytCardChrome()
             .accessibilityElement(children: .combine)
         }
         .buttonStyle(.plain)
@@ -201,8 +200,7 @@ struct SuccessRateCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
         .accessibilityElement(children: .combine)
     }
 }
@@ -255,8 +253,8 @@ struct CareCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
             .strokeBorder(KhaytDesign.hairline, lineWidth: 1))
     }
 
@@ -317,7 +315,7 @@ struct CareCard: View {
             working = task.id
             problem = nil
             Task {
-                do { try await run() } catch { problem = error.localizedDescription }
+                do { try await run() } catch { problem = ErrorWords.say(error) }
                 working = nil
                 await changed()
             }
@@ -369,8 +367,8 @@ struct PartsToBuyPage: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
                         .strokeBorder(KhaytDesign.hairline, lineWidth: 1))
                     Text(L10n.tr("care.parts.hint"))
                         .font(.khayt(12, relativeTo: .caption))
@@ -461,7 +459,7 @@ struct ProfessionalGateCard: View {
                     .foregroundStyle(KhaytDesign.ink)
                     .padding(.horizontal, 22)
                     .frame(minHeight: 50)
-                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
             }
             .buttonStyle(.plain)
             .padding(.top, 6)
@@ -469,7 +467,6 @@ struct ProfessionalGateCard: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 20).padding(.vertical, 24)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome()
     }
 }

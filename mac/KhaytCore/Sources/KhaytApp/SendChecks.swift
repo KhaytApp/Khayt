@@ -172,7 +172,7 @@ struct SendChecksRows: View {
         }
         if fits != nil || !lines.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(words.callIt("mac.sc_title")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(words.callIt("mac.sc_title")).font(TypeScale.caption(weight: .semibold)).foregroundStyle(.secondary)
                 if let fits { row(symbol: "checkmark.circle.fill", tint: Khayt.done, fits) }
                 ForEach(lines, id: \.0.id) { f, line in
                     row(symbol: Self.symbol(f.severity), tint: Self.tint(f.severity), line)
@@ -201,9 +201,9 @@ struct SendChecksRows: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: symbol).foregroundStyle(tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(line.title).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(line.title).font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
                 if let hint = line.hint {
-                    Text(hint).font(.caption).foregroundStyle(.secondary)
+                    Text(hint).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

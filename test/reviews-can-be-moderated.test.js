@@ -84,13 +84,13 @@ test('every field from a stranger is escaped', () => {
   const set = code('renderer/settings.js');
   const at = set.indexOf('const renderReviews = async () =>');
   const body = set.slice(at, at + 3200);
+  // The list is built with the html`` tag (#128), which escapes every value: each field sits in a slot of
+  // it, and none is vouched raw.
+  assert.match(body, /revEl\.innerHTML = html`\$\{list\.map\(\(rv\) => html`/, 'the reviews are not built with the html`` tag');
   for (const f of ['rv.comment', 'rv.name', 'rv.id']) {
-    const raw = new RegExp(`\\$\\{${f.replace('.', '\\.')}\\s*\\|?\\|?[^}]*\\}`);
-    const m = body.match(raw);
-    if (!m) continue;
-    assert.match(m[0], /escapeHtml\(/, `${f} reaches innerHTML unescaped`);
+    assert.doesNotMatch(body, new RegExp(`rawHtml\\([^)]*${f.replace('.', '\\.')}`), `${f} is vouched raw`);
   }
-  assert.match(body, /\$\{escapeHtml\(rv\.comment(?: \|\| '')?\)\}/, 'the comment is not escaped');
+  assert.match(body, /<div style="word-break:break-word;">\$\{rv\.comment\}<\/div>/, 'the comment is not in a slot of the tag');
   // The rows come from the shared reader, which makes every field a string.
   assert.match(body, /SI\.reviewRows\(r\.reviews\)/, 'the rows are not read through lib/storefront-insights.js');
 });

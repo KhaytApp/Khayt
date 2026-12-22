@@ -285,6 +285,11 @@ struct PhoneRolesTests {
         let (status, json) = try await Self.status(bench, op, "GET", "/api/devices/self")
         #expect(status == 200)
         #expect(json["deviceId"] as? String == op.id && json["role"] as? String == "operator")
+        // The computer a phone names on the jobs it makes offline (PR B, #3481): this Mac's own
+        // id, the same one its fold numbers with, and one the shared rule accepts.
+        let computer = json["computer"] as? String
+        #expect(computer == Shop.linkedComputerId())
+        #expect(InvoiceNumberOwed.isComputerId(computer ?? ""))
         let scopes = (json["scopes"] as? [String]) ?? []
         #expect(scopes.contains("machines:control") && !scopes.contains("book:read"))
         // The owner PIN is not a device; no headers is nobody.
@@ -309,7 +314,7 @@ struct PhoneRolesTests {
         for role in ["operator", "viewer", "manager", "owner"] {
             let phone = try Self.codePaired(bench.devices, role: role, name: "Phone \(role)")
             let headers = phone.headers("GET", "/api/status?format=json")
-            let reply = try await bench.send("GET", "/api/status?format=json", headers: headers, timeout: 30)
+            let reply = try await bench.send("GET", "/api/status?format=json", headers: headers)
             #expect(reply.status == 200, Comment(rawValue: role))
             #expect(network(reply.json).offline == false && network(reply.json).keep == [], Comment(rawValue: role))
             #expect(reply.json["queued"] != nil, "the public counts are still there")
@@ -321,12 +326,12 @@ struct PhoneRolesTests {
         settings["network"] = .object(["offline": .bool(true), "keep": .array([.string("updates"), .string("lan"), .string("nonsense")])])
         bench.book.value["settings"] = .object(settings)
         let op = try Self.codePaired(bench.devices, role: "operator", name: "Floor")
-        var on = try await bench.send("GET", "/api/status?format=json", headers: op.headers("GET", "/api/status?format=json"), timeout: 30)
+        var on = try await bench.send("GET", "/api/status?format=json", headers: op.headers("GET", "/api/status?format=json"))
         #expect(network(on.json).offline == true && network(on.json).keep == ["updates"])
         // A malformed block fails closed, with nothing kept.
         settings["network"] = .string("x")
         bench.book.value["settings"] = .object(settings)
-        on = try await bench.send("GET", "/api/status?format=json", headers: op.headers("GET", "/api/status?format=json"), timeout: 30)
+        on = try await bench.send("GET", "/api/status?format=json", headers: op.headers("GET", "/api/status?format=json"))
         #expect(network(on.json).offline == true && network(on.json).keep == [])
         // Nobody else: no headers, the PIN, and a signature that is not the phone's own.
         let open = try await bench.get("/api/status?format=json")
@@ -335,7 +340,7 @@ struct PhoneRolesTests {
         #expect(pin.status == 200 && pin.json["network"] == nil && pin.headers["x-khayt-reply-mac"] == nil)
         var forged = op.headers("GET", "/api/status?format=json")
         forged["x-khayt-mac"] = Data(repeating: 1, count: 32).base64EncodedString()
-        let bad = try await bench.send("GET", "/api/status?format=json", headers: forged, timeout: 30)
+        let bad = try await bench.send("GET", "/api/status?format=json", headers: forged)
         #expect(bad.status == 200 && bad.json["network"] == nil && bad.headers["x-khayt-reply-mac"] == nil)
         // The counts are still whole numbers after the block is added.
         let text = String(decoding: on.body, as: UTF8.self)
@@ -343,7 +348,7 @@ struct PhoneRolesTests {
         #expect(on.headers["Cache-Control"] == "no-store" || on.headers["cache-control"] == "no-store")
         // A phone that was removed is told nothing new, and nothing is signed for it.
         #expect(bench.devices.remove(op.id))
-        let gone = try await bench.send("GET", "/api/status?format=json", headers: op.headers("GET", "/api/status?format=json"), timeout: 30)
+        let gone = try await bench.send("GET", "/api/status?format=json", headers: op.headers("GET", "/api/status?format=json"))
         #expect(gone.status == 200 && gone.json["network"] == nil && gone.headers["x-khayt-reply-mac"] == nil)
         // The public answer is byte for byte what it was.
         let expected = try await bench.engine.lanStatusBody(store: .object(bench.book.value), today: LanServer.localDay(bench.box.now))
@@ -357,7 +362,7 @@ struct PhoneRolesTests {
         let other = try Self.codePaired(bench.devices, role: "manager", name: "Still here")
         #expect(bench.devices.remove(phone.id))
         func ask(_ headers: [String: String], _ path: String = "/api/queue") async throws -> LanServerTests.Bench.Reply {
-            try await bench.send("GET", path, headers: headers, timeout: 30)
+            try await bench.send("GET", path, headers: headers)
         }
         // Its own request: refused, and the refusal verifies under the key it had.
         var headers = phone.headers("GET", "/api/queue")
@@ -413,7 +418,7 @@ struct PhoneRolesTests {
         let bench = try await Self.bench()
         let op = try Self.codePaired(bench.devices, role: "operator")
         func ask(_ path: String, headers: [String: String]) async throws -> LanServerTests.Bench.Reply {
-            try await bench.send("GET", path, headers: headers, timeout: 30)
+            try await bench.send("GET", path, headers: headers)
         }
         func expected(_ reply: LanServerTests.Bench.Reply, nonce: String) -> String {
             LanServer.replyMac(key: op.key, nonce: nonce, status: reply.status, body: reply.body)

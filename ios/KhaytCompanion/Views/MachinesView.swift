@@ -66,6 +66,10 @@ struct MachinesView: View {
     /// Debug screenshots (`-KhaytOpen care:<machine id>` / `parts`): a
     /// machine id, or "" for Parts to buy.
     @State private var openCare: String?
+    #if DEBUG
+    /// `-KhaytOpen camera:16x9|rot90`: the camera page on a drawn frame (Figma 413:3).
+    @State private var sampleCameraTurn: Int?
+    #endif
 
     @ViewBuilder
     private func jobLink(_ m: MachineLiveStatus) -> some View {
@@ -86,8 +90,7 @@ struct MachinesView: View {
                 .font(.khayt(14, .medium, relativeTo: .subheadline))
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                .khaytCardChrome()
             }
             .buttonStyle(.plain)
         }
@@ -98,7 +101,7 @@ struct MachinesView: View {
         switch cameras[m.id] {
         case .available(let source)?:
             NavigationLink {
-                MachineCameraPage(name: m.displayName, source: source)
+                MachineCameraPage(name: m.displayName, source: source, machineId: m.id)
             } label: {
                 Label(L10n.tr("camera.open"), systemImage: "video")
                     .font(.khayt(14, .semibold, relativeTo: .subheadline))
@@ -152,7 +155,8 @@ struct MachinesView: View {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                             ForEach(rows) { m in
                                 VStack(spacing: 10) {
-                                    MachineCard(live: m, fallbackStatus: statusById[m.id], offline: offline.contains(m.id))
+                                    MachineCard(live: m, fallbackStatus: statusById[m.id], offline: offline.contains(m.id),
+                                                estimate: !printers.isLive)
                                     if !m.problems.isEmpty || !m.waiting.isEmpty {
                                         PrinterNeedsPanel(live: m, clearBed: bedClearer(m))
                                     }
@@ -206,6 +210,12 @@ struct MachinesView: View {
                     }
                 }
             }
+            #if DEBUG
+            .navigationDestination(item: $sampleCameraTurn) { turn in
+                MachineCameraPage(name: turn == 0 ? "Bambu U1" : "Prusa MK4",
+                                  source: .init(url: URL(string: "sample://camera")!, rotate: turn, flipH: false, flipV: false))
+            }
+            #endif
             .navigationDestination(item: $openCare) { id in
                 if id.isEmpty {
                     PartsToBuyPage()
@@ -233,6 +243,7 @@ struct MachinesView: View {
             #if DEBUG
             if let id = KhaytCompanionApp.ScreenshotOpen.take("care:") { openCare = id }
             if KhaytCompanionApp.ScreenshotOpen.take("parts") != nil { openCare = "" }
+            if let shape = KhaytCompanionApp.ScreenshotOpen.take("camera:") { sampleCameraTurn = shape == "rot90" ? 90 : 0 }
             #endif
             var found: [String: KhaytAPIClient.CameraAnswer] = [:]
             for m in machines { found[m.id] = await api.camera(machineId: m.id) }
@@ -241,7 +252,7 @@ struct MachinesView: View {
             jobs = Dictionary(grouping: printing, by: { $0.machineId! }).compactMapValues { $0.count == 1 ? $0[0] : nil }
         } catch {
             machines = []
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 }
@@ -284,6 +295,9 @@ struct MachineCard: View {
     let live: MachineLiveStatus
     let fallbackStatus: String?
     var offline = false
+    /// The reading is not live (the Mac's relayed word is older than two
+    /// minutes): its finish clock is an estimate, drawn with "~" (EndsAt).
+    var estimate = false
     /// The accessibility text sizes: no icon tile, the state pill under the
     /// name, the time left under the figure and the two temperatures one
     /// under the other ("Bam… Printi/ng", "Noz/zle"; a11y audit, Dec 1).
@@ -379,7 +393,7 @@ struct MachineCard: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(mode == .idle || mode == .offline ? KhaytDesign.ink : tone)
                     .frame(width: 42, height: 42)
-                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
@@ -430,14 +444,17 @@ struct MachineCard: View {
                             .font(.khayt(15, .semibold, relativeTo: .subheadline))
                             .foregroundStyle(KhaytDesign.ink)
                     }
-                    // What a shop plans by: how long, and what time on the clock.
-                    else if let eta = live.etaLocalized, let done = live.finishesAt() {
-                        Text(L10n.format("machines.left_until", eta,
-                                    done.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))))
-                            .font(.khaytMono(12, .medium))
-                            .foregroundStyle(KhaytDesign.note)
-                            .multilineTextAlignment(ax ? .leading : .trailing)
-                            .lineLimit(ax ? nil : 2)
+                    // What a shop plans by: how long, and what time on the clock
+                    // (the Mac's finish clock, #3260): "Ends" on a line of its
+                    // own, as the Mac's card draws it (Figma 416:3).
+                    else if let eta = live.etaLocalized {
+                        VStack(alignment: ax ? .leading : .trailing, spacing: 2) {
+                            Text(L10n.format("machines.time_left", eta))
+                            if let ends = EndsAtWords.line(live, estimate: estimate) { Text(ends) }
+                        }
+                        .font(.khaytMono(12, .medium))
+                        .foregroundStyle(KhaytDesign.note)
+                        .multilineTextAlignment(ax ? .leading : .trailing)
                     }
                 }
                 .padding(.top, 12)
@@ -460,8 +477,8 @@ struct MachineCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(mode == .error || mode == .needsYou ? KhaytDesign.late.opacity(0.12) : .clear)
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
             .strokeBorder([.printing, .paused, .error, .needsYou, .refused].contains(mode) ? tone.opacity(0.6) : KhaytDesign.hairline,
                           lineWidth: 1))
         .accessibilityElement(children: .combine)

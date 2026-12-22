@@ -1,0 +1,986 @@
+{
+ "about": "PrintPhotos.pass and .settled (mac/KhaytCore/Sources/KhaytApp/LinkedSort.swift), run on these cases by a standalone build of that code; lib/print-photos.js must agree. `sizes` stands for the size on disk (absent = unknown), `limit` null = perPass (40). Paths in `expect` are NFC: Foundation's URL.path reports a picked path decomposed (its file-system form), which names the same file.",
+ "pass": [
+  {
+   "name": "a group picture for a print whose group has a model filed in it",
+   "covered": [],
+   "live": [
+    "Dragon"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Dragon/a.jpg": 1000,
+    "/Users/shop/Prints/Dragon/b.jpg": 2000
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Dragon",
+     "group": "Dragon",
+     "candidates": [
+      "/Users/shop/Prints/Dragon/a.jpg",
+      "/Users/shop/Prints/Dragon/b.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Dragon"
+    ],
+    "steps": [
+     {
+      "group": "Dragon",
+      "groupPick": "/Users/shop/Prints/Dragon/a.jpg",
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Dragon",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a group filed only below the print still counts as live",
+   "covered": [],
+   "live": [
+    "Dragon/Parts"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Dragon/a.jpg": 1000
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Dragon",
+     "group": "Dragon",
+     "candidates": [
+      "/Users/shop/Prints/Dragon/a.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Dragon"
+    ],
+    "steps": [
+     {
+      "group": "Dragon",
+      "groupPick": "/Users/shop/Prints/Dragon/a.jpg",
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Dragon",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a group with a near name is not live (Dragons is not under Dragon)",
+   "covered": [],
+   "live": [
+    "Dragons"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Dragon/a.jpg": 1000
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Dragon",
+     "group": "Dragon",
+     "candidates": [
+      "/Users/shop/Prints/Dragon/a.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [],
+    "steps": []
+   }
+  },
+  {
+   "name": "nobody filed there yet: not settled, nothing fetched",
+   "covered": [],
+   "live": [],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Dragon/a.jpg": 1000
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Dragon",
+     "group": "Dragon",
+     "candidates": [
+      "/Users/shop/Prints/Dragon/a.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [],
+    "steps": []
+   }
+  },
+  {
+   "name": "a group that wears a picture already: settled, nothing fetched",
+   "covered": [
+    "Dragon"
+   ],
+   "live": [
+    "Dragon"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Dragon/a.jpg": 1000
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Dragon",
+     "group": "Dragon",
+     "candidates": [
+      "/Users/shop/Prints/Dragon/a.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Dragon"
+    ],
+    "steps": [
+     {
+      "group": null,
+      "groupPick": null,
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Dragon",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "the first picture too big, the second taken",
+   "covered": [],
+   "live": [
+    "Dragon"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Dragon/big.jpg": 8388609,
+    "/Users/shop/Prints/Dragon/b.jpg": 8388608
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Dragon",
+     "group": "Dragon",
+     "candidates": [
+      "/Users/shop/Prints/Dragon/big.jpg",
+      "/Users/shop/Prints/Dragon/b.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Dragon"
+    ],
+    "steps": [
+     {
+      "group": "Dragon",
+      "groupPick": "/Users/shop/Prints/Dragon/b.jpg",
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Dragon",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "every picture too big or of unknown size: not settled",
+   "covered": [],
+   "live": [
+    "Dragon"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Dragon/big.jpg": 9437184
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Dragon",
+     "group": "Dragon",
+     "candidates": [
+      "/Users/shop/Prints/Dragon/big.jpg",
+      "/Users/shop/Prints/Dragon/zero.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [],
+    "steps": []
+   }
+  },
+  {
+   "name": "a print of one model wears its picture as the model photo",
+   "covered": [],
+   "live": [],
+   "photoless": [
+    "/Users/shop/Prints/Vase/vase.stl"
+   ],
+   "indexed": [
+    "/Users/shop/Prints/Vase/vase.stl"
+   ],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Vase/vase.png": 500
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Vase",
+     "group": null,
+     "candidates": [
+      "/Users/shop/Prints/Vase/vase.png"
+     ],
+     "modelPictures": {},
+     "only": "/Users/shop/Prints/Vase/vase.stl"
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Vase"
+    ],
+    "steps": [
+     {
+      "group": null,
+      "groupPick": null,
+      "models": {},
+      "only": "/Users/shop/Prints/Vase/vase.stl",
+      "onlyPick": "/Users/shop/Prints/Vase/vase.png",
+      "print": "/Users/shop/Prints/Vase",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a print of one model that has a photo already: settled",
+   "covered": [],
+   "live": [],
+   "photoless": [],
+   "indexed": [
+    "/Users/shop/Prints/Vase/vase.stl"
+   ],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Vase/vase.png": 500
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Vase",
+     "group": null,
+     "candidates": [
+      "/Users/shop/Prints/Vase/vase.png"
+     ],
+     "modelPictures": {},
+     "only": "/Users/shop/Prints/Vase/vase.stl"
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Vase"
+    ],
+    "steps": [
+     {
+      "group": null,
+      "groupPick": null,
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Vase",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a print of one model not in the book yet: not settled",
+   "covered": [],
+   "live": [],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Vase/vase.png": 500
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Vase",
+     "group": null,
+     "candidates": [
+      "/Users/shop/Prints/Vase/vase.png"
+     ],
+     "modelPictures": {},
+     "only": "/Users/shop/Prints/Vase/vase.stl"
+    }
+   ],
+   "expect": {
+    "settled": [],
+    "steps": []
+   }
+  },
+  {
+   "name": "a print of one model whose pictures are all too big: not settled",
+   "covered": [],
+   "live": [],
+   "photoless": [
+    "/Users/shop/Prints/Vase/vase.stl"
+   ],
+   "indexed": [
+    "/Users/shop/Prints/Vase/vase.stl"
+   ],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Vase/vase.png": 9437184
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Vase",
+     "group": null,
+     "candidates": [
+      "/Users/shop/Prints/Vase/vase.png"
+     ],
+     "modelPictures": {},
+     "only": "/Users/shop/Prints/Vase/vase.stl"
+    }
+   ],
+   "expect": {
+    "settled": [],
+    "steps": []
+   }
+  },
+  {
+   "name": "pictures named for one model each, in path order, the group too",
+   "covered": [],
+   "live": [
+    "Robot"
+   ],
+   "photoless": [
+    "/Users/shop/Prints/Robot/head.stl",
+    "/Users/shop/Prints/Robot/arm.stl"
+   ],
+   "indexed": [
+    "/Users/shop/Prints/Robot/head.stl",
+    "/Users/shop/Prints/Robot/arm.stl",
+    "/Users/shop/Prints/Robot/leg.stl"
+   ],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Robot/cover.jpg": 10,
+    "/Users/shop/Prints/Robot/head.jpg": 10,
+    "/Users/shop/Prints/Robot/arm.jpg": 10,
+    "/Users/shop/Prints/Robot/leg.jpg": 10
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Robot",
+     "group": "Robot",
+     "candidates": [
+      "/Users/shop/Prints/Robot/cover.jpg"
+     ],
+     "modelPictures": {
+      "/Users/shop/Prints/Robot/head.stl": "/Users/shop/Prints/Robot/head.jpg",
+      "/Users/shop/Prints/Robot/arm.stl": "/Users/shop/Prints/Robot/arm.jpg",
+      "/Users/shop/Prints/Robot/leg.stl": "/Users/shop/Prints/Robot/leg.jpg"
+     },
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Robot"
+    ],
+    "steps": [
+     {
+      "group": "Robot",
+      "groupPick": "/Users/shop/Prints/Robot/cover.jpg",
+      "models": {
+       "/Users/shop/Prints/Robot/arm.stl": "/Users/shop/Prints/Robot/arm.jpg",
+       "/Users/shop/Prints/Robot/head.stl": "/Users/shop/Prints/Robot/head.jpg"
+      },
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Robot",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a model picture too big is passed over and does not unsettle the print",
+   "covered": [],
+   "live": [
+    "Robot"
+   ],
+   "photoless": [
+    "/Users/shop/Prints/Robot/head.stl"
+   ],
+   "indexed": [
+    "/Users/shop/Prints/Robot/head.stl"
+   ],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Robot/cover.jpg": 10,
+    "/Users/shop/Prints/Robot/head.jpg": 9437184
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Robot",
+     "group": "Robot",
+     "candidates": [
+      "/Users/shop/Prints/Robot/cover.jpg"
+     ],
+     "modelPictures": {
+      "/Users/shop/Prints/Robot/head.stl": "/Users/shop/Prints/Robot/head.jpg"
+     },
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Robot"
+    ],
+    "steps": [
+     {
+      "group": "Robot",
+      "groupPick": "/Users/shop/Prints/Robot/cover.jpg",
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Robot",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "the limit counts every picture, and the pass stops at it",
+   "covered": [],
+   "live": [
+    "A",
+    "B",
+    "C"
+   ],
+   "photoless": [
+    "/Users/shop/Prints/A/x.stl",
+    "/Users/shop/Prints/A/y.stl"
+   ],
+   "indexed": [],
+   "limit": 3,
+   "sizes": {
+    "/Users/shop/Prints/A/1.jpg": 1,
+    "/Users/shop/Prints/A/x.jpg": 1,
+    "/Users/shop/Prints/A/y.jpg": 1,
+    "/Users/shop/Prints/B/1.jpg": 1,
+    "/Users/shop/Prints/C/1.jpg": 1
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/A",
+     "group": "A",
+     "candidates": [
+      "/Users/shop/Prints/A/1.jpg"
+     ],
+     "modelPictures": {
+      "/Users/shop/Prints/A/x.stl": "/Users/shop/Prints/A/x.jpg",
+      "/Users/shop/Prints/A/y.stl": "/Users/shop/Prints/A/y.jpg"
+     },
+     "only": null
+    },
+    {
+     "print": "/Users/shop/Prints/B",
+     "group": "B",
+     "candidates": [
+      "/Users/shop/Prints/B/1.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    },
+    {
+     "print": "/Users/shop/Prints/C",
+     "group": "C",
+     "candidates": [
+      "/Users/shop/Prints/C/1.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/A"
+    ],
+    "steps": [
+     {
+      "group": "A",
+      "groupPick": "/Users/shop/Prints/A/1.jpg",
+      "models": {
+       "/Users/shop/Prints/A/x.stl": "/Users/shop/Prints/A/x.jpg",
+       "/Users/shop/Prints/A/y.stl": "/Users/shop/Prints/A/y.jpg"
+      },
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/A",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a print of one model at the limit: not fetched, not settled",
+   "covered": [],
+   "live": [
+    "A"
+   ],
+   "photoless": [
+    "/Users/shop/Prints/Vase/v.stl"
+   ],
+   "indexed": [
+    "/Users/shop/Prints/Vase/v.stl"
+   ],
+   "limit": 1,
+   "sizes": {
+    "/Users/shop/Prints/A/1.jpg": 1,
+    "/Users/shop/Prints/Vase/v.png": 1
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/A",
+     "group": "A",
+     "candidates": [
+      "/Users/shop/Prints/A/1.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    },
+    {
+     "print": "/Users/shop/Prints/Vase",
+     "group": null,
+     "candidates": [
+      "/Users/shop/Prints/Vase/v.png"
+     ],
+     "modelPictures": {},
+     "only": "/Users/shop/Prints/Vase/v.stl"
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/A"
+    ],
+    "steps": [
+     {
+      "group": "A",
+      "groupPick": "/Users/shop/Prints/A/1.jpg",
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/A",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a model planned once is not planned again by a later print",
+   "covered": [],
+   "live": [
+    "Other"
+   ],
+   "photoless": [
+    "/Users/shop/Prints/Vase/v.stl"
+   ],
+   "indexed": [
+    "/Users/shop/Prints/Vase/v.stl"
+   ],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Vase/v.png": 1,
+    "/Users/shop/Prints/Vase/v2.png": 1
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Vase",
+     "group": null,
+     "candidates": [
+      "/Users/shop/Prints/Vase/v.png"
+     ],
+     "modelPictures": {},
+     "only": "/Users/shop/Prints/Vase/v.stl"
+    },
+    {
+     "print": "/Users/shop/Prints/Other",
+     "group": "Other",
+     "candidates": [],
+     "modelPictures": {
+      "/Users/shop/Prints/Vase/v.stl": "/Users/shop/Prints/Vase/v2.png"
+     },
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Vase"
+    ],
+    "steps": [
+     {
+      "group": null,
+      "groupPick": null,
+      "models": {},
+      "only": "/Users/shop/Prints/Vase/v.stl",
+      "onlyPick": "/Users/shop/Prints/Vase/v.png",
+      "print": "/Users/shop/Prints/Vase",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a step with nothing to fetch and not settled is left out",
+   "covered": [
+    "Fine"
+   ],
+   "live": [],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Dragon/a.jpg": 1
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Dragon",
+     "group": "Dragon",
+     "candidates": [
+      "/Users/shop/Prints/Dragon/a.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    },
+    {
+     "print": "/Users/shop/Prints/Fine",
+     "group": "Fine",
+     "candidates": [
+      "/Users/shop/Prints/Fine/a.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Fine"
+    ],
+    "steps": [
+     {
+      "group": null,
+      "groupPick": null,
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Fine",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a group picture that did not go on: that print is not remembered",
+   "covered": [],
+   "live": [
+    "A",
+    "B"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/A/1.jpg": 1,
+    "/Users/shop/Prints/B/1.jpg": 1
+   },
+   "notWorn": [
+    "A"
+   ],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/A",
+     "group": "A",
+     "candidates": [
+      "/Users/shop/Prints/A/1.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    },
+    {
+     "print": "/Users/shop/Prints/B",
+     "group": "B",
+     "candidates": [
+      "/Users/shop/Prints/B/1.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/B"
+    ],
+    "steps": [
+     {
+      "group": "A",
+      "groupPick": "/Users/shop/Prints/A/1.jpg",
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/A",
+      "settled": true
+     },
+     {
+      "group": "B",
+      "groupPick": "/Users/shop/Prints/B/1.jpg",
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/B",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a loose model in no print (#photo)",
+   "covered": [],
+   "live": [],
+   "photoless": [
+    "/Users/shop/Prints/loose.stl"
+   ],
+   "indexed": [
+    "/Users/shop/Prints/loose.stl"
+   ],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/loose.jpg": 3
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/loose.stl#photo",
+     "group": null,
+     "candidates": [
+      "/Users/shop/Prints/loose.jpg"
+     ],
+     "modelPictures": {},
+     "only": "/Users/shop/Prints/loose.stl"
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/loose.stl#photo"
+    ],
+    "steps": [
+     {
+      "group": null,
+      "groupPick": null,
+      "models": {},
+      "only": "/Users/shop/Prints/loose.stl",
+      "onlyPick": "/Users/shop/Prints/loose.jpg",
+      "print": "/Users/shop/Prints/loose.stl#photo",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "limit 0 fetches nothing and returns nothing",
+   "covered": [],
+   "live": [
+    "A"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": 0,
+   "sizes": {
+    "/Users/shop/Prints/A/1.jpg": 1
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/A",
+     "group": "A",
+     "candidates": [
+      "/Users/shop/Prints/A/1.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [],
+    "steps": []
+   }
+  },
+  {
+   "name": "a cover named in the other Unicode form counts as worn, and a photo by the other form as had",
+   "covered": [
+    "Café"
+   ],
+   "live": [
+    "Café"
+   ],
+   "photoless": [
+    "/Users/shop/Prints/Crème/c.stl"
+   ],
+   "indexed": [
+    "/Users/shop/Prints/Crème/c.stl"
+   ],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/Café/a.jpg": 1,
+    "/Users/shop/Prints/Crème/c.jpg": 1
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/Café",
+     "group": "Café",
+     "candidates": [
+      "/Users/shop/Prints/Café/a.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    },
+    {
+     "print": "/Users/shop/Prints/Crème",
+     "group": null,
+     "candidates": [
+      "/Users/shop/Prints/Crème/c.jpg"
+     ],
+     "modelPictures": {},
+     "only": "/Users/shop/Prints/Crème/c.stl"
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/Café",
+     "/Users/shop/Prints/Crème"
+    ],
+    "steps": [
+     {
+      "group": null,
+      "groupPick": null,
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/Café",
+      "settled": true
+     },
+     {
+      "group": null,
+      "groupPick": null,
+      "models": {},
+      "only": "/Users/shop/Prints/Crème/c.stl",
+      "onlyPick": "/Users/shop/Prints/Crème/c.jpg",
+      "print": "/Users/shop/Prints/Crème",
+      "settled": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "an Arabic group, its picture taken",
+   "covered": [],
+   "live": [
+    "تنين/أجزاء"
+   ],
+   "photoless": [],
+   "indexed": [],
+   "limit": null,
+   "sizes": {
+    "/Users/shop/Prints/تنين/صورة.jpg": 7
+   },
+   "notWorn": [],
+   "jobs": [
+    {
+     "print": "/Users/shop/Prints/تنين",
+     "group": "تنين",
+     "candidates": [
+      "/Users/shop/Prints/تنين/صورة.jpg"
+     ],
+     "modelPictures": {},
+     "only": null
+    }
+   ],
+   "expect": {
+    "settled": [
+     "/Users/shop/Prints/تنين"
+    ],
+    "steps": [
+     {
+      "group": "تنين",
+      "groupPick": "/Users/shop/Prints/تنين/صورة.jpg",
+      "models": {},
+      "only": null,
+      "onlyPick": null,
+      "print": "/Users/shop/Prints/تنين",
+      "settled": true
+     }
+    ]
+   }
+  }
+ ]
+}

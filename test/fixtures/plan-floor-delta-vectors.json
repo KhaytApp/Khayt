@@ -1,0 +1,69 @@
+{
+  "about": "lib/order-payment.js recordPayment on a job with a payment plan: the floor (instalmentBase + recorded rows) holds against the paid the save LEAVES after the delta take-back, not the typed box (paid + kept). Story: 1000 job, plan row(s) collected, a portal payment of 300 more kept as owed back; the sheet opens at paid + kept. Written by scripts/write-plan-floor-delta-vectors.js.",
+  "vectors": [
+    {
+      "name": "p3: the plan recorded 1000; 1100 typed would leave 800 paid → refused plan_recorded, nothing changed",
+      "planRecorded": 1000,
+      "before": {
+        "paidAmount": 1000,
+        "kept": 300
+      },
+      "opening": 1300,
+      "typed": 1100,
+      "refused": "plan_recorded",
+      "after": {
+        "paidAmount": 1000,
+        "kept": 300
+      },
+      "unallocated": 0
+    },
+    {
+      "name": "the same total re-saved (1300): a repeat, nothing changed",
+      "planRecorded": 1000,
+      "before": {
+        "paidAmount": 1000,
+        "kept": 300
+      },
+      "opening": 1300,
+      "typed": 1300,
+      "refused": null,
+      "after": {
+        "paidAmount": 1000,
+        "kept": 300
+      },
+      "unallocated": 0
+    },
+    {
+      "name": "a plan that recorded 600: 1200 typed leaves 900 paid, above its floor → recorded",
+      "planRecorded": 600,
+      "before": {
+        "paidAmount": 1000,
+        "kept": 300
+      },
+      "opening": 1300,
+      "typed": 1200,
+      "refused": null,
+      "after": {
+        "paidAmount": 900,
+        "kept": 300
+      },
+      "unallocated": 300
+    },
+    {
+      "name": "a plan that recorded 600: 800 typed leaves 500 paid, below its floor → refused plan_recorded",
+      "planRecorded": 600,
+      "before": {
+        "paidAmount": 1000,
+        "kept": 300
+      },
+      "opening": 1300,
+      "typed": 800,
+      "refused": "plan_recorded",
+      "after": {
+        "paidAmount": 1000,
+        "kept": 300
+      },
+      "unallocated": 400
+    }
+  ]
+}

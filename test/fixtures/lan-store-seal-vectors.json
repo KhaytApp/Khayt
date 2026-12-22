@@ -1,0 +1,581 @@
+{
+  "about": "Signed and sealed /api/store answers (#3151; ~/Khayt-proposals/lan-store-seal.md). sealKey = HKDF-SHA256(deviceKey, empty salt, \"khayt-seal-v1\", 32); AES-256-GCM; AAD = \"khayt-seal-v1\\n\"+METHOD+\"\\n\"+target+\"\\n\"+request nonce+\"\\n\"+status; envelope {\"v\":1,\"alg\":\"A256GCM\",\"nonce\":b64(12),\"ct\":b64(ciphertext‖tag)} (the Mac's connector envelope); x-khayt-reply-mac = replyMac(deviceKey, nonce, status, envelope bytes). flag: sealFlag(target, signed) on the VERIFIED raw target. request: the v1 request MAC over the target as sent. phone: phoneVerdict for the answer to the phone's own request. Written by scripts/write-lan-store-seal-vectors.js; fixed keys and IVs for vectors only.",
+  "deviceKey": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+  "sealKey": "rNx6YiGorLOs5kOOQcAKxNcRL7ZfljdUApTdRdn3d+s=",
+  "aadExample": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+  "flag": [
+    {
+      "name": "no seal: a shipped phone, signed and in the clear (refused after the cut-off)",
+      "target": "/api/store",
+      "signed": true,
+      "verdict": "plain"
+    },
+    {
+      "name": "asked, signed: sealed",
+      "target": "/api/store?seal=1",
+      "signed": true,
+      "verdict": "sealed"
+    },
+    {
+      "name": "settings, asked: sealed",
+      "target": "/api/store/settings?seal=1",
+      "signed": true,
+      "verdict": "sealed"
+    },
+    {
+      "name": "other parameters pass through untouched",
+      "target": "/api/store?since=2026-12-01T00%3A00%3A00Z&seal=1",
+      "signed": true,
+      "verdict": "sealed"
+    },
+    {
+      "name": "in either order",
+      "target": "/api/store?seal=1&since=2026-12-01T00%3A00%3A00Z",
+      "signed": true,
+      "verdict": "sealed"
+    },
+    {
+      "name": "seal=0 is the same as absent",
+      "target": "/api/store?seal=0",
+      "signed": true,
+      "verdict": "plain"
+    },
+    {
+      "name": "twice: 400, no book",
+      "target": "/api/store?seal=1&seal=0",
+      "signed": true,
+      "verdict": "bad-seal"
+    },
+    {
+      "name": "twice, even agreeing: 400",
+      "target": "/api/store?seal=1&seal=1",
+      "signed": true,
+      "verdict": "bad-seal"
+    },
+    {
+      "name": "empty value: 400",
+      "target": "/api/store?seal=",
+      "signed": true,
+      "verdict": "bad-seal"
+    },
+    {
+      "name": "bare name: 400",
+      "target": "/api/store?seal",
+      "signed": true,
+      "verdict": "bad-seal"
+    },
+    {
+      "name": "another value: 400",
+      "target": "/api/store?seal=true",
+      "signed": true,
+      "verdict": "bad-seal"
+    },
+    {
+      "name": "percent-encoded \"1\" is not \"1\" (raw bytes, no decoding): 400",
+      "target": "/api/store?seal=%31",
+      "signed": true,
+      "verdict": "bad-seal"
+    },
+    {
+      "name": "a different name is not seal",
+      "target": "/api/store?sealed=1",
+      "signed": true,
+      "verdict": "plain"
+    },
+    {
+      "name": "seal on a request with NO device signature (PIN-only, or headers stripped): 400, never the book in the clear",
+      "target": "/api/store?seal=1",
+      "signed": false,
+      "verdict": "bad-seal"
+    },
+    {
+      "name": "a PIN-only phone that asks nothing: as today, unsigned and unsealed",
+      "target": "/api/store",
+      "signed": false,
+      "verdict": "plain"
+    }
+  ],
+  "request": [
+    {
+      "name": "the phone signs /api/store?seal=1 (v1 canonical, unchanged)",
+      "target": "/api/store?seal=1",
+      "mac": "jhn1fmMMiop4XsiGNEjrdEXrg8GYaZTNr5YV3YtPyzM=",
+      "verdict": "verified",
+      "method": "GET",
+      "time": "1765270800",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "deviceKey": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "canonical": "khayt-req-v1\nGET\n/api/store?seal=1\n1765270800\n0123456789abcdef0123456789abcdef\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "seal=1 stripped on the path: the MAC was over ?seal=1 → 401 device-auth, never the book in the clear",
+      "target": "/api/store",
+      "mac": "jhn1fmMMiop4XsiGNEjrdEXrg8GYaZTNr5YV3YtPyzM=",
+      "verdict": "device-auth",
+      "method": "GET",
+      "time": "1765270800",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "deviceKey": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "canonical": "khayt-req-v1\nGET\n/api/store\n1765270800\n0123456789abcdef0123456789abcdef\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "seal=1 changed to seal=0 on the path → 401 device-auth",
+      "target": "/api/store?seal=0",
+      "mac": "jhn1fmMMiop4XsiGNEjrdEXrg8GYaZTNr5YV3YtPyzM=",
+      "verdict": "device-auth",
+      "method": "GET",
+      "time": "1765270800",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "deviceKey": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "canonical": "khayt-req-v1\nGET\n/api/store?seal=0\n1765270800\n0123456789abcdef0123456789abcdef\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "parameters reordered by something on the path → 401 (verify the raw target, never a normalised one)",
+      "target": "/api/store?since=x&seal=1",
+      "mac": "++GPdJ4ykJEnkaj1B95bDY5Uhi1ruaumLXEj4hrYs6Y=",
+      "verdict": "device-auth",
+      "method": "GET",
+      "time": "1765270800",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "deviceKey": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "canonical": "khayt-req-v1\nGET\n/api/store?since=x&seal=1\n1765270800\n0123456789abcdef0123456789abcdef\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "a shipped phone: /api/store with no seal, signed → verified, answered plain and signed",
+      "target": "/api/store",
+      "mac": "pm7SCPEYy4kIzW6stjse8Wf4O3PRGF7I4DQGLg0lP2Q=",
+      "verdict": "verified",
+      "method": "GET",
+      "time": "1765270800",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "deviceKey": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "canonical": "khayt-req-v1\nGET\n/api/store\n1765270800\n0123456789abcdef0123456789abcdef\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "phone": [
+    {
+      "name": "a sealed book, asked: accept",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "6bT3lTH5ncuaG+Deu80PeI2uQKXQocDF0LZ7yLh7pbQ=",
+      "verdict": {
+        "verdict": "accept",
+        "sealed": true,
+        "book": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}"
+      }
+    },
+    {
+      "name": "sealed settings, asked: accept",
+      "method": "GET",
+      "target": "/api/store/settings?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store/settings?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh7iaf6C+f/d5VEDaywOAvIVzqdovBQSGkU0a92Orp4QPB8eAEX7HZewPdsTl43IowPlnyo4Dk=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh7iaf6C+f/d5VEDaywOAvIVzqdovBQSGkU0a92Orp4QPB8eAEX7A==",
+        "tag": "dl7A92xOXjcijA+WfKjgOQ=="
+      },
+      "replyMac": "j2OvmYXtdyavF60tAoBwicCT+BPoZX1kJ5NjTrM05uY=",
+      "verdict": {
+        "verdict": "accept",
+        "sealed": true,
+        "book": "{\"shopName\":\"Al-Athar\",\"currency\":\"SAR\"}"
+      }
+    },
+    {
+      "name": "an empty object, sealed: accept",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aUcOUCYsO2Or5goohkZEOxhY\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aUc=",
+        "tag": "DlAmLDtjq+YKKIZGRDsYWA=="
+      },
+      "replyMac": "h+lxJZHi6EFvYgP4gckiSHphqYyaAOVx80+DRLE32VU=",
+      "verdict": {
+        "verdict": "accept",
+        "sealed": true,
+        "book": "{}"
+      }
+    },
+    {
+      "name": "an Arabic shop name, sealed: accept (utf-8)",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh7hLz+LOj1YZVEVM+vfSXMcTqC5f5ICcXue3vA7RvzWgqI4NftMksMWOLIwdHC9y1SxmdK8KYFDG1bypkL\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh7hLz+LOj1YZVEVM+vfSXMcTqC5f5ICcXue3vA7RvzWgqI4NftMksMWOLIwdE=",
+        "tag": "wvctUsZnSvCmBQxtW8qZCw=="
+      },
+      "replyMac": "oj7M8re04J34IhxKWcLB9zx+eT0Ki3qSwtMUfTLye+w=",
+      "verdict": {
+        "verdict": "accept",
+        "sealed": true,
+        "book": "{\"settings\":{\"shopName\":\"ورشة الأثر\"}}"
+      }
+    },
+    {
+      "name": "a shipped phone (no seal asked): the plain book, signed: accept",
+      "method": "GET",
+      "target": "/api/store",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": false,
+      "aad": "khayt-seal-v1\nGET\n/api/store\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}",
+      "envelope": null,
+      "replyMac": "uah0mPNxsTctiIcmshGnorAaE98m6bS69Mc/7pRrdxY=",
+      "verdict": {
+        "verdict": "accept",
+        "sealed": false,
+        "book": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}"
+      }
+    },
+    {
+      "name": "a 401, signed, not sealed: a signed refusal",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 401,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n401",
+      "body": "{\"error\":\"device-revoked\"}",
+      "envelope": null,
+      "replyMac": "P5XT8A81yLWXzGjfncz9YXxtoagT5iXSP/O6f9Ochu0=",
+      "verdict": {
+        "verdict": "refusal"
+      }
+    },
+    {
+      "name": "DOWNGRADE: asked, a plain JSON 200 with a valid reply MAC → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}",
+      "envelope": null,
+      "replyMac": "uah0mPNxsTctiIcmshGnorAaE98m6bS69Mc/7pRrdxY=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "not-sealed"
+      }
+    },
+    {
+      "name": "DOWNGRADE: the envelope with its reply MAC removed → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "unsigned"
+      }
+    },
+    {
+      "name": "DOWNGRADE: a plain book, unsigned, to a shipped phone → refuse (sign always)",
+      "method": "GET",
+      "target": "/api/store",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": false,
+      "aad": "khayt-seal-v1\nGET\n/api/store\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}",
+      "envelope": null,
+      "replyMac": "",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "unsigned"
+      }
+    },
+    {
+      "name": "TAMPER: one bit of the ciphertext → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4kqHkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4kqHkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "C/0LoLJUpJ7SbKoP2/3X1tzvaJZwFz5U1r1+Nlngd40=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "TAMPER: one bit of the tag → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvA=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8A=="
+      },
+      "replyMac": "LxB+H2iTqvcmGMNmlx0/MWWjQK1xk24zPNqbl8ORDsU=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "TAMPER: the iv → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AQECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AQECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "wnMzg58SGBVKsuZPira778KnrtxcCU/WzX5zMI9uNp4=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "REPLAY: an envelope sealed for another request nonce → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "fedcba9876543210fedcba9876543210",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\nfedcba9876543210fedcba9876543210\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "6bT3lTH5ncuaG+Deu80PeI2uQKXQocDF0LZ7yLh7pbQ=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "unsigned"
+      }
+    },
+    {
+      "name": "REPLAY: the book sealed for /api/store/settings offered for /api/store → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh7iaf6C+f/d5VEDaywOAvIVzqdovBQSGkU0a92Orp4QPB8eAEX7HZewPdsTl43IowPlnyo4Dk=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh7iaf6C+f/d5VEDaywOAvIVzqdovBQSGkU0a92Orp4QPB8eAEX7A==",
+        "tag": "dl7A92xOXjcijA+WfKjgOQ=="
+      },
+      "replyMac": "j2OvmYXtdyavF60tAoBwicCT+BPoZX1kJ5NjTrM05uY=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "ANOTHER DEVICE: sealed under another device key → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"6gdAJ/aCz9ReGbpjue6jawwH8t3f7jlHsEz9+/Feo4Rh99NQrFpcMxb7Wpe9YtnvcsTM/4hu9YIqhFQ0LteiYPTCgTJWgQ8tHS7ykbwVR4NUStAyzywDGfs=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "6gdAJ/aCz9ReGbpjue6jawwH8t3f7jlHsEz9+/Feo4Rh99NQrFpcMxb7Wpe9YtnvcsTM/4hu9YIqhFQ0LteiYPTCgTJWgQ8tHQ==",
+        "tag": "LvKRvBVHg1RK0DLPLAMZ+w=="
+      },
+      "replyMac": "7Gujumolt6vcW25D4c2TuzjsNl1TTzXzOTutsfGUh28=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "ANOTHER STATUS: sealed as a 200, offered as a 203 → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 203,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n203",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "jzrnCBIRsIPCYOQ8oq5RP9x01tuJep5WE/6AhFcGOYQ=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "status"
+      }
+    },
+    {
+      "name": "REPLAY, re-signed: an envelope sealed for another request nonce, the reply MAC valid for this one → does not open",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybdMh/1IVdqZRta8k1PpchvY=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "0yH/UhV2plG1ryTU+lyG9g=="
+      },
+      "replyMac": "yS6spTopyB9wKojIx23jDhqRo3DnstE4HoGDWIqG0nQ=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "ANOTHER STATUS, re-signed: sealed with 203 in its AAD, delivered as a signed 200 → does not open",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybadGRoYNbvlv94wROVIIjHQ=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "p0ZGhg1u+W/3jBE5UgiMdA=="
+      },
+      "replyMac": "HKgcYaP0zu9Gk5EiZnJLw9nF+1n0HV+xkSJ/Tp6VLtU=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "BASE64URL ct (re-signed) → not an envelope",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb-fC6eBXmlsf5eCWwUyql9e_lrSuJSZH8X4vbT9DqE29-vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO-XCS8ACNL2tGvE\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "JCewA+pq7TB26T+VF4HrYz+IYXP56VUqI+arSVQDZec=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "not-sealed"
+      }
+    },
+    {
+      "name": "UNPADDED ct (re-signed) → not an envelope",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "DnwNseu+hZAE1o/ZLWD2cRlHmfS6XeTlnufAu9ruUMg=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "not-sealed"
+      }
+    },
+    {
+      "name": "a non-ASCII reply MAC of the same length → refuse unsigned (no throw)",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "éééééééééééééééééééééééééééééééééééééééééééé",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "unsigned"
+      }
+    },
+    {
+      "name": "a bad seal in the phone's own target → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1&seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": false,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1&seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}",
+      "envelope": null,
+      "replyMac": "uah0mPNxsTctiIcmshGnorAaE98m6bS69Mc/7pRrdxY=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "bad-request"
+      }
+    }
+  ]
+}

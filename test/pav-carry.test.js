@@ -188,7 +188,7 @@ test('a carry that settles the new job fires the paid webhook through the normal
 test('the desktop: an explicit pick, gated by invoicing.edit; the hour-and-customer window is gone; every owedBackOf call passes the book', () => {
   const jp = read('renderer/job-page.js');
   assert.match(jp, /function openCarryPicker\(id\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;[\s\S]*OP\.carryOwedBack\(o, to, /);
-  assert.match(jp, /function openRefundAfterVoid\(id, amount\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;/);
+  assert.match(jp, /function openRefundAfterVoid\(id, amount(?:, afterRecorded)?\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;/);
   assert.match(jp, /function fixCarryExcess\(id\)[\s\S]*OP\.carriesToUndo\(o, book, \{ settings: global\.settings, clients: global\.clients \}\)/);
   assert.match(jp, /global\.operatorCan\('invoicing', 'edit'\)/);
   const of = read('renderer/order-flows.js');
@@ -286,7 +286,7 @@ test('guard: no money call or money ctx in the desktop is built without the book
   const FN = /(statusOf|cashDue|clearPayment|orderOwedRaw|orderOwedBase|carriedInOf|payStatus)\(\s*[^,()]+?,\s*(\{[^{}]*\})/g;
   const VAR = /(?:const|let|var)\s+(\w*[cC]tx\w*)\s*=\s*(\{[^{}]*\bsettings\b[^{}]*\})/g;
   // Contexts that never read what is owed (cost, revenue, inventory): no carry to count.
-  const ALLOW = new Set(['lib/lan-library.js ctx', 'lib/lan-rest.js costCtx', 'lib/loyalty.js ctx', 'lib/reprint.js ctx', 'lib/simple-screens.js topCtx']);
+  const ALLOW = new Set(['lib/lan-library.js ctx', 'lib/lan-rest.js costCtx', 'lib/loyalty.js ctx', 'lib/record-duplicate.js costCtx', 'lib/reprint.js ctx', 'lib/simple-screens.js topCtx']);
   const files = [...fs.readdirSync(path.join(ROOT, 'lib')).filter((f) => f.endsWith('.js')).map((f) => 'lib/' + f),
     ...fs.readdirSync(path.join(ROOT, 'lib/main')).filter((f) => f.endsWith('.js')).map((f) => 'lib/main/' + f),
     ...fs.readdirSync(path.join(ROOT, 'renderer')).filter((f) => f.endsWith('.js')).map((f) => 'renderer/' + f), 'main.js'];

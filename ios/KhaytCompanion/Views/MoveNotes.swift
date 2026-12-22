@@ -24,8 +24,8 @@ struct MoveNotesModifier: ViewModifier {
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(KhaytDesign.surfaceV2, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(KhaytDesign.hairlineV2))
+                .background(KhaytDesign.surfaceV2, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard))
+                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard).stroke(KhaytDesign.hairlineV2))
                 .padding(.horizontal, 16).padding(.bottom, 8)
                 .contentShape(Rectangle())
                 .onTapGesture { notes = [] }

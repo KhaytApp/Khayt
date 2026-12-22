@@ -59,11 +59,11 @@ struct ConnectorSection: View {
                             // Said beside the button, not only on hover: the
                             // shop has to know why it cannot press it.
                             if let why = buttons.compactMap(\.blockedWhy).first {
-                                Text(why).font(.callout).foregroundStyle(.secondary)
+                                Text(why).font(TypeScale.body()).foregroundStyle(.secondary)
                             }
                         }
                         if let said, !said.text.isEmpty {
-                            Text(said.text).font(.callout)
+                            Text(said.text).font(TypeScale.body())
                                 .foregroundStyle(said.ok ? Khayt.done : Khayt.late)
                         }
                     }

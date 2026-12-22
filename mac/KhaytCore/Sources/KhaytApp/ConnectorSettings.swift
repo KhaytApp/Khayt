@@ -30,12 +30,15 @@ struct ConnectorSettings: View {
     @State private var drafts: [String: [String: String]] = [:]
     /// The update sheet, opened only from Review update.
     @State private var reviewing: ConnectorUpdateReview?
+    /// Each connector's turned-down events (`ConnectorFailedEvents`), by plugin id.
+    @State private var failed: [String: [ConnectorFailedEvents.Item]] = [:]
+    private struct FailedAsk: Equatable { let settings: JSONValue; let ids: [String] }
 
     private var mayWrite: Bool { shop.lockAllows("settings", "edit") && shop.source.build != nil }
 
     var body: some View {
         Section(shop.words.callIt("plg.title")) {
-            Text(shop.words.callIt("plg.hint")).font(.callout).foregroundStyle(.secondary)
+            Text(shop.words.callIt("plg.hint")).font(TypeScale.body()).foregroundStyle(.secondary)
             if rows.isEmpty {
                 Text(shop.words.callIt("plg.none")).foregroundStyle(.secondary)
             }
@@ -45,17 +48,25 @@ struct ConnectorSettings: View {
                 if devMode {
                     Button(shop.words.callIt("plg.dev_load")) { importingDev = true; importing = true }
                 }
-                if let result { Text(result).font(.callout).foregroundStyle(.secondary) }
+                if let result { Text(result).font(TypeScale.body()).foregroundStyle(.secondary) }
                 Spacer()
             }
             // Developers only (item 25): shown when the hidden setting is on,
             // or while developer mode itself is on so it can be turned off.
             if revealDev || devMode || DevConnectors.revealed() {
                 Toggle(shop.words.callIt("plg.dev_mode"), isOn: $devMode)
-                Text(shop.words.callIt("plg.dev_hint")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("plg.dev_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
         .disabled(!mayWrite)
+        // Loaded HERE, on a view that is always drawn, and handed down: a .task on the child's
+        // `Group { if … }` never ran while the `if` was false, which it always was before the load,
+        // so the section never appeared (TaskOnEmptyViewTests; measured in TaskAnchorTests).
+        .task(id: FailedAsk(settings: shop.settingsValue, ids: rows.map(\.id))) {
+            var all: [String: [ConnectorFailedEvents.Item]] = [:]
+            for id in rows.map(\.id) { all[id] = await shop.failedConnectorEvents(pluginId: id) }
+            failed = all
+        }
         .fileImporter(isPresented: $importing,
                       allowedContentTypes: importingDev ? Self.devTypes : [.json]) { picked in
             guard case .success(let url) = picked else { return }
@@ -109,30 +120,30 @@ struct ConnectorSettings: View {
     private func connector(_ row: ConnectorRow) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(row.name).font(.body.weight(.medium))
-                Text(row.version).font(.caption).foregroundStyle(.secondary)
+                Text(row.name).font(TypeScale.body(weight: .medium))
+                Text(row.version).font(TypeScale.caption()).foregroundStyle(.secondary)
                 if row.update.waiting != nil {
                     Text(shop.words.callIt("plg.update_waiting"))
-                        .font(.caption.weight(.medium))
+                        .font(TypeScale.caption(weight: .medium))
                         .foregroundStyle(Khayt.pending)
                         .padding(.horizontal, 7).padding(.vertical, 2)
                         .background(Khayt.pendingWash, in: Capsule())
                 }
                 Spacer()
                 Text(shop.words.callIt("plg.state_" + row.state))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(row.state == "on" ? Khayt.done : row.state == "off" ? Khayt.note : Khayt.attention)
             }
             if row.dev {
                 Label(shop.words.callIt("plg.dev_badge"), systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
             // Not confirmed on this Mac yet (v1.1, Figma 283:221 E): nothing
             // leaves it, events wait — and one press confirms.
             if unconfirmed.contains(row.id), row.state == "on" {
                 HStack(spacing: 10) {
                     Text(shop.words.callIt("plg.hold_row"))
-                        .font(.caption.weight(.medium)).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption(weight: .medium)).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button(shop.words.callIt("plg.hold_confirm")) { confirming = row }
@@ -145,7 +156,7 @@ struct ConnectorSettings: View {
             // (v1.1, Figma 283:221 C/D).
             HStack(spacing: 10) {
                 Text(Shop.lastSentText(shop.connectorLastSent(row.id), words: shop.words))
-                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    .font(TypeScale.caption(weight: .medium)).foregroundStyle(.secondary)
                 Spacer()
                 if row.state != "invalid" {
                     Button(shop.words.callIt("plg.what_it_sends")) { whatItSends = row }
@@ -154,21 +165,23 @@ struct ConnectorSettings: View {
             }
             if let w = row.update.withdrawn {
                 Text(shop.words.callIt("plg.upd_revoked", ["v": .string(w.version)]) + (w.reason.isEmpty ? "" : " " + w.reason))
-                    .font(.caption).foregroundStyle(Khayt.late)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.late)
             }
             if let from = row.update.updatedFrom {
                 Text(shop.words.callIt("plg.upd_updated_note", ["from": .string(from), "to": .string(row.version)]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             } else if let gone = row.update.revertWithdrawn {
                 Text(shop.words.callIt("plg.upd_revert_withdrawn", ["v": .string(gone)]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             // Events this connector's service turned down: kept, with its words,
             // until the shop retries or dismisses them (`withFailed`).
-            ConnectorFailedEvents(shop: shop, pluginId: row.id)
+            ConnectorFailedEvents(shop: shop, items: failed[row.id] ?? []) {
+                failed[row.id] = await shop.failedConnectorEvents(pluginId: row.id)
+            }
             if row.state == "on" || row.state == "off" {
                 if row.keysMissing {
-                    Text(shop.words.callIt("plg.keys_missing")).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(shop.words.callIt("plg.keys_missing")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 }
                 ForEach(row.secrets) { secret in
                     SecureField(secret.label, text: keyBinding(row.id, secret.name),
@@ -197,11 +210,11 @@ struct ConnectorSettings: View {
                     .disabled((drafts[row.id] ?? [:]).isEmpty)
                     if let missing = row.settings.first(where: { $0.required && $0.value.isEmpty }) {
                         Text(shop.words.callIt("plg.err_setting", ["name": .string(missing.label)]))
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     }
                     Spacer()
                 }
-                .font(.callout)
+                .font(TypeScale.body())
             }
             HStack(spacing: 12) {
                 if !row.secrets.isEmpty, row.state == "on" || row.state == "off" {
@@ -252,7 +265,7 @@ struct ConnectorSettings: View {
                     .foregroundStyle(Khayt.late)
                 Spacer()
             }
-            .font(.callout)
+            .font(TypeScale.body())
         }
         .padding(.vertical, 2)
     }
@@ -329,37 +342,37 @@ struct ConnectorConsentSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text(offer.name).font(.title3.weight(.semibold))
+                Text(offer.name).font(TypeScale.title(weight: .semibold))
                 Text(offer.version).foregroundStyle(.secondary)
                 Spacer()
                 if offer.dev {
                     Label(shop.words.callIt("plg.dev_badge"), systemImage: "exclamationmark.triangle")
-                        .font(.callout).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                 } else {
                     Label(shop.words.callIt("plg.reviewed_by_khayt"), systemImage: "checkmark.seal")
-                        .font(.callout).foregroundStyle(Khayt.done)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.done)
                 }
             }
             if offer.dev {
-                Text(shop.words.callIt("plg.dev_warning")).font(.callout).foregroundStyle(Khayt.attention)
+                Text(shop.words.callIt("plg.dev_warning")).font(TypeScale.body()).foregroundStyle(Khayt.attention)
             }
             // Installing over a version the shop has: say so, or the sheet
             // reads like a first install (Lamha 1.0.0 → 1.1.1, Nov 10).
             if let line = Self.updatesLine(offer, words: shop.words) {
-                Text(line).font(.callout).foregroundStyle(.secondary)
+                Text(line).font(TypeScale.body()).foregroundStyle(.secondary)
             }
             ConnectorPolicyLinks(shop: shop, name: offer.name, links: offer.policies)
-            Text(shop.words.callIt("plg.consent_lead")).font(.callout)
+            Text(shop.words.callIt("plg.consent_lead")).font(TypeScale.body())
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(offer.rows) { row in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(row.host).font(.body.monospaced().weight(.medium))
+                            Text(row.host).font(TypeScale.body().monospaced().weight(.medium))
                             if row.fields.isEmpty {
-                                Text(shop.words.callIt("plg.consent_link_only")).font(.callout).foregroundStyle(.secondary)
+                                Text(shop.words.callIt("plg.consent_link_only")).font(TypeScale.body()).foregroundStyle(.secondary)
                             } else {
                                 ForEach(row.fields, id: \.self) { f in
-                                    Text("• " + f).font(.callout)
+                                    Text("• " + f).font(TypeScale.body())
                                 }
                             }
                         }
@@ -371,13 +384,13 @@ struct ConnectorConsentSheet: View {
             if !offer.scopes.isEmpty {
                 Text(shop.words.callIt("plg.consent_scopes") + ": "
                      + offer.scopes.map { shop.words.callIt("plg.scope." + $0) }.joined(separator: ", "))
-                    .font(.callout)
+                    .font(TypeScale.body())
             }
             if let line = offer.refreshLine {
-                Label(line, systemImage: "arrow.triangle.2.circlepath").font(.callout)
+                Label(line, systemImage: "arrow.triangle.2.circlepath").font(TypeScale.body())
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(shop.words.callIt("plg.consent_keys_here")).font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt("plg.consent_keys_here")).font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.connectorOffer = nil; dismiss() }
@@ -416,23 +429,25 @@ enum ConnectorsSwitch {
 /// what the service said, Retry and Dismiss. Never retried on their own: the
 /// same request would be turned down the same way until the shop fixes why.
 struct ConnectorFailedEvents: View {
+    typealias Item = (delivery: String, event: String, orderId: String, at: String, message: String)
     let shop: Shop
-    let pluginId: String
-    @State private var items: [(delivery: String, event: String, orderId: String, at: String, message: String)] = []
+    /// Loaded by `ConnectorSettings` (see there for why not here).
+    let items: [Item]
+    let reload: @MainActor () async -> Void
 
     var body: some View {
         Group {
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(shop.words.callIt("plg.failed_title")).font(.caption.weight(.semibold))
+                    Text(shop.words.callIt("plg.failed_title")).font(TypeScale.caption(weight: .semibold))
                         .foregroundStyle(Khayt.attention)
                     ForEach(items, id: \.delivery) { item in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.event + " · " + item.orderId).font(.caption)
+                                Text(item.event + " · " + item.orderId).font(TypeScale.caption())
                                 Text(item.message.isEmpty ? shop.words.callIt("plg.failed_nomsg")
                                      : item.message == "not_confirmed" ? shop.words.callIt("plg.not_confirmed_failed") : item.message)
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
@@ -448,10 +463,7 @@ struct ConnectorFailedEvents: View {
                 }
             }
         }
-        .task(id: shop.settingsValue) { await reload() }
     }
-
-    private func reload() async { items = await shop.failedConnectorEvents(pluginId: pluginId) }
 }
 
 /// The connector update sheet (Figma 70:284; the desktop's is 52:2434, from
@@ -473,16 +485,16 @@ struct ConnectorUpdateSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(review.name).font(.title3.weight(.semibold))
+                Text(review.name).font(TypeScale.title(weight: .semibold))
                 Text(sheet.to).foregroundStyle(.secondary)
                 Spacer()
                 if review.reviewed {
                     Label(shop.words.callIt("plg.reviewed_by_khayt"), systemImage: "checkmark")
-                        .font(.callout).foregroundStyle(Khayt.done)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.done)
                 }
             }
             Text(shop.words.callIt("plg.upd_updates", ["v": .string(sheet.from)]))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
             if sheet.asksMore {
                 Text(shop.words.callIt("plg.upd_asks_more")).fixedSize(horizontal: false, vertical: true)
             }
@@ -491,7 +503,7 @@ struct ConnectorUpdateSheet: View {
             }
             .frame(minHeight: 140, maxHeight: 380)
             Text(shop.words.callIt("plg.upd_footer", ["v": .string(sheet.from)]))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
@@ -564,7 +576,7 @@ struct ConnectorUpdateLists: View {
     private func label(_ key: String, _ args: [String: JSONValue]) -> some View {
         Text(shop.words.callIt(key, args))
             .textCase(.uppercase)
-            .font(.caption.monospaced())
+            .font(TypeScale.caption().monospaced())
             .foregroundStyle(.secondary)
     }
 
@@ -572,21 +584,21 @@ struct ConnectorUpdateLists: View {
     private func hostRows(_ host: KhaytEngine.PluginUpdateSheet.Host, fresh: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             // A host is Latin whatever the language: it reads left to right.
-            Text(host.host).font(.body.weight(.medium))
+            Text(host.host).font(TypeScale.body(weight: .medium))
                 .environment(\.layoutDirection, .leftToRight)
             ForEach(host.items, id: \.self) { item in
                 HStack(spacing: 6) {
                     Text("• " + shop.connectorUpdateItemName(item, manifest: review.manifest))
                     if fresh, let t = item.tag { tag(t) }
                 }
-                .font(.callout)
+                .font(TypeScale.body())
             }
         }
     }
 
     private func tag(_ which: String) -> some View {
         Text(shop.words.callIt(which == "new" ? "plg.upd_tag_new" : "plg.upd_tag_new_place"))
-            .font(.caption2.weight(.medium))
+            .font(TypeScale.caption(weight: .medium))
             .foregroundStyle(Khayt.pending)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .background(Color.primary.opacity(0.06), in: Capsule())
@@ -607,7 +619,7 @@ struct ConnectorPolicyLinks: View {
         VStack(alignment: .leading, spacing: 4) {
             if let links, links.given {
                 Text(shop.words.callIt("plg.policy_lead", ["name": .string(name)]))
-                    .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                    .font(TypeScale.body(weight: .medium)).foregroundStyle(.secondary)
                 HStack(spacing: 14) {
                     if let url = links.privacy.flatMap(Self.https) {
                         Link(shop.words.callIt("plg.policy_privacy") + " \u{2197}", destination: url)
@@ -616,10 +628,10 @@ struct ConnectorPolicyLinks: View {
                         Link(shop.words.callIt("plg.policy_terms") + " \u{2197}", destination: url)
                     }
                 }
-                .font(.callout.weight(.medium))
+                .font(TypeScale.body(weight: .medium))
             } else {
                 Text(shop.words.callIt("plg.policy_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
         .padding(10)

@@ -1,28 +1,28 @@
 /* Tabs */
-"tab.home" = "Home";
-"tab.orders" = "Orders";
+"tab.home" = "Today";
+"tab.orders" = "Jobs";
 "tab.inventory" = "Inventory";
 "tab.machines" = "Machines";
-"tab.clients" = "Clients";
+"tab.clients" = "Customers";
 "tab.settings" = "Settings";
 
 /* Connection */
 "connection.checking" = "Checking…";
 "connection.connected" = "Connected";
-"connection.unreachable" = "Desktop unreachable";
+"connection.unreachable" = "Can't reach your computer";
 "connection.moved" = "Your Mac answered at a new address";
 "connection.moved.line" = "Move to %@ only if this is your shop’s Mac. Nothing is sent to it until you pair again.";
 "connection.moved.use" = "Move";
 "connection.moved.not_now" = "Not now";
-"connection.unauthorized" = "Wrong LAN PIN";
-"connection.banner.unreachable" = "Cannot reach Khayt on your network. Check Wi‑Fi and desktop LAN API.";
-"connection.banner.pin" = "LAN PIN rejected. Update PIN in Settings to match desktop.";
+"connection.unauthorized" = "Wrong PIN";
+"connection.banner.unreachable" = "Can't reach Khayt on your computer. Check this phone is on the same Wi‑Fi and Khayt is open there.";
+"connection.banner.pin" = "Your computer refused this phone's PIN. Pair this phone again in Settings.";
 "sync.mac_refused" = "The Mac did not take %d of them. They stay on this phone and are sent again.";
 "sync.mac_newer" = "Changed on the Mac first, so this phone's changes there were not kept (%d). The Mac's version is shown now.";
 "sync.mac_newer.named" = "Changed on the Mac first, so this phone’s changes to these were not kept: %@. The Mac’s version is shown now; redo them if they’re still needed.";
 "sync.deleted_on_mac" = "%@ (deleted on the Mac)";
 "sync.mac_stale_cap" = "The Mac kept changing these records while this phone was sending, so it stopped trying for now. Your other changes are still on this phone and will be sent again.";
-"connection.error.reach_status" = "Cannot reach %@. Same Wi‑Fi? Desktop → Settings → LAN API: enabled, listen on all interfaces, note the IP and port.";
+"connection.error.reach_status" = "Can't reach %@. Check this phone is on the same Wi‑Fi as the computer, Khayt is open there and phones may connect to it, and the address and port match.";
 "settings.host_required" = "Enter your computer's IP address.";
 "settings.host_invalid" = "Invalid address. Use e.g. 192.168.1.42 (not a full URL with http://).";
 "home.pipeline" = "Pipeline";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Connection";
-"settings.connection.footer" = "Same PIN as Khayt Settings → LAN API. Desktop v2.2.1+ required.";
+"settings.connection.footer" = "The same PIN as on the computer running Khayt. Needs Khayt 2.2.1 or later there.";
 "settings.shop_name" = "Shop name";
 "settings.host" = "Mac or PC address";
 "settings.port" = "Port: %d";
-"settings.pin" = "Owner LAN PIN";
+"settings.pin" = "Owner PIN";
 "settings.retest" = "Re-test pairing";
 "settings.unpair" = "Sign out";
 "settings.unpair.footer" = "Deletes the shop's book from this phone, along with the PIN and the connectors' keys. It also signs this phone out of Khayt Cloud.";
@@ -61,7 +61,7 @@
 "settings.notifications" = "Notifications";
 "settings.notify.queue" = "Queue changes";
 "settings.notify.connection" = "Connection lost";
-"settings.notify.overdue" = "Overdue orders";
+"settings.notify.overdue" = "Overdue jobs";
 "settings.notify.low_stock" = "Low filament";
 
 /* Status */
@@ -82,9 +82,9 @@
 "notify.queue.title" = "Queue updated";
 "notify.queue.body" = "%d jobs in queue (%d printing)";
 "notify.offline.title" = "Khayt disconnected";
-"notify.offline.body" = "Desktop unreachable on LAN";
-"notify.overdue.title" = "Overdue orders";
-"notify.overdue.body" = "%d order(s) past due date";
+"notify.offline.body" = "Can't reach your computer on this Wi‑Fi";
+"notify.overdue.title" = "Overdue jobs";
+"notify.overdue.body" = "%d job(s) past due date";
 "notify.low_stock.title" = "Low filament";
 "notify.low_stock.body" = "%d spool(s) under 200g";
 
@@ -160,6 +160,8 @@
 "waste.reason" = "What happened?";
 "waste.save" = "Log it";
 "waste.deduct" = "Take it off the spool";
+"waste.unconfirmed" = "The Mac did not answer in time. The failed print may be logged there; tap Log it again: it won’t be logged twice.";
+"waste.first_logged" = "The first try did reach the Mac: this failed print is logged there. Nothing more was sent; change it on the Mac if it needs changing.";
 "waste.deduct.footer" = "Subtracts the wasted grams from your matching spool. Turn off if you have already adjusted it.";
 "waste.ft.bed_adhesion" = "Bed Adhesion";
 "waste.ft.nozzle_jam" = "Nozzle Jam";
@@ -195,15 +197,15 @@
 /* Redesign: order and spool rows (design/iOS UI/khayt-i18n.jsx) */
 "orders.late" = "LATE";
 "orders.queue_clear" = "Queue is clear";
-"orders.pick" = "Pick an order";
+"orders.pick" = "Pick a job";
 "orders.pick.sub" = "Its page opens here, beside the list.";
 "clients.pick" = "Pick a customer";
 "clients.pick.sub" = "Their page opens here, beside the list.";
 "inventory.pick" = "Pick a spool";
 "inventory.pick.sub" = "Its page opens here, beside the shelf.";
-"orders.queue_clear.sub" = "All caught up — no active orders";
-"orders.no_completed" = "No completed orders";
-"orders.no_completed.sub" = "Completed orders will appear here";
+"orders.queue_clear.sub" = "All caught up — no active jobs";
+"orders.no_completed" = "No completed jobs";
+"orders.no_completed.sub" = "Completed jobs will appear here";
 "inventory.none" = "No spools yet";
 "inventory.none.sub" = "Add your first spool to get started";
 "inventory.no_results" = "No results";
@@ -214,10 +216,10 @@
 "pair.manual" = "Enter the address myself";
 "pair.browse.failed" = "Khayt cannot look for shops on this network.";
 "pair.browse.permission" = "If you declined the local network prompt, allow it in Settings → Khayt → Local Network.";
-"pair.browse.looking" = "Looking… make sure Khayt is open on the Mac with its LAN API switched on.";
+"pair.browse.looking" = "Looking… make sure Khayt is open on the Mac and phones may connect to it.";
 "pair.browse.none" = "Nothing found yet.";
 "pair.shop.offline" = "Can work offline with this shop";
-"pair.manual.host" = "Desktop IP";
+"pair.manual.host" = "Computer's address";
 "pair.verify.ok" = "Connected — jobs in queue: %d. PIN accepted.";
 
 /* Shared words */
@@ -227,7 +229,7 @@
 "common.remove" = "Remove";
 "common.unassigned" = "Unassigned";
 "field.project" = "Project";
-"field.client" = "Client";
+"field.client" = "Customer";
 "field.status" = "Status";
 "field.machine" = "Machine";
 "field.due" = "Due";
@@ -236,16 +238,16 @@
 "field.brand" = "Brand";
 
 /* New order */
-"order.new.title" = "New order";
+"order.new.title" = "New job";
 "order.new.title_quote" = "New quote";
 "order.new.type" = "Type";
-"order.new.order" = "Order";
+"order.new.order" = "Job";
 "order.new.quote" = "Quote";
 "order.new.details" = "Details";
 "order.new.project" = "Project";
-"order.new.client" = "Client";
+"order.new.client" = "Customer";
 "order.new.client.saved" = "Saved customer";
-"order.new.client.pick" = "Links this order to the saved customer.";
+"order.new.client.pick" = "Links this job to the saved customer.";
 "order.new.material" = "Material";
 "order.new.price" = "Price";
 "order.new.price_in" = "Price (%@)";
@@ -258,8 +260,8 @@
 "order.new.add" = "Add to queue";
 
 /* Order detail */
-"order.detail.title" = "Order";
-"order.detail.id" = "Order ID";
+"order.detail.title" = "Job";
+"order.detail.id" = "Job ID";
 "order.detail.assigned" = "Assigned to";
 
 /* Spool detail */
@@ -274,9 +276,9 @@
 "spool.detail.remove_q" = "Remove spool?";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "Production queue";
+"queue.title" = "Jobs";
 "queue.empty" = "Queue empty";
-"queue.empty.sub" = "No active orders.";
+"queue.empty.sub" = "No active jobs.";
 "intake.title" = "Intake";
 "intake.empty" = "Inbox is clear";
 "intake.empty.sub" = "New job requests from your intake form, WhatsApp, and more show up here.";
@@ -285,12 +287,12 @@
 "intake.whatsapp" = "WhatsApp";
 "intake.email" = "Email";
 "clients.search" = "Name, phone, email";
-"clients.none" = "No clients";
-"clients.none.sub" = "Add clients in Khayt desktop.";
+"clients.none" = "No customers";
+"clients.none.sub" = "Add customers in Khayt on your computer.";
 "clients.no_match" = "No match";
-"clients.no_match.sub" = "No client matches “%@”.";
+"clients.no_match.sub" = "No customer matches “%@”.";
 "machines.none" = "No machines";
-"machines.none.sub" = "Add printers in Khayt desktop.";
+"machines.none.sub" = "Add printers in Khayt on your computer.";
 "machines.no_live" = "No live connection";
 
 "spool.detail.remove" = "Remove spool";
@@ -372,9 +374,9 @@
 "spool.tag.bed" = "Bed";
 
 /* Errors */
-"error.not_configured" = "Connect to your Khayt desktop app in Settings.";
+"error.not_configured" = "Connect to Khayt on your computer in Settings.";
 "error.invalid_url" = "Invalid server address.";
-"error.unauthorized" = "Wrong LAN PIN. Check Settings → LAN API on desktop.";
+"error.unauthorized" = "Wrong PIN. Check the PIN on the computer running Khayt.";
 "error.no_such_machine" = "That printer is not in the shop's list.";
 "error.decline_needs_mac" = "Declining a request needs the Mac.";
 "error.material_required" = "Material name is required.";
@@ -385,7 +387,7 @@
 "error.amount_required" = "Amount is required.";
 "error.partial_add" = "Added %1$d of %2$d spools, then: %3$@";
 "error.unexpected_spool" = "Unexpected response adding spool";
-"error.invalid_order_id" = "Invalid order ID.";
+"error.invalid_order_id" = "Invalid job ID.";
 "settings.notifications.allow" = "Allow notifications";
 "unit.g" = "g";
 "unit.h" = "h";
@@ -424,7 +426,7 @@
 
 /* Order detail sheet (khayt-orders.jsx) */
 "order.detail.move_to" = "Move to %@";
-"order.detail.complete" = "Order complete";
+"order.detail.complete" = "Job complete";
 "order.detail.due_date" = "Due date";
 "order.detail.printer" = "Printer";
 "order.detail.printing_on" = "Printing on";
@@ -441,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Working from the book · as of %@";
+"connection.answer_as_of" = "Your computer’s last answer · as of %@";
 "connection.live_only" = "Live from the Mac · nothing is kept on this phone";
 "connection.refresh" = "Refresh";
 
@@ -461,7 +464,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "History";
-"orders.window.count" = "%1$@ / %2$@ orders";
+"orders.window.count" = "%1$@ / %2$@ jobs";
 "orders.window.body" = "Every unfinished one, and the newest %@ finished. Older history stays on the Mac.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Quantity";
@@ -474,7 +477,7 @@
 "pair.shop.needs_mac" = "Needs the Mac in reach";
 "pair.manual.why" = "For a Mac that does not advertise, or a network that blocks it.";
 "pair.manual.title" = "The Mac’s address";
-"pair.manual.body" = "Khayt prints both on the desktop, under Settings → LAN API.";
+"pair.manual.body" = "Khayt shows both on the computer, in its settings for phones.";
 "pair.manual.port" = "Port";
 "pair.signed_out" = "The Mac signed this phone out. Pair it again: on the Mac, click Pair a phone and check the number.";
 "pair.pin.title" = "The owner PIN";
@@ -493,9 +496,9 @@
 "pair.pull.title" = "Copying the shop’s book";
 "pair.pull.body" = "A working set, not the whole thing — history stays on the Mac.";
 "pair.pull.settings" = "Settings";
-"pair.pull.open_orders" = "Open orders";
+"pair.pull.open_orders" = "Open jobs";
 "pair.pull.newest_finished" = "Newest finished";
-"pair.pull.foot" = "Expenses, print files, products, the audit log and the rest of the book were not sent. The phone knows it does not have them.";
+"pair.pull.foot" = "Expenses, the library, products, the audit log and the rest of the book were not sent. The phone knows it does not have them.";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "g remaining";
@@ -503,6 +506,42 @@
 "inventory.search.v2" = "Search brand, material, colour…";
 "inventory.whole.count" = "%@ spools";
 "inventory.whole.body" = "The phone holds every spool the shop has.";
+"po.amount" = "Amount";
+"po.ap_matched" = "AP matched";
+"po.ap_mismatch" = "Amount mismatch";
+"po.ap_record" = "Record supplier invoice";
+"po.batch_done" = "%@ purchase orders created.";
+"po.batch_gen" = "Generate POs for low stock";
+"po.close_po" = "Close PO";
+"po.created_toast" = "Purchase order created";
+"po.draft_an_order" = "Draft a purchase order";
+"po.est_delivery" = "Estimated delivery";
+"po.gone" = "This purchase order is no longer in the shop's records, so nothing was changed.";
+"po.item_gone" = "The item this order was for is no longer in stock records, so nothing was received. Re-add it, or close the order by hand.";
+"po.lot" = "Lot / Batch";
+"po.lot_hint" = "A lot different from the spool's own is booked in as a new spool, so a recall can find it.";
+"po.no_amount" = "Enter how much arrived first.";
+"po.no_price" = "This order carries no price, so receiving it records no spending.";
+"po.none_needed" = "All items are above reorder point.";
+"po.notes" = "Notes";
+"po.on_order" = "on order";
+"po.ordered_at" = "Ordered";
+"po.qty" = "Qty";
+"po.qty_received" = "Quantity received";
+"po.receive" = "Mark received";
+"po.receive_filed" = "Today is inside a VAT return you've already filed (%@), so this delivery's cost can't be booked as an expense today. Nothing was received; un-file the period or try again once it has ended.";
+"po.receive_more" = "Receive more";
+"po.received_so_far" = "Received so far";
+"po.received_toast" = "Purchase order marked as received";
+"po.status.draft" = "Draft";
+"po.sup_inv_amount" = "Invoiced amount";
+"po.sup_inv_date" = "Invoice date";
+"po.sup_inv_num" = "Supplier invoice #";
+"po.title" = "Purchase orders";
+"po.unsafe_id" = "This purchase order's id can't be sent to the computer, so nothing was received. Mark it received on the computer.";
+"po.weight_received" = "Weight received (g)";
+"po.wifi.draft" = "Connect to the shop's Wi-Fi to draft purchase orders.";
+"po.wifi.receive" = "Connect to the shop's Wi-Fi to receive goods.";
 "common.clear" = "Clear";
 /* Add spool: colour */
 "spool.form.colour" = "Colour";
@@ -531,9 +570,9 @@
 
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ open";
-"clients.orders" = "orders";
-"clients.window.count" = "%@ clients";
-"clients.window.body" = "Every client travels. Their order totals do not — those need history the phone does not hold.";
+"clients.orders" = "jobs";
+"clients.window.count" = "%@ customers";
+"clients.window.body" = "Every customer travels. Their job totals do not — those need history the phone does not hold.";
 "clients.call" = "Call";
 "clients.whatsapp" = "WhatsApp";
 "clients.email" = "Email";
@@ -547,7 +586,7 @@
 "settings.from_book" = "Working from the book";
 "settings.not_sent" = "Not sent: %@.";
 "book.collection.expenses" = "expenses";
-"book.collection.printFiles" = "print files";
+"book.collection.printFiles" = "library";
 "book.collection.products" = "products";
 "book.collection.auditLog" = "the audit log";
 "book.collection.giftCards" = "gift cards";
@@ -569,7 +608,6 @@
 /* Live printer tracking */
 "machines.live" = "LIVE";
 "machines.live.ago" = "%d s ago";
-"machines.left_until" = "%1$@ left · done at %2$@";
 "order.detail.print_progress" = "Print progress";
 "order.detail.no_estimate" = "No estimate yet — the machine has not reported one.";
 "machines.not_published" = "The Mac has not published its printers to Khayt Cloud yet.";
@@ -628,7 +666,7 @@
 
 /* Sample shop */
 "pair.sample" = "Explore with a sample shop";
-"pair.sample.footer" = "A made-up shop on this phone only — orders, spools, printers. None of it leaves the phone; pair with your Mac any time.";
+"pair.sample.footer" = "A made-up shop on this phone only — jobs, spools, printers. None of it leaves the phone; pair with your Mac any time.";
 "sample.banner" = "Sample shop";
 "sample.banner.line" = "Nothing here is real, and nothing leaves this phone.";
 "sample.pair" = "Pair with my Mac";
@@ -637,7 +675,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "Record payment";
-"pay.amount_paid" = "Amount paid";
 "pay.method" = "Method";
 "pay.method.cash" = "Cash";
 "pay.method.mada" = "Mada";
@@ -651,24 +688,24 @@
 "pay.status.partial" = "Part paid";
 "pay.status.unpaid" = "Unpaid";
 "pay.owed" = "%@ owed";
-"pay.billed" = "Billed";
+"pay.billed" = "Total";
 "pay.total_hint" = "Everything paid on this job so far, not only today's money.";
-"pay.received_now" = "Received now";
-"pay.received_hint" = "The money you're taking now. It's added to what's already been paid on this job.";
-"pay.over_balance" = "That's more than is owed. The balance is %@.";
+"pay.over_balance" = "That's more than is owed. %@ is owed.";
 "pay.positive_only" = "Enter the money received. A refund is recorded by the owner.";
 "pay.not_payable" = "This job is cancelled or credited, so it takes no payment.";
 "route.pending_differs" = "Your last try may already be saved on the Mac. Send the same again, or check first.";
 "route.in_flight" = "Still saving on the Mac. Try again in a moment.";
 "route.mac_update" = "Update Khayt on the Mac to do this from a manager's phone.";
 "route.saved_not_shown" = "Saved on the Mac. Pull to refresh to see it here.";
+"route.order_gone" = "That job is no longer on the Mac.";
+"route.reply_unchecked" = "No clear answer from the Mac, so this phone can’t tell whether it was saved. Pull to refresh to check; trying again sends the same request, and the Mac won’t do it twice.";
 "pay.pending_note" = "A payment of %@ may already be saved on the Mac. Check first.";
 "pay.check" = "Check";
 "pay.resend_same" = "Resend the same payment";
 "pay.not_landed" = "The Mac doesn't show it yet: %@ paid on this job. You can resend the same payment.";
 "pay.check_unreachable" = "Couldn't reach the Mac. If you resend and it was already saved, it will be recorded twice.";
 "pay.discard_saved" = "It's saved — discard";
-"pay.already_saved" = "Already saved on the Mac ✓";
+"pay.already_saved" = "Already saved on the Mac";
 "route.discard" = "It's saved — discard my last try";
 "route.pending_note" = "Your last try may already be saved on the Mac. Send exactly the same again, or discard it if you can see it there.";
 "pay.save" = "Save payment";
@@ -758,15 +795,15 @@
 /* Order photos on the customer's tracking page (khayt-cloud #111) */
 "photos.title" = "Photos on the customer’s page";
 "photos.none" = "No photos yet. Add the finished part and the customer sees it on their tracking page.";
-"photos.note" = "Anyone with the order’s link can see these photos. Location data is removed before they are kept.";
-"photos.needs_cloud" = "Sign in to Khayt Cloud in Settings to add photos to this order’s tracking page.";
-"photos.one" = "Order photo";
+"photos.note" = "Anyone with the job’s link can see these photos. Location data is removed before they are kept.";
+"photos.needs_cloud" = "Sign in to Khayt Cloud in Settings to add photos to this job’s tracking page.";
+"photos.one" = "Job photo";
 "photos.remove" = "Remove photo";
 "photos.remove.title" = "Remove this photo?";
 "photos.remove.message" = "It disappears from the customer’s tracking page.";
-"photos.err.full" = "This order already has %lld photos. Remove one to add another.";
+"photos.err.full" = "This job already has %lld photos. Remove one to add another.";
 "photos.err.too_large" = "That photo is too large to send, even made smaller.";
-"photos.err.not_published" = "This order has no tracking page yet. Publish it from the Mac first.";
+"photos.err.not_published" = "This job has no tracking page yet. Publish it from the Mac first.";
 "photos.err.viewer" = "Your Khayt Cloud sign-in can view but not change this shop.";
 "photos.err.not_an_image" = "That file isn’t a photo Khayt can use. Choose a JPEG or PNG.";
 "photos.err.http" = "Khayt Cloud didn’t take the photo (error %lld). Try again.";
@@ -788,6 +825,7 @@
 "calc.cost" = "Costs you";
 "calc.keeps" = "You keep";
 "calc.overhead" = "Overhead (fixed costs)";
+"calc.overhead_unknown" = "The shop's overhead couldn't be worked out, so there's no price yet. A price without it would be too low. Try again.";
 "calc.per_piece" = "Where one piece's cost goes";
 "calc.add_colour" = "Add filament / colour";
 "calc.remove_colour" = "Remove this colour";
@@ -926,7 +964,7 @@
 "invoice.refused.missing" = "This job isn't in the phone's copy of the book. Pull the book again on the shop's Wi-Fi.";
 "invoice.refused.quote" = "This is still a quote. It gets an invoice once the customer accepts it.";
 "invoice.refused.cancelled" = "A cancelled job has no invoice.";
-"invoice.refused.not_numbered" = "This invoice needs its number first. Open it once on the Mac or PC, which numbers it, then it shows here.";
+"invoice.refused.not_numbered" = "This invoice gets its number from the shop’s computer once the computer has this job. Share or print it after that.";
 "invoice.refused.failed" = "The invoice couldn't be made. Try again, or open it on the Mac or PC.";
 
 "api.request_failed" = "Request failed (HTTP %lld)";
@@ -950,6 +988,7 @@
 "quote.decline" = "Decline";
 "quote.decline_q" = "Decline this quote?";
 "quote.decline_body" = "It leaves Quotes and stays in History as cancelled.";
+"quote.decline.needs_manager" = "Declining a quote needs a manager’s phone. Nothing was changed.";
 "licence.not_for_sale" = "Not licensed for sale";
 "licence.nc_line" = "%1$@: its licence does not allow selling prints.";
 "licence.expired_line" = "%1$@: the bought licence ended on %2$@.";
@@ -1062,9 +1101,10 @@
 "customer.messages" = "Messages";
 "customer.messages.none" = "No messages logged yet.";
 "customer.needs_book" = "This customer’s page needs the shop’s book on this phone.";
-"customer.new_order" = "New order for this customer";
+"customer.new_order" = "New job for this customer";
 /* Rush, machine job */
 "orders.rush" = "Rush";
+"orders.no_match" = "No results for “%@”";
 "machines.job" = "Job: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1195,6 +1235,8 @@
 "energy.sub" = "Metered by the printer’s smart plug";
 "energy.cost" = "Electricity";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "sheets";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -1383,6 +1425,55 @@
 "job.next.send_to_qc" = "Send to QC";
 "job.next.mark_ready" = "Mark ready";
 "job.next.hand_over" = "Hand over";
+"job.cancel" = "Cancel job";
+"job.cancel_q" = "Cancel this job?";
+"job.cancel_body" = "It leaves the queue and stays in History as cancelled. Payments stay on it: to give money back, record a refund. An invoiced job’s VAT leaves its period.";
+"job.cancel_keep" = "Keep job";
+"job.cancel_on_mac" = "Cancel on the Mac";
+"job.cancel_on_mac.why" = "This phone can’t cancel a job. Cancel it on the Mac.";
+"job.cancel.busy" = "Another change is still being saved. Try Cancel job again in a moment.";
+"job.cancel.not_granted" = "This phone can no longer cancel jobs: the owner took that back. Cancel it on the Mac.";
+"job.cancel.not_cancellable" = "This job is voided or credited, so it can’t be cancelled.";
+"job.cancel_qc.why" = "A job in QC isn’t cancelled: on the Mac, record whether it’s scrapped, reprinted or sent back.";
+"qcfail.title" = "Fail QC";
+"qcfail.what_went_wrong" = "What went wrong?";
+"qcfail.severity" = "Severity";
+"qcfail.major" = "Major";
+"qcfail.minor" = "Minor";
+"qcfail.reason" = "Reason for failure";
+"qcfail.wasted" = "Filament wasted (g)";
+"qcfail.weight_typed" = "Nothing measured this print, so type what it got through. The filament comes off the shelf.";
+"qcfail.inspector" = "Inspector";
+"qcfail.inspector_none" = "—";
+"qcfail.inspector_required" = "Select an inspector";
+"qcfail.severity_required" = "Choose a severity";
+"qcfail.settings_changed" = "The shop’s QC settings changed while this was open. Nothing was written; open it again.";
+"qcfail.true_cost" = "True cost";
+"qcfail.filament" = "Filament";
+"qcfail.machine" = "Machine time";
+"qcfail.power" = "Electricity";
+"qcfail.true_note" = "For your information. The machine's time and the electricity are already in your expenses, so the profit and loss counts the filament only.";
+"qcfail.after_hint" = "Spin off a linked reprint, or scrap this job. The wasted filament is already booked as waste — a reprint is a fresh job.";
+"qcfail.who_pays" = "Who pays for the reprint?";
+"qcfail.cost_shop" = "Shop (no charge — our defect)";
+"qcfail.cost_billable" = "Customer (billable — spec/file change)";
+"qcfail.reprint" = "Reprint";
+"qcfail.scrap" = "Scrap";
+"qcfail.not_in_qc" = "This job is no longer waiting for inspection, so a failure can't be recorded on it. Nothing changed.";
+"qcfail.scrapped" = "This job was already scrapped after a failed inspection, so another failure can't be recorded on it. Nothing changed.";
+"qcfail.already_failed" = "This job’s failure at this inspection is already recorded, so another can’t be added. Nothing changed.";
+"qcfail.on_mac" = "Fail QC on the Mac";
+"qcfail.on_mac.why" = "This phone can’t change the book. Record the failure on the Mac.";
+"qcfail.reprint_on_computer" = "This is recorded on the computer that holds the book. A reprint is a new job with its own price, so make it there.";
+"qcfail.too_heavy" = "That's more filament than this print could have used. Enter at most %@ g.";
+"qcfail.inspector_gone" = "That inspector is no longer on the team. Pick someone else.";
+"job.handover_q" = "How did %@ get it?";
+"job.handover_q.nobody" = "How did the customer get it?";
+"job.handover_body" = "Handed over marks it Delivered today. Ship records the carrier and tracking number.";
+"job.handover.handed" = "Handed over";
+"job.handover.ship" = "Ship…";
+"job.handover.not_now" = "Not now";
+"job.handover.refused" = "Only a finished job can be handed over.";
 "job.next.resume" = "Resume";
 "job.next.done" = "Done and paid";
 "job.next.none" = "Nothing to do";
@@ -1394,10 +1485,10 @@
 "job.section.parts" = "Parts";
 "job.section.money" = "Money";
 "job.section.activity" = "Activity";
-"job.money.price" = "Price";
+"job.money.price" = "Total";
 "job.money.paid" = "Paid";
-"job.money.owing" = "Owing";
-"job.money.owing_overdue" = "Owing · overdue";
+"job.money.owing" = "Owed";
+"job.money.owing_overdue" = "Owed · overdue";
 "job.parts.on_machine" = "On %@";
 "job.money.quote_sent" = "Sent";
 /* Settings in groups (S2) */
@@ -1413,8 +1504,60 @@
 "settings.phones_wifi" = "Phones & Wi-Fi";
 "settings.cloud.sub" = "Sync and customer pages";
 "settings.help" = "Help";
+"beta.row" = "Report a problem or idea…";
+"beta.row.sub" = "Thank you for helping with the beta";
+"beta.title" = "Report a problem or idea";
+"beta.send" = "Send";
+"beta.app" = "App";
+"beta.app.value" = "Khayt for iPhone · %@ · %@";
+"beta.kind" = "Kind";
+"beta.kind.bug" = "Problem";
+"beta.kind.idea" = "Idea";
+"beta.kind.wording" = "Wording";
+"beta.what" = "What happened?";
+"beta.what.prompt" = "What you did, what you expected, what happened instead.";
+"beta.shot.add" = "Add a screenshot";
+"beta.shot.sub" = "Optional. Only the picture you choose is sent.";
+"beta.shot.head" = "Screenshot";
+"beta.shot.remove" = "Remove";
+"beta.shot.check" = "Check it has no private customer details: names, phone numbers, addresses, prices you quoted.";
+"beta.shot.another" = "Choose another";
+"beta.helpers.name" = "Name on the helpers list";
+"beta.helpers.note" = "Asked once, on your first report. Letters, digits and spaces, 2 to 24.";
+"beta.github" = "GitHub username";
+"beta.optional" = "Optional";
+"beta.github.show" = "Show it on the helpers list";
+"beta.you" = "%@ · on the helpers list";
+"beta.proof.head" = "Link your GitHub name";
+"beta.proof.body" = "Post this on GitHub to link it, in any issue or comment on KhaytApp/Khayt:";
+"beta.copy" = "Copy";
+"beta.proof.wait" = "Waiting for the post. Your reports count either way.";
+"beta.page_link" = "How the beta thank-you works";
+"beta.thanks" = "Thank you";
+"beta.thanks.body" = "Your report reached us. We read every one.";
+"beta.closes.open" = "Open until Khayt Cloud leaves beta";
+"beta.closes.on" = "Open until %@";
+"beta.open_page" = "Open the web page";
+"beta.unverified.title" = "Verify your email first";
+"beta.unverified.body" = "Khayt Cloud sent you a link when you signed up. Or send this report on the web page instead.";
+"beta.unverified.resend" = "Send the link again";
+"beta.unverified.sent" = "Sent. Check your email.";
+"beta.copied.title" = "Copied your report";
+"beta.copied.body" = "The in-app report isn’t open right now. Your text is on the clipboard: paste it on the page that opens.";
+"beta.err.web" = "Send this report on the web page.";
+"beta.err.text" = "Write at least 10 characters (at most 4,000).";
+"beta.err.handle" = "Use 2 to 24 letters, digits or spaces for your name on the list.";
+"beta.err.github" = "That isn’t a GitHub username: letters, digits and hyphens, up to 39.";
+"beta.err.invalid" = "Khayt Cloud couldn’t read the report. Check it and send again.";
+"beta.err.handle_taken" = "Another helper has that name. Choose a different one.";
+"beta.err.github_taken" = "Another helper has linked that GitHub name.";
+"beta.err.shot_large" = "The screenshot is too large. Choose a smaller one.";
+"beta.err.shot_type" = "Choose a JPEG or PNG picture.";
+"beta.err.rate" = "Too many reports for now. Try again in %d min.";
+"beta.err.error" = "Khayt Cloud couldn’t take the report. Nothing you typed is lost: try again in a moment.";
 "settings.diag.sub" = "What this phone holds, last syncs";
 "settings.diag.syncs" = "Last syncs";
+"settings.community" = "Join the Khayt community";
 "state.paired" = "Paired";
 "state.away" = "Away";
 "state.unproven" = "Not proved";
@@ -1477,7 +1620,7 @@
 "job.next.fail_check" = "Failed QC";
 "job.blocked.production_paused" = "Production is paused — resume before starting new prints.";
 "job.blocked.wip" = "WIP limit (%1$@) reached for “%2$@” — move blocked";
-"job.blocked.assembly_not_assembled" = "All parts passed QC — mark the assembly as assembled to complete this order.";
+"job.blocked.assembly_not_assembled" = "All parts passed QC — mark the assembly as assembled to complete this job.";
 "job.blocked.assembly_parts" = "Waiting on part(s): %@";
 "job.blocked.other" = "Can’t be done from here";
 "job.pill.paid" = "Paid";
@@ -1564,10 +1707,10 @@
 "role.manager" = "Manager";
 "role.operator" = "Operator";
 "role.viewer" = "Viewer";
-"role.owner.can" = "Everything the owner can do on the Mac\nPrices, clients, payments and quotes\nThe shop’s book on this phone, to work away from the Mac";
-"role.manager.can" = "See and change the queue, jobs, printers and stock\nPrices, quotes and clients\nLog expenses\nThe shop’s book on this phone, to work away from the Mac";
-"role.operator.can" = "See the queue, jobs, printers and stock\nMove jobs along, add notes and photos\nPause, resume and stop printers\nLog waste and stock changes\nNo prices, clients or the shop’s book on this phone";
-"role.viewer.can" = "See the queue, jobs, printers and stock\nChange nothing: no moving jobs, notes or printer controls\nNo prices, clients or the shop’s book on this phone";
+"role.owner.can" = "Everything the owner can do on the Mac\nPrices, customers, payments and quotes\nThe shop’s book on this phone, to work away from the Mac";
+"role.manager.can" = "See and change the queue, jobs, printers and stock\nPrices, quotes and customers\nLog expenses\nThe shop’s book on this phone, to work away from the Mac";
+"role.operator.can" = "See the queue, jobs, printers and stock\nMove jobs along, add notes and photos\nPause, resume and stop printers\nLog waste and stock changes\nNo prices, customers or the shop’s book on this phone";
+"role.viewer.can" = "See the queue, jobs, printers and stock\nChange nothing: no moving jobs, notes or printer controls\nNo prices, customers or the shop’s book on this phone";
 "pair.not.title" = "Not paired";
 "pair.not.denied.title" = "Denied on the Mac";
 "pair.not.denied.body" = "Someone at the Mac said no. Ask them, then start again.";
@@ -1585,8 +1728,8 @@
 "pair.older.foot" = "The PIN pairs this phone once. When the Mac enrols the phone, the PIN is not kept on it.";
 "pair.older.pair" = "Pair";
 "floor.today.title" = "Today";
-"floor.today.banner.operator" = "Operator phone. Asks the Mac each time: no shop book, prices or clients on this phone.";
-"floor.today.banner.viewer" = "Viewer phone. Asks the Mac each time: no shop book, prices or clients on this phone.";
+"floor.today.banner.operator" = "Operator phone. Asks the Mac each time: no shop book, prices or customers on this phone.";
+"floor.today.banner.viewer" = "Viewer phone. Asks the Mac each time: no shop book, prices or customers on this phone.";
 "floor.today.printing" = "Printing now · %d";
 "floor.today.printing.none" = "Nothing is printing.";
 "floor.today.waiting" = "Waiting at a printer";
@@ -1594,10 +1737,9 @@
 "floor.today.next.none" = "Nothing waiting.";
 "floor.today.no_money.operator" = "No money on this screen: an operator phone gets no prices.";
 "floor.today.no_money.viewer" = "No money on this screen: a viewer phone gets no prices.";
-"floor.today.done_at" = "done %@";
 "floor.today.due" = "due %@";
-"floor.job.banner.operator" = "Operator: you can move this job along and add notes or photos. The price and client stay on the Mac.";
-"floor.job.banner.viewer" = "Viewer: you can see this job and change nothing. The price and client stay on the Mac.";
+"floor.job.banner.operator" = "Operator: you can move this job along and add notes or photos. The price and customer stay on the Mac.";
+"floor.job.banner.viewer" = "Viewer: you can see this job and change nothing. The price and customer stay on the Mac.";
 "floor.printers.banner.viewer" = "Viewer phone: you can see everything on the floor and change nothing.";
 "floor.printers.no_controls" = "No pause, stop or camera controls: a viewer has no machines:control.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
@@ -1680,6 +1822,44 @@
 "printer.why.read_only" = "The Mac is showing the sample shop, which cannot be changed.";
 "printer.why.not_saved" = "The Mac could not save it just now. Try again.";
 "printer.why.role" = "This phone's role cannot do that. Ask the owner.";
+"send.title" = "Send to printer";
+"send.printer" = "Printer";
+"send.file" = "File";
+"send.no_printers" = "No machine has a printer connection. Add one in the machine’s settings on the Mac.";
+"send.no_files" = "No sliced file beside this job’s models. Slice it on the Mac, then send it.";
+"send.loading" = "Asking the Mac…";
+"send.start" = "Start printing when it arrives";
+"send.start.off_note" = "Off: the file waits on the printer. Start it there, or turn this on.";
+"send.only" = "Send";
+"send.and_print" = "Send and print";
+"send.ask.title" = "Start printing on %@?";
+"send.ask.body" = "The bed must be clear. The printer starts as soon as the file arrives.";
+"send.ask.start" = "Start printing";
+"send.file.model" = "A model: slice it on the Mac first";
+"send.file.sliced" = "Sliced %@";
+"send.file.left_out" = "Not shown: %@ more. Open Khayt on the shop's Wi-Fi to see every file.";
+"send.checks.warn" = "The Mac flagged this file for this printer. Check it before you send.";
+"send.checks.ok" = "✓ No problems found for this printer";
+"send.sending" = "Sending to %@…";
+"send.done.sent" = "Sent to %@. Start it from the printer when ready.";
+"send.done.printing" = "Sent to %@, and printing.";
+"send.why.not_idle" = "The printer isn’t idle, so it can’t be started from the phone. The file can still be sent.";
+"send.why.bed_not_clear" = "A print ended on this printer after its bed was last cleared. Say the bed is clear first.";
+"send.why.bed_unknown" = "Nobody has said this printer’s bed is clear. Say it is clear first.";
+"send.why.blocked" = "The Mac won’t send this file to this printer. Open the job on the Mac to see why.";
+"send.why.not_sliced" = "That is a model, not a sliced file. Slice it on the Mac first.";
+"send.why.wrong_kind" = "This printer cannot run a .%@ file.";
+"send.why.unsupported" = "Sending a file to this kind of printer isn’t supported yet.";
+"send.why.no_file" = "That file is no longer beside this job on the Mac. Pick it again.";
+"send.why.no_job" = "The Mac doesn’t have this job.";
+"send.why.changed" = "That send was already made with other choices. Close this and try again.";
+"send.why.failed" = "The file didn’t reach the printer. Nothing was started.";
+"send.why.interrupted" = "The Mac closed during the send. Check the printer before sending again.";
+"send.why.unknown_send" = "The Mac no longer knows that send.";
+"send.why.stale" = "The start reached the Mac too late, so nothing was sent.";
+"send.why.unreadable" = "The Mac’s answer couldn’t be read. Nothing is known to have been sent.";
+"send.why.no_computer" = "Open Khayt on the shop's Wi-Fi once so it can find the Mac, then send from here.";
+"send.try_again" = "Try again";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Paired phones";
@@ -1809,6 +1989,19 @@
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
 "move.already_on_mac" = "The Mac had already moved this job, so nothing more was taken off the shelf.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfolio";
+"portfolio.partial" = "This phone holds the newest finished jobs. Older work’s photos are on the Mac.";
+"portfolio.empty.title" = "No photos yet";
+"portfolio.empty.body" = "Add one from a finished job’s page, or let the printer take one at the end of a print.";
+"portfolio.no_match" = "No photos of jobs matching “%@”.";
+"portfolio.search" = "Search jobs and customers";
+"portfolio.search.jobs" = "Search jobs";
+"portfolio.source.printer" = "Taken by the printer at the end of the print";
+"portfolio.source.shop" = "Added at the shop";
+"portfolio.source.phone" = "Taken on a phone";
+"portfolio.open_job" = "Open the job";
+"portfolio.finished" = "finished %@";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "Credit note…";
 "reversal.credit.title" = "Credit note";
@@ -1821,18 +2014,17 @@
 "reversal.credit.room" = "Up to %@ can still be credited.";
 "reversal.credit.generate" = "Generate credit note";
 "reversal.credit.nothing_left" = "Nothing is left to credit on this job.";
-"reversal.credit.changed" = "This job changed on the Mac since you opened it: %@ can still be credited now. Nothing was issued. Check the amount and try again.";
 "reversal.credit.voided_meanwhile" = "This invoice was voided on the Mac, so it can’t be credited. Nothing was issued.";
 "reversal.credit.no_invoice_meanwhile" = "This job no longer has an invoice on the Mac (it was cancelled or turned back into a quote), so it can’t be credited. Nothing was issued.";
 "reversal.void.menu" = "Void invoice…";
 "reversal.void.menu.sub" = "Takes %@’s invoice back, for good";
 "reversal.void.title" = "Void invoice";
-"reversal.void.confirm" = "Void invoice for order %@? This cannot be undone.";
+"reversal.void.confirm" = "Void invoice for job %@? This cannot be undone.";
 "reversal.void.reason" = "Reason (optional)";
-"reversal.void.reason.placeholder" = "e.g. client cancelled, duplicate invoice…";
-"reversal.void.waste" = "Material from voided order";
+"reversal.void.reason.placeholder" = "e.g. customer cancelled, duplicate invoice…";
+"reversal.void.waste" = "Material from voided job";
 "reversal.void.waste.amount" = "%1$@ g %2$@ goes on the waste log";
-"reversal.void.waste_note" = "Material from voided order";
+"reversal.void.waste_note" = "Material from voided job";
 "reversal.void.note" = "The invoice stays in the book, marked void, and leaves the shop’s revenue.";
 "reversal.void.button" = "Void invoice";
 "reversal.void.already" = "This invoice has already been voided.";
@@ -1961,6 +2153,68 @@
 "import.send" = "Send";
 "import.waiting.unconfirmed" = "Waiting for this phone to confirm the Mac. Nothing is sent until then.";
 "cloud.waiting_for_mac.line" = "They were made from an older copy than the one in Khayt Cloud. The Mac checks them when this phone reaches it.";
+"cloud.team.title" = "Team";
+"cloud.team.sub" = "Members, invites and devices";
+"cloud.team.cameras" = "Can watch cameras";
+"cloud.team.cameras_always" = "Can always watch cameras";
+"cloud.team.you" = "%@ (you)";
+"cloud.team.not_verified" = "not verified";
+"cloud.team.note" = "A viewer may watch one printer's camera at a time, away from the shop. Turning the switch off stops their camera at once.";
+"cloud.team.owner_only" = "Only the owner can change who watches the cameras.";
+"cloud.team.gone" = "That person is no longer on the team.";
+"cloud.team.failed" = "Khayt Cloud didn't save that. Try again.";
+"cloud.team.is_owner" = "The owner can always watch the cameras.";
+"cloud.team.offline" = "Khayt Cloud couldn't be reached. Check the connection and try again.";
+"cloud.team.server" = "Khayt Cloud had a problem. Try again in a moment.";
+"cloud.team.remove" = "Remove";
+"cloud.team.remove_title" = "Remove this member?";
+"cloud.team.remove_body" = "%@ loses access now, and every device signed in with that account is signed out.";
+"cloud.team.invite_title" = "Invite";
+"cloud.team.email" = "Email address";
+"cloud.team.invite" = "Invite";
+"cloud.team.invite_hint" = "They get a code by email that lasts 7 days. A viewer can read the shop but not change it — use one for a store’s server.";
+"cloud.team.invited" = "Invited %@. The code is on its way by email.";
+"cloud.team.invited_no_mail" = "Invited %@, but Khayt Cloud could not send the email. Ask them to sign up with this address.";
+"cloud.team.devices_title" = "Signed-in devices";
+"cloud.team.devices_explain" = "Every key that can reach this shop on Khayt Cloud, and when it was last used. Sign out any you don’t recognise.";
+"cloud.team.devices_shop_key" = "The shop’s own key";
+"cloud.team.devices_since" = "since %@";
+"cloud.team.devices_last_used" = "last used %@";
+"cloud.team.devices_never_used" = "never used";
+"cloud.team.devices_this_iphone" = "This iPhone";
+"cloud.team.sign_out" = "Sign Out";
+"cloud.team.sign_out_title" = "Sign this device out?";
+"cloud.team.sign_out_body" = "Its key stops working at once. To use Khayt Cloud again it has to sign in.";
+"cloud.team.leave" = "Leave this shop";
+"cloud.team.leave_title" = "Leave this shop?";
+"cloud.team.leave_body" = "You lose access now, and this iPhone is signed out of the shop on Khayt Cloud. The owner can invite you again.";
+"cloud.team.leave_action" = "Leave";
+"cloud.team.reason.role" = "Only the shop’s owner or a manager can do that.";
+"cloud.team.reason.owner_only" = "Only the shop’s owner can remove a manager, make someone a manager, or stop them being one.";
+"cloud.team.reason.manager_device" = "Only the shop’s owner can sign out a manager’s device.";
+"cloud.team.reason.owner_device" = "Only the shop’s owner can sign out the owner’s devices.";
+"cloud.team.reason.owner" = "The shop’s owner can’t be removed, given another role, or leave the shop.";
+"cloud.team.reason.self" = "That’s you. To leave, use Leave this shop; to sign this iPhone out, use Khayt Cloud.";
+"cloud.team.reason.email" = "That doesn’t look like an email address.";
+"cloud.team.reason.not_member" = "They’re no longer on this shop’s team.";
+"cloud.team.reason.shop_key" = "The shop’s own key can’t be signed out here.";
+"cloud.team.reason.no_device" = "That device is already signed out.";
+"cloud.team.reason.invite_shop" = "This shop has sent too many invites for now. Try again later.";
+"cloud.team.reason.invite_recipient" = "%@ has had too many invites for now. Try again later.";
+"cloud.team.reason.invite_elsewhere" = "%@ already has an invite from another shop on Khayt Cloud. Ask them to accept or decline it first; it lapses after 7 days.";
+"cloud.team.reason.wrong_password" = "That password isn’t right.";
+"cloud.team.reason.too_many" = "Too many tries. Wait a few minutes and try again.";
+"cloud.team.role_menu" = "Role";
+"cloud.team.role_viewer_title" = "Make %@ a viewer?";
+"cloud.team.role_viewer_body" = "A viewer can read the shop but not change it, and can no longer watch the cameras.";
+"cloud.team.role_viewer_action" = "Make Viewer";
+"cloud.team.role_manager_title" = "Make %@ a manager?";
+"cloud.team.role_manager_body" = "A manager can invite and remove operators and viewers, change their roles, and sign out their devices.";
+"cloud.team.role_manager_action" = "Make Manager";
+"cloud.team.owner_told" = "The shop’s owner gets an email when you remove someone, sign out a device or change a role.";
+"cloud.team.reason.bad_role" = "That role can’t be given here. A shop always keeps its one owner.";
+"cloud.team.reason.changed" = "Someone else changed this member’s role just now. Here’s the team as it is.";
+"cloud.team.reason.role_change" = "This shop has changed roles too many times for now. Try again later.";
 "expense.refused.bad_date" = "This date isn’t a real day. Pick the receipt’s date. Nothing was saved.";
 "exp.date.label" = "Receipt date";
 "exp.date.not_real" = "This date isn’t a real day. Pick the receipt’s date.";
@@ -1982,6 +2236,7 @@
 "pair.sample.unsent_unknown" = "This phone couldn’t count its unsent changes. Sign out first, from Settings, to open the sample shop.";
 "sync.unreadable_reply" = "The Mac’s answer couldn’t be read, so nothing is counted as sent. The changes stay on this phone and go again.";
 "diag.outcome.skipped_other_shop" = "Skipped: another shop’s Mac";
+"diag.camera_awake" = "Last camera keep-awake";
 "sameshop.action" = "Same shop?";
 "sameshop.title" = "Is this the same shop?";
 "sameshop.message" = "This phone’s changes are for %1$@. The Mac you paired, “%2$@”, keeps %3$@.";
@@ -2037,15 +2292,246 @@
 "pay.price_now" = "Price now";
 "pay.already_paid" = "Already paid";
 "pay.price_below_gone" = "This job changed since you were asked. Check the figures and save again.";
-"pay.refund_exactly" = "Exactly the difference. It stays owed back until this is recorded.";
-"pay.refund_not_now" = "Not now: keep it owed back";
+"pay.refund_exactly" = "Exactly the difference. It stays customer credit until this is recorded.";
+"pay.refund_not_now" = "Not now: keep it as customer credit";
 "pay.above_price" = "Paid above the price";
-"pay.above_price_sub" = "The price was cut after it was paid. Nothing is owed back yet.";
-"pay.owed_back" = "Owed back";
+"pay.above_price_sub" = "The price was cut after it was paid. None of it is customer credit yet.";
+"pay.owed_back" = "Customer credit";
 "pay.owed_back_sub" = "Kept for the customer, to refund or carry to another job.";
 "pay.record_refund" = "Record refund…";
-"pay.refund_refused" = "That refund can’t be recorded: it’s more than this job keeps owed back.";
+"pay.refund_refused" = "That refund can’t be recorded: it’s more than this job keeps as customer credit.";
 "pav.refund_amount" = "Amount refunded";
 "pav.refund_date" = "Refunded on";
 "pav.refund_method" = "Refunded by";
 "pav.refund_save" = "Record refund";
+
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "Payment plan";
+"ppd.due" = "due {date}";
+"ppd.amount" = "Amount";
+"ppd.due_date" = "Due date";
+"ppd.method" = "Paid by";
+"ppd.date" = "Paid on";
+"ppd.paid_recorded" = "Paid {date} · {method}";
+"ppd.paid_legacy" = "Marked paid {date} (no payment recorded)";
+"ppd.not_paid" = "Not paid yet";
+"ppd.record" = "Record payment";
+"ppd.record_title" = "Record {amount}";
+"ppd.record_hint" = "Records the payment on the job, as Record payment does, and marks this row paid.";
+"ppd.empty" = "No payments planned yet.";
+"ppd.adds_up" = "The unpaid payments come to {open}; {owed} is still owed.";
+"ppd.monthly" = "Three monthly payments";
+"ppd.add" = "Add a payment";
+"ppd.left" = "Still to collect";
+"ppd.reopened" = "Was covered, but the money behind it was corrected, so it is owed again";
+"ppd.covered" = "Paid for by money already recorded on the job";
+"ppd.cover" = "Covered by a payment already recorded";
+"ppd.outside" = "{amount} was recorded outside the plan; it pays the oldest payments first.";
+"inst.replace_q" = "Replace the current installments?";
+"inst.note" = "Note";
+"plan.menu" = "Payment plan…";
+"plan.owed_line" = "{job} · {owed} owed";
+"plan.payments" = "Payments";
+"plan.too_much" = "Too much";
+"plan.trim" = "Trim to what is owed";
+"plan.edit" = "Edit";
+"plan.locked" = "Paid, locked";
+"plan.line" = "{paid} of {total} paid · next {amount} on {date}";
+"plan.line_done" = "{paid} of {total} paid";
+"ppd.no_base_q" = "This plan was made before Khayt kept its starting point. Set it to {amount} (what is paid, less the paid payments) and go on?";
+"ppd.no_base_ok" = "Set and go on";
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Only the owner or a manager can change the payment link.";
+"paylink.remove_q" = "Remove the payment link?";
+"paylink.remove_msg" = "Customers will no longer see Pay buttons on their page.";
+"paylink.failed" = "Khayt Cloud did not take the change. Try again.";
+"paylink.signed_out" = "The payment link lives on Khayt Cloud. Sign in to see or set it.";
+"paylink.sub" = "Pay buttons on your customer’s page";
+"paylink.title" = "Payment link";
+"paylink.url" = "Link";
+"paylink.label" = "Label (optional)";
+"paylink.note" = "Paste the https link from your payment provider. {amount} in the link is replaced by the amount due. Your customer's page shows Pay deposit, Pay balance or Pay beside it.";
+"paylink.saved" = "Saved.";
+"paylink.removed" = "Removed.";
+"paylink.remove" = "Remove";
+"paylink.save" = "Save";
+
+/* A change over the Mac's 1 MB body cap (security review, Dec 9). */
+"sync.too_big" = "One change is too big to send to the Mac at once (over 1 MB). It stays on this phone; make it smaller, or make it on the Mac.";
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "Do this on the Mac: a gift card paid part of it.";
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "%@ camera";
+"camera.live.hint" = "Opens it larger, live";
+"camera.away.live.mac" = "Live from your Mac · %@ · tap for a larger view";
+"camera.away.live.computer" = "Live from your computer · %@ · tap for a larger view";
+"camera.away.stale.mac" = "Last frame from your Mac · %@ · not updating";
+"camera.away.stale.computer" = "Last frame from your computer · %@ · not updating";
+"camera.away.not_sending.mac" = "Your Mac isn't sending the camera right now. Open Khayt on the Mac, or look again on the shop's Wi‑Fi.";
+"camera.away.not_sending.computer" = "Your computer isn't sending the camera right now. Open Khayt on the computer, or look again on the shop's Wi‑Fi.";
+"camera.away.asking" = "Asking again every 30 s";
+"camera.away.not_for_you" = "The shop owner hasn't turned on cameras for you away from the shop.";
+"camera.away.busy" = "The shop's cameras are busy right now. Try again in a little while.";
+"camera.away.try_again" = "Try again";
+"camera.away.on_wifi" = "On the shop's Wi‑Fi the camera shows as usual.";
+"camera.away.unreachable" = "Khayt Cloud didn't answer, so the camera can't be shown away from the shop right now.";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "Ends %@";
+"ends_at.tomorrow" = "tomorrow %@";
+"machines.time_left" = "%@ left";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "{amount} was paid above the bill after a price change on another device ({date}). It's kept as customer credit for now.";
+"above.ask_again" = "{amount} is paid above the bill again after a price change on another device ({date}); the same change was settled once before. Refund it, or keep it as customer credit.";
+"above.refund" = "Refund {amount}…";
+"above.keep" = "Keep as customer credit";
+"above.not_kept" = "This couldn't be kept as customer credit yet, so it stays on the job. Try again, or correct the payment on the payment sheet.";
+"above.plan_held" = "This job's payment plan records {amount} more than its new bill ({date}). Keep the difference as customer credit?";
+"above.plan_keep" = "Keep {amount} as customer credit";
+"above.plan_not_now" = "Not now";
+"above.plan_base" = "This plan started from more than the new bill was already paid, so its instalments can't make room for the difference. The question stays on the job.";
+"above.plan_recorded" = "This job’s payment plan records more than that as paid. Correct the plan’s payments first.";
+"above.changed" = "This changed since it was shown: another device moved the price or the payment. Nothing was recorded; it's shown again as it is now.";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "This payment";
+"pay.above_bill_by" = "Above the bill by %@";
+"pay.paid_in_full" = "Paid in full";
+"pay.correct_total" = "Correct the total paid";
+"pay.total_paid_so_far" = "Total paid so far";
+"pay.back_to_this_payment" = "Record a new payment instead";
+"pay.over_owed_now" = "That's more than is owed (%@).";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Choose another Mac";
+"pair.copy_failed.title" = "Couldn’t copy the book";
+"pair.copy_failed.body" = "Paired, but the shop’s book did not reach this phone. Without it, the phone shows nothing away from the Mac.";
+"pair.copy_failed.retry" = "Try again";
+"pair.copy_failed.continue" = "Continue without it";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@ moves to %2$@";
+"move.undo" = "Undo";
+"move.back_ask" = "Move %1$@ back to %2$@?";
+"move.jump_ask" = "Move %1$@ to %2$@?";
+"move.confirm_back" = "Move back";
+"move.confirm" = "Move";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "Credit in full";
+"cn.up_to" = "Up to %@";
+"cn.over_room" = "That’s more than is left to credit (%@).";
+"cn.room_changed" = "This job changed since you opened it: what is left to credit is now %@. Nothing was issued. Check the amount and try again.";
+"cn.no_amount" = "Enter an amount to credit, or choose Credit in full.";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "Total (incl.)";
+"job.money.days_overdue" = "Overdue by %@d";
+"job.money.remind" = "Send reminder";
+"job.money.paid_so_far" = "Paid so far";
+"job.money.owed_after" = "Owed after this";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d past payment date";
+"today.next_up" = "Next up";
+"today.all_jobs" = "All jobs";
+"today.on_the_floor" = "On the floor";
+/* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
+"sync.title" = "Sync";
+
+/* C4 C: the job's long-press menu, copying its S- reference. */
+"job.copy_reference" = "Copy reference";
+
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "Waiting · %d";
+"waiting.at" = "waiting · %@";
+"waiting.undo" = "Undo";
+"waiting.open" = "Open";
+"waiting.sending" = "Sending…";
+"waiting.later_first" = "undo the %@ change first";
+"waiting.money" = "money is reversed on its page";
+"waiting.changed" = "can't undo: changed since";
+"waiting.sent" = "already sent";
+"waiting.keeps" = "numbered: void it instead";
+"waiting.earlier.title" = "Earlier changes · %d";
+"waiting.earlier.detail" = "made before this version · they send as they are";
+"waiting.confirm.title" = "Undo this change?";
+"waiting.confirm.undo" = "Undo change";
+"waiting.confirm.keep" = "Keep it";
+"waiting.confirm.message" = "It goes back as it was at %@. It has not reached the Mac, so nothing else changes.";
+"waiting.undo.busy" = "A send is under way. Try again in a moment.";
+"waiting.undo.changed" = "It was changed since, so it can't be undone here.";
+"waiting.undo.sent" = "Already sent. Nothing was changed.";
+"waiting.kind.stage" = "Stage";
+"waiting.kind.job" = "Job";
+"waiting.kind.new_job" = "New job";
+"waiting.kind.quote" = "Quote";
+"waiting.kind.ship" = "Shipping";
+"waiting.kind.payment" = "Payment";
+"waiting.kind.refund" = "Refund";
+"waiting.kind.void" = "Void";
+"waiting.kind.credit_note" = "Credit note";
+"waiting.kind.expense" = "Expense";
+"waiting.kind.spool" = "Spool";
+"waiting.kind.waste" = "Waste";
+"waiting.kind.qc" = "QC failure";
+"waiting.kind.machine" = "Machine";
+"waiting.kind.care" = "Maintenance";
+"waiting.kind.supplier" = "Supplier";
+"waiting.kind.customer" = "Customer note";
+"waiting.kind.waiting_list" = "Waiting list";
+"waiting.kind.plan" = "Payment plan";
+"waiting.kind.change" = "Change";
+"waiting.kind.purchase_order" = "Purchase order";
+"waiting.unchecked" = "not checked: open the job";
+"waiting.undo.kept" = "Money, or a job the shop keeps, is changed on its own page. Nothing was changed.";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "The Mac didn't answer. Nothing was saved.";
+"error.mac_no_answer_maybe" = "The Mac didn't answer in time. Check whether it was saved before you try again.";
+"error.cloud_no_answer" = "Khayt Cloud didn't answer. Nothing was saved.";
+"error.cloud_no_answer_maybe" = "Khayt Cloud didn't answer in time. Check whether it was saved before you try again.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "Discard changes?";
+"common.discard" = "Discard changes";
+"common.keep_editing" = "Keep editing";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "Duplicate job";
+"dup.title" = "Duplicate job";
+"dup.title.quote" = "Duplicate quote";
+"dup.project" = "Project";
+"dup.footer.job" = "Priced again by the shop's rules on the Mac. Parts, extras and notes come with it; payments and dates don't.";
+"dup.footer.quote" = "A copy of a quote is a new quote, priced again by the shop's rules on the Mac.";
+"dup.set_due" = "Set a due date";
+"dup.due" = "Due";
+"dup.machine" = "Machine";
+"dup.machine.none" = "Not yet";
+"dup.save" = "Duplicate";
+"dup.saving" = "Duplicating…";
+"dup.made.title" = "Copy made";
+"dup.made.total" = "Total";
+"dup.made.note" = "Priced by the Mac. It's in Jobs now.";
+"dup.made.quote_note" = "Priced by the Mac. It's in Quotes now.";
+"dup.open_copy" = "Open the copy";
+"dup.bad_project" = "Give the copy a name of up to 200 characters.";
+"dup.bad_due" = "That due date isn't a real day.";
+"dup.quote_has_no_due" = "A quote has no due date.";
+"dup.needs_role" = "This phone's role can't make that copy.";
+"dup.needs_key" = "Pair this phone by number to duplicate jobs.";
+"dup.gone" = "That job is no longer in the book.";
+"dup.voided" = "This job was voided, so it can't be copied.";
+"dup.no_parts" = "This job has no parts to copy.";
+"dup.no_machine" = "That machine is no longer in the shop.";
+"dup.bad_field" = "The Mac refused the copy. Update Khayt on this phone.";
+"dup.no_route" = "The Mac doesn't duplicate jobs yet. Update Khayt on the Mac.";
+"dup.refused" = "The Mac refused the copy.";
+"dup.unknown" = "No clear answer from the Mac. The copy may have been made: Duplicate again sends the same request, and the Mac won't make it twice.";
+"dup.key_reused" = "The Mac refused a repeated request. Nothing was copied; try again.";
+"dup.footer.job.here" = "Priced again by the shop's rules on this phone. Parts, extras and notes come with it; payments and dates don't.";
+"dup.footer.quote.here" = "A copy of a quote is a new quote, priced again by the shop's rules on this phone.";
+"dup.made.note.here" = "Priced on this phone. It's in Jobs now, and goes to the Mac with your other changes.";
+"dup.made.quote_note.here" = "Priced on this phone. It's in Quotes now, and goes to the Mac with your other changes.";

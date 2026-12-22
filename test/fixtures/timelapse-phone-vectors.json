@@ -1,0 +1,724 @@
+{
+ "about": "What the Mac (Shop+TimelapseKeep.swift phoneTimelapse / phoneKeepTimelapse) and the desktop (lib/lan-server.js) answer a phone about a job's time-lapse: lib/timelapse-attach.js phoneState and keepAnswer. paths: lib/lan-rest.js timelapsePath and the Mac's timelapseReadPath/timelapseKeepPath (#3409 lessons: exactly these two shapes). Synthetic.",
+ "maxBytes": 157286400,
+ "phoneState": [
+  {
+   "name": "a job with no time-lapse record",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": null
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "none"
+   }
+  },
+  {
+   "name": "a record whose printer is not one of the shop's",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": 52428800,
+     "at": "2026-12-01T10:00:00.000Z"
+    }
+   },
+   "machine": null,
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "none"
+   }
+  },
+  {
+   "name": "on the printer and small enough to keep",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": 52428800,
+     "at": "2026-12-01T10:00:00.000Z"
+    }
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "available",
+    "bytes": 52428800,
+    "maxBytes": 157286400,
+    "url": "http://192.168.1.50:7125/server/files/camera/plate_1_2026-12-01.mp4"
+   }
+  },
+  {
+   "name": "on the printer while this computer is copying it",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": 52428800,
+     "at": "2026-12-01T10:00:00.000Z"
+    }
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {
+    "copying": true
+   },
+   "expect": {
+    "ok": true,
+    "state": "available",
+    "bytes": 52428800,
+    "maxBytes": 157286400,
+    "url": "http://192.168.1.50:7125/server/files/camera/plate_1_2026-12-01.mp4",
+    "copying": true
+   }
+  },
+  {
+   "name": "over the 150 MB budget: a link, never copied",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": 209715200,
+     "at": "2026-12-01T10:00:00.000Z"
+    }
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "link",
+    "bytes": 209715200,
+    "maxBytes": 157286400,
+    "reason": "over-budget",
+    "url": "http://192.168.1.50:7125/server/files/camera/plate_1_2026-12-01.mp4"
+   }
+  },
+  {
+   "name": "the printer gave no size: a link, never copied",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": null,
+     "at": "2026-12-01T10:00:00.000Z"
+    }
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "link",
+    "maxBytes": 157286400,
+    "reason": "size-unknown",
+    "url": "http://192.168.1.50:7125/server/files/camera/plate_1_2026-12-01.mp4"
+   }
+  },
+  {
+   "name": "already one of the job's files",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": 52428800,
+     "at": "2026-12-01T10:00:00.000Z"
+    },
+    "attachedFiles": [
+     {
+      "filename": "a1b2-timelapse-0.mp4",
+      "originalName": "plate_1_2026-12-01.mp4",
+      "size": 4096,
+      "kind": "timelapse",
+      "from": {
+       "machineId": "M1",
+       "video": "plate_1_2026-12-01.mp4"
+      }
+     }
+    ]
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "kept",
+    "bytes": 4096
+   }
+  },
+  {
+   "name": "a video name that climbs out of the camera folder",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "../secrets.mp4",
+     "bytes": 52428800,
+     "at": "2026-12-01T10:00:00.000Z"
+    }
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "none"
+   }
+  },
+  {
+   "name": "a printer that no longer speaks Moonraker",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": 52428800,
+     "at": "2026-12-01T10:00:00.000Z"
+    }
+   },
+   "machine": {
+    "id": "M1",
+    "printerApi": {
+     "type": "octoprint",
+     "host": "192.168.1.50"
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "none"
+   }
+  },
+  {
+   "name": "a record naming another printer than the one passed",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": 52428800,
+     "at": "2026-12-01T10:00:00.000Z"
+    }
+   },
+   "machine": {
+    "id": "M2",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "none"
+   }
+  },
+  {
+   "name": "a record that is not an object",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": [
+     "x"
+    ]
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "none"
+   }
+  },
+  {
+   "name": "the same video kept from ANOTHER printer is not this one",
+   "order": {
+    "id": "a1b2",
+    "status": "completed",
+    "printerTimelapse": {
+     "machineId": "M1",
+     "video": "plate_1_2026-12-01.mp4",
+     "bytes": 52428800,
+     "at": "2026-12-01T10:00:00.000Z"
+    },
+    "attachedFiles": [
+     {
+      "filename": "x.mp4",
+      "size": 1,
+      "kind": "timelapse",
+      "from": {
+       "machineId": "M9",
+       "video": "plate_1_2026-12-01.mp4"
+      }
+     }
+    ]
+   },
+   "machine": {
+    "id": "M1",
+    "name": "U1",
+    "printerApi": {
+     "type": "moonraker",
+     "host": "192.168.1.50",
+     "port": 7125
+    }
+   },
+   "opts": {},
+   "expect": {
+    "ok": true,
+    "state": "available",
+    "bytes": 52428800,
+    "maxBytes": 157286400,
+    "url": "http://192.168.1.50:7125/server/files/camera/plate_1_2026-12-01.mp4"
+   }
+  }
+ ],
+ "keepAnswer": [
+  {
+   "name": "copied and on the job",
+   "result": {
+    "kept": {
+     "filename": "a1b2-timelapse-mj3k2.mp4",
+     "bytes": 52428800
+    }
+   },
+   "expect": {
+    "status": 201,
+    "body": {
+     "ok": true,
+     "state": "kept",
+     "bytes": 52428800,
+     "filename": "a1b2-timelapse-mj3k2.mp4"
+    }
+   }
+  },
+  {
+   "name": "kept already (by this computer or the other)",
+   "result": {
+    "already": true
+   },
+   "expect": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "state": "kept"
+    }
+   }
+  },
+  {
+   "name": "over the budget, with the size read",
+   "result": {
+    "link": {
+     "reason": "over-budget",
+     "bytes": 157286401,
+     "maxBytes": 157286400
+    }
+   },
+   "expect": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "state": "link",
+     "reason": "over-budget",
+     "maxBytes": 157286400,
+     "bytes": 157286401
+    }
+   }
+  },
+  {
+   "name": "the printer gave no size",
+   "result": {
+    "link": {
+     "reason": "size-unknown",
+     "maxBytes": 157286400
+    }
+   },
+   "expect": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "state": "link",
+     "reason": "size-unknown",
+     "maxBytes": 157286400
+    }
+   }
+  },
+  {
+   "name": "a link the printer gave no budget for: the rule's own ceiling",
+   "result": {
+    "link": {
+     "reason": "size-unknown"
+    }
+   },
+   "expect": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "state": "link",
+     "reason": "size-unknown",
+     "maxBytes": 157286400
+    }
+   }
+  },
+  {
+   "name": "a link with a budget of nothing: the rule's own ceiling",
+   "result": {
+    "link": {
+     "reason": "over-budget",
+     "bytes": 157286401,
+     "maxBytes": 0
+    }
+   },
+   "expect": {
+    "status": 200,
+    "body": {
+     "ok": true,
+     "state": "link",
+     "reason": "over-budget",
+     "maxBytes": 157286400,
+     "bytes": 157286401
+    }
+   }
+  },
+  {
+   "name": "no time-lapse on the job",
+   "result": {
+    "refused": "none"
+   },
+   "expect": {
+    "status": 409,
+    "body": {
+     "ok": false,
+     "reason": "no-timelapse"
+    }
+   }
+  },
+  {
+   "name": "the printer is not one of the shop's",
+   "result": {
+    "refused": "no-machine"
+   },
+   "expect": {
+    "status": 409,
+    "body": {
+     "ok": false,
+     "reason": "no-machine"
+    }
+   }
+  },
+  {
+   "name": "a copy is already running",
+   "result": {
+    "refused": "busy"
+   },
+   "expect": {
+    "status": 409,
+    "body": {
+     "ok": false,
+     "reason": "copying"
+    }
+   }
+  },
+  {
+   "name": "the copy was cancelled",
+   "result": {
+    "refused": "cancelled"
+   },
+   "expect": {
+    "status": 409,
+    "body": {
+     "ok": false,
+     "reason": "cancelled"
+    }
+   }
+  },
+  {
+   "name": "the printer did not answer",
+   "result": {
+    "refused": "unreachable"
+   },
+   "expect": {
+    "status": 502,
+    "body": {
+     "ok": false,
+     "reason": "printer-unreachable"
+    }
+   }
+  },
+  {
+   "name": "the book is read-only here",
+   "result": {
+    "refused": "read-only"
+   },
+   "expect": {
+    "status": 409,
+    "body": {
+     "ok": false,
+     "reason": "read-only"
+    }
+   }
+  },
+  {
+   "name": "not permitted",
+   "result": {
+    "refused": "not-permitted"
+   },
+   "expect": {
+    "status": 403,
+    "body": {
+     "ok": false,
+     "reason": "not-permitted"
+    }
+   }
+  },
+  {
+   "name": "the job could not be saved",
+   "result": {
+    "refused": "not-saved",
+    "message": "disk full"
+   },
+   "expect": {
+    "status": 500,
+    "body": {
+     "ok": false,
+     "reason": "not-saved",
+     "message": "disk full"
+    }
+   }
+  },
+  {
+   "name": "a reason this rule does not know reads as unreachable",
+   "result": {
+    "refused": "something-new"
+   },
+   "expect": {
+    "status": 502,
+    "body": {
+     "ok": false,
+     "reason": "printer-unreachable"
+    }
+   }
+  },
+  {
+   "name": "nothing at all reads as unreachable",
+   "result": null,
+   "expect": {
+    "status": 502,
+    "body": {
+     "ok": false,
+     "reason": "printer-unreachable"
+    }
+   }
+  }
+ ],
+ "paths": [
+  {
+   "path": "/api/orders/a1b2/timelapse",
+   "expect": {
+    "id": "a1b2",
+    "keep": false
+   }
+  },
+  {
+   "path": "/api/orders/a1b2/timelapse/keep",
+   "expect": {
+    "id": "a1b2",
+    "keep": true
+   }
+  },
+  {
+   "path": "/api/orders/a%201/timelapse/keep",
+   "expect": {
+    "id": "a 1",
+    "keep": true
+   }
+  },
+  {
+   "path": "/api/orders/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/timelapse",
+   "expect": {
+    "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "keep": false
+   }
+  },
+  {
+   "path": "/api/orders/a1b2/timelapse/",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a1b2/timelapse/keep/x",
+   "expect": null
+  },
+  {
+   "path": "/api/orders//timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%2Fb/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/..%2F..%2Fx/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/%2e%2e/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/%2E/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/./timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%5Cb/timelapse/keep",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/%E0%A4%A/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%00/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%1F/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/printer/a1b2/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a1b2/timelapses",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a1b2/Timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a1b2/timelapse/Keep",
+   "expect": null
+  },
+  {
+   "path": "//api/orders/a1b2/timelapse",
+   "expect": null
+  },
+  {
+   "path": "api/orders/a1b2/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/timelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/a%2541/timelapse",
+   "expect": {
+    "id": "a%41",
+    "keep": false
+   }
+  },
+  {
+   "path": "/api/orders/x%2Ftimelapse",
+   "expect": null
+  },
+  {
+   "path": "/api/orders/50%25/timelapse",
+   "expect": {
+    "id": "50%",
+    "keep": false
+   }
+  },
+  {
+   "path": "/api/orders/a%252Fb/timelapse/keep",
+   "expect": {
+    "id": "a%2Fb",
+    "keep": true
+   }
+  }
+ ]
+}

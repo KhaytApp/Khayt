@@ -145,7 +145,7 @@ html[data-design="command"][data-theme="dark"] {
 html[data-design="command"],
 html[data-design="command"] body {
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--fs-body, 12.5px);
   line-height: 1.45;
   letter-spacing: -0.05px;
   background: var(--bg);

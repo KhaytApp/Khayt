@@ -291,6 +291,8 @@ const validation = [
   { name: 'a checkpoint without covers', record: (() => { const r = clone(fpRecords[2]); delete r.covers; return r; })(), reason: null },
   { name: 'a checkpoint whose setTo names another spool', record: Object.assign(clone(fpRecords[2]), { setTo: { spoolId: 'S2', dg: 1 } }), reason: null },
   { name: 'a covers fingerprint in upper case', record: Object.assign(clone(fpRecords[2]), { covers: [{ id: 'x', fp: 'A'.repeat(64) }] }), reason: null },
+  { name: 'a covered id at COVER_ID_MAX (200) is kept', record: Object.assign(clone(fpRecords[2]), { covers: [{ id: 'w'.repeat(200), fp: 'a'.repeat(64) }] }), reason: null },
+  { name: 'a covered id one past COVER_ID_MAX is bad_covers', record: Object.assign(clone(fpRecords[2]), { covers: [{ id: 'w'.repeat(201), fp: 'a'.repeat(64) }] }), reason: null },
   { name: 'a spool receipt naming a PO', record: { id: 'receipt|spool|S1|u', kind: 'receipt', poId: 'PO-1', draws: [{ spoolId: 'S1', dg: 1 }],
     after: {}, by: A, n: 1, localDate: '2026-12-09', at: '2026-12-09T10:00:00.000Z' }, reason: null },
   { name: 'a spool receipt drawing on another spool', record: { id: 'receipt|spool|S1|u', kind: 'receipt', draws: [{ spoolId: 'S2', dg: 1 }],

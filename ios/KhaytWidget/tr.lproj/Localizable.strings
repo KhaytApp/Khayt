@@ -20,7 +20,6 @@
 "Ready to collect" = "Teslim almaya hazır";
 "Print failed" = "Baskı başarısız";
 "Print stopped" = "Baskı durduruldu";
-"Ends %@" = "Bitiş: %@";
 "Log a failed print" = "Başarısız baskıyı kaydet";
 "Scan a spool" = "Makara tara";
 "Opens Khayt on the failed-print form." = "Khayt’ı başarısız baskı formunda açar.";
@@ -53,3 +52,7 @@
 "Should be done — open Khayt" = "Bitmiş olmalı — Khayt’ı açın";
 "Ended" = "Sona erdi";
 "A print" = "Bir baskı";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "Bitiş %@";
+"ends_at.tomorrow" = "yarın %@";

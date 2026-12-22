@@ -35,7 +35,7 @@ struct ThroughputCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("mac.tp_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -45,13 +45,13 @@ struct ThroughputCard: View {
                         "day": .string(Self.dayName(day, shop.words.language)),
                         "hour": .string(Self.oclock(hour)),
                     ]))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 if let share = report.totals.closedDayShare, share > 0 {
                     Text(words.callIt("mac.tp_closed",
                                       ["pct": .number((share * 100).rounded())]))
-                        .font(.callout)
+                        .font(TypeScale.body())
                         .foregroundStyle(share >= 0.25 ? Khayt.attention : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -64,12 +64,12 @@ struct ThroughputCard: View {
                     // pattern in it regardless.
                     Text(words.callIt("mac.tp_thin",
                                       ["n": .number(Double(report.totals.jobs))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -90,7 +90,7 @@ struct ThroughputCard: View {
                 ForEach(report.byDay) { day in
                     HStack(spacing: 2) {
                         Text(ThroughputCard.dayName(day.day, shop.words.language))
-                            .font(.caption2).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             // A day the shop does not work is dimmed rather
                             // than hidden — work still finishes on it, and that
                             // is the point of the line above.
@@ -113,7 +113,7 @@ struct ThroughputCard: View {
                     Color.clear.frame(width: 30, height: 1)
                     ForEach(0..<24, id: \.self) { hour in
                         Text(hour % 6 == 0 ? "\(hour)" : "")
-                            .font(.system(size: 8)).monospacedDigit()
+                            .font(TypeScale.label(weight: .regular)).monospacedDigit()
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
                     }

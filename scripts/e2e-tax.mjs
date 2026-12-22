@@ -40,7 +40,8 @@ try {
     await renderInvoiceForOrder(order);
     const txt = document.querySelector('#invoice-print-area').innerText.replace(/\s+/g, ' ');
     const num = (re) => { const m = txt.match(re); return m ? Number(String(m[1]).replace(/,/g, '')) : null; };
-    return { total: num(/Total due ([\d.,]+)/), subtotal: num(/Subtotal ([\d.,]+)/), text: txt };
+    // The invoice prints Total, then Paid and Balance due (#3301); Total is what was invoiced.
+    return { total: num(/(?:^| )Total ([\d.,]+)/), subtotal: num(/Subtotal ([\d.,]+)/), text: txt };
   }, patch);
 
   // ---- an existing shop must be untouched ----

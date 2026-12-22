@@ -21,13 +21,38 @@ import { launchApp, dismissWizard, makeUserDataDir } from './e2e/helpers.mjs';
 
 const ok = (c, m) => { if (!c) throw new Error('ASSERT FAILED: ' + m); console.log('  ✓ ' + m); };
 
+/**
+ * A DEADLINE ON EVERY STEP. On Dec 21 this run printed its assertions up to "a German shop gets
+ * German headings" and then said nothing for fifteen minutes until CI killed the job (#3526,
+ * #3527), while main passed the same step minutes later. Every call into the window now has a
+ * deadline: a step that hangs fails in a minute, names itself, and says which await inside the
+ * window it was in (`__invlangStep`, set by the page as it goes), so the next hang is a finding,
+ * not a timeout.
+ */
+const STEP_MS = 60_000;
+async function step(name, fn) {
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`TIMED OUT after ${STEP_MS / 1000}s: ${name}`)), STEP_MS);
+  });
+  try { return await Promise.race([fn(), deadline]); } finally { clearTimeout(timer); }
+}
+/** Where inside the window the last step was, asked with its own short deadline (the page may be hung). */
+async function whereInPage(window) {
+  return Promise.race([
+    window.evaluate(() => (typeof window.__invlangStep === 'string' ? window.__invlangStep : '(no step marked)')).catch((e) => `(could not ask: ${e && e.message})`),
+    new Promise((resolve) => setTimeout(() => resolve('(the window did not answer in 5s)'), 5_000)),
+  ]);
+}
+
 const { electronApp, window } = await launchApp(makeUserDataDir());
 let failed = false;
 try {
-  await dismissWizard(window);
+  await step('dismiss the wizard', () => dismissWizard(window));
 
   /** Render a quote under one configuration and report what reached the page. */
-  const render = (opts) => window.evaluate(async (o) => {
+  const render = (opts) => step(`render a quote ${JSON.stringify(opts)}`, () => window.evaluate(async (o) => {
+    window.__invlangStep = 'renderInvoiceForOrder';
     settings.lang = o.lang;
     settings.enableZatca = o.zatca;
     settings.invoiceBilingual = o.mode;
@@ -60,7 +85,7 @@ try {
       // Proof the document rendered at all, so a blank page cannot pass as "no Arabic".
       rendered: txt.trim().length > 200,
     };
-  }, opts);
+  }, opts));
 
   // ---- the reported bug: an English shop, English quote ----
   const en = await render({ lang: 'en', zatca: false, mode: 'auto' });
@@ -123,7 +148,16 @@ try {
   // shop-floor work order printed every label as an English/Arabic ternary, so a
   // German shop got an English document however it was configured — the app
   // language was not consulted at all.
-  const others = await window.evaluate(async () => {
+  const others = await step('the delivery note, credit note and work order', () => window.evaluate(async () => {
+    window.__invlangStep = 'setup';
+    // NO PRINT DIALOG. generateDeliveryNote and generateWorkOrder call window.print() 80 ms
+    // later, and window.print() is SYNCHRONOUS: it holds the window until the dialog closes.
+    // That fired in the middle of this step whenever the credit note's number took longer than
+    // 80 ms to come back from main, and the window then could not answer anything, not even
+    // the 5 s "where are you" (#3530's run, and twice before). The documents asking to print is
+    // counted instead, and checked below.
+    window.__prints = 0;
+    window.print = () => { window.__prints += 1; };
     settings.lang = 'de';
     settings.enableZatca = false;
     settings.invoiceBilingual = 'single';
@@ -138,19 +172,28 @@ try {
       extraLines: [],
     };
     printLog.push(order);
+    window.__invlangStep = 'saveAll';
     saveAll();
     const inv = () => document.querySelector('#invoice-print-area').innerText;
     const out = {};
+    window.__invlangStep = 'generateDeliveryNote';
     await generateDeliveryNote('O1'); out.delivery = inv();
+    window.__invlangStep = 'generateCreditNote';
     await generateCreditNote(order, 50, 'test'); out.credit = inv();
+    window.__invlangStep = 'generateWorkOrder';
     await generateWorkOrder('O1'); out.work = document.querySelector('#work-order-print-area').innerText;
+    window.__invlangStep = 'prints';
+    await new Promise((r) => setTimeout(r, 200));
+    out.prints = window.__prints;
+    window.__invlangStep = 'done';
     return out;
-  });
+  }));
   const german = [
     ['delivery note', others.delivery, ['Lieferschein', 'Liefern an', 'Sendungsnummer']],
     ['credit note', others.credit, ['Gutschrift', 'Ausgestellt an', 'Betrag']],
     ['work order', others.work, ['Arbeitsauftrag', 'Kunde', 'Gewicht (g)']],
   ];
+  ok(others.prints === 3, `the delivery note, credit note and work order each asked to print (${others.prints} of 3)`);
   for (const [name, text, words] of german) {
     const missing = words.filter((w) => !text.includes(w));
     ok(missing.length === 0, `the ${name} is in German (missing: ${missing.join(', ') || 'none'})`);
@@ -173,6 +216,7 @@ try {
 } catch (err) {
   failed = true;
   console.error('\n' + (err && err.message ? err.message : String(err)));
+  if (err && /^TIMED OUT/.test(err.message || '')) console.error('  inside the window, it was at: ' + await whereInPage(window));
 } finally {
   // A DEADLINE, not politeness for its own sake.
   //
@@ -182,9 +226,10 @@ try {
   // it, and it cost ten minutes of every full run.
   //
   // It is not the invoice render: launching the app, rendering one document
-  // and closing takes 142ms. Something this suite accumulates over its fifteen
-  // renders keeps the app from quitting, and what that is has not been found.
-  // Since `process.exit` on the next line is what actually ends the run, the
+  // and closing takes 142ms. The likely cause was found in Dec 2026: the work
+  // order's window.print() ran 80 ms after its step and held the window, close
+  // included. The print is now counted, not run (above). The deadline stays,
+  // because `process.exit` on the next line is what actually ends the run: the
   // close gets ten seconds to be tidy and then the run ends anyway.
   await Promise.race([
     electronApp.close().catch(() => {}),

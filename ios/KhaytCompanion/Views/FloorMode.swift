@@ -26,7 +26,7 @@ struct FloorBanner: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.vertical, 11)
-            .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
             .accessibilityAddTraits(.isStaticText)
     }
 }
@@ -46,8 +46,8 @@ struct FloorCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14)
+        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard)
             .strokeBorder(outline ?? KhaytDesign.hairline, lineWidth: outline == nil ? 1 : 1.5))
     }
 }
@@ -69,6 +69,7 @@ struct FloorTodayView: View {
     /// The live readings, as the Printers tab shows them (the sample shop's
     /// and the cloud's come only through here).
     @EnvironmentObject private var live: LivePrinters
+    @EnvironmentObject private var ordersNav: OrdersNavigationState
 
     @State private var fetched: [MachineLiveStatus] = []
     /// What each printer last said: the shared live store's word, else the
@@ -83,9 +84,6 @@ struct FloorTodayView: View {
     @State private var openOrder: QueueOrder?
     @State private var showSettings = false
     @State private var scanningLabel = false
-
-    /// How many of the queue's next jobs are listed.
-    static let nextShown = 3
 
     var body: some View {
         NavigationStack {
@@ -107,15 +105,21 @@ struct FloorTodayView: View {
                         .accessibilityLabel(L10n.tr("tab.settings"))
                     }
                     .padding(.top, 8)
-                    FloorBanner(text: L10n.tr(settings.effectiveRole == "operator" ? "floor.today.banner.operator"
-                                                                                   : "floor.today.banner.viewer"))
                     if let problem { V2Note(text: problem, tone: KhaytDesign.late) }
+                    // C3 (Figma 455:101 · B): the owner's shape, no money.
+                    // Needs you, then Next up and Machines, then the floor.
+                    waitingAtPrinters
+                    TodayCardPair {
+                        nextUp
+                        TodayMachinesCard(count: busy.isEmpty && printers.isEmpty ? nil : (busy.count, printers.count),
+                                          jobs: runningJobs) { ordersNav.openMachines() }
+                    }
+                    onTheFloor
                     // Frame C: a floor phone scans too; it reads the label
                     // against what the Mac sends (no book).
                     V2PrimaryButton(title: L10n.tr("scan.label.title")) { scanningLabel = true }
-                    printingNow
-                    waitingAtPrinters
-                    nextInQueue
+                    FloorBanner(text: L10n.tr(settings.effectiveRole == "operator" ? "floor.today.banner.operator"
+                                                                                   : "floor.today.banner.viewer"))
                     V2Note(text: L10n.tr(settings.effectiveRole == "operator" ? "floor.today.no_money.operator"
                                                                               : "floor.today.no_money.viewer"))
                 }
@@ -138,26 +142,31 @@ struct FloorTodayView: View {
 
     private var busy: [MachineLiveStatus] { printers.filter(\.isPrinting) }
 
-    @ViewBuilder private var printingNow: some View {
-        FloorCard(title: L10n.format("floor.today.printing", busy.count)) {
-            if busy.isEmpty {
-                FloorLine(text: L10n.tr("floor.today.printing.none"))
-            } else {
-                ForEach(busy) { p in FloorLine(text: Self.printingLine(p, job: job(on: p.id), now: Date())) }
-            }
-        }
+    /// Each busy printer's job, its end time and how far along (C3).
+    private var runningJobs: [TodayRunningJob] {
+        busy.prefix(TodayRunningJob.limit).map { Self.running($0, job: job(on: $0.id), now: Date(), estimate: !live.isLive) }
     }
 
-    /// Printers waiting for a person (#2613's `waiting`), when the Mac sends
-    /// it. An older Mac sends none, and the card is not shown.
+    /// One Machines row: the printer, its job (else the file), how far along
+    /// and the Mac's finish clock (#3260), "~" for a reading not live. No
+    /// client: a floor phone's Today carries none.
+    static func running(_ p: MachineLiveStatus, job: QueueOrder?, now: Date, estimate: Bool = false) -> TodayRunningJob {
+        let project = job?.project
+        return TodayRunningJob(id: p.id, machine: p.displayName,
+                               job: (project?.isEmpty == false ? project : nil) ?? p.filename ?? "",
+                               progress: p.progress.map { Double($0) / 100 },
+                               ends: TodayRunningJob.ends(secondsLeft: p.timeRemaining, estimate: estimate, now: now))
+    }
+
+    /// Printers waiting for a person (#2613's `waiting`), as Needs you, when
+    /// the Mac sends it. An older Mac sends none, and the card is not shown.
     @ViewBuilder private var waitingAtPrinters: some View {
         let waiting = printers.filter { !$0.waitingReasons.isEmpty }
         if !waiting.isEmpty {
-            FloorCard(title: L10n.tr("floor.today.waiting"), outline: KhaytDesign.attention) {
-                ForEach(waiting) { p in
-                    FloorLine(text: p.displayName + " · " + p.waitingReasons.joined(separator: " · "))
-                }
-            }
+            TodayListCard(title: L10n.tr("needs.title") + " · \(waiting.count)", rows: waiting.map { p in
+                TodayRow(id: p.id, dot: KhaytDesign.late, title: p.displayName,
+                         detail: p.waitingReasons.joined(separator: " · ")) { ordersNav.openMachines() }
+            })
         }
     }
 
@@ -165,49 +174,52 @@ struct FloorTodayView: View {
         queue.filter { $0.status == "pending" || $0.status == "queued" }
     }
 
-    @ViewBuilder private var nextInQueue: some View {
-        FloorCard(title: L10n.format("floor.today.next", next.count)) {
-            if next.isEmpty {
-                FloorLine(text: L10n.tr("floor.today.next.none"))
-            } else {
-                ForEach(next.prefix(Self.nextShown)) { o in
-                    Button { openOrder = o } label: {
-                        FloorLine(text: Self.queueLine(o))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+    /// Next up: the queue's first job, large; opens it. In Owed's place.
+    private var nextUp: some View {
+        Button { if let first = next.first { openOrder = first } } label: {
+            TodayFigureCard(title: L10n.tr("today.next_up"),
+                            figure: next.first.map { ($0.project?.isEmpty == false ? $0.project : nil) ?? $0.reference }
+                                ?? L10n.tr("floor.today.next.none"),
+                            sub: next.first.map(Self.nextDetail) ?? "")
         }
+        .buttonStyle(.plain)
+        .disabled(next.isEmpty)
+    }
+
+    /// The jobs on the floor now: printing, post-processing, QC, on hold.
+    @ViewBuilder private var onTheFloor: some View {
+        let floor = queue.filter { ["printing", "post", "qc", "on_hold"].contains($0.status) }
+        if !floor.isEmpty {
+            TodayListCard(title: L10n.tr("today.on_the_floor"), rows: floor.prefix(6).map { o in
+                TodayRow(id: o.id, dot: o.isOverdue ? KhaytDesign.late : KhaytDesign.note,
+                         title: (o.project?.isEmpty == false ? o.project : nil) ?? o.reference,
+                         detail: floorDetail(o)) { openOrder = o }
+            })
+        }
+    }
+
+    /// "late · QC", "printing 62%".
+    private func floorDetail(_ o: QueueOrder) -> String {
+        var status = L10n.tr("status." + o.status)
+        if o.status == "printing", let id = o.machineId,
+           let progress = printers.first(where: { $0.id == id })?.progress {
+            status += " \(progress)%"
+        }
+        return o.isOverdue ? L10n.tr("orders.overdue") + " · " + status : status
+    }
+
+    /// "ORD-01042 · due Thu": Next up's line under the job.
+    static func nextDetail(_ o: QueueOrder) -> String {
+        var parts = [o.reference]
+        if let due = DueDateParser.parse(o.dueDate ?? "") {
+            parts.append(L10n.format("floor.today.due", due.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale).gregorian())))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func job(on machineId: String) -> QueueOrder? {
         let on = queue.filter { $0.status == "printing" && $0.machineId == machineId }
         return on.count == 1 ? on[0] : nil
-    }
-
-    /// "Snapmaker U1 · Coffee dallah · 64% · done 16:40".
-    static func printingLine(_ p: MachineLiveStatus, job: QueueOrder?, now: Date) -> String {
-        var parts = [p.displayName]
-        if let project = job?.project, !project.isEmpty { parts.append(project) }
-        else if let file = p.filename, !file.isEmpty { parts.append(file) }
-        if let progress = p.progress { parts.append("\(progress)%") }
-        if let left = p.timeRemaining, left > 0 {
-            let done = now.addingTimeInterval(TimeInterval(left))
-            parts.append(L10n.format("floor.today.done_at", done.formatted(.dateTime.hour().minute().locale(L10n.locale))))
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    /// "ORD-01042 Bracket set · due Thu".
-    static func queueLine(_ o: QueueOrder) -> String {
-        var line = o.reference
-        if let project = o.project, !project.isEmpty { line += " " + project }
-        if let due = DueDateParser.parse(o.dueDate ?? "") {
-            line += " · " + L10n.format("floor.today.due", due.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale)))
-        }
-        return line
     }
 
     private func load() async {
@@ -218,7 +230,7 @@ struct FloorTodayView: View {
             queue = try await q
             problem = nil
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
         }
     }
 }

@@ -37,13 +37,13 @@ struct DowntimeCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(words.callIt("an.downtime"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase).tracking(Words.spaced(0.6))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 if !rows.isEmpty {
                     Text(Self.hours(rows.reduce(0) { $0 + $1.total }, words))
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                 }
             }
 
@@ -52,7 +52,7 @@ struct DowntimeCard: View {
                 // good outcome, and saying so is different from admitting the
                 // chart could not find anything.
                 Text(words.callIt("mac.dt_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 // The column headings, read across.
@@ -60,7 +60,7 @@ struct DowntimeCard: View {
                     Spacer().frame(width: 130)
                     ForEach(months, id: \.self) { month in
                         Text(MonthLabel.short(month))
-                            .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                             .frame(maxWidth: .infinity)
                     }
                     Spacer().frame(width: 62)
@@ -87,14 +87,14 @@ struct DowntimeCard: View {
 
         var body: some View {
             HStack(spacing: 8) {
-                Text(row.name).font(.callout).lineLimit(1)
+                Text(row.name).font(TypeScale.body()).lineLimit(1)
                     .frame(width: 130, alignment: .leading)
                 ForEach(Array(row.hours.enumerated()), id: \.offset) { _, value in
                     // One cell per month. A month this machine ran through
                     // draws a dash, not a zero: "nothing went wrong" is not a
                     // measurement of nothing.
                     Text(value > 0 ? DowntimeCard.hours(value, shop.words) : "—")
-                        .font(.caption).monospacedDigit()
+                        .font(TypeScale.caption()).monospacedDigit()
                         .foregroundStyle(value > 0 ? AnyShapeStyle(.primary)
                                                    : AnyShapeStyle(Khayt.faint))
                         .frame(maxWidth: .infinity)

@@ -49,7 +49,13 @@ test('the journal books each note under the number it PRINTS (an old note: CN-<j
 
 test('the desktop numbers a note only when it can be issued, from the book', () => {
   const inv = read('renderer/invoicing.js');
-  assert.match(inv, /number: R\.creditRoom\(order, digits\) >= 1 \/ Math\.pow\(10, digits\) \? R\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), typeof printLog !== 'undefined' \? printLog : \[\]\) : undefined,/);
+  // Only when the note can be issued (no gap for a refused one), and from main's one allocator (#3166
+  // review); the shared rule on this window's copy only with no main at all.
+  // At the job's own places (a KWD top-up of 0.004 is numbered too; test/credit-note-places.test.js).
+  assert.match(inv, /const canIssue = R\.creditRoom\(order, places\) >= 1 \/ Math\.pow\(10, places\) - 1e-9;/);
+  assert.match(inv, /if \(canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers\(\)\) \{[\s\S]{0,900}?taken = await numbersFromMain\(Object\.assign\(\{ op: 'creditNote'/);
+  assert.match(inv, /\} else if \(canIssue\) \{\s*const before = \{ cnNumYear: settings\.cnNumYear, cnNumNext: settings\.cnNumNext \};\s*cnNumber = R\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), typeof printLog !== 'undefined' \? printLog : \[\]\);/);
+  assert.match(inv, /number: cnNumber,/);
   assert.equal(read('mac/KhaytCore/Sources/KhaytCore/JS/invoice-reversal.js'), read('lib/invoice-reversal.js'), 'the Mac runs this very file');
 });
 
@@ -86,7 +92,7 @@ test('every place that shows or exports a credit note number asks creditNoteNumb
 
 test('the duplicate list offers "New number" for a credit note only when it never left the shop; printing stamps it', () => {
   const st = read('renderer/settings.js');
-  assert.match(st, /if \(j\.sent\) return `<span[^`]*t\('dupnum\.cn_out'\)/);
+  assert.match(st, /if \(j\.sent\) return html`<span[^`]*t\('dupnum\.cn_out'\)/);
   assert.match(st, /Rev\.renumberCreditNote\(order, btn\.dataset\.note, settings, printLog\)/);
   assert.match(read('renderer/invoicing.js'), /out\.note\.printedAt = new Date\(\)\.toISOString\(\);/);
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {

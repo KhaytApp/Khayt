@@ -93,7 +93,7 @@ struct MakerRunView: View {
     private func tile(_ d: MakerRun.Design) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             MakerRunCover(address: d.cover)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
             Text(d.title).font(.khayt(13, .semibold, relativeTo: .footnote)).foregroundStyle(KhaytDesign.ink).lineLimit(2)
             if let terms {
                 let use = PhoneMakerRun.useLine(d, terms: terms)
@@ -110,6 +110,8 @@ struct MakerRunCover: View {
     let address: String?
     @State private var image: UIImage?
     private static let cache = NSCache<NSString, UIImage>()
+    /// Sign-out: no cover stays in memory (security review, Dec 9, LOW 6).
+    static func forget() { cache.removeAllObjects() }
 
     var body: some View {
         // A fixed 4:3 frame the picture only fills: a scaled-to-fill image
@@ -152,7 +154,7 @@ struct MakerRunDesignPage: View {
                 if let detail, let terms {
                     let d = detail.design
                     MakerRunCover(address: d.cover)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     if let creator = d.creator, !creator.isEmpty {
                         Text(terms.word("mr.by_creator", ["name": creator])).font(.khayt(13.5, relativeTo: .subheadline)).foregroundStyle(KhaytDesign.note)
                     }
@@ -185,7 +187,7 @@ struct MakerRunDesignPage: View {
                             Label(L10n.tr("makerrun.share_files"), systemImage: "square.and.arrow.up")
                                 .font(.khayt(17, .semibold, relativeTo: .headline)).foregroundStyle(KhaytDesign.onBrand)
                                 .frame(maxWidth: .infinity, minHeight: 58)
-                                .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 14))
+                                .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         }
                     } else if !hosted.isEmpty, (d.sale?.price ?? 0) <= 0 {
                         V2PrimaryButton(title: L10n.tr("makerrun.save_files"), busy: saving) { Task { await save(hosted) } }
@@ -275,7 +277,7 @@ struct MakerRunConnectSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(terms?.word("mr.connect") ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } } }
+            .guardsUnsavedChanges(code, cancel: "common.close")
         }
     }
 

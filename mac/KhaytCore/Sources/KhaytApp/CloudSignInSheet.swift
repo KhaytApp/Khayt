@@ -34,6 +34,13 @@ struct CloudSignInSheet: View {
     @State private var resetting = false
     @State private var code = ""
     @State private var newPassword = ""
+    /// A forgotten SYNC passphrase (Figma 402:151): the recovery key and a new
+    /// passphrase, twice. Used once by `Shop.recoverCloud` and cleared when the
+    /// sheet closes; never kept, logged or put on the pasteboard.
+    @State private var recovering = false
+    @State private var recoveryKey = ""
+    @State private var newPassphrase = ""
+    @State private var newPassphraseAgain = ""
     /// "Remember me on this Mac". The choice outlives the sheet.
     @AppStorage(Shop.rememberCloudKeyDefault) private var remember = true
     @FocusState private var focused: Field?
@@ -73,6 +80,14 @@ struct CloudSignInSheet: View {
         return u == Shop.defaultCloudURL
     }
 
+    /// The host a typed or saved address points at, when it is not Khayt Cloud; nil for the default,
+    /// however it is written, and for nothing typed yet.
+    static func foreignHost(_ url: String) -> String? {
+        let t = trimmed(url)
+        guard !t.isEmpty, !isDefault(t) else { return nil }
+        return URLComponents(string: t)?.host.flatMap { $0.isEmpty ? nil : $0 } ?? t
+    }
+
     private static func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var ready: Bool {
@@ -82,7 +97,7 @@ struct CloudSignInSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.cloud_sign_in")).font(.headline)
+            Text(shop.words.callIt("mac.cloud_sign_in")).font(TypeScale.title())
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
@@ -106,7 +121,7 @@ struct CloudSignInSheet: View {
             }
 
             Text(shop.words.callIt("mac.cloud_passphrase_why"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             // Keeping the unlocked key is what lets the next launch open signed
@@ -114,7 +129,7 @@ struct CloudSignInSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Toggle(shop.words.callIt("mac.cloud_remember"), isOn: $remember)
                 Text(shop.words.callIt("mac.cloud_remember_why"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -122,6 +137,10 @@ struct CloudSignInSheet: View {
             // is HERE rather than in a menu: a shop that cannot remember its
             // password is looking at this sheet when it finds out.
             Button(shop.words.callIt("mac.cloud_forgot")) { resetting = true }
+                .buttonStyle(.link)
+            // The other thing a shop can forget, and the one no password reset
+            // recovers: the sync passphrase. The desktop's words (4.14).
+            Button(shop.words.callIt("cloud.recover_link")) { recovering = true }
                 .buttonStyle(.link)
 
             // A shop that runs its own Khayt Cloud says so here; every other
@@ -135,8 +154,16 @@ struct CloudSignInSheet: View {
                             .focused($focused, equals: .url)
                     }
                     Text(shop.words.callIt("mac.cloud_own_server_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    // The address can come from the BOOK (a book carried in from elsewhere), and the
+                    // password goes wherever it points: said plainly, with the host, whenever it is
+                    // not Khayt Cloud (Mac audit LOW, Dec 9).
+                    if let host = Self.foreignHost(url) {
+                        Text(shop.words.callIt("mac.cloud_not_official", ["host": .string(host)]))
+                            .font(TypeScale.caption(weight: .medium)).foregroundStyle(Khayt.attention)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.top, 4)
             } label: {
@@ -145,7 +172,7 @@ struct CloudSignInSheet: View {
 
             if let problem = shop.cloudProblem {
                 Text(problem)
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -170,6 +197,40 @@ struct CloudSignInSheet: View {
         .frame(width: 460)
         .onAppear { prefill(); if startInReset { resetting = true } }
         .shopSheet(isPresented: $resetting) { reset }
+        .shopSheet(isPresented: $recovering, onDismiss: forgetRecovery) { recovery }
+    }
+
+    /// The typed secrets, let go: a Swift string cannot be zeroed, but it need
+    /// not outlive the sheet.
+    private func forgetRecovery() {
+        recoveryKey = ""
+        newPassphrase = ""
+        newPassphraseAgain = ""
+    }
+
+    private var recoveryReady: Bool {
+        !Self.signInURL(ownServer: ownServer, typed: url).isEmpty && !email.isEmpty && !password.isEmpty
+            && !recoveryKey.isEmpty && !newPassphrase.isEmpty && !newPassphraseAgain.isEmpty && !shop.cloudBusy
+    }
+
+    /// Unlocking with the recovery key (Figma 402:151 frames 2, 3 and 5). The
+    /// account's email and password carry over from the sign-in sheet.
+    private var recovery: some View {
+        CloudRecoverForm(shop: shop, email: $email, password: $password, recoveryKey: $recoveryKey,
+                         newPassphrase: $newPassphrase, newPassphraseAgain: $newPassphraseAgain,
+                         ready: recoveryReady, cancel: { recovering = false }) {
+            Task {
+                // Closed only when the recovery itself says it succeeded: a second
+                // Return, or a send problem after it, never reads as success.
+                let done = await shop.recoverCloud(url: Self.signInURL(ownServer: ownServer, typed: url),
+                                                   email: email, password: password, recoveryKey: recoveryKey,
+                                                   newPassphrase: newPassphrase, again: newPassphraseAgain)
+                if done {
+                    recovering = false
+                    dismiss()
+                }
+            }
+        }
     }
 
     /// Resetting the account password, with the emailed code.
@@ -182,10 +243,10 @@ struct CloudSignInSheet: View {
     /// can recover.
     private var reset: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.cloud_reset_title")).font(.headline)
+            Text(shop.words.callIt("mac.cloud_reset_title")).font(TypeScale.title())
 
             Text(shop.words.callIt("mac.cloud_reset_note"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
@@ -213,11 +274,11 @@ struct CloudSignInSheet: View {
             }
 
             if let said = shop.moveNotices.first {
-                Text(said).font(.callout).foregroundStyle(.secondary)
+                Text(said).font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem = shop.cloudProblem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -260,4 +321,83 @@ extension Shop {
     /// its own. The desktop's default (renderer/app-state.js) and the phone's
     /// (`CloudSession.defaultURL`) are the same.
     nonisolated static let defaultCloudURL = "https://cloud.khaytapp.com"
+}
+
+/// The recovery sheet's form (Figma 402:151 frames 2, 3 and 5), apart from
+/// `CloudSignInSheet` so the review pass can draw it with a refusal showing.
+/// It holds nothing: every field is the sheet's, which clears them on close.
+struct CloudRecoverForm: View {
+    let shop: Shop
+    @Binding var email: String
+    @Binding var password: String
+    @Binding var recoveryKey: String
+    @Binding var newPassphrase: String
+    @Binding var newPassphraseAgain: String
+    let ready: Bool
+    let cancel: () -> Void
+    let save: () -> Void
+    /// The review pass shows a refusal; the sheet starts with none.
+    var clearsProblem = true
+    @FocusState private var keyFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(shop.words.callIt("cloud.recover_title")).font(TypeScale.title())
+
+            Text(shop.words.callIt("cloud.recover_body"))
+                .font(TypeScale.body()).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+                GridRow {
+                    Text(shop.words.callIt("mac.cloud_email"))
+                    TextField("", text: $email).textFieldStyle(.roundedBorder)
+                }
+                GridRow {
+                    Text(shop.words.callIt("mac.cloud_password"))
+                    SecureField("", text: $password).textFieldStyle(.roundedBorder)
+                }
+                GridRow {
+                    Text(shop.words.callIt("cloud.recover_key"))
+                    // Secure, and marked a one-time code, so macOS neither shows it
+                    // nor offers to save it as a password.
+                    SecureField(shop.words.callIt("cloud.recover_key_ph"), text: $recoveryKey)
+                        .textFieldStyle(.roundedBorder)
+                        .textContentType(.oneTimeCode)
+                        .autocorrectionDisabled()
+                        .focused($keyFocused)
+                }
+                GridRow {
+                    Text(shop.words.callIt("cloud.recover_new"))
+                    SecureField("", text: $newPassphrase).textFieldStyle(.roundedBorder)
+                }
+                GridRow {
+                    Text(shop.words.callIt("cloud.recover_again"))
+                    SecureField("", text: $newPassphraseAgain).textFieldStyle(.roundedBorder)
+                }
+            }
+
+            Text(shop.words.callIt("cloud.recover_keeps"))
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let problem = shop.cloudProblem {
+                Text(problem)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack {
+                Spacer()
+                Button(shop.words.callIt("common.cancel"), action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                Button(shop.words.callIt("cloud.recover_save"), action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!ready || shop.cloudBusy)
+            }
+        }
+        .padding(18)
+        .frame(width: 480)
+        .onAppear { if clearsProblem { shop.cloudProblem = nil; keyFocused = true } }
+    }
 }

@@ -320,7 +320,7 @@ function normalise(orders, clientsBefore, settingsBefore) {
     if (!o.recurringCycle || o.date !== TODAY) continue;
     // Issued when it is made: the buyer's numbers as they were then (lib/order-new.js stampIssued,
     // #2930 read), and the tax and seller the shop had then (#3120), which the originals predate.
-    require('../lib/order-new').stampIssued(o, settingsBefore || {}, clientsBefore);
+    require('../lib/order-new').stampIssued(o, settingsBefore || {}, clientsBefore, { newlyIssued: true });
     if (o.comments !== undefined && o.dueDate === o.recurringCycle) continue;   // the early pass's shape
     const rec = (clientsBefore.find(c => c.id === o.clientId) || {}).recurring || {};
     o.dueDate = o.recurringCycle;

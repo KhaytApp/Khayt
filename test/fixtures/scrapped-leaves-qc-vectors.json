@@ -1,0 +1,15 @@
+{
+  "note": "lib/order-status.js apply(order, to): `scrapped` belongs to one visit to QC. A move OUT of `qc` clears it, so a scrapped job dragged back and reprinted can fail QC again; any other move leaves it as it was. Run by the desktop and by the Mac, which moves jobs with the same synced apply() (KhaytEngine).",
+  "cases": [
+    { "name": "scrapped, back to Pending for a reprint", "order": { "id": "J-1", "status": "qc", "scrapped": true }, "to": "pending", "scrappedAfter": null },
+    { "name": "scrapped, back to Printing", "order": { "id": "J-1", "status": "qc", "scrapped": true }, "to": "printing", "scrappedAfter": null },
+    { "name": "scrapped, back to post-processing", "order": { "id": "J-1", "status": "qc", "scrapped": true }, "to": "post", "scrappedAfter": null },
+    { "name": "scrapped, put on hold", "order": { "id": "J-1", "status": "qc", "scrapped": true }, "to": "on_hold", "scrappedAfter": null },
+    { "name": "scrapped, passed", "order": { "id": "J-1", "status": "qc", "scrapped": true }, "to": "completed", "scrappedAfter": null },
+    { "name": "scrapped, stays in QC", "order": { "id": "J-1", "status": "qc", "scrapped": true }, "to": "qc", "scrappedAfter": true },
+    { "name": "not scrapped, leaves QC: nothing added", "order": { "id": "J-1", "status": "qc" }, "to": "pending", "scrappedAfter": null },
+    { "name": "scrapped set false, leaves QC: cleared too", "order": { "id": "J-1", "status": "qc", "scrapped": false }, "to": "pending", "scrappedAfter": null },
+    { "name": "a flag outside QC is not this rule's: Pending to Printing keeps it", "order": { "id": "J-1", "status": "pending", "scrapped": true }, "to": "printing", "scrappedAfter": true },
+    { "name": "arriving in QC keeps what it carries", "order": { "id": "J-1", "status": "post", "scrapped": true }, "to": "qc", "scrappedAfter": true }
+  ]
+}

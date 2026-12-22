@@ -52,22 +52,22 @@ struct BestUseOfPrinterCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("mac.pph_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
             Text(words.callIt("mac.pph_intro"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let report, report.totals.ranked > 0 {
                 if let average = report.totals.averagePerHour {
                     Text(words.callIt("mac.pph_average", ["amount": .string(Money.text(average, shop.currency))]))
-                        .font(.callout)
+                        .font(TypeScale.body())
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let actual = report.totals.actualPerHour {
                     Text(words.callIt("mac.pph_actual_average", ["amount": .string(Money.text(actual, shop.currency))]))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 let ranked = report.rows.filter { $0.perHour != nil }
@@ -83,7 +83,7 @@ struct BestUseOfPrinterCard: View {
                 let unranked = report.totals.noHours + report.totals.noPrice
                 if unranked > 0 {
                     Text(words.callIt("mac.pph_unranked", ["n": .number(Double(unranked))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             } else {
                 EmptyHere(title: words.callIt("mac.pph_empty"), mark: .catalogue)
@@ -102,21 +102,21 @@ struct BestUseOfPrinterCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: row.name.isEmpty ? words.callIt("mac.unnamed") : row.name)
-                        .font(.callout).lineLimit(1)
-                    Text(detail(words)).font(.caption)
+                        .font(TypeScale.body()).lineLimit(1)
+                    Text(detail(words)).font(TypeScale.caption())
                         .foregroundStyle(.secondary).lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     if row.underpriced, let price = row.suggestedPrice {
                         Label(words.callIt("mac.pph_under", ["amount": .string(Money.text(price, shop.currency))]),
                               systemImage: "arrow.up.circle")
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(PerHour.text(row.perHour, shop))
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                         .foregroundStyle(rate < 0 ? Khayt.late : .primary)
                     Capsule()
                         .fill((rate < 0 ? Khayt.late : Khayt.brand).opacity(0.55))
@@ -169,11 +169,11 @@ struct WebStorePerHourHints: View {
             if !report.storeBest.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Label(words.callIt("mac.ws_pph_best"), systemImage: "star")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(report.storeBest) { row in
                         HStack {
-                            Text(verbatim: row.name).font(.callout)
+                            Text(verbatim: row.name).font(TypeScale.body())
                             Spacer(minLength: 8)
                             Text(PerHour.text(row.perHour, shop)).monospacedDigit()
                                 .foregroundStyle(.secondary)
@@ -184,17 +184,17 @@ struct WebStorePerHourHints: View {
             if !report.storeUnderpriced.isEmpty, let average = report.totals.averagePerHour {
                 VStack(alignment: .leading, spacing: 4) {
                     Label(words.callIt("mac.ws_pph_under"), systemImage: "lightbulb")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(report.storeUnderpriced) { row in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: row.name).font(.callout)
+                            Text(verbatim: row.name).font(TypeScale.body())
                             Text(words.callIt("mac.ws_pph_under_line", [
                                 "rate": .string(PerHour.text(row.perHour, shop)),
                                 "average": .string(PerHour.text(average, shop)),
                                 "price": .string(Money.text(row.suggestedPrice ?? 0, shop.currency)),
                             ]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         }
                     }

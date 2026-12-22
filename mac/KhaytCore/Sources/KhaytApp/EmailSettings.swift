@@ -94,7 +94,7 @@ struct EmailSettings: View {
 
             if draft.provider == "mailto" {
                 Text(shop.words.callIt("mac.email_mailto_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -122,7 +122,7 @@ struct EmailSettings: View {
                 // read as though it were about the domain.
                 if stored.apiKey && draft.apiKey.isEmpty {
                     Toggle(shop.words.callIt("mac.email_forget_key"), isOn: $draft.clearApiKey)
-                        .font(.caption)
+                        .font(TypeScale.caption())
                 }
             }
 
@@ -143,14 +143,14 @@ struct EmailSettings: View {
                 Toggle(shop.words.callIt("set.smtp_secure"), isOn: $draft.secure)
                 if stored.password && draft.password.isEmpty {
                     Toggle(shop.words.callIt("mac.email_forget_pass"), isOn: $draft.clearPassword)
-                        .font(.caption)
+                        .font(TypeScale.caption())
                 }
                 // WHICH PORT MEANS WHICH, said here rather than left to be
                 // discovered by a send that fails. 465 is encrypted from the
                 // first byte; 587 starts in the clear and upgrades, and this
                 // app refuses to send a password if the upgrade is not offered.
                 Text(shop.words.callIt("mac.smtp_ports"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -165,7 +165,7 @@ struct EmailSettings: View {
             if sends && !triggers.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("set.email_triggers"))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     ForEach(triggers) { trigger in
                         Toggle(label(trigger), isOn: Binding(
                             get: { draft.triggers.contains(trigger.key) },
@@ -176,7 +176,7 @@ struct EmailSettings: View {
                     }
                     if draft.triggers.isEmpty {
                         Text(shop.words.callIt("mac.email_no_triggers"))
-                            .font(.caption).foregroundStyle(Khayt.note)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.note)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -193,7 +193,7 @@ struct EmailSettings: View {
                         .disabled(testing || draft != original)
                 }
                 if let result {
-                    Text(result).font(.callout)
+                    Text(result).font(TypeScale.body())
                         .foregroundStyle(result.hasPrefix("✓") ? Khayt.done : Khayt.attention)
                         .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }

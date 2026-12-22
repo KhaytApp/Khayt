@@ -1,0 +1,20 @@
+name: Idea
+description: Something Khayt should do, or do better.
+labels: ["idea", "beta-thanks:new"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping build Khayt. Accepted ideas count toward the [beta thank-you](https://khaytapp.com/beta-thanks/) — link your GitHub username to your name on the helpers list there (or in the app).
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options: [Mac, iPhone (TestFlight), Desktop (Windows/Linux), All apps]
+    validations: {required: true}
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would you like, and what would it help you do in your shop?
+    validations: {required: true}

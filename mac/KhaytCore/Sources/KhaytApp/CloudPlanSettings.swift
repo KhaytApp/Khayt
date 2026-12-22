@@ -50,7 +50,7 @@ struct CloudPlanSettings: View {
         Group {
             if flat {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(shop.words.callIt("mac.plan_title")).font(.headline)
+                    Text(shop.words.callIt("mac.plan_title")).font(TypeScale.title())
                     rows
                 }
             } else {
@@ -85,18 +85,18 @@ struct CloudPlanSettings: View {
                     VaultLapseNotice(shop: shop, display: lapse, upgrade: upgradeAction.map { .action($0) } ?? .none)
                 }
                 if state.mine?.onFreeUpgrade == true {
-                    Text(betaNote).font(.caption).foregroundStyle(.secondary)
+                    Text(betaNote).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(catalogue.plans) { plan in row(plan) }
                 if !shop.cloudIsOwner {
-                    Text(shop.words.callIt("mac.plan_owner_only")).font(.caption).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("mac.plan_owner_only")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 } else if !upgradesOpen {
-                    Text(shop.words.callIt("mac.plan_opens_soon")).font(.caption).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("mac.plan_opens_soon")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
             if let problem = state.problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
     }
@@ -114,14 +114,14 @@ struct CloudPlanSettings: View {
                             .accessibilityLabel(shop.words.callIt("mac.plan_current"))
                     }
                 }
-                Text(Self.gives(plan, shop.words)).font(.caption).foregroundStyle(.secondary)
+                Text(Self.gives(plan, shop.words)).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(priceText(plan)).monospacedDigit()
                 if catalogue?.vatAddedAtCheckout == true, (plan.priceSar ?? 0) > 0 || (plan.priceUsd ?? 0) > 0 {
-                    Text(shop.words.callIt("mac.plan_vat_note")).font(.caption).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("mac.plan_vat_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
             }
             if shop.cloudIsOwner && plan.name != currentName {

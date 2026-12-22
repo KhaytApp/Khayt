@@ -17,7 +17,7 @@ struct MachineStateChip: View {
         HStack(spacing: 5) {
             Circle().fill(dot).frame(width: 6, height: 6)
             Text(Self.word(chip, words))
-                .font(.caption.weight(.medium))
+                .font(TypeScale.caption(weight: .medium))
                 .foregroundStyle(text)
                 .lineLimit(1)
         }

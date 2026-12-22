@@ -113,7 +113,7 @@ struct MoneyMasthead: View {
             LabelledFigure(label: shop.words.callIt("mac.gross_short"),
                            value: shop.monthGross,
                            style: .money(code: shop.currency),
-                           words: shop.words, onNavy: true, size: 14)
+                           words: shop.words, onNavy: true, role: .title)
             rule
             // Reports' name and Reports' figure: the month's row of the same
             // P&L. It was "Material cost", summed here over every job dated
@@ -124,7 +124,7 @@ struct MoneyMasthead: View {
                            style: .money(code: shop.currency),
                            certainty: shop.materialCostGapNote == nil ? .exact : .atLeast,
                            note: shop.materialCostGapNote,
-                           words: shop.words, onNavy: true, size: 14)
+                           words: shop.words, onNavy: true, role: .title)
 
             Spacer(minLength: Space.md)
 
@@ -175,7 +175,7 @@ struct ModeSwitch: View {
         let on = mode == which
         return Button { mode = which } label: {
             Text(words.callIt(key))
-                .font(TypeScale.row(10.5, weight: on ? .bold : .medium))
+                .font(TypeScale.body(weight: on ? .bold : .medium))
                 // `onAcc` on the selected pill, because the pill is `accInk`.
                 // White here reads fine in light and drops to 2.72:1 in dark.
                 .foregroundStyle(on ? Role.onAcc : Role.onNavy2)
@@ -241,7 +241,7 @@ struct TriageContent: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(shop.words.counting(shop.triageCards.count, "mac.n_things_need_you"))
-                .font(TypeScale.title(15, weight: .bold))
+                .font(TypeScale.title(weight: .bold))
                 .foregroundStyle(Role.text)
             // Date, then two counts — three `Text`s, never one sentence built
             // with `+`. §5 applies to prose as much as to figures.
@@ -250,7 +250,7 @@ struct TriageContent: View {
                 Text("·")
                 Text(shop.words.counting(shop.openJobCount, "mac.n_open"))
             }
-            .font(TypeScale.body(11))
+            .font(TypeScale.caption())
             .foregroundStyle(Role.text2)
         }
     }
@@ -265,7 +265,7 @@ struct TriageCard: View {
         VStack(alignment: .leading, spacing: Space.md) {
             HStack(spacing: Space.sm) {
                 Text(card.state.glyph).foregroundStyle(card.state.tint)
-                CapsLabel(card.title, tint: card.state.ink, size: 10)
+                CapsLabel(card.title, tint: card.state.ink)
             }
             VStack(alignment: .leading, spacing: Space.sm) {
                 ForEach(Array(card.lines.enumerated()), id: \.offset) { index, line in
@@ -274,10 +274,10 @@ struct TriageCard: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(line.subject)
-                            .font(TypeScale.body(13, weight: .semibold))
+                            .font(TypeScale.body(weight: .semibold))
                             .foregroundStyle(Role.text)
                         Text(line.because)
-                            .font(TypeScale.body(11))
+                            .font(TypeScale.caption())
                             .foregroundStyle(Role.text2)
                             // §10: a sentence that runs the width of a 2560
                             // display is a sentence nobody finishes.
@@ -313,7 +313,7 @@ struct ActionButton: View {
                 Text(shop.words.callIt(action.titleKey)
                      + (action.reachesCustomer ? "…" : ""))
             }
-            .font(TypeScale.row(11, weight: .semibold))
+            .font(TypeScale.body(weight: .semibold))
             .foregroundStyle(ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -370,8 +370,8 @@ struct MastheadButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
         return HStack(spacing: 0) { configuration.label }
-            .font(TypeScale.label(11))
-            .tracking(TypeScale.tracking(.label, size: 11))
+            .font(TypeScale.label())
+            .tracking(TypeScale.tracking(.label))
             .textCase(.uppercase)
             .lineLimit(1)
             .fixedSize()

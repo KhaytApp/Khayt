@@ -62,7 +62,7 @@ private struct JobRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(shop.shownTitle(of: job)).font(.body.weight(.medium)).lineLimit(1)
+                Text(shop.shownTitle(of: job)).font(TypeScale.body(weight: .medium)).lineLimit(1)
                 Spacer(minLength: 4)
                 JobPills(job: job, shop: shop, compact: true)
             }
@@ -73,7 +73,7 @@ private struct JobRow: View {
                     Text(due).monospacedDigit()
                 }
             }
-            .font(.caption)
+            .font(TypeScale.caption())
             .foregroundStyle(.secondary)
         }
         .padding(.vertical, 3)
@@ -104,7 +104,9 @@ struct JobPills: View {
     private func pill(_ text: String, _ color: Color) -> some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 6, height: 6)
-            Text(text).font(compact ? .caption2.weight(.medium) : .caption.weight(.medium))
+            Text(text).font(TypeScale.caption(weight: .medium))
+                // One line, at its own width: the title beside it truncates instead (UI review O6).
+                .lineLimit(1).fixedSize()
         }
         .padding(.horizontal, compact ? 6 : 8).padding(.vertical, compact ? 1 : 3)
         .background(color.opacity(0.14), in: Capsule())
@@ -153,7 +155,7 @@ struct JobPage: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(shop.shownTitle(of: job))
-                    .font(.title2.weight(.semibold))
+                    .font(TypeScale.title(weight: .semibold))
                     .textSelection(.enabled)
                     .help(job.project)
                     .lineLimit(2)
@@ -168,7 +170,7 @@ struct JobPage: View {
                     Text(shop.words.callIt("queue.due", ["d": .string(due)]))
                 }
             }
-            .font(.callout)
+            .font(TypeScale.body())
             .foregroundStyle(.secondary)
         }
     }
@@ -179,20 +181,20 @@ struct JobPage: View {
             Text(shop.words.callIt("audit.btn")).sectionCaps(shop.words)
             let steps = (timeline?.steps ?? []).reversed()
             if steps.isEmpty {
-                Text(shop.words.callIt("mac.nothing_here")).font(.callout).foregroundStyle(Khayt.faint)
+                Text(shop.words.callIt("mac.nothing_here")).font(TypeScale.body()).foregroundStyle(Khayt.faint)
             }
             ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Circle().fill(step.current ? Khayt.brand : Color.secondary.opacity(0.4)).frame(width: 6, height: 6)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(Self.stageWord(step.status, words: shop.words)).font(.callout)
+                        Text(Self.stageWord(step.status, words: shop.words)).font(TypeScale.body())
                         if let note = step.note, !note.isEmpty {
-                            Text(note).font(.caption).foregroundStyle(.secondary)
+                            Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                     }
                     Spacer(minLength: 8)
                     if let when = Self.dayText(step.at, words: shop.words) {
-                        Text(when).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        Text(when).font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
             }
@@ -260,32 +262,61 @@ struct NextStepBar: View {
         let offered = ([steps?.primary].compactMap { $0 } + (steps?.secondary ?? []))
             .filter { Shop.stepTitleKey($0.code) != nil }
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                if offered.isEmpty {
-                    Text(shop.words.callIt("mac.jp_nothing_next"))
-                        .font(.callout).foregroundStyle(.secondary)
+            // One row where it fits (C4). Narrower, the menus go to a line of
+            // their own, and narrower still the steps stand one under another:
+            // a squeezed row broke "Start printing" into one letter per line
+            // at a 1024 pt window (help shot order-flow/stages, Dec 20).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    stepButtons(offered)
+                    Spacer(minLength: 0)
+                    menus
                 }
-                ForEach(Array(offered.enumerated()), id: \.offset) { index, step in
-                    let first = index == 0 && step == steps?.primary
-                    let button = Button(shop.words.callIt(Shop.stepTitleKey(step.code) ?? "")) {
-                        shop.takeStep(step, on: job)
-                    }
-                    .disabled(shop.stepRefusal(step) != nil)
-                    if first {
-                        button.buttonStyle(StepButtonStyle(primary: true))
-                            .keyboardShortcut(.defaultAction)
-                    } else {
-                        button.buttonStyle(StepButtonStyle(primary: false))
-                    }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { stepButtons(offered) }
+                    HStack(spacing: 8) { menus }
                 }
-                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 8) {
+                    stepButtons(offered)
+                    HStack(spacing: 8) { menus }
+                }
             }
             // Why the first step cannot be done, said at the control.
             if let first = offered.first, let why = shop.stepRefusal(first) {
                 Label(why, systemImage: "exclamationmark.circle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    /// The steps, the first one primary; or that nothing is next.
+    @ViewBuilder
+    private func stepButtons(_ offered: [KhaytEngine.NextSteps.Step]) -> some View {
+        if offered.isEmpty {
+            Text(shop.words.callIt("mac.jp_nothing_next"))
+                .font(TypeScale.body()).foregroundStyle(.secondary)
+        }
+        ForEach(Array(offered.enumerated()), id: \.offset) { index, step in
+            let first = index == 0 && step == steps?.primary
+            let button = Button(shop.words.callIt(Shop.stepTitleKey(step.code) ?? "")) {
+                shop.takeStep(step, on: job)
+            }
+            .disabled(shop.stepRefusal(step) != nil)
+            if first {
+                button.buttonStyle(StepButtonStyle(primary: true))
+                    .keyboardShortcut(.defaultAction)
+            } else {
+                button.buttonStyle(StepButtonStyle(primary: false))
+            }
+        }
+    }
+
+    /// Invoice, Documents, More (UI review C4, Figma 410:327): what the money
+    /// section listed as links, a click away from the step.
+    private var menus: some View {
+        ForEach(JobActionMenu.allCases, id: \.self) { menu in
+            JobActionMenuButton(menu: menu, job: job, shop: shop)
         }
     }
 }
@@ -299,6 +330,17 @@ struct StageTrack: View {
     var held = false
     let shop: Shop
 
+    /// Where the job is: the current stage, else the first not yet done, else the last.
+    var currentIndex: Int {
+        nodes.firstIndex { $0.state == "current" } ?? nodes.firstIndex { $0.state == "todo" } ?? max(0, nodes.count - 1)
+    }
+
+    /// Whether a stage's name is written under its dot. Five or fewer: all of them. More: the current
+    /// stage and the one either side, so the labels have room and never run together.
+    static func labelled(_ index: Int, current: Int, count: Int) -> Bool {
+        count <= 5 || abs(index - current) <= 1
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(Array(nodes.enumerated()), id: \.offset) { index, node in
@@ -308,14 +350,19 @@ struct StageTrack: View {
                         dot(node)
                         line(index == nodes.count - 1 ? .clear : color(node, next: nodes[index + 1]))
                     }
-                    Text(JobPage.stageWord(node.stage, words: shop.words))
-                        .font(node.state == "current" ? .caption.weight(.semibold) : .caption)
+                    // Named only where it fits (UI review O7): with seven stages the Arabic labels ran
+                    // together and the English truncated, and a shrunk label read smaller than the
+                    // rest. Every stage keeps its name in the tooltip and for VoiceOver.
+                    Text(Self.labelled(index, current: currentIndex, count: nodes.count)
+                         ? JobPage.stageWord(node.stage, words: shop.words) : " ")
+                        .font(node.state == "current" ? TypeScale.caption(weight: .semibold) : TypeScale.caption())
                         .foregroundStyle(node.state == "todo" ? Color.secondary : Color.primary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .lineLimit(1).truncationMode(.tail)
                     Text(JobPage.dayText(node.at, words: shop.words) ?? " ")
-                        .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
                 }
                 .frame(maxWidth: .infinity)
+                .help(JobPage.stageWord(node.stage, words: shop.words))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(JobPage.stageWord(node.stage, words: shop.words))
                 .accessibilityValue(JobPage.dayText(node.at, words: shop.words) ?? "")
@@ -366,17 +413,24 @@ struct StepButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(primary ? .semibold : .regular))
+            .font(TypeScale.body(weight: primary ? .semibold : .regular))
+            // A step's name is never broken: the bar lays itself out again
+            // instead (NextStepBar), so it is never one letter a line.
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(primary ? Khayt.onBrand : Color.primary)
-            .padding(.horizontal, 14).padding(.vertical, 7)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 28)
             .background {
+                // 28 pt, radius 8: the bar's controls and its menus alike (C4).
                 if primary {
-                    Capsule().fill(Khayt.brand)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Khayt.brand)
                 } else {
-                    Capsule().stroke(Color.secondary.opacity(0.45), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1)
                 }
             }
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
     }
 }

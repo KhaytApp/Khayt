@@ -10,11 +10,18 @@
 # The capture: a DEBUG build of the app run twice (KHAYT_LANG=en, then ar) with KHAYT_SNAPSHOT_HELP=1
 # (mac/KhaytCore/Sources/KhaytApp/SnapshotHelp.swift, DEBUG-only), each run photographing the twelve
 # help slots by window number and merging manifest.json. GitHub's runner only; nothing is published
-# or released.
+# or released. The same run also takes the website's two main-window pictures (site/home-hero and
+# site/board, `"article": "site"` in the manifest), real windows rather than offscreen renders.
 name: Mac help screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      pass:
+        description: "help: the help articles' slots. review: the approved UI review frames' states (SnapshotReview.swift)."
+        type: choice
+        options: [help, review]
+        default: help
   pull_request:
     paths:
       - .github/workflows/mac-help-screenshots.yml
@@ -116,13 +123,18 @@ jobs:
       - name: Capture, English then Arabic
         env:
           KHAYT_SNAPSHOT_DIR: ${{ runner.temp }}/help-screenshots-mac
-          KHAYT_SNAPSHOT_HELP: "1"
+          KHAYT_SNAPSHOT_HELP: ${{ (inputs.pass || 'help') == 'help' && '1' || '' }}
+          KHAYT_SNAPSHOT_REVIEW: ${{ inputs.pass == 'review' && '1' || '' }}
           KHAYT_SNAPSHOT_DEADLINE: "240"
         run: |
           BIN="$(cd mac/KhaytCore && swift build -c debug --product Khayt --show-bin-path)/Khayt"
           mkdir -p "$KHAYT_SNAPSHOT_DIR"
           status=0
-          for lang in en ar; do
+          # The review pass shoots German too: its long words and amounts are
+          # where a figure is cut first (C2b batch 9). The help pass stays en/ar.
+          langs="en ar"
+          if [ -n "$KHAYT_SNAPSHOT_REVIEW" ]; then langs="en ar de"; fi
+          for lang in $langs; do
             log="$RUNNER_TEMP/help-$lang.log"
             KHAYT_LANG="$lang" "$BIN" > "$log" 2>&1 &
             pid=$!

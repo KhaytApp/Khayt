@@ -349,7 +349,7 @@ test('the Electron calculator charges no overhead on a job taken from a catalogu
   assert.doesNotMatch(fromProduct.els.costBreakdown.innerHTML, /calc\.bd\.overhead/);
 });
 
-test('the Electron calculator\'s real logPrint hands the job the rate the screen showed', () => {
+test('the Electron calculator\'s real logPrint hands the job the rate the screen showed', async () => {
   const STOP = new Error('captured');
   let captured = null;
   const { ctx } = calculatorContext(SHOP({ mode: 'professional' }), FORM);
@@ -358,12 +358,18 @@ test('the Electron calculator\'s real logPrint hands the job the rate the screen
     addPart() {}, crypto: { getRandomValues: (b) => b },
     NewOrderRules: () => ({ TOKEN_BYTES: 16, newOrder: (input) => { captured = input; throw STOP; } }),
   });
-  vm.runInContext(fnSource('renderer/order-flows.js', 'logPrint'), ctx);
-  assert.throws(() => ctx.logPrint(false), (e) => e === STOP);
+  // logPrint takes its numbers from main first (#3166 review), so it is async.
+  // The body is logPrintOnce (logPrint is its one-at-a-time guard, #3178 review 5).
+  const src = fnSource('renderer/order-flows.js', 'logPrintOnce');
+  // Save reads a Duplicate's carried notes through copyCarryFor (#3373); none held here.
+  ctx.pendingCopyCarry = null;
+  vm.runInContext(fnSource('renderer/order-flows.js', 'copyCarryFor') + '\n'
+    + (src.startsWith('async ') ? src : 'async ' + src) + '\nglobalThis.logPrint = logPrintOnce;', ctx);
+  await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);
   assert.equal(captured.overheadPerHour, 4.2);
   // And 0 for a shop that has not turned it on.
   ctx.settings = { fixedCosts: COSTS, mode: 'professional' };
-  assert.throws(() => ctx.logPrint(false), (e) => e === STOP);
+  await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);
   assert.equal(captured.overheadPerHour, 0);
 });
 
@@ -386,18 +392,22 @@ test('the Electron settings card shows the rate and where it comes from, from th
     fmtCount: (n) => (+n).toLocaleString('en-US'),
     escapeHtml: (s) => String(s),
     t: (k, vars) => (vars ? `${k}${JSON.stringify(vars)}` : k),
+    // settings.js builds markup with the html`` tag (#128).
+    html: require('../lib/html-tag.js').html,
+    rawHtml: require('../lib/html-tag.js').rawHtml,
   };
   vm.createContext(ctx);
   for (const name of ['overheadResolved', 'overheadExplanation', 'overheadSettingsHtml']) {
     vm.runInContext(fnSource('renderer/settings.js', name), ctx);
   }
-  const html = ctx.overheadSettingsHtml();
+  // The stand-in t() returns JSON, whose quotes the tag escapes: read them back as text.
+  const html = String(ctx.overheadSettingsHtml()).replace(/&quot;/g, '"');
   assert.match(html, /id="ohEnabled" checked/);
   assert.match(html, /value="500"/);
   assert.match(html, /set\.overhead_rate\{"rate":"4\.20 SAR","cost":"2100\.00 SAR","hours":"500"\} · set\.overhead_src_shop/);
   assert.match(html, /set\.overhead_left\{"names":"Staff wages"\}/);
   ctx.settings = SHOP({ overheadPerHour: { enabled: false, monthlyHours: 5 } });
-  const few = ctx.overheadSettingsHtml();
+  const few = String(ctx.overheadSettingsHtml()).replace(/&quot;/g, '"');
   assert.doesNotMatch(few, /id="ohEnabled" checked/);
   assert.match(few, /set\.overhead_few_hours\{"min":20,"hours":"5"\}/);
   // And the card is drawn by the fixed-costs section, which Settings renders.
@@ -460,7 +470,7 @@ test('every save that changes the rate clears the calculator\'s copy', () => {
   assert.match(fnSource('renderer/settings.js', 'wireOverheadSettings'), /clearOverheadCache\(\);\n\s+saveAll\(\);/);
   // Every new job (the calculator's Log and the New Job sheet) is recorded by
   // recordNewJob, and logPrint goes through it.
-  assert.match(fnSource('renderer/order-flows.js', 'logPrint'), /recordNewJob\(entry, asQuote/);
+  assert.match(fnSource('renderer/order-flows.js', 'logPrintOnce'), /recordNewJob\(entry, asQuote/);
   assert.match(fnSource('renderer/order-flows.js', 'recordNewJob'),
     /printLog\.unshift\(entry\);\n[^\n]*\n\s+if \(typeof clearOverheadCache === 'function'\) clearOverheadCache\(\);/);
   assert.match(fnSource('renderer/machines.js', 'deleteMachine'), /clearOverheadCache\(\)/);

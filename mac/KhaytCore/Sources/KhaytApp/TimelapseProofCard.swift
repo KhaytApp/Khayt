@@ -151,7 +151,8 @@ struct TimelapseProofCard: View {
     let jobId: String
     /// A capture's stand-ins (page 25, frame 3).
     var pretend: (proof: Shop.TimelapseProof, copying: TimelapseProgress?, problem: String?)?
-    @State private var proof: Shop.TimelapseProof?
+    /// Asked by `JobDetail` (see there for why not here).
+    var loaded: Shop.TimelapseProof? = nil
     @State private var removing = false
     @State private var playing: URL?
 
@@ -191,16 +192,17 @@ struct TimelapseProofCard: View {
     }
 
     var body: some View {
-        Group {
-            if let proof = pretend?.proof ?? proof { card(proof) }
-        }
-        .task(id: shop.timelapseStamp(jobId)) { if pretend == nil { proof = await shop.timelapseProof(jobId) } }
-        .alert(words.callIt("mac.proof_remove_q"), isPresented: $removing) {
-            Button(words.callIt("mac.proof_remove_yes"), role: .destructive) { Task { await shop.removeKeptTimelapse(jobId) } }
-            Button(words.callIt("common.cancel"), role: .cancel) {}
-        } message: { Text(words.callIt("mac.proof_remove_note")) }
-        .shopSheet(item: Binding(get: { playing.map(Playing.init) }, set: { playing = $0?.url })) { p in
-            TimelapsePlayer(url: p.url, bytes: nil, words: words) { playing = nil }
+        // Nothing to draw until JobDetail has asked; the remove question and the player are only
+        // reached from the card's own buttons, so they hang on the card.
+        if let proof = pretend?.proof ?? loaded {
+            card(proof)
+                .alert(words.callIt("mac.proof_remove_q"), isPresented: $removing) {
+                    Button(words.callIt("mac.proof_remove_yes"), role: .destructive) { Task { await shop.removeKeptTimelapse(jobId) } }
+                    Button(words.callIt("common.cancel"), role: .cancel) {}
+                } message: { Text(words.callIt("mac.proof_remove_note")) }
+                .shopSheet(item: Binding(get: { playing.map(Playing.init) }, set: { playing = $0?.url })) { p in
+                    TimelapsePlayer(url: p.url, bytes: nil, words: words) { playing = nil }
+                }
         }
     }
 
@@ -211,8 +213,8 @@ struct TimelapseProofCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(said.title).font(.system(size: 13, weight: .medium))
-                    Text(said.sub).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(said.title).font(TypeScale.body(weight: .medium))
+                    Text(said.sub).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
@@ -220,7 +222,7 @@ struct TimelapseProofCard: View {
             }
             // Said once, where the choice is: on the found state, before anything is copied.
             if case .found = proof, copying == nil, problem == nil {
-                Text(words.callIt("mac.proof_note")).font(.system(size: 12)).foregroundStyle(Khayt.faint)
+                Text(words.callIt("mac.proof_note")).font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -241,7 +243,7 @@ struct TimelapseProofCard: View {
             }
         case .kept:
             Button(words.callIt("mac.proof_show")) {
-                if let file = shop.keptTimelapseFile(jobId), FileManager.default.fileExists(atPath: file.path) { NSWorkspace.shared.open(file) }
+                if let file = shop.keptTimelapseFile(jobId), FileManager.default.fileExists(atPath: file.path) { FileActions.open(file) }
                 else { shop.timelapseProblem[jobId] = words.callIt("mac.proof_gone") }
             }.controlSize(.small)
             Button(words.callIt("mac.proof_remove")) { removing = true }.controlSize(.small).disabled(!mayEdit)

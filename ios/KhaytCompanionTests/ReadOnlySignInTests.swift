@@ -28,12 +28,12 @@ final class ReadOnlySignInTests: XCTestCase {
 
         CompanionBook.editsRefused = L10n.tr("cloud.read_only.refused")
         let spool: [String: JSONValue] = ["id": .string("s1"), "material": .string("PLA")]
-        XCTAssertThrowsError(try book.appendRecord(collection: "inventory", record: spool)) { error in
+        XCTAssertThrowsError(try book.appendRecord(.test, collection: "inventory", record: spool)) { error in
             XCTAssertEqual(error.localizedDescription, L10n.tr("cloud.read_only.refused"))
         }
-        XCTAssertThrowsError(try book.update { $0["x"] = .string("y") })
-        XCTAssertThrowsError(try book.insertRecord(collection: "inventory", atFront: true) { _ in spool })
-        XCTAssertThrowsError(try book.updateRecord(collection: "inventory", id: "s1") { $0["material"] = .string("PETG") })
+        XCTAssertThrowsError(try book.edit(.test) { $0["x"] = .string("y") })
+        XCTAssertThrowsError(try book.insertRecord(.test, collection: "inventory", atFront: true) { _ in spool })
+        XCTAssertThrowsError(try book.updateRecord(.test, collection: "inventory", id: "s1") { $0["material"] = .string("PETG") })
         guard case .array(let rows)? = try book.read()["inventory"] else { return XCTFail() }
         XCTAssertTrue(rows.isEmpty, "nothing was kept to be lost later")
 
@@ -41,7 +41,7 @@ final class ReadOnlySignInTests: XCTestCase {
         XCTAssertNoThrow(try book.replace(with: ["inventory": .array([.object(spool)])], scope: nil))
 
         CompanionBook.editsRefused = nil
-        XCTAssertNoThrow(try book.appendRecord(collection: "inventory",
+        XCTAssertNoThrow(try book.appendRecord(.test, collection: "inventory",
                                               record: ["id": .string("s2"), "material": .string("PLA")]))
     }
 }

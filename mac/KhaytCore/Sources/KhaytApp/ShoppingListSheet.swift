@@ -16,11 +16,11 @@ struct ShoppingListSheet: View {
     var body: some View {
         let words = shop.words
         SheetFrame(width: 460) {
-            Text(words.callIt("shop.title")).font(.headline)
+            Text(words.callIt("shop.title")).font(TypeScale.title())
             ForEach(request.list.groups) { group in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(group.supplier)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(TypeScale.label(weight: .semibold))
                         .textCase(.uppercase).tracking(Words.spaced(0.6))
                         .foregroundStyle(.secondary)
                     ForEach(group.items) { item in

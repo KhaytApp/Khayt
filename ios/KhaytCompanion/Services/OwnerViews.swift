@@ -156,9 +156,7 @@ enum OwnerViews {
     /// The book's calendar: Gregorian, in this phone's time zone, whatever
     /// calendar the phone's region uses (a Saudi phone's is Umm al-Qura).
     static var bookCalendar: Calendar {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = .current
-        return gregorian
+        L10n.calendar
     }
 
     /// The role's word; a role this build does not know shows no word, never a guess.

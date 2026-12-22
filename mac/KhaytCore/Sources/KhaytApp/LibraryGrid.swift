@@ -64,7 +64,7 @@ struct LibraryGrid: View {
             // same-shape match may be a mirrored twin (`LibraryHealthFocus.note`).
             if let note = shop.libraryHealthFocus?.note {
                 Label(shop.words.callIt(note), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -393,7 +393,7 @@ struct GroupCrumb: View {
                 shop.shelf = .library(above.last?.path)
             } label: {
                 HStack(spacing: 3) {
-                    Image(systemName: "chevron.backward").font(.caption2.weight(.semibold))
+                    Image(systemName: "chevron.backward").font(TypeScale.caption(weight: .semibold))
                     Text(above.last?.name ?? shop.words.callIt("mac.all_models"))
                 }
             }
@@ -442,7 +442,7 @@ struct GroupCrumb: View {
                 HStack(spacing: 3) {
                     Image(systemName: shop.groupKind(group).symbol)
                     Text(shop.words.callIt(shop.groupKind(group).wordKey)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                    Image(systemName: "chevron.down").font(TypeScale.caption(weight: .semibold))
                 }
                 .foregroundStyle(shop.canWrite ? AnyShapeStyle(Khayt.brand) : AnyShapeStyle(.secondary))
                 .contentShape(Rectangle())
@@ -460,7 +460,7 @@ struct GroupCrumb: View {
                 .foregroundStyle(Khayt.faint)
             Spacer(minLength: 0)
         }
-        .font(.callout)
+        .font(TypeScale.body())
         .padding(.horizontal, Metric.screen)
         .padding(.vertical, 7)
     }
@@ -518,7 +518,7 @@ struct FolderCell: View {
                 // screen. On the name's own two lines, so the tile is the
                 // height of every other tile.
                 title
-                    .font(.system(size: size.isCompact ? 11 : 12, weight: .medium))
+                    .font(size.isCompact ? TypeScale.caption(weight: .medium) : TypeScale.body(weight: .medium))
                     // Two lines at every size: on a Small tile one line cut "KING Abdulaziz" and
                     // "KING Abdullah" to the same "KING Abdula…".
                     .lineLimit(2, reservesSpace: true)
@@ -531,7 +531,7 @@ struct FolderCell: View {
                 Text(archive != nil
                      ? words.callIt("mac.arc_tile") + " \u{00B7} " + words.counting(count, "mac.n_models")
                      : Self.caption(kind: kind, count: count, words: words))
-                    .font(.caption2)
+                    .font(TypeScale.label(weight: .regular))
                     .monospacedDigit()
                     .foregroundStyle(Cell.secondaryInk(selected: selected))
                     .lineLimit(1)
@@ -640,7 +640,7 @@ struct FolderCell: View {
             Image(systemName: archive != nil ? "doc.zipper" : kind.symbol)
             Text(Format.count(count)).monospacedDigit()
         }
-        .font(.system(size: 11, weight: .semibold))
+        .font(TypeScale.caption(weight: .semibold))
         .foregroundStyle(.white)
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
@@ -790,7 +790,7 @@ struct Cell: View {
                                     Image(systemName: stack.inside ? "square.stack" : "square.stack.fill")
                                     if stack.isStack { Text(verbatim: Self.stackBadge(stack, words: words)) }
                                 }
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(TypeScale.label(weight: .semibold))
                                 .monospacedDigit()
                                 .padding(.horizontal, 5).padding(.vertical, 3)
                                 .background(.regularMaterial, in: Capsule())
@@ -804,7 +804,7 @@ struct Cell: View {
                         if file.isPrintNext {
                             let said = Self.printNextSaid(file, words: words)
                             Image(systemName: "bookmark.fill")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(TypeScale.glyph(10, weight: .semibold))
                                 .foregroundStyle(Khayt.brand)
                                 .padding(.horizontal, 5).padding(.vertical, 4)
                                 .background(.regularMaterial, in: Capsule())
@@ -813,7 +813,7 @@ struct Cell: View {
                         }
                         if file.isFavourite {
                             Image(systemName: "star.fill")
-                                .font(.system(size: 11))
+                                .font(TypeScale.glyph(11))
                                 .foregroundStyle(Khayt.marked)
                                 .shadow(radius: 2)
                                 .help(words.callIt("mac.is_favourite"))
@@ -835,7 +835,7 @@ struct Cell: View {
                             if kept { Image(systemName: "pin.fill") }
                             Image(systemName: Shop.storageSymbol(storage))
                         }
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(TypeScale.label(weight: .semibold))
                         .foregroundStyle(storage == .online ? AnyShapeStyle(Khayt.brand) : AnyShapeStyle(.primary))
                         .padding(.horizontal, 5).padding(.vertical, 4)
                         .background(.regularMaterial, in: Capsule())
@@ -861,7 +861,7 @@ struct Cell: View {
                         if file.inArchive {
                             let said = words.callIt(file.isLocked ? "mac.arc_locked" : "mac.arc_member")
                             Image(systemName: file.isLocked ? "lock.fill" : "doc.zipper")
-                                .font(.system(size: 9, weight: .semibold))
+                                .font(TypeScale.glyph(9, weight: .semibold))
                                 .padding(.horizontal, 4).padding(.vertical, 2)
                                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 3))
                                 .foregroundStyle(file.isLocked ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
@@ -870,7 +870,7 @@ struct Cell: View {
                         }
                         if let badge = Self.formatBadge(file.sourceFile?.ext, size: size) {
                             Text(badge)
-                                .font(.system(size: 8, weight: .semibold))
+                                .font(TypeScale.label(weight: .semibold))
                                 .tracking(Words.spaced(0.4))
                                 .padding(.horizontal, 4).padding(.vertical, 1)
                                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 3))
@@ -882,7 +882,7 @@ struct Cell: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(TitleBreaks.soften(file.title))
-                    .font(.system(size: size.isCompact ? 11 : 12, weight: .medium))
+                    .font(size.isCompact ? TypeScale.caption(weight: .medium) : TypeScale.body(weight: .medium))
                     // Two lines at every size: on a Small tile one line cut "KING Abdulaziz" and
                     // "KING Abdullah" to the same "KING Abdula…".
                     .lineLimit(2, reservesSpace: true)
@@ -912,7 +912,9 @@ struct Cell: View {
                             .help(facts.isEmpty ? line : facts)
                     }
                 }
-                .font(.caption2)
+                // The label role at regular (10), caption2 as it was: at caption's 11 the
+                // price at the end of a long line was cut (C2b review, Dec 15).
+                .font(TypeScale.label(weight: .regular))
                 .monospacedDigit()
                 .lineLimit(1)
                 // WHERE IT PRINTS, per printer — Medium and Large only.
@@ -1023,7 +1025,7 @@ private struct Palette: View {
                 .accessibilityLabel(PaletteTips.colours(file, words))
                 if let swapsTip = PaletteTips.swaps(file, words) {
                     Text("\(file.swaps)")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(TypeScale.label(weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .help(swapsTip)

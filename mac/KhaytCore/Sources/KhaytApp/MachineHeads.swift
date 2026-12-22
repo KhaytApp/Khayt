@@ -304,10 +304,10 @@ struct MachineHeadsSection: View {
             switch pretend.map(Read.rows) ?? read {
             case .reading:
                 Text(words.callIt("mac.heads_reading"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             case .unread:
                 Text(words.callIt("mac.heads_unread"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .rows(let rows):
                 // Page 29, frame 1: one nozzle per tool, in its spool's colour,
@@ -317,10 +317,10 @@ struct MachineHeadsSection: View {
                     ForEach(rows) { row in column(row, words) }
                 }
                 Text(words.callIt("mach.heads_note"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let problem = shop.moveProblem {
-                    Text(problem).font(.callout).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
+                    Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -358,16 +358,16 @@ struct MachineHeadsSection: View {
             NozzleMark(hex: state == .empty ? nil : row.hex, faded: state == .notInPrinter)
                 .padding(.bottom, 2)
             Text(words.callIt("mach.heads_tool", ["n": .string(words.numeral(row.head + 1))]))
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                .font(TypeScale.caption(weight: .medium)).foregroundStyle(.secondary)
             Text(state == .empty ? words.callIt("mac.heads_empty") : (name ?? HeadWords.material(row, spool: spool)))
-                .font(.system(size: 13, weight: .semibold))
+                .font(TypeScale.body(weight: .semibold))
                 .foregroundStyle(state == .empty ? .secondary : .primary)
             if state != .empty, name != nil, !HeadWords.material(row, spool: spool).isEmpty {
-                Text(HeadWords.material(row, spool: spool)).font(.system(size: 11))
+                Text(HeadWords.material(row, spool: spool)).font(TypeScale.caption())
             }
-            if !size.isEmpty { Text(size).font(.system(size: 11)).foregroundStyle(.secondary) }
+            if !size.isEmpty { Text(size).font(TypeScale.caption()).foregroundStyle(.secondary) }
             if !line.text.isEmpty {
-                Text(line.text).font(.system(size: 11, weight: .medium)).foregroundStyle(line.tone)
+                Text(line.text).font(TypeScale.caption(weight: .medium)).foregroundStyle(line.tone)
             }
         }
         .multilineTextAlignment(.center)
@@ -402,10 +402,10 @@ struct MachineHeadsSection: View {
                 .frame(width: 12, height: 12).padding(.top, 3)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(HeadWords.title(row, spool: spool, words)).font(.system(size: 13, weight: .medium))
-                if !how.isEmpty { Text(how).font(.system(size: 11)).foregroundStyle(.secondary) }
+                Text(HeadWords.title(row, spool: spool, words)).font(TypeScale.body(weight: .medium))
+                if !how.isEmpty { Text(how).font(TypeScale.caption()).foregroundStyle(.secondary) }
                 if !empty {
-                    Text(link.text).font(.system(size: 12)).foregroundStyle(link.unmatched ? Khayt.attention : .secondary)
+                    Text(link.text).font(TypeScale.caption()).foregroundStyle(link.unmatched ? Khayt.attention : .secondary)
                 }
             }
             Spacer(minLength: 8)
@@ -470,12 +470,12 @@ struct LinkHeadSheet: View {
         let from = HeadWords.fromTag(row, words)
         SheetFrame(width: 520) {
             Text(words.callIt("mach.heads_which", ["n": .string(words.numeral(row.head + 1))]))
-                .font(.system(size: 15, weight: .semibold))
+                .font(TypeScale.title())
             if !from.isEmpty {
-                Text(words.callIt("mach.heads_from_tag", ["what": .string(from)])).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(words.callIt("mach.heads_from_tag", ["what": .string(from)])).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             if options.isEmpty {
-                Text(words.callIt("mach.heads_none_to_link")).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(words.callIt("mach.heads_none_to_link")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Picker("", selection: $chosen) {
@@ -483,10 +483,10 @@ struct LinkHeadSheet: View {
                 }
                 .pickerStyle(.radioGroup).labelsHidden()
             }
-            Text(words.callIt("mach.heads_link_note")).font(.system(size: 12)).foregroundStyle(.secondary)
+            Text(words.callIt("mach.heads_link_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let problem = shop.moveProblem {
-                Text(problem).font(.system(size: 12)).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
             HStack {
@@ -526,8 +526,8 @@ struct LinkHeadSheet: View {
     @ViewBuilder private func option(_ id: String, _ words: Words) -> some View {
         let said = Self.said(id, row: row, shop: shop)
         VStack(alignment: .leading, spacing: 1) {
-            Text(said.title).font(.system(size: 13))
-            if !said.sub.isEmpty { Text(said.sub).font(.system(size: 11)).foregroundStyle(.secondary) }
+            Text(said.title).font(TypeScale.body())
+            if !said.sub.isEmpty { Text(said.sub).font(TypeScale.caption()).foregroundStyle(.secondary) }
         }
         .padding(.vertical, 2)
     }

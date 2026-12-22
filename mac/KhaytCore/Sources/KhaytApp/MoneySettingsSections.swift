@@ -27,6 +27,13 @@ struct ExchangeRatesSection: View {
     @State private var fetching = false
     @State private var problem: String?
 
+    /// The "1 XXX =" label's column (Figma 467:223, Turki, Dec 15). As wide as
+    /// its code, the label let each rate box start a few points apart, and the
+    /// column of boxes looked ragged in Arabic. One width, aligned to the box,
+    /// in both languages. `ExchangeRateColumnTests` holds every code to it.
+    static let codeColumn: CGFloat = 56
+    static func codeLabel(_ code: String) -> String { "1 \(code) =" }
+
     /// Every currency the shop knows but its own, in the shop's language.
     private var codes: [(code: String, label: String)] {
         shop.words.currencyChoices(shop.currencies.mapValues(\.label))
@@ -42,9 +49,9 @@ struct ExchangeRatesSection: View {
     var body: some View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 8) {
-            Text(words.callIt("xr.section")).font(.headline)
+            Text(words.callIt("xr.section")).font(TypeScale.title())
             Text(words.callIt("xr.hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Button {
@@ -59,23 +66,25 @@ struct ExchangeRatesSection: View {
                 .disabled(fetching || !mayEdit(shop))
                 if let at = Shop.plainString(shop.settingsDict["exchangeRatesUpdatedAt"]), !at.isEmpty {
                     Text(words.callIt("xr.updated") + " " + at)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Khayt.attention).font(.callout)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.body())
             }
             Text(words.callIt("xr.rate") + " (" + words.callIt("xr.rate_hint") + ")")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             ForEach(codes, id: \.code) { item in
                 LabeledContent {
                     HStack(spacing: 6) {
-                        Text(verbatim: "1 \(item.code) =").font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: Self.codeLabel(item.code)).font(TypeScale.caption()).foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .frame(width: Self.codeColumn, alignment: .trailing)
                         TextField("0.00", value: binding(item.code),
                                   format: .number.locale(Money.digits).precision(.fractionLength(0...6)))
                             .textFieldStyle(.roundedBorder).monospacedDigit().frame(width: 110)
-                        Text(verbatim: shop.currency).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: shop.currency).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 } label: {
@@ -146,7 +155,7 @@ struct InvoiceNumberingSection: View {
     var body: some View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 8) {
-            Text(words.callIt("set.inv_num_title")).font(.headline)
+            Text(words.callIt("set.inv_num_title")).font(TypeScale.title())
             // ONE prefix while the job number and the tax invoice share it —
             // nearly every shop — and two honestly named ones when they do
             // not. Both used to be shown, in two panes, each called the
@@ -164,7 +173,7 @@ struct InvoiceNumberingSection: View {
                 }
             }
             if prefix != opened.prefix || jobPrefix != opened.job {
-                Text(words.callIt("set.prefix_future_note")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("set.prefix_future_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             row(words.callIt("set.inv_num_next")) {
                 TextField("", value: $next, format: .number.locale(Money.digits).grouping(.never))
@@ -180,7 +189,7 @@ struct InvoiceNumberingSection: View {
             }
             Text(words.callIt("mac.inv_num_next_is",
                               ["number": .string(Self.example(format, prefix: prefix, year: year, seq: next))]))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 Button(words.callIt("set.inv_num_reset")) {
                     Task { await shop.saveInvoiceNumbering(["reset": .bool(true)]) }
@@ -202,14 +211,16 @@ struct InvoiceNumberingSection: View {
             if let gaps {
                 if gaps.isEmpty {
                     Label(words.callIt("set.inv_num_no_gaps"), systemImage: "checkmark.circle")
-                        .font(.callout).foregroundStyle(Khayt.done)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.done)
                 } else {
                     Text(words.callIt("set.inv_num_gaps_found", ["n": .string(words.numeral(gaps.count))])
                          + ": " + gaps.prefix(20).map(String.init).joined(separator: ", "))
-                        .font(.callout).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // Phone jobs waiting for another computer's number (adopt, Figma 399:151).
+            InvoiceAdoptBlock(shop: shop)
         }
         .task(id: shop.settingsValue) { reset() }
     }
@@ -280,9 +291,9 @@ struct LoyaltyTiersSection: View {
     var body: some View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 8) {
-            Text(words.callIt("mac.loyalty_tiers")).font(.headline)
+            Text(words.callIt("mac.loyalty_tiers")).font(TypeScale.title())
             Text(words.callIt("mac.loyalty_tiers_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !tiers.isEmpty {
                 Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
@@ -293,7 +304,7 @@ struct LoyaltyTiersSection: View {
                         Text(words.callIt("set.loyalty_benefit"))
                         Color.clear.frame(width: 0, height: 0)
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     ForEach($tiers.byID) { $tier in
                         GridRow {
                             TextField("", text: $tier.name).textFieldStyle(.roundedBorder).frame(minWidth: 110)

@@ -23,7 +23,7 @@ public enum ImportOnce {
     // MARK: - The lists (lib/import-once.js)
 
     public static let phoneWritable: [String] = ["printLog", "inventory", "waitingList", "expenses", "wasteLog", "clients",
-        "suppliers", "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables"]
+        "suppliers", "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables", "purchaseOrders"]
     public static let importable: [String: [String]] = [
         "printLog": ["clientId", "project", "price", "discountPct", "shippingCost", "extraLines", "dueDate",
                      "priorityLevel", "notes", "tags", "internalNotes", "invoiceNotes", "courierName", "trackingNumber",

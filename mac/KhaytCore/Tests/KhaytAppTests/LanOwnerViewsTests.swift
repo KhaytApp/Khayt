@@ -13,7 +13,7 @@ struct LanOwnerViewsTests {
     static func ask(_ bench: LanServerTests.Bench, _ peer: LanConnectorRoutesTests.Peer, _ path: String)
         async throws -> (status: Int, json: [String: Any], text: String, signed: Bool) {
         let headers = peer.headers("GET", path)
-        let reply = try await bench.send("GET", path, body: nil, headers: headers, timeout: 30)
+        let reply = try await bench.send("GET", path, body: nil, headers: headers)
         let mac = LanServer.replyMac(key: peer.key, nonce: headers["x-khayt-nonce"] ?? "", status: reply.status, body: reply.body)
         return (reply.status, reply.json, reply.text, reply.headers["x-khayt-reply-mac"] == mac)
     }

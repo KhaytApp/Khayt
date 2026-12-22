@@ -1,0 +1,1457 @@
+{
+  "_about": "scripts/write-plan-row-taken-vectors.js: what a paid plan row holds (#3233 review). recordRowPayment stamps `taken` (its payment + the outside money it absorbed), coverRow stamps the full amount; rowTaken reads taken, or the amount for a row from before. The plan_recorded floor (recordPayment), allocate, the base and collectionTotals read rowTaken. ctx { settings, clients: [], orders: book, today }. Ops in order on the same book: collect = recordRowPayment(N, row, { method: \"cash\", paidAt: today }, ctx); cover = coverRow(N, row, ctx); sheet = recordPayment(N, { amount, method: \"cash\", paidAt: today }, ctx); price = N.price = value. After each: ok, reason, paid (a collect's take), paidAmount, owes (owedNow), unallocated (allocate), rows [{ id, paid, taken: rowTaken }].",
+  "cases": [
+    {
+      "name": "p1_short_then_price_up",
+      "about": "r1 collected short (400 of 500, after a 600 carry), then the price goes 1000 → 1050: r2 takes the 50 now owed. The floor is the 400 r1 took, not its 500.",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-11-01",
+          "price": 600,
+          "paidAmount": 600,
+          "paidGross": true,
+          "paidAt": "2026-11-02",
+          "paidAtVoid": 600,
+          "paidAtVoidAt": "2026-11-02",
+          "voidedAt": "2026-12-02T09:00:00.000Z",
+          "voidedReason": "x",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-12-02T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 600,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-12-02"
+          },
+          "paymentStatus": "partial"
+        }
+      ],
+      "ops": [
+        {
+          "op": "collect",
+          "row": "r1"
+        },
+        {
+          "op": "price",
+          "value": 1050
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 400,
+          "paidAmount": 400,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "price",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 400,
+          "owes": 50,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 50,
+          "paidAmount": 450,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p1_sheet_resave_400",
+      "about": "after r1 is collected short, saving 400 again on the payment sheet is allowed: 400 is what was recorded",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-11-01",
+          "price": 600,
+          "paidAmount": 600,
+          "paidGross": true,
+          "paidAt": "2026-11-02",
+          "paidAtVoid": 600,
+          "paidAtVoidAt": "2026-11-02",
+          "voidedAt": "2026-12-02T09:00:00.000Z",
+          "voidedReason": "x",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-12-02T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 600,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-12-02"
+          },
+          "paymentStatus": "partial"
+        }
+      ],
+      "ops": [
+        {
+          "op": "collect",
+          "row": "r1"
+        },
+        {
+          "op": "sheet",
+          "amount": 400
+        }
+      ],
+      "said": [
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 400,
+          "paidAmount": 400,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "sheet",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 400,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p1_sheet_below_taken",
+      "about": "and saving 399 is refused plan_recorded: below what r1 took",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-11-01",
+          "price": 600,
+          "paidAmount": 600,
+          "paidGross": true,
+          "paidAt": "2026-11-02",
+          "paidAtVoid": 600,
+          "paidAtVoidAt": "2026-11-02",
+          "voidedAt": "2026-12-02T09:00:00.000Z",
+          "voidedReason": "x",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-12-02T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 600,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-12-02"
+          },
+          "paymentStatus": "partial"
+        }
+      ],
+      "ops": [
+        {
+          "op": "collect",
+          "row": "r1"
+        },
+        {
+          "op": "sheet",
+          "amount": 399
+        }
+      ],
+      "said": [
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 400,
+          "paidAmount": 400,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "sheet",
+          "ok": false,
+          "reason": "plan_recorded",
+          "paid": 0,
+          "paidAmount": 400,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p1_price_1200",
+      "about": "r1 short at 400, price 1200: r2 takes 200 and holds 200, so the rows hold 600, the money received",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-11-01",
+          "price": 600,
+          "paidAmount": 600,
+          "paidGross": true,
+          "paidAt": "2026-11-02",
+          "paidAtVoid": 600,
+          "paidAtVoidAt": "2026-11-02",
+          "voidedAt": "2026-12-02T09:00:00.000Z",
+          "voidedReason": "x",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-12-02T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 600,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-12-02"
+          },
+          "paymentStatus": "partial"
+        }
+      ],
+      "ops": [
+        {
+          "op": "collect",
+          "row": "r1"
+        },
+        {
+          "op": "price",
+          "value": 1200
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 400,
+          "paidAmount": 400,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "price",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 400,
+          "owes": 200,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 200,
+          "paidAmount": 600,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 400
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cover_whole",
+      "about": "500 recorded on the sheet covers r1 whole; Covered stamps it holding its full 500, and r2 then takes its 500",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "sheet",
+          "amount": 500
+        },
+        {
+          "op": "cover",
+          "row": "r1"
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "sheet",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 500,
+          "owes": 500,
+          "unallocated": 500,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "cover",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 500,
+          "owes": 500,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 500
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 500,
+          "paidAmount": 1000,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 500
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "part_then_collect",
+      "about": "400 from outside covers r1 (300) and 100 of r2; collecting r2 takes the 200 left and r2 holds 300 (its 200 and the 100 it absorbed), so nothing outside is counted twice",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 900,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 300,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 300,
+              "dueDate": "2026-12-06",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r3",
+              "amount": 300,
+              "dueDate": "2026-12-07",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "sheet",
+          "amount": 400
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        },
+        {
+          "op": "collect",
+          "row": "r3"
+        }
+      ],
+      "said": [
+        {
+          "op": "sheet",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 400,
+          "owes": 500,
+          "unallocated": 400,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r3",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 200,
+          "paidAmount": 600,
+          "owes": 300,
+          "unallocated": 300,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 300
+            },
+            {
+              "id": "r3",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 300,
+          "paidAmount": 900,
+          "owes": 0,
+          "unallocated": 300,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 300
+            },
+            {
+              "id": "r3",
+              "paid": true,
+              "taken": 300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "kwd_short_take_at_three_places",
+      "about": "KWD (3 places): a 10.000 job with rows 6.000 and 4.000; 5.875 recorded on the sheet covers nothing whole (r1 holds 5.875 of 6), so collecting r1 takes 0.125 and it holds 6.000; the price drops to 9.875 and r2 is collected short at 3.875, stamped 3.875 (never 3.88)",
+      "settings": {
+        "currency": "KWD",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 10,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 6,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 4,
+              "dueDate": "2026-12-06",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "sheet",
+          "amount": 5.875
+        },
+        {
+          "op": "collect",
+          "row": "r1"
+        },
+        {
+          "op": "price",
+          "value": 9.875
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "sheet",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 5.875,
+          "owes": 4.125,
+          "unallocated": 5.875,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 0.125,
+          "paidAmount": 6,
+          "owes": 4,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "price",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 6,
+          "owes": 3.875,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 3.875,
+          "paidAmount": 9.875,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 3.875
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "kwd_cover_at_three_places",
+      "about": "KWD: 6.125 recorded on the sheet covers r1 (6.125) whole; Covered stamps it 6.125, and r2 then takes 3.875",
+      "settings": {
+        "currency": "KWD",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 10,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 6.125,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 3.875,
+              "dueDate": "2026-12-06",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "sheet",
+          "amount": 6.125
+        },
+        {
+          "op": "cover",
+          "row": "r1"
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "sheet",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 6.125,
+          "owes": 3.875,
+          "unallocated": 6.125,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": false,
+              "taken": 0
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "cover",
+          "ok": true,
+          "reason": null,
+          "paid": 0,
+          "paidAmount": 6.125,
+          "owes": 3.875,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6.125
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 3.875,
+          "paidAmount": 10,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 6.125
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 3.875
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "legacy_rows_read_as_before",
+      "about": "a book from before `taken`: r1 recorded paid at 500 with no taken reads 500, so the floor is 500 and 450 is refused plan_recorded, exactly as before",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-10",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "paidAmount": 500,
+          "paymentStatus": "partial",
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": true,
+              "paidAt": "2026-12-05",
+              "recorded": true,
+              "method": "cash"
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "sheet",
+          "amount": 450
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "sheet",
+          "ok": false,
+          "reason": "plan_recorded",
+          "paid": 0,
+          "paidAmount": 500,
+          "owes": 500,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 500
+            },
+            {
+              "id": "r2",
+              "paid": false,
+              "taken": 0
+            }
+          ]
+        },
+        {
+          "op": "collect",
+          "ok": true,
+          "reason": null,
+          "paid": 500,
+          "paidAmount": 1000,
+          "owes": 0,
+          "unallocated": 0,
+          "rows": [
+            {
+              "id": "r1",
+              "paid": true,
+              "taken": 500
+            },
+            {
+              "id": "r2",
+              "paid": true,
+              "taken": 500
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "rowTaken": [
+    {
+      "row": {
+        "amount": 500
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": 400
+      },
+      "out": 400
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": 0
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": 600
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": -1
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": "400"
+      },
+      "out": 400
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": " 400.5 "
+      },
+      "out": 400.5
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": ""
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": " "
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": []
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": [
+          400
+        ]
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": true
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": false
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": null
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": {}
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": "4e2"
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": "-1"
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": 500,
+        "taken": "abc"
+      },
+      "out": 500
+    },
+    {
+      "row": {
+        "amount": "373.34",
+        "taken": 373.34
+      },
+      "out": 373.34
+    },
+    {
+      "row": {
+        "amount": 0,
+        "taken": 10
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": 6.125,
+        "taken": 6.1255
+      },
+      "out": 6.125
+    },
+    {
+      "row": {
+        "amount": -5
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": -5,
+        "taken": 10
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": "1e400"
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": "1e400",
+        "taken": 10
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": "abc"
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": null
+      },
+      "out": 0
+    },
+    {
+      "row": {
+        "amount": "500"
+      },
+      "out": 500
+    },
+    {
+      "row": {},
+      "out": 0
+    }
+  ],
+  "hasBase": [
+    {
+      "order": {
+        "instalmentBase": 0
+      },
+      "out": true
+    },
+    {
+      "order": {
+        "instalmentBase": 300.005
+      },
+      "out": true
+    },
+    {
+      "order": {
+        "instalmentBase": -1
+      },
+      "out": false
+    },
+    {
+      "order": {
+        "instalmentBase": -0.001
+      },
+      "out": false
+    },
+    {
+      "order": {
+        "instalmentBase": "300"
+      },
+      "out": false
+    },
+    {
+      "order": {
+        "instalmentBase": null
+      },
+      "out": false
+    },
+    {
+      "order": {
+        "instalmentBase": true
+      },
+      "out": false
+    },
+    {
+      "order": {},
+      "out": false
+    }
+  ],
+  "floorBase": [
+    {
+      "base": "NaN",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "-50",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "Infinity",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "0",
+      "floor": 500,
+      "saves": [
+        {
+          "amount": 499,
+          "refused": "plan_recorded",
+          "floor": 500
+        },
+        {
+          "amount": 500,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    },
+    {
+      "base": "50",
+      "floor": 550,
+      "saves": [
+        {
+          "amount": 549,
+          "refused": "plan_recorded",
+          "floor": 550
+        },
+        {
+          "amount": 550,
+          "refused": null,
+          "floor": null
+        }
+      ]
+    }
+  ]
+}

@@ -34,21 +34,21 @@ struct MaintenanceCostCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(words.callIt("an.maint_cost"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase).tracking(Words.spaced(0.6))
                     .foregroundStyle(.secondary)
                 Text(String(year))
-                    .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                 Spacer(minLength: 8)
                 if !rows.isEmpty {
                     Text(Money.text(rows.reduce(0) { $0 + $1.total }, shop.currency))
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                 }
             }
 
             if rows.isEmpty {
                 Text(words.callIt("mac.mc_no_service", ["year": .string(String(year))]))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 let peak = max(rows.map(\.total).max() ?? 0, 0.0001)
@@ -56,14 +56,14 @@ struct MaintenanceCostCard: View {
                     ForEach(rows, id: \.machineId) { row in
                         HStack(spacing: 8) {
                             HStack(spacing: 4) {
-                                Text(row.name).font(.callout).lineLimit(1)
+                                Text(row.name).font(TypeScale.body()).lineLimit(1)
                                 // A machine the shop has since sold. The money
                                 // still left the shop, so the row stays — but
                                 // a reader hunting for that printer in the
                                 // fleet list needs telling why it is not there.
                                 if row.orphan {
                                     Image(systemName: "questionmark.circle")
-                                        .font(.caption2).foregroundStyle(Khayt.faint)
+                                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                         .help(shop.words.callIt("mac.mc_sold"))
                                 }
                             }
@@ -77,7 +77,7 @@ struct MaintenanceCostCard: View {
                             }
                             .frame(height: 14)
                             Text(Money.short(row.total, shop.currency))
-                                .font(.callout.weight(.medium)).monospacedDigit()
+                                .font(TypeScale.body(weight: .medium)).monospacedDigit()
                                 .frame(width: 82, alignment: .trailing)
                         }
                     }

@@ -154,11 +154,42 @@ const excludeObject = require('./lib/exclude-object');
 const webhookBus = require('./lib/webhook-bus');
 const SecretDestination = require('./lib/secret-destination');
 const SafeFilePath = require('./lib/safe-file-path');
+// A file handed to the system to open is a document, never a launcher in disguise: its first bytes,
+// and on macOS its Finder alias flag (followed whatever the name), are read first (lib/launch-guard.js).
+const OpenGuard = require('./lib/main/open-guard.js').createOpenGuard({ fs });
+const NOT_A_DOCUMENT = 'Khayt will not open this file: it is a shortcut or a program, it is set to open with a particular app, or it could not be checked. Open it from its folder if you trust it.';
 const { normalizeStoreSnapshot, STORE_VERSION } = require('./lib/store-validate');
 const upgradeBackup = require('./lib/upgrade-backup');
 const safeNames = require('./lib/safe-names');
 const { writePrivateSync } = require('./lib/private-file');
 const { createStoreIo, MAX_STORE_BYTES } = require('./lib/store-io');
+// What a phone's fold wrote (POST /api/store/deltas), held so a window save made before the window read it
+// back cannot put the old copies over it (lib/main/phone-folded.js; store-io reconcileMainOwned). Bounded.
+// What a reconcile replaces (the fold's tie rule, or an edit made to a copy from before the fold) is kept
+// in sync-conflicts/ like the fold's own losses; a window still behind is told again to read the book
+// back, at most every 2 s per collection (its read-back saves first, which reconciles again).
+const _retoldAt = new Map();
+const phoneFolded = require('./lib/main/phone-folded.js').createPhoneFolded({
+  keepLoss: (losses) => keepPhoneLosses(losses),
+  retell: (collections) => {
+    const now = Date.now();
+    const due = collections.filter((c) => !(now - (_retoldAt.get(c) || 0) < 2000));
+    if (!due.length) return;
+    for (const c of due) _retoldAt.set(c, now);
+    setImmediate(() => {
+      try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('lan-book-updated', { collections: due }); } catch (_) { /* closed */ }
+    });
+  },
+});
+/** A phone's losses into sync-conflicts/, SYNCHRONOUSLY (lib/sync-losses.js keepLossesSync), pruned after. */
+function keepPhoneLosses(losses) {
+  const SL = require('./lib/sync-losses');
+  const dir = ensureDir('sync-conflicts');
+  const io = { fs, path, writePrivateSync, seal: (t) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : null) };
+  const kept = SL.keepLossesSync(dir, losses, io);
+  if (kept && kept.ok && kept.file) SL.pruneLosses(dir, kept.file, kept.now, io).catch(() => {});
+  return kept;
+}
 const webhookSend = require('./lib/webhook-send');
 const pluginSend = require('./lib/main/plugin-send');
 const streamHash = require('./lib/main/stream-hash');
@@ -239,7 +270,7 @@ const BEDREADY_LINK_ARM_WINDOW_MS = 10 * 60 * 1000; // 10 min to finish signing 
 let bedreadyLinkNonce = '';
 const { registerZatcaCrypto } = require('./lib/zatca-crypto');
 const { wrapHubIpc } = require('./lib/ipc-guard');
-const { sanitizeHtmlForFile, redactStatusHtmlClientRow } = require('./lib/status-html');
+const { sanitizeHtmlForFile, redactStatusHtmlClientRow, withExportCsp, prepareInteractiveHtmlForFile } = require('./lib/status-html');
 const { hashPin: hashPinSalted, verifyPin, isManagedHash, needsUpgrade } = require('./lib/pin-hash');
 
 // FLAVOR / isBedReady / FLAVOR_NAME are resolved at the top of this file (needed
@@ -411,6 +442,7 @@ const {
   safeStorage,
   safeJsonParse,
   crypto,
+  phoneFolded,
   onStoreUpdated(data) { lanServerStore = data; try { outboundGate.observe(); } catch (_) { /* before the gate exists */ } },
   // Read INSIDE the write chain, so a read-modify-write always sees the result of
   // every write queued ahead of it. See updateStoreOnDisk.
@@ -633,6 +665,20 @@ ipcMain.handle('hub:generate-qr', async (_e, text, options = {}) => {
   return svgStr;
 });
 ipcMain.handle('hub:app-version', async () => app.getVersion());
+// The SYSTEM's 12/24-hour cycle, for "Ends 2:04 PM" (lib/ends-at.js): the renderer's Intl
+// only knows the app language's default, and a shop that set its computer to 24-hour
+// time should read 14:04 in English too. macOS's switch first, else the system locale's.
+ipcMain.handle('hub:system-hour-cycle', async () => {
+  const sys = { systemLocale: (typeof app.getSystemLocale === 'function' && app.getSystemLocale()) || undefined };
+  if (process.platform === 'darwin') {
+    try {
+      const { systemPreferences } = require('electron');
+      sys.force24 = systemPreferences.getUserDefault('AppleICUForce24HourTime', 'boolean') === true;
+      sys.force12 = systemPreferences.getUserDefault('AppleICUForce12HourTime', 'boolean') === true;
+    } catch (_) { /* the locale's own default then */ }
+  }
+  return require('./lib/ends-at.js').hourCycleFrom(sys);
+});
 
 // --- Live exchange rates (free, no-key FX API) ---
 // Renderer CSP forbids outbound fetch, so the main process pulls rates on demand.
@@ -909,15 +955,21 @@ ipcMain.handle('hub:pick-and-save-order-file', async (event, orderId) => {
 
 // Opening an attachment is "open this document", never "run this program". The
 // picker offers All Files, so the folder can hold anything: only a kind on
-// SafeFilePath.ATTACHMENT_EXTS is handed to the OS, and only where it REALLY is.
+// SafeFilePath.ATTACHMENT_EXTS (agreed with the Mac app) is handed to the OS, only
+// where it REALLY is, and only when its content is not a launcher (OpenGuard).
+// Any other file that is really there is SHOWN in its folder instead: reveal-only.
 async function openAttachmentIn(dir, filename) {
   if (!filename) return { ok: false, error: 'No file' };
-  const r = SafeFilePath.realFileWithin(path.join(dir, path.basename(String(filename))), {
-    dirs: [dir], exts: SafeFilePath.ATTACHMENT_EXTS, fs, path,
-  });
-  if (!r.ok) return { ok: false, error: r.error };
-  await shell.openPath(r.real);
-  return { ok: true };
+  const asked = path.join(dir, path.basename(String(filename)));
+  const r = SafeFilePath.realFileWithin(asked, { dirs: [dir], exts: SafeFilePath.ATTACHMENT_EXTS, fs, path });
+  if (r.ok && !OpenGuard.refusal(r.real)) {
+    await shell.openPath(r.real);
+    return { ok: true, opened: true };
+  }
+  const any = SafeFilePath.realFileWithin(asked, { dirs: [dir], anyKind: true, fs, path });
+  if (!any.ok) return { ok: false, error: any.error };
+  shell.showItemInFolder(any.real);
+  return { ok: true, revealed: true };
 }
 
 ipcMain.handle('hub:open-order-file', async (_e, filename) => openAttachmentIn(orderFilesDir(), filename));
@@ -1071,6 +1123,7 @@ ipcMain.handle('hub:open-path', async (_e, filePath) => {
     exts: SafeFilePath.OPENABLE_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   shell.openPath(r.real);
   return { ok: true };
 });
@@ -2061,8 +2114,25 @@ ipcMain.handle('hub:detect-slicers', async () => {
 // before the command cannot come back after it and undo what the card shows.
 // Every caller below goes through yieldingFor.
 const pollYield = require('./lib/poll-yield.js').createPollYield();
+// Sends and commands in flight, by printer, counted across EVERY caller (the window's Send,
+// slice-and-send, a job file's send, a phone's; pause, stop). pollYield is not exclusive and lets
+// go after 20 s, so it cannot say "someone else is at this printer"; this can, and a phone's start
+// is refused while it does (Fable M-2 on #3527).
+const printersCommanded = new Map();
+// The phones' printer host lan-server built (lib/phone-printer-send-host.js), for Khayt Cloud's relay.
+let phonePrinterHost = null;
+async function commanding(machine, fn) {
+  const id = machine && machine.id ? String(machine.id) : '';
+  if (id) printersCommanded.set(id, (printersCommanded.get(id) || 0) + 1);
+  try { return await fn(); } finally {
+    if (id) {
+      const left = (printersCommanded.get(id) || 1) - 1;
+      if (left > 0) printersCommanded.set(id, left); else printersCommanded.delete(id);
+    }
+  }
+}
 const yieldingFor = async (machine, fn) => {
-  try { return await pollYield.around(machine && machine.id, fn); }
+  try { return await pollYield.around(machine && machine.id, () => commanding(machine, fn)); }
   finally { pollPrinterSoon(machine); }
 };
 /* After a command's reply, ask that printer again in a moment rather than
@@ -2100,7 +2170,28 @@ function pollPrinterSoon(machine, tries = 0) {
   }, SETTLE_POLL_MS);
 }
 
-async function uploadGcodeToPrinter(machine, gcodePath, startPrint) {
+/** The printer as it says it is right now, merged as the poll merges it, or null when it did not answer. */
+async function freshPrinterReading(machine) {
+  try {
+    const st = await fetchPrinterStatus(machine);
+    if (!st || st.ok === false) return null;
+    return mergePollSuccess(printerStatusCache[machine.id], st, Date.now());
+  } catch (_) { return null; }
+}
+/**
+ * A phone's start, asked again from inside the upload (lib/phone-printer-send-host.js lastLook):
+ * refused while anything else is uploading to this printer, else judged on a reading taken now.
+ */
+async function lastLookNow(machine, lastLook) {
+  if (typeof lastLook !== 'function') return null;
+  const id = machine && machine.id ? String(machine.id) : '';
+  if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
+  const reading = await freshPrinterReading(machine);
+  // Asked again after the read: another send or command may have started while it was out (Fable, #3527).
+  if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
+  return lastLook(reading);
+}
+async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook) {
   machine = machineSecrets.fill(machine);  // the window holds the mask (lib/main/machine-secrets.js)
   if (machineSecrets.unsaved(machine)) return { ok: false, error: 'connection_unsaved' };
   const { type, host, port, apiKey, accessCode, serial, printerSlug } = (machine && machine.printerApi) || {};
@@ -2127,8 +2218,16 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint) {
     try {
       // Read before it goes: which plate to start, and what each was sliced to use.
       const plan = bambu.slicedPlan(bytes);
+      if (startPrint) {
+        const why = await lastLookNow(machine, lastLook);
+        if (why) return { ok: false, refused: why };
+      }
       await bambuFtpUpload({ host: printerHost, accessCode, remoteName: name, data: bytes });
       if (startPrint) {
+        // The upload takes a while: a phone's start is asked once more, on a new reading,
+        // between the file landing and the print starting (Fable M-2).
+        const why = await lastLookNow(machine, lastLook);
+        if (why) return { ok: false, refused: why, uploaded: true, filename: name };
         await bambu.bambuSendPrint({ host: printerHost, accessCode, serial: dev, fileName: name, plate: plan.plate });
         if (machine && machine.id) {
           bambuSentJobs.set(machine.id, { remoteName: name, plate: plan.plate, plates: plan.plates, at: Date.now() });
@@ -2145,6 +2244,10 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint) {
     for (const [k, v] of req.body.fields) body.set(k, v);
   } else {
     body = bytes;
+  }
+  if (startPrint) {
+    const why = await lastLookNow(machine, lastLook);
+    if (why) return { ok: false, refused: why };
   }
   try {
     // outbound: lan (a printer: resolvePrinterTarget / isAllowedPrinterHost keep it on the LAN)
@@ -2419,7 +2522,7 @@ ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, slicerPa
 // A RELATIVE path is one the app filed under userData (a receipt's
 // `receipts/<id>.pdf`), resolved here so the book never carries this
 // computer's user folder to the shop's other devices.
-const OPEN_FILE_EXTS = Object.freeze([...new Set([...SafeFilePath.OPENABLE_EXTS, ...SafeFilePath.ATTACHMENT_EXTS])]);
+const OPEN_FILE_EXTS = Object.freeze([...new Set([...SafeFilePath.OPENABLE_EXTS, ...SafeFilePath.ATTACHMENT_EXTS, ...SafeFilePath.APP_PAGE_EXTS])]);
 ipcMain.handle('hub:open-file', async (_e, filePath) => {
   const raw = String(filePath || '');
   if (!raw) return { ok: false, error: 'No file' };
@@ -2429,6 +2532,7 @@ ipcMain.handle('hub:open-file', async (_e, filePath) => {
     exts: OPEN_FILE_EXTS, fs, path,
   });
   if (!r.ok) return { ok: false, error: r.error };
+  if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
   await shell.openPath(r.real);
   return { ok: true };
 });
@@ -2443,10 +2547,14 @@ ipcMain.handle('hub:save-html', async (_e, html, filename, opts = {}) => {
   const baseName = String(filename || 'status').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[^.]*$/, '');
   const safeName = (baseName || 'status') + '.html';
   const fullPath = path.join(tmpDir, safeName);
+  // Every exported document carries its own Content-Security-Policy (lib/status-html.js withExportCsp);
+  // an interactive one (the survey) keeps its inline script under the interactive policy.
   const content = opts?.interactive
-    ? String(html || '').replace(/\bhref\s*=\s*["']?\s*javascript:/gi, 'href="blocked:')
-    : sanitizeHtmlForFile(html);
+    ? prepareInteractiveHtmlForFile(html)
+    : withExportCsp(sanitizeHtmlForFile(html));
   await fs.promises.writeFile(fullPath, content, 'utf8');
+  // Written into a file already there by that name keeps its Finder alias flag: checked like any other.
+  if (OpenGuard.refusal(fullPath)) return null;
   await shell.openPath(fullPath);
   return fullPath;
 });
@@ -2826,6 +2934,13 @@ registerPaymentLinks({ ipcMain, resolveStoreSecret });
 // leaves to the device — lib/main/quote-pay-link-sign.js. Signed from the book
 // on disk, which the window flushes before it asks.
 registerQuotePayLink({ ipcMain, crypto, readBook: () => readStoreDecryptedFromDisk(), updateStoreOnDisk });
+// One allocator for invoice and quote numbers, inside the write chain (#3166 review): lib/main/invoice-numbers.js.
+// This computer's own id (lib/main/linked-folders.js): a phone job owed BY it is numbered here.
+// Its own record of when it first saw each phone job waiting on another computer (adopt): lib/main/owed-seen.js.
+require('./lib/main/invoice-numbers.js').registerInvoiceNumbers({ ipcMain, updateStoreOnDisk,
+  bookExists: () => fs.existsSync(dataFilePath()), computerId: () => linkedFolders.computerId(),
+  owedSeen: require('./lib/main/owed-seen.js').createOwedSeen({ userDataDir: () => app.getPath('userData'), fs, path }),
+  readBook: () => readStoreDecryptedFromDisk() });
 // Pay link v2 (switched off unless KHAYT_PAYLINK_V2=1): this computer's own
 // Ed25519 key and the shop's keys on Khayt Cloud — lib/main/quote-link-keys-ipc.js.
 // The cloud address and token are read from the book here, never from the window.
@@ -3575,6 +3690,44 @@ const printLibItemDir = (id) => path.join(printLibRoots().primary, PLL.itemDirNa
 
 /** Is this path part of the library, wherever the library has ever lived? */
 const printLibContains = (p) => PLL.insideLibrary(p, printLibRoots().roots);
+
+/* Linked folders (parity item 7): models indexed WHERE THEY ARE. lib/main/linked-folders.js keeps
+ * this computer's id (userData, never the book), picks and walks folders, and says which paths the
+ * renderer may READ: this computer's own linked folders, taken from main's copy of the book. */
+const linkedFolders = require('./lib/main/linked-folders').createLinkedFolders({
+  fs, path, crypto: require('crypto'),
+  userDataDir: () => app.getPath('userData'),
+  settings: printLibSettings,
+  // The one-set rule reads printFiles from main's own copy of the book, never the renderer's.
+  book: () => {
+    if (lanServerStore && Array.isArray(lanServerStore.printFiles)) return lanServerStore;
+    try { return readStoreDecryptedFromDisk() || {}; } catch (_) { return {}; }
+  },
+  libraryRoots: () => printLibRoots().roots,
+  hashFile: (p) => require('./lib/main/stream-hash').hashFile(p),
+  platform: process.platform,
+  hostname: () => require('os').hostname(),
+  home: require('os').homedir(),
+  env: process.env,
+});
+/** READ only: the library, or a file in one of this computer's linked folders. Never for a
+ *  write, a move or a delete: those stay printLibContains, so no linked file is ever changed. */
+const printLibReadable = (p) => printLibContains(p) || linkedFolders.readable(p);
+/** Ready to read: the library's own files may come back from online storage first; a linked
+ *  file is read where it is or not at all (nothing is ever written into a linked folder). */
+/** The bytes of a readable file: the library's read as before; a linked file from the descriptor
+ *  that was checked (lib/main/linked-folders.js readFile), so it cannot be swapped in between. */
+async function printLibReadBytes(p, maxBytes) {
+  if (!printLibContains(p)) return linkedFolders.readFile(p, { maxBytes });
+  try {
+    const stat = await fs.promises.stat(p);
+    if (stat.size > maxBytes) return { ok: false, reason: 'too-large' };
+    return { ok: true, buf: await fs.promises.readFile(p) };
+  } catch (_) { return { ok: false, reason: 'unavailable' }; }
+}
+const printLibReadyToRead = (p) => (printLibContains(p)
+  ? printLibRehydrate(p)
+  : Promise.resolve(fs.existsSync(p) ? { ok: true, restored: false } : { ok: false, error: 'File not found.' }));
 
 /** The same record folder under the mirror, or null when no mirror is set. */
 function printLibMirrorItemDir(id) {
@@ -4571,6 +4724,62 @@ ipcMain.handle('hub:printlib-remember-root', async (_e, nextRoot) => (
   { history: PLM.rememberRoot(printLibSettings(), String(nextRoot || ''), printLibDefaultRoot()).history }
 ));
 
+/* Linked folders (parity item 7). The renderer writes settings.printLibrary.linked itself (lib
+ * linked-folders written(), so another computer's entries stay); main only answers who this
+ * computer is, checks a picked folder, and walks this computer's own folders. */
+ipcMain.handle('hub:linked-computer', () => ({ id: linkedFolders.computerId(), label: linkedFolders.computerLabel(), platform: linkedFolders.platform }));
+ipcMain.handle('hub:linked-pick', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths.length) return null;
+  const pick = linkedFolders.checkPick(r.filePaths[0]);
+  // Picked in THIS computer's own dialog: the only way a folder becomes readable here.
+  if (pick && pick.ok) linkedFolders.confirm(pick.path);
+  return pick;
+});
+// Unlinked: forgotten here (it only ever removes, so it may take a path from the renderer).
+ipcMain.handle('hub:linked-forget', (_e, folder) => linkedFolders.forget(typeof folder === 'string' ? folder : ''));
+let linkedScanStop = null;
+ipcMain.handle('hub:linked-scan', async (event, opts = {}) => {
+  if (linkedScanStop) return { ok: false, reason: 'busy' };
+  const flag = { stopped: false };
+  linkedScanStop = flag;
+  const send = (p) => { try { if (!event.sender.isDestroyed()) event.sender.send('hub:linked-scan-progress', p); } catch (_) { /* window gone */ } };
+  try {
+    const only = Array.isArray(opts.only) ? opts.only.filter((p) => typeof p === 'string') : undefined;
+    const r = await linkedFolders.scan({ only, stop: () => flag.stopped, progress: send });
+    return { ok: true, ...r };
+  } catch (e) {
+    return { ok: false, reason: 'failed', error: String((e && e.message) || e) };
+  } finally { linkedScanStop = null; }
+});
+ipcMain.handle('hub:linked-scan-stop', () => { if (linkedScanStop) linkedScanStop.stopped = true; return true; });
+/* "Sort linked folders" (D7 step 2): every model and picture in this computer's own confirmed
+ * folders, by name, relative to its folder. Shares the look-through's busy flag and Stop, so the
+ * two never walk at once. The sort itself (lib/linked-regroup.js) runs in the renderer. */
+ipcMain.handle('hub:linked-sort-walk', async (event) => {
+  if (linkedScanStop) return { ok: false, reason: 'busy' };
+  const flag = { stopped: false };
+  linkedScanStop = flag;
+  const send = (p) => { try { if (!event.sender.isDestroyed()) event.sender.send('hub:linked-scan-progress', p); } catch (_) { /* window gone */ } };
+  try {
+    const r = await linkedFolders.sortWalk({ stop: () => flag.stopped, progress: send });
+    return { ok: true, platform: linkedFolders.platform, ...r };
+  } catch (e) {
+    return { ok: false, reason: 'failed', error: String((e && e.message) || e) };
+  } finally { linkedScanStop = null; }
+});
+/* Another computer's records found here (recordId → this computer's path). Main's file; the
+ * renderer reads it and never writes it. */
+ipcMain.handle('hub:linked-located', () => linkedFolders.located());
+/* What the Settings card and the library need at once: who this computer is, which of its entries
+ * are confirmed here (picked in its own dialog), and another computer's records found here. */
+ipcMain.handle('hub:linked-state', () => ({
+  computer: { id: linkedFolders.computerId(), label: linkedFolders.computerLabel(), platform: linkedFolders.platform },
+  here: linkedFolders.ownFolders(),
+  located: linkedFolders.located(),
+}));
+
 ipcMain.handle('hub:printlib-pick-folder', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const r = await dialog.showOpenDialog(win, {
@@ -5096,12 +5305,29 @@ ipcMain.handle('hub:printlib-load-thumbs', async (_e, wanted) => {
   return out;
 });
 
+// The groups' chosen pictures (the Mac's group-pictures/ in the library folder), for the group
+// chips and header: by the names settings give, read only from this computer (D7 step 2, C2).
+ipcMain.handle('hub:printlib-group-pictures', async (_e, rels) => {
+  return require('./lib/main/group-pictures').readGroupPictures(rels, printLibRoots().roots);
+});
+
+// Set Group Picture… (C2b): the window's JPEG, decoded and encoded again here under the Mac's limits,
+// written under a new name into group-pictures/ of the library's CURRENT folder only. Deletes nothing.
+ipcMain.handle('hub:printlib-group-picture-write', async (_e, req) => {
+  const GP = require('./lib/main/group-pictures');
+  const { nativeImage } = require('electron');
+  return GP.writeGroupPicture({ path: req && req.path, bytes: req && req.bytes,
+    root: printLibRoots().primary, encode: GP.encodeWith(nativeImage) });
+});
+
 // Load a saved image back as a data URL for display.
 ipcMain.handle('hub:printlib-load-image', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
-  if (!printLibContains(safe)) return null;
+  if (!printLibReadable(safe)) return null;
   try {
-    const buf = await fs.promises.readFile(safe);
+    const got = await printLibReadBytes(safe, Infinity);
+    if (!got.ok) return null;
+    const buf = got.buf;
     const ext = path.extname(safe).slice(1).toLowerCase();
     const mime = ext === 'png' ? 'image/png' : (ext === 'webp' ? 'image/webp' : 'image/jpeg');
     return `data:${mime};base64,${buf.toString('base64')}`;
@@ -5135,14 +5361,17 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
   const safes = [];
   for (const w of wanted) {
     const safe = path.resolve(w);
-    if (!printLibContains(safe)) return { ok: false, error: 'File is outside the library.' };
+    if (!printLibReadable(safe)) return { ok: false, error: 'File is outside the library.' };
     // The slicer opens a path, so the bytes have to be there before it launches —
     // handing it a tiered file would open an empty window with no explanation.
     // The error is surfaced rather than folded into "File not found": "your bucket
     // credentials expired" and "you deleted this" need different responses.
-    const back = await printLibRehydrate(safe);
+    const back = await printLibReadyToRead(safe);
     if (!back.ok) return { ok: false, error: back.error };
     if (!fs.existsSync(safe)) return { ok: false, error: `File not found: ${path.basename(safe)}` };
+    // From a linked folder only a model is ever handed to a slicer or the system to open: a
+    // .command, .exe, .lnk or .app planted on a shared NAS is never run.
+    if (!printLibContains(safe) && !linkedFolders.openable(safe)) return { ok: false, error: 'Only a model file opens in the slicer.' };
     safes.push(safe);
   }
   if (slicerPath && fs.existsSync(slicerPath) && isAllowedSlicerBinary(slicerPath)) {
@@ -5154,10 +5383,28 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
       return { ok: true, opened: 'slicer', count: safes.length };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   }
-  // No slicer configured — fall back to the OS default handler for the file type.
+  // No slicer configured — fall back to the OS default handler for the file type. The system runs
+  // what it is given by its own rules, so each file must be a MODEL where it really is (#3417 review):
+  // its real path, a plain file, a model's extension, inside the library's roots or a linked folder,
+  // and not a launcher underneath (OpenGuard). All are checked before any opens, and each again just
+  // before its own open; the real path is what is opened.
   try {
-    for (const safe of safes) await shell.openPath(safe);
-    return { ok: true, opened: 'os', count: safes.length };
+    const reals = [];
+    for (const asked of safes) {
+      const inLibrary = printLibContains(asked);
+      // Confined by REAL paths on both sides (realFileWithin realpaths each folder), so a linked folder
+      // reached through a symlink still opens; the asked path already passed linkedFolders.openable.
+      const dirs = inLibrary ? printLibRoots().roots : linkedFolders.ownFolders();
+      const r = SafeFilePath.realFileWithin(asked, { dirs, exts: SafeFilePath.MODEL_EXTS, fs, path });
+      if (!r.ok) return { ok: false, error: 'Only a model file opens in the slicer.' };
+      if (OpenGuard.refusal(r.real)) return { ok: false, error: NOT_A_DOCUMENT };
+      reals.push(r.real);
+    }
+    for (const real of reals) {
+      if (OpenGuard.refusal(real)) return { ok: false, error: NOT_A_DOCUMENT };
+      await shell.openPath(real);
+    }
+    return { ok: true, opened: 'os', count: reals.length };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
@@ -5179,19 +5426,17 @@ ipcMain.handle('hub:printlib-open-in-slicer', async (_e, { filePath, filePaths, 
  */
 ipcMain.handle('hub:printlib-read-bytes', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
-  if (!printLibContains(safe)) return { ok: false, reason: 'unavailable' };
+  if (!printLibReadable(safe)) return { ok: false, reason: 'unavailable' };
   // Tiered? Fetch it back first. This returns immediately for the overwhelming
   // majority of calls, where the file is simply present.
-  const back = await printLibRehydrate(safe);
+  const back = await printLibReadyToRead(safe);
   if (!back.ok) return { ok: false, reason: 'unavailable' };
-  try {
-    const stat = await fs.promises.stat(safe);
-    // The mesh budget, not the read budget: these bytes cross IPC as base64 and
-    // become a triangle list in the renderer, purely to draw a picture.
-    if (stat.size > MESH_ANALYSIS_MAX_BYTES) return { ok: false, reason: 'too-large' };
-    const buf = await fs.promises.readFile(safe);
-    return { ok: true, b64: buf.toString('base64') };
-  } catch (_) { return { ok: false, reason: 'unavailable' }; }
+  // The mesh budget, not the read budget: these bytes cross IPC as base64 and
+  // become a triangle list in the renderer, purely to draw a picture.
+  const got = await printLibReadBytes(safe, MESH_ANALYSIS_MAX_BYTES);
+  if (!got.ok && got.reason === 'too-large') return { ok: false, reason: 'too-large' };
+  if (!got.ok) return { ok: false, reason: 'unavailable' };
+  return { ok: true, b64: got.buf.toString('base64') };
 });
 
 // The expensive 3MF/STL work now lives in lib/mf-jobs.js and normally runs in a
@@ -5226,6 +5471,21 @@ function mfRun(op, args) {
 }
 
 app.on('will-quit', () => { try { mfClient.dispose(); } catch (_) {} });
+// Per-phone keys (lib/lan-devices.js), made once. Every accepted request nonce is already on disk
+// (an fsync'd log) before it is answered; quitting compacts that log into the snapshot (#3151).
+let _lanDevicesStore = null;
+function lanDevicesStore() {
+  if (!_lanDevicesStore) {
+    _lanDevicesStore = require('./lib/lan-devices').createLanDevices({
+      fs,
+      keyPath: path.join(app.getPath('userData'), 'khayt-lan-devices.key'),
+      seal: (s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : null),
+      unseal: (b) => safeStorage.decryptString(b),
+    });
+  }
+  return _lanDevicesStore;
+}
+app.on('will-quit', () => { try { if (_lanDevicesStore) _lanDevicesStore.flushNonces(); } catch (_) { /* the log keeps them */ } });
 app.on('will-quit', () => { try { releaseStoreOwnership(); } catch (_) {} });
 
 /**
@@ -5251,10 +5511,10 @@ async function mfDiscard(tmpPath) {
 // Mesh for a print file in the vault (STL or 3MF). Confined to the vault, like read-bytes.
 ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
-  if (!printLibContains(safe)) return { ok: false };
+  if (!printLibReadable(safe)) return { ok: false };
   // The converter runs in a worker that only knows about paths, so a tiered file
   // has to be back on disk before the job is handed over.
-  const back = await printLibRehydrate(safe);
+  const back = await printLibReadyToRead(safe);
   if (!back.ok) return { ok: false, error: back.error };
   try {
     const stat = await fs.promises.stat(safe);
@@ -5269,7 +5529,7 @@ ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
  * just to show a few lines (the Mac's rule, Shop+Library loadPrintFacts); it says nothing. */
 ipcMain.handle('hub:printlib-facts', async (_e, fullPath) => {
   const safe = path.resolve(String(fullPath || ''));
-  if (!printLibContains(safe)) return { ok: false };
+  if (!printLibReadable(safe)) return { ok: false };
   if (!/\.3mf$/i.test(safe)) return { ok: true, facts: null };
   try {
     const stat = await fs.promises.stat(safe);
@@ -5770,7 +6030,9 @@ ipcMain.handle('hub:extract-thumbnail', async (_e, filePath) => {
   const empty = { pngBase64: null, colors: [], swapCount: 0, source: null };
   const safe = path.resolve(String(filePath || ''));
   const allowed = [app.getPath('userData'), app.getPath('documents'), app.getPath('downloads'), app.getPath('desktop'), app.getPath('temp')];
-  if (!allowed.some(d => safe.startsWith(path.resolve(d) + path.sep) || safe === path.resolve(d))) return empty;
+  // Or a model in one of this computer's own linked folders (parity item 7): read only, pictured where it is.
+  if (!allowed.some(d => safe.startsWith(path.resolve(d) + path.sep) || safe === path.resolve(d))
+      && !linkedFolders.readable(safe)) return empty;
   try {
     const ext = path.extname(safe).slice(1).toLowerCase();
     if (ext === 'gcode' || ext === 'gco') {
@@ -6041,6 +6303,7 @@ const { registerLanServer } = require('./lib/lan-server');
 registerLanServer({
   fs,
   ipcMain,
+  computerId: () => linkedFolders.computerId(),
   BrowserWindow,
   safeJsonParse,
   syncLanServerStoreFromDisk,
@@ -6079,17 +6342,57 @@ registerLanServer({
   }),
   // Per-phone keys, so a phone sends the PIN once and signs every request
   // after it (lib/lan-devices.js). Beside the identity key, out of the book.
-  lanDevices: require('./lib/lan-devices').createLanDevices({
-    fs,
-    keyPath: path.join(app.getPath('userData'), 'khayt-lan-devices.key'),
-    seal: (s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : null),
-    unseal: (b) => safeStorage.decryptString(b),
-  }),
+  lanDevices: lanDevicesStore(),
   // The library's own folders, so a paired phone can price a model without
   // the file leaving this computer. Rehydrate fetches back a tiered model.
   printLibrary: { itemDir: printLibItemDir, rehydrate: printLibRehydrate },
   // A phone's "Printed outside Khayt" (page 29, frame 6): the same two reads as the window's sheet.
   printedOutsideReads: (machine) => printedOutsideReads(machine),
+  // A phone's "Keep as proof" (lib/lan-server.js; the Mac's phoneKeepTimelapse).
+  // Looked up when a request comes, so `timelapseKeep` (declared further down) is
+  // there. `discard` removes only a copy this app named (lib/timelapse-attach.js:
+  // `<job>-timelapse-<stamp>.mp4`), inside order-files, never a name a request held.
+  phoneTimelapse: {
+    copying: (id) => timelapseKeep.isCopying(id),
+    keep: (id) => timelapseKeep.keep(id),
+    // A book from a newer Khayt is never written (restoreSnapshotForWindow), so no copy is made for it.
+    readOnly: () => typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION,
+    discard: (filename) => {
+      const name = path.basename(String(filename || ''));
+      if (name !== filename || !/^[A-Za-z0-9_-]+-timelapse-[a-z0-9]+\.mp4$/.test(name)) return;
+      try { fs.unlinkSync(path.join(orderFilesDir(), name)); } catch (_) { /* already gone */ }
+    },
+  },
+  // A paired phone's Send to printer (lib/phone-printer-send-host.js; the Mac's Shop+PhonePrinterSend).
+  // The files are the job's attached files, as the window's own Send offers them; the facts and the
+  // upload are the window's own (readSendFacts, uploadGcodeToPrinter through yieldingFor). NOT
+  // printerGate: this computer's staff lock is not asked, the phone's role is (M4, decided for Turki).
+  phonePrinterSend: {
+    jobFiles: (job) => require('./lib/phone-printer-send-host.js').attachedFiles(job, { dir: orderFilesDir(), fs, path }),
+    facts: (fullPath) => readSendFacts(fullPath),
+    upload: (machine, fullPath, start, lastLook) => yieldingFor(machine, () => uploadGcodeToPrinter(machine, fullPath, start, lastLook)),
+    // Pause, resume, stop: the printer card's own command, then the printer read again for the answer.
+    command: (machine, verb) => yieldingFor(machine, () => sendPrinterCommand(machine, verb)),
+    fresh: (machine) => freshPrinterReading(machine),
+    // The host lan-server built: Khayt Cloud's relay answers through the very same one.
+    ready: (host) => { phonePrinterHost = host; },
+    busy: (id) => pollYield.yielding(id, Date.now()) || printersCommanded.has(String(id)),
+    readOnly: () => typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION,
+    logPath: path.join(app.getPath('userData'), 'khayt-phone-sends.json'),
+  },
+  // POST /api/store/deltas (parity item 10, lib/lan-store-deltas.js). The connectors whose signature
+  // verifies here (their declared fields are what a phone may change), what the fold replaced kept in
+  // sync-conflicts/ beside the book SYNCHRONOUSLY, inside the write and before it (as the Mac's SyncLosses.keep;
+  // a loss that cannot be kept throws, and nothing is written), and the guard over the window's next save.
+  phoneDeltas: {
+    reviewedIds: (settings) => {
+      const send = require('./lib/main/plugin-send.js');
+      const list = settings && Array.isArray(settings.plugins) ? settings.plugins : [];
+      return list.filter((e) => e && typeof e.id === 'string' && e.manifest && send.reviewedBy(e.manifest)).map((e) => e.id);
+    },
+    keepLosses: (losses) => keepPhoneLosses(losses),
+    folded: (before, after, collections) => phoneFolded.note(require('./lib/main/phone-folded.js').entriesFor(before, after, collections)),
+  },
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). ON
   // (item 48, Option B: phones pair by code and PIN pairing for phones is
   // retired), unless a developer starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=0,
@@ -6349,7 +6652,9 @@ ipcMain.handle('hub:parse-print-file', async (_e, arg) => {
     app.getPath('desktop'),
     app.getPath('temp'),
   ];
-  if (!allowedParseDirs.some(d => resolvedParse.startsWith(path.resolve(d) + path.sep) || resolvedParse === path.resolve(d))) {
+  // Or a model in one of this computer's own linked folders (parity item 7): read only, measured where it is.
+  if (!allowedParseDirs.some(d => resolvedParse.startsWith(path.resolve(d) + path.sep) || resolvedParse === path.resolve(d))
+      && !linkedFolders.readable(resolvedParse)) {
     return { ok: false, error: 'Path outside allowed directories' };
   }
   const result = { printTimeMins: null, filamentGrams: null, filename: path.basename(filePath) };
@@ -7178,7 +7483,11 @@ ipcMain.handle('hub:printer-control', async (_e, { machine, control, value } = {
 let menuStrings = {};
 
 ipcMain.handle('hub:set-app-language', (_e, lang, strings) => {
-  if (strings && typeof strings === 'object') menuStrings = strings;
+  if (strings && typeof strings === 'object') {
+    menuStrings = strings;
+    // The menu bar carries one translated label (Help ▸ Join the Khayt community…).
+    try { buildMenu(); } catch (e) { console.error('menu rebuild failed:', e); }
+  }
   const win = BrowserWindow.getAllWindows()[0];
   const ses = win && win.webContents && win.webContents.session;
   return contextMenu.applyLanguage(ses, lang);
@@ -7876,8 +8185,7 @@ const networkSwitchSync = require('./lib/main/network-switch-sync.js').createNet
  * (lib/main/live-printer-publisher.js, lib/live-snapshot.js). Only while Khayt
  * Cloud is unlocked here for the book's OWN shop, the role may write, and the
  * gate allows `cloud`. Started at unlock; stopped at lock and at quit. */
-const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').createLivePrinterPublisher({
-  session: () => {
+function livePrinterSession() {
     if (!cloudBackend || !cloudDek || !cloudSessionInfo) return null;
     // The book in memory, not a decrypt from disk every 15 s.
     const cloud = lanServerStore && lanServerStore.settings && lanServerStore.settings.cloud;
@@ -7887,7 +8195,9 @@ const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').cre
     if (!scope || scope !== NSS.scopeOf(cloud.url, cloud.shopId)) return null;
     return { url: cloudSessionInfo.url, shopId: cloudSessionInfo.shopId, token: cloudSessionInfo.token, dek: cloudDek,
       role: typeof cloud.role === 'string' ? cloud.role : null, scope };
-  },
+}
+const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').createLivePrinterPublisher({
+  session: () => livePrinterSession(),
   rows: () => require('./lib/live-snapshot.js').liveRows(lanServerStore || {}, printerStatusCache),
   allowed: () => outboundGate.check('cloud').allowed === true,
   put: (s, body) => cloudClient.putLivePrinters(s.url, s.shopId, s.token, body),
@@ -7895,6 +8205,28 @@ const livePrinterPublisher = require('./lib/main/live-printer-publisher.js').cre
   log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
 });
 app.on('will-quit', () => { try { livePrinterPublisher.stop(); } catch (_) { /* quitting */ } });
+// Khayt Cloud's printer relay: a phone away from the shop's Wi-Fi pausing, stopping or sending to a
+// printer through this computer (lib/main/cloud-printer-relay.js; the Mac's CloudPrinterCommands).
+// The same session and gate as the live printers above; the same host as the LAN routes.
+const cloudPrinterRelay = require('./lib/main/cloud-printer-relay.js').createCloudPrinterRelay({
+  session: () => livePrinterSession(),
+  allowed: () => outboundGate.check('cloud').allowed === true,
+  list: (s, afterId) => cloudClient.getShopEvents(s.url, s.shopId, s.token, afterId),
+  post: (s, event) => cloudClient.postShopEvent(s.url, s.shopId, s.token, event),
+  open: (blob, dek) => require('./lib/sync-crypto.js').decryptStore(blob, dek),
+  seal: (plain, dek) => require('./lib/sync-crypto.js').encryptStore(plain, dek),
+  host: () => phonePrinterHost,
+  roleAllows: (role, verb) => require('./lib/rbac.js').canPrinter(role, verb, {
+    lockEnabled: true, limits: lanServerStore && lanServerStore.settings ? lanServerStore.settings.roleLimits : undefined,
+  }) === true,
+  computer: () => linkedFolders.computerId(),
+  memory: require('./lib/main/cloud-printer-relay.js').createRelayMemory({
+    fs, path: path.join(app.getPath('userData'), 'khayt-cloud-printer-relay.json'),
+    log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
+  }),
+  log: (msg) => { try { console.warn(msg); } catch (_) { /* no console */ } },
+});
+app.on('will-quit', () => { try { cloudPrinterRelay.stop(); } catch (_) { /* quitting */ } });
 ipcMain.handle('hub:network-switch-state', () => networkSwitchSync.state());
 ipcMain.handle('hub:network-switch-share', (_e, on) => networkSwitchSync.setShare(on === true));
 ipcMain.handle('hub:network-switch-answer', (_e, apply) => networkSwitchSync.answerPending(apply === true));
@@ -8026,11 +8358,70 @@ ipcMain.handle('hub:cloud-set-slug', async (_e, { url, shopId, token, slug } = {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// Team › "Can watch cameras" (khayt-cloud #295/#296): `{ ok: true, status, body }` for
+// any answer the server gave, read by lib/member-cameras.js `answer`; `{ ok: false }` when
+// none came back (offline, or the internet-use switch refused it: `blocked`).
+ipcMain.handle('hub:cloud-member-cameras', async (_e, { url, shopId, token, email, allowed } = {}) => {
+  try {
+    if (typeof email !== 'string' || !email || typeof allowed !== 'boolean') return { ok: false, error: 'bad-input' };
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.setMemberCameras(url, shopId, token, email, allowed)) };
+  } catch (e) {
+    if (e && e.code === 'outbound.blocked') return { ok: false, error: 'outbound.blocked', blocked: { purpose: e.purpose, reason: e.reason } };
+    return { ok: false, error: String(e && e.message || e) };
+  }
+});
+
 ipcMain.handle('hub:cloud-member-remove', async (_e, { url, shopId, token, email } = {}) => {
   try {
     token = cloudToken(token, url);
     return { ok: true, ...(await cloudClient.removeMember(url, shopId, token, email)) };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
+// ── Export and delete the shop (khayt-cloud #267/#268). Each answers { ok, status, body } as the cloud
+// gave it; the window reads it with lib/cloud-shop-deletion.js. A transport failure is { ok:false, error }.
+
+// The export is plain JSON, NOT encrypted, with buyers' emails: written only where the person chooses,
+// private to this user (0600), never cached and never logged (not even its size).
+ipcMain.handle('hub:cloud-export', async (e, { url, shopId, token, title, message } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    const r = await cloudClient.exportAccount(url, shopId, token);
+    if (r.status !== 200 || !r.body || typeof r.body !== 'object') return { ok: true, saved: false, status: r.status, body: r.body && r.body.error ? { error: r.body.error, reason: r.body.reason } : null };
+    const scope = r.body.scope === 'account' ? 'account' : 'shop';
+    const day = new Date().toISOString().slice(0, 10);
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const pick = await dialog.showSaveDialog(win, {
+      title: typeof title === 'string' ? title : undefined,
+      message: typeof message === 'string' ? message : undefined,   // macOS shows it: the "keep it safe" note
+      defaultPath: `khayt-cloud-${scope}-${day}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (pick.canceled || !pick.filePath) return { ok: true, saved: false, status: 200, cancelled: true };
+    fs.writeFileSync(pick.filePath, JSON.stringify(r.body, null, 2), { mode: 0o600 });
+    // mode applies only to a NEW file: an export saved over an older one is made private too.
+    try { fs.chmodSync(pick.filePath, 0o600); } catch (_) { /* a filesystem without modes (FAT, a share) */ }
+    return { ok: true, saved: true, status: 200 };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('hub:cloud-delete-shop', async (_e, { url, shopId, token, password, shopName, confirmShopName } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.requestShopDeletion(url, shopId, token, { password, shopName, confirmShopName })) };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('hub:cloud-delete-shop-status', async (_e, { url, shopId, token } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.shopDeletionStatus(url, shopId, token)) };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+ipcMain.handle('hub:cloud-delete-shop-cancel', async (_e, { url, shopId, token } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return { ok: true, ...(await cloudClient.cancelShopDeletion(url, shopId, token)) };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
 });
 
 /* ── Publishing when this shop could have a new order ready ─────────────────
@@ -8485,12 +8876,16 @@ ipcMain.handle('hub:cloud-reset-password', async (_e, { url, email, code, newPas
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// The verify steps act for the shop's Cloud account: owner-only under the staff
+// lock, like Settings ▸ Khayt Cloud (PrinterPermission.mayUseShopCloud).
 ipcMain.handle('hub:cloud-request-verify', async (_e, { url, email } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { ok: false, error: 'not_permitted' };
   try { return { ok: true, ...(await cloudClient.requestVerify(url, { email })) }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
 ipcMain.handle('hub:cloud-verify-email', async (_e, { url, email, code } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { ok: false, error: 'not_permitted' };
   try { return { ok: true, ...(await cloudClient.verifyEmail(url, { email, code })) }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
@@ -8618,6 +9013,50 @@ ipcMain.handle('hub:cloud-billing-me', async (_e, { url, shopId, token } = {}) =
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// ── "Report a problem or idea…" (lib/beta-thanks.js; Figma 356:278) ──────────
+// The helpers-list line for the sheet: { status, body }.
+// Both act as the shop's Cloud account, so under the staff lock only a role with
+// cloud/edit may (PrinterPermission.mayUseShopCloud). Anyone else is answered
+// like a signed-out computer (401), and the sheet sends them to the web form.
+ipcMain.handle('hub:beta-thanks-me', async (_e, { url, shopId, token } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { status: 401, body: { error: 'not_permitted' } };
+  try { return await cloudClient.betaThanksMe(url, shopId, cloudToken(token, url)); }
+  catch (e) { return { status: 0, body: null, error: String(e && e.message || e) }; }
+});
+// One report. The form is checked again here, by the same rule the sheet used,
+// and only the fields that rule returns are sent; the app and its version are
+// this process's own, not the window's word.
+ipcMain.handle('hub:beta-thanks-report', async (_e, { url, shopId, token, form, needHandle, lang, shot } = {}) => {
+  if (!PrinterPermission.mayUseShopCloud(bookForPrivacyCheck())) return { status: 401, body: { error: 'not_permitted' } };
+  const BT = require('./lib/beta-thanks.js');
+  const bytes = shot && shot.bytes ? Buffer.from(shot.bytes) : null;
+  const checked = BT.check(Object.assign({}, form, { shot: bytes ? { type: shot.type, size: bytes.length } : null }), { needHandle: needHandle === true });
+  if (!checked.ok) return { status: -1, body: { field: checked.field, code: checked.code } };
+  const fields = Object.assign({ shopId: String(shopId || ''), app: isBedReady ? 'bedready' : 'desktop', version: BT.cleanVersion(app.getVersion()) }, checked.fields);
+  if (lang === 'ar' || lang === 'en') fields.lang = lang;
+  try { return await cloudClient.betaThanksReport(url, cloudToken(token, url), fields, bytes ? { bytes, type: shot.type } : null); }
+  catch (e) { return { status: 0, body: null, error: String(e && e.message || e) }; }
+});
+// A picture of this window for the report: PNG, or JPEG when the PNG is past
+// Cloud's 2 MiB. Nothing leaves the computer until the report is sent.
+ipcMain.handle('hub:beta-thanks-capture', async (e) => {
+  try {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return { ok: false };
+    const img = await win.webContents.capturePage();
+    const BT = require('./lib/beta-thanks.js');
+    let bytes = img.toPNG();
+    let type = 'image/png';
+    for (const q of [85, 70, 55]) {
+      if (bytes.length <= BT.SHOT_MAX) break;
+      bytes = img.toJPEG(q); type = 'image/jpeg';
+    }
+    if (bytes.length > BT.SHOT_MAX) return { ok: false, code: 'shot_too_large' };
+    const size = img.getSize();
+    return { ok: true, bytes: new Uint8Array(bytes), type, width: size.width, height: size.height };
+  } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+});
+
 // Store the (already-encrypted) keyset server-side so other devices can fetch it.
 ipcMain.handle('hub:cloud-put-keyset', async (_e, { url, shopId, token, keyset } = {}) => {
   try {
@@ -8632,7 +9071,7 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
     const dek = cloudClient.unlockWithPassphrase(String(passphrase || ''), keyset);
     startCloudSession(url, shopId, token, dek);
     return { ok: true };
-  } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
+  } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
 });
 
 /**
@@ -8699,6 +9138,8 @@ function startCloudSession(url, shopId, token, dek) {
   });
   // This computer's printers, to the phone away from the shop (a new unlock
   // forgets what the last session learned, a 401 included).
+  cloudPrinterRelay.stop();
+  cloudPrinterRelay.start();
   livePrinterPublisher.stop();
   livePrinterPublisher.start();
   // The key exists now: hear the switch at once, then every 15 minutes.
@@ -8891,6 +9332,8 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
         try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
       },
     });
+    cloudPrinterRelay.stop();
+    cloudPrinterRelay.start();
     livePrinterPublisher.stop();
     livePrinterPublisher.start();
     networkSwitchSync.start();
@@ -8898,13 +9341,16 @@ ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
+ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudPrinterRelay.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
 ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
   try { return { ok: true, ...(await outboundGate.lastPush(() => cloudBackend.push(snapshot))) }; }
-  catch (e) { return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null }; }
+  catch (e) {
+    return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null,
+      reason: (e && e.reason) || null, deleteAfter: (e && e.deleteAfter) || null };
+  }
 });
 
 // What a cloud merge took from this book (lib/sync.js lossesFromConflicts), kept as named losses in
@@ -8935,7 +9381,8 @@ ipcMain.handle('hub:cloud-pull', async () => {
   try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }
   catch (e) {
     return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null,
-      code: (e && e.code) || null, seen: (e && e.seen) ?? null, got: (e && e.got) ?? null };
+      code: (e && e.code) || null, seen: (e && e.seen) ?? null, got: (e && e.got) ?? null,
+      reason: (e && e.reason) || null, deleteAfter: (e && e.deleteAfter) || null };
   }
 });
 // The shop restored its cloud on purpose: trust the older copy the last pull
@@ -9323,6 +9770,7 @@ const appMenu = require('./lib/main/app-menu');
 const KHAYT_SITE = 'https://khaytapp.com';
 const BEDREADY_SITE = 'https://bedready.io';
 const KHAYT_SUBREDDIT = 'https://www.reddit.com/r/khayt';
+const KHAYT_DISCORD = 'https://discord.gg/A8nQYwUMqq';
 const KHAYT_REPO = 'https://github.com/KhaytApp/Khayt';
 
 /**
@@ -9361,9 +9809,10 @@ function buildMenu() {
     isPackaged: app.isPackaged,
     isBedReady,
     flavorName: FLAVOR_NAME,
-    links: { site: isBedReady ? BEDREADY_SITE : KHAYT_SITE, subreddit: KHAYT_SUBREDDIT, repo: KHAYT_REPO },
+    links: { site: isBedReady ? BEDREADY_SITE : KHAYT_SITE, subreddit: KHAYT_SUBREDDIT, discord: KHAYT_DISCORD, repo: KHAYT_REPO },
     openHelpLink,
     sendMenuCommand,
+    t: (key, fallback) => menuStrings[key] || fallback,
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -9613,8 +10062,25 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     callback(MediaPermission.allowRequest(permission, details));
   });
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission, origin, details) =>
-    MediaPermission.allowCheck(permission, origin, details));
+  // Web Serial (item 103, a USB Marlin printer, read-only): the app window's top page only, and only the
+  // port the shop picks on Khayt's own sheet; grants live in memory (lib/main/serial-permission.js).
+  // Off unless Settings → Connected Printers → "USB printers (preview)" is on, read here from the book main
+  // already holds: with the switch off main grants no port and asks no question. A port with no serial
+  // number is one Electron grants for the session itself, out of main's reach; renderer/marlin-usb.js
+  // refuses to open any port while the switch is off and forgets its port when it goes off.
+  const SerialGate = require('./lib/main/serial-permission').createSerialGate({
+    enabled: () => !!(lanServerStore && lanServerStore.settings && lanServerStore.settings.usbPrinters === true),
+    appContents: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
+    ask: (ports, nonce) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('serial:choose', ports, nonce); else throw new Error('no window'); },
+  });
+  session.defaultSession.setPermissionCheckHandler((webContents, permission, origin, details) => {
+    const serialOk = SerialGate.check(webContents, permission, origin, details);
+    if (serialOk !== null) return serialOk;
+    return MediaPermission.allowCheck(permission, origin, details);
+  });
+  session.defaultSession.on('select-serial-port', (event, portList, webContents, callback) => SerialGate.select(event, portList, webContents, callback));
+  session.defaultSession.setDevicePermissionHandler((details) => SerialGate.device(details));
+  ipcMain.on('serial:chosen', (e, nonce, portId) => { SerialGate.answer(e.sender, nonce, portId, e.senderFrame); });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

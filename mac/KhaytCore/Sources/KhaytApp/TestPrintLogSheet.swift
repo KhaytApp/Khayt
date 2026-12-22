@@ -33,8 +33,8 @@ struct TestPrintLogSheet: View {
         let words = shop.words
         SheetFrame(width: 600) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(words.callIt("inv.test_prints")).font(.headline)
-                Text(spool.label(words, unit: shop.unit(of: spool))).font(.callout)
+                Text(words.callIt("inv.test_prints")).font(TypeScale.title())
+                Text(spool.label(words, unit: shop.unit(of: spool))).font(TypeScale.body())
                     .foregroundStyle(.secondary).lineLimit(1)
             }
             form
@@ -45,12 +45,12 @@ struct TestPrintLogSheet: View {
             }
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Khayt.attention).font(.callout)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.body())
             }
             Divider()
             if log.isEmpty {
                 Text(words.callIt("inv.spool_hist_empty"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 0) {
                     ForEach(log) { row in
@@ -133,7 +133,7 @@ struct TestPrintLogSheet: View {
         let words = shop.words
         let tone = Self.tone(row.text("result"))
         return HStack(spacing: 10) {
-            Text(row.date).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Text(row.date).font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 .frame(width: 84, alignment: .leading)
             Text(shop.machines.first { $0.id == row.text("machineId") }?.name ?? "\u{2014}")
                 .lineLimit(1).frame(width: 90, alignment: .leading)

@@ -257,6 +257,11 @@ final class Shop {
     /// out. Chosen by `lib/payment-reminder.js` and `lib/quote-followup.js`,
     /// each of which the shop switches on in Settings.
     private(set) var invoicesToChase: [Chase] = []
+    /// The jobs PAST THEIR PAYMENT DATE: unpaid and past due (`PastPaymentDate`, held to
+    /// test/fixtures/overdue-invoices-vectors.json). What Today's "{n} past payment date" counts.
+    /// Not `invoicesToChase`, which is who is due a reminder MESSAGE (its grace days, cooldown, count
+    /// and switch), and not the toolbar's "{n} late", which is unfinished work past its delivery date.
+    private(set) var pastPaymentDateIds: Set<Order.ID> = []
     private(set) var quotesToChase: [Chase] = []
     /// This month's revenue, whatever period the tiles are showing.
     ///
@@ -344,6 +349,8 @@ final class Shop {
     /// told rather than shown a screen of keys.
     private(set) var engineProblem: String?
     private(set) var taxSummary: String?
+    /// The sidebar's short form of `taxSummary` (`describeTax(short:)`).
+    private(set) var taxShort: String?
     /// The tax's name in the app's language — "VAT", «ضريبة القيمة المضافة» —
     /// for a line that labels a figure with it. Nil for an unregistered shop.
     private(set) var taxName: String?
@@ -367,6 +374,9 @@ final class Shop {
     /// A refusal of something a person asked for, said on every screen with
     /// a way to the setting (page 27, frame D). Nil when closed.
     var outboundNotice: String?
+    /// Invoice numbers a fold or a pull voided as given twice, said until closed
+    /// (`announceVoidedNumbers`).
+    var numbersVoided: [InvoiceNumberOwed.VoidedToCheck] = []
     /// A value from Khayt Cloud's network-switch route that waits for a
     /// person before it is applied (`Shop+NetworkSwitch`). Nil when none.
     var networkSwitchAsk: NetworkSwitchAsk?
@@ -641,6 +651,9 @@ final class Shop {
     #endif
     /// Several models chosen for deletion at once; asked about in one go.
     var pendingLibraryDeletes: [LibraryFile] = []
+    /// The last duplicates merge, for its Undo (`Shop+LibraryDedupe`): what
+    /// the rule changed and where each deleted copy's folder went in the Trash.
+    var lastLibraryMerge: LibraryMerge?
     /// What deleting the models in the open question would do — what stays
     /// online, what goes for good (`LibraryDelete`). Nil while it is worked out.
     var deletePlan: LibraryDeletePlan?
@@ -1115,6 +1128,7 @@ final class Shop {
     /// changed, only the date the rule is asked about.
     func dayChanged(now day: Date? = nil) async {
         await resolveLate(orderRows, machines: machineRows, settings: settingsDict, now: day ?? Date())
+        resolvePastPaymentDate(today: Calendar.book.dayString(day ?? Date()))
         await printersAnswered()
     }
 
@@ -1159,7 +1173,11 @@ final class Shop {
         // book keeps both — every write reloads, and a sign-in screen flashing
         // after each would be the lock punishing the person it let in.
         let sourceChanged = source != next
-        if sourceChanged { lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem() }
+        if sourceChanged {
+            lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem()
+            // A merge's Undo belongs to its book (#2952 review).
+            lastLibraryMerge = nil
+        }
         source = next
         problem = nil
         skipped = []
@@ -1489,6 +1507,7 @@ final class Shop {
             }
             if case .array(let jobs)? = root["printLog"] { orderRows = jobs } else { orderRows = [] }
             lastLoadReadBook = true
+            noteOwedSeen(root, build: next.build)
             await readSimpleFiling()
             if overtaken() { return }
             let twice = (try? await engine?.duplicateNumbers(orders: orderRows, settings: Self.settings(root))) ?? []
@@ -1777,9 +1796,11 @@ final class Shop {
             aiLibraryAllowed = aiFeatures.first { $0.id == "library" }?.enabled ?? false
             aiPicturesAllowed = aiFeatures.first { $0.id == "pictures" }?.enabled ?? false
             let tax = await describeTax(root["settings"])
+            let short = await describeTax(root["settings"], short: true)
             let taxWord = await nameTax(root["settings"])
             if overtaken() { return }
             taxSummary = tax
+            taxShort = short
             taxName = taxWord
             await readSettingsTables(root)
             if overtaken() { return }
@@ -1807,6 +1828,9 @@ final class Shop {
             // shop, whose printers are somebody else's addresses on somebody
             // else's network.
             printers.source = next.build
+            // Whatever the last book was sending to Khayt Cloud stops with it; the next
+            // printer sweep starts this book's, if its owner allows (Fable, #3484).
+            cloudCameras.stop()
             if reachesOut {
                 printers.start(shop: self)
                 cameras.start(shop: self)
@@ -1884,6 +1908,8 @@ final class Shop {
             // follow-ups) — after the dashboard has chosen which are due.
             followUpQuotesIfDue()
             readSlicerFiguresIfDue()
+            // Before the rescan, which walks only what this Mac trusts.
+            adoptLinkedTrustIfDue()
             rescanLinkedIfDue()
             rescanStorageIfDue()
             // Beside the standing orders, which is the same kind of thing: a
@@ -1930,6 +1956,7 @@ final class Shop {
             owner = nil
             facts = nil
             printers.stop()
+            cloudCameras.stop()
             problem = self.said(error)
         }
     }
@@ -1947,6 +1974,9 @@ final class Shop {
         // A phone away from the shop's Wi-Fi asking to pause or stop a print:
         // read on the same sweep that publishes what the printers said.
         await cloudCommands.pollIfDue(shop: self)
+        // A phone away from the shop watching a printer's camera: this Mac sends it,
+        // only while watched, if it is the shop's uploader (`CloudCameraUploader`).
+        cloudCameras.tickInBackground(shop: self)
         await checkShopAlerts()
         WidgetFeed.shared.update(shop: self)
         guard let engine, !machineRows.isEmpty else { return }
@@ -2014,6 +2044,8 @@ final class Shop {
         if let figures {
             patchOrders { $0.figures = figures[$0.id] }
         }
+        // Each job's own-currency owed is on the rows now: which are past their payment date.
+        resolvePastPaymentDate()
         await resolveCarries(rows, settings: Self.settings(root), clients: clients, ticket: ticket)
         let jobs: [JSONValue]
         if case .array(let rows)? = root["printLog"] { jobs = rows } else { jobs = [] }
@@ -2067,6 +2099,35 @@ final class Shop {
         guard set("voidedAt") || set("creditedAt") else { return false }
         for key in ["paidAmount", "paidAtVoid"] { if case .number(let n)? = o[key], n > 0.004 { return true } }
         return false
+    }
+
+    /// Which jobs are past their payment date on `today` (`PastPaymentDate`): native, no crossing.
+    /// Asked once the rows carry their own-currency owed (each load), and again at each new day.
+    func resolvePastPaymentDate(today: String = Calendar.book.dayString(Date())) {
+        var owedOwn: [Order.ID: Double] = [:]
+        for job in orders where job.owedInOwnCurrency > 0.005 { owedOwn[job.id] = job.owedInOwnCurrency }
+        let settings = settingsDict
+        var ids = Set<Order.ID>()
+        for row in orderRows {
+            guard case .object(let order) = row, let id = Self.rowId(order["id"]), let owed = owedOwn[id] else { continue }
+            var client: [String: JSONValue]?
+            if let who = order["clientId"], who != .null {
+                for case .object(let c) in clientRows where c["id"] == who { client = c; break }
+            }
+            let places = PaymentPlanRules.digitsFor(order, settings: settings, clients: clientRows)
+            if PastPaymentDate.isPast(order, owed: owed, client: client, today: today, places: places) { ids.insert(id) }
+        }
+        // Set only on a change: an Observable setter redraws whatever reads it.
+        if ids != pastPaymentDateIds { pastPaymentDateIds = ids }
+    }
+
+    /// A row's id as `Order.id` holds it: hex strings, and a number in an old book.
+    private static func rowId(_ v: JSONValue?) -> Order.ID? {
+        switch v {
+        case .string(let s)?: return s
+        case .number(let n)? where n == n.rounded() && abs(n) < 1e15: return String(Int64(n))
+        default: return nil
+        }
     }
 
     /// Ask the attention engine which jobs are late, and put it on the rows.
@@ -2339,6 +2400,18 @@ final class Shop {
 
     /// The books whose linked folders this launch has already rescanned.
     var linkedScannedBooks: Set<String> = []
+    /// The linked folders this Mac trusts (`LinkedTrust`), read once per book.
+    @ObservationIgnored var linkedTrustCache: (book: String, trust: LinkedTrust)?
+    /// Bumped on every write of that file, so a view showing it draws again.
+    var linkedTrustRevision = 0
+    /// When THIS Mac first saw each phone job waiting on another computer (adopt,
+    /// `OwedAdopt.markSeen`), as read beside the book on load; `Shop+Adopt.swift`.
+    var owedSeen: [String: Double] = [:]
+    /// The sends phones asked for, by `sendId` (`Shop+PhonePrinterSend`).
+    @ObservationIgnored var phoneSends = PhoneSendLog()
+    /// The system and private folders no link may touch. A test hands in its
+    /// own: a temporary folder is under `/private/var`, which this guards.
+    @ObservationIgnored var linkedSystemFolders: LinkedFolderGuard.Folders = Shop.macSystemFolders()
     /// Cloud sync's own engine, and the making of it (`engineForSync`).
     @ObservationIgnored var syncEngine: KhaytEngine?
     @ObservationIgnored var syncEngineMaking: Task<KhaytEngine?, Never>?
@@ -2544,6 +2617,16 @@ final class Shop {
     /// Machines with a command in flight, so the buttons can say so and cannot
     /// be pressed twice.
     var printerBusy: Set<String> = []
+    /// Uploads in flight, by machine, COUNTED (`sendToPrinter`). Not
+    /// `printerBusy`: a pause or stop during a long upload removes the machine
+    /// from that set while the upload still runs, and a phone's start must not
+    /// pass then (Fable, #3504 re-check). Read by `phoneStartGate`.
+    @ObservationIgnored private(set) var sendingTo: [String: Int] = [:]
+    func beginSending(_ id: String) { sendingTo[id, default: 0] += 1 }
+    func endSending(_ id: String) {
+        let left = (sendingTo[id] ?? 1) - 1
+        sendingTo[id] = left > 0 ? left : nil
+    }
     /// Which of pause/resume/cancel each protocol can take, learned from
     /// `lib/printer-commands.js` the first time a card for that protocol is
     /// drawn (`learnPrinterVerbs`). Absent until then, and a card draws no
@@ -2859,6 +2942,9 @@ final class Shop {
     /// The jobs list shows only jobs with money paid after a void still owed
     /// back (the desktop's log filter "Paid after void").
     var paidAfterVoidOnly = false
+    /// The jobs list shows only jobs past their payment date
+    /// (`pastPaymentDateIds`): Today's Chase (UI review C3).
+    var pastPaymentOnly = false
     /// A job being handed to a carrier, or a parcel being updated by hand.
     var pendingShipment: PendingHold?
 
@@ -3298,6 +3384,11 @@ final class Shop {
     /// The window as it was when feedback was asked for. Taken BEFORE the
     /// sheet opens, so the picture is of the screen the problem was on.
     var feedbackCapture: Feedback.Capture?
+    /// True while Help ▸ Report a problem or idea… is up — see `ReportSheet`.
+    var reportingProblem = false
+    /// The window when the report was asked for. Sent only if the helper
+    /// turns the screenshot on (it starts off).
+    var reportCapture: Feedback.Capture?
     /// True while the request is in flight.
     var cloudBusy = false
     /// What the last send put up, if there was one.
@@ -3355,6 +3446,8 @@ final class Shop {
     let livePublisher = LivePrinterPublisher()
     /// Printer commands a phone sent through Khayt Cloud (`CloudPrinterCommands`).
     let cloudCommands = CloudPrinterCommands()
+    /// Printers' cameras sent to phones away from the shop (`CloudCameraUploader`).
+    let cloudCameras = CloudCameraUploader()
     /// Morning digests and low-stock alerts for the shop's phones (`ShopAlerts`).
     let shopAlerts = ShopAlerts()
 
@@ -3418,6 +3511,12 @@ final class Shop {
     /// The last cloud call was refused with 401: the shop must sign in again.
     /// Set by `sendToCloud`, cleared by a sync that goes through or a sign-in.
     var cloudNeedsSignIn = false
+    /// The shop waits to be deleted from Khayt Cloud (a 423 shop-deleting): pushes are paused and
+    /// edits stay here (`CloudShopDeletionRule`). The window says "read-only" instead of an error.
+    var cloudShopReadOnly = false
+    /// A 401 past the remembered deletion date, and the deletion check refused too: the shop seems to
+    /// have been deleted. Syncing stops; the book stays. Sign in again stays the first choice.
+    var cloudShopSeemsDeleted = false
     #if DEBUG
     /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
     /// refused sign-in can be driven without a network. Not in a release build.
@@ -3446,6 +3545,14 @@ final class Shop {
     /// or this Mac's role can never carry it up. Said once, then the ordinary
     /// sync rule applies to the restored records again.
     var restoreHoldNote: String?
+    /// Stock records (or any record with an unsafe id) another device sent that the doors left out
+    /// (Mac audit M3): said once per record, remembered across launches (`Shop+LedgerDoor`).
+    var ledgerSkippedNote: String?
+    /// Where the refusals already said are remembered (`Shop+LedgerDoor`); a test passes its own.
+    @ObservationIgnored var ledgerSkippedDefaults: UserDefaults = .standard
+    /// How many recorded payments have had what they owe outward sent (`afterPayment`):
+    /// a plan row's payment is announced exactly once (#3234 review).
+    @ObservationIgnored var paymentsAnnounced = 0
     var reviewingSyncLosses = false
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []

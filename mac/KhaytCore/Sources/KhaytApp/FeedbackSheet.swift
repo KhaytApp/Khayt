@@ -22,7 +22,7 @@ struct FeedbackSheet: View {
 
     var body: some View {
         SheetFrame(width: Self.width) {
-            Text(shop.words.callIt("mac.feedback_title")).font(.headline)
+            Text(shop.words.callIt("mac.feedback_title")).font(TypeScale.title())
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(shop.words.callIt("mac.feedback_what"))
@@ -37,11 +37,11 @@ struct FeedbackSheet: View {
                         TextEditor(text: $message)
                     }
                 }
-                    .font(.body)
+                    .font(TypeScale.body())
                     .frame(height: 140)
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
                 Text(shop.words.callIt("mac.feedback_what_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -51,7 +51,7 @@ struct FeedbackSheet: View {
                 // On by default, because it is the most useful thing in a
                 // report — so it says what it shows.
                 Text(shop.words.callIt("mac.feedback_screenshot_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 20)
             }
@@ -62,19 +62,19 @@ struct FeedbackSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Toggle(shop.words.callIt("mac.feedback_book"), isOn: $book)
                 Text(shop.words.callIt("mac.feedback_book_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 20)
             }
             }
 
             Text(shop.words.callIt("mac.feedback_diag_note"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let said = said {
                 Text(said)
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(isProblem ? Khayt.attention : .primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)

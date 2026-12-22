@@ -1514,18 +1514,6 @@ public actor KhaytEngine {
 
     // MARK: - Payment plans
 
-    /// A dated schedule. `total` is what is OUTSTANDING, never the gross price:
-    /// passing the gross bills a deposit the customer has already handed over.
-    public func buildSchedule(total: Double, deposit: Double = 0, installments: Int,
-                              firstDueDate: String, intervalDays: Int) throws -> [Installment] {
-        let arg: [String: JSONValue] = [
-            "total": .number(total), "depositAmount": .number(deposit),
-            "installments": .number(Double(installments)),
-            "firstDueDate": .string(firstDueDate), "intervalDays": .number(Double(intervalDays)),
-        ]
-        return try runtime.call("KhaytPaymentPlan", "buildSchedule", [arg], as: [Installment].self)
-    }
-
     /// What one plate holds when nobody has said otherwise.
     ///
     /// Read from the rule rather than written here. 24 hours and 1,000 g were
@@ -1769,70 +1757,6 @@ public actor KhaytEngine {
                         orders: [JSONValue] = []) throws -> Double {
         try runtime.call2("KhaytOrderMoney.orderOwedRaw(ARG0, {settings: ARG1, orders: ARG2})",
                           [order, .object(settings), .array(orders)], as: Double.self)
-    }
-
-    /// The plan a shop is offered when it asks for one: three payments, a
-    /// calendar month out then thirty days apart, covering what is OWED.
-    ///
-    /// `owed`, never the gross price — a job with a deposit already taken
-    /// produced a schedule billing that deposit a second time. The month-length
-    /// clamp (a plan made on the 31st must not skip February) is the shared
-    /// rule's, not this app's.
-    public func monthlyPlan(owed: Double, today: String,
-                            installments: Int = 3, intervalDays: Int = 30) throws -> [Installment] {
-        let arg: [String: JSONValue] = [
-            "owed": .number(owed), "today": .string(today),
-            "installments": .number(Double(installments)),
-            "intervalDays": .number(Double(intervalDays)),
-        ]
-        return try runtime.call("KhaytPaymentPlan", "monthlyPlan", [arg], as: [Installment].self)
-    }
-
-    /// What a plan's collected rows make of an order's cash figures.
-    ///
-    /// Not arithmetic this app is free to do for itself: the deposit that must
-    /// not be overwritten, the base that must not be double-counted, and
-    /// settling against the PRICE rather than the instalment total are three
-    /// ways money has been destroyed here before, and all three live in
-    /// `lib/payment-plan.js`.
-    public func collectionTotals(price: Double, paidAmount: Double,
-                                 instalments: [JSONValue],
-                                 instalmentBase: Double?) throws -> PlanTotals {
-        var arg: [String: JSONValue] = [
-            "price": .number(price), "paidAmount": .number(paidAmount),
-            "instalments": .array(instalments),
-        ]
-        if let base = instalmentBase { arg["instalmentBase"] = .number(base) }
-        return try runtime.call("KhaytPaymentPlan", "collectionTotals", [arg], as: PlanTotals.self)
-    }
-
-    /// `collectionTotals` for an order as it is written, with the rows it will
-    /// carry.
-    ///
-    /// The ORDER goes in rather than its price, because settled is judged on
-    /// more than the price: a gift card already paid part of it and a credit
-    /// note took part of it away, so a plan covering price − gift card that is
-    /// collected in full is SETTLED — it stayed "partial" for ever when the
-    /// rule was handed the price alone. And on an exclusive-tax shop what is
-    /// due is price + tax. Every one of those figures is read off the record
-    /// by the shared modules, in one crossing.
-    public func collectionTotals(order: JSONValue, instalments: [JSONValue],
-                                 settings: [String: JSONValue]) throws -> PlanTotals {
-        try runtime.call2("""
-            (function (o, rows, settings) {
-              var M = KhaytOrderMoney;
-              var base = (typeof o.instalmentBase === 'number') ? o.instalmentBase : undefined;
-              return KhaytPaymentPlan.collectionTotals({
-                price: +o.price || 0, paidAmount: +o.paidAmount || 0,
-                instalments: rows, instalmentBase: base,
-                giftCardDiscount: +o.giftCardDiscount || 0,
-                credited: M.orderCreditedDueRaw(o, {settings: settings}),
-                // What is DUE, not what was billed: an order settled before tax
-                // on top was owed is settled at its price (`orderDueRaw`).
-                due: M.orderDueRaw(o, {settings: settings}),
-              });
-            })(ARG0, ARG1, ARG2)
-            """, [order, .array(instalments), .object(settings)], as: PlanTotals.self)
     }
 
     // MARK: - What the shop has on order
@@ -8051,23 +7975,36 @@ public actor KhaytEngine {
             // `before`: money paid before a void (`paidBeforeVoidOf`, Turki,
             // Dec 4), in the shop's currency — cash in on its own day.
             var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? o.paidAfterVoid : null;
-            var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, { settings: ARG1 })); return isFinite(b) ? b : 0; };
+            // `ctx` carries the clients: a job priced in its customer's currency (a KWD client) converts at
+            // that rate, not 1:1 in the shop's (money fuzz r5, as #3164 did for revenue).
+            var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, ctx)); return isFinite(b) ? b : 0; };
             var receipts = !pav ? [] : Array.isArray(pav.receipts) ? pav.receipts
               : (Number(pav.amount) > 0 ? [{ at: pav.at, amount: pav.amount }] : []);
             var P = globalThis.KhaytOrderPayment;
             var before = base(P.paidBeforeVoidOf(o));
             var pavRefunds = pav && Array.isArray(pav.refunds) ? pav.refunds : [];
-            // Money received ABOVE the bill (`overpaid`, #3055): its receipts as
-            // the lib counts them (one per key) and its refunds, in the same
-            // order CashFlow.overpaidReceipts walks them.
-            var opIn = P.overpaidReceipts(o);
+            // Money received ABOVE the bill (`overpaid`, #3055): its receipts at
+            // what each FIRST received (`overpaidReceiptsGross`, #3171: a
+            // correction lowers `amount` and is dated apart), one per key, its
+            // dated reversals, and its refunds, in the same order
+            // CashFlow.overpaidReceiptsGross / overpaidReversals walk them.
+            var opIn = typeof P.overpaidReceiptsGross === 'function' ? P.overpaidReceiptsGross(o) : P.overpaidReceipts(o);
+            var opRev = typeof P.overpaidReversals === 'function' ? P.overpaidReversals(o) : [];
             var opOut = o && o.overpaid && Array.isArray(o.overpaid.refunds) ? o.overpaid.refunds : [];
-            // Row: [net, gross, k receipts, before, refunds, overpaid in,
-            //       receipts…, refunds…, overpaid receipts…, overpaid refunds…]
-            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before, pavRefunds.length, opIn.length];
+            // Row: [net, gross, k receipts, before, refunds, overpaid in, overpaid reversals, rate,
+            //       before (own), receipts…, refunds…, overpaid receipts…, overpaid reversals…,
+            //       overpaid refunds…]
+            // The order's rate into the shop's currency (orderToBase is one multiplication, so each
+            // payment-log entry converts exactly natively), and what was paid before a void in the job's
+            // own currency (the log is read in it): #129, payments as dated facts.
+            var factor = base(1);
+            var beforeOwn = Number(P.paidBeforeVoidOf(o)) || 0;
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before, pavRefunds.length, opIn.length,
+                       opRev.length, factor, isFinite(beforeOwn) ? beforeOwn : 0];
             receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
             pavRefunds.forEach(function (rf) { out.push(base(rf && rf.amount)); });
             opIn.forEach(function (rc) { out.push(base(rc && rc.amount)); });
+            opRev.forEach(function (rv) { out.push(base(rv && rv.amount)); });
             opOut.forEach(function (rf) { out.push(base(rf && rf.amount)); });
             return out;
           });
@@ -8075,16 +8012,19 @@ public actor KhaytEngine {
         """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [[Double]].self)
 
         // The row's four lists, by the counts at its head (see above).
-        func slices(_ row: [Double]) -> (receipts: [Double], refunds: [Double], opIn: [Double], opOut: [Double]) {
+        func slices(_ row: [Double]) -> (receipts: [Double], refunds: [Double], opIn: [Double], opRev: [Double],
+                                         opOut: [Double]) {
             let k = row.count > 2 ? Int(row[2]) : 0
             let r = row.count > 4 ? Int(row[4]) : 0
             let j = row.count > 5 ? Int(row[5]) : 0
-            let rest = Array(row.dropFirst(6))
+            let v = row.count > 6 ? Int(row[6]) : 0
+            let rest = Array(row.dropFirst(9))
             let receipts = Array(rest.prefix(k))
             let refunds = Array(rest.dropFirst(k).prefix(r))
             let opIn = Array(rest.dropFirst(k + r).prefix(j))
-            let opOut = Array(rest.dropFirst(k + r + j))
-            return (receipts, refunds, opIn, opOut)
+            let opRev = Array(rest.dropFirst(k + r + j).prefix(v))
+            let opOut = Array(rest.dropFirst(k + r + j + v))
+            return (receipts, refunds, opIn, opRev, opOut)
         }
         let cut = money.map(slices)
         let report = KhaytCore.CashFlow.report(orders: orders, revenues: money.map { $0[0] },
@@ -8092,7 +8032,10 @@ public actor KhaytEngine {
                                                receiptsIn: cut.map(\.receipts),
                                                refundsOut: cut.map(\.refunds),
                                                beforeIn: money.map { $0.count > 3 ? $0[3] : 0 },
+                                               beforeOwnIn: money.map { $0.count > 8 ? $0[8] : 0 },
+                                               toBaseFactor: money.map { $0.count > 7 ? $0[7] : 1 },
                                                overpaidIn: cut.map(\.opIn),
+                                               overpaidReversed: cut.map(\.opRev),
                                                overpaidOut: cut.map(\.opOut),
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
@@ -8815,18 +8758,34 @@ public actor KhaytEngine {
     /// `orders`, the book, moves the counter past every number already in
     /// it — settings do not sync, so a number another computer issued is only
     /// known from the jobs it wrote.
+    ///
+    /// `computer`: this Mac's own id (`linkedComputerId`). A job a phone marked
+    /// `numberOwed` is numbered only by the computer it names (InvoiceNumberOwed);
+    /// a caller that names none (an approval, an invoice drawn) never numbers one.
+    /// `adopt`: the shop chose this computer to number it instead.
     public func ensureInvoiceNumber(order: JSONValue, settings: [String: JSONValue],
                                     year: Int, orders: [JSONValue] = [],
-                                    clients: [JSONValue] = []) throws -> InvoiceNumbered {
+                                    clients: [JSONValue] = [],
+                                    computer: String? = nil, adopt: Bool = false,
+                                    now: Date? = nil, by: String? = nil) throws -> InvoiceNumbered {
         // `clients`: the book's customers, so the invoice is stamped with its buyer's numbers as
         // issued (lib/order-new.js stampIssued). Without them only its kind is stamped.
-        try runtime.call2("""
-            (function (o, s, y, book, people) {
+        var opts: [String: JSONValue] = [:]
+        if let computer { opts["computer"] = .string(computer) }
+        if adopt { opts["adopt"] = .bool(true) }
+        // The moment of the write (a phone job numbered late is issued, dated and given its
+        // year by it: lib/order-new.js, Dec 21), as epoch ms so the JavaScript reads the same
+        // instant and its local day in this Mac's zone. `by`: who numbered it (adopt).
+        if let now { opts["now"] = .number((now.timeIntervalSince1970 * 1000).rounded()) }
+        if let by { opts["by"] = .string(by) }
+        return try runtime.call2("""
+            (function (o, s, y, book, people, opts) {
               var order = Object.assign({}, o), settings = Object.assign({}, s);
-              var n = KhaytOrderNew.ensureInvoiceNumber(order, settings, y, book, people);
+              var n = KhaytOrderNew.ensureInvoiceNumber(order, settings, y, book, people, opts);
               return { order: order, settings: settings, number: n };
-            })(ARG0, ARG1, ARG2, ARG3, ARG4)
-            """, [order, .object(settings), .number(Double(year)), .array(orders), .array(clients)], as: InvoiceNumbered.self)
+            })(ARG0, ARG1, ARG2, ARG3, ARG4, ARG5)
+            """, [order, .object(settings), .number(Double(year)), .array(orders), .array(clients), .object(opts)],
+            as: InvoiceNumbered.self)
     }
 
     /// Documents in the book that print one number
@@ -8862,18 +8821,20 @@ public actor KhaytEngine {
     ///
     /// `year` is the duplicate pair's own year: a past year's pair gets a free
     /// number in that year and the shop's counter is left alone. `before` and
-    /// `after` are what `undoRenumber` needs to take it back.
+    /// `after` are what `undoRenumber` needs to take it back. `clients`, the
+    /// book's customers: a first number stamps the buyer from them, as the
+    /// desktop does (#3255 review); none given stamps the kind alone.
     public func renumber(order: JSONValue, settings: [String: JSONValue],
-                         orders: [JSONValue], year: Int) throws -> Renumbered {
+                         orders: [JSONValue], year: Int, clients: [JSONValue] = []) throws -> Renumbered {
         try runtime.call2("""
-            (function (o, s, book, y) {
+            (function (o, s, book, y, people) {
               var order = Object.assign({}, o), settings = Object.assign({}, s);
               var before = KhaytOrderNew.renumberSnapshot(order, settings);
-              var n = KhaytOrderNew.renumber(order, settings, book, y);
+              var n = KhaytOrderNew.renumber(order, settings, book, y, people);
               var after = KhaytOrderNew.renumberSnapshot(order, settings);
               return { order: order, settings: settings, number: n, before: before, after: after };
-            })(ARG0, ARG1, ARG2, ARG3)
-            """, [order, .object(settings), .array(orders), .number(Double(year))], as: Renumbered.self)
+            })(ARG0, ARG1, ARG2, ARG3, ARG4)
+            """, [order, .object(settings), .array(orders), .number(Double(year)), .array(clients)], as: Renumbered.self)
     }
 
     public struct Renumbered: Decodable, Sendable {
@@ -8885,7 +8846,8 @@ public actor KhaytEngine {
     }
 
     /// `lib/order-new.js`'s `undoRenumber`: the job's number fields back as
-    /// they were, and a counter back only if nothing has used it since.
+    /// they were. The counter is never given back: the withdrawn number stays
+    /// used and leaves a gap, never a duplicate (#3446).
     public func undoRenumber(order: JSONValue, settings: [String: JSONValue],
                              before: JSONValue, after: JSONValue) throws -> InvoiceNumbered {
         try runtime.call2("""
@@ -8898,9 +8860,10 @@ public actor KhaytEngine {
     }
 
     /// `lib/order-new.js`'s `invoiceNumberOwed`, asked before a write is opened.
+    /// Native now (`InvoiceNumberOwed.owed`, held to invoice-number-owed-vectors.json);
+    /// kept here, with its signature, for the iPhone's callers.
     public func invoiceNumberOwed(order: JSONValue, settings: [String: JSONValue]) throws -> Bool {
-        try runtime.call2("KhaytOrderNew.invoiceNumberOwed(ARG0, ARG1)",
-                          [order, .object(settings)], as: Bool.self)
+        InvoiceNumberOwed.owed(order, settings: settings)
     }
 
     /// `lib/invoice-document.js`'s `documentNumber`: the number a document
@@ -8942,6 +8905,8 @@ public actor KhaytEngine {
         // The manager phone's routes (manager-routes-contract.md, Dec 3).
         "orderPayment", "orderQuoteShared", "orderShip", "orderShipped", "careTask", "supplierCreate",
         "waitingTake",
+        // Handed over (J11 B2).
+        "orderDelivered",
         // Import once (lib/import-once.js): a phone's job, created as the owner approves it.
         "orderImport",
     ]
@@ -9928,9 +9893,33 @@ public actor KhaytEngine {
         try runtime.call2("KhaytInvoiceReversal.materialOf(ARG0)", [order], as: VoidMaterial.self)
     }
 
-    /// The most a new credit note can be for — the price less earlier credit.
-    public func creditRoom(_ order: JSONValue) throws -> Double {
-        try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0)", [order], as: Double.self)
+    /// The most a new credit note can be for — the price less earlier credit,
+    /// at the job's own currency's places (a KWD job's fils). With the shop's
+    /// `settings` (and `clients`), a job with no currency of its own is read in
+    /// its customer's or the shop's; without them, in its own or at two.
+    public func creditRoom(_ order: JSONValue, settings: [String: JSONValue] = [:],
+                           clients: [JSONValue] = []) throws -> Double {
+        try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0, { settings: ARG1, clients: ARG2 })",
+                          [order, .object(ruleSettings(settings)), .array(clients)], as: Double.self)
+    }
+
+    /// The places a credit note on this job is typed, shown and judged at —
+    /// `lib/invoice-reversal.js amountPlaces` (the desktop's `creditAmountPlaces`):
+    /// the job's currency, else its customer's, else the shop's; KWD/BHD/OMR 3,
+    /// JPY 0, else 2. A sheet that shows these passes them as `seenPlaces`.
+    /// Native (no JS crossing): the order-currency rule (`OrderFiguresRule`)
+    /// and the currencies table (`CurrencyDigits`), held to lib by
+    /// `CreditNotePlacesVectorTests`.
+    public func creditPlaces(_ order: JSONValue, settings: [String: JSONValue] = [:],
+                             clients: [JSONValue] = []) throws -> Int {
+        Self.creditPlaces(order, settings: settings, clients: clients)
+    }
+
+    public nonisolated static func creditPlaces(_ order: JSONValue, settings: [String: JSONValue] = [:],
+                                                clients: [JSONValue] = []) -> Int {
+        let code = OrderFiguresRule.orderCurrency(order, .init(settings: settings, clients: clients, orders: nil))
+        let d = OrderFiguresRule.minorDigits(code)
+        return (0...3).contains(d) ? d : 2
     }
 
     /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the
@@ -9954,7 +9943,9 @@ public actor KhaytEngine {
                            counter: [String: JSONValue] = [:], year: Int? = nil,
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
                            digits: Int? = nil, stampInvoice: Bool = false,
-                           liveTax: Bool = false) throws -> CreditIssued {
+                           liveTax: Bool = false, full: Bool = false,
+                           seenRoom: Double? = nil, clients: [JSONValue] = [],
+                           seenPlaces: Int? = nil) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9962,22 +9953,41 @@ public actor KhaytEngine {
           + "   Object.keys(kept).forEach(function (k) { issued[k] = kept[k]; });"
           + "   issued.titleKey = R.creditNoteTitleKey(o, s);"
           + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
-          + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
-          + " if (year && Number(R.creditRoom(o)) >= 0.01) number = R.allocateCreditNoteNumber(c, year, book);"
+          // The day the invoice PRINTS (payment-terms paperDate: a late-numbered phone job's
+          // issueDate), as the desktop's renderer/invoicing.js snapshots it (Dev Hub, Dec 21).
+          + "   var pd = (typeof KhaytPaymentTerms !== 'undefined' && typeof KhaytPaymentTerms.paperDate === 'function') ? KhaytPaymentTerms.paperDate(o) : '';"
+          + "   if (pd) issued.invoiceDate = String(pd); else if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
+          // At the job's own places (a KWD top-up of 0.004 is numbered too), as the rule judges it.
+          + " var places = R.amountPlaces(o, { settings: s, clients: ARG17 });"
+          + " if (year && Number(R.creditRoom(o, places)) >= Math.pow(10, -places) - 1e-9) number = R.allocateCreditNoteNumber(c, year, book);"
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
+          // Credit in full BY NAME (#3292): an empty or 0 amount no longer means the whole invoice.
+          + " if (ARG15) opts.full = true;"
+          // What the sheet showed as "up to" (#3317): lib refuses `changed`, with the room now, if it moved.
+          + " if (ARG16 != null) opts.seenRoom = ARG16;"
+          // A sheet that showed the job's own places says so (`seenPlaces`): judged exactly, no cent of
+          // grace. The phone's sheet shows them (`creditPlaces`); the Mac's still rounds to the cent and leaves it out.
+          + " if (ARG18 != null) opts.seenPlaces = ARG18;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
           // `liveTax` (the Mac, #3132): no stamp, settings that are the
           // shop's, so the note is worked out in today's tax, read here in
           // this one crossing rather than in a second one before it.
           + " if (ARG14 && !ARG11) opts.tax = KhaytTax.profileFromSettings(s);"
+          // The shop's settings, so the note keeps whether it was issued
+          // with its ZATCA QR (`issued.zatcaQr`, #3172), as the desktop and
+          // the phone write it. The rule leaves the mark unset when these
+          // are not the shop's (lost, or the counters alone).
+          + " opts.settings = s;"
+          // The customers (Dec 21): a job with no currency of its own is credited in its customer's places.
+          + " opts.clients = ARG17;"
           + " var r = R.creditNote(o, opts);"
           // An invoice from before stamps is stamped once its first note is
           // issued (lib/invoice-document.js stampInvoiceTax; held, not
           // stamped, on lost settings; a stamped job is left as it is).
           + " if (r.ok && ARG13) KhaytInvoiceDocument.stampInvoiceTax(o, s);"
           + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null,"
-          + "   number: r.ok ? number : null,"
+          + "   number: r.ok ? number : null, room: typeof r.room === 'number' ? r.room : null,"
           + "   counter: r.ok && number ? { cnNumNext: c.cnNumNext, cnNumYear: c.cnNumYear } : null,"
           + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) };"
           + " })(ARG0, ARG5, ARG6, ARG7, ARG8, ARG9, ARG10)",
@@ -9985,7 +9995,8 @@ public actor KhaytEngine {
              .object(ruleSettings(settings)), .string(language), kept,
              .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
              try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null,
-             .bool(stampInvoice), .bool(liveTax)],
+             .bool(stampInvoice), .bool(liveTax), .bool(full), seenRoom.map { .number($0) } ?? .null,
+             .array(clients), seenPlaces.map { .number(Double($0)) } ?? .null],
             as: CreditIssued.self)
     }
 
@@ -12865,7 +12876,8 @@ public actor KhaytEngine {
         /// firmware.
         public let progressSource: String?
         public let filename: String
-        public let timeRemaining: Double?
+        /// `var` so the Mac can count it down between whole-percent steps (`TimeLeftAnchor`).
+        public var timeRemaining: Double?
         public let tempNozzle: Double?
         public let tempBed: Double?
         public let type: String
@@ -14081,6 +14093,10 @@ public actor KhaytEngine {
         /// Local edits thrown away because the record was deleted elsewhere.
         /// Delete wins — but a shop is told, which is what this is for.
         public let conflicts: [JSONValue]
+        /// Records and tombstones the inbox left out for an id that cannot be used safely
+        /// (lib/store-validate.js isSafeRecordId): `[{collection, id, reason}]`. Absent from an
+        /// inbox before #3222.
+        public var idRefused: [JSONValue]? = nil
 
         public init(store: [String: JSONValue], applied: Int, skipped: Int,
                     removed: Int, conflicts: [JSONValue]) {
@@ -14089,6 +14105,64 @@ public actor KhaytEngine {
             self.skipped = skipped
             self.removed = removed
             self.conflicts = conflicts
+        }
+
+        /// Jobs whose invoice number the merge would have dropped, kept (lib/cloud-inbox.js
+        /// `keptNumbers`, ids). Absent from an inbox before #3446.
+        public var keptNumbers: [JSONValue]? = nil
+
+        /// `keptNumbers` as ids, as JavaScript's `String(id)` reads them.
+        public var keptNumberIds: [String] {
+            (keptNumbers ?? []).compactMap { v -> String? in
+                switch v {
+                case .string(let s): return s
+                case .number(let n): return JSSemantics.string(n)
+                default: return nil
+                }
+            }
+        }
+
+        /// Jobs whose ADDED `numberOwed` marker the merge dropped (lib/cloud-inbox.js
+        /// `droppedMarkers`, ids). The cloud and the phones hold the marked copy, so the
+        /// host stamps them and the cleared copy goes back up (#3482). Absent before #3482.
+        public var droppedMarkers: [JSONValue]? = nil
+
+        /// `droppedMarkers` as ids, as JavaScript's `String(id)` reads them.
+        public var droppedMarkerIds: [String] { Self.ids(droppedMarkers) }
+
+        /// Jobs that came with a second number, settled to one (lib/cloud-inbox.js
+        /// `settledNumbers`, ids). Absent from an inbox before #3520.
+        public var settledNumbers: [JSONValue]? = nil
+
+        /// `settledNumbers` as ids, as JavaScript's `String(id)` reads them.
+        public var settledNumberIds: [String] { Self.ids(settledNumbers) }
+
+        /// The records the merge applied, `[{collection, id}]` (lib/cloud-inbox.js `touched`,
+        /// #3213 review). Absent from an inbox before it.
+        public var touched: [JSONValue]? = nil
+
+        /// The jobs the merge applied, as JavaScript's `String(x.id)`: what a pull numbers on
+        /// arrival, and nothing else (renderer/settings.js afterMerge, Dev Hub for Turki, Dec 21).
+        public var touchedJobIds: Set<String> {
+            var out = Set<String>()
+            for case .object(let x) in touched ?? [] where x["collection"] == .string("printLog") {
+                switch x["id"] {
+                case .string(let s)?: out.insert(s)
+                case .number(let n)?: out.insert(JSSemantics.string(n))
+                default: continue
+                }
+            }
+            return out
+        }
+
+        static func ids(_ list: [JSONValue]?) -> [String] {
+            (list ?? []).compactMap { v -> String? in
+                switch v {
+                case .string(let s): return s
+                case .number(let n): return JSSemantics.string(n)
+                default: return nil
+                }
+            }
         }
 
         public var changed: Int { applied + removed }
@@ -14100,7 +14174,11 @@ public actor KhaytEngine {
             (function (base, payloads) {
               var applied = 0, skipped = 0, removed = 0, conflicts = [];
               for (var i = 0; i < payloads.length; i++) {
-                var r = KhaytSync.applyDeltas(base, payloads[i], { appendOnly: [] }) || {};
+                // The stock ledger is append-only (Phase 0.2): a record already here is never replaced
+                // by one with the same id, whatever its rev. The phone route's stale check skips the
+                // ledger, so this is its only guard.
+                var r = KhaytSync.applyDeltas(base, payloads[i],
+                  { appendOnly: (KhaytSync.NEVER_DELETED || ['stockMoves', 'stockSuperseded']).slice() }) || {};
                 applied += r.applied || 0;
                 skipped += r.skipped || 0;
                 removed += r.removed || 0;
@@ -14261,41 +14339,9 @@ public actor KhaytEngine {
     /// 100 USD job on a riyal shop read "Owed 375.00 USD".
     public func orderFigures(_ orders: [JSONValue], settings: [String: JSONValue],
                              clients: [JSONValue], orders book: [JSONValue] = []) throws -> [String: OrderFigures] {
-        try runtime.call2("""
-            (function (rows, ctx) {
-              var M = KhaytOrderMoney, T = KhaytTax;
-              var profile = T.profileFromSettings(ctx.settings || {});
-              var out = {};
-              for (var i = 0; i < rows.length; i++) {
-                var o = rows[i];
-                if (!o || !o.id) continue;
-                // The job's own tax: its invoice's stamp (#3120), else the
-                // shop's — the profile `billed` (orderGrossRaw) already reads.
-                var own = typeof T.profileForOrder === 'function' ? T.profileForOrder(o, ctx.settings || {}) : profile;
-                var split = T.computeTax(+o.price || 0, own);
-                var kept = Math.max(0, (+o.price || 0) - M.orderCreditedRaw(o));
-                out[o.id] = {
-                  billed: M.orderGrossRaw(o, ctx), net: split.subtotal,
-                  tax: split.taxTotal, owed: M.orderOwedRaw(o, ctx), due: M.orderDueRaw(o, ctx),
-                  earned: T.netOfTax(kept, own),
-                  // The job's cost, SHOP currency: the shared jobCost once it
-                  // is in lib (#2581), else the same sum of what a job holds
-                  // today (parts' baseCost, components, overhead).
-                  cost: M.jobCost ? M.jobCost(o) : (Array.isArray(o.parts) ? o.parts : [])
-                          .reduce(function (s, p) { return s + Math.max(0, +(p && p.baseCost) || 0); }, 0)
-                        + Math.max(0, +o.componentsCost || 0) + Math.max(0, +o.overheadCost || 0),
-                  // What the ledger measures the margin against: the same cost
-                  // without the job's overhead, as the desktop's Orders Log.
-                  costWithoutOverhead: M.jobCost ? M.jobCost(o, { overhead: false }) : null,
-                  // The price is the JOB's currency: its frozen rate to the shop's.
-                  fx: (+o.fxRate > 0) ? +o.fxRate : 1,
-                };
-              }
-              return out;
-            })(ARG0, {settings: ARG1, clients: ARG2, orders: ARG3})
-            """,
-                          [.array(orders), .object(ruleSettings(settings)), .array(clients), .array(book)],
-                          as: [String: OrderFigures].self)
+        // Native since #3134 (`OrderFiguresRule`, held to test/fixtures/order-figures-vectors.json):
+        // the same composition of lib/order-money.js, lib/tax.js and the carry the inline script ran.
+        try OrderFiguresRule.figures(orders, settings: settings, clients: clients, book: book)
     }
 
     /// What a payment against this order can be, by `KhaytOrderPayment.cashDue`.
@@ -14305,6 +14351,9 @@ public actor KhaytEngine {
         public let giftCard: Double
         /// The most cash the order can still take.
         public let cash: Double
+        /// `cashDueRaw(order).cash`: the same, UNROUNDED (cashDue is two places; a dinar job owes to
+        /// the fils). What a payment plan's `owedNow` reads (#3227). Nil from a bridge that did not say.
+        public var cashRaw: Double? = nil
         /// `manualCap(order).cap` (#3055): the most the Record payment sheet may
         /// save as the job's TOTAL paid — what recordPayment's refuseOverCap
         /// refuses above. Unrounded to cents (a dinar's fils count), and never
@@ -14318,6 +14367,75 @@ public actor KhaytEngine {
         /// lib `paidAboveBill`'s excess, at the job's digits): what the
         /// sheet's Save asks about (item 80 B). 0 on a payment plan's floor.
         public var aboveBill: Double? = nil
+        /// The question a price cut from ANOTHER device left on the job (#120,
+        /// lib `order.aboveBillAsk`), as the book keeps it. Nil when none.
+        public var ask: AboveBillAsk? = nil
+        /// lib `aboveBillNow`: what is paid above the bill now, at the job's
+        /// digits (a plan's question is said only while it is above 0).
+        public var aboveNow: Double? = nil
+        /// lib `owedBackOf` for the job: what it keeps owed back now, with a
+        /// question or without (Dec 13). The question's Refund is at most this
+        /// (`answerAboveBill`).
+        public var owedBack: Double? = nil
+    }
+
+    /// `order.aboveBillAsk` (#120, item 105): settled on a merge, answered by
+    /// `answerAboveBill`. `planHeld`: a payment plan's recorded rows hold the
+    /// money; `repeated`: the same change was settled once before.
+    public struct AboveBillAsk: Decodable, Sendable, Equatable {
+        public let key: String
+        public let amount: Double
+        public let at: String?
+        public var planHeld: Bool? = nil
+        public var repeated: Bool? = nil
+
+        public init(key: String, amount: Double, at: String?, planHeld: Bool? = nil, repeated: Bool? = nil) {
+            self.key = key; self.amount = amount; self.at = at; self.planHeld = planHeld; self.repeated = repeated
+        }
+    }
+
+    /// What `answerAboveBill` did. `order` is the job after it (mutated only
+    /// on ok); `refused` is lib's code (no_question, not_kept, plan_recorded,
+    /// base_above_bill, a refund's own refusal).
+    public struct AboveBillAnswer: Decodable, Sendable {
+        public let order: JSONValue
+        public let ok: Bool
+        public let refused: String?
+        public let kept: Double?
+        public let refunded: Double?
+    }
+
+    /// The shop's answer to a synced cut's question: lib
+    /// `KhaytOrderPayment.answerAboveBill(order, answer, ctx)`, nothing worked
+    /// out here. `answer` is "keep" or "refund"; a refund is recorded `today`
+    /// by `method`.
+    public func answerAboveBill(order: JSONValue, answer: String, orders: [JSONValue],
+                                settings: [String: JSONValue], clients: [JSONValue] = [],
+                                today: String, method: String? = nil) throws -> AboveBillAnswer {
+        try refundDoor("answerAboveBill", settings: settings,
+                       [order, .string(answer), .array(orders), .array(clients), .string(today),
+                        method.map(JSONValue.string) ?? .null], as: AboveBillAnswer.self)
+    }
+
+    /// What `settleAboveBill` did to the jobs it was handed: each job it
+    /// changed, as it is after.
+    public struct AboveBillSettled: Decodable, Sendable {
+        public let changed: [JSONValue]
+    }
+
+    /// A price cut that arrived from another device (a cloud pull): lib
+    /// `KhaytOrderPayment.settleAboveBill(order, ctx)` on each job of `orders`
+    /// whose id is in `ids` (every job when nil), nothing worked out here.
+    /// What is above the bill is kept owed back and the shop asked; a payment
+    /// plan's question is refreshed to what is above the bill now, under the
+    /// key the merge computes (#120, item 105). Only the jobs it changed come
+    /// back. The same rule the desktop runs after a merge and the Mac's LAN
+    /// server after a phone's write.
+    public func settleAboveBill(orders: [JSONValue], ids: [String]?, settings: [String: JSONValue],
+                                clients: [JSONValue] = [], today: String) throws -> AboveBillSettled {
+        try refundDoor("settleAboveBill", settings: settings,
+                       [.array(orders), ids.map { .array($0.map(JSONValue.string)) } ?? .null,
+                        .array(clients), .string(today)], as: AboveBillSettled.self)
     }
 
     /// The payment sheet's figures: what is billed, and what is already paid
@@ -14330,11 +14448,20 @@ public actor KhaytEngine {
     public func cashDue(order: JSONValue, settings: [String: JSONValue],
                         orders: [JSONValue] = [], clients: [JSONValue] = []) throws -> CashDue {
         try runtime.call2("(function (o, ctx) { var P = KhaytOrderPayment, r = P.cashDue(o, ctx);"
+                        + " if (P.cashDueRaw) r.cashRaw = P.cashDueRaw(o, ctx).cash;"
                         + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; r.status = P.statusOf(o, ctx);"
                         // Item 80 B: what was paid above the job's price now (a price cut after
                         // it was paid), as the sheet's Save would ask about it; 0 on a plan's floor.
                         + " if (P.paidAboveBill) { var cut = P.paidAboveBill(o, o.paidAmount,"
                         + " Object.assign({}, ctx, {refuseOverCap: true})); r.aboveBill = cut && !cut.plan ? cut.excess : 0; }"
+                        // #120 / item 105: the question a cut on another device left, as kept.
+                        + " var q = o.aboveBillAsk; if (q && typeof q === 'object' && q.key != null) {"
+                        + " r.ask = {key: String(q.key), amount: +q.amount || 0, at: q.at || null,"
+                        + " planHeld: q.planHeld === true, repeated: q.repeated === true};"
+                        + " if (P.aboveBillNow) r.aboveNow = P.aboveBillNow(o, ctx); }"
+                        // Every job, not only one with a question: the This payment sheet's
+                        // "Paid so far" is paid and the money kept owed back (Dec 13).
+                        + " if (P.owedBackOf) r.owedBack = P.owedBackOf(o, ctx.orders && ctx.orders.length ? ctx.orders : [o], ctx);"
                         + " return r; })"
                         + "(ARG0, {settings: ARG1, orders: ARG2, clients: ARG3})",
                           [order, .object(settings), .array(orders), .array(clients)], as: CashDue.self)
@@ -15008,7 +15135,9 @@ public actor KhaytEngine {
                          settings: [String: JSONValue], now: Date,
                          tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
                          consumables: [JSONValue] = [],
-                         clients: [JSONValue] = []) throws -> NewOrder {
+                         clients: [JSONValue] = [],
+                         idTag: [UInt8]? = nil,
+                         offline: Bool = false) throws -> NewOrder {
         let bytes = { (b: [UInt8]) in JSONValue.array(b.map { .number(Double($0)) }) }
         return try runtime.call2(NEW_ORDER_SCRIPT,
                                  [.object(input), .array(orders), .object(settings),
@@ -15017,8 +15146,12 @@ public actor KhaytEngine {
                                   // unique across computers (`mintOrderId`).
                                   .object(["tracking": bytes(tokens.tracking),
                                            "quoteApproval": bytes(tokens.quoteApproval),
-                                           "id": bytes((0..<4).map { _ in UInt8.random(in: .min ... .max) })]),
-                                  .array(consumables), .array(clients)],
+                                           // Handed in only by a test that pins the id.
+                                           "id": bytes(idTag ?? (0..<4).map { _ in UInt8.random(in: .min ... .max) })]),
+                                  .array(consumables), .array(clients),
+                                  // A phone writing its own book: no number allocated, no
+                                  // counter moved (`ctx.offline`, lib/order-new.js).
+                                  .bool(offline)],
                                  as: NewOrder.self)
     }
 
@@ -15044,18 +15177,23 @@ public actor KhaytEngine {
                               settings: [String: JSONValue], now: Date,
                               tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
                               inventory: [JSONValue], consumables: [JSONValue], clients: [JSONValue],
-                              reason: String, cost: String, partIdBase: String) throws -> LinkedReprint? {
+                              reason: String, cost: String, partIdBase: String,
+                              offlineIdTag: [UInt8]? = nil) throws -> LinkedReprint? {
         let bytes = { (b: [UInt8]) in JSONValue.array(b.map { .number(Double($0)) }) }
+        // `offlineIdTag`: the iPhone writing its own book — no number taken,
+        // no counter moved (`lib/reprint.js`'s `offline`). The Mac passes nil.
+        var tokenRow: [String: JSONValue] = ["tracking": bytes(tokens.tracking), "quoteApproval": bytes(tokens.quoteApproval)]
+        if let offlineIdTag { tokenRow["id"] = bytes(offlineIdTag) }
         return try runtime.call2("""
             KhaytReprint.create(ARG0, ARG1, {
               settings: ARG2, now: ARG3, tokens: ARG4, inventory: ARG5, consumables: ARG6,
-              clients: ARG7, reason: ARG8, cost: ARG9, partIdBase: ARG10 })
+              clients: ARG7, reason: ARG8, cost: ARG9, partIdBase: ARG10, offline: ARG11 })
             """,
             [.string(originalId), .array(printLog), .object(settings),
              .number(now.timeIntervalSince1970 * 1000),
-             .object(["tracking": bytes(tokens.tracking), "quoteApproval": bytes(tokens.quoteApproval)]),
+             .object(tokenRow),
              .array(inventory), .array(consumables), .array(clients),
-             .string(reason), .string(cost), .string(partIdBase)],
+             .string(reason), .string(cost), .string(partIdBase), .bool(offlineIdTag != nil)],
             as: LinkedReprint?.self)
     }
 
@@ -15068,13 +15206,6 @@ public actor KhaytEngine {
     public func inShopCurrency(_ order: JSONValue, settings: [String: JSONValue]) throws -> [String: JSONValue] {
         try runtime.call2("KhaytOrderNew.inShopCurrency(ARG0, ARG1)", [order, .object(settings)],
                           as: [String: JSONValue].self)
-    }
-
-    /// `lib/record-duplicate.js`'s `job`: the new-job input for another of
-    /// `order` — the customer, the parts without their run, the notes — which
-    /// `newOrder` turns into a job with a fresh id and number.
-    public func duplicateJobInput(_ order: JSONValue) throws -> [String: JSONValue] {
-        try runtime.call2("KhaytRecordDuplicate.job(ARG0)", [order], as: [String: JSONValue].self)
     }
 
     /// `lib/record-duplicate.js`'s `product`: another of `product` under `id`,
@@ -17488,7 +17619,8 @@ public actor KhaytEngine {
                               askOverCap: Bool = false, overpaidWrites: Bool = false,
                               keepExcessAsOwedBack: Bool = false,
                               paymentKey: String? = nil,
-                              answer: PriceCutAnswer? = nil) throws -> PaymentRecorded {
+                              answer: PriceCutAnswer? = nil,
+                              opening: Double? = nil) throws -> PaymentRecorded {
         // `refuseOverCap`: a payment TYPED BY HAND above what is owed is refused
         // (`over_owed`, with the cap), as the desktop's Record payment sheet
         // does (#3055). Money a provider confirmed is never refused for it.
@@ -17499,6 +17631,9 @@ public actor KhaytEngine {
         var opt: [String: JSONValue] = ["askOverCap": .bool(askOverCap), "overpaidWrites": .bool(overpaidWrites),
                                         "keepExcessAsOwedBack": .bool(keepExcessAsOwedBack)]
         if let paymentKey { opt["key"] = .string(paymentKey) }
+        // The DELTA rule (money fuzz r1, #3187): what the sheet OPENED at (paid + kept still held), so
+        // the save is read by its change and never by the figure alone. Absent: the figure rule.
+        if let opening { opt["opening"] = .number(opening) }
         if let answer {
             var a: [String: JSONValue] = ["choice": .string(answer.choice.rawValue)]
             if let excess = answer.excess { a["excess"] = .number(excess) }
@@ -17530,12 +17665,20 @@ public actor KhaytEngine {
     /// that, so without it (`nil`, never an empty array, which would read as "no
     /// carries") the shared rule refuses (`owed_back_moved`) rather than delete
     /// money another job is paid with.
-    public func clearPayment(order: JSONValue, orders: [JSONValue]? = nil) throws -> PaymentRecorded {
-        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.clearPayment(o,"
-                        + " Array.isArray(ARG1) ? { orders: ARG1 } : {});"
+    ///
+    /// `today`, the shop's local day (#3171): the sheet's kept money is no
+    /// longer removed but reversed ON THAT DAY (`order.overpaid.reversals`,
+    /// the receipt kept with `amount` lowered and `gross` what it received),
+    /// so a month already exported never changes. Nil leaves the rule to
+    /// read the device's own day, as before.
+    public func clearPayment(order: JSONValue, orders: [JSONValue]? = nil, today: String? = nil) throws -> PaymentRecorded {
+        try runtime.call2("(function(){var o = ARG0, c = Array.isArray(ARG1) ? { orders: ARG1 } : {};"
+                        + " if (typeof ARG2 === 'string' && ARG2) c.today = ARG2;"
+                        + " var r = KhaytOrderPayment.clearPayment(o, c);"
                         + " return { order: o, effects: r.effects.map(function(e){ return e.type; }),"
                         + " webhookEffects: [], refused: r.refused || null };})()",
-                          [order, orders.map { JSONValue.array($0) } ?? JSONValue.null], as: PaymentRecorded.self)
+                          [order, orders.map { JSONValue.array($0) } ?? JSONValue.null, today.map { .string($0) } ?? .null],
+                          as: PaymentRecorded.self)
     }
 
     // MARK: - Money paid after a void (#2960, Figma 220:151)
@@ -17567,11 +17710,46 @@ public actor KhaytEngine {
                                       method: String, orders: [JSONValue],
                                       settings: [String: JSONValue] = [:],
                                       clients: [JSONValue] = []) throws -> RefundAfterVoid {
-        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefund(o,"
-                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4, {orders: ARG4, settings: ARG5, clients: ARG6});"
+        try refundDoor("recordRefund", settings: settings,
+                       [order, .number(amount), .string(at), .string(method), .array(orders), .array(clients)],
+                       as: RefundAfterVoid.self)
+    }
+
+    /// ONE crossing for the money-back doors: a refund recorded
+    /// (`recordRefund`), the answer to a price cut's question
+    /// (`answerAboveBill`, #120 / item 105), and the settle that asks it
+    /// (`settleAboveBill`). ARG0 names the door. Sharing it
+    /// keeps the Mac's JavaScript crossings at the ceiling
+    /// (test/mac-js-ceiling.test.js): no new crossing for a new rule.
+    /// `settings` is trimmed here, once, for both (RuleSettingsGuardTests):
+    /// ARG0 the door, ARG1 the settings, then the door's own arguments.
+    private func refundDoor<T: Decodable>(_ door: String, settings: [String: JSONValue],
+                                          _ args: [JSONValue], as type: T.Type) throws -> T {
+        try runtime.call2("(function(){var P = KhaytOrderPayment, S = ARG1, o = ARG2;"
+                        // ARG2 the book's jobs, ARG3 the ids to settle (null: all), ARG4 clients,
+                        // ARG5 the day. Each job settled against the whole book, as lib's callers do;
+                        // a job is changed when its JSON is.
+                        + " if (ARG0 === 'settleAboveBill') { var os2 = ARG2 || [], ids = ARG3, out = [];"
+                        + " var cx = {orders: os2, settings: S, clients: ARG4 || [], today: ARG5};"
+                        + " for (var i = 0; i < os2.length; i++) { var j = os2[i];"
+                        + " if (!j || typeof j !== 'object' || j.id == null) continue;"
+                        + " if (ids && ids.indexOf(String(j.id)) < 0) continue;"
+                        + " var was = JSON.stringify(j); P.settleAboveBill(j, cx);"
+                        + " if (JSON.stringify(j) !== was) out.push(j); }"
+                        + " return {changed: out}; }"
+                        + " if (ARG0 === 'answerAboveBill') {"
+                        // The book with THIS job object in it, as lib's callers hand it:
+                        // the rule reads the job and the book together (owed back, carries).
+                        + " var os = (ARG4 || []).map(function (x) { return x && o && x.id === o.id ? o : x; });"
+                        + " var a = P.answerAboveBill(o, ARG3,"
+                        + " {orders: os, settings: S, clients: ARG5, today: ARG6, method: ARG7 || undefined});"
+                        + " a = a || {ok: false, refused: 'no_answer'};"
+                        + " return {order: o, ok: a.ok === true, refused: a.refused || null,"
+                        + " kept: a.kept == null ? null : a.kept, refunded: a.refunded == null ? null : a.refunded}; }"
+                        + " var r = P.recordRefund(o,"
+                        + " {amount: ARG3, at: ARG4, method: ARG5}, ARG6, {orders: ARG6, settings: S, clients: ARG7});"
                         + " return { order: o, refused: r.refused || null, owed: r.owed == null ? null : r.owed };})()",
-                          [order, .number(amount), .string(at), .string(method), .array(orders),
-                           .object(ruleSettings(settings)), .array(clients)], as: RefundAfterVoid.self)
+                          [.string(door), .object(ruleSettings(settings))] + args, as: type)
     }
 
     // MARK: - Carrying money paid after a void onto another job (#2981)
@@ -18181,6 +18359,9 @@ private let INVOICE_SCRIPT = """
   var ctx = {
     clientTier: clientTier,
     settings: settings, clients: clients, CURRENCIES: currencies,
+    // The book, for the Total / Paid / Balance due rows (invoicePaidRows, #3301): money carried in from a
+    // voided invoice counts as paid only when the document can see the job it came from.
+    orders: orders,
     i18n: { current: language, tIn: function (l, k, v) { return say(l, k, v); } },
     t: function (k, v) { return say(language, k, v); },
     escapeHtml: esc,
@@ -18405,7 +18586,8 @@ private let NEW_ORDER_SCRIPT = """
 (function () {
   var settings = ARG2;
   var order = KhaytOrderNew.newOrder(ARG0,
-    { settings: settings, orders: ARG1, now: ARG3, tokens: ARG4, consumables: ARG5, clients: ARG6 });
+    { settings: settings, orders: ARG1, now: ARG3, tokens: ARG4, consumables: ARG5, clients: ARG6,
+      offline: ARG7 === true });
   return { order: order, settings: settings };
 })()
 """
@@ -18554,6 +18736,7 @@ private let PAYMENT_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
   var opt = ARG10 || {};
   var pay = { amount: amount, method: method, paidAt: paidAt };
   if (typeof opt.key === 'string') pay.key = opt.key;
+  if (typeof opt.opening === 'number') pay.opening = opt.opening;
   var ctx = { today: today, settings: settings, received: ARG6 === true,
               // The book: a carry onto this job counts as paid (#2981).
               orders: book, refuseOverCap: ARG8 === true,

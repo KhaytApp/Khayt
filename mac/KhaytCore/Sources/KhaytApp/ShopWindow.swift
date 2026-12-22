@@ -250,8 +250,8 @@ struct ShopWindow: View {
             // this session may do.
             ToolbarItem(placement: .navigation) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(shop.shelfTitle).font(.system(size: 13, weight: .semibold))
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(shop.shelfTitle).font(TypeScale.body(weight: .semibold))
+                    Text(subtitle).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
                 .padding(.leading, 4)
@@ -517,18 +517,18 @@ private struct OwedSummary: View {
         HStack(spacing: 10) {
             VStack(alignment: .trailing, spacing: 0) {
                 Text(shop.words.callIt("mac.owed_caps"))
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .foregroundStyle(Khayt.faint)
                     .textCase(.uppercase)
                     .tracking(Words.spaced(0.6))
                 Text(Money.text(shop.owed, shop.currency))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(TypeScale.body(weight: .medium))
                     .monospacedDigit()
             }
             if shop.overdueCount > 0 {
                 Label("\(shop.overdueCount) \(shop.words.callIt("mac.late"))",
                       systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(TypeScale.caption(weight: .medium))
                     .foregroundStyle(Khayt.attention)
                     .labelStyle(.titleAndIcon)
                     .help(shop.words.callIt("mac.overdue_jobs",
@@ -982,6 +982,7 @@ struct WindowSheets: ViewModifier {
             .shopSheet(isPresented: $shop.planningCampaign) { CampaignSheet(shop: shop) }
             .shopSheet(isPresented: $shop.signingIntoCloud) { CloudSignInSheet(shop: shop) }
             .shopSheet(isPresented: $shop.sendingFeedback) { FeedbackSheet(shop: shop) }
+            .shopSheet(isPresented: $shop.reportingProblem) { ReportSheet(shop: shop) }
             .shopSheet(item: $shop.draftingFor) { job in
                 DraftMessageSheet(shop: shop, job: job)
             }

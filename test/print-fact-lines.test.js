@@ -72,7 +72,7 @@ test('the words in all nine languages, and the wiring', () => {
   }
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   const h = main.slice(main.indexOf("ipcMain.handle('hub:printlib-facts'"), main.indexOf("ipcMain.handle('hub:printlib-facts'") + 700);
-  assert.match(h, /if \(!printLibContains\(safe\)\) return \{ ok: false \};/, 'confined to the library');
+  assert.match(h, /if \(!printLibReadable\(safe\)\) return \{ ok: false \};/, 'confined to the library and this computer\'s linked folders');
   assert.ok(!/printLibRehydrate/.test(h), 'a tiered file is not downloaded just to show these lines');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8'), /printLibFacts: +\(fullPath\) +=> ipcRenderer\.invoke\('hub:printlib-facts', fullPath\)/);
   const pf = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'printfiles.js'), 'utf8');

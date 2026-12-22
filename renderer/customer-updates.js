@@ -157,11 +157,11 @@
     const state = CU().deliveryOf(line);
     const failed = state === 'failed';
     const badge = state
-      ? `<span class="badge" data-cu-state="${escapeHtml(state)}" style="font-size:10.5px;${failed ? 'color:var(--danger);' : ''}">${escapeHtml(t('cu.st_' + state))}${failed && line.errorTitle ? ': ' + escapeHtml(line.errorTitle) : ''}</span>`
+      ? html`<span class="badge" data-cu-state="${state}" style="font-size:10.5px;${failed ? 'color:var(--danger);' : ''}">${t('cu.st_' + state)}${failed && line.errorTitle ? ': ' + line.errorTitle : ''}</span>`
       : '';
-    return `<div class="cu-line" style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;">
-      <span style="color:var(--text-muted);">${escapeHtml(day)}</span>
-      <span>${escapeHtml(kind)}${m ? ' · ' + escapeHtml(m) : ''}</span>${badge}</div>`;
+    return html`<div class="cu-line" style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0;">
+      <span style="color:var(--text-muted);">${day}</span>
+      <span>${kind}${m ? ' · ' + m : ''}</span>${badge}</div>`;
   }
 
   /** The inside of the job editor's updates box: what went, and a send button when one is owed. */
@@ -173,18 +173,18 @@
     if (WM().cloudAccount(settings).ok && WM().milestoneOf(order)) {
       const now = messageFor(null, order, true);
       if (now.send && !sending.has(order.id + '|' + now.milestone)) {
-        button = `<button type="button" class="btn ghost small" data-act="cu-send-now" data-id="${escapeHtml(order.id)}">${escapeHtml(t('cu.send_now'))} · ${escapeHtml(milestoneName(now.milestone))}</button>`;
+        button = html`<button type="button" class="btn ghost small" data-act="cu-send-now" data-id="${order.id}">${t('cu.send_now')} · ${milestoneName(now.milestone)}</button>`;
       }
     }
     if (!lines.length && !button) return '';
-    return `<label style="margin:0 0 4px;font-size:12.5px;font-weight:600;">${escapeHtml(t('cu.title'))}</label>
-      ${lines.map(lineHtml).join('')}${button ? `<div style="margin-top:6px;">${button}</div>` : ''}`;
+    return html`<label style="margin:0 0 4px;font-size:12.5px;font-weight:600;">${t('cu.title')}</label>
+      ${lines.map(lineHtml)}${button ? html`<div style="margin-top:6px;">${button}</div>` : ''}`;
   }
 
   /** The box itself, for the job editor's body. Empty when there is nothing to show. */
   function jobUpdatesHtml(order) {
     const inner = jobUpdatesInner(order);
-    return `<div id="oeCustomerUpdates" data-order="${escapeHtml(order.id)}" style="margin-top:14px;${inner ? '' : 'display:none;'}">${inner}</div>`;
+    return html`<div id="oeCustomerUpdates" data-order="${order.id}" style="margin-top:14px;${inner ? '' : 'display:none;'}">${inner}</div>`;
   }
 
   function refreshJobUpdates(orderId) {
@@ -192,7 +192,7 @@
     if (!box || (orderId && box.dataset.order !== orderId)) return;
     const order = printLog.find((o) => o.id === box.dataset.order);
     const inner = jobUpdatesInner(order);
-    box.innerHTML = inner;
+    box.innerHTML = html`${inner}`;
     box.style.display = inner ? '' : 'none';
   }
 

@@ -56,11 +56,11 @@ struct DetailSection<Content: View>: View {
     private var quietHeading: some View {
         HStack(spacing: 5) {
             if let symbol {
-                Image(systemName: symbol).font(.system(size: 9, weight: .bold))
+                Image(systemName: symbol).font(TypeScale.glyph(9, weight: .bold))
             }
             Text(title).textCase(.uppercase).tracking(Words.spaced(0.6))
         }
-        .font(.system(size: 10, weight: .semibold))
+        .font(TypeScale.label(weight: .semibold))
         // `Khayt.faint`, not the system's tertiary: "THE MACHINE", "RIGHT
         // NOW", "NOZZLE WEAR" are 10pt captions a shop reads, and tertiary
         // measured about 2:1 on a card. It was passed as an `AnyShapeStyle`
@@ -74,12 +74,12 @@ struct DetailSection<Content: View>: View {
     private var leadHeading: some View {
         HStack(spacing: 8) {
             if let symbol {
-                Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                Image(systemName: symbol).font(TypeScale.glyph(13, weight: .semibold))
             }
-            Text(title).font(.system(size: 15, weight: .semibold))
+            Text(title).font(TypeScale.title())
             if let count, count > 0 {
                 Text("\(count)")
-                    .font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                    .font(TypeScale.body(weight: .semibold)).monospacedDigit()
                     .padding(.horizontal, 6).padding(.vertical, 1)
                     .background((accent ?? Khayt.attention).opacity(0.15), in: Capsule())
             }

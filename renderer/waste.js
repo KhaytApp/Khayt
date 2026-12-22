@@ -46,33 +46,19 @@ const FailedCost = () => (typeof globalThis !== 'undefined' && globalThis.KhaytF
  * once the waste row is saved.
  */
 function failedCostingFor(order, opts) {
+  // The rule is lib/failed-print-cost.js costingFor, shared with the LAN QC-fail route; this window
+  // hands it the live readings only it keeps (renderer/print-ends.js): the machine's last end and
+  // the plug's reading for this attempt.
   const o = order || {};
-  const inspected = !!(opts && opts.inspected);
   const ends = (typeof globalThis !== 'undefined' && globalThis.KhaytPrintEnds) || null;
   const mid = String(o.machineId || '');
-  const list = typeof machines !== 'undefined' && Array.isArray(machines) ? machines : [];
-  const machine = mid ? list.find((m) => m && m.id === mid) || null : null;
-  const lastEnd = ends && mid ? ends.endedFor(mid) : null;
-  const ended = lastEnd && lastEnd.orderId === o.id ? lastEnd : null;
-  const costing = {};
-  if (machine) costing.machine = machine;
-  // Only the tariff travels, as on the Mac: a failure is charged what the
-  // shop pays for power rather than the built-in default.
-  const tariff = typeof settings !== 'undefined' && settings ? settings.elecRate : null;
-  if (tariff !== undefined && tariff !== null && tariff !== '') costing.settings = { elecRate: tariff };
-  if (ended && ended.durationS > 0) costing.actualHours = ended.durationS / 3600;
-  else if (inspected && +o.actualPrintTime > 0) costing.actualHours = +o.actualPrintTime;
-  if (inspected) costing.progress = 100;
-  else if (ended && ended.progress > 0) costing.progress = ended.progress;
-  let spent = null;
-  if (inspected && +o.actualEnergyWh > 0) {
-    costing.energy = { wh: +o.actualEnergyWh };
-    if (o.actualEnergy && o.actualEnergy.coverage !== undefined) costing.energy.coverage = o.actualEnergy.coverage;
-  } else {
-    const attempt = ends && o.id ? ends.attemptFor(o.id) : null;
-    if (attempt) { costing.energy = attempt; spent = o.id; }
-  }
-  return { costing, spent };
+  return FailedCost().costingFor(o, {
+    inspected: !!(opts && opts.inspected),
+    machines: typeof machines !== 'undefined' && Array.isArray(machines) ? machines : [],
+    settings: typeof settings !== 'undefined' ? settings : null,
+    ended: ends && mid ? ends.endedFor(mid) : null,
+    attempt: ends && o.id ? ends.attemptFor(o.id) : null,
+  });
 }
 
 /**
@@ -147,24 +133,24 @@ function renderWasteLog() {
     const maxFt = Object.values(ftCounts).reduce((a, b) => Math.max(a, b), 1);
     const ftBars = WASTE_FAILURE_TYPES.filter(ft => ftCounts[ft] > 0).sort((a, b) => (ftCounts[b] || 0) - (ftCounts[a] || 0)).map(ft => {
       const pct = ((ftCounts[ft] || 0) / maxFt * 100).toFixed(1);
-      return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;">
-        <span style="width:130px;color:var(--text-muted);text-align:end;">${escapeHtml(t('waste.ft.' + ft))}</span>
+      return html`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;">
+        <span style="width:130px;color:var(--text-muted);text-align:end;">${t('waste.ft.' + ft)}</span>
         <div style="flex:1;background:rgba(255,255,255,0.08);border-radius:3px;height:8px;"><div style="background:var(--danger);width:${pct}%;height:100%;border-radius:3px;opacity:0.75;"></div></div>
         <span style="width:24px;text-align:start;">${ftCounts[ft]}</span>
       </div>`;
-    }).join('');
+    });
     const wastePctHtml = (biz && wastePct !== null)
-      ? `<span>${escapeHtml(t('waste.pct_revenue'))}: <strong style="color:${wastePct > 5 ? 'var(--danger)' : wastePct > 2 ? 'var(--warning)' : 'var(--success)'};">${wastePct.toFixed(1)}%</strong></span>`
+      ? html`<span>${t('waste.pct_revenue')}: <strong style="color:${wastePct > 5 ? 'var(--danger)' : wastePct > 2 ? 'var(--warning)' : 'var(--success)'};">${wastePct.toFixed(1)}%</strong></span>`
       : '';
-    statEl.innerHTML = `
+    statEl.innerHTML = html`
       ${trueCostHtml(wasteFiltered, biz)}
-      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:${ftBars ? '12px' : '0'};">
-        <span>${escapeHtml(t('waste.total_entries'))}: <strong>${wasteLog.length}</strong></span>
-        <span>${escapeHtml(t('waste.total_weight'))}: <strong>${totalWasteGrams.toFixed(0)}g</strong></span>
-        <span>${escapeHtml(t('waste.total_cost'))}: <strong>${fmtPrice(totalWasteCost)}</strong></span>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:${ftBars.length ? '12px' : '0'};">
+        <span>${t('waste.total_entries')}: <strong>${wasteLog.length}</strong></span>
+        <span>${t('waste.total_weight')}: <strong>${totalWasteGrams.toFixed(0)}g</strong></span>
+        <span>${t('waste.total_cost')}: <strong>${fmtPrice(totalWasteCost)}</strong></span>
         ${wastePctHtml}
       </div>
-      ${ftBars ? `<div style="margin-top:8px;"><div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(t('waste.failure_breakdown'))}</div>${ftBars}</div>` : ''}
+      ${ftBars.length ? html`<div style="margin-top:8px;"><div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">${t('waste.failure_breakdown')}</div>${ftBars}</div>` : ''}
     `;
     statEl.querySelector('#wasteWhereBy')?.addEventListener('change', (e) => {
       wasteWhereBy = e.target.value;
@@ -184,20 +170,20 @@ function renderWasteLog() {
     } else {
       const order_rows = topOrders.map(([oid, cost]) => {
         const ord = printLog.find(o => o.id === oid);
-        return `<tr>
-          <td style="font-size:12px; color:var(--text-dim);">${escapeHtml(oid)}</td>
-          <td>${escapeHtml(ord ? (ord.project || '') : '—')}</td>
+        return html`<tr>
+          <td style="font-size:12px; color:var(--text-dim);">${oid}</td>
+          <td>${ord ? (ord.project || '') : '—'}</td>
           <td style="color:var(--danger); font-variant-numeric:tabular-nums; text-align:end;">${fmtPrice(cost)}</td>
         </tr>`;
-      }).join('');
-      topWasteOrdersEl.innerHTML = `
+      });
+      topWasteOrdersEl.innerHTML = html`
         <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border-soft);">
-          <label style="margin-top:0; font-size:12px; font-weight:600; color:var(--text-muted);">${escapeHtml(t('waste.top_orders'))}</label>
+          <label style="margin-top:0; font-size:12px; font-weight:600; color:var(--text-muted);">${t('waste.top_orders')}</label>
           <div class="table-wrap" style="margin-top:6px;"><table style="width:100%;">
             <thead><tr>
-              <th>${escapeHtml(t('log.order_id'))}</th>
-              <th>${escapeHtml(t('ord.project'))}</th>
-              <th style="text-align:end;">${escapeHtml(t('waste.est_cost'))}</th>
+              <th>${t('log.order_id')}</th>
+              <th>${t('ord.project')}</th>
+              <th style="text-align:end;">${t('waste.est_cost')}</th>
             </tr></thead>
             <tbody>${order_rows}</tbody>
           </table></div>
@@ -212,22 +198,22 @@ function renderWasteLog() {
     return;
   }
 
-  tbody.innerHTML = sorted.map(w => {
-    const ftLabel = w.failureType ? `<span class="waste-ft-badge">${escapeHtml(t('waste.ft.' + wasteFT(w)))}</span>` : '';
-    return `
+  tbody.innerHTML = html`${sorted.map(w => {
+    const ftLabel = w.failureType ? html`<span class="waste-ft-badge">${t('waste.ft.' + wasteFT(w))}</span>` : '';
+    return html`
     <tr>
-      <td>${escapeHtml(w.date || '')}</td>
-      <td>${escapeHtml(w.material || '—')}</td>
-      <td style="text-align:center;">${escapeHtml(String(w.weight || 0))}g</td>
+      <td>${w.date || ''}</td>
+      <td>${w.material || '—'}</td>
+      <td style="text-align:center;">${String(w.weight || 0)}g</td>
       <td>${ftLabel}</td>
-      <td>${escapeHtml(w.reason || '—')}</td>
+      <td>${w.reason || '—'}</td>
       <td style="text-align:end; font-variant-numeric:tabular-nums;">${fmtPrice(+w.cost || 0)}</td>
       ${breakdownCells(w)}
       <td style="text-align:center;">
-        <button class="btn danger small" data-act="del-waste" data-id="${escapeHtml(w.id)}">${escapeHtml(t('common.delete'))}</button>
+        <button class="btn danger small" data-act="del-waste" data-id="${w.id}">${t('common.delete')}</button>
       </td>
     </tr>`;
-  }).join('');
+  })}`;
 }
 
 /**
@@ -237,11 +223,11 @@ function renderWasteLog() {
  */
 function breakdownCells(w) {
   const has = (v) => v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v));
-  const cell = (v, title) => `<td class="waste-breakdown" style="text-align:end; font-variant-numeric:tabular-nums; color:var(--text-muted);"${title ? ` title="${escapeHtml(title)}"` : ''}>${has(v) ? fmtPrice(+v) : '—'}</td>`;
+  const cell = (v, title) => html`<td class="waste-breakdown" style="text-align:end; font-variant-numeric:tabular-nums; color:var(--text-muted);"${title ? html` title="${title}"` : ''}>${has(v) ? fmtPrice(+v) : '—'}</td>`;
   const kwh = has(w.energyWh) && +w.energyWh > 0 ? (+w.energyWh / 1000).toFixed(2) + ' kWh' : '';
   const full = has(w.costFull) ? +w.costFull : (+w.cost || 0);
-  return cell(w.costMachine) + cell(w.costPower, kwh)
-    + `<td class="waste-full" style="text-align:end; font-variant-numeric:tabular-nums;${has(w.costFull) ? ' font-weight:600;' : ''}">${fmtPrice(full)}</td>`;
+  // One template, not +: SafeHtml joined with + is a plain string again, and the row would escape it.
+  return html`${cell(w.costMachine)}${cell(w.costPower, kwh)}<td class="waste-full" style="text-align:end; font-variant-numeric:tabular-nums;${has(w.costFull) ? ' font-weight:600;' : ''}">${fmtPrice(full)}</td>`;
 }
 
 /**
@@ -256,8 +242,8 @@ function trueCostHtml(rows, biz) {
   if (!FC || !rows.length) return '';
   const tot = FC.totals(rows);
   if (!(tot.costed > 0)) return '';
-  const line = (label, value, strong) => `<div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;${strong ? 'font-weight:600;' : ''}">
-      <span style="color:${strong ? 'var(--text)' : 'var(--text-muted)'};">${escapeHtml(label)}</span><span style="font-variant-numeric:tabular-nums;">${escapeHtml(value)}</span></div>`;
+  const line = (label, value, strong) => html`<div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;${strong ? 'font-weight:600;' : ''}">
+      <span style="color:${strong ? 'var(--text)' : 'var(--text-muted)'};">${label}</span><span style="font-variant-numeric:tabular-nums;">${value}</span></div>`;
   const by = (wasteWhereBy === 'customer' && !biz) ? 'machine' : wasteWhereBy;
   const groups = FC.byGroup(rows, {
     by,
@@ -268,25 +254,25 @@ function trueCostHtml(rows, biz) {
   }).slice(0, 5);
   const options = [['machine', 'waste.by_printer'], ['material', 'waste.by_material']]
     .concat(biz ? [['customer', 'waste.by_customer']] : [])
-    .map(([k, w]) => `<option value="${k}"${k === by ? ' selected' : ''}>${escapeHtml(t(w))}</option>`).join('');
+    .map(([k, w]) => html`<option value="${k}"${k === by ? ' selected' : ''}>${t(w)}</option>`);
   const groupRows = groups.map((g) => line(
     (g.unknown ? t('waste.unknown') : g.label) + ' · ' + t(g.count === 1 ? 'waste.n_failures_one' : 'waste.n_failures', { n: g.count }),
-    fmtPrice(g.full))).join('');
-  return `
+    fmtPrice(g.full)));
+  return html`
     <div id="wasteTrueCost" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-soft);">
       <div>
-        <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(t('waste.true_title'))}</div>
+        <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">${t('waste.true_title')}</div>
         ${line(t('waste.filament'), fmtPrice(tot.material))}
         ${line(t('waste.machine'), fmtPrice(tot.machine))}
         ${line(t('waste.power'), fmtPrice(tot.power))}
         ${tot.energyWh > 0 ? line(t('waste.energy'), (tot.energyWh / 1000).toFixed(2) + ' kWh') : ''}
         ${line(t('waste.full'), fmtPrice(tot.full), true)}
-        <p style="font-size:11px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('waste.true_note'))}</p>
-        ${tot.costed < rows.length ? `<p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('waste.true_older'))}</p>` : ''}
+        <p style="font-size:11px;color:var(--text-muted);margin:6px 0 0;">${t('waste.true_note')}</p>
+        ${tot.costed < rows.length ? html`<p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${t('waste.true_older')}</p>` : ''}
       </div>
       <div id="wasteWhere">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-          <span style="font-size:11.5px;font-weight:600;color:var(--text-muted);">${escapeHtml(t('waste.where_title'))}</span>
+          <span style="font-size:11.5px;font-weight:600;color:var(--text-muted);">${t('waste.where_title')}</span>
           <select id="wasteWhereBy" style="width:auto;font-size:12px;padding:2px 6px;">${options}</select>
         </div>
         ${groupRows}

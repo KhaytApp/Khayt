@@ -153,7 +153,9 @@ test('the camera, never the microphone; the clipboard; nothing for a page that i
   assert.equal(P.allowRequest('media', { requestingUrl: 'https://example.test/', mediaTypes: ['video'] }), false, 'not our page');
   assert.equal(P.allowCheck('media', 'file://', { mediaType: 'video' }), true);
   assert.equal(P.allowCheck('media', 'file://', { mediaType: 'audio' }), false);
-  assert.match(read('main.js'), /setPermissionCheckHandler\(\(_webContents, permission, origin, details\) =>\s*MediaPermission\.allowCheck\(permission, origin, details\)\)/);
+  // Serial answers first (item 103, lib/main/serial-permission.js, null for anything else); every other
+  // permission is still the camera rule's.
+  assert.match(read('main.js'), /setPermissionCheckHandler\(\(webContents, permission, origin, details\) => \{\s*const serialOk = SerialGate\.check\(webContents, permission, origin, details\);\s*if \(serialOk !== null\) return serialOk;\s*return MediaPermission\.allowCheck\(permission, origin, details\);\s*\}\)/);
 });
 
 /* ── 9. one answer for a missing order and a wrong link ──────────────── */

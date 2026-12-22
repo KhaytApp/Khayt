@@ -3,6 +3,15 @@
  */
 (function (global) {
 
+/* C2 PR 2b: the shared line icons (renderer/icons.js) in place of emoji. This file is not
+ * loaded by Bed Ready, so there is no BedReadyIcons branch. `emoji` is the fallback when the
+ * icon set is missing (a test window without icons.js). _ofIcoL adds the gap a label needs. */
+function _ofIco(name, emoji, size) {
+  const svg = (typeof window !== 'undefined' && window.KhaytIcons) ? window.KhaytIcons.icon(name, size || 15) : '';
+  return svg ? `<span class="pf-ico" aria-hidden="true">${svg}</span>` : (emoji || '');
+}
+function _ofIcoL(name, emoji, size) { const g = _ofIco(name, emoji, size); return g && !/^<span/.test(g) ? g + ' ' : g; }
+
 /* ============================================================
    QC / reprint / RMA — pure helpers (DOM-free, unit-tested)
    See docs/KHAYT-3.0-QC-SPEC.md. These are the correctness core;
@@ -12,6 +21,15 @@
 // Pending linkage stamped onto the NEXT order created via logPrint (set by
 // createLinkedReprint, consumed + cleared in logPrint via applyReprintMeta).
 let pendingReprintMeta = null;
+// What a Duplicate carries that the calculator has no field for (its notes),
+// held for the NEXT Save — only while a part of that copy is still in the cart,
+// so a cart cleared and filled again never takes another job's notes.
+let pendingCopyCarry = null;
+function copyCarryFor(build) {
+  const c = pendingCopyCarry;
+  if (!c || !Array.isArray(build) || !build.some((p) => p && c.partIds.includes(p.id))) return {};
+  return { notes: c.notes, internalNotes: c.internalNotes, invoiceNotes: c.invoiceNotes };
+}
 // Explicit qcStatus, derived on read when the field is absent (back-compat with
 // pre-QC orders that only carry qcPassedAt/qcFailedAt).
 function qcStatusOf(order) {
@@ -85,7 +103,15 @@ function NewOrderRules() {
   return NewOrderRules.cached;
 }
 
-function logPrint(asQuote = false) {
+let _loggingPrint = false;
+async function logPrint(asQuote = false) {
+  // ONE AT A TIME (#3178 review 5): it awaits a number before it builds the job, so a double click
+  // would make two jobs. A second press while one is being made does nothing.
+  if (_loggingPrint) return;
+  _loggingPrint = true;
+  try { return await logPrintOnce(asQuote); } finally { _loggingPrint = false; }
+}
+async function logPrintOnce(asQuote = false) {
   // A part still in the form is in the total the shop is looking at, so it
   // goes in the job too. Only an EMPTY cart used to take it, and a part being
   // edited (taken out of the cart while it is in the form) was dropped.
@@ -107,6 +133,11 @@ function logPrint(asQuote = false) {
   if (typeof syncFixedCosts === 'function') syncFixedCosts();
   const bytes = (n) => { const b = new Uint8Array(n); crypto.getRandomValues(b); return b; };
   const N = NewOrderRules();
+  // Its number from main's one allocator, before the job exists (#3166 review).
+  let allocated = null;
+  try { allocated = typeof allocateForNewJob === 'function' ? await allocateForNewJob(asQuote) : null; } catch (e) {
+    toast(t('num.alloc_failed'), 'error', 9000); console.warn('[numbers]', e && e.message); return;
+  }
   const entry = N.newOrder({
     // `onceGroup` is the cart's own bookkeeping (build.js syncFixedCosts), not the job's.
     parts: currentBuild.map((p) => { if (!p || !p.onceGroup) return p; const { onceGroup, ...rest } = p; return rest; }),
@@ -136,6 +167,7 @@ function logPrint(asQuote = false) {
     // showed (renderer/build.js). 0 unless the shop turned the line on.
     overheadPerHour: (typeof shopOverheadPerHour === 'function') ? shopOverheadPerHour() : 0,
     asQuote,
+    ...copyCarryFor(currentBuild),
   }, {
     settings,
     orders: printLog,
@@ -144,9 +176,11 @@ function logPrint(asQuote = false) {
     clients: (typeof clients !== 'undefined' && Array.isArray(clients)) ? clients : [],
     now: new Date(),
     tokens: { tracking: bytes(N.TOKEN_BYTES), quoteApproval: bytes(N.TOKEN_BYTES), id: bytes(4) },
+    allocated,
   });
   const reprint = pendingReprintMeta;
   pendingReprintMeta = null;
+  pendingCopyCarry = null;
   recordNewJob(entry, asQuote, {
     // Linked reprint: stamp reprintOf/reason/cost/chain onto this new order and
     // back-reference the original (never re-deducts the original's material).
@@ -306,9 +340,9 @@ function promptActuals(order, onConfirm) {
     saveLabel: t('act.confirm'),
     sizeLg:    false,
     bodyHtml: `
-      <p style="font-size:13px;color:var(--text-dim);margin-bottom:14px;">${escapeHtml(t('act.hint'))}</p>
+      <p style="font-size:var(--fs-body, 13px);color:var(--text-dim);margin-bottom:14px;">${escapeHtml(t('act.hint'))}</p>
       ${(timeIsMeasured || weightIsMeasured)
-        ? `<p style="font-size:12px;margin:-6px 0 14px;padding:8px 10px;border-radius:var(--radius);background:var(--bg-elev);">${escapeHtml(
+        ? `<p style="font-size:var(--fs-meta, 12px);margin:-6px 0 14px;padding:8px 10px;border-radius:var(--radius);background:var(--bg-elev);">${escapeHtml(
             // Name the JOB, not just the adapter. "moonraker" tells the shop
             // which instrument read the figures; it does not tell them which
             // print. A completion stays offerable for 24h, and a shop running
@@ -323,19 +357,19 @@ function promptActuals(order, onConfirm) {
               : t('act.from_printer', { source: pre.source || t('act.your_printer') }))}</p>`
         : ''}
       ${(timeIsSliced || weightIsSliced)
-        ? `<p style="font-size:12px;margin:-6px 0 14px;padding:8px 10px;border-radius:var(--radius);background:var(--bg-elev);">${escapeHtml(
+        ? `<p style="font-size:var(--fs-meta, 12px);margin:-6px 0 14px;padding:8px 10px;border-radius:var(--radius);background:var(--bg-elev);">${escapeHtml(
             t('act.sliced_note', { plate: pre.plate != null ? pre.plate : '1', file: pre.filename || '' }))}</p>`
         : ''}
       <div class="inline-pair">
         <div>
           <label>${escapeHtml(t('act.print_time'))} (${escapeHtml(t('common.hours'))})</label>
           <input type="number" id="actTime" value="${initTime}" min="0" step="0.1">
-          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${tag(timeIsMeasured, timeIsSliced)} · ${escapeHtml(t('act.est'))}: ${order.printTime} ${escapeHtml(t('common.hours'))}</div>
+          <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:2px;">${tag(timeIsMeasured, timeIsSliced)} · ${escapeHtml(t('act.est'))}: ${order.printTime} ${escapeHtml(t('common.hours'))}</div>
         </div>
         <div>
           <label>${escapeHtml(t('act.weight'))} (${escapeHtml(t('common.grams'))})</label>
           <input type="number" id="actWeight" value="${initWeight}" min="0" step="1">
-          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${tag(weightIsMeasured, weightIsSliced)} · ${escapeHtml(t('act.est'))}: ${estWeight.toFixed(0)} ${escapeHtml(t('common.grams'))}</div>
+          <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:2px;">${tag(weightIsMeasured, weightIsSliced)} · ${escapeHtml(t('act.est'))}: ${estWeight.toFixed(0)} ${escapeHtml(t('common.grams'))}</div>
         </div>
       </div>`,
     onSave(modal) {
@@ -433,11 +467,11 @@ function showStatusNotices(notices) {
 }
 
 /** Say why a move was refused, or warn that it is a squeeze. */
-function reportStatusGate(decision) {
+function reportStatusGate(decision, order) {
   const w = decision.warn;
   if (w) {
     toast(t('wip.limit_reached', { col: w.params.col, n: w.params.n })
-      || `⚠ WIP limit (${w.params.n}) reached for "${w.params.col}" column`, 'warning', 4000);
+      || `WIP limit (${w.params.n}) reached for "${w.params.col}" column`, 'warning', 4000);
   }
   const b = decision.block;
   if (!b) return;
@@ -449,6 +483,8 @@ function reportStatusGate(decision) {
   } else if (b.code === 'assembly_not_assembled') {
     toast(t('asm.gate_not_assembled')
       || 'All parts passed QC — mark the assembly as assembled to complete this order.', 'warning', 5000);
+  } else if (b.code === 'qc_fail_not_cancel') {
+    toast(t('oe.qc_no_cancel', { id: (order && order.id) || '' }), 'warning', 8000);
   } else if (b.code === 'assembly_parts') {
     toast(t('asm.gate_parts', { parts: b.params.parts })
       || `Waiting on ${b.params.count} part(s): ${b.params.parts}`, 'warning', 5000);
@@ -483,7 +519,7 @@ function runStatusEffects(order, effects, { prevTier, undo, toastText, before } 
         if (newTier && (!prevTier || prevTier.name !== newTier.name)) {
           const client = clients.find(c => c.id === order.clientId);
           const cName = client ? localName(client) : '';
-          toast(`${cName ? cName + ' ' : ''}${t('cl.new_tier') || 'reached'} ${newTier.name} tier! 🎉`, 'success', 5000);
+          toast(`${cName ? cName + ' ' : ''}${t('cl.new_tier') || 'reached'} ${newTier.name} tier!`, 'success', 5000);
         }
         break;
       }
@@ -576,7 +612,7 @@ function updateStatus(id, newStatus) {
   if (!order) return;
 
   const decision = StatusRules().gate(order, newStatus, { orders: printLog, settings });
-  reportStatusGate(decision);
+  reportStatusGate(decision, order);
   if (!decision.ok) return;
 
   // Completing a job is the moment the shop learns what it really cost, so it
@@ -851,9 +887,30 @@ function QcFailureRules() {
   return QcFailureRules.cached;
 }
 
+/** The sentence for a QC failure the shared gate refused. A job whose failure
+ *  at this inspection is already recorded is told so, not that it left QC. */
+function qcFailRefusalKey(refusal) {
+  return refusal === 'already_failed' ? 'qc.fail_already_failed' : 'qc.fail_not_allowed';
+}
+
+/** A severity the shared rule knows. Nothing picked is not one: the form never
+ *  files "major" for an inspector who did not choose. */
+function qcSeverityPicked(value) {
+  return KhaytQcFailure.SEVERITIES.includes(value);
+}
+
 function qcFailOrder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  // ONLY A JOB IN QC, NOT ALREADY SCRAPPED, FAILS QC (lib/qc-failure.js check,
+  // test/fixtures/qc-fail-allowed-vectors.json; the Mac's QcFailureBook.check).
+  // The board offers the button only in the QC column, but the Job page, a
+  // stale card or another device's move reach here too.
+  const gate = KhaytQcFailure.check(order);
+  if (!gate.allowed) {
+    toast(t(qcFailRefusalKey(gate.refusal)), 'warning');
+    return;
+  }
   const qcCfg = (settings && settings.qc) || {};
   /* WHAT THE PRINTER SAYS IT GOT THROUGH.
    *
@@ -882,44 +939,85 @@ function qcFailOrder(orderId) {
         ).join('')}
       </select>
       <label>${escapeHtml(t('qc.severity') || 'Severity')}</label>
+      <!-- Starts on nothing, the same on every app: a failure is never filed
+           as major only because the form opened on it. Fail QC waits. -->
       <select id="qcFailSeverity" style="margin-bottom:10px;">
-        <option value="major" selected>${escapeHtml(t('qc.sev.major') || 'Major')}</option>
-        <option value="minor">${escapeHtml(t('qc.sev.minor') || 'Minor')}</option>
+        <option value="" selected>${escapeHtml(t('qc.sev_choose') || 'Choose…')}</option>
+        ${KhaytQcFailure.SEVERITIES.map(k =>
+          `<option value="${escapeHtml(k)}">${escapeHtml(t('qc.sev.' + k))}</option>`
+        ).join('')}
       </select>
       <label>${escapeHtml(t('waste.reason'))}</label>
       <input type="text" id="qcFailReason" placeholder="${escapeHtml(t('waste.reason_ph'))}" style="width:100%;">
       <label style="margin-top:12px;">${escapeHtml(t('waste.weight'))} (g)</label>
       <input type="number" id="qcFailWeight" min="0" step="1" value="${measured ? measured.grams : ''}" placeholder="0">
       ${measured
-        ? `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${escapeHtml(
+        ? `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:3px;">${escapeHtml(
             t('qc.weight_measured', { source: measured.source || 'printer' })
             || `Measured by ${measured.source || 'your printer'} — what it got through before it stopped.`)}</div>`
-        : `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${escapeHtml(
+        : `<div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:3px;">${escapeHtml(
             t('qc.weight_typed')
             || 'Nothing measured this print, so type what it got through. The filament comes off the shelf.')}</div>`}`,
-    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#qcFailType'), 40); },
+    onMount(modal) {
+      focusUnlessMoved(modal, modal.querySelector('#qcFailType'), 40);
+      const sev = modal.querySelector('#qcFailSeverity');
+      const save = modal.querySelector('.modal-save');
+      const gate = () => { if (save) save.disabled = !qcSeverityPicked(sev && sev.value); };
+      if (sev) sev.addEventListener('change', gate);
+      gate();
+    },
     onSave(modal) {
+      // Asked again on SAVE, of the book's own copy: the job may have moved,
+      // been scrapped or been failed (here or on another device) while the
+      // form was open. Refused, nothing is written.
+      // Everything below works on THIS copy, not the one the form opened with.
+      const order = printLog.find(o => o.id === orderId);
+      const again = order ? KhaytQcFailure.check(order) : { allowed: false, refusal: 'gone' };
+      if (!again.allowed) {
+        toast(t(qcFailRefusalKey(again.refusal)), 'warning');
+        return true;
+      }
       const failureType = modal.querySelector('#qcFailType').value;
-      const severity = modal.querySelector('#qcFailSeverity')?.value || 'major';
+      const severity = modal.querySelector('#qcFailSeverity')?.value || '';
+      // Enter in a field submits past the disabled button: held here too.
+      if (!qcSeverityPicked(severity)) {
+        modal.querySelector('#qcFailSeverity')?.focus();
+        return false;
+      }
       const reason = modal.querySelector('#qcFailReason').value.trim();
       const weight = Math.max(0, num(modal.querySelector('#qcFailWeight').value, 0));
       const inspector = modal.querySelector('#qcInspector')?.value || null;
+      // The rule's cap for this job (the phone's route asks the same): past it, a typo.
+      const maxWeight = KhaytQcFailure.maxWeightFor(order);
+      if (weight > maxWeight) {
+        toast(t('qc.weight_too_much', { max: maxWeight }) || `At most ${maxWeight} g for this job`, 'warning');
+        return false;
+      }
       if (qcCfg.enabled && qcCfg.requireInspector && !inspector) {
         toast(t('qc.inspector_required') || 'Select an inspector', 'warning');
         return false;
       }
+      // QC opt-out requeues the job for a reprint, by the NORMAL status move
+      // (lib/order-status.js gate + apply, as the Mac's moveJob(.pending)): the
+      // WIP limit, the timers, the history, the activity log and the webhooks.
+      // Gated BEFORE the failure is recorded, so a refused move writes nothing.
+      if (!qcCfg.enabled) {
+        const decision = StatusRules().gate(order, 'pending', { orders: printLog, settings });
+        if (!decision.ok) { reportStatusGate(decision, order); return false; }
+      }
+
       recordQcFailure(order, { failureType, severity, reason, weight, inspector });
       if (typeof fireQcWebhook === 'function') fireQcWebhook('qc_failed', order);
 
       if (!qcCfg.enabled) {
-        // QC opt-out: preserve today's behaviour — requeue for reprint.
-        order.status = 'pending';
-        if (!order.statusHistory) order.statusHistory = [];
-        order.statusHistory.push({ status: 'pending', at: new Date().toISOString(), note: 'QC failed' });
-        if (order.statusHistory.length > 200) order.statusHistory = order.statusHistory.slice(-200);
-        saveAll();
-        renderKanban(); renderLogs();
-        toast(t('ord.qc_failed_requeue'), 'warning');
+        // No returnMaterial: a job in QC is not finished, so nothing was deducted to give back.
+        const out = StatusRules().apply(order, 'pending', { now: Date.now(), inventory, consumables: _consumables() });
+        const last = order.statusHistory && order.statusHistory[order.statusHistory.length - 1];
+        if (last && last.status === 'pending') last.note = 'QC failed';
+        showStatusNotices(out.notices);
+        // No Undo: the failure (waste row, shelf) is already written, and an
+        // Undo of the move alone would put the job back in QC beside it.
+        runStatusEffects(order, out.effects, { toastText: t('ord.qc_failed_requeue') });
         return true;
       }
 
@@ -944,7 +1042,7 @@ function promptScrapOrReprint(order) {
     sizeLg: false,
     saveLabel: t('qc.reprint') || 'Reprint',
     bodyHtml: `
-      <p style="font-size:13px;color:var(--text-dim);margin-bottom:12px;">${escapeHtml(t('qc.after_fail_hint') || 'Spin off a linked reprint, or scrap this job. The wasted filament is already booked — a reprint is a fresh order.')}</p>
+      <p style="font-size:var(--fs-body, 13px);color:var(--text-dim);margin-bottom:12px;">${escapeHtml(t('qc.after_fail_hint') || 'Spin off a linked reprint, or scrap this job. The wasted filament is already booked — a reprint is a fresh order.')}</p>
       <label>${escapeHtml(t('qc.reprint_cost') || 'Who pays for the reprint?')}</label>
       <select id="qcReprintCost">
         <option value="shop" selected>${escapeHtml(t('qc.cost_shop') || 'Shop (no charge — our defect)')}</option>
@@ -1057,6 +1155,12 @@ async function deleteLog(id) {
       toast(t('pav.carry_remove_first'), 'warning', 7000);
       return;
     }
+    // A job in QC is failed, never cancelled (lib/order-status.js gate, qc_fail_not_cancel):
+    // point at the QC column's Fail QC rather than offer a Cancel the gate would refuse.
+    if (order.status === 'qc') {
+      toast(t('oe.qc_no_cancel', { id }), 'warning', 8000);
+      return;
+    }
     const cancel = await confirmModal(
       t(verdict.reason === 'paid' ? 'oe.delete_refused_paid' : 'oe.delete_refused_invoiced', { id }),
       { okText: t('oe.cancel_job') },
@@ -1136,11 +1240,11 @@ function openAssemblyModal(orderId) {
     const st = A.partStatusOf(p);
     return `
       <div class="asm-row" data-pi="${i}" style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
-        <span style="flex:1;font-size:13px;">${escapeHtml(p.name || (t('pe.part') || 'Part') + ' ' + (i + 1))}</span>
+        <span style="flex:1;font-size:var(--fs-body, 13px);">${escapeHtml(p.name || (t('pe.part') || 'Part') + ' ' + (i + 1))}</span>
         <select class="asm-status" style="width:150px;margin:0;">
           ${A.PART_STATUSES.map(s => `<option value="${s}"${st === s ? ' selected' : ''}>${escapeHtml(statusLabel(s))}</option>`).join('')}
         </select>
-        ${st === 'qc_fail' ? `<button class="btn ghost small asm-reprint" data-pi="${i}" style="margin:0;" title="${escapeHtml(t('asm.reprint_part') || 'Reprint this part')}" aria-label="${escapeHtml(t('asm.reprint_part') || 'Reprint this part')}"><span aria-hidden="true">🖨</span></button>` : '<span style="width:34px;"></span>'}
+        ${st === 'qc_fail' ? `<button class="btn ghost small asm-reprint" data-pi="${i}" style="margin:0;" title="${escapeHtml(t('asm.reprint_part') || 'Reprint this part')}" aria-label="${escapeHtml(t('asm.reprint_part') || 'Reprint this part')}">${_ofIco('printer', '🖨')}</button>` : '<span style="width:34px;"></span>'}
       </div>`;
   }).join('');
 
@@ -1148,7 +1252,7 @@ function openAssemblyModal(orderId) {
     const st = A.deriveAssemblyStatus(order);
     const gate = A.canCompleteAssembly(order);
     const colour = st === 'assembled' ? 'var(--success,#159a6b)' : (st === 'printed' ? 'var(--warning,#d97706)' : 'var(--text-muted)');
-    return `<div style="font-size:12.5px;color:${colour};margin-bottom:10px;"><b>${escapeHtml(t('asm.status') || 'Assembly')}: ${escapeHtml(t('asm.rollup.' + st) || st || '—')}</b>${
+    return `<div style="font-size:var(--fs-meta, 12.5px);color:${colour};margin-bottom:10px;"><b>${escapeHtml(t('asm.status') || 'Assembly')}: ${escapeHtml(t('asm.rollup.' + st) || st || '—')}</b>${
       gate.ok ? '' : ` — ${escapeHtml(gate.reason === 'not_assembled' ? (t('asm.gate_tick') || 'tick “Assembled” to finish') : (t('asm.gate_waiting') || 'parts still outstanding'))}`}</div>`;
   };
 
@@ -1163,7 +1267,7 @@ function openAssemblyModal(orderId) {
         <input type="checkbox" id="asmAssembled" style="width:auto;margin:0;" ${order.assembledAt ? 'checked' : ''}>
         <span>${escapeHtml(t('asm.assembled') || 'Assembled — all parts fitted together')}</span>
       </label>
-      <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('asm.hint') || 'An assembly can only be completed once every part passes QC and it is marked assembled.')}</p>`,
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:8px;">${escapeHtml(t('asm.hint') || 'An assembly can only be completed once every part passes QC and it is marked assembled.')}</p>`,
     onMount(modal) {
       const rows = modal.querySelector('#asmRows');
       const refresh = () => {
@@ -1263,7 +1367,7 @@ function openShipModal(orderId) {
         <select id="shipStatus">
           ${statusOpts.map(s => `<option value="${s}"${order.shippingStatus === s ? ' selected' : ''}>${escapeHtml(t('ship.st.' + s) || s)}</option>`).join('')}
         </select>` : ''}
-      <p id="shipHint" style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">${escapeHtml(t('ship.hint') || 'Works offline — type a carrier + tracking number by hand, or use a configured carrier API.')}</p>`,
+      <p id="shipHint" style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin-top:8px;">${escapeHtml(t('ship.hint') || 'Works offline — type a carrier + tracking number by hand, or use a configured carrier API.')}</p>`,
     onMount(modal) {
       const carrierSel = modal.querySelector('#shipCarrier');
       const serviceRow = modal.querySelector('#shipServiceRow');
@@ -1370,21 +1474,91 @@ function openPaymentModal(orderId) {
   // The box is what the customer paid IN ALL: the job's paid plus what is kept as owed back (every
   // overpaid receipt, the portal's too), so a plain re-save keeps it and only lowering takes it back
   // (lib/order-payment.js recordPayment, the keep-excess rule).
-  const keptBack = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidIn) ? KhaytOrderPayment.overpaidIn(order) : 0;
+  // Kept money STILL HELD: received above the bill, less what was refunded of it (the box never counts
+  // money already handed back, or a save would read the refund as a take-back).
+  const keptBack = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidIn)
+    ? Math.max(0, KhaytOrderPayment.overpaidIn(order) - (KhaytOrderPayment.overpaidRefunded ? KhaytOrderPayment.overpaidRefunded(order) : 0)) : 0;
   // The part of it this sheet kept itself (`manual:`): only that is taken back by lowering the figure.
   const keptMine = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidReceipts)
     ? KhaytOrderPayment.overpaidReceipts(order).filter((r) => String(r.key || '').startsWith('manual:'))
       .reduce((sum, r) => sum + (+r.amount || 0), 0) : 0;
-  if (keptBack > 0 && +order.paidAmount > 0) {
-    draft.paidAmount = Math.round((+order.paidAmount + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+  // What was HELD when the sheet opened (paid + kept still held): lib reads the save by its
+  // change from this (recordPayment `opening`, the delta rule), so an untouched save changes nothing.
+  // Added on lib's owedNow grid (lib/order-payment.js manualCap: 10^max(3, digits+1)), never at the display
+  // digits: a yen job owing 111.6 is paid in full at 111.6, not rounded up to 112 and asked about (the Mac agrees).
+  const payScale = Math.pow(10, Math.max(3, payDigits + 1));
+  const toMinor = (v) => Math.round((+v || 0) * payScale);
+  // Kept on that grid too, NOT rounded to the display digits (#3289 review MED): paid 211.6 yen + 50 is 261.6.
+  // lib rounds it to the unit itself when it reads the change (recordPayment `opening`).
+  const opening = toMinor((+order.paidAmount || 0) + keptBack) / payScale;
+  if (keptBack > 0) {
+    // A first payment's box starts at what is owed now; kept money is added to whatever the box starts at.
+    draft.paidAmount = Math.round(((+order.paidAmount > 0 ? +order.paidAmount : draft.paidAmount) + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
   }
+  // Where "Correct the total paid" opens: what the customer HAS paid (paid + kept still held), at the display
+  // digits; 0 on an unpaid job. A correction starts from the money taken, never from the bill, so an untouched
+  // save changes nothing (#3292 follow-up; it used to open at the bill on a first payment and save it as paid).
+  // It opens on `opening` itself, on lib's grid, never rounded to the display digits (#3317 review HIGH): paid
+  // 133.335 shown as 133.34 saved as a 0.005 change, lib rounded it to a cent, and a payment nobody took was
+  // recorded and emailed. Untouched, the box is the opening and the save changes nothing.
+  const totalStart = opening;
+  // lib's own reading of a save (lib/order-payment.js paymentDelta, the delta rule on the owedNow grid): the
+  // change from the opening, what it pays and what is above the bill, under half a unit no change at all. The
+  // sheet's Save, its over card and its Paid in full all read a figure through it, so what the sheet allows is
+  // exactly what the save writes (#3289 review HIGH; #3304 review: 400.4 yen + 718.3 in full is never "over by 1").
+  const halfD = 0.5 / Math.pow(10, payDigits);
+  const readSave = (total) => {
+    const m = KhaytOrderPayment.manualCap(order, { settings, clients, orders: printLog });
+    return KhaytOrderPayment.paymentDelta({ typed: total, opening, paidBefore: m.paidBefore, cap: m.cap, digits: payDigits });
+  };
+  const libDelta = (total) => readSave(total).delta;
+
+  // THIS PAYMENT (Turki, UI review Dec 13; Figma 284:151; the same on Mac and iPhone): the box is the money
+  // taken today, and it opens EMPTY. Save still sends ONE total, opening + this payment added in the
+  // currency's minor units, to the same recordPayment, so its delta IS this payment and every rule below
+  // (over what is owed, keep, price cut) reads it exactly as before. "Correct the total paid" switches to
+  // the old box (mode 'total'), where the figure is the total held and lowering it still works.
+  let payMode = 'this';
+  draft.thisPayment = null;          // null = empty
+  draft.paidAmount = opening;        // an empty box saves nothing new
+  // What is owed now, by the rule the save refuses with (lib/order-payment.js manualCap).
+  const owedNowFig = () => ((typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.manualCap)
+    ? KhaytOrderPayment.manualCap(order, { settings, clients, orders: printLog }).owedNow
+    : Math.max(0, fullAmount - (+order.paidAmount || 0) - (+order.giftCardDiscount || 0)));
+  // A figure for the box: at the currency's digits when that is exact (850.00), else as it is on the grid (111.6 yen).
+  const boxFigure = (v) => { const s = v.toFixed(payDigits); return +s === v ? s : String(v); };
+  // NOTHING PAID, NOTHING TYPED (#3317 review MED): correcting the total on a job with nothing paid to a total
+  // that is still nothing is no payment. recordPayment(0) on a job with no paidAt or method is not "the same
+  // record", so it stamped today, cash and paid-gross and sent payment_received. Save stays off for it.
+  const zeroOnZero = () => payMode === 'total' && toMinor(opening) === 0 && toMinor(draft.paidAmount) === 0;
+  // The total a payment saves: opening + it, on the grid.
+  const totalWith = (v) => (toMinor(opening) + toMinor(v)) / payScale;
+  // A payment is something to record only when the save would read it as a change (libDelta, above): 0.005
+  // owed in riyals rounds to no change, so Save stays off rather than saying "saved" and writing nothing.
+  const validFor = (v) => +v > 0 && libDelta(totalWith(v)) >= halfD;
+  const thisValid = () => draft.thisPayment != null && validFor(draft.thisPayment);
+  const syncThis = () => {
+    draft.paidAmount = thisValid() ? totalWith(draft.thisPayment) : opening;
+  };
+  // The two live lines under the box: what was paid so far, then what is owed after it (or how far above the bill).
+  const liveLines = () => {
+    const owed = toMinor(owedNowFig());
+    const after = owed - (thisValid() ? toMinor(draft.thisPayment) : 0);
+    return {
+      soFar: t('pay.paid_so_far', { amount: fmtPay(opening) }),
+      after: after >= 0 ? t('pay.owed_after', { amount: fmtPay(after / payScale) }) : t('pay.above_bill_by', { amount: fmtPay(-after / payScale) }),
+      above: after < 0,
+      owed: owed / payScale,
+      canFill: validFor(owed / payScale),   // Paid in full only when filling it saves something
+    };
+  };
 
   const methodOptions = ['cash','mada','transfer','stcpay','applepay','visa','other']
     .map(m => `<option value="${m}" ${draft.paymentMethod === m ? 'selected' : ''}>${escapeHtml(t('pay.method.' + m))}</option>`)
     .join('');
 
   const depositNote = (order.depositAmount || 0) > 0
-    ? `<p style="font-size:12px; color:var(--primary); margin:6px 0 0;">💰 ${escapeHtml(t('pay.deposit_on_file', { amt: fmtPrice(order.depositAmount) }))}</p>`
+    ? `<p style="font-size:var(--fs-meta, 12px); color:var(--primary); margin:6px 0 0;">${escapeHtml(t('pay.deposit_on_file', { amt: fmtPrice(order.depositAmount) }))}</p>`
     : '';
 
   function outstandingAmount() {
@@ -1395,18 +1569,31 @@ function openPaymentModal(orderId) {
     const giftCredit = +order.giftCardDiscount || 0;
     const owed = outstandingAmount();
     return `
-      ${keptBack > 0 ? `<p class="pay-kept-back" style="font-size:12px;color:var(--text-muted);margin:8px 0 0;">${escapeHtml(t('pay.kept_line', { kept: fmtPay(keptBack) }))}</p>` : ''}
-      ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">🎁 ${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPay(giftCredit)}</p>` : ''}
-      <p class="pay-outstanding" style="font-size:12px;color:var(--text-muted);margin:${giftCredit > 0 ? '4' : '8'}px 0 0;">
+      ${keptBack > 0 ? `<p class="pay-kept-back" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:8px 0 0;">${escapeHtml(t('pay.kept_line', { kept: fmtPay(keptBack) }))}</p>` : ''}
+      ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:var(--fs-meta, 12px);color:var(--success);margin:8px 0 0;">${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPay(giftCredit)}</p>` : ''}
+      ${payMode === 'total' ? `<p class="pay-outstanding" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:${giftCredit > 0 ? '4' : '8'}px 0 0;">
         ${escapeHtml(t('pay.outstanding'))}: <strong>${fmtPay(owed)}</strong>
-      </p>`;
+      </p>` : ''}`;
   }
 
+  const live0 = liveLines();
+  const curLabel = escapeHtml(payCode || currencySymbol());
   const bodyHtml = `
     <div class="inline-pair">
-      <div>
-        <label>${escapeHtml(t('pay.amount_paid'))} (${escapeHtml(payCode || currencySymbol())})</label>
-        <input type="number" data-f="paidAmount" min="0" step="${payStep}" value="${draft.paidAmount}">
+      <div id="_payThisBox">
+        <label for="_payThis">${escapeHtml(t('pay.this_payment'))} (${curLabel})</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="number" id="_payThis" data-f="thisPayment" min="0" step="${payStep}" value="" placeholder="${(0).toFixed(payDigits)}" style="flex:1;">
+          <button type="button" class="btn small ghost" id="_payInFull"${live0.canFill ? '' : ' disabled'}>${escapeHtml(t('pay.paid_in_full'))}</button>
+        </div>
+        <p class="pay-so-far" id="_paySoFar" style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:6px 0 0;">${escapeHtml(live0.soFar)}</p>
+        <p class="pay-after" id="_payAfter" style="font-size:var(--fs-meta, 12px);font-weight:500;margin:2px 0 0;">${escapeHtml(live0.after)}</p>
+        <button type="button" class="btn-link" id="_payCorrect" style="font-size:var(--fs-meta, 12px);margin-top:4px;padding:0;background:none;border:0;color:var(--primary);cursor:pointer;">${escapeHtml(t('pay.correct_total'))}</button>
+      </div>
+      <div id="_payTotalBox" hidden>
+        <label>${escapeHtml(t('pay.total_paid_so_far'))} (${curLabel})</label>
+        <input type="number" data-f="paidAmount" min="0" step="${payStep}" value="${opening}">
+        <button type="button" class="btn-link" id="_payBackThis" style="font-size:var(--fs-meta, 12px);margin-top:4px;padding:0;background:none;border:0;color:var(--primary);cursor:pointer;">${escapeHtml(t('pay.back_to_this_payment'))}</button>
       </div>
       <div>
         <label>${escapeHtml(t('pay.payment_method'))}</label>
@@ -1424,7 +1611,7 @@ function openPaymentModal(orderId) {
     </div>
     <div id="_payOver" class="pay-over" role="alert" hidden></div>
     <div id="_paySummary">${paySummaryHtml()}</div>
-    <p style="font-size:11.5px; color:var(--text-muted); margin:10px 0 0;">
+    <p style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin:10px 0 0;">
       ${escapeHtml(jobRef(order))} · ${escapeHtml(order.project)} · ${fmtPay(fullAmount)}
     </p>
     ${depositNote}
@@ -1440,19 +1627,27 @@ function openPaymentModal(orderId) {
     const m = P.manualCap(order, { settings, clients, orders: printLog });
     const half = 0.5 / Math.pow(10, payDigits);
     const live = !order.voidedAt && !order.creditedAt;
-    // Above the cap AND above what is kept: new money over the bill (the keep button).
-    // Above the cap but below cap + kept: refused (below_kept): lower to the cap, or keep the total.
-    const rest = Math.round((draft.paidAmount - m.cap - keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
-    const over = live && draft.paidAmount > m.cap + half && rest >= half;
-    // After a RAISE (paid short of the cap) the sheet's kept money shrinks to what is above the new cap,
-    // so a figure there is allowed (the lib's rule, #3097 re-review N4).
-    const shrinks = m.paidBefore < m.cap - half && keptMine > 0 && draft.paidAmount - m.cap - (keptBack - keptMine) > -half;
-    const between = live && draft.paidAmount > m.cap + half && rest <= -half && !shrinks;
+    // THE SAME DELTA AS THE SAVE (lib/order-payment.js recordPayment `opening`, #3187 review 1): the change
+    // from what the sheet opened at, never the figure alone.
+    // Read exactly as lib reads it (paymentDelta): the change on the owedNow grid, what the bill takes, the rest.
+    const reading = readSave(draft.paidAmount);
+    const { delta, toGrid } = reading;
+    const mineHeld = Math.min(keptMine, keptBack);   // the sheet's own kept money still held
+    // More than the bill takes: new money above it (the keep button) is lib's `extra`, so a bill of 1105.5 yen,
+    // or 718.3 owed on an off-unit 400.4, paid in full is never over.
+    const rest = reading.extra;
+    const over = live && rest >= half;
+    // Less than can be taken back (the sheet's own kept money and paid): refused (below_kept).
+    const between = live && delta < 0 && -delta > toGrid(mineHeld + m.paidBefore) + half;
+    // A take-back that reaches PAID (#3187 review 3): said, with its figure, and confirmed before Save. Typing
+    // the bill when the box also holds money kept for the customer lowers what is paid, never silently.
+    const lowers = live && !between && delta < 0 ? toGrid(-delta - mineHeld) : 0;
+    const confirmLower = lowers >= half && draft.lowerConfirmed !== true;
     // A save that would drop money already paid (a price cut or a carry below what was paid, #3109): said
     // BEFORE Save, by the rule the save refuses with (lib/order-payment.js paidAboveBill), and Save off.
     const cut = live && P.paidAboveBill ? P.paidAboveBill(order, draft.paidAmount, { settings, clients, orders: printLog,
       refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft.keepExcess === true }) : null;
-    box.hidden = !(over || between || cut);
+    box.hidden = !(over || between || cut || lowers >= half);
     if (cut && !cut.plan) {
       // The price is now below what was paid (item 80, Turki's decision B; Figma 257:151): ASKED, not
       // refused. Nothing changes until the shop picks. Both buttons go through the sheet's own Save.
@@ -1484,6 +1679,11 @@ function openPaymentModal(orderId) {
         draft.keepExcess = true;
         if (save) { save.disabled = false; save.click(); }
       });
+    } else if (lowers >= half && !between) {
+      box.innerHTML = `<b>${escapeHtml(t('pay.lowers_paid', { amount: fmtPay(lowers), kept: fmtPay(toGrid(keptBack - mineHeld)) }))}</b>`
+        + (draft.lowerConfirmed === true ? ''
+          : `<button type="button" class="btn small" id="_payLowerOk" style="margin-top:8px;align-self:flex-start;">${escapeHtml(t('pay.lowers_paid_confirm', { amount: fmtPay(lowers) }))}</button>`);
+      box.querySelector('#_payLowerOk')?.addEventListener('click', () => { draft.lowerConfirmed = true; showOver(modal); });
     } else if (between) {
       box.innerHTML = `<b>${escapeHtml(t('pay.below_kept_head', { kept: fmtPay(keptBack) }))}</b>`
         // Only the sheet's own kept money is taken back by lowering; money that came in online above the
@@ -1492,7 +1692,19 @@ function openPaymentModal(orderId) {
           ? t('pay.below_kept_sub', { total: fmtPay(m.cap + keptBack), cap: fmtPay(m.cap) })
           : t('pay.below_kept_sub_portal', { total: fmtPay(m.cap + keptBack) }))}</span>`;
     }
-    if (save) save.disabled = over || between || !!cut;
+    // This payment: Save waits for a payment above 0 (empty, 0 or below is nothing to record).
+    if (save) save.disabled = over || between || !!cut || confirmLower || (payMode === 'this' && !thisValid());
+    if (save && zeroOnZero()) save.disabled = true;   // nothing paid, nothing typed: no payment (above)
+  }
+  // The live lines under the box, as text (never markup).
+  function refreshLive(modal) {
+    const l = liveLines();
+    const soFar = modal.querySelector('#_paySoFar');
+    const after = modal.querySelector('#_payAfter');
+    if (soFar) soFar.textContent = l.soFar;
+    if (after) { after.textContent = l.after; after.style.color = l.above ? 'var(--danger)' : ''; }
+    const full = modal.querySelector('#_payInFull');
+    if (full) full.disabled = !l.canFill;
   }
   // ONE key for this sheet: saving it twice keeps the excess once (the lib dedupes on it).
   const sheetKey = 'manual:' + ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -1506,12 +1718,22 @@ function openPaymentModal(orderId) {
       modal.querySelectorAll('[data-f]').forEach(input => {
         input.addEventListener('input', () => {
           const rawVal = input.type === 'number' ? num(input.value, 0) : input.value;
-          if (input.dataset.f === 'paidAmount') {
+          if (input.dataset.f === 'thisPayment') {
+            // Empty reads as 0: Save is off until a payment above 0 is typed.
+            draft.thisPayment = rawVal;
+            syncThis();
+            draft.keepExcess = false;
+            draft.priceCutChoice = null;
+            draft.lowerConfirmed = false;
+            refreshLive(modal);
+            showOver(modal);
+          } else if (input.dataset.f === 'paidAmount') {
             // The field is the TOTAL paid. Above what is owed it is never cut in silence (Figma 223:175):
             // the box keeps what was typed, says the figure owed, and Save waits until it is within.
             draft.paidAmount = Math.max(0, rawVal);
             draft.keepExcess = false;   // a new figure is asked about again
             draft.priceCutChoice = null;
+            draft.lowerConfirmed = false;   // and a lowering confirmed again
             showOver(modal);
           } else {
             draft[input.dataset.f] = rawVal;
@@ -1519,6 +1741,35 @@ function openPaymentModal(orderId) {
         });
       });
       showOver(modal);
+      // Paid in full: the box takes exactly what is owed now (after gift credit, credit notes and carries).
+      modal.querySelector('#_payInFull')?.addEventListener('click', () => {
+        const owed = toMinor(owedNowFig()) / payScale;
+        const box = modal.querySelector('#_payThis');
+        if (box) { box.value = boxFigure(owed); box.dispatchEvent(new Event('input')); }
+      });
+      // Correct the total paid: the old box, the total held, prefilled; lowering a mistaken total still works.
+      const setMode = (m) => {
+        payMode = m;
+        const thisBox = modal.querySelector('#_payThisBox');
+        const totalBox = modal.querySelector('#_payTotalBox');
+        if (thisBox) thisBox.hidden = m !== 'this';
+        if (totalBox) totalBox.hidden = m !== 'total';
+        draft.thisPayment = null;
+        draft.paidAmount = m === 'total' ? totalStart : opening;
+        draft.keepExcess = false;
+        draft.priceCutChoice = null;
+        draft.lowerConfirmed = false;
+        const thisIn = modal.querySelector('#_payThis');
+        const totalIn = modal.querySelector('[data-f="paidAmount"]');
+        if (thisIn) thisIn.value = '';
+        if (totalIn) totalIn.value = boxFigure(totalStart);
+        refreshSummary();
+        refreshLive(modal);
+        showOver(modal);
+        (m === 'this' ? thisIn : totalIn)?.focus();
+      };
+      modal.querySelector('#_payCorrect')?.addEventListener('click', () => setMode('total'));
+      modal.querySelector('#_payBackThis')?.addEventListener('click', () => setMode('this'));
       const refreshSummary = () => {
         const el = modal.querySelector('#_paySummary');
         if (el) el.innerHTML = paySummaryHtml();
@@ -1531,10 +1782,22 @@ function openPaymentModal(orderId) {
         }
         if (typeof applyGiftCard === 'function' && applyGiftCard(orderId, code)) {
           refreshSummary();
-          const owed = outstandingAmount();
-          if (draft.paidAmount > owed) draft.paidAmount = owed;
-          const paidInput = modal.querySelector('[data-f="paidAmount"]');
-          if (paidInput) paidInput.value = draft.paidAmount;
+          if (payMode === 'this') {
+            // A payment above what is now owed comes down to it, as the total box always did.
+            const owedNow = toMinor(owedNowFig()) / payScale;
+            if (thisValid() && draft.thisPayment > owedNow) {
+              draft.thisPayment = owedNow;
+              const thisIn = modal.querySelector('#_payThis');
+              if (thisIn) thisIn.value = boxFigure(owedNow);
+            }
+            syncThis();
+            refreshLive(modal);
+          } else {
+            const owed = outstandingAmount();
+            if (draft.paidAmount > owed) draft.paidAmount = owed;
+            const paidInput = modal.querySelector('[data-f="paidAmount"]');
+            if (paidInput) paidInput.value = draft.paidAmount;
+          }
           // A gift card lowers what is owed: the refusal and Save are read again against it.
           showOver(modal);
           const codeInput = modal.querySelector('#_payGiftCode');
@@ -1547,12 +1810,17 @@ function openPaymentModal(orderId) {
       // This used to work it out inline from gift cards alone, so a payment on
       // an order that had been part-credited was written as partial and read
       // back as paid — by the row underneath it.
+      // This payment: nothing typed is nothing to save (Save is off; this holds if it is pressed anyway).
+      // A price-cut pick saves the figure as it stands, as it always did.
+      if (payMode === 'this' && !thisValid() && draft.priceCutChoice !== 'keep' && draft.priceCutChoice !== 'refund') return false;
+      if (zeroOnZero()) return false;   // Save is off; this holds if it is pressed anyway
       const out = PaymentRules().recordPayment(order, {
         amount: draft.paidAmount,
         method: draft.paymentMethod,
         paidAt: draft.paidAt,
         // One key per sheet AND figure: the same figure saved twice keeps once; another figure is its own.
         key: `${sheetKey}:${draft.paidAmount}`,
+        opening,
         // Above what is owed it is REFUSED, not quietly cut (Dev Hub, Dec 5): the cap is price + tax,
         // less what a carry covers. The sheet's second button asks to keep the rest as owed back
         // (keepExcessAsOwedBack, Dec 7); this app keeps overpaid money (overpaidWrites).
@@ -1614,9 +1882,19 @@ function openPaymentModal(orderId) {
   });
 }
 
-function clearPayment(orderId) {
+async function clearPayment(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  // The Orders Log's green ✓ used to wipe a payment in one click (UI review Dec 13, bug 2). It asks first and
+  // says how much, in the job's own currency and digits; Cancel is the default, and declining changes nothing.
+  const code = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
+    ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
+  const paid = +order.paidAmount || 0;
+  const job = typeof jobRef === 'function' ? jobRef(order) : order.id;
+  const amount = typeof fmtMoneyMinor === 'function' ? fmtMoneyMinor(paid, code) : String(paid);
+  const ok = await confirmModal(paid > 0 ? t('pay.clear_q', { amount, job }) : t('pay.clear_q_plain', { job }),
+    { okText: t('pay.clear_ok'), danger: true, focusCancel: true, title: t('pay.mark_unpaid') });
+  if (!ok) return;
   // The book, so an excess this job kept as owed back is checked against refunds and carries (lib rule).
   runPaymentEffects(order, PaymentRules().clearPayment(order, { today: localDateStr(), settings, clients, orders: printLog }).effects);
 }
@@ -1739,6 +2017,18 @@ function suggestDueDate() {
   return localDateStr(suggested);
 }
 
+/**
+ * The places a job's price is typed and kept at: its currency's (KWD 3, JPY 0, else 2), as the rule keeps
+ * it (lib/order-edit.js pricePlaces, lib/order-payment.js minorDigitsOf). The box stepped in cents, so a
+ * KWD price of 1.234 read as invalid there and was saved as 1.23.
+ */
+function editPricePlaces(order) {
+  const Pay = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment : null;
+  const d = Pay && typeof Pay.minorDigitsOf === 'function'
+    ? Pay.minorDigitsOf(order, { settings, clients: typeof clients !== 'undefined' ? clients : [] }) : 2;
+  return Number.isInteger(d) && d >= 0 && d <= 3 ? d : 2;
+}
+
 function openOrderEditor(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
@@ -1785,7 +2075,7 @@ function openOrderEditor(orderId) {
       <div class="order-photo-cell" data-pi="${i}">
         <img src="${safeImageSrc(ph.thumb)}" alt="">
         <button class="rm" data-act="rm-photo" data-pi="${i}" aria-label="Remove" title="Remove">×</button>
-        ${photoProduct && ph.thumb ? `<button type="button" class="to-product" data-act="photo-to-product" data-pi="${i}" title="${escapeHtml(t('oe.use_as_product_photo'))}" aria-label="${escapeHtml(t('oe.use_as_product_photo'))}">★</button>` : ''}
+        ${photoProduct && ph.thumb ? `<button type="button" class="to-product" data-act="photo-to-product" data-pi="${i}" title="${escapeHtml(t('oe.use_as_product_photo'))}" aria-label="${escapeHtml(t('oe.use_as_product_photo'))}">${_ofIco('star', '★', 14)}</button>` : ''}
       </div>`).join('');
     const adder = `<button type="button" class="order-photo-cell add" data-act="add-photo">${escapeHtml(t('oe.add_photo'))}</button>`;
     return cells + adder;
@@ -1796,7 +2086,7 @@ function openOrderEditor(orderId) {
          (renderer/quote-pay-link.js). Nothing when the job has none. */
       typeof payLinkLineHtml === 'function' ? payLinkLineHtml(order) : ''}
     <div style="display:flex; align-items:center; gap:12px; margin-top:0; margin-bottom:8px;">
-      <label style="margin:0; font-size:13px; white-space:nowrap;">${escapeHtml(t('oe.priority'))}</label>
+      <label style="margin:0; font-size:var(--fs-body, 13px); white-space:nowrap;">${escapeHtml(t('oe.priority'))}</label>
       <select data-f="priorityLevel" style="flex:1; max-width:160px;">
         <option value="normal"${draft.priorityLevel === 'normal' ? ' selected' : ''}>${escapeHtml(t('common.none') || 'Normal')}</option>
         <option value="high"${draft.priorityLevel === 'high' ? ' selected' : ''}>${escapeHtml(t('ord.priority_high'))}</option>
@@ -1805,7 +2095,7 @@ function openOrderEditor(orderId) {
     </div>
     ${operators.length > 0 ? `
     <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
-      <label style="margin:0; font-size:13px; white-space:nowrap;">${escapeHtml(t('op.assigned'))}</label>
+      <label style="margin:0; font-size:var(--fs-body, 13px); white-space:nowrap;">${escapeHtml(t('op.assigned'))}</label>
       <select id="oeOperator" style="flex:1; max-width:220px;">
         <option value="">${escapeHtml(t('op.unassigned'))}</option>
         ${operators.filter(o => o.active !== false).map(o => `<option value="${escapeHtml(o.id)}"${draft.operatorId === o.id ? ' selected' : ''}>${escapeHtml(o.name)}${o.role ? ' · ' + escapeHtml(o.role) : ''}</option>`).join('')}
@@ -1829,7 +2119,7 @@ function openOrderEditor(orderId) {
       if (!mach || !mach.compatMaterials || mach.compatMaterials.length === 0) return '';
       const isCompat = mach.compatMaterials.some(m => order.material.toLowerCase().includes(m.toLowerCase()));
       if (isCompat) return '';
-      return `<div style="background:rgba(245,166,35,0.12);border:1px solid rgba(245,166,35,0.4);border-radius:6px;padding:8px 12px;font-size:12.5px;color:var(--warning);margin-bottom:8px;">
+      return `<div style="background:rgba(245,166,35,0.12);border:1px solid rgba(245,166,35,0.4);border-radius:var(--r-sm, 6px);padding:8px 12px;font-size:var(--fs-meta, 12.5px);color:var(--warning);margin-bottom:8px;">
         ⚠ ${escapeHtml(order.material)} ${escapeHtml(t('mach.compat_warn'))} <em>${escapeHtml(mach.name)}</em> (supports: ${escapeHtml(mach.compatMaterials.join(', '))})
       </div>`;
     })()}
@@ -1839,7 +2129,7 @@ function openOrderEditor(orderId) {
       licenceAtSaleHtml((order.parts || []).map((p) => p && p.printFileId))}
     <label style="margin-top:14px;">${escapeHtml(t('oe.due_date'))}</label>
     <input type="date" data-f="dueDate" value="${escapeHtml(draft.dueDate)}" style="max-width:180px;">
-    <small id="oe_due_hint" style="color:var(--text-muted);display:none;margin-top:3px;">📅 ${escapeHtml(t('ord.due_suggestion'))}</small>
+    <small id="oe_due_hint" style="color:var(--text-muted);display:none;margin-top:3px;">${escapeHtml(t('ord.due_suggestion'))}</small>
 
     <!-- A workshop prints things that are not jobs. Marking one keeps it out of
          the money without pretending it never ran: it still wears the nozzle and
@@ -1872,7 +2162,7 @@ function openOrderEditor(orderId) {
       if (!order.clientId || !settings.loyaltyEnabled) return '';
       const tier = getClientTier(order.clientId);
       if (!tier || !tier.discountPct) return '';
-      return `<div style="padding:8px 12px;background:rgba(43,182,115,0.1);border:1px solid rgba(43,182,115,0.3);border-radius:6px;font-size:12.5px;margin-top:10px;">
+      return `<div style="padding:8px 12px;background:rgba(43,182,115,0.1);border:1px solid rgba(43,182,115,0.3);border-radius:var(--r-sm, 6px);font-size:var(--fs-meta, 12.5px);margin-top:10px;">
         <span class="loyalty-tier-badge tier-${escapeHtml(tier.name.toLowerCase().replace(/\s+/g,''))}">${escapeHtml(tier.name)}</span>
         ${escapeHtml(t('oe.tier_discount') || 'Loyalty discount applied')}: <strong>${tier.discountPct}%</strong>
         <button type="button" id="btnApplyTierDiscount" class="btn small" style="margin-inline-start:8px;">Apply ${tier.discountPct}% discount</button>
@@ -1889,7 +2179,7 @@ function openOrderEditor(orderId) {
       </div>
       <div>
         <label style="margin-top:0;">${escapeHtml(t('pe.price_override'))} (${currencySymbol()})</label>
-        <input type="number" data-f="priceOverride" min="0" step="0.01" placeholder="${escapeHtml(fmtMoney(+order.price || 0))}"
+        <input type="number" data-f="priceOverride" min="0" step="${1 / Math.pow(10, editPricePlaces(order))}" placeholder="${escapeHtml((+order.price || 0).toFixed(editPricePlaces(order)))}"
                title="${escapeHtml(t('pe.price_override_hint') || '')}">
       </div>
     </div>
@@ -1906,16 +2196,16 @@ function openOrderEditor(orderId) {
     <textarea data-f="notes" rows="3" style="resize:vertical; min-height:60px;" placeholder="${escapeHtml(t('oe.notes_ph'))}">${escapeHtml(draft.notes)}</textarea>
 
     <label style="margin-top:14px;">${escapeHtml(t('oe.internal_notes'))}</label>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 5px;">🔒 ${escapeHtml(t('oe.internal_notes_ph'))}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:2px 0 5px;">${escapeHtml(t('oe.internal_notes_ph'))}</p>
     <textarea data-f="internalNotes" rows="2" style="resize:vertical; min-height:48px; border-color:var(--border-soft); background:rgba(0,0,0,0.03);" placeholder="${escapeHtml(t('oe.internal_notes_ph'))}">${escapeHtml(draft.internalNotes)}</textarea>
 
     <label style="margin-top:14px;">${escapeHtml(t('oe.invoice_notes'))}</label>
-    <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 5px;">${escapeHtml(t('oe.invoice_notes_hint'))}</p>
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:2px 0 5px;">${escapeHtml(t('oe.invoice_notes_hint'))}</p>
     <textarea data-f="invoiceNotes" rows="2" style="resize:vertical; min-height:48px;" placeholder="${escapeHtml(t('oe.invoice_notes_ph'))}">${escapeHtml(draft.invoiceNotes)}</textarea>
 
     <label style="margin-top:14px;">${escapeHtml(t('tag.label'))}</label>
-    <input type="text" data-f="tags" value="${escapeHtml(draft.tags.join(', '))}" placeholder="${escapeHtml(t('tag.ph'))}" style="font-size:13px;">
-    <p style="font-size:11.5px;color:var(--text-muted);margin:3px 0 0;">${escapeHtml(t('tag.hint'))}</p>
+    <input type="text" data-f="tags" value="${escapeHtml(draft.tags.join(', '))}" placeholder="${escapeHtml(t('tag.ph'))}" style="font-size:var(--fs-body, 13px);">
+    <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:3px 0 0;">${escapeHtml(t('tag.hint'))}</p>
 
     <label style="margin-top:18px;">${escapeHtml(t('oe.photos'))}</label>
     <div class="order-photo-strip" id="orderPhotos">${photosHtml()}</div>
@@ -1932,10 +2222,10 @@ function openOrderEditor(orderId) {
     <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <label style="margin-top:0; display:flex; align-items:center; justify-content:space-between;">
         <span>${escapeHtml(t('ord.vault_files'))}</span>
-        ${window.hubAPI?.pickFile ? `<button id="btnAddVaultFile" class="btn small" type="button">📁 ${escapeHtml(t('ord.vault_add'))}</button>` : ''}
+        ${window.hubAPI?.pickFile ? `<button id="btnAddVaultFile" class="btn small" type="button">${_ofIcoL('folder', '📁')}${escapeHtml(t('ord.vault_add'))}</button>` : ''}
       </label>
       <div id="vaultFilesList"></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('ord.status_page_path'))}: userData/status-pages/${escapeHtml(order.id)}.html</div>
+      <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin-top:4px;">${escapeHtml(t('ord.status_page_path'))}: userData/status-pages/${escapeHtml(order.id)}.html</div>
     </div>
 
     ${(() => {
@@ -1946,7 +2236,7 @@ function openOrderEditor(orderId) {
         const dateStr = d.toLocaleDateString(localeTag(), { day: '2-digit', month: 'short', year: 'numeric' });
         const timeStr = d.toTimeString().slice(0, 5);
         return `<div class="status-timeline-row">
-          <span class="badge ${escapeHtml(h.status)}" style="font-size:10px;">${escapeHtml(t('queue.' + h.status))}</span>
+          <span class="badge ${escapeHtml(h.status)}" style="font-size:var(--fs-eyebrow, 10px);">${escapeHtml(t('queue.' + h.status))}</span>
           <span class="st-date">${escapeHtml(dateStr)} ${escapeHtml(timeStr)}</span>
         </div>`;
       }).join('');
@@ -1957,7 +2247,7 @@ function openOrderEditor(orderId) {
     })()}
 
     <details style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
-      <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-dim); user-select:none; padding:2px 0; margin-bottom:10px;">${escapeHtml(t('oe.actual_timestamps'))}</summary>
+      <summary style="cursor:pointer; font-size:var(--fs-meta, 12.5px); font-weight:600; color:var(--text-dim); user-select:none; padding:2px 0; margin-bottom:10px;">${escapeHtml(t('oe.actual_timestamps'))}</summary>
       <div class="inline-pair">
         <div>
           <label style="margin-top:0;">${escapeHtml(t('oe.printing_started_at'))}</label>
@@ -1972,7 +2262,7 @@ function openOrderEditor(orderId) {
 
     <div data-simple-pro="paymentPlans" id="oeInstalmentsBlock" style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
-        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${escapeHtml(t('inst.title'))}</label>
+        <label style="margin:0; flex:1; font-size:var(--fs-meta, 12.5px); font-weight:600;">${escapeHtml(t('inst.title'))}</label>
         ${/* The plan is edited in the job page's payment plan dialog now
              (lib/payment-plan.js applyPlan: over-owed, paid rows locked). Here
              it is shown read-only and this editor never writes it (money
@@ -1985,11 +2275,11 @@ function openOrderEditor(orderId) {
     ${(order.parts && order.parts.length > 0) ? `
     <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <label style="margin-top:0; font-weight:600;">${escapeHtml(t('ord.parts_colours'))}</label>
-      <p style="font-size:11.5px;color:var(--text-muted);margin:2px 0 8px;">${escapeHtml(t('ord.parts_colours_hint'))}</p>
+      <p style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);margin:2px 0 8px;">${escapeHtml(t('ord.parts_colours_hint'))}</p>
       <div id="oePartsColourList">
         ${order.parts.map((p, i) => `
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-          <span style="font-size:12.5px;color:var(--text-dim);min-width:120px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name || ('Part ' + (i+1)))}</span>
+          <span style="font-size:var(--fs-meta, 12.5px);color:var(--text-dim);min-width:120px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name || ('Part ' + (i+1)))}</span>
           <input type="text" class="oe-part-colour" data-pi="${i}" list="oePartColourDL"
             value="${escapeHtml(p.colour || '')}"
             placeholder="${escapeHtml(t('ord.part_colour'))}"
@@ -2005,13 +2295,13 @@ function openOrderEditor(orderId) {
 
     <div class="pro-only" data-simple-pro="proforma" style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
-        <label style="margin:0; flex:1; font-size:12.5px; font-weight:600;">${escapeHtml(t('ord.milestone_invoices'))}${(order.milestoneInvoices && order.milestoneInvoices.length > 0) ? ` <span style="font-size:11px;color:var(--primary);">(${order.milestoneInvoices.length})</span>` : ''}</label>
+        <label style="margin:0; flex:1; font-size:var(--fs-meta, 12.5px); font-weight:600;">${escapeHtml(t('ord.milestone_invoices'))}${(order.milestoneInvoices && order.milestoneInvoices.length > 0) ? ` <span style="font-size:var(--fs-eyebrow, 11px);color:var(--primary);">(${order.milestoneInvoices.length})</span>` : ''}</label>
         <button class="btn ghost small" id="oeOpenMilestones" type="button" data-act="milestone-invoices" data-id="${escapeHtml(order.id)}">${escapeHtml(t('ord.milestone_manage'))}</button>
       </div>
       ${(order.milestoneInvoices || []).length > 0 ? `
-      <div style="font-size:12px;color:var(--text-muted);">
+      <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);">
         ${order.milestoneInvoices.map(m => `<div style="padding:4px 0; border-bottom:1px solid var(--border-soft);">${escapeHtml(m.label || '')} — ${fmtPrice(m.amount || 0)}${m.paidAt ? ' ✓' : ''}</div>`).join('')}
-      </div>` : `<p style="font-size:12px;color:var(--text-muted);margin:0;">${escapeHtml(t('ord.no_milestones'))}</p>`}
+      </div>` : `<p style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin:0;">${escapeHtml(t('ord.no_milestones'))}</p>`}
     </div>
 
     ${(settings.customFields || []).length > 0 ? `
@@ -2026,8 +2316,8 @@ function openOrderEditor(orderId) {
     ${typeof pluginEditorHtml === 'function' ? pluginEditorHtml('order', order) : ''}
 
     <details style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
-      <summary style="font-size:12.5px; font-weight:600; cursor:pointer; color:var(--primary);">
-        💬 Internal Notes${(order.comments || []).length > 0 ? ` <span style="background:var(--primary);color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;">${(order.comments || []).length}</span>` : ''}
+      <summary style="font-size:var(--fs-meta, 12.5px); font-weight:600; cursor:pointer; color:var(--primary);">
+        Internal Notes${(order.comments || []).length > 0 ? ` <span style="background:var(--primary);color:#fff;border-radius:var(--r-md, 10px);padding:1px 7px;font-size:var(--fs-eyebrow, 11px);">${(order.comments || []).length}</span>` : ''}
       </summary>
       <div id="orderCommentsSection" style="margin-top:12px;"></div>
     </details>
@@ -2149,12 +2439,12 @@ function openOrderEditor(orderId) {
         try {
           const files = await window.hubAPI.listVaultFiles(order.id);
           if (!files || files.length === 0) {
-            vaultListEl.innerHTML = `<div style="color:var(--text-muted);font-size:12px;padding:4px 0;">${escapeHtml(t('ord.vault_empty'))}</div>`;
+            vaultListEl.innerHTML = `<div style="color:var(--text-muted);font-size:var(--fs-meta, 12px);padding:4px 0;">${escapeHtml(t('ord.vault_empty'))}</div>`;
             return;
           }
           vaultListEl.innerHTML = files.map(f => `
             <div class="vault-file-row">
-              <span class="vf-name" title="${escapeHtml(f.filename)}">📄 ${escapeHtml(f.filename)}</span>
+              <span class="vf-name" title="${escapeHtml(f.filename)}">${escapeHtml(f.filename)}</span>
               <span class="vf-size">${(f.size / 1024).toFixed(1)} KB</span>
               <button class="btn small" data-act-vault="open" data-path="${escapeHtml(f.fullPath)}">${escapeHtml(t('ord.vault_open'))}</button>
               <button class="btn danger small" data-act-vault="del" data-path="${escapeHtml(f.fullPath)}">${escapeHtml(t('ord.vault_delete'))}</button>
@@ -2171,7 +2461,7 @@ function openOrderEditor(orderId) {
                 // Returns false when the unlink actually failed (locked file, permissions).
                 const gone = await window.hubAPI.deleteVaultFile(btn.dataset.path);
                 if (gone === false) {
-                  toast('⚠ ' + (t('ord.vault_delete_failed') || 'Could not delete that file — it may be open in another program'), 'error', 6000);
+                  toast((t('ord.vault_delete_failed') || 'Could not delete that file — it may be open in another program'), 'error', 6000);
                   return;
                 }
                 refreshVaultFiles();
@@ -2195,14 +2485,14 @@ function openOrderEditor(orderId) {
             // on a NAS, an external drive, or a customer's USB stick.
             const res = await window.hubAPI.copyFileToVault(srcPath, order.id);
             if (!res || res.ok === false) {
-              toast('⚠ ' + (res && res.error ? res.error : (t('ord.vault_add_failed') || 'Could not attach that file')), 'error', 6000);
+              toast((res && res.error ? res.error : (t('ord.vault_add_failed') || 'Could not attach that file')), 'error', 6000);
               return;
             }
             refreshVaultFiles();
-            toast(`📁 ${t('ord.vault_files')}`, 'success');
+            toast(t('ord.vault_files'), 'success');
           } catch (e) {
             console.error('vault add error', e);
-            toast('⚠ ' + (t('ord.vault_add_failed') || 'Could not attach that file'), 'error', 6000);
+            toast((t('ord.vault_add_failed') || 'Could not attach that file'), 'error', 6000);
           }
         });
       }
@@ -2244,23 +2534,25 @@ function openOrderEditor(orderId) {
       function renderInstalments() {
         if (!instListEl) return;
         if (draft.instalments.length === 0) {
-          instListEl.innerHTML = `<div style="color:var(--text-muted); font-size:12.5px; padding:4px 0;">${escapeHtml(t('inst.unpaid'))}</div>`;
+          instListEl.innerHTML = `<div style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px); padding:4px 0;">${escapeHtml(t('inst.unpaid'))}</div>`;
           return;
         }
-        const paidTotal = draft.instalments.filter(ins => ins.paid).reduce((s, ins) => s + (+ins.amount || 0), 0);
+        // What the paid rows hold (a row collected short holds less than its figure: rowTaken).
+        const takenOf = (ins) => (typeof KhaytPaymentPlan !== 'undefined' && KhaytPaymentPlan.rowTaken ? KhaytPaymentPlan.rowTaken(ins) : (+ins.amount || 0));
+        const paidTotal = draft.instalments.filter(ins => ins.paid).reduce((s, ins) => s + takenOf(ins), 0);
         const totalAmt  = draft.instalments.reduce((s, ins) => s + (+ins.amount || 0), 0);
         instListEl.innerHTML = `
-          <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">
+          <div style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin-bottom:8px;">
             ${escapeHtml(t('inst.progress', { paid: fmtMoney(paidTotal), total: fmtMoney(totalAmt) }))}
           </div>
           ${draft.instalments.map((ins, i) => `
             <div class="instalment-row${ins.paid ? ' paid' : ''}">
               <span class="inst-label">
-                <input type="text" class="inst-note-inp" data-ii="${i}" disabled value="${escapeHtml(ins.note || '')}" placeholder="${escapeHtml(t('inst.note'))}" style="width:120px; font-size:12px; border:1px solid var(--border); background:var(--surface-2); border-radius:4px; padding:2px 6px; color:var(--text);">
+                <input type="text" class="inst-note-inp" data-ii="${i}" disabled value="${escapeHtml(ins.note || '')}" placeholder="${escapeHtml(t('inst.note'))}" style="width:120px; font-size:var(--fs-meta, 12px); border:1px solid var(--border); background:var(--surface-2); border-radius:var(--r-sm, 4px); padding:2px 6px; color:var(--text);">
                 ${ins.dueDate ? `<span class="inst-due">${escapeHtml(ins.dueDate)}</span>` : ''}
               </span>
-              <input type="number" class="inst-amt-inp" data-ii="${i}" disabled value="${ins.amount || ''}" min="0" step="0.01" style="width:80px; font-size:12px; border:1px solid var(--border); background:var(--surface-2); border-radius:4px; padding:2px 6px; color:var(--text);">
-              <input type="date" class="inst-due-inp" data-ii="${i}" disabled value="${escapeHtml(ins.dueDate || '')}" style="font-size:11px; border:1px solid var(--border); background:var(--surface-2); border-radius:4px; padding:2px 4px; color:var(--text);">
+              <input type="number" class="inst-amt-inp" data-ii="${i}" disabled value="${ins.amount || ''}" min="0" step="0.01" style="width:80px; font-size:var(--fs-meta, 12px); border:1px solid var(--border); background:var(--surface-2); border-radius:var(--r-sm, 4px); padding:2px 6px; color:var(--text);">
+              <input type="date" class="inst-due-inp" data-ii="${i}" disabled value="${escapeHtml(ins.dueDate || '')}" style="font-size:var(--fs-eyebrow, 11px); border:1px solid var(--border); background:var(--surface-2); border-radius:var(--r-sm, 4px); padding:2px 4px; color:var(--text);">
               ${/* No "Mark paid" here any more (Dev Hub, Nov 18): it ticked a row and the
                    save rewrote paidAmount with no payment behind it. A row is paid by
                    Record payment in the job page's payment plan (lib/payment-plan.js
@@ -2300,7 +2592,9 @@ function openOrderEditor(orderId) {
         // plan generated on the 31st from skipping February, both live in
         // lib/payment-plan.js — so the macOS app offers the same plan rather
         // than a second copy of this arithmetic.
-        const schedule = KhaytPaymentPlan.monthlyPlan({ owed: total });
+        // At the job currency's places (a dinar has three, a yen none: #3192 review).
+        const places = KhaytPaymentPlan.digitsFor ? KhaytPaymentPlan.digitsFor(order, { settings, clients: typeof clients !== 'undefined' ? clients : [] }) : 2;
+        const schedule = KhaytPaymentPlan.monthlyPlan({ owed: total, digits: places });
         draft.instalments = schedule.map((s, i) => ({ id: uid('INS'), amount: s.amount, dueDate: s.dueDate, note: '', paid: false, paidAt: null }));
         // The cash the order ALREADY held when this plan was built. The save path
         // needs it to add instalment payments to the deposit rather than taking
@@ -2405,7 +2699,7 @@ function openOrderEditor(orderId) {
       carrierTrackBtn.className = 'btn ghost small';
       carrierTrackBtn.type = 'button';
       carrierTrackBtn.title = 'Open tracking page';
-      carrierTrackBtn.textContent = '🔗 Track';
+      carrierTrackBtn.textContent = 'Track';
       carrierTrackBtn.style.cssText = 'margin-top:6px;';
       const trackRow = modal.querySelector('[data-f="trackingNumber"]')?.parentNode;
       if (trackRow) trackRow.appendChild(carrierTrackBtn);
@@ -2458,7 +2752,7 @@ function openOrderEditor(orderId) {
         const next = { discountPct: draft.discountPct, shippingCost: draft.shippingCost, extraLines: draft.extraLines };
         if (typed !== '') next.price = Math.max(0, +typed || 0);
         const trial = JSON.parse(JSON.stringify(order));
-        const verdict = EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings });
+        const verdict = EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings, clients: typeof clients !== 'undefined' ? clients : [] });
         if (!verdict.ok && verdict.reason === 'paid_exceeds_price') {
           const code = KhaytOrderMoney.orderCurrency ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
           oeShowRefusal(t('oe.paid_exceeds_price', { paid: fmtMoneyIn(+order.paidAmount || 0, code) }));
@@ -2473,7 +2767,7 @@ function openOrderEditor(orderId) {
         const msgs = ocWarnings.map(w =>
           t('inv.overcommit_confirm', { name: w.spoolName, needed: Math.round(w.needed), available: Math.round(w.available) })
         ).join('\n');
-        const ok = await confirmModal('⚠️ ' + msgs, { danger: false });
+        const ok = await confirmModal(msgs, { danger: false });
         if (!ok) return false;
       }
 
@@ -2587,7 +2881,7 @@ function openOrderEditor(orderId) {
       if (typedPrice !== '') {
         // Its effects are the editor's own (save, render, toast) plus a republish, which the
         // editor's save below does for any money change.
-        EditRules().applyEdit(order, { price: Math.max(0, +typedPrice || 0) }, { now: Date.now(), id: uid('edit'), settings });
+        EditRules().applyEdit(order, { price: Math.max(0, +typedPrice || 0) }, { now: Date.now(), id: uid('edit'), settings, clients: typeof clients !== 'undefined' ? clients : [] });
       }
       // Persist extra lines (after price recalculation to use correct prev
       // values). A reprice has already written them with each percentage
@@ -2636,8 +2930,8 @@ function openBatchPlannerModal() {
     return `<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;border:1px solid transparent;transition:background .1s;" class="batch-row">
       <input type="checkbox" class="batch-cb" data-id="${o.id}" data-time="${+o.printTime || 0}" data-weight="${totalWeight.toFixed(1)}" data-mat="${escapeHtml(matNames)}" style="margin-top:2px;width:auto;flex-shrink:0;">
       <div style="flex:1;">
-        <div style="font-weight:600;font-size:13px;">${escapeHtml(o.project || jobRef(o))}</div>
-        <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(jobRef(o))} · ${o.printTime}h · ${Math.round(totalWeight)}g${matNames ? ' · ' + escapeHtml(matNames) : ''}${machine ? ' · <span style="color:' + safeCssColor(machine.color) + ';">' + escapeHtml(machine.name) + '</span>' : ''}</div>
+        <div style="font-weight:600;font-size:var(--fs-body, 13px);">${escapeHtml(o.project || jobRef(o))}</div>
+        <div style="font-size:var(--fs-meta, 11.5px);color:var(--text-muted);">${escapeHtml(jobRef(o))} · ${o.printTime}h · ${Math.round(totalWeight)}g${matNames ? ' · ' + escapeHtml(matNames) : ''}${machine ? ' · <span style="color:' + safeCssColor(machine.color) + ';">' + escapeHtml(machine.name) + '</span>' : ''}</div>
       </div>
       <span style="font-weight:600;color:var(--success);white-space:nowrap;">${fmtOrderPrice(o.price, o)}</span>
     </label>`;
@@ -2645,7 +2939,7 @@ function openBatchPlannerModal() {
 
   const bodyHtml = `
     <div style="margin-bottom:10px;display:flex;align-items:center;gap:10px;">
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:var(--fs-body, 13px);">
         <input type="checkbox" id="batchSelectAll" style="width:auto;">
         <span>${escapeHtml(t('batch.select_all') || 'Select all')}</span>
       </label>
@@ -2653,13 +2947,13 @@ function openBatchPlannerModal() {
     <div style="max-height:300px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:4px 0;margin-bottom:14px;">
       ${rowsHtml}
     </div>
-    <div id="batchSummary" style="background:var(--bg-elev);border-radius:var(--radius);padding:12px 16px;font-size:13px;min-height:64px;">
+    <div id="batchSummary" style="background:var(--bg-elev);border-radius:var(--radius);padding:12px 16px;font-size:var(--fs-body, 13px);min-height:64px;">
       <span style="color:var(--text-muted);">${escapeHtml(t('batch.select_hint') || 'Select orders to see totals')}</span>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
-      <button type="button" id="batchSuggest" class="btn small primary">🧩 ${escapeHtml(t('batch.suggest') || 'Suggest plates')}</button>
-      <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:4px;">${escapeHtml(t('batch.max_hours') || 'Max h/plate')} <input type="number" id="batchMaxHours" min="1" step="1" value="24" style="width:60px;"></label>
-      <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:4px;">${escapeHtml(t('batch.max_grams') || 'Max g/plate')} <input type="number" id="batchMaxGrams" min="1" step="50" value="1000" style="width:74px;"></label>
+      <button type="button" id="batchSuggest" class="btn small primary">${escapeHtml(t('batch.suggest') || 'Suggest plates')}</button>
+      <label style="font-size:var(--fs-meta, 12px);color:var(--text-muted);display:flex;align-items:center;gap:4px;">${escapeHtml(t('batch.max_hours') || 'Max h/plate')} <input type="number" id="batchMaxHours" min="1" step="1" value="24" style="width:60px;"></label>
+      <label style="font-size:var(--fs-meta, 12px);color:var(--text-muted);display:flex;align-items:center;gap:4px;">${escapeHtml(t('batch.max_grams') || 'Max g/plate')} <input type="number" id="batchMaxGrams" min="1" step="50" value="1000" style="width:74px;"></label>
     </div>
     <div id="batchPlates" style="margin-top:12px;"></div>`;
 
@@ -2695,13 +2989,13 @@ function openBatchPlannerModal() {
           if (name) matMap[name] = (matMap[name] || 0) + 1;
         });
       });
-      const matHtml = Object.entries(matMap).map(([name, cnt]) => `<span style="background:var(--bg-card);padding:2px 8px;border-radius:10px;font-size:11px;">${escapeHtml(name)} ×${cnt}</span>`).join(' ');
+      const matHtml = Object.entries(matMap).map(([name, cnt]) => `<span style="background:var(--bg-card);padding:2px 8px;border-radius:var(--r-md, 10px);font-size:var(--fs-eyebrow, 11px);">${escapeHtml(name)} ×${cnt}</span>`).join(' ');
       summary.innerHTML = `
         <div style="display:flex;flex-wrap:wrap;gap:20px;margin-bottom:8px;">
-          <div><div style="font-size:18px;font-weight:700;">${checked.length}</div><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('batch.orders') || 'Orders')}</div></div>
-          <div><div style="font-size:18px;font-weight:700;">${totalTime.toFixed(1)}h</div><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('batch.print_time') || 'Print time')}</div></div>
-          <div><div style="font-size:18px;font-weight:700;">${Math.round(totalWeight)}g</div><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('batch.total_weight') || 'Total weight')}</div></div>
-          <div><div style="font-size:18px;font-weight:700;color:var(--success);">${fmtMoney(totalRev)}</div><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('batch.revenue') || 'Revenue')}</div></div>
+          <div><div style="font-size:var(--fs-figure, 18px);font-weight:700;">${checked.length}</div><div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('batch.orders') || 'Orders')}</div></div>
+          <div><div style="font-size:var(--fs-figure, 18px);font-weight:700;">${totalTime.toFixed(1)}h</div><div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('batch.print_time') || 'Print time')}</div></div>
+          <div><div style="font-size:var(--fs-figure, 18px);font-weight:700;">${Math.round(totalWeight)}g</div><div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('batch.total_weight') || 'Total weight')}</div></div>
+          <div><div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--success);">${fmtMoney(totalRev)}</div><div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('batch.revenue') || 'Revenue')}</div></div>
         </div>
         ${matHtml ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${matHtml}</div>` : ''}`;
     }
@@ -2732,12 +3026,12 @@ function openBatchPlannerModal() {
       const maxHours = Math.max(1, num(document.getElementById('batchMaxHours')?.value, 24));
       const maxGrams = Math.max(1, num(document.getElementById('batchMaxGrams')?.value, 1000));
       const { plates } = KhaytPlateNesting.planPlates(jobs, { maxHours, maxGrams });
-      if (!plates.length) { out.innerHTML = `<span style="color:var(--text-muted);font-size:12.5px;">${escapeHtml(t('batch.select_hint') || 'Select orders first')}</span>`; return; }
-      out.innerHTML = `<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml((t('batch.plates_n', { n: plates.length }) || `${plates.length} suggested plate(s)`))}</div>`
+      if (!plates.length) { out.innerHTML = `<span style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);">${escapeHtml(t('batch.select_hint') || 'Select orders first')}</span>`; return; }
+      out.innerHTML = `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:6px;">${escapeHtml((t('batch.plates_n', { n: plates.length }) || `${plates.length} suggested plate(s)`))}</div>`
         + plates.map((p, i) => `
         <div style="border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;margin-bottom:8px;${p.oversize ? 'border-color:var(--warning,#d97706);' : ''}">
-          <div style="font-size:12.5px;font-weight:600;margin-bottom:4px;">${escapeHtml(t('batch.plate') || 'Plate')} ${i + 1}${p.material ? ' · ' + escapeHtml(p.material) : ''} <span style="color:var(--text-muted);font-weight:400;">· ${p.hours}h · ${p.grams}g${p.oversize ? ' · ⚠ ' + escapeHtml(t('batch.oversize') || 'oversize') : ''}</span></div>
-          <div style="font-size:12px;color:var(--text-soft,#c8ccd2);">${p.jobs.map(j => escapeHtml(j.project)).join(' · ')}</div>
+          <div style="font-size:var(--fs-meta, 12.5px);font-weight:600;margin-bottom:4px;">${escapeHtml(t('batch.plate') || 'Plate')} ${i + 1}${p.material ? ' · ' + escapeHtml(p.material) : ''} <span style="color:var(--text-muted);font-weight:400;">· ${p.hours}h · ${p.grams}g${p.oversize ? ' · ⚠ ' + escapeHtml(t('batch.oversize') || 'oversize') : ''}</span></div>
+          <div style="font-size:var(--fs-meta, 12px);color:var(--text-soft,#c8ccd2);">${p.jobs.map(j => escapeHtml(j.project)).join(' · ')}</div>
         </div>`).join('');
     });
   });
@@ -2805,7 +3099,7 @@ function openOrderTimeline(orderId) {
       <div class="timeline-content">
         <span class="timeline-status" style="color:${s.color};">${escapeHtml(s.statusLabel)}</span>
         <span class="timeline-time">${escapeHtml(s.localAt)}</span>
-        ${!s.isLast ? `<span class="timeline-dur">⏱ ${escapeHtml(s.durStr)}</span>` : '<span class="timeline-dur" style="color:var(--text-muted);font-style:italic;">(current)</span>'}
+        ${!s.isLast ? `<span class="timeline-dur">${_ofIcoL('clock', '⏱', 12)}${escapeHtml(s.durStr)}</span>` : '<span class="timeline-dur" style="color:var(--text-muted);font-style:italic;">(current)</span>'}
       </div>
     </div>`).join('');
 
@@ -2815,12 +3109,12 @@ function openOrderTimeline(orderId) {
   const overlay = appendStackedModal(`
     <div class="modal modal-form" style="max-width:480px;width:100%;">
       <div class="modal-header">
-        <h3 id="modalTitle" style="margin:0;font-size:15px;">🕐 ${escapeHtml(t('ord.timeline_title'))} — ${escapeHtml(order.project || jobRef(order))}</h3>
+        <h3 id="modalTitle" style="margin:0;font-size:var(--fs-head, 15px);">${escapeHtml(t('ord.timeline_title'))} — ${escapeHtml(order.project || jobRef(order))}</h3>
         <button class="btn ghost small" data-act="cancel" aria-label="Close" title="Close">×</button>
       </div>
       <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
-        <div style="margin-bottom:12px;font-size:12.5px;color:var(--text-muted);">
-          ${clientName ? `👤 ${escapeHtml(clientName)} · ` : ''}
+        <div style="margin-bottom:12px;font-size:var(--fs-meta, 12.5px);color:var(--text-muted);">
+          ${clientName ? `${_ofIcoL('user', '👤', 12)}${escapeHtml(clientName)} · ` : ''}
           ${escapeHtml(jobRef(order))} · ${escapeHtml(t('ord.timeline_total'))}: <strong>${escapeHtml(totalStr)}</strong>
         </div>
         <div class="timeline-wrap">${stepsHtml}</div>
@@ -2849,33 +3143,38 @@ function openOrderTimeline(orderId) {
 function duplicateOrder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
-  // A job billed in another currency carries its figures in that currency;
-  // the calculator reads the shop's (lib/order-new.js inShopCurrency).
-  const shop = NewOrderRules() ? NewOrderRules().inShopCurrency(order, settings)
-    : { shippingCost: order.shippingCost, extraLines: order.extraLines || [], parts: order.parts || [] };
-  // A once-labour job (labourCost / packagingCost at the order level) keeps
-  // them there: its parts are costed without labour and packaging, which would
-  // otherwise come back in every part.
-  const srcJob = order;
-  const onceJob = +srcJob.labourCost > 0 || +srcJob.packagingCost > 0;
-  if (typeof currentFixedCosts !== 'undefined') currentFixedCosts = onceJob
-    ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
+  // WHAT A COPY IS lives in lib/record-duplicate.js jobInput — the one a
+  // paired phone's "Duplicate job" is saved by (POST /api/orders/:id/duplicate)
+  // and the Mac's ⌘D: back in the shop's currency, parts costed again as LINE
+  // totals each by its own once-cost mark (a hand part keeps its labour,
+  // #2599), the order's once-costs carried, and a customer the book no longer
+  // has dropped — the cart pointed at a deleted customer and looked linked.
+  const input = KhaytRecordDuplicate.jobInput(order, { settings, inventory, consumables, clients });
+  const once = { labourCost: +input.labourCost || 0, packagingCost: +input.packagingCost || 0 };
+  if (typeof currentFixedCosts !== 'undefined') currentFixedCosts = (once.labourCost > 0 || once.packagingCost > 0)
+    ? { ...once, groups: { JOB: { ...once } } }
     : { labourCost: 0, packagingCost: 0 };
-  currentBuild = (shop.parts || []).map(p => {
-    const copy = { ...p, id: uid('PRT') };
-    // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
-    // when the part is first added. Using the per-unit cost here re-quoted a duplicated
-    // or reprinted order at 1/qty of its real cost while still printing every unit.
-    copy.baseCost = onceJob ? partTotalCost(copy, undefined, { labour: false, packaging: false }) : partTotalCost(copy);
-    // The source job's once-costs leave with its parts (build.js syncFixedCosts).
-    if (onceJob) { copy.orderLevelCosts = true; copy.onceGroup = 'JOB'; }
-    return copy;
-  });
-  currentBuildFromProductId = order.productId || null;
-  currentClientId = order.clientId || null;
-  currentExtraLines = (shop.extraLines || []).map(l => ({ ...l }));
-  if ($('#discountPct'))   $('#discountPct').value   = String(order.discountPct   || 0);
-  if ($('#shippingCost'))  $('#shippingCost').value  = String(shop.shippingCost  || 0);
+  // The cart's own part ids; `onceGroup: 'JOB'` ties a part to the once-costs
+  // (build.js syncFixedCosts), and is stripped again at Save.
+  currentBuild = input.parts.map(p => ({ ...p, id: uid('PRT') }));
+  currentBuildFromProductId = input.productId || null;
+  currentClientId = input.clientId || null;
+  currentExtraLines = (input.extraLines || []).map(l => ({ ...l }));
+  // Everything the copy is priced by, so Save prices what the phone's copy is
+  // priced at (Fable on #3373, M1: the cart's stale components priced a copy
+  // at 4.86 that the route made 15.66). A reprint leaves, as does any figure
+  // typed for the original: a copy is priced by the shop's rules.
+  currentComponents = (input.components || []).map(c => ({ ...c }));
+  currentAssemblyQty = input.assemblyQty > 0 ? input.assemblyQty : 1;
+  pendingReprintMeta = null;
+  pendingCopyCarry = { partIds: currentBuild.map(p => p.id), notes: input.notes || '', internalNotes: input.internalNotes || '', invoiceNotes: input.invoiceNotes || '' };
+  if ($('#margin'))         $('#margin').value         = String(input.margin);
+  if ($('#priceOverride'))  $('#priceOverride').value  = '';
+  if ($('#priceRoundStep')) $('#priceRoundStep').value = '0';
+  if ($('#depositAmount'))  $('#depositAmount').value  = '0';
+  if ($('#calcRushFee'))    $('#calcRushFee').checked  = false;
+  if ($('#discountPct'))   $('#discountPct').value   = String(input.discountPct   || 0);
+  if ($('#shippingCost'))  $('#shippingCost').value  = String(input.shippingCost  || 0);
   if ($('#calcClientRef')) $('#calcClientRef').value = order.clientRef || '';
   // Pre-fill client field with the order's client display name
   $('#clientInput').value = order.project || '';
@@ -2959,7 +3258,7 @@ function openRmaModal(orderId) {
     sizeLg: false,
     saveLabel: t('common.save'),
     bodyHtml: `
-      <p style="font-size:12.5px;margin-bottom:10px;${warnStyle}"><strong>${escapeHtml(warnTxt)}</strong>${order.deliveredAt ? ' · ' + escapeHtml(t('ord.delivered') || 'Delivered') + ' ' + escapeHtml(new Date(order.deliveredAt).toLocaleDateString(localeTag())) : ''}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);margin-bottom:10px;${warnStyle}"><strong>${escapeHtml(warnTxt)}</strong>${order.deliveredAt ? ' · ' + escapeHtml(t('ord.delivered') || 'Delivered') + ' ' + escapeHtml(new Date(order.deliveredAt).toLocaleDateString(localeTag())) : ''}</p>
       <label>${escapeHtml(t('qc.rma_reason') || 'Reported problem')}</label>
       <input type="text" id="rmaReason" style="width:100%;margin-bottom:10px;" placeholder="${escapeHtml(t('qc.rma_reason_ph') || 'e.g. layer split after a week')}">
       <label>${escapeHtml(t('qc.rma_resolution') || 'Resolution')}</label>
@@ -3105,7 +3404,7 @@ async function generateOrderLabel(orderId) {
       const saved = await window.hubAPI.saveHtml(html, `label-${order.id}.html`);
       if (saved?.path) window.hubAPI?.openPath?.(saved.path);
     }
-    toast('🏷 ' + (t('ord.label_generated') || 'Label generated'), 'success');
+    toast((t('ord.label_generated') || 'Label generated'), 'success');
   }
 }
 
@@ -3145,7 +3444,7 @@ function openPartialDeliveryModal(orderId) {
   const total = order.parts.length;
 
   const bodyHtml = `
-    <div style="margin-bottom:12px; font-size:13px; color:var(--primary); font-weight:600;">
+    <div style="margin-bottom:12px; font-size:var(--fs-body, 13px); color:var(--primary); font-weight:600;">
       ${escapeHtml(t('ord.parts_delivered', { done: delivered, total }))}
     </div>
     <div id="partialDeliveryList">
@@ -3154,14 +3453,14 @@ function openPartialDeliveryModal(orderId) {
           <input type="checkbox" class="pd-part-cb" data-pi="${i}" style="width:auto; margin:0;" ${p.delivered ? 'checked' : ''}>
           <span style="flex:1;">
             <strong>${escapeHtml(p.name || 'Part ' + (i + 1))}</strong>
-            ${p.material ? `<span style="font-size:11px; color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(p.material)}</span>` : ''}
+            ${p.material ? `<span style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(p.material)}</span>` : ''}
           </span>
-          ${p.delivered ? `<span style="font-size:10px; color:var(--success);">✓ delivered</span>` : ''}
+          ${p.delivered ? `<span style="font-size:var(--fs-eyebrow, 10px); color:var(--success);">✓ delivered</span>` : ''}
         </label>`).join('')}
     </div>`;
 
   openFormModal({
-    title: `📦 ${t('ord.partial_delivery')} — ${escapeHtml(order.project || jobRef(order))}`,
+    title: `${t('ord.partial_delivery')} — ${escapeHtml(order.project || jobRef(order))}`,
     saveLabel: t('ord.mark_delivered_parts'),
     sizeLg: false,
     bodyHtml,
@@ -3194,20 +3493,20 @@ function openSpoolSwitchModal(orderId) {
     ? parts.map((p, i) => `
         <div style="padding:10px 0; border-bottom:1px solid var(--border-soft);">
           <strong>${escapeHtml(p.name || 'Part ' + (i + 1))}</strong>
-          ${p.material ? `<span style="font-size:11.5px; color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(p.material)}</span>` : ''}
+          ${p.material ? `<span style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(p.material)}</span>` : ''}
           ${(p.additionalSpools || []).length > 0 ? `
-            <div style="font-size:11.5px; color:var(--primary); margin-top:4px;">
+            <div style="font-size:var(--fs-meta, 11.5px); color:var(--primary); margin-top:4px;">
               ${p.additionalSpools.map(s => {
                 const it = inventory.find(x => x.id === s.spoolId);
                 return `+ ${escapeHtml(it ? it.material : s.spoolId)}: ${s.weight}g`;
               }).join(' | ')}
             </div>` : ''}
           <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
-            <select class="ss-spool-sel" data-pi="${i}" style="flex:2; font-size:12.5px;">
+            <select class="ss-spool-sel" data-pi="${i}" style="flex:2; font-size:var(--fs-meta, 12.5px);">
               <option value="">${escapeHtml(t('oe.select_spool'))}</option>
               ${inventoryOptions}
             </select>
-            <input type="number" class="ss-weight-inp" data-pi="${i}" min="0" step="1" placeholder="${escapeHtml(t('common.grams'))}" style="width:80px; font-size:12.5px;">
+            <input type="number" class="ss-weight-inp" data-pi="${i}" min="0" step="1" placeholder="${escapeHtml(t('common.grams'))}" style="width:80px; font-size:var(--fs-meta, 12.5px);">
             <button class="btn small primary ss-add-btn" data-pi="${i}">${escapeHtml(t('ord.add_spool'))}</button>
           </div>
         </div>`)
@@ -3215,7 +3514,7 @@ function openSpoolSwitchModal(orderId) {
     : `<p style="color:var(--text-muted);">${escapeHtml(t('queue.parts_count', { n: 0 }))}</p>`;
 
   openFormModal({
-    title: `🔄 ${t('ord.spool_switch')} — ${escapeHtml(order.project || jobRef(order))}`,
+    title: `${t('ord.spool_switch')} — ${escapeHtml(order.project || jobRef(order))}`,
     noSave: true,
     bodyHtml: `<div id="spoolSwitchBody">${partsHtml}</div>`,
     onMount(modal) {
@@ -3272,7 +3571,7 @@ function oeCustomerPickerHtml(order, selected) {
   if (selected && !choices.some(c => c.id === String(selected))) choices.unshift({ id: String(selected), name: String(selected) });
   return `
     <div style="display:flex; align-items:flex-start; gap:12px; margin-bottom:8px;">
-      <label for="oeCustomer" style="margin:6px 0 0; font-size:13px; white-space:nowrap;">${escapeHtml(t('oe.customer'))}</label>
+      <label for="oeCustomer" style="margin:6px 0 0; font-size:var(--fs-body, 13px); white-space:nowrap;">${escapeHtml(t('oe.customer'))}</label>
       <div style="flex:1; max-width:320px;">
         <select id="oeCustomer" style="width:100%;"${lock ? ' disabled' : ''}>
           <option value="">${escapeHtml(t('oe.customer_none'))}</option>
@@ -3365,7 +3664,7 @@ function openEditHistoryModal(orderId) {
   const history = order.editHistory || [];
   const bodyHtml = history.length === 0
     ? `<p style="color:var(--text-muted); text-align:center; padding:20px;">${escapeHtml(t('ord.edit_history_empty'))}</p>`
-    : `<div class="table-wrap"><table style="width:100%; font-size:12.5px;">
+    : `<div class="table-wrap"><table style="width:100%; font-size:var(--fs-meta, 12.5px);">
         <thead><tr>
           <th>${escapeHtml(t('ord.edit_at'))}</th>
           <th>${escapeHtml(t('ord.edit_fields'))}</th>
@@ -3400,11 +3699,11 @@ async function splitOrderAcrossMachines(orderId) {
 
   const partsHtml = order.parts.map((p, i) => `
     <div style="display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--border-soft);">
-      <div style="font-size:13px;">
+      <div style="font-size:var(--fs-body, 13px);">
         <strong>${escapeHtml(p.name || 'Part ' + (i + 1))}</strong>
-        <span style="color:var(--text-muted); font-size:11.5px; margin-inline-start:6px;">${p.printTime || 0}h · ${p.printWeight || 0}g</span>
+        <span style="color:var(--text-muted); font-size:var(--fs-meta, 11.5px); margin-inline-start:6px;">${p.printTime || 0}h · ${p.printWeight || 0}g</span>
       </div>
-      <select class="split-mach-sel" data-pi="${i}" style="font-size:12px; min-width:140px;">
+      <select class="split-mach-sel" data-pi="${i}" style="font-size:var(--fs-meta, 12px); min-width:140px;">
         ${machineOptions}
       </select>
     </div>`).join('');
@@ -3416,7 +3715,7 @@ async function splitOrderAcrossMachines(orderId) {
       title: t('ord.split_assign'),
       saveLabel: t('common.confirm'),
       bodyHtml: `
-        <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('ord.split_confirm', { n: order.parts.length }))}</p>
+        <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('ord.split_confirm', { n: order.parts.length }))}</p>
         ${partsHtml}`,
       onMount(modal) {
         modal.querySelectorAll('.split-mach-sel').forEach(sel => {
@@ -3464,12 +3763,18 @@ async function splitOrderAcrossMachines(orderId) {
     costs: groupEntries.map(([, idxs]) => idxs.reduce((s, i) => s + (+order.parts[i].baseCost || 0), 0)),
   });
   const subOrderIds = [];
+  // EVERY PART'S NUMBER FIRST, in one write (#3178 review 3): a failure leaves the job unsplit, never
+  // half its parts made with the parent still whole.
+  let subNumbers;
+  try { subNumbers = await nextInvoiceNumbers(groupEntries.length); } catch (e) {
+    toast(t('num.alloc_failed'), 'error', 9000); return;
+  }
   for (let gi = 0; gi < groupEntries.length; gi++) {
     const [mid, partIndices] = groupEntries[gi];
     const parts = partIndices.map(i => ({ ...order.parts[i] }));
     const { price: subPrice, paidAmount: subPaid, credited: subCredit } = shares[gi];
     const subId = uid('SUB');
-    const subInvoiceNum = nextInvoiceNumber();
+    const subInvoiceNum = subNumbers[gi];
     const subOrder = {
       id: subId,
       parentOrderId: order.id,
@@ -3502,10 +3807,15 @@ async function splitOrderAcrossMachines(orderId) {
     // ISSUED AS THE PARENT WAS (#3120 review): each part is the same sale, so it keeps the tax, the
     // seller, the buyer and the kind its parent was invoiced with; only what the parent lacked (a job
     // from before the stamp) is stamped now (lib/invoice-document.js stampInvoiceParty, once).
-    for (const k of ['invoiceTax', 'invoiceBuyer']) {
-      if (order[k] && typeof order[k] === 'object') subOrder[k] = JSON.parse(JSON.stringify(order[k]));
+    // Only a parent that WAS issued (numbered) has a stamp to keep: one on an unnumbered parent (a quote
+    // split before approval) is not what was issued, so each part is stamped as issued now (#3251 review).
+    // Issued includes a job from before the number fields (lib/order-new.js wasIssued, #3255 review).
+    if (NewOrderRules() ? NewOrderRules().wasIssued(order, settings) : (order.invoiceNumber || order.invoiceNum)) {
+      for (const k of ['invoiceTax', 'invoiceBuyer']) {
+        if (order[k] && typeof order[k] === 'object') subOrder[k] = JSON.parse(JSON.stringify(order[k]));
+      }
+      if (order.invoiceType) subOrder.invoiceType = order.invoiceType;
     }
-    if (order.invoiceType) subOrder.invoiceType = order.invoiceType;
     if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(subOrder);
     printLog.push(subOrder);
     subOrderIds.push(subId);
@@ -3527,7 +3837,7 @@ function openChangeOrderModal(orderId) {
     sizeLg: false,
     saveLabel: 'Save Change Order',
     bodyHtml: `
-      <div style="background:var(--surface-2);border-radius:6px;padding:10px;font-size:12px;margin-bottom:12px;color:var(--text-muted);">
+      <div style="background:var(--surface-2);border-radius:var(--r-sm, 6px);padding:10px;font-size:var(--fs-meta, 12px);margin-bottom:12px;color:var(--text-muted);">
         <strong>Order:</strong> ${escapeHtml(jobRef(order))}<br>
         <strong>Project:</strong> ${escapeHtml(order.project || '—')}<br>
         <strong>Current Price:</strong> ${fmtOrderPrice(order.price, order)}<br>
@@ -3538,7 +3848,7 @@ function openChangeOrderModal(orderId) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
         <div>
           <label>New Price (optional)</label>
-          <input type="number" id="coNewPrice" min="0" step="0.01" placeholder="${fmtMoney(order.price)}">
+          <input type="number" id="coNewPrice" min="0" step="0.01" placeholder="${(typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney)(order.price)}">
         </div>
         <div>
           <label>New Due Date (optional)</label>
@@ -3624,7 +3934,7 @@ async function captureFailurePhoto(orderId) {
           // The catch used to set the SAME field as success, so a failed save left the
           // order permanently pointing at a photo that does not exist.
           console.error('saveOrderPhoto failed:', e);
-          toast('⚠ ' + (t('ord.photo_save_failed') || 'Could not save that photo'), 'error', 6000);
+          toast((t('ord.photo_save_failed') || 'Could not save that photo'), 'error', 6000);
           return;
         }
       } else {

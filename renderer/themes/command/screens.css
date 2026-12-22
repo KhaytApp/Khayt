@@ -13,7 +13,7 @@ body.khayt-command .cmd-dash > .dash-attn {
 
 body.khayt-command .cmd-dash {
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: var(--fs-meta, 12.5px);
   line-height: 1.45;
 }
 
@@ -43,7 +43,7 @@ body.khayt-command .cmd-kpi::before {
   background: var(--kc, var(--accent));
 }
 body.khayt-command .cmd-kpi-l {
-  font-size: 10px;
+  font-size: var(--fs-eyebrow, 10px);
   text-transform: uppercase;
   letter-spacing: 0.6px;
   color: var(--ink-3);
@@ -61,7 +61,7 @@ body.khayt-command .cmd-kpi-v.muted {
   font-weight: 700;
 }
 body.khayt-command .cmd-kpi-d {
-  font-size: 10.5px;
+  font-size: var(--fs-eyebrow, 10.5px);
   font-weight: 700;
   margin-block-start: 1px;
   min-height: 14px;
@@ -107,7 +107,7 @@ body.khayt-command .cmd-panel-hd {
   padding: 8px 12px;
   border-block-end: 1px solid var(--line-2);
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
 }
 body.khayt-command .cmd-panel-ac {
   width: 8px;
@@ -118,7 +118,7 @@ body.khayt-command .cmd-panel-ac {
 body.khayt-command .cmd-panel-more {
   margin-inline-start: auto;
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   font-weight: 500;
   cursor: pointer;
 }
@@ -132,7 +132,7 @@ body.khayt-command .cmd-lrow {
   width: 100%;
   padding: 7px 12px;
   border-block-end: 1px solid var(--line-2);
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
   background: transparent;
   border-inline: 0;
   border-top: 0;
@@ -159,13 +159,13 @@ body.khayt-command .cmd-lrow-t {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-body.khayt-command .cmd-sub { color: var(--ink-3); font-size: 11px; }
+body.khayt-command .cmd-sub { color: var(--ink-3); font-size: var(--fs-eyebrow, 11px); }
 body.khayt-command .cmd-lrow-t .cmd-sub { font-weight: 400; }
 body.khayt-command .cmd-money { font-family: var(--mono); font-weight: 700; color: var(--cmd-ok); flex: none; }
 body.khayt-command .cmd-pct {
   font-family: var(--mono);
   font-weight: 700;
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   min-width: 34px;
   text-align: end;
   flex: none;
@@ -182,7 +182,7 @@ body.khayt-command .cmd-empty {
   place-items: center;
   padding: 28px 12px;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
 }
 
 /* ---------- Gauge ---------- */
@@ -206,7 +206,7 @@ body.khayt-command .cmd-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: var(--fs-eyebrow, 10px);
   font-weight: 700;
   padding: 1px 7px;
   border-radius: 999px;
@@ -223,7 +223,7 @@ body.khayt-command .cmd-b-gray { background: var(--panel-3); color: var(--ink-2)
 body.khayt-command .cmd-btn-xs {
   height: 21px;
   padding: 0 8px;
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   border-radius: 5px;
   border: 1px solid var(--border);
   background: var(--panel);

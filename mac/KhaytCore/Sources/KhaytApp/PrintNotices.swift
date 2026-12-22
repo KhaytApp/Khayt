@@ -179,14 +179,10 @@ extension Shop {
         // locked screen and in Notification Centre.
         let project = goToKinds.contains(.job)
             ? ended.orderId.flatMap { id in orders.first { $0.id == id } }?.project : nil
-        // How far it got, by the printer's last report — the reading the
-        // failed print's costing reads too (`failedCosting`). Kept on the
-        // notice for "Log as waste…", which estimates the grams from it.
-        var progress: Double?
-        if case .object(let live)? = printers.statusCache[ended.machineId],
-           let p = Self.plainNumber(live["progress"]), p > 0 {
-            progress = p
-        }
+        // How far it got when it ENDED (`FinishCamera.endProgress`) — the
+        // reading the failed print's costing reads too (`failedCosting`). Kept
+        // on the notice for "Log as waste…", which estimates the grams from it.
+        let progress = ended.progress.flatMap { $0 > 0 ? $0 : nil }
         let notice = PrinterNotice.Notice(
             machineId: ended.machineId, machine: ended.machineName, kind: kind.rawValue,
             title: words.callIt(kind.titleKey, ["machine": .string(ended.machineName)]),

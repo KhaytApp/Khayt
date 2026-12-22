@@ -13,6 +13,9 @@ extension Shop {
     static let failureTypes = ["bed_adhesion", "nozzle_jam", "warping", "stringing",
                                "operator_error", "design_issue", "power_failure",
                                "material_quality", "layer_shift", "other"]
+    /// How bad a QC failure is, in the shared rule's order (`SEVERITIES` in
+    /// `lib/qc-failure.js`); the first is the sheet's default.
+    nonisolated static let qcSeverities = ["major", "minor"]
 
     /// Record a QC failure and send the job back to be printed again.
     ///
@@ -26,7 +29,12 @@ extension Shop {
     /// linked job is made in the same write (`lib/reprint.js`) — what the
     /// desktop does, and what the first-pass and RMA figures count. Nil (QC
     /// off) sends the same job back to Pending, as it always has.
-    func recordQcFailure(_ id: Order.ID, failureType: String, reason: String,
+    ///
+    /// `severity` is the sheet's Major or Minor (Figma 324:151, the desktop's
+    /// `qcFailSeverity`). It has no default: a caller that does not say is
+    /// refused by the compiler, not silently recorded as major (Fable on
+    /// #3427). The shared rule reads anything but "major" or "minor" as major.
+    func recordQcFailure(_ id: Order.ID, failureType: String, severity: String, reason: String,
                          weight: Double, inspector: String? = nil, next: QcNext? = nil) async {
         moveProblem = nil
         guard permitted("orders", "edit") else { return }
@@ -38,45 +46,28 @@ extension Shop {
             moveProblem = words.callIt("mac.move_no_engine"); return
         }
 
-        var spentAttempt: String?
-        var undo: [ChangedRecord] = []
-        var reprintId: String?
-        var failedRecord: JSONValue?
+        // This Mac's finish seam and the plug meter's kept attempt for this job,
+        // read here on the main actor and handed in as plain values.
+        let lastEnds = lastEnds()
+        let attempt = energyMeter()?.attempt(for: id)
+        var wrote: QcFailWrite?
+        let actor = actorHere
+        let failure = QcFailureBook.Failure(failureType: failureType, severity: severity, reason: reason,
+                                            weight: weight, inspector: inspector)
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
-                let orders = Self.rows(root, "printLog")
-                guard let target = orders.first(where: { Self.recordId($0) == id }) else {
-                    throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
-                }
-                let shelfBefore = Self.rows(root, "inventory")
-                // A QC failure is a print that RAN TO THE END: the whole of its
-                // time and power went into a part nobody can sell.
-                let (costing, spent) = self.failedCosting(order: target, machines: Self.rows(root, "machines"),
-                                                          settings: Self.settings(root), inspected: true)
-                spentAttempt = spent
-                let out = try await engine.recordQcFailure(
-                    order: target, failureType: failureType, severity: "major",
-                    reason: reason, weight: weight, inspector: inspector,
-                    inventory: shelfBefore, now: Date(),
-                    wasteId: Self.uid("WASTE"),
-                    defaultReason: self.words.callIt("ord.qc_fail"),
-                    settings: Self.settings(root), machines: Self.rows(root, "machines"),
-                    today: Self.today(), costing: costing)
-
-                undo = Self.writeQcFailure(&root, order: out.order, waste: out.waste,
-                                           inventory: out.inventory,
-                                           ordersBefore: orders, shelfBefore: shelfBefore)
-                reprintId = nil
-                if let next {
-                    reprintId = try await Self.applyQcNext(next, failedId: id, root: &root,
-                                                           engine: engine, now: Date())
-                }
-                failedRecord = Self.rows(root, "printLog").first { Self.recordId($0) == id }
+                wrote = try await Self.recordQcFailure(in: &root, id: id, failure: failure, next: next,
+                                                       engine: engine, words: self.words, actor: actor,
+                                                       lastEnds: lastEnds, attempt: attempt)
             }
+            guard let done = wrote else { return }
+            let spentAttempt = done.recorded.usedAttempt ? id : nil
+            let undo = done.undo, reprintId = done.recorded.reprintId
+            let failedRecord = done.recorded.failed, moved = done.moved, beforeMove = done.beforeMove
             // The waste row is saved: a kept meter reading it used is spent.
             if let spentAttempt { energyMeter()?.consumeAttempt(for: spentAttempt) }
             // Undo is offered only for the plain failure: a scrapped job with
@@ -89,17 +80,100 @@ extension Shop {
                 let owed = await qcFailedDeliveries(failedRecord)
                 if !owed.isEmpty { await fire(owed) }
             }
-            guard next == nil else {
+            guard let moved else {
                 if let reprintId { goToJob(reprintId) }
                 return
             }
-            // Back to be printed again — the move Khayt and Bed Ready both make
-            // after a failure, and it carries its own gate and effects.
-            await moveJob(id, to: .pending)
+            // The move's own news, now that it is written with the failure.
+            moveNotices = moved.notices
+            Telemetry.feature(.orderMoved, in: self)
+            await deliverMove(telegram: moved.telegram, email: moved.email, portal: moved.portal,
+                              webhooks: moved.webhooks, before: beforeMove, jobId: id)
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {
             moveProblem = self.said(error)
+        }
+    }
+
+    /// What one QC failure wrote, for the Mac to finish after the write.
+    struct QcFailWrite {
+        let recorded: QcFailureBook.Recorded
+        /// The failure and, QC reprints off, the move: one Undo for both.
+        let undo: [ChangedRecord]
+        /// The move back to Pending (QC reprints off), made in the same write.
+        let moved: MoveOutcome?
+        /// The job as the move found it, for the customer's message.
+        let beforeMove: JSONValue?
+    }
+
+    /// THE WRITE of a QC failure on this Mac, on the book in memory inside
+    /// `StoreWriter.update`: the one way in shared with the iPhone
+    /// (`QcFailureBook.record`) — the gate on the book's own copy of the job
+    /// (only a job in QC, not already scrapped), the costing (an inspected
+    /// print RAN TO THE END: the whole of its time and power went into a part
+    /// nobody can sell), the shared rule, the write, then the shop's choice.
+    /// QC reprints off, the job goes back to Pending in this SAME write,
+    /// through this Mac's own move (`applyMove`, its gate and effects): a move
+    /// refused throws, and nothing at all is written — not the failure either
+    /// (Fable on #3421). A refusal throws `MoveRefused` with its sentence.
+    static func recordQcFailure(in root: inout [String: JSONValue], id: Order.ID,
+                                failure: QcFailureBook.Failure, next: QcNext?,
+                                engine: KhaytEngine, words: Words, actor: (id: String, name: String)?,
+                                lastEnds: [String: QcFailureBook.LastEnd],
+                                attempt: KhaytEngine.EnergyReading?, now: Date = Date()) async throws -> QcFailWrite {
+        var moved: MoveOutcome?
+        var beforeMove: JSONValue?
+        let made: QcFailureBook.Recorded
+        do {
+            made = try await QcFailureBook.record(
+                &root, jobId: id, failure: failure,
+                then: next.map { .next($0) } ?? .toPending({ root in
+                    beforeMove = Self.rows(root, "printLog").first { Self.recordId($0) == id }
+                    moved = try await Self.applyMove(to: &root, id: id, stage: .pending, engine: engine,
+                                                     words: words, actor: actor)
+                    // The history says why it went back, as the desktop's does
+                    // (`lib/lan-rest.js orderQcFail`): beta.47 review. Undo seals
+                    // the job after this whole write, so it takes this back too.
+                    Self.noteQcFailedMove(&root, id: id)
+                }),
+                engine: engine, now: now, today: Self.today(),
+                wasteId: Self.uid("WASTE"), defaultReason: words.callIt("ord.qc_fail"),
+                lastEnds: lastEnds, attempt: attempt,
+                tokens: (tracking: Self.randomBytes(16), quoteApproval: Self.randomBytes(16)),
+                partIdBase: Self.uid("PRT"))
+        } catch let refused as QcFailureBook.Refusal {
+            throw MoveRefused(sentence: words.callIt(Self.qcFailRefusalKey(refused)))
+        }
+        return QcFailWrite(recorded: made, undo: Self.undoRecords(made.changes, in: root, then: moved?.undo ?? []),
+                           moved: moved, beforeMove: beforeMove)
+    }
+
+    /// The move back to Pending's history line, noted `QC failed` (the
+    /// desktop's literal note, `lib/lan-rest.js orderQcFail`). Only when the
+    /// last line IS that move: anything else is left as it is.
+    nonisolated static func noteQcFailedMove(_ root: inout [String: JSONValue], id: String) {
+        guard case .array(var orders)? = root["printLog"],
+              let i = orders.firstIndex(where: { recordId($0) == id }),
+              case .object(var o) = orders[i],
+              case .array(var history)? = o["statusHistory"], let lastIndex = history.indices.last,
+              case .object(var last) = history[lastIndex],
+              last["status"] == .string("pending") else { return }
+        last["note"] = .string("QC failed")
+        history[lastIndex] = .object(last)
+        o["statusHistory"] = .array(history)
+        orders[i] = .object(o)
+        root["printLog"] = .array(orders)
+    }
+
+    /// The sentence for a QC failure the gate refused: a scrapped job still
+    /// sits in the QC column, so it is not told it left inspection.
+    nonisolated static func qcFailRefusalKey(_ refused: QcFailureBook.Refusal) -> String {
+        switch refused {
+        case .gone: return "mac.move_gone"
+        case .scrapped: return "mac.qc_fail_scrapped"
+        case .alreadyFailed: return "mac.qc_fail_already_failed"
+        case .notInQc: return "mac.qc_fail_not_in_qc"
         }
     }
 
@@ -111,7 +185,7 @@ extension Shop {
     /// that ended on the job's machine was this job's; else the job's actual
     /// time for an inspected print (it ran to the end); else the rule scales
     /// the estimate by the progress at failure — 100% for an inspected print,
-    /// and the printer's last reported progress for one that stopped.
+    /// and for one that stopped, the progress recorded when it ended.
     ///
     /// `spent` is the job whose kept meter attempt this costing used, for the
     /// caller to consume once its waste row is saved (`EnergyMeter.consumeAttempt`).
@@ -119,65 +193,40 @@ extension Shop {
                        inspected: Bool) -> (costing: JSONValue, spent: String?) {
         guard case .object(let o) = order else { return (.null, nil) }
         let jobId = Self.plainString(o["id"]) ?? ""
-        let machineId = Self.plainString(o["machineId"]) ?? ""
-        let ended = lastPrintEnded[machineId].flatMap { $0.orderId == jobId ? $0 : nil }
-        let live = printers.statusCache[machineId]
         let attempt = energyMeter()?.attempt(for: jobId)
-        let costing = Self.failedCosting(order: o, machines: machines, settings: settings,
-                                         ended: ended, live: live,
-                                         attempt: attempt, inspected: inspected)
+        // The match of a machine's last end to THIS job is KhaytCore's
+        // (`QcFailureBook.failedCosting(…lastEnds:…)`), held to the vectors.
+        let costing = QcFailureBook.failedCosting(order: o, machines: machines, settings: settings,
+                                                  lastEnds: lastEnds(), attempt: attempt, inspected: inspected)
         return (costing, Self.usesAttempt(order: o, attempt: attempt, inspected: inspected) ? jobId : nil)
     }
 
-    /// The same, from what is handed in — pure, for the tests.
-    ///
-    /// `settings` is the shop's: only its tariff (`elecRate`) travels, so a
-    /// failed print's electricity is charged what the shop pays rather than
-    /// Khayt's 0.18 — there is no preset on this path to say otherwise.
+    /// This Mac's finish seam, as KhaytCore reads it: the last print that
+    /// ended on each machine, with the job the book named for it.
+    func lastEnds() -> [String: QcFailureBook.LastEnd] {
+        lastPrintEnded.mapValues {
+            QcFailureBook.LastEnd(orderId: $0.orderId, end: .init(durationS: $0.durationS, progress: $0.progress))
+        }
+    }
+
+    /// The same, from what is handed in — pure, for the tests. MOVED to
+    /// KhaytCore (`QcFailureBook.failedCosting`) so the iPhone's QC-fail sheet
+    /// runs the same Swift; this hands the Mac's finish seam in.
     static func failedCosting(order o: [String: JSONValue], machines: [JSONValue],
                               settings: [String: JSONValue] = [:],
-                              ended: FinishCamera.Ended?, live: JSONValue?,
+                              ended: FinishCamera.Ended?,
                               attempt: KhaytEngine.EnergyReading?, inspected: Bool) -> JSONValue {
-        let machineId = plainString(o["machineId"]) ?? ""
-        var out: [String: JSONValue] = [:]
-        if let machine = machines.first(where: { recordId($0) == machineId }) { out["machine"] = machine }
-        if let tariff = settings["elecRate"], tariff != .null {
-            out["settings"] = .object(["elecRate": tariff])
-        }
-
-        if let s = ended?.durationS, s > 0 {
-            out["actualHours"] = .number(s / 3600)
-        } else if inspected, let h = plainNumber(o["actualPrintTime"]), h > 0 {
-            out["actualHours"] = .number(h)
-        }
-        if inspected {
-            out["progress"] = .number(100)
-        } else if ended != nil, case .object(let l)? = live, let p = plainNumber(l["progress"]), p > 0 {
-            out["progress"] = .number(p)
-        }
-
-        // The attempt's own plug reading. An inspected print finished, so its
-        // reading is already on the job — and that one wins: a meter attempt
-        // for the same job is an EARLIER stopped print (cancelled at 40%, then
-        // reprinted whole), and costing the full failed print at the stopped
-        // one's 300 Wh under-costs it. A stopped print's was kept by the meter.
-        if inspected, let wh = plainNumber(o["actualEnergyWh"]), wh > 0 {
-            var e: [String: JSONValue] = ["wh": .number(wh)]
-            if case .object(let meta)? = o["actualEnergy"], let c = meta["coverage"] { e["coverage"] = c }
-            out["energy"] = .object(e)
-        } else if let attempt {
-            out["energy"] = attempt.json
-        }
-        return .object(out)
+        QcFailureBook.failedCosting(order: o, machines: machines, settings: settings,
+                                    ended: ended.map { QcFailureBook.PrintEnd(durationS: $0.durationS, progress: $0.progress) },
+                                    attempt: attempt, inspected: inspected)
     }
 
     /// Whether `failedCosting` took its energy from the meter's kept attempt —
-    /// in which case the attempt is spent once the waste row is saved.
+    /// in which case the attempt is spent once the waste row is saved
+    /// (`QcFailureBook.usesAttempt`).
     static func usesAttempt(order o: [String: JSONValue],
                             attempt: KhaytEngine.EnergyReading?, inspected: Bool) -> Bool {
-        guard attempt != nil else { return false }
-        if inspected, let wh = plainNumber(o["actualEnergyWh"]), wh > 0 { return false }
-        return true
+        QcFailureBook.usesAttempt(order: o, attempt: attempt, inspected: inspected)
     }
 
     /// The job waiting for someone to say it passed inspection.
@@ -293,6 +342,9 @@ extension Shop {
         /// With `proforma`: the milestone of the job it asks for
         /// (`Milestones`), rather than the whole job.
         var milestone: String? = nil
+        /// For the refund sheet: the figure to start at (the price-cut card's Refund, exactly the
+        /// difference), never above what is owed back. Nil starts at everything owed back.
+        var refundAmount: Double? = nil
     }
 
     /// Save a customer — a new one, or changes to one the shop already has.
@@ -1905,7 +1957,13 @@ extension Shop {
         // A job leaving inspection for anywhere else FAILED it. Sending it back
         // without recording that is how a shop's scrap costs go unrecorded and
         // its pass rate is computed over the jobs that happened to pass.
-        if Stage.of(job) == .qc { return { self.pendingQcFail = subject } }
+        //
+        // EXCEPT a job whose failure at THIS inspection is already recorded
+        // (`QcFailureBook.failedThisRound`; older builds wrote the failure
+        // and the move as two writes and could leave one here). The sheet
+        // would book a second waste row and take the filament off the shelf
+        // again; the failure is on the record, so the move is just a move.
+        if Stage.of(job) == .qc, !job.failedQcThisRound { return { self.pendingQcFail = subject } }
         return nil
     }
 
@@ -1949,7 +2007,7 @@ extension Shop {
     func issueInvoiceNumberIfOwed(_ id: Order.ID) async {
         guard canMoveJobs, permitted("orders", "edit"),
               let build = source.build, let engine, let row = orderRow(id) else { return }
-        guard (try? await engine.invoiceNumberOwed(order: row, settings: settingsDict)) == true else { return }
+        guard InvoiceNumberOwed.owed(row, settings: settingsDict) else { return }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -1958,10 +2016,11 @@ extension Shop {
             ) { root in
                 var orders = Self.rows(root, "printLog")
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
+                let now = Date()
                 let numbered = try await engine.ensureInvoiceNumber(
                     order: orders[at], settings: Self.settings(root),
-                    year: Calendar.book.component(.year, from: Date()), orders: orders,
-                    clients: Self.rows(root, "clients"))
+                    year: Calendar.book.component(.year, from: now), orders: orders,
+                    clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
                 guard numbered.number != nil, case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
@@ -1998,7 +2057,8 @@ extension Shop {
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let out = try await engine.renumber(
                     order: orders[at], settings: Self.settings(root), orders: orders,
-                    year: year ?? Calendar.book.component(.year, from: Date()))
+                    year: year ?? Calendar.book.component(.year, from: Date()),
+                    clients: Self.rows(root, "clients"))
                 guard let number = out.number, case .object(var o) = out.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
@@ -2064,7 +2124,7 @@ extension Shop {
     /// no orders.edit) or whose write failed. Nil without a runtime.
     func invoiceNumbering(of row: JSONValue) async -> InvoiceNumbering? {
         guard let engine else { return nil }
-        if (try? await engine.invoiceNumberOwed(order: row, settings: settingsDict)) == true {
+        if InvoiceNumberOwed.owed(row, settings: settingsDict) {
             return .notIssued
         }
         guard let n = try? await engine.documentNumber(order: row, settings: settingsDict) else { return nil }
@@ -2086,6 +2146,17 @@ extension Shop {
         let heading = words.callIt("mac.shelf_labels")
         guard let html = try? await engine.labelSheet(entries, heading: heading) else { return }
         pendingLabels = LabelSheetRequest(html: html, count: chosen.count)
+    }
+
+    /// A job question is on screen: any of the sheets `clearQuestion` puts away.
+    var jobQuestionOpen: Bool {
+        pendingHold != nil || pendingCompletion != nil || pendingPayment != nil || pendingRefundAfterVoid != nil
+            || pendingCarry != nil || pendingBnpl != nil || pendingShipment != nil || pendingSend != nil
+            || pendingConvert != nil || pendingBatchConvert != nil || pendingEdit != nil || pendingOutside != nil
+            || pendingDetails != nil || pendingVoid != nil || pendingCredit != nil || creditPaper != nil
+            || pendingRma != nil || pendingReprint != nil || pendingHistory != nil || pendingQcFail != nil
+            || pendingInvoice != nil || pendingPaper != nil || pendingRevisions != nil || pendingMilestones != nil
+            || pendingLabels != nil || pendingDayReport != nil
     }
 
     func clearQuestion() {
@@ -2818,10 +2889,11 @@ extension Shop {
         // this write, on the settings as they are on disk.
         if case .object(let was) = target, plainString(was["status"]) == "quote",
            stage != .quote, stage != .cancelled {
+            let now = Date()
             let numbered = try await engine.ensureInvoiceNumber(
                 order: .object(changedOrder), settings: settings,
-                year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"),
-                clients: Self.rows(root, "clients"))
+                year: Calendar.book.component(.year, from: now), orders: Self.rows(root, "printLog"),
+                clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
             if numbered.number != nil, case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o
@@ -2841,7 +2913,13 @@ extension Shop {
                 // And `invoiceTaxHeld` (#3135 holds a stamp when the settings were lost; an undo must not drop the hold).
                 if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
                    case .object(var before) = ordersAsFound[at] {
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld"] where o[key] != nil {
+                    // A key the first number DROPPED (an early stamp on the quote, lib/order-new.js
+                    // stampNewlyIssued, #3251 review) is dropped here too, or the undo would put it back.
+                    // And the marker and flag of a phone job numbered here (Fable, #3493): an undo that
+                    // put the marker back would leave a numbered job owed, and one that dropped
+                    // `numberedOnArrival` would print the phone's long id again.
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld",
+                                "numberOwed", "numberedOnArrival"] {
                         before[key] = o[key]
                     }
                     ordersAsFound[at] = .object(before)
@@ -3143,9 +3221,13 @@ extension Shop {
             // record it puts back (the stack is also dropped on every change of
             // who is signed in — see `lockSessionId`).
             guard self.permittedRestoring(snapshot.map(\.collection)) else { return nil }
+            let cardMoved = self.words.callIt("mac.undo_gift_moved")
             do {
                 let outcome = try await StoreWriter.updateOffMain(build) { root in
-                    Self.undoing(snapshot, in: &root)
+                    let outcome = Self.undoing(snapshot, in: &root)
+                    // A gift card moved since (spent, restored): refused whole, nothing written.
+                    if !outcome.refusedCards.isEmpty { throw MoveRefused(sentence: cardMoved) }
+                    return outcome
                 }
                 self.moveProblem = nil
                 if let partial = Self.partialUndoSentence(outcome.notUndone, words: self.words) {

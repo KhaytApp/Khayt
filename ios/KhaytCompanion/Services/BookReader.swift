@@ -333,6 +333,7 @@ actor BookReader {
         }
         let owedBy = try await engine.owedByOrder(open.map(JSONValue.object), settings: settings,
                                                   clients: clients, currencies: currencies, orders: orders)
+        let today = Calendar.book.dayString(Date())
         func text(_ v: JSONValue?) -> String {
             if case .string(let s)? = v { return s }
             return ""
@@ -342,8 +343,24 @@ actor BookReader {
             guard let owed = owedBy[id], owed > 0.005 else { return nil }
             let due = text(o["dueDate"])
             return OwedLine(id: id, reference: JobReference.of(o), project: text(o["project"]),
-                            client: text(o["client"]), owed: owed, dueDate: due.isEmpty ? nil : due)
+                            client: text(o["client"]), owed: owed, dueDate: due.isEmpty ? nil : due,
+                            overdue: Self.owedLineOverdue(o, owedInShopCurrency: owed, settings: settings,
+                                                          clients: clients, today: today))
         }.sorted { $0.owed > $1.owed }
+    }
+
+    /// Owed's amber (C1 · D): `PastPaymentDate`, which reads the job's OWN
+    /// currency. `owedByOrder` is the shop's; it only gates "owes at all" for
+    /// an ordinary job, but a plan's rows are capped by it, so a plan billed
+    /// in another currency is not judged from the converted figure.
+    nonisolated static func owedLineOverdue(_ o: [String: JSONValue], owedInShopCurrency owed: Double,
+                                            settings: [String: JSONValue], clients: [JSONValue], today: String) -> Bool {
+        if case .array(let rows)? = o["instalments"], !rows.isEmpty {
+            let own = BookWriter.jobCurrency(order: o, settings: settings, clients: clients)
+            let shop: String? = { if case .string(let c)? = settings["currency"] { return c }; return nil }()
+            guard own == shop else { return false }
+        }
+        return BookWriter.pastPaymentDate(order: o, owed: owed, settings: settings, clients: clients, today: today)
     }
 
     /// Today's End of Day figures, by the Mac's own `EndOfDay.report` and the
@@ -663,12 +680,11 @@ actor BookReader {
     }
 
     /// The shop's own day, not UTC — `completedToday` means today where the shop is.
+    /// From the calendar's fields, as the Mac's `Shop.localDay`: those
+    /// truncate, where a DateFormatter rounds to the millisecond first and
+    /// writes 23:59:59.9996 as the next day (#3256).
     nonisolated static func today(_ now: Date = Date()) -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: now)
+        BookWriter.localDay(now)
     }
 
     // MARK: - What this phone has changed and the Mac has not seen
@@ -1190,4 +1206,6 @@ struct OwedLine: Identifiable, Equatable, Sendable {
     /// In the shop's currency, by the shared rule (`owedByOrder`).
     let owed: Double
     let dueDate: String?
+    /// Past its payment date (`PastPaymentDate`, C1 · D): the figure is amber.
+    var overdue = false
 }

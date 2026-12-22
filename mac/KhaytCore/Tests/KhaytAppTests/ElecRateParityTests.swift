@@ -99,7 +99,7 @@ struct ElecRateParityTests {
     func failedPrint() async throws {
         let engine = try KhaytEngine()
         let costing = Shop.failedCosting(order: Self.order, machines: [Self.machine], settings: Self.settings,
-                                         ended: nil, live: nil, attempt: nil, inspected: true)
+                                         ended: nil, attempt: nil, inspected: true)
         // Only the tariff travels — not the whole settings object.
         guard case .object(let c) = costing else { Issue.record("not an object"); return }
         #expect(c["settings"] == .object(["elecRate": .number(0.3)]))

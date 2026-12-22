@@ -1,0 +1,150 @@
+/* A board card opens its job (renderer/kanban.js setupKanbanDrag; UI review Dec 13). The buttons inside
+   keep their own cursor. Dragging still works: the pointer is a hand, not a grab, because a click is what
+   most people do with a card. */
+.kanban-card.is-openable { cursor: pointer; }
+.kanban-card.is-openable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ── The Jobs board (C4, Figma 302:151), on the type scale (C2, css/design-scale.css) ──────────────
+   Columns are a fixed 260 px and the board scrolls sideways instead of squeezing them; Quote comes
+   first. Khayt only: Bed Ready draws its own board (body.bedready-ui). */
+body:not(.bedready-ui) .kanban {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+body:not(.bedready-ui) .kanban > .kanban-col {
+  flex: 0 0 260px;
+  width: 260px;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body:not(.bedready-ui) .kanban > .kanban-col h3,
+body:not(.bedready-ui) .kanban > #quotesSection .quotes-section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+body:not(.bedready-ui) .kanban > .kanban-col h3 .dot,
+body:not(.bedready-ui) .kanban > #quotesSection .quotes-section-header::before { display: none; }
+body:not(.bedready-ui) .kanban > .kanban-col h3 .count,
+body:not(.bedready-ui) .kanban > #quotesSection .quotes-section-header .count {
+  margin-inline-start: 0;
+  padding: 0;
+  background: none;
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+body:not(.bedready-ui) .kanban .kanban-col-meta {
+  min-height: 16px;
+  margin: 2px 0 10px;
+  text-align: start;
+  letter-spacing: 0;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kanban-card.kc {
+  margin: 0 0 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: none;
+  font-size: var(--fs-body);
+}
+.kc-name { font-size: var(--fs-body); font-weight: 600; color: var(--text); line-height: 1.3; overflow-wrap: anywhere; }
+.kc-meta,
+.kc-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+.kc-sep { color: var(--text-muted); }
+.kc-due.is-late { color: var(--danger); font-weight: 500; }
+.kc-warn { color: var(--warn); }
+.kc-money { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.kc-price { font-family: var(--font-num); font-size: var(--fs-body); font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+.kc-chip { padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-meta); font-weight: 500; white-space: nowrap; }
+.kc-chip.is-owes { background: var(--st-move-bg); color: var(--st-unpaid-ink); }
+.kc-chip.is-paid { background: var(--st-done-bg); color: var(--st-done-ink); }
+.kc-progress { margin-top: 8px; }
+.kc-bar { height: 4px; border-radius: var(--r-pill); background: var(--border); overflow: hidden; }
+.kc-bar > i { display: block; height: 100%; background: var(--st-done-dot); border-radius: inherit; }
+.kc-progress-label { display: block; margin-top: 4px; font-size: var(--fs-eyebrow); color: var(--st-done-ink); font-variant-numeric: tabular-nums; }
+.kc-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: var(--fs-meta); }
+.kc-hold { margin-top: 6px; font-size: var(--fs-meta); color: var(--warn); }
+.kc-actions { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.kc-actions .kc-grow { flex: 1; }
+.kc-actions .btn.kc-next {
+  flex: 1;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+.kc-actions .btn.kc-next:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.kc-actions .btn.kc-icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-dim);
+  list-style: none;
+}
+.kc-more > summary::-webkit-details-marker { display: none; }
+.kc-more .ovf-menu { min-width: 220px; border-radius: var(--r-md); }
+.kc-more .ovf-menu button { font-size: var(--fs-body); }
+
+/* The next 48 hours, folded to one line on the board and opened on demand (C4). */
+.machine-band:has(> .mb-fold) { padding: 0; }
+.mb-fold > summary.mb-fold-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+.mb-fold > summary::-webkit-details-marker { display: none; }
+.mb-fold-title { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+.mb-fold-show,
+.mb-fold-hide { margin-inline-start: auto; color: var(--accent); font-weight: 600; }
+.mb-fold-show::after { content: " ›"; }
+[dir="rtl"] .mb-fold-show::after { content: " ‹"; }
+.mb-fold:not([open]) .mb-fold-hide,
+.mb-fold[open] .mb-fold-show { display: none; }
+.mb-fold[open] > summary.mb-fold-line { border-bottom: 1px solid var(--border-soft); }
+.mb-fold > :not(summary) { margin-inline: 16px; }
+.mb-fold > :last-child { margin-bottom: 14px; }

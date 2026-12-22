@@ -26,6 +26,9 @@ struct JobCard: View {
     /// it is really at as a note. Nil draws the job's own stage (Professional).
     var filing: SimpleBoard.Filing? = nil
     let isUpdating: Bool
+    /// False in a system List, whose `swipeActions` move the job on instead
+    /// (C4, Figma 455:249): the card's own drag would fight the list's.
+    var swipes: Bool = true
     let onAdvance: () -> Void
     let onOpen: () -> Void
 
@@ -70,7 +73,7 @@ struct JobCard: View {
                 }
                 .padding(.horizontal, 18)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(past ? KhaytDesign.brand.opacity(0.22) : KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(past ? KhaytDesign.brand.opacity(0.22) : KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
             }
             card
                 .offset(x: drag)
@@ -86,7 +89,8 @@ struct JobCard: View {
                             let go = past
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) { drag = 0 }
                             if go { onAdvance() }
-                        }
+                        },
+                    including: swipes ? .all : .subviews
                 )
                 .onTapGesture(perform: onOpen)
         }
@@ -131,21 +135,13 @@ struct JobCard: View {
         return word
     }
 
-    /// The redesign's job row: a tile in the stage's colour, the id in mono
-    /// with the stage pill beside it, the title, then who it is for. A late job
-    /// is outlined in `late`; nothing else gets a coloured edge.
+    /// The redesign's job row (C2, Figma 455:2): the id in mono with the stage
+    /// pill beside it, the title, then who it is for, in one card. The 46pt
+    /// tile that repeated the stage in its colour is gone: the stage chip says
+    /// it. A late job is outlined in `late`; nothing else gets a coloured edge.
     private var card: some View {
         let edge = order.isOverdue ? KhaytDesign.late.opacity(0.7) : KhaytDesign.hairline
         return HStack(alignment: .top, spacing: 12) {
-            if !ax {
-            Image(systemName: CompanionTheme.statusIcon(for: shownStatus))
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(order.isOverdue ? KhaytDesign.late : tone)
-                .frame(width: 46, height: 46)
-                .background((order.isOverdue ? KhaytDesign.late : tone).opacity(0.16),
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityHidden(true)
-            }
             VStack(alignment: .leading, spacing: 4) {
                 (ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))) {
                     Text(order.reference)
@@ -193,11 +189,11 @@ struct JobCard: View {
                 }
             }
         }
-        .padding(12)
+        .padding(KhaytCard<EmptyView>.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(edge, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous).strokeBorder(edge, lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
     }
 }
 

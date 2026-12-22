@@ -149,7 +149,7 @@ html[data-design="blueprint"][data-theme="dark"] {
 html[data-design="blueprint"],
 html[data-design="blueprint"] body {
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: var(--fs-body, 14px);
   line-height: 1.45;
   background: var(--bg);
   color: var(--ink);

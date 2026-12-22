@@ -9,7 +9,7 @@ import KhaytCore
 extension BookWriter {
     /// One change to a job's milestones, stamped and kept as an edit.
     func changeMilestones(orderId: String, _ change: @Sendable (JSONValue) -> JSONValue) throws {
-        try book.updateRecord(collection: "printLog", id: orderId) { job in
+        try book.updateRecord(BookEdit(.milestones, orderId), collection: "printLog", id: orderId) { job in
             guard case .object(let next) = change(.object(job)) else { return }
             job = next
         }

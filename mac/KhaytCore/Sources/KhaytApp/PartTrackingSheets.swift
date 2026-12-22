@@ -14,9 +14,9 @@ struct PartsDeliveredSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("ord.partial_delivery")).font(.title3.weight(.semibold))
+            Text(shop.words.callIt("ord.partial_delivery")).font(TypeScale.title(weight: .semibold))
             Text(shop.words.callIt("mac.parts_delivered_hint"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 6) {
@@ -25,7 +25,7 @@ struct PartsDeliveredSheet: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(part.name).lineLimit(1)
                             if !part.material.isEmpty {
-                                Text(part.material).font(.caption).foregroundStyle(.secondary)
+                                Text(part.material).font(TypeScale.caption()).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -37,10 +37,10 @@ struct PartsDeliveredSheet: View {
                 "done": .number(Double(ticked.filter { $0 }.count)),
                 "total": .number(Double(job.parts.count)),
             ]))
-            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
 
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -102,14 +102,14 @@ struct SpoolSwitchSheet: View {
     var body: some View {
         let stocked = shop.spoolsForSwitch()
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("ord.spool_switch")).font(.title3.weight(.semibold))
+            Text(shop.words.callIt("ord.spool_switch")).font(TypeScale.title(weight: .semibold))
             Text(verbatim: target.part.material.isEmpty
                  ? target.part.name : "\(target.part.name) · \(target.part.material)")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
 
             if stocked.isEmpty {
                 Text(shop.words.callIt("mac.spool_switch_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 Picker("", selection: $spoolId) {
                     Text(shop.words.callIt("mac.spool_switch_pick")).tag(String?.none)
@@ -124,11 +124,11 @@ struct SpoolSwitchSheet: View {
             }
 
             Text(shop.words.callIt("mac.spool_switch_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

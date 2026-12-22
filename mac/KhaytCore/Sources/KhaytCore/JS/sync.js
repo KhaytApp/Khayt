@@ -215,6 +215,30 @@
   }
 
   /**
+   * Tell the change index these records are KNOWN as they stand, without stamping them: records another
+   * writer put in the book (a phone's changes main folded, read back by the window). Without it the next
+   * stampChanges takes each for a local edit and bumps its rev and updatedAt, and the phone's next edit
+   * from the rev it wrote is refused as stale. `gone`: ids of `coll` that left the book the same way,
+   * forgotten so no second delete is stamped for them. Other entries are untouched. → how many entries.
+   */
+  function markKnown(coll, records, scope, gone) {
+    const idx = indexFor(scope);
+    let n = 0;
+    for (const rec of Array.isArray(records) ? records : []) {
+      if (!rec || typeof rec !== 'object' || rec.id == null) continue;
+      const key = coll + ':' + rec.id;
+      const was = idx.get(key);
+      const e = { fp: fingerprint(rec, coll), rev: revOf(rec) };
+      if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;
+      if (was && typeof was.syncedRev === 'number') e.syncedRev = was.syncedRev;
+      idx.set(key, e);
+      n++;
+    }
+    for (const id of Array.isArray(gone) ? gone : []) if (idx.delete(coll + ':' + id)) n++;
+    return n;
+  }
+
+  /**
    * Make the next stampChanges treat these records as edited, though the
    * index was seeded from what they hold now. For a repair made at load that
    * must sync (lib/part-ids.js): it runs before seedIndex so every later step
@@ -365,6 +389,12 @@
    * tombstones (pushed into snapshot.tombstones when present). Returns a summary
    * of {created, changed, deleted} for downstream consumers (e.g. audit log).
    */
+  /* The stock ledger's collections (item 14, rev 5 §3): append-only and NEVER deleted. A record
+   * missing from a save is a device that dropped it (a pre-0.2 full push), never a delete, so no
+   * tombstone is written for it: a tombstone would erase it on every other device. Phase 0.2
+   * carry-along; the Mac's twin is StoreWriter.neverDeleted. */
+  const NEVER_DELETED = Object.freeze(['stockMoves', 'stockSuperseded']);
+
   function stampChanges(snapshot, scope) {
     const now = nowIso();
     const lastIndex = indexFor(scope);
@@ -413,6 +443,7 @@
       const sep = key.indexOf(':');
       const coll = key.slice(0, sep);
       const id = key.slice(sep + 1);
+      if (NEVER_DELETED.includes(coll)) continue;
       summary.deleted.push({ collection: coll, id });
       if (tomb && !tomb.some((t) => t && t.id === id && t.collection === coll)) {
         // Carry the rev that was deleted. Without it a delete outranks every
@@ -945,6 +976,37 @@
       .filter((x) => x && named.has(keyOfPull(x.collection, x.id) + '\u0000' + revOf(x)));
   }
 
+  /**
+   * A FROZEN CREDIT NOTE STAYS FROZEN (#3197 re-check). A credit note is frozen when its paper is
+   * first issued: `issuedAt`, the `issued` snapshot (its QR mark inside it), its `vat` figures and its
+   * `number`. A copy of the job saved or synced from before that (a stale window save, a device that
+   * had not seen the print) holds the note without them, and taking that copy whole would unfreeze it:
+   * the next print would freeze it again under a NEW date. So for each note `winner` holds UNFROZEN (no
+   * `issuedAt`), the frozen set is taken from `other`'s note of the same id, whatever the revs. The
+   * winner's other fields are its own. → `winner`, or a copy of it when a note was taken back.
+   */
+  const FROZEN_NOTE_FIELDS = ['issuedAt', 'issued', 'vat'];
+  function keepFrozenCreditNotes(winner, other) {
+    if (!winner || typeof winner !== 'object' || !Array.isArray(winner.creditNotes)) return winner;
+    const theirs = new Map();
+    for (const n of (other && Array.isArray(other.creditNotes) ? other.creditNotes : [])) {
+      if (n && n.id != null && typeof n.issuedAt === 'string' && n.issuedAt) theirs.set(String(n.id), n);
+    }
+    if (!theirs.size) return winner;
+    let changed = false;
+    const notes = winner.creditNotes.map((n) => {
+      if (!n || n.id == null || (typeof n.issuedAt === 'string' && n.issuedAt)) return n;
+      const f = theirs.get(String(n.id));
+      if (!f) return n;
+      changed = true;
+      const next = Object.assign({}, n);
+      for (const k of FROZEN_NOTE_FIELDS) if (f[k] !== undefined) next[k] = JSON.parse(JSON.stringify(f[k]));
+      if (!(typeof next.number === 'string' && next.number) && typeof f.number === 'string' && f.number) next.number = f.number;
+      return next;
+    });
+    return changed ? Object.assign({}, winner, { creditNotes: notes }) : winner;
+  }
+
   function applyDeltas(snapshot, payload, opts) {
     opts = opts || {};
     const appendOnly = new Set(opts.appendOnly || []);
@@ -952,7 +1014,9 @@
     // `recorded`: tombstones this merge added, raised or trimmed. They change
     // the book without applying or removing a record, so a host that skips
     // saving a merge that changed nothing has to count them (cloud-sync.js).
-    const result = { applied: 0, skipped: 0, removed: 0, recorded: 0, conflicts: [] };
+    const result = { applied: 0, skipped: 0, removed: 0, recorded: 0, conflicts: [], touched: [] };
+    // Which records were applied (#3213 review): a host that settles after a merge reads only these.
+    const touch = (coll, rec) => { if (rec && rec.id != null) result.touched.push({ collection: coll, id: String(rec.id) }); };
     // Settle equal-rev ties by stamping (see the tie branch). Off unless the host knows every
     // device in the shop stamps; off, the result and the book are exactly what they were.
     const stampTies = opts.stampTies === true;
@@ -970,7 +1034,9 @@
     // deleted, and the next save persisted the resurrection.
     const localTombs = new Map();
     for (const t of (Array.isArray(snapshot.tombstones) ? snapshot.tombstones : [])) {
-      if (t && t.collection && t.id) localTombs.set(t.collection + ':' + t.id, t);
+      // A ledger record is never deleted (NEVER_DELETED, Phase 0.2): a tombstone for one, whatever
+      // wrote it, refuses nothing, or a re-add of the record would be turned away for ever.
+      if (t && t.collection && t.id && !NEVER_DELETED.includes(t.collection)) localTombs.set(t.collection + ':' + t.id, t);
     }
 
     /* WHERE A RECORD IS, BY ITS ID, without scanning the collection.
@@ -1055,9 +1121,10 @@
           result.skipped++;
           continue;
         }
-        arr.push(incoming); pushed(arr); result.applied++; noteSynced(coll, incoming, scope); continue;
+        arr.push(incoming); pushed(arr); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope); continue;
       }
       if (appendOnly.has(coll)) { result.skipped++; continue; }
+      const held = arr[i];   // this device's copy before the rule below decides
       const curRev = revOf(arr[i]);
       const inRev = revOf(incoming);
       if (inRev > curRev) {
@@ -1088,7 +1155,7 @@
             discarded: arr[i], tookIncoming: true,
           });
         }
-        arr[i] = keepSecrets(arr[i], incoming); result.applied++;
+        arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming);
         noteSynced(coll, incoming, scope);
       }
       else if (inRev < curRev) { result.skipped++; }
@@ -1132,11 +1199,11 @@
             // takes an old client attaching, which is the mixed case anyway), and not closed here.
             const kept = takeIncoming ? keepSecrets(arr[i], incoming) : arr[i];
             const stamped = Object.assign({}, kept, { rev: inRev + 1 });
-            arr[i] = stamped; result.applied++;
+            arr[i] = stamped; result.applied++; touch(coll, stamped);
             noteStamped(coll, stamped, takeIncoming ? inRev + 1 : inRev, scope);
             result.stamped.push({ collection: coll, id: incoming.id, rev: inRev + 1, baseRev: inRev, kept: takeIncoming ? 'incoming' : 'local' });
           }
-          else if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope); }
+          else if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope); }
           else { result.skipped++; }
           // A tie that TOOK the incoming copy cost this device its own edit: say so, with the copy
           // (kind tie_over_local_edit, `discarded`), like remote_over_local_edit. It used to carry
@@ -1150,9 +1217,24 @@
           // The same content, read by a later reader (or, read alike, the one
           // every device picks): take it quietly. Not a conflict and not a
           // loss, since neither copy holds an edit the other lacks.
-          arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope);
+          arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope);
         } else {
           result.skipped++;   // identical content — not a conflict, just a re-send
+        }
+      }
+      // A frozen credit note is never unfrozen by the copy that won (#3197 re-check), either way round.
+      // A freeze carried onto the winner is a CHANGE to it, so it is stamped above both revs (#3197
+      // re-check 2): the outbox sends a record whose rev is past the server's, so the freeze reaches the
+      // server and every device, instead of sitting here while an unfrozen copy freezes again elsewhere
+      // under a new date. No loop: the copy that comes back is the same content at the same rev (a skip).
+      if (coll === 'printLog' && arr[i]) {
+        const before = arr[i];
+        const kept = keepFrozenCreditNotes(before, before === held ? incoming : held);
+        if (kept !== before) {
+          const rev = Math.max(revOf(before), inRev) + 1;
+          arr[i] = Object.assign({}, kept, { rev });
+          noteStamped(coll, arr[i], inRev, scope);
+          (result.stamped || (result.stamped = [])).push({ collection: coll, id: incoming.id, rev, baseRev: inRev, kept: 'frozen_credit_note' });
         }
       }
     }
@@ -1163,6 +1245,11 @@
       // the same guard the deltas above pass, or one could be recorded against, and splice, a
       // collection that is not one.
       if (typeof t.id !== 'string' || !isRecordCollection(snapshot, t.collection)) { result.skipped++; continue; }
+      // THE STOCK LEDGER IS NEVER DELETED (Phase 0.2, gate A): an incoming tombstone for stockMoves or
+      // stockSuperseded is IGNORED. Not applied (the record stays), not recorded (so it refuses no
+      // later re-add, and is never passed on). No 0.2 app writes one; a device that dropped the
+      // ledger and tombstoned what it lost must not erase it everywhere else.
+      if (NEVER_DELETED.includes(t.collection)) { result.skipped++; continue; }
 
       // Keep the tombstone, not just its effect.
       //
@@ -1362,11 +1449,14 @@
   }
 
   const api = {
+    keepFrozenCreditNotes,
+    NEVER_DELETED,
     SCHEMA,
     arrayCollections,
     fingerprint,
     seedIndex,
     markChanged,
+    markKnown,
     backfill,
     findResurrected,
     summarizeResurrected,

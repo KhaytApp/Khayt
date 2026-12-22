@@ -33,7 +33,7 @@ struct RatingTrendCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(words.callIt("an.nps_trend"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase).tracking(Words.spaced(0.6))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
@@ -41,7 +41,7 @@ struct RatingTrendCard: View {
                     // "3 responses · Avg 4.7" — the responses IN THE WINDOW.
                     Text(verbatim: words.numeral(trend.responses) + " " + words.callIt("an.nps_responses") + " "
                          + Self.oneDecimal(average))
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                         .foregroundStyle(Self.tint(average))
                 }
             }
@@ -58,7 +58,7 @@ struct RatingTrendCard: View {
                 if trend.allTimeResponses > trend.responses {
                     Text(words.callIt("mac.rt_all_time",
                                       ["n": .number(Double(trend.allTimeResponses))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // Three ratings is an anecdote. The rule says when it has
@@ -66,7 +66,7 @@ struct RatingTrendCard: View {
                 // average is still shown, with the caveat attached to it.
                 if !trend.enough {
                     Text(words.callIt("mac.rt_thin"))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
@@ -74,7 +74,7 @@ struct RatingTrendCard: View {
                 // problem — it is one whose customers have not been asked.
                 // So this says how asking happens, not "no data".
                 Text(words.callIt("mac.rt_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -113,7 +113,7 @@ struct RatingTrendCard: View {
                 // marking.
                 VStack(spacing: 0) {
                     HStack(spacing: 5) {
-                        Text("5").font(.caption2).monospacedDigit()
+                        Text("5").font(TypeScale.caption()).monospacedDigit()
                             .foregroundStyle(Khayt.faint)
                         Rectangle().fill(Khayt.hairline).frame(height: 1)
                     }
@@ -139,7 +139,7 @@ struct RatingTrendCard: View {
                             Rectangle().fill(Khayt.hairline).frame(height: 1)
                         }
                         Text(MonthLabel.short(point.month))
-                            .font(.caption2).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
                     }

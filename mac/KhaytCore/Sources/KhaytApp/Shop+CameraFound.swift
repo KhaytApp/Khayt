@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import KhaytCore
 
@@ -11,11 +12,18 @@ import KhaytCore
 extension Shop {
     static let cameraNotNowKey = "mac.cameraNotNow"
 
+    /// The declined entries, each a hash (Mac audit LOW, Dec 9): a camera's URL can carry its address and
+    /// a password, and UserDefaults is a plain file. An entry an earlier build stored in the clear
+    /// (`id|url`) is read as its hash, so nothing declined is asked again; the next Not now rewrites them.
     static var cameraNotNow: Set<String> {
-        Set(UserDefaults.standard.stringArray(forKey: cameraNotNowKey) ?? [])
+        Set((UserDefaults.standard.stringArray(forKey: cameraNotNowKey) ?? []).map { $0.contains("|") ? hashed($0) : $0 })
     }
 
-    nonisolated static func cameraNotNowEntry(_ id: Machine.ID, _ url: String) -> String { "\(id)|\(url)" }
+    nonisolated static func cameraNotNowEntry(_ id: Machine.ID, _ url: String) -> String { hashed("\(id)|\(url)") }
+
+    nonisolated static func hashed(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
 
     /// Whether a printer's card should ask at all: in service, no camera on,
     /// a printer connection to ask through, not asked yet this launch.

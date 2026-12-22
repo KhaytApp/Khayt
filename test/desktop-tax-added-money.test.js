@@ -52,11 +52,12 @@ test('every desktop call site passes the settings (#1718 follow-ups)', () => {
   assert.match(r('order-flows.js'), /\{ today: localDateStr\(\), settings(, clients)?(, orders: printLog)?(, refuseOverCap: true, askOverCap: true,\s*keepExcessAsOwedBack: draft\.keepExcess === true, overpaidWrites: true)? \}\);/, 'recordPayment cap');
   assert.match(r('currency.js'), /M\(\)\.orderOwedRaw\(o, ctx\(\)\)/, 'orderOwedRaw');
   assert.match(r('wire-events.js'), /A\.restoreDeposit\(entry, \{ settings \}\)/, 'restoreDeposit');
-  assert.match(r('order-flows.js'), /applyEdit\(order, \{ price: [^\n]*settings \}\)/, 'price edit');
+  // With the customers since the edited price is kept at the job's places (three-decimal backlog, Dec 21).
+  assert.match(r('order-flows.js'), /applyEdit\(order, \{ price: [^\n]*settings(, clients: [^\n]*)? \}\)/, 'price edit');
   // The editor's plan save no longer calls collectionTotals (money review,
   // Nov 18): a row is collected by recordRowPayment, which judges what is owed
   // through lib/order-payment.js cashDue with the settings the dialog passes.
-  assert.match(r('payment-plan-dialog.js'), /const ctxOf = \(\) => \(\{ settings, today: localDateStr\(\) \}\);/, 'the plan dialog passes the settings');
+  assert.match(r('payment-plan-dialog.js'), /const ctxOf = \(\) => \(\{ settings, today: localDateStr\(\), orders:/, 'the plan dialog passes the settings');
   assert.equal(r('order-flows.js').includes('KhaytPaymentPlan.collectionTotals({'), false, 'the editor no longer collects');
   assert.match(r('invoicing.js'), /invoiceSummary\(order, _taxProfile\)\.itemsSubtotal/);
 });

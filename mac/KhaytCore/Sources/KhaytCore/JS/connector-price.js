@@ -34,7 +34,7 @@
  *              sliced plate is a new part with no price tiers of its own.
  *
  * Returns { currency, qty, cost: {unit, total} (overhead included), unit,
- * total, rounded, basis, margin: {pct of the price, pctOnCost (absent when the cost shows as 0.00), amount}, round: {step} only when rounded } or { unpriced: 'bad-facts' | 'no-material' | 'no-currency' }. The route
+ * total, rounded, basis, tax: {name, percent, included}, margin: {pct of the price, pctOnCost (absent when the cost shows as 0.00), amount}, round: {step} only when rounded } or { unpriced: 'bad-facts' | 'no-material' | 'no-currency' }. The route
  * decides which keys a device may see (price only, or price and cost).
  * `basis` is 'measured' when the rates came from a shop preset matched by the
  * slicer's printer preset, 'assumed' when they are the shop's defaults.
@@ -187,6 +187,13 @@ function priceSlice(facts, ctx) {
   if (!currency) return { unpriced: 'no-currency' };
   const raw = partFrom(f, c);
   if (!raw) return { unpriced: 'no-material' };
+  // THE SHOP'S TAX, as its invoice charges it (lib/tax.js profileFromSettings, Orca #7): the plugin says
+  // "incl. VAT 15%" or "+ VAT 15%". percent is every rate together (a compound rate on top of the
+  // others, lib/tax.js grossFactor); 0 when the shop charges none. Not a figure: the price is the same.
+  const TX = lib('KhaytTax', './tax.js');
+  const prof = TX ? TX.profileFromSettings(settings) : { name: 'VAT', mode: 'inclusive', rates: [] };
+  const pct = TX && prof.rates.length ? r2((TX.grossFactor(prof.rates) - 1) * 100) : 0;
+  const tax = { name: String(prof.name || 'VAT'), percent: pct, included: pct > 0 && prof.mode === 'inclusive' };
   const want = f.preset.toLowerCase();
   const preset = want ? (Array.isArray(c.printers) ? c.printers : []).find((p) => p && typeof p.name === 'string' && p.name.trim().toLowerCase() === want) : null;
   const part = PR.withRates(raw, { settings, preset: preset || undefined });
@@ -195,38 +202,60 @@ function priceSlice(facts, ctx) {
   if (!Number.isFinite(unitCost) || unitCost < 0) return { unpriced: 'bad-facts' };
   const overheadPerHour = Math.max(0, +c.overheadPerHour || 0);
   const margin = typeof settings.defaultMargin === 'number' && Number.isFinite(settings.defaultMargin) ? Math.max(0, settings.defaultMargin) : 30;
-  const round = c.round && +c.round.step > 0 ? { step: +c.round.step, mode: c.round.mode } : null;
+  // THE PLACES RULE (Khayt's money, lib/currencies.js minorDigits): every figure to the
+  // currency's own places (SAR 2, KWD 3, JPY 0), half away from zero as toMinor rounds.
+  const Cur = lib('KhaytCurrencies', './currencies.js');
+  const digits = Cur && typeof Cur.minorDigits === 'function' ? Cur.minorDigits(currency) : 2;
+  const scale = Math.pow(10, digits);
+  const places = (v) => {
+    const n = +v || 0;
+    const m = Cur && typeof Cur.toMinor === 'function' ? Cur.toMinor(n, currency) : Math.sign(n) * Math.round(Math.abs(n) * scale);
+    return (m == null ? 0 : m) / scale;
+  };
+  // A step finer than the currency's smallest unit (0.5 yen) rounds nothing the price can
+  // show, so it is not a rounding: no "rounded" for a figure the places rule made anyway.
+  const round = c.round && +c.round.step * scale >= 1 - 1e-9 ? { step: +c.round.step, mode: c.round.mode } : null;
   const q = P.quoteTotal({
     baseCost: unitCost * f.qty, qty: f.qty, margin,
     overheadPerHour, printHours: f.hours * f.qty,
     discountPct: 0, rushEnabled: false, shippingCost: 0, extraLines: [], business: true,
     ...(round ? { priceRound: round } : {}),
   });
-  const total = r2(+(q && q.total) || 0);
+  // TOTAL FIRST, as the rest of Khayt records a job (lib/order-new.js, lib/public-quote.js):
+  // the tab's total is the total the shop's job would hold, at any qty. The unit is that total
+  // ÷ qty to the places, and unitExact says whether unit × qty gives the total back; when it
+  // does not, a tab says "about … each" rather than a sum that is off (Orca #7 real run,
+  // Dec 10: "2 × SAR 86.83" over 173.65). cost + margin = total holds as shown.
   const rounded = !!(q && q.priceSource === 'rounded');
+  const total = places(+(q && q.total) || 0);
+  const unit = places(total / f.qty);
+  const unitExact = places(unit * f.qty) === total;
   // What it costs the shop: the part, and its overhead by the print hour
   // (a cost, as quoteTotal counts it), so the margin shown is the real one.
   const unitAll = unitCost + overheadPerHour * f.hours;
   const costTotal = unitAll * f.qty;
-  const costShown = r2(costTotal);
+  const costShown = places(costTotal);
   return {
     currency,
     qty: f.qty,
-    unit: r2(total / f.qty),
+    unit,
     total,
+    unitExact,
     rounded,
     basis: preset ? 'measured' : 'assumed',
+    tax,
     cost: { unit: r4(unitAll), total: costShown },
     // The margin three ways, for a device the shop lets see the cost: of the
     // price (pct), on the cost (pctOnCost, a markup) and in money (amount).
-    // amount and pctOnCost are worked from the cost AS SHOWN (2 places), so
-    // total − cost.total is amount to the cent, and a cost that shows as 0.00
-    // states no markup: pctOnCost is absent, never 0% or a number in the
-    // hundreds of thousands.
+    // amount and pctOnCost are worked from the cost AS SHOWN (the currency's
+    // places), so total − cost.total is amount exactly, and a cost that shows
+    // as zero states no markup: pctOnCost is absent, never 0% or a number in
+    // the hundreds of thousands. cost.unit is a rate (4 places in every
+    // currency), not a figure the tab shows.
     margin: {
       pct: total > 0 ? r2((total - costTotal) / total * 100) : 0,
       ...(costShown > 0 ? { pctOnCost: r2((total - costShown) / costShown * 100) } : {}),
-      amount: r2(total - costShown),
+      amount: places(total - costShown),
     },
     // The step the price was rounded to, only when it was: a tab can say
     // "rounded to the nearest 5". Never the mode, and nothing when unrounded.

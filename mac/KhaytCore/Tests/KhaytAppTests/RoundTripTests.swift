@@ -128,6 +128,10 @@ struct RoundTripTests {
             "dueDate": "2026-10-05T21:00:00.000Z", "priorityLevel": "low", "priority": true,
             "price": 100, "paidAmount": 0, "paymentStatus": "unpaid", "printTime": 2.5,
             "notes": "",
+            "giftCardCode": "G1", "giftCardDiscount": 40, "giftCardRestored": 10,
+            "giftCardRestoredAt": "2026-12-12T09:00:00.000Z",
+            "giftCardRestores": [{"at": "2026-12-12T09:00:00.000Z", "amount": 10}],
+            "giftCardRestorePending": true,
             "parts": [
               {"id": "PT-1", "name": "Body", "printWeight": 12.34567, "printTime": "2.5",
                "qty": 1, "filamentId": "INV-2", "material": "PLA", "laborRate": "90",
@@ -740,6 +744,7 @@ struct RoundTripTests {
         "saveSeen": "the LAN server's replay list, a file of its own; not a record in the book",
         "savePinPhones": "never writes the book: the owner's list of phones still on the PIN (item 67), JSON in this Mac's UserDefaults; PinPhoneGraceServerTests.listSurvivesRelaunch round-trips it",
         "saveLedger": "never writes the book: Spotlight's ledger of what this Mac's index holds, a cache file of its own; SpotlightLedgerTests covers it against a fake index",
+        "saveLinkedTrust": "never writes the book: this Mac's own list of linked folders it confirmed, a 0600 file of its own beside it (LinkedTrust); LinkedTrustTests.trustFile round-trips it and linkedAdoption proves the book's list is left as read",
         "saveConnectorSettings": "writes only entry.config of one connector through lib/plugin-host.js withConfig (declared keys, type-checked); ConnectorSettingsFormTests proves the rest of the entry and other connectors are untouched",
         "saveConnectorFields": "writes only a connector's own values under record.plugins, through lib/plugin-host.js withFieldValues; ConnectorActionTests.reply proves only declared fields land and the rev goes up",
         "saveConnectorKeys": "never writes the book: puts a connector's keys in this Mac's Keychain, one item per declared name; ConnectorInstallTests.keys proves only declared names are kept and none reach the book",
@@ -760,7 +765,10 @@ struct RoundTripTests {
         "editPostCheck": "sets one key of order.postChecks on the stored record in place (Shop.ticking) and never re-encodes it; OrderFlowParityTests.ticking",
         "saveFilterPreset": "the caller of editSettingsList(.savedFilters, .add) with a new entry in the desktop's eight-key shape; no stored entry is re-encoded (OrderFlowParityTests.filterSaved)",
         "saveCsvImport": "only appends NEW records built by lib/csv-import.js plan inside the write chain; no existing record is opened or re-encoded (OrderFlowParityTests.csvImport, test/csv-import.test.js)",
+        "savePlan": "lib/payment-plan.js applyPlan (native PaymentPlanRules.apply) keeps a stored row the draft did not change BYTE FOR BYTE and touches only instalments and instalmentBase; PlanDraftRow carries the stored row as raw; PaymentPlanS1Tests.applyVectors proves an untouched older plan is copied through unchanged (sameRows)",
         "saveOperator": "sets only the fields the sheet changed on the stored record in place (Shop.writeOperator) and never re-encodes it; OperatorsTests.editKeepsFields proves pinHash and every other field survive",
+        "saveFigure": "never writes anything: pure arithmetic, the figure Record payment hands to recordPayment (the box, or without a cap the box less the kept money); KeepExcessSheetTests.noCapFigure",
+        "saveWaits": "never writes anything: Record payment's rule for when Save is off (the price-cut card, no payment, the preflight); ThisPaymentTests.whenSaveWaits",
     ]
 
     @Test("every save path is round-trip tested or says why it need not be")

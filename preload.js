@@ -38,6 +38,7 @@ const hubAPI = {
   // QR + meta
   generateQR: (text, options) => ipcRenderer.invoke('hub:generate-qr', text, options),
   appVersion: () => ipcRenderer.invoke('hub:app-version'),
+  systemHourCycle: () => ipcRenderer.invoke('hub:system-hour-cycle'),
 
   // MakerRun library sync (site ↔ app): pull the user's saved designs and download them locally.
   // The hub:bedready-* channel names are the pre-rename wire names, kept as-is: they are internal to
@@ -52,6 +53,10 @@ const hubAPI = {
   // The menu bar's commands (main.js sendMenuCommand): 'open-settings', 'check-updates'.
   onMenuCommand:        (cb) => { ipcRenderer.on('hub:menu-command', (_e, cmd) => { try { cb(String(cmd || '')); } catch { /* noop */ } }); },
   onBedreadyLinked:     (cb) => { ipcRenderer.on('bedready-linked', () => { try { cb(); } catch { /* noop */ } }); },
+  // A USB printer's port (item 103): main sends the ports Web Serial found with a nonce; the window's
+  // sheet answers that nonce with the picked portId, or '' for Cancel (lib/main/serial-permission.js).
+  onSerialChoose:       (cb) => { ipcRenderer.on('serial:choose', (_e, ports, nonce) => { try { cb(Array.isArray(ports) ? ports : [], String(nonce || '')); } catch { /* noop */ } }); },
+  serialChosen:         (nonce, portId) => ipcRenderer.send('serial:chosen', String(nonce || ''), String(portId || '')),
   // MakerRun catalogue (Bed Ready only; main registers these only in that flavor). Browse the public
   // catalogue, download a design into a print-file record, publish a record as a new listing. The
   // renderer names records and filenames, never paths — main resolves them inside the vault.
@@ -178,6 +183,16 @@ const hubAPI = {
   printLibPick:       (id)                => ipcRenderer.invoke('hub:printlib-pick-and-copy', id),
   printLibStatus:     ()                  => ipcRenderer.invoke('hub:printlib-status'),
   printLibPickFolder: ()                  => ipcRenderer.invoke('hub:printlib-pick-folder'),
+  // Linked folders (parity item 7): who this computer is, pick and check a folder, look through them.
+  linkedComputer:     ()                  => ipcRenderer.invoke('hub:linked-computer'),
+  linkedPick:         ()                  => ipcRenderer.invoke('hub:linked-pick'),
+  linkedScan:         (opts)              => ipcRenderer.invoke('hub:linked-scan', opts),
+  linkedScanStop:     ()                  => ipcRenderer.invoke('hub:linked-scan-stop'),
+  linkedSortWalk:     ()                  => ipcRenderer.invoke('hub:linked-sort-walk'),
+  linkedForget:       (folder)            => ipcRenderer.invoke('hub:linked-forget', folder),
+  linkedLocated:      ()                  => ipcRenderer.invoke('hub:linked-located'),
+  linkedState:        ()                  => ipcRenderer.invoke('hub:linked-state'),
+  onLinkedScanProgress: (cb) => { const h = (_e, p) => cb(p); ipcRenderer.on('hub:linked-scan-progress', h); return () => ipcRenderer.removeListener('hub:linked-scan-progress', h); },
   printLibS3Test:     ()                  => ipcRenderer.invoke('hub:printlib-s3-test'),
   printLibRememberRoot:(next)             => ipcRenderer.invoke('hub:printlib-remember-root', next),
   printLibMigrateScan:()                  => ipcRenderer.invoke('hub:printlib-migrate-scan'),
@@ -213,6 +228,8 @@ const hubAPI = {
   // picture was 94% of a record and the store has a 50 MB ceiling.
   printLibSaveThumb:  (id, dataUrl)       => ipcRenderer.invoke('hub:printlib-save-thumb', { id, dataUrl }),
   printLibLoadThumbs: (wanted)            => ipcRenderer.invoke('hub:printlib-load-thumbs', wanted),
+  printLibGroupPictures: (rels)           => ipcRenderer.invoke('hub:printlib-group-pictures', rels),
+  printLibGroupPictureWrite: (req)        => ipcRenderer.invoke('hub:printlib-group-picture-write', req),
   printLibOpenSlicer: (filePath, slicerPath) => ipcRenderer.invoke('hub:printlib-open-in-slicer', { filePath, slicerPath }),
   // A print made of several files opens as one command with several arguments,
   // so the slicer holds the whole model rather than one window per limb.
@@ -331,6 +348,11 @@ const hubAPI = {
   cloudCustomers: (opts) => ipcRenderer.invoke('hub:cloud-customers', opts),
   cloudPayLink:    (opts) => ipcRenderer.invoke('hub:cloud-paylink', opts),
   cloudMemberRemove: (opts) => ipcRenderer.invoke('hub:cloud-member-remove', opts),
+  cloudMemberCameras: (opts) => ipcRenderer.invoke('hub:cloud-member-cameras', opts),
+  cloudExport: (opts) => ipcRenderer.invoke('hub:cloud-export', opts),
+  cloudDeleteShop: (opts) => ipcRenderer.invoke('hub:cloud-delete-shop', opts),
+  cloudDeleteShopStatus: (opts) => ipcRenderer.invoke('hub:cloud-delete-shop-status', opts),
+  cloudDeleteShopCancel: (opts) => ipcRenderer.invoke('hub:cloud-delete-shop-cancel', opts),
   cloudCatalogPublish: (opts) => ipcRenderer.invoke('hub:cloud-catalog-publish', opts),
   cloudReviewSummary: (opts) => ipcRenderer.invoke('hub:cloud-review-summary', opts),
   cloudListReviews:   (opts) => ipcRenderer.invoke('hub:cloud-list-reviews', opts),
@@ -354,6 +376,9 @@ const hubAPI = {
   cloudPortalReply: (opts) => ipcRenderer.invoke('hub:cloud-portal-reply', opts),
   webhookPost: (opts) => ipcRenderer.invoke('hub:webhook-post', opts),
   cloudBillingMe: (opts) => ipcRenderer.invoke('hub:cloud-billing-me', opts),
+  betaThanksMe: (opts) => ipcRenderer.invoke('hub:beta-thanks-me', opts),
+  betaThanksReport: (opts) => ipcRenderer.invoke('hub:beta-thanks-report', opts),
+  betaThanksCapture: () => ipcRenderer.invoke('hub:beta-thanks-capture'),
   cloudDigest: (opts) => ipcRenderer.invoke('hub:cloud-digest', opts),
   cloudPlans: (opts) => ipcRenderer.invoke('hub:cloud-plans', opts),
   cloudSetPlan: (opts) => ipcRenderer.invoke('hub:cloud-set-plan', opts),
@@ -479,6 +504,7 @@ const hubAPI = {
   phonePairApprove: (arg)  => ipcRenderer.invoke('hub:phone-pair-approve', arg),
   phonePairDeny: ()        => ipcRenderer.invoke('hub:phone-pair-deny'),
   setLanDeviceRole: (arg)  => ipcRenderer.invoke('hub:lan-device-role', arg),
+  setLanDeviceGrant: (arg) => ipcRenderer.invoke('hub:lan-device-grant', arg),
   // A paired slicer plugin, its prices, the "From slicer" inbox and the
   // OctoPrint upload (lib/main/connector-*.js, slicer-*.js). No screen calls
   // these yet; main decides who may, and the switches are main's.
@@ -507,6 +533,9 @@ const hubAPI = {
   // What LAN moves still owe (lib/lan-owed.js): the window drains them.
   lanOwedList: () => ipcRenderer.invoke('hub:lan-owed-list'),
   lanOwedDone: (ids) => ipcRenderer.invoke('hub:lan-owed-done', { ids }),
+  // Every invoice and quote number is given by main, in its write chain (lib/main/invoice-numbers.js).
+  numbers: (req) => ipcRenderer.invoke('hub:numbers', req),
+  owedSeen: () => ipcRenderer.invoke('hub:owed-seen'),
   lanOwedClaim: (id) => ipcRenderer.invoke('hub:lan-owed-claim', { id }),
   lanOwedFailed: (id, outcome) => ipcRenderer.invoke('hub:lan-owed-failed', { id, outcome }),
   lanOwedSendAgain: (id) => ipcRenderer.invoke('hub:lan-owed-send-again', { id }),

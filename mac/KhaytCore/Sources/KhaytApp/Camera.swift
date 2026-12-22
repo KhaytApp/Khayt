@@ -27,6 +27,12 @@ import KhaytCore
 /// exactly this reason, because buffering a stream as a "snapshot" accumulates
 /// memory until the request times out.
 ///
+/// Since Dec 19 (4b) a stream DOES play, in the one place it is worth its
+/// connection: the larger live view, plus a card whose camera has no still.
+/// `CameraFeed.feed` decides (the shared vectors), `MjpegStream` plays it, one
+/// connection per machine and only while someone is looking. Cards with a
+/// still stay on stills, for the reason above.
+///
 /// ── EVERY DECISION IS THE SHARED MODULE'S ────────────────────────────────
 ///
 /// Where a camera might live, what the owner typed normalised against the
@@ -58,6 +64,10 @@ final class Camera {
     /// Snapmaker camera awake while any is (`U1Camera.swift`).
     var watchers: [String: Int] = [:]
     var waking: [String: Task<Void, Never>] = [:]
+    /// A paired phone's hold on a machine's camera, until when (`Shop+PhoneCamera.swift`), and the
+    /// timer that lets it lapse.
+    var leases: [String: Date] = [:]
+    var leaseTimers: [String: Task<Void, Never>] = [:]
     /// The chamber light as last read, per machine. Absent: no light, or not
     /// known — no switch is drawn.
     var lights: [String: Light] = [:]
@@ -72,10 +82,50 @@ final class Camera {
     private var nextAsk: [String: Date] = [:]
     static let pausedEvery: TimeInterval = 60
 
-    /// How often a still is refetched. A print changes slowly; a camera tile is
-    /// for "is it still going and does the plate look right", not for watching
-    /// a nozzle move.
-    static let every: Duration = .seconds(5)
+    /// ── AT THE PRINTER'S OWN RATE, AND ONLY WHERE SOMEBODY IS LOOKING ──────
+    ///
+    /// A still used to be refetched every five seconds for every camera. A
+    /// Snapmaker U1 on stock firmware has no stream: it rewrites `monitor.jpg`
+    /// about every two seconds while it is kept awake (0.47 fps, measured on a
+    /// U1 on Dec 18), and that is the most any poller can show of it. So a
+    /// camera on screen is asked at that rate, the larger live view twice as
+    /// often (to catch each new frame soon after it is written), and a camera
+    /// nobody is looking at stays at five seconds. Asking faster than the
+    /// printer writes costs the printer and shows nothing new (Turki, Dec 18).
+    static let liveEvery: TimeInterval = 1
+    static let shownEvery: TimeInterval = 2
+    static let unseenEvery: TimeInterval = 5
+
+    /// How long until this camera is asked again.
+    static func interval(after frame: Frame, shown: Bool, live: Bool) -> TimeInterval {
+        if case .paused = frame { return pausedEvery }
+        if live { return liveEvery }
+        return shown ? shownEvery : unseenEvery
+    }
+
+    /// The scheduler's tick: short enough that the live view's second is kept.
+    static let tick: Duration = .milliseconds(250)
+
+    /// Tiles showing each machine, counted apart from `watchers` (which a
+    /// camera that needs no waking gives up at once), and live views open on it.
+    var shown: [String: Int] = [:]
+    private(set) var live: [String: Int] = [:]
+    /// One still in flight per machine, so a printer that takes its five
+    /// seconds to time out holds up nobody else's picture.
+    private var inFlight: [String: Task<Void, Never>] = [:]
+
+    /// The larger live view opened, or closed, on this machine.
+    func openLive(_ id: String) {
+        live[id, default: 0] += 1
+        // Opening the live view is asking for the stream: a failure from before is tried again.
+        streamFailed.remove(id)
+        streamFailedAt[id] = nil
+        askSoon(id)
+    }
+    func closeLive(_ id: String) {
+        guard let n = live[id] else { return }
+        live[id] = n > 1 ? n - 1 : nil
+    }
 
     /// Put a frame in place, for the snapshot runner: a paused still needs a
     /// camera that is not there. In memory only; the sample never starts the
@@ -87,8 +137,8 @@ final class Camera {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await self.sweep(shop: shop)
-                try? await Task.sleep(for: Self.every)
+                self.sweep(shop: shop)
+                try? await Task.sleep(for: Self.tick)
             }
         }
     }
@@ -96,23 +146,175 @@ final class Camera {
     func stop() {
         task?.cancel()
         task = nil
+        for t in inFlight.values { t.cancel() }
+        inFlight = [:]
+        for id in Array(streams.keys) { stopStream(id) }
+        streamFailed = []
+        streamFailedAt = [:]
     }
 
-    private func sweep(shop: Shop) async {
+    // ── A REAL STREAM, WHERE THE SHARED RULE SAYS SO (4b, Dec 19) ───────────
+    //
+    // `CameraFeed.feed` (held to `test/fixtures/camera-feed-vectors.json`)
+    // decides, per place: the live view plays a camera's MJPEG stream; a card
+    // stays on stills unless the camera has no still. One stream per machine,
+    // open only while someone is looking. A stream that ends or is refused
+    // falls back to the still until nobody is looking, so reopening the live
+    // view tries it again. A U1 on stock firmware has no stream and is
+    // untouched: it keeps the still at the printer's rate.
+
+    /// The stream playing for each machine, and the address it plays.
+    @ObservationIgnored private var streams: [String: MjpegStream] = [:]
+    private(set) var streamURLs: [String: String] = [:]
+    /// Machines whose stream ended or was refused, on the still until nobody looks.
+    private(set) var streamFailed: Set<String> = []
+    /// When each stream failed, so it is tried again while still looked at.
+    @ObservationIgnored private var streamFailedAt: [String: Date] = [:]
+    /// One per stream started: a start still resolving its address when the
+    /// stream was stopped and started again at the SAME address must not play
+    /// a second one beside it, which comparing the address could not tell.
+    @ObservationIgnored private var streamTokens: [String: UUID] = [:]
+    /// Seconds on the still before a failed stream is tried again. Before, a
+    /// stream was retried only once NOBODY looked, and the Machines card keeps
+    /// looking: one Wi-Fi blip left it on stills for good (beta.48 review, M2).
+    nonisolated static let streamRetry: TimeInterval = 20
+
+    /// Whether a failed stream is tried again now.
+    nonisolated static func retryStream(failedAt: Date?, looking: Bool, now: Date) -> Bool {
+        guard looking else { return true }
+        guard let failedAt else { return true }
+        return now.timeIntervalSince(failedAt) >= streamRetry
+    }
+
+    /// The camera's record as `lib/webcam.js` reads it: whether a key exists is
+    /// all the rule asks of one, so a sealed key is passed as it is stored.
+    nonisolated static func feedRecord(_ machine: Machine) -> JSONValue {
+        let w = machine.webcam
+        var webcam: [String: JSONValue] = ["enabled": .bool(w?.enabled == true)]
+        if let s = w?.snapshotUrl { webcam["snapshotUrl"] = .string(s) }
+        if let s = w?.streamUrl { webcam["streamUrl"] = .string(s) }
+        if let s = w?.streamType { webcam["streamType"] = .string(s) }
+        var api: [String: JSONValue] = [:]
+        if let p = machine.printerApi {
+            if let t = p.type { api["type"] = .string(t) }
+            if let h = p.host { api["host"] = .string(h) }
+            if let k = p.apiKey { api["apiKey"] = .string(k) }
+            if let c = p.accessCode { api["accessCode"] = .string(c) }
+        }
+        return .object(["id": .string(machine.id), "webcam": .object(webcam), "printerApi": .object(api)])
+    }
+
+    /// Where this machine is being looked at now, if anywhere.
+    func place(_ id: String) -> CameraFeed.Place? {
+        if (live[id] ?? 0) > 0 { return .live }
+        return (shown[id] ?? 0) > 0 ? .card : nil
+    }
+
+    private func startStream(_ machine: Machine, url: String, shop: Shop) {
+        let id = machine.id
+        stopStream(id)
+        streamURLs[id] = url
+        let token = UUID()
+        streamTokens[id] = token
+        inFlight[id] = Task { [weak self] in
+            // The poller's whole LAN rule, as the still gets it: a name judged
+            // by every address it resolves to, the stream dialled at the
+            // address checked, and the "make no internet calls" switch.
+            var aimed: URL?
+            if let engine = shop.engine, let parsed = URL(string: url) {
+                aimed = await PrinterWatch.pinned(parsed, engine: engine)
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.inFlight[id] = nil
+            guard self.streamTokens[id] == token else { return }
+            guard let aimed, OutboundGate.shared.allows(.lan, host: aimed.host()) else {
+                self.streamEnded(id, token: token, reason: "refused")
+                return
+            }
+            var request = URLRequest(url: aimed)
+            request.httpMethod = "GET"
+            // Between parts, not for the whole stream: a camera that goes quiet is ended.
+            request.timeoutInterval = 10
+            request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            let stream = MjpegStream(request: request, onFrame: { data in
+                Task { @MainActor [weak self] in
+                    guard let self, self.streamTokens[id] == token else { return }
+                    let frame = Frame.picture(data)
+                    if self.frames[id] != frame { self.frames[id] = frame }
+                }
+            }, onEnd: { reason in
+                Task { @MainActor [weak self] in self?.streamEnded(id, token: token, reason: reason) }
+            })
+            self.streams[id] = stream
+            stream.start()
+        }
+    }
+
+    private func stopStream(_ id: String) {
+        streams[id]?.stop()
+        streams[id] = nil
+        streamURLs[id] = nil
+        streamTokens[id] = nil
+    }
+
+    private func streamEnded(_ id: String, token: UUID, reason: String) {
+        guard streamTokens[id] == token else { return }
+        stopStream(id)
+        streamFailed.insert(id)
+        streamFailedAt[id] = Date()
+        askSoon(id)
+        // A camera with no still has nothing to fall back to: said, not left on its last frame.
+        frames[id] = .failed(reason == "refused" ? "refused" : "unreachable")
+    }
+
+    private func sweep(shop: Shop) {
         for machine in shop.machines {
             if Task.isCancelled { return }
+            let id = machine.id
             // Not a printer in service: retired has left the shop, and under
             // service is on the bench, usually switched off — asking its camera
             // every few seconds would only draw a failure.
             guard machine.hasCamera, machine.inService else {
-                frames[machine.id] = nil; nextAsk[machine.id] = nil; continue
+                if frames[id] != nil { frames[id] = nil }
+                nextAsk[id] = nil
+                if streamURLs[id] != nil { stopStream(id) }
+                continue
             }
+            // A stream where the shared rule says so, while someone is looking.
+            let looking = place(id)
+            if streamFailed.contains(id),
+               Self.retryStream(failedAt: streamFailedAt[id], looking: looking != nil, now: Date()) {
+                streamFailed.remove(id)
+                streamFailedAt[id] = nil
+            }
+            if let looking, !streamFailed.contains(id),
+               case .stream(let url)? = CameraFeed.feed(machine: Self.feedRecord(machine), place: looking) {
+                if streamURLs[id] != url { startStream(machine, url: url, shop: shop) }
+                continue
+            }
+            if streamURLs[id] != nil { stopStream(id) }
+            // A stream-only camera whose stream failed has no still to ask for.
+            if streamFailed.contains(id), (machine.webcam?.snapshotUrl ?? "").isEmpty,
+               machine.webcam?.streamType != "rtsp" { continue }
             let now = Date()
-            if let due = nextAsk[machine.id], due > now { continue }
-            let frame = await Self.fetch(machine, shop: shop)
-            frames[machine.id] = frame
-            if case .paused = frame { nextAsk[machine.id] = now.addingTimeInterval(Self.pausedEvery) }
-            else { nextAsk[machine.id] = nil }
+            if inFlight[id] != nil { continue }
+            if let due = nextAsk[id], due > now { continue }
+            inFlight[id] = Task { [weak self] in
+                let frame = await Self.fetch(machine, shop: shop)
+                guard let self, !Task.isCancelled else { return }
+                self.inFlight[id] = nil
+                // The same bytes again (the printer has not written a new
+                // frame yet) change nothing on screen, so they are not set:
+                // an assignment redraws every tile reading the camera.
+                if self.frames[id] != frame { self.frames[id] = frame }
+                // Timed from the ANSWER, never from the ask (lib/webcam.js, the
+                // shared vectors): an offline camera's 5 s timeout is longer than
+                // the 2 s and 1 s on screen, so timed from the ask it was asked
+                // again on the very next tick, for ever (beta.47 review).
+                self.nextAsk[id] = Date().addingTimeInterval(
+                    Self.interval(after: frame, shown: (self.shown[id] ?? 0) > 0,
+                                  live: (self.live[id] ?? 0) > 0))
+            }
         }
     }
 
@@ -292,73 +494,103 @@ final class Camera {
     }
 }
 
-/// A machine's camera, as the shop floor draws it.
-struct CameraTile: View {
+/// A machine's camera, as the shop floor draws it: THE WHOLE FRAME, never cut (Turki, Dec 9; Figma
+/// page 46). The picture's box takes the frame's own shape (`CameraFrameBox`, shared with the iPhone),
+/// so it fills the tile edge to edge; only when `height` caps it are there bars, at the sides. A
+/// camera turned a quarter is drawn at its unrotated size and turned BEFORE the clip, so it loses
+/// nothing. `corner` (the Light pill) sits on the picture's corner, never on a bar.
+struct CameraTile<Corner: View>: View {
     let frame: Camera.Frame
     let webcam: Machine.Webcam?
-    var height: CGFloat = 120
+    /// The most the tile may be tall. The picture keeps its shape under it.
+    var height: CGFloat = 300
     /// For the two states that say something. Optional so a preview can draw
     /// the tile without a book.
     var words: Words?
+    @ViewBuilder var corner: () -> Corner
+
+    private var rotate: Int { webcam?.rotate ?? 0 }
 
     var body: some View {
-        ZStack {
-            switch frame {
-            case .picture(let data):
-                if let image = NSImage(data: data) {
-                    Image(nsImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        // The owner's own orientation. A camera zip-tied to a
-                        // gantry is rarely the right way up, and a picture the
-                        // shop has to tilt its head for is one it stops reading.
-                        .rotationEffect(.degrees(Double(webcam?.rotate ?? 0)))
-                        .scaleEffect(x: (webcam?.flipH ?? false) ? -1 : 1,
-                                     y: (webcam?.flipV ?? false) ? -1 : 1)
-                } else {
-                    // Bytes that are not an image the system can decode. The
-                    // module's content-type check already refused the obvious
-                    // cases; this is the one it cannot see.
-                    Placeholder(note: words?.callIt("mac.cam_unreachable"))
-                }
-            case .paused(let data):
-                // The last frame, dimmed and labelled — never drawn as live.
-                ZStack(alignment: .bottom) {
-                    if let image = NSImage(data: data) {
-                        Image(nsImage: image)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .rotationEffect(.degrees(Double(webcam?.rotate ?? 0)))
-                            .scaleEffect(x: (webcam?.flipH ?? false) ? -1 : 1,
-                                         y: (webcam?.flipV ?? false) ? -1 : 1)
-                            .saturation(0)
-                            .opacity(0.45)
-                    } else {
-                        Placeholder(note: nil)
-                    }
-                    if let note = words?.callIt("mac.cam_paused") {
-                        Text(note)
-                            .font(.caption.weight(.medium))
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(.regularMaterial, in: Capsule())
-                            .padding(6)
-                    }
-                }
-            case .waiting:
-                // Warming up, not broken — and it says which, in words. A
-                // registered camera that has not captured a frame is the state
-                // a shop hits the moment it plugs one in.
-                Placeholder(note: words?.callIt("mac.cam_no_frame"))
-            case .failed:
-                Placeholder(note: words?.callIt("mac.cam_unreachable"))
-            case .none:
-                Placeholder(note: nil)
+        switch frame {
+        case .picture(let data):
+            if let image = NSImage(data: data) {
+                boxed(image) { picture(image) }
+            } else {
+                // Bytes that are not an image the system can decode. The
+                // module's content-type check already refused the obvious
+                // cases; this is the one it cannot see.
+                empty(words?.callIt("mac.cam_unreachable"))
             }
+        case .paused(let data):
+            // The last frame, dimmed and labelled — never drawn as live.
+            if let image = NSImage(data: data) {
+                boxed(image) {
+                    ZStack(alignment: .bottom) {
+                        picture(image).saturation(0).opacity(0.45)
+                        if let note = words?.callIt("mac.cam_paused") {
+                            Text(note)
+                                .font(TypeScale.caption(weight: .medium))
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(.regularMaterial, in: Capsule())
+                                .padding(6)
+                        }
+                    }
+                }
+            } else {
+                empty(words?.callIt("mac.cam_paused"))
+            }
+        case .waiting:
+            // Warming up, not broken — and it says which, in words. A
+            // registered camera that has not captured a frame is the state
+            // a shop hits the moment it plugs one in.
+            empty(words?.callIt("mac.cam_no_frame"))
+        case .failed:
+            empty(words?.callIt("mac.cam_unreachable"))
+        case .none:
+            empty(nil)
         }
-        .frame(height: height)
-        .frame(maxWidth: .infinity)
-        .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    /// The picture's box: the frame's own shape, fit under the cap, with the corner on it. Bars (black)
+    /// fill the tile's width only when the cap made the picture narrower than the tile.
+    private func boxed<Content: View>(_ image: NSImage, @ViewBuilder _ content: () -> Content) -> some View {
+        let aspect = CameraFrameBox.aspect(width: image.size.width, height: image.size.height, rotate: rotate)
+        return content()
+            .aspectRatio(aspect, contentMode: .fit)
+            .overlay(alignment: .bottomTrailing) { corner() }
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(maxHeight: height)
+            .frame(maxWidth: .infinity)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    /// The frame, turned and flipped as the owner set it, drawn whole inside whatever box it is given:
+    /// at its unrotated size, so a quarter turn fills the box exactly once turned.
+    private func picture(_ image: NSImage) -> some View {
+        GeometryReader { g in
+            let size = CameraFrameBox.unrotated(box: g.size, rotate: rotate)
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: size.width, height: size.height)
+                // The owner's own orientation. A camera zip-tied to a
+                // gantry is rarely the right way up, and a picture the
+                // shop has to tilt its head for is one it stops reading.
+                .rotationEffect(.degrees(Double(CameraFrameBox.quarter(rotate))))
+                .scaleEffect(x: (webcam?.flipH ?? false) ? -1 : 1,
+                             y: (webcam?.flipV ?? false) ? -1 : 1)
+                .position(x: g.size.width / 2, y: g.size.height / 2)
+        }
+    }
+
+    /// No picture: the common camera shape (16:9) under the cap, so the card does not jump when the
+    /// first frame arrives.
+    private func empty(_ note: String?) -> some View {
+        Placeholder(note: note)
+            .aspectRatio(CameraFrameBox.fallback, contentMode: .fit)
+            .frame(maxHeight: height)
+            .frame(maxWidth: .infinity)
     }
 
     /// A tile with no picture in it.
@@ -379,13 +611,47 @@ struct CameraTile: View {
                 VStack(spacing: 6) {
                     Drawn(mark: .machines, size: 26).foregroundStyle(Khayt.faint)
                     if let note {
-                        Text(note).font(.caption).foregroundStyle(.secondary)
+                        Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 10)
                     }
                 }
             }
         }
+    }
+}
+
+extension CameraTile where Corner == EmptyView {
+    init(frame: Camera.Frame, webcam: Machine.Webcam?, height: CGFloat = 300, words: Words? = nil) {
+        self.init(frame: frame, webcam: webcam, height: height, words: words) { EmptyView() }
+    }
+}
+
+/// The larger live view (Figma 46 C): the printer's camera, whole, in a sheet. Reads the live frame
+/// from the shop's cameras, so it moves as the card does. Esc closes it.
+struct CameraLiveView: View {
+    let machine: Machine
+    let shop: Shop
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(machine.name).font(TypeScale.title())
+            CameraTile(frame: shop.cameras.frames[machine.id] ?? .none, webcam: machine.webcam,
+                       height: 480, words: shop.words) {
+                ChamberLightButton(machine: machine, camera: shop.cameras, shop: shop).padding(8)
+            }
+            .frame(width: 720)
+            // Asked every second while this is open (Camera.liveEvery).
+            .whileSeen(on: { shop.cameras.openLive(machine.id) },
+                       off: { shop.cameras.closeLive(machine.id) })
+            HStack {
+                Spacer()
+                Button(shop.words.callIt("common.close"), action: close)
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(20)
     }
 }
 

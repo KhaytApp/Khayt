@@ -255,11 +255,11 @@ struct KioskCardView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2 * scale) {
                     Text(card.name)
-                        .font(.system(size: 26 * scale, weight: .bold))
+                        .font(TypeScale.wall(26 * scale, weight: .bold))
                         .lineLimit(1)
                     if !card.model.isEmpty {
                         Text(card.model)
-                            .font(.system(size: 14 * scale))
+                            .font(TypeScale.wall(14 * scale))
                             .foregroundStyle(Role.text3)
                             .lineLimit(1)
                     }
@@ -283,16 +283,16 @@ struct KioskCardView: View {
             // as the machine's own line now, and the spare room is below it.
             if card.state == "busy" {
                 Text(words.callIt("mac.kiosk_unbooked"))
-                    .font(.system(size: 18 * scale))
+                    .font(TypeScale.wall(18 * scale))
                     .foregroundStyle(Role.text2)
             } else if !card.orderId.isEmpty {
                 Text(title)
-                    .font(.system(size: 30 * scale, weight: .semibold))
+                    .font(TypeScale.wall(30 * scale, weight: .semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
                 if !clientName.isEmpty {
                     Label(clientName, systemImage: "person")
-                        .font(.system(size: 16 * scale))
+                        .font(TypeScale.wall(16 * scale))
                         .foregroundStyle(Role.text2)
                         .lineLimit(1)
                 }
@@ -301,14 +301,14 @@ struct KioskCardView: View {
                 progress(pct)
             } else if let total = card.totalHours, total > 0 {
                 Text(words.callIt("mac.kiosk_total", ["time": .string(Figure.isolated(KioskTime.spell(total * 60, words.language)))]))
-                    .font(.system(size: 16 * scale).monospacedDigit())
+                    .font(TypeScale.wall(16 * scale).monospacedDigit())
                     .foregroundStyle(Role.text2)
             }
             if let due = Order.day(card.dueDate) {
                 Label(words.callIt("mac.kiosk_due",
                                    ["date": .string(words.say(due, .dateTime.day().month(.abbreviated)))]),
                       systemImage: "calendar")
-                    .font(.system(size: 15 * scale))
+                    .font(TypeScale.wall(15 * scale))
                     // Past it, in the palette's word for late.
                     .foregroundStyle(due < Calendar.book.startOfDay(for: Date()) ? Khayt.late : Role.text2)
             }
@@ -325,7 +325,7 @@ struct KioskCardView: View {
 
     private func chip(_ text: String, _ colour: Color, ink: Color? = nil) -> some View {
         Text(text)
-            .font(.system(size: 14 * scale, weight: .semibold))
+            .font(TypeScale.wall(14 * scale, weight: .semibold))
             .padding(.horizontal, 10 * scale)
             .padding(.vertical, 4 * scale)
             .foregroundStyle(ink ?? colour)
@@ -359,7 +359,7 @@ struct KioskCardView: View {
                 .padding(.vertical, 4 * scale)
             HStack(spacing: 6 * scale) {
                 Text(verbatim: words.numeral(Int(pct.rounded())) + "%")
-                    .font(.system(size: 22 * scale, weight: .bold).monospacedDigit())
+                    .font(TypeScale.wall(22 * scale, weight: .bold).monospacedDigit())
                 if card.overrunMinutes > 0 {
                     Text(words.callIt("mac.kiosk_over", ["time": .string(Figure.isolated(KioskTime.spell(card.overrunMinutes, words.language)))]))
                         .foregroundStyle(Khayt.late)
@@ -371,10 +371,10 @@ struct KioskCardView: View {
                 }
                 Spacer(minLength: 0)
                 Text(words.callIt(card.source == "printer" ? "mac.kiosk_from_printer" : "mac.kiosk_estimated"))
-                    .font(.system(size: 12 * scale))
+                    .font(TypeScale.wall(12 * scale))
                     .foregroundStyle(Role.text3)
             }
-            .font(.system(size: 18 * scale).monospacedDigit())
+            .font(TypeScale.wall(18 * scale).monospacedDigit())
         }
     }
 }

@@ -22,6 +22,11 @@
     'waitingList', 'waitingListHistory', 'timeEntries', 'shiftLogs', 'giftCards',
     'slicerProfiles', 'envLogs', 'tombstones', 'machMaintTasks', 'loyaltyLedger',
     'printFiles', 'subscriptions', 'auditLog', 'filamentDryLog',
+    // The stock ledger (item 14). CARRIED, NOT READ (Phase 0.2): every app
+    // keeps both collections whole through load, save and sync before any
+    // device writes a record (gate A), so a full push from this desktop can
+    // never drop another device's records. lib/stock-ledger.js judges them.
+    'stockMoves', 'stockSuperseded',
   ];
 
   function sanitisePlainObject(obj) {
@@ -77,6 +82,45 @@
     return out;
   }
 
+  /*
+   * A RECORD ID SAFE TO CARRY ANYWHERE (markup hardening PR A, item 3): ids end up in attributes,
+   * selectors, file names and links, so an id from another device or a backup is held to this rule at
+   * the doors (the cloud inbox, a restore, a phone's import). Real ids use letters, digits, - _ . : | @
+   * and, for printers found on the network, spaces, so this is not a strict allow-list: it refuses only
+   * control characters and < > " ' ` & \, and anything over SAFE_ID_MAX characters. A device's own book
+   * on load is NOT judged by it (nothing already kept is dropped).
+   */
+  const SAFE_ID_MAX = 200;
+  const UNSAFE_ID_CHAR = /[\u0000-\u001f\u007f<>"'`&\\]/;
+  function isSafeRecordId(id) {
+    return typeof id === 'string' && id.length > 0 && id.length <= SAFE_ID_MAX && !UNSAFE_ID_CHAR.test(id);
+  }
+
+  /*
+   * On a restore, ids NESTED inside a record or the settings (a job's parts, settings.jobTemplates and
+   * the like) are held to the same rule: an element of a nested list whose `id` is a string that fails
+   * it is left out. Mutates `value` (a restore works on its own parsed copy); returns the count left out.
+   */
+  const NESTED_DEPTH = 6;
+  function dropUnsafeNestedIds(value, depth) {
+    if (!value || typeof value !== 'object' || depth > NESTED_DEPTH) return 0;
+    let n = 0;
+    if (Array.isArray(value)) {
+      for (let i = value.length - 1; i >= 0; i--) {
+        const el = value[i];
+        if (el && typeof el === 'object' && !Array.isArray(el) && typeof el.id === 'string' && !isSafeRecordId(el.id)) {
+          value.splice(i, 1);
+          n++;
+        } else {
+          n += dropUnsafeNestedIds(el, depth + 1);
+        }
+      }
+      return n;
+    }
+    for (const k of Object.keys(value)) n += dropUnsafeNestedIds(value[k], depth + 1);
+    return n;
+  }
+
   function isValidClient(c) {
     return c && typeof c === 'object' && typeof c.id === 'string' && c.id.length > 0;
   }
@@ -122,6 +166,11 @@
     subscriptions: isValidRecord,
     auditLog: isPlainObject,
     filamentDryLog: isValidRecord,
+    // Every object-shaped row is kept: whether a record counts is the
+    // ledger's own rule (lib/stock-ledger.js validate), the same on every
+    // device. Filtering here would make this desktop alone forget rows.
+    stockMoves: isPlainObject,
+    stockSuperseded: isPlainObject,
   };
 
   /**
@@ -173,7 +222,10 @@
    * @param {unknown} store
    * @returns {{ normalized: object|null, warnings: string[], errors: string[] }}
    */
-  function normalizeStoreSnapshot(store) {
+  function normalizeStoreSnapshot(store, opts) {
+    // opts.safeIds (a restore): a record whose id is not isSafeRecordId is left out and counted. Never on
+    // an ordinary load or save.
+    const safeIds = !!(opts && opts.safeIds);
     if (store != null && typeof store === 'object' && store.__corrupt) {
       return { normalized: store, warnings: [], errors: [] };
     }
@@ -200,18 +252,28 @@
       const filter = COLLECTION_FILTERS[key] || isPlainObject;
       const kept = [];
       let dropped = 0;
+      let unsafe = 0;
       for (const item of raw) {
-        if (filter(item)) kept.push(key === 'printLog' ? normalizeOrder(item) : item);
-        else dropped++;
+        if (!filter(item)) { dropped++; continue; }
+        if (safeIds && item && item.id != null && !isSafeRecordId(item.id)) { unsafe++; continue; }
+        if (safeIds) unsafe += dropUnsafeNestedIds(item, 1);
+        kept.push(key === 'printLog' ? normalizeOrder(item) : item);
       }
       if (dropped > 0) {
         warnings.push(`Dropped ${dropped} invalid item(s) from ${key}`);
+      }
+      if (unsafe > 0) {
+        warnings.push(`Left out ${unsafe} item(s) from ${key} whose id cannot be used safely`);
       }
       normalized[key] = kept;
     }
 
     if (isPlainObject(store.settings)) {
       normalized.settings = sanitisePlainObject(store.settings);
+      if (safeIds) {
+        const n = dropUnsafeNestedIds(normalized.settings, 1);
+        if (n > 0) warnings.push(`Left out ${n} item(s) in the settings whose id cannot be used safely`);
+      }
     }
     // Copies of a secret that must not exist (lib/store-secret-paths.js
     // DROP_PATHS): removed on load, so the next save writes the book without
@@ -268,6 +330,8 @@
     isValidClient,
     isValidInventoryItem,
     isValidRecord,
+    isSafeRecordId,
+    SAFE_ID_MAX,
     validateStoreSnapshot,
     normalizeStoreSnapshot,
   };

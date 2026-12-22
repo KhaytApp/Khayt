@@ -14,7 +14,111 @@ enum FileActions {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
+    /// Kinds the library files whose usual app RUNS what is in the file when
+    /// it opens it: OpenSCAD renders (runs) a `.scad` script, and Inventor's
+    /// iLogic rules can fire on opening an `.ipt` (#3394 H1, Dev Hub Dec 16).
+    /// Never opened, sliced or previewed from Khayt: shown in Finder instead,
+    /// where the shop decides. Every other kind in `LibraryImport.kinds` is
+    /// data a viewer, a slicer or a CAD app reads.
+    nonisolated static let revealOnly: Set<String> = ["scad", "ipt"]
+
+    nonisolated static func isRevealOnly(_ url: URL) -> Bool {
+        revealOnly.contains(url.pathExtension.lowercased())
+    }
+
+    /// The kinds Khayt ever hands to the system to OPEN: an ALLOW-list, not a
+    /// list of what runs (#3416 follow-up). A deny-list let `.terminal`,
+    /// `.fileloc`, `.inetloc`, `.webloc`, `.pkg`, `.scpt` and `.workflow`
+    /// through, and an attachment's name comes from the book, which syncs.
+    /// Anything not here is shown in Finder only. Held to the desktop's list
+    /// by `test/fixtures/attachment-openable-vectors.json`.
+    ///
+    /// Models and machine files the library files (`LibraryImport.kinds`,
+    /// less `revealOnly`), pictures, PDFs and plain text, the office formats
+    /// that carry no macros, and video for a time-lapse. Not `.svg` (a browser
+    /// runs its script), not the macro forms or the legacy `doc`/`xls`/`ppt`.
+    nonisolated static let openable: Set<String> = {
+        var kinds = LibraryImport.kinds.subtracting(revealOnly)
+        kinds.formUnion(["png", "jpg", "jpeg", "gif", "heic", "heif", "webp", "tif", "tiff", "bmp",
+                         "pdf", "txt", "csv", "rtf",
+                         "docx", "xlsx", "pptx", "odt", "ods", "odp",
+                         "mp4", "mov", "m4v",
+                         // A job vault keeps print files zipped; Archive Utility
+                         // unpacks or browses one and runs nothing in it.
+                         "zip"])
+        return kinds
+    }()
+
+    /// The extension both apps judge a name by (the shared rule): the text
+    /// after the LAST "." of the final component ("/" or "\\" separate),
+    /// lowercased, nothing trimmed. None when that "." is the component's
+    /// first character (".stl") or its last ("x.bat."). Written out rather
+    /// than `URL.pathExtension`, so `"x.bat "` is `"bat "` and
+    /// `"part.stl:evil.exe"` is `"exe"` exactly as on the desktop.
+    nonisolated static func lastExtension(_ name: String) -> String? {
+        let component = name.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? ""
+        guard let dot = component.lastIndex(of: "."), dot != component.startIndex,
+              component.index(after: dot) != component.endIndex else { return nil }
+        return component[component.index(after: dot)...].lowercased()
+    }
+
+    /// Is a file of this NAME one Khayt opens (`openable`)? By its last
+    /// extension: `boat.stl.command` is a `.command`.
+    nonisolated static func openableName(_ name: String) -> Bool {
+        lastExtension(name).map(openable.contains) ?? false
+    }
+
+    nonisolated static func openableKind(_ url: URL) -> Bool { openableName(url.lastPathComponent) }
+
+    /// Would the system RUN this rather than show it (#3416/#3417 review)?
+    /// Every file Khayt hands to the system passes through here, the library's
+    /// own folder, a model's papers, attachments, receipts and photos as much
+    /// as a linked drive. A plain folder opens in Finder and is fine; a bundle
+    /// or an app is not. A file must be a kind Khayt opens (`openable`) and
+    /// plain (`LibraryImport.isRegularFile`: no symlink, no Finder alias, no
+    /// Open With binding, nothing executable). Nothing there at all (not even
+    /// a dangling link, which lstat still sees) runs nothing: opening it fails
+    /// as it always did.
+    nonisolated static func runsOnOpen(_ url: URL) -> Bool {
+        guard url.isFileURL, (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil else { return false }
+        let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isApplicationKey, .isSymbolicLinkKey])
+        if v?.isDirectory == true, v?.isSymbolicLink != true {
+            return v?.isPackage == true || v?.isApplication == true
+        }
+        return !openableKind(url) || !LibraryImport.isRegularFile(url) || launcherInside(url)
+    }
+
+    /// What the file's first bytes or its FinderInfo say it is, when that is
+    /// something that runs or points elsewhere (`LaunchGuard`, the desktop's
+    /// `lib/launch-guard.js`): a script, a program, a shortcut or a Finder
+    /// bookmark named like a document. Read only when a file is about to be
+    /// opened, never on a library walk. Asked after `isRegularFile`, so it is
+    /// never a link it reads through. A file that cannot be read is refused:
+    /// it is shown in Finder, where the shop decides.
+    nonisolated static func launcherInside(_ url: URL) -> Bool {
+        if finderInfoIsAlias(url) { return true }
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return true }
+        defer { try? handle.close() }
+        let head: Data?
+        do { head = try handle.read(upToCount: LaunchGuard.headBytes) } catch { return true }
+        return LaunchGuard.launcherKind([UInt8](head ?? Data())) != nil
+    }
+
+    /// The file's own FinderInfo (`com.apple.FinderInfo`, 32 bytes) has the
+    /// alias flag. None at all is not an alias.
+    nonisolated static func finderInfoIsAlias(_ url: URL) -> Bool {
+        url.withUnsafeFileSystemRepresentation { path in
+            guard let path else { return true }   // unreadable path: fail closed
+            var info = [UInt8](repeating: 0, count: 32)
+            let n = getxattr(path, "com.apple.FinderInfo", &info, info.count, 0, XATTR_NOFOLLOW)
+            return n > 0 && LaunchGuard.finderInfoIsAlias(Array(info.prefix(n)))
+        }
+    }
+
+    /// Open a file in what usually opens its kind, or show it in Finder when
+    /// opening it would run something (`revealOnly`, `runsOnOpen`).
     static func open(_ url: URL) {
+        guard !isRevealOnly(url), !runsOnOpen(url) else { reveal(url); return }
         NSWorkspace.shared.open(url)
     }
 
@@ -49,9 +153,13 @@ enum FileActions {
     /// reuses the running one and opens the file in it.
     static func openInSlicer(_ url: URL, slicerPath: String,
                              mayLaunch: (String) -> Bool) -> String? {
+        guard !isRevealOnly(url) else { reveal(url); return nil }
         guard mayLaunch(slicerPath) else { return "notAllowed" }
         let executable = URL(fileURLWithPath: slicerPath)
         guard FileManager.default.fileExists(atPath: executable.path) else { return "missing" }
+        // The file itself, last, right before it is handed over: an alias or a
+        // launcher is shown in Finder instead (#3416 review).
+        guard !runsOnOpen(url) else { reveal(url); return nil }
 
         let bundle = appBundle(containing: executable)
         let configuration = NSWorkspace.OpenConfiguration()

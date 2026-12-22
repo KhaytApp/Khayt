@@ -208,7 +208,7 @@ test('#3132 re-check B: an unstamped note is booked, owed and remaindered by one
   const D = require('../lib/invoice-document.js');
   const o = { id: 'J', price: 160.2, currency: 'SAR', status: 'completed', date: '2026-11-28', creditNotes: [{ id: 'u', number: 'CN-U', amount: 0.9 }] };
   D.stampInvoiceTax(o, { bizEn: 'X', tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } });
-  R.creditNote(o, { now: 'x', id: 's', number: 'CN-S', tax: ON_TOP });
+  R.creditNote(o, { full: true, now: 'x', id: 's', number: 'CN-S', tax: ON_TOP });   // the rest, asked for by name
   const rows = J.journalRowsFor(o, { orders: [o], currency: 'SAR', net: (p) => { const t = T.computeTax(p, ON_TOP); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; } });
   for (const acct of ['Revenue', 'VAT Payable', 'Accounts Receivable']) {
     const bal = R.roundAt(rows.filter((x) => x[4] === acct).reduce((s, x) => s + (+x[5] || 0) - (+x[6] || 0), 0), 2);
@@ -276,7 +276,7 @@ test('the desktop issues the note in the invoice\'s issued tax and draws its QR'
   assert.match(fn, /const stampAfter = !order\.invoiceTax;\s*const S = InvoiceDocument\(\)\.issuedSettings\(order, settings\);\s*const taxProfile = KhaytTax\.profileFromSettings\(S\);/, '#3132 review 3: an unstamped invoice takes today\'s tax for its first note');
   assert.match(fn, /if \(!out\.ok\) \{[^\n]*return; \}\s*if \(stampAfter && !order\.invoiceTax\) InvoiceDocument\(\)\.stampInvoiceTax\(order, settings\);/, 're-check E: and is stamped only once the note is issued');
   assert.match(fn, /tax: taxProfile, digits,/);
-  assert.match(fn, /const qr = R\.creditNoteQr\(order, out\.note, \{ settings: S, sellerName: issued\.shopName, vatNumber: issued\.vatNumber, figures \}\);/);
+  assert.match(fn, /const qr = R\.creditNoteQr\(order, note, \{ settings: S, sellerName, vatNumber, figures \}\);/);
   assert.match(fn, /qrSvg = await window\.hubAPI\.generateQR\(buildZatcaTLV\(qr\.fields\)/);
   assert.match(s, /const creditRoom = Reversal\(\)\.creditRoom\(order, cnDigits\);/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {

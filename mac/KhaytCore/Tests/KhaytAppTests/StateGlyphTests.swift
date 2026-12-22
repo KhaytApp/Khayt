@@ -28,7 +28,7 @@ import Testing
 @MainActor
 struct StateGlyphTests {
 
-    /// The size a chip is actually set at — `StateChip` uses `TypeScale.label(10)`.
+    /// The size a chip is actually set at — `StateChip` uses `TypeScale.label()`.
     /// Asking at 17pt would answer a question nobody is looking at.
     static let sizes: [CGFloat] = [10, 12]
 

@@ -1,0 +1,757 @@
+{
+  "note": "Written by scripts/write-qc-fail-costing-vectors.js. The desktop's answers (renderer/waste.js); the Mac and the iPhone must give the same.",
+  "cases": [
+    {
+      "name": "inspected: the job's own time and its own plug reading",
+      "input": {
+        "order": {
+          "id": "J-1",
+          "machineId": "M-1",
+          "printTime": 3,
+          "actualPrintTime": 2.75,
+          "actualEnergyWh": 450,
+          "actualEnergy": {
+            "coverage": 0.92
+          }
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          },
+          {
+            "id": "M-2",
+            "name": "Bambu X1C",
+            "powerDraw": 350,
+            "wearRate": 2.25
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": null,
+        "live": null,
+        "attempt": null,
+        "inspected": true
+      },
+      "costing": {
+        "machine": {
+          "id": "M-1",
+          "name": "Prusa MK4",
+          "powerDraw": 120,
+          "wearRate": 1.5
+        },
+        "settings": {
+          "elecRate": 0.25
+        },
+        "actualHours": 2.75,
+        "progress": 100,
+        "energy": {
+          "wh": 450,
+          "coverage": 0.92
+        }
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 4.13,
+        "costPower": 0.12,
+        "costFull": 4.25,
+        "failedHours": 2.75,
+        "hoursSource": "printer",
+        "powerSource": "plug",
+        "energyWh": 489.1
+      }
+    },
+    {
+      "name": "inspected: the job's reading wins over a kept meter attempt",
+      "input": {
+        "order": {
+          "id": "J-2",
+          "machineId": "M-2",
+          "printTime": 4,
+          "actualPrintTime": 4.1,
+          "actualEnergyWh": 900
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          },
+          {
+            "id": "M-2",
+            "name": "Bambu X1C",
+            "powerDraw": 350,
+            "wearRate": 2.25
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": null,
+        "live": null,
+        "attempt": {
+          "wh": 310,
+          "coveredS": 3300,
+          "spanS": 3400,
+          "coverage": 0.97,
+          "samples": 55,
+          "gaps": 1
+        },
+        "inspected": true
+      },
+      "costing": {
+        "machine": {
+          "id": "M-2",
+          "name": "Bambu X1C",
+          "powerDraw": 350,
+          "wearRate": 2.25
+        },
+        "settings": {
+          "elecRate": 0.25
+        },
+        "actualHours": 4.1,
+        "progress": 100,
+        "energy": {
+          "wh": 900
+        }
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 9.23,
+        "costPower": 0.23,
+        "costFull": 9.45,
+        "failedHours": 4.1,
+        "hoursSource": "printer",
+        "powerSource": "plug",
+        "energyWh": 900
+      }
+    },
+    {
+      "name": "meter attempt: inspected with no reading on the job takes the kept attempt",
+      "input": {
+        "order": {
+          "id": "J-3",
+          "machineId": "M-1",
+          "printTime": 2,
+          "actualPrintTime": 1.9
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          }
+        ],
+        "settings": {
+          "elecRate": 0.18
+        },
+        "ended": null,
+        "live": null,
+        "attempt": {
+          "wh": 310,
+          "coveredS": 3300,
+          "spanS": 3400,
+          "coverage": 0.97,
+          "samples": 55,
+          "gaps": 1
+        },
+        "inspected": true
+      },
+      "costing": {
+        "machine": {
+          "id": "M-1",
+          "name": "Prusa MK4",
+          "powerDraw": 120,
+          "wearRate": 1.5
+        },
+        "settings": {
+          "elecRate": 0.18
+        },
+        "actualHours": 1.9,
+        "progress": 100,
+        "energy": {
+          "wh": 310,
+          "coveredS": 3300,
+          "spanS": 3400,
+          "coverage": 0.97,
+          "samples": 55,
+          "gaps": 1
+        }
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 2.85,
+        "costPower": 0.06,
+        "costFull": 2.91,
+        "failedHours": 1.9,
+        "hoursSource": "printer",
+        "powerSource": "plug",
+        "energyWh": 319.6
+      }
+    },
+    {
+      "name": "stopped print: the printer's own duration and progress, and the kept attempt",
+      "input": {
+        "order": {
+          "id": "J-4",
+          "machineId": "M-2",
+          "printTime": 5
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          },
+          {
+            "id": "M-2",
+            "name": "Bambu X1C",
+            "powerDraw": 350,
+            "wearRate": 2.25
+          }
+        ],
+        "settings": {
+          "elecRate": 0.3
+        },
+        "ended": {
+          "orderId": "J-4",
+          "durationS": 5400,
+          "progress": 40
+        },
+        "live": {
+          "progress": 0
+        },
+        "attempt": {
+          "wh": 310,
+          "coveredS": 3300,
+          "spanS": 3400,
+          "coverage": 0.97,
+          "samples": 55,
+          "gaps": 1
+        },
+        "inspected": false
+      },
+      "costing": {
+        "machine": {
+          "id": "M-2",
+          "name": "Bambu X1C",
+          "powerDraw": 350,
+          "wearRate": 2.25
+        },
+        "settings": {
+          "elecRate": 0.3
+        },
+        "actualHours": 1.5,
+        "progress": 40,
+        "energy": {
+          "wh": 310,
+          "coveredS": 3300,
+          "spanS": 3400,
+          "coverage": 0.97,
+          "samples": 55,
+          "gaps": 1
+        }
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 3.38,
+        "costPower": 0.1,
+        "costFull": 3.47,
+        "failedHours": 1.5,
+        "hoursSource": "printer",
+        "powerSource": "plug",
+        "energyWh": 319.6
+      }
+    },
+    {
+      "name": "the last print on the machine was another job's: not this one's hours",
+      "input": {
+        "order": {
+          "id": "J-5",
+          "machineId": "M-1",
+          "printTime": 3
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": {
+          "orderId": "J-OTHER",
+          "durationS": 7200,
+          "progress": 80
+        },
+        "live": {
+          "progress": 0
+        },
+        "attempt": null,
+        "inspected": false
+      },
+      "costing": {
+        "machine": {
+          "id": "M-1",
+          "name": "Prusa MK4",
+          "powerDraw": 120,
+          "wearRate": 1.5
+        },
+        "settings": {
+          "elecRate": 0.25
+        }
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 0,
+        "costPower": 0,
+        "costFull": 0
+      }
+    },
+    {
+      "name": "no machine: the job's machine is not in the book",
+      "input": {
+        "order": {
+          "id": "J-6",
+          "machineId": "M-9",
+          "printTime": 2
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": null,
+        "live": null,
+        "attempt": null,
+        "inspected": true
+      },
+      "costing": {
+        "settings": {
+          "elecRate": 0.25
+        },
+        "progress": 100
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 1.5,
+        "costPower": 0.08,
+        "costFull": 1.58,
+        "failedHours": 2,
+        "hoursSource": "progress",
+        "powerSource": "rate"
+      }
+    },
+    {
+      "name": "no machine: the job is on none",
+      "input": {
+        "order": {
+          "id": "J-7",
+          "printTime": 1.5,
+          "actualPrintTime": 1.25
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          }
+        ],
+        "settings": {},
+        "ended": null,
+        "live": null,
+        "attempt": null,
+        "inspected": true
+      },
+      "costing": {
+        "actualHours": 1.25,
+        "progress": 100
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 0.94,
+        "costPower": 0.03,
+        "costFull": 0.97,
+        "failedHours": 1.25,
+        "hoursSource": "printer",
+        "powerSource": "rate"
+      }
+    },
+    {
+      "name": "multi-plate: the whole job's estimate, at 100% for an inspected print",
+      "input": {
+        "order": {
+          "id": "J-8",
+          "machineId": "M-2",
+          "printTime": 3.5,
+          "plates": [
+            {
+              "id": "P-1",
+              "name": "Plate 1",
+              "printTime": 2,
+              "grams": 60
+            },
+            {
+              "id": "P-2",
+              "name": "Plate 2",
+              "printTime": 1.5,
+              "grams": 40
+            }
+          ]
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          },
+          {
+            "id": "M-2",
+            "name": "Bambu X1C",
+            "powerDraw": 350,
+            "wearRate": 2.25
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": null,
+        "live": null,
+        "attempt": null,
+        "inspected": true
+      },
+      "costing": {
+        "machine": {
+          "id": "M-2",
+          "name": "Bambu X1C",
+          "powerDraw": 350,
+          "wearRate": 2.25
+        },
+        "settings": {
+          "elecRate": 0.25
+        },
+        "progress": 100
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 7.88,
+        "costPower": 0.31,
+        "costFull": 8.18,
+        "failedHours": 3.5,
+        "hoursSource": "progress",
+        "powerSource": "rate"
+      }
+    },
+    {
+      "name": "multi-plate, stopped on the printer partway",
+      "input": {
+        "order": {
+          "id": "J-9",
+          "machineId": "M-1",
+          "printTime": 6,
+          "plates": [
+            {
+              "id": "P-1",
+              "printTime": 4
+            },
+            {
+              "id": "P-2",
+              "printTime": 2
+            }
+          ]
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": {
+          "orderId": "J-9",
+          "durationS": 9000,
+          "progress": 62
+        },
+        "live": null,
+        "attempt": null,
+        "inspected": false
+      },
+      "costing": {
+        "machine": {
+          "id": "M-1",
+          "name": "Prusa MK4",
+          "powerDraw": 120,
+          "wearRate": 1.5
+        },
+        "settings": {
+          "elecRate": 0.25
+        },
+        "actualHours": 2.5,
+        "progress": 62
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 3.75,
+        "costPower": 0.08,
+        "costFull": 3.83,
+        "failedHours": 2.5,
+        "hoursSource": "printer",
+        "powerSource": "rate"
+      }
+    },
+    {
+      "name": "numbers written as text",
+      "input": {
+        "order": {
+          "id": "J-10",
+          "machineId": "M-1",
+          "printTime": "3",
+          "actualPrintTime": "2.5"
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          }
+        ],
+        "settings": {
+          "elecRate": "0.3"
+        },
+        "ended": null,
+        "live": null,
+        "attempt": null,
+        "inspected": true
+      },
+      "costing": {
+        "machine": {
+          "id": "M-1",
+          "name": "Prusa MK4",
+          "powerDraw": 120,
+          "wearRate": 1.5
+        },
+        "settings": {
+          "elecRate": "0.3"
+        },
+        "actualHours": 2.5,
+        "progress": 100
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 3.75,
+        "costPower": 0.09,
+        "costFull": 3.84,
+        "failedHours": 2.5,
+        "hoursSource": "printer",
+        "powerSource": "rate"
+      }
+    },
+    {
+      "name": "a blank tariff is not sent",
+      "input": {
+        "order": {
+          "id": "J-11",
+          "machineId": "M-1",
+          "printTime": 2,
+          "actualPrintTime": 2
+        },
+        "machines": [
+          {
+            "id": "M-1",
+            "name": "Prusa MK4",
+            "powerDraw": 120,
+            "wearRate": 1.5
+          }
+        ],
+        "settings": {
+          "elecRate": ""
+        },
+        "ended": null,
+        "live": null,
+        "attempt": null,
+        "inspected": true
+      },
+      "costing": {
+        "machine": {
+          "id": "M-1",
+          "name": "Prusa MK4",
+          "powerDraw": 120,
+          "wearRate": 1.5
+        },
+        "actualHours": 2,
+        "progress": 100
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 3,
+        "costPower": 0.04,
+        "costFull": 3.04,
+        "failedHours": 2,
+        "hoursSource": "printer",
+        "powerSource": "rate"
+      }
+    },
+    {
+      "name": "stopped with no duration: the progress recorded when it ENDED, not the printer now",
+      "input": {
+        "order": {
+          "id": "J-12",
+          "machineId": "M-2",
+          "printTime": 5
+        },
+        "machines": [
+          {
+            "id": "M-2",
+            "name": "Bambu X1C",
+            "powerDraw": 350,
+            "wearRate": 2.25
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": {
+          "orderId": "J-12",
+          "durationS": null,
+          "progress": 40
+        },
+        "live": {
+          "progress": 0
+        },
+        "attempt": null,
+        "inspected": false
+      },
+      "costing": {
+        "machine": {
+          "id": "M-2",
+          "name": "Bambu X1C",
+          "powerDraw": 350,
+          "wearRate": 2.25
+        },
+        "settings": {
+          "elecRate": 0.25
+        },
+        "progress": 40
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 4.5,
+        "costPower": 0.18,
+        "costFull": 4.68,
+        "failedHours": 2,
+        "hoursSource": "progress",
+        "powerSource": "rate"
+      }
+    },
+    {
+      "name": "stopped, and the printer never said how far: nothing to scale by",
+      "input": {
+        "order": {
+          "id": "J-14",
+          "machineId": "M-2",
+          "printTime": 5
+        },
+        "machines": [
+          {
+            "id": "M-2",
+            "name": "Bambu X1C",
+            "powerDraw": 350,
+            "wearRate": 2.25
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": {
+          "orderId": "J-14",
+          "durationS": null,
+          "progress": null
+        },
+        "live": null,
+        "attempt": null,
+        "inspected": false
+      },
+      "costing": {
+        "machine": {
+          "id": "M-2",
+          "name": "Bambu X1C",
+          "powerDraw": 350,
+          "wearRate": 2.25
+        },
+        "settings": {
+          "elecRate": 0.25
+        }
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 0,
+        "costPower": 0,
+        "costFull": 0
+      }
+    },
+    {
+      "name": "no machine: a blank machineId never matches a machine whose id is blank",
+      "input": {
+        "order": {
+          "id": "J-13",
+          "machineId": "",
+          "printTime": 2,
+          "actualPrintTime": 2
+        },
+        "machines": [
+          {
+            "id": "",
+            "name": "Unnamed",
+            "powerDraw": 500,
+            "wearRate": 4
+          }
+        ],
+        "settings": {
+          "elecRate": 0.25
+        },
+        "ended": null,
+        "live": null,
+        "attempt": null,
+        "inspected": true
+      },
+      "costing": {
+        "settings": {
+          "elecRate": 0.25
+        },
+        "actualHours": 2,
+        "progress": 100
+      },
+      "attached": {
+        "costMaterial": 0,
+        "costMachine": 1.5,
+        "costPower": 0.08,
+        "costFull": 1.58,
+        "failedHours": 2,
+        "hoursSource": "printer",
+        "powerSource": "rate"
+      }
+    }
+  ]
+}

@@ -110,21 +110,63 @@
   }
 
   /**
-   * The most a new credit note can be for: the job's price, less what is
-   * already credited. The desktop capped each note at the price alone, so two
-   * notes could credit a job twice over; the remainder is the honest ceiling.
+   * The places a credit note's AMOUNT is kept at: the job's own currency's (KWD 3, JPY 0, else 2), as
+   * what it owes is (lib/order-payment.js minorDigitsOf: the job's currency, its customer's, the shop's).
+   * `ctx` is `{ settings, clients }`, or a number of places given outright (0 to 3). Without either, the
+   * job's own currency. A KWD job priced 1.234 credited "in full" to the cent was left owing 0.004, open,
+   * with nothing left to credit. The VAT on the note stays at its invoice's places (invoiceSplit).
    */
-  function creditRoom(order) {
-    // To the cent, as the invoice, what is owed, the VAT return and the journal all are today: a
-    // currency's own third digit comes with them all at once (#3122), never here alone (#3132 review).
-    return Math.max(0, Math.round((num(order && order.price) - credited(order)) * 100) / 100);
+  function amountPlaces(order, ctx) {
+    if (Number.isInteger(ctx)) return ctx >= 0 && ctx <= 3 ? ctx : 2;
+    const load = (g, f) => global[g] || (typeof require === 'function' ? (() => { try { return require(f); } catch (e) { return null; } })() : null);
+    const M = load('KhaytOrderMoney', './order-money.js'), Cur = load('KhaytCurrencies', './currencies.js');
+    const code = M && typeof M.orderCurrency === 'function' ? M.orderCurrency(order, ctx && typeof ctx === 'object' ? ctx : {}) : (order && order.currency);
+    const d = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+    return Number.isInteger(d) && d >= 0 && d <= 3 ? d : 2;
+  }
+
+  /** `n` at `d` places (Math.round, as the cent rounding here always was). */
+  function atPlaces(n, d) {
+    const u = Math.pow(10, d);
+    return Math.round(n * u) / u;
   }
 
   /**
-   * Issue a credit note. `opts` is `{ amount, reason, now, id }`; the amount
-   * is held between 0.01 and `creditRoom`. Returns `{ ok, order, note }`, or
-   * `{ ok: false, error: 'nothing_to_credit' }` when the job is credited in
-   * full already (or was never priced).
+   * The most a new credit note can be for: the job's price, less what is
+   * already credited. The desktop capped each note at the price alone, so two
+   * notes could credit a job twice over; the remainder is the honest ceiling.
+   * At the job's own places (`amountPlaces`): two for a two-place currency, as before.
+   */
+  function creditRoom(order, ctx) {
+    const d = amountPlaces(order, ctx);
+    const raw = num(order && order.price) - credited(order);
+    // Off the two-place grid it is rounded DOWN (Fable on #3513, LOW3): a JPY price of 1500.5 has room for
+    // 1500, never 1501, which would credit more than was billed. Two places round as they always did.
+    if (d !== 2) { const u = Math.pow(10, d); return Math.max(0, Math.floor(raw * u + 1e-6) / u); }
+    return Math.max(0, atPlaces(raw, d));
+  }
+
+  /**
+   * Has what is left moved since the sheet showed `seenRoom`? At `d` places: any move of one unit
+   * refuses. `exact` is a sheet that showed the job's own places (the desktop's, main's judge: they pass
+   * `seenPlaces`). Without it, the sheet is one from before places (a phone or Mac showing 1.23 of a KWD
+   * 1.234): it rounded to the cent, so it is read at the cent and not refused for its own rounding.
+   * Only such a sheet gets that cent: a desktop that saw 5.000 while a phone credited 0.004 is refused
+   * (Fable on #3513, MED1), never issued 4.996 for a typed 5.000.
+   */
+  function seenRoomMoved(room, seenRoom, d, exact) {
+    const seen = num(seenRoom);
+    if (Math.abs(room - atPlaces(seen, d)) < 0.5 / Math.pow(10, d)) return false;
+    if (exact === true) return true;
+    return !(d > 2 && Math.abs(atPlaces(room, 2) - atPlaces(seen, 2)) < 0.005 && Math.abs(seen - atPlaces(seen, 2)) < 1e-9);
+  }
+
+  /**
+   * Issue a credit note. `opts` is `{ amount, reason, now, id }`, or `{ full: true, … }` to credit what is
+   * left; an amount is held to `creditRoom`. Returns `{ ok, order, note }`, or `{ ok: false, error:
+   * 'nothing_to_credit' }` when the job is credited in full already (or was never priced), or `{ ok: false,
+   * error: 'no_amount', room }` when no amount of at least 0.01 was given and `full` was not asked for, or
+   * `{ ok: false, error: 'changed', room }` when `seenRoom` was passed and what is left is no longer it.
    */
   /** What a credit note keeps of how it was issued (see creditNote). */
   const CN_TITLES = ['doc.credit_note', 'doc.tax_credit_note', 'doc.simplified_tax_credit_note'];
@@ -145,23 +187,26 @@
     return Object.keys(s).some((k) => !COUNTER_KEYS.includes(k));
   }
 
-  function creditNote(order, opts) {
-    const o = opts || {};
-    if (!order) return { ok: false, error: 'gone' };
-    const room = creditRoom(order);
-    if (room < 0.01) return { ok: false, error: 'nothing_to_credit' };
-    const typed = num(o.amount);
-    const amount = Math.round(Math.min(Math.max(0.01, typed || room), room) * 100) / 100;
-    if (!Array.isArray(order.creditNotes)) order.creditNotes = [];
-    const note = { id: o.id, amount, reason: String(o.reason == null ? '' : o.reason).trim(), issuedAt: o.now };
-    // Its own number, given by the caller from allocateCreditNoteNumber (this stays pure: no counter here).
-    if (typeof o.number === 'string' && o.number.trim()) note.number = o.number.trim().slice(0, 40);
+  // Seller fields kept even when EMPTY (#3197 review 3): a note issued with no VAT number reprints with
+  // none, not with today's. The others are kept only when they say something, as before.
+  const KEEP_EMPTY = ['vatNumber', 'shopAddress'];
+
+  /**
+   * What a note keeps of how it was issued, stamped on `note` (MUTATES it): one rule for a new note
+   * (creditNote) and a carried one at its first print (freezeCarriedNote), so both reprint identically.
+   * `prior` is the notes before it as they were booked; `booked`, when given, is the figures this note
+   * has already been counted at by notes after it (see freezeCarriedNote).
+   */
+  function stampAsIssued(order, note, prior, o, booked) {
     // AS ISSUED (Dev Hub, Dec 3): what the paper said about whom and what, so "Print again" reprints
     // this note and not one re-derived from the job and the customer as they are later
     // (creditNoteHtml prefers it). Strings only; anything else is left out.
     if (o.issued && typeof o.issued === 'object') {
       const kept = {};
-      for (const k of ISSUED_KEYS) if (typeof o.issued[k] === 'string' && o.issued[k]) kept[k] = o.issued[k].slice(0, 300);
+      for (const k of ISSUED_KEYS) {
+        const v = o.issued[k];
+        if (typeof v === 'string' && (v || KEEP_EMPTY.includes(k))) kept[k] = v.trim().slice(0, 300);
+      }
       if (kept.secondLang && !LANG_RE.test(kept.secondLang)) delete kept.secondLang;
       if (Object.keys(kept).length) note.issued = kept;
     }
@@ -171,7 +216,7 @@
     // the notes before it AS THEY WERE BOOKED (nextNoteFigures), so a stamped note after an unstamped
     // one still closes the invoice exactly. Without `tax` the note is kept as before.
     if (o.tax && typeof o.tax === 'object') {
-      const mine = nextNoteFigures(order, order.creditNotes, amount, o.tax);
+      const mine = booked || nextNoteFigures(order, prior, note.amount, o.tax);
       note.vat = { net: mine.net, vat: mine.vat, total: mine.total, percent: ratePercent(o.tax),
         mode: o.tax.mode === 'exclusive' ? 'exclusive' : 'inclusive' };
     }
@@ -185,9 +230,97 @@
       const taxed = !!(o.tax && typeof o.tax === 'object');
       note.issued.zatcaQr = o.settings.enableZatca === true && taxed ? '1' : '0';
     }
+    return note;
+  }
+
+  /**
+   * A CARRIED note (a split's share, lib/split-order.js) is frozen at its first print or send (#3197
+   * review 2), in the same write that numbers it: `issuedAt`, the `issued` snapshot, its `vat` figures
+   * and the QR mark, as creditNote stamps a new note. So the first paper and every reprint are one paper.
+   * `opts`: { issued, tax, settings, now }. A note already frozen (it has `issuedAt`), or not carried,
+   * is left alone. Its figures: against the notes before it, unless notes AFTER it exist, which counted
+   * it at its share of the bill when they were stamped; it keeps that share, so the notes still add up
+   * to the invoice. → true when it froze the note.
+   */
+  function freezeCarriedNote(order, note, opts) {
+    const o = opts || {};
+    if (!order || !note || note.carried !== true || note.issuedAt) return false;
+    const notes = arrayOf(order.creditNotes);
+    const at = notes.indexOf(note);
+    if (at < 0) return false;
+    note.issuedAt = typeof o.now === 'string' && o.now ? o.now : new Date().toISOString();
+    const later = notes.slice(at + 1).some((n) => n && num(n.amount) > 0);
+    const booked = later && o.tax && typeof o.tax === 'object' ? proRataFigures(order, note, o.tax) : null;
+    stampAsIssued(order, note, notes.slice(0, at), o, booked);
+    return true;
+  }
+
+  /**
+   * What a credit note's paper says of its seller and whether it carries the QR (#3197 review 1 and
+   * 3), one rule for the desktop, the Mac and the phone. `host` is today's: { vatNumber, shopAddress }.
+   * A field the snapshot holds is printed as held, EMPTY INCLUDED (a note issued untaxed reprints with
+   * no VAT number); a field it does not hold (a note from before it was kept) is today's.
+   * `qr`: 'on' (issued with it), 'off' (issued without), 'live' (no mark: today's switch decides).
+   */
+  function creditNotePaperFacts(note, host) {
+    const h = host || {};
+    const was = note && note.issued && typeof note.issued === 'object' ? note.issued : {};
+    const field = (k) => (typeof was[k] === 'string' ? was[k].trim() : String(h[k] || '').trim());
+    const mark = was.zatcaQr;
+    return { vatNumber: field('vatNumber'), shopAddress: field('shopAddress'),
+      qr: mark === '1' ? 'on' : mark === '0' ? 'off' : 'live' };
+  }
+
+  function creditNote(order, opts) {
+    const o = opts || {};
+    if (!order) return { ok: false, error: 'gone' };
+    // At the job's own places (a KWD job's fils), from the shop's settings and the customers.
+    const d = amountPlaces(order, { settings: o.settings, clients: o.clients });
+    const unit = 1 / Math.pow(10, d);
+    const room = creditRoom(order, d);
+    if (room < unit - 1e-9) return { ok: false, error: 'nothing_to_credit' };
+    // WHAT THE SHEET SAW (#3317 review; the phone's `seenRoom`, InvoiceReversal.swift): a caller that showed
+    // "up to X" passes X as `seenRoom`. If what is left is no longer X, to the cent (a phone or the Mac credited
+    // the job, or its price moved), nothing is issued: `changed`, with the room now, so the sheet can say it.
+    // Any move refuses, a typed amount within the new room too, as the phone does. Left out, nothing changes.
+    if (o.seenRoom != null && o.seenRoom !== '') {
+      if (seenRoomMoved(room, o.seenRoom, d, Number.isInteger(o.seenPlaces))) return { ok: false, error: 'changed', room };
+    }
+    // AN AMOUNT IS REQUIRED (UI review Dec 13): an empty or 0 amount used to credit the WHOLE invoice
+    // (`typed || room`), and a negative one a cent. Crediting in full is asked for by name (`full: true`);
+    // otherwise the amount, to the cent, must be at least 0.01, or nothing is issued (`no_amount`, with the
+    // room so the sheet can say "up to"). Above the room it is held to the room, as before.
+    let amount;
+    if (o.full === true) amount = room;
+    else {
+      const typed = atPlaces(num(o.amount), d);
+      if (!(typed >= unit - 1e-9)) return { ok: false, error: 'no_amount', room };
+      amount = Math.min(typed, room);
+    }
+    if (!Array.isArray(order.creditNotes)) order.creditNotes = [];
+    const note = { id: o.id, amount, reason: String(o.reason == null ? '' : o.reason).trim(), issuedAt: o.now };
+    // Its own number, given by the caller from allocateCreditNoteNumber (this stays pure: no counter here).
+    if (typeof o.number === 'string' && o.number.trim()) note.number = o.number.trim().slice(0, 40);
+    stampAsIssued(order, note, order.creditNotes, o, null);
     order.creditNotes.push(note);
-    // Credited in full reads as voided for reporting (order-payment statusOf).
-    if (credited(order) >= num(order.price)) { keepPaidAtVoid(order); order.creditedAt = o.now; }
+    // Credited in full reads as voided for reporting (order-payment statusOf). Compared in thousandths,
+    // never as a float sum: two notes for 1038.81 + 351.84 add to 1390.6499999999999 (money fuzz r2).
+    // Or nothing left to credit at the job's places (Fable on #3513, LOW4): JPY 1500.4 credited 1500, SAR
+    // 100.004 credited 100.00, KWD 114.3885 credited 114.388 are all of it, and would otherwise stay open.
+    const fullyCredited = Math.round(credited(order) * 1000) >= Math.round(num(order.price) * 1000)
+      || creditRoom(order, d) === 0;
+    if (fullyCredited) { keepPaidAtVoid(order); order.creditedAt = o.now; }
+    // A NOTE THAT TAKES THE BILL BELOW WHAT WAS PAID (money fuzz r2): the difference was the customer's,
+    // and was owed back nowhere (owed back 0, Record refund refused, the job's A/R left in credit). It
+    // becomes an owed-back receipt on the note's day, beside the payment's lowering, as a price cut
+    // answered "keep" does (lib/order-payment.js keepAboveBill): refundable, nothing lost, no cash moved.
+    // Only with the shop's own settings: without them a tax-on-top bill reads as the bare price, and its
+    // tax would be taken for money paid above it. With the whole book (`orders`, `clients`, #3191 review
+    // 2): a carry-in is tendered, never cash, and a customer's currency sets the places.
+    if (!fullyCredited && settingsAreTheShops(o.settings)) {
+      const Pay = global.KhaytOrderPayment || (typeof require === 'function' ? (() => { try { return require('./order-payment.js'); } catch (e) { return null; } })() : null);
+      if (Pay && typeof Pay.keepAboveBill === 'function') Pay.keepAboveBill(order, { settings: o.settings || {}, now: o.now, orders: o.orders, clients: o.clients }, 'credit:' + note.id, 'credit_note');
+    }
     // A credit note lowers what is owed: the customer's page and its `due` must say so.
     return { ok: true, order, note, effects: [{ type: 'republish_portal' }] };
   }
@@ -387,7 +520,11 @@
    */
   function creditNoteQr(order, note, ctx) {
     const c = ctx || {};
-    const s = c.settings || {};
+    // As issued (#3197 review 1): a note issued without its QR reprints without; one issued with it,
+    // with it, whatever today's switch says; a note from before the mark follows today's.
+    const mark = creditNotePaperFacts(note).qr;
+    if (mark === 'off') return { show: false };
+    const s = mark === 'on' ? Object.assign({}, c.settings || {}, { enableZatca: true }) : (c.settings || {});
     if (!s.enableZatca) return { show: false };
     const Q = global.KhaytZatcaQr || (typeof require === 'function' ? (() => { try { return require('./zatca-qr.js'); } catch (_) { return null; } })() : null);
     if (!Q) return { show: true, ok: false, missing: ['inv.qr_failed'] };
@@ -517,7 +654,10 @@
     const esc = c.escapeHtml || ((s) => String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
-    const money = c.fmtMoney || ((n) => num(n).toFixed(2));
+    // Paper money is grouped (UI review Dec 13, item A), as on the invoice it reverses: the same rule as
+    // lib/invoice-document.js groupDigits, idempotent. The QR's amounts (above) do not come through here.
+    const plainMoney = c.fmtMoney || ((n) => num(n).toFixed(2));
+    const money = (n) => String(plainMoney(n)).replace(/\d+/, (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
     const date = c.formatPrintDate || ((d) => String(d || ''));
     const settings = c.settings || {};
     const i18n = c.i18n || { current: 'en' };
@@ -545,7 +685,11 @@
     const ref = was.jobRef || c.jobRef || o.jobNumber || o.id || '';
     // The host passes its symbol escaped; the snapshot's is plain data, escaped here.
     const sym = was.currencySymbol ? esc(was.currencySymbol) : (c.currencySymbol || '');
-    const logo = c.logo || '';
+    // The one image rule the window and the other documents use (lib/shop-documents.js isDataImageUrl),
+    // asked when printing.
+    const ImageSrc = (typeof globalThis !== 'undefined' && globalThis.KhaytShopDocuments)
+      || (typeof require === 'function' ? (() => { try { return require('./shop-documents.js'); } catch (e) { return null; } })() : null);
+    const logo = ImageSrc && ImageSrc.isDataImageUrl(c.logo) ? c.logo : '';
     const project = was.project || o.project;
     const clientName = was.clientName || c.clientName || String(project || '').trim() || t('inv.walk_in');
     const clientSub = was.clientName ? (was.clientSub || '') : (c.clientSub || '');
@@ -555,13 +699,33 @@
     // else worked out from the invoice's tax (`taxProfile`, `digits`); a host that passes neither prints
     // the amount as its total and no VAT, as before. A VAT block when the invoice charged a rate or
     // the shop had a VAT number (zero-rated: VAT 0.00); a shop with neither prints the total alone.
-    const vatNumber = was.vatNumber || String(c.vatNumber || '').trim();
-    const shopAddress = was.shopAddress || String(c.shopAddress || '').trim();
+    // A field the note kept, empty included, else the host's (#3197 review 3: creditNotePaperFacts).
+    const { vatNumber, shopAddress } = creditNotePaperFacts(n, c);
+    // ITS INVOICE'S TAX WORDS (lib/invoice-document.js taxWordsOf, #3396 review): the invoice's
+    // stamp decides, so a note never says "VAT" under a "USt." invoice, nor "USt." under a "VAT" one.
+    const Doc = (typeof globalThis !== 'undefined' && globalThis.KhaytInvoiceDocument)
+      || (typeof require === 'function' ? (() => { try { return require('./invoice-document.js'); } catch (e) { return null; } })() : null);
+    const words = Doc && typeof Doc.taxWordsOf === 'function' ? Doc.taxWordsOf(o, settings) : null;
+    const regWord = words ? (words.registration || 'VAT') : 'VAT';
     const fig = creditNoteFigures(o, n, c.taxProfile, c.digits);
     const showVat = fig.percent > 0 || !!vatNumber;
-    const neg = (x) => `<bdi>−${esc(money(x))}</bdi>`;
+    // Nothing is never a credit (Fable on #3513, MED2): a zero prints 0.00, not −0.00.
+    const neg = (x, fmt) => { const s = (fmt || money)(x); return /[1-9]/.test(s) ? `<bdi>−${esc(s)}</bdi>` : `<bdi>${esc(s)}</bdi>`; };
     // On a tax-on-top shop the line is the net, as its invoice's lines are; tax-inclusive, the total.
-    const lineAmount = showVat && fig.mode === 'exclusive' ? fig.net : fig.total;
+    let lineAmount = showVat && fig.mode === 'exclusive' ? fig.net : fig.total;
+    let totalAmount = fig.total;
+    // THE NOTE'S OWN AMOUNT AT THE JOB'S PLACES (Fable on #3513, MED2): the VAT split is at its invoice's
+    // two, so a KWD top-up of 0.004 split to 0.00 and printed a credit of nothing. With more than two
+    // places, the line (and, tax inside the price, the Total) is the note's amount at the job's places;
+    // the net and VAT lines stay at the invoice's. Two places, and whole units (a yen is exact at two,
+    // as its invoice prints it), print as they always did.
+    const ap = amountPlaces(o, { settings, clients: c.clients });
+    const amountMoney = (x) => String(roundAt(num(x), ap).toFixed(ap)).replace(/\d+/, (d) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+    let lineMoney = money, totalMoney = money;
+    if (ap > 2 && Number.isFinite(num(n.amount))) {
+      lineAmount = num(n.amount); lineMoney = amountMoney;
+      if (!(showVat && fig.mode === 'exclusive')) { totalAmount = num(n.amount); totalMoney = amountMoney; }
+    }
     const qr = c.qr && c.qr.show ? c.qr : null;
     const html = `
     <div class="inv-wrap">
@@ -574,7 +738,7 @@
             <h1>${esc(was.shopName || c.shopName || 'Khayt')}</h1>
             ${shopAddress || vatNumber ? `<div class="biz-meta">
               ${shopAddress ? `<p>${esc(shopAddress)}</p>` : ''}
-              ${vatNumber ? `<p><bdi>VAT ${esc(vatNumber)}</bdi></p>` : ''}
+              ${vatNumber ? `<p><bdi>${esc(regWord)} ${esc(vatNumber)}</bdi></p>` : ''}
             </div>` : ''}
           </div>
         </div>
@@ -618,7 +782,7 @@
               ${n.reason ? `<div class="meta">${esc(n.reason)}</div>` : ''}
             </td>
             <td class="center">1</td>
-            <td class="amount" style="color:#dc2626;">${neg(lineAmount)} <span style="color:#666; font-weight:500;">${sym}</span></td>
+            <td class="amount" style="color:#dc2626;">${neg(lineAmount, lineMoney)} <span style="color:#666; font-weight:500;">${sym}</span></td>
           </tr>
         </tbody>
       </table>
@@ -637,12 +801,12 @@
             <span class="v">${neg(fig.net)}<span class="unit">${sym}</span></span>
           </div>
           <div class="row">
-            <span class="label-en">${esc(t('doc.vat', { rate: String(fig.percent) }))}</span>
+            <span class="label-en">${words ? Doc.ownTaxLineHtml(words, t('doc.vat', { rate: String(fig.percent) }), fig.percent, esc) : esc(t('doc.vat', { rate: String(fig.percent) }))}</span>
             <span class="v">${neg(fig.vat)}<span class="unit">${sym}</span></span>
           </div>` : ''}
           <div class="row grand">
             <span class="label-en" style="color:#dc2626;">${esc(t('doc.credit_total'))}</span>
-            <span class="v" style="color:#dc2626;">${neg(fig.total)}<span class="unit">${sym}</span></span>
+            <span class="v" style="color:#dc2626;">${neg(totalAmount, totalMoney)}<span class="unit">${sym}</span></span>
           </div>
         </div>
       </div>
@@ -655,7 +819,7 @@
     return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals), selector: '.v, .amount, .meta-row' };
   }
 
-  const api = { roundAt, invoiceSplit, creditNoteSplits, nextNoteFigures, bookedFigures, shareOfBill, ratePercent, creditNoteFigures, creditNoteQr, stampedFigures, creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, ensureCreditNoteNumber, creditNoteHtml };
+  const api = { roundAt, invoiceSplit, creditNoteSplits, nextNoteFigures, bookedFigures, shareOfBill, ratePercent, creditNoteFigures, creditNoteQr, creditNotePaperFacts, freezeCarriedNote, stampedFigures, creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, amountPlaces, seenRoomMoved, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, ensureCreditNoteNumber, creditNoteHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytInvoiceReversal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

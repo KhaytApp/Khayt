@@ -45,17 +45,25 @@ struct RuleSettingsGuardTests {
     ///   estimateMesh, estimateMeshes   estimator
     ///   duplicateNumbers     quotePrefix
     ///   overhead             overheadPerHour, fixedCosts
-    ///   owedByOrder, billedAndPaidByOrder, orderFigures, revenueOutlook,
+    ///   owedByOrder, billedAndPaidByOrder, revenueOutlook,
     ///   cashFlow, tradeRevenue   currency, exchangeRates, and the tax keys
     ///   kpis                 those, and defaultPackagingCost
     ///   previewNewOrder      currency, exchangeRates, rushFeePct (lib/order-new.js
     ///                        previewTotal reads; it returns no settings)
     static let trimmed: Set<String> = [
+        // refundDoor: the one crossing for recordRefundAfterVoid (lib recordRefund) and
+        // answerAboveBill (#120 / item 105: keepRepeatedAsk, keepFromPlan, owedBackOf,
+        // recordRefund) and settleAboveBill (the cloud pull's settle: keepAboveBill,
+        // settingsAreTheShops, which a shop's currency or tax keys satisfy without
+        // the heavy ones). None reads a heavy key or copies settings; it trims for all.
+        "refundDoor",
         "aiFeatures", "applyJobEdit", "bnpl", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
-        "contentLanguages", "creditNote", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
+        // creditRoom (#3513): lib/invoice-reversal.js amountPlaces/creditRoom read only the
+        // currency (KhaytOrderMoney.orderCurrency) and the tax keys (orderGrossRaw), and return a number.
+        "contentLanguages", "creditNote", "creditRoom", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
-        "lowStockWarning", "needsOrdering", "nozzleWear", "orderFigures", "orderNextSteps", "overhead",
-        "owedBackInBase", "owedByOrder", "recordRefundAfterVoid", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
+        "lowStockWarning", "needsOrdering", "nozzleWear", "orderNextSteps", "overhead",
+        "owedBackInBase", "owedByOrder", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
         "tradeRevenue",
     ]
 
@@ -91,16 +99,16 @@ struct RuleSettingsGuardTests {
         "aiReplyRequest", "aiSendsCustomerData", "aiSpend", "aiTakesImages", "alertEnable",
         "alertNoticeNames", "alertRoutes", "applyPrinterModel", "baseCurrency", "bnplCheckoutArgs",
         "breakEven", "buildReport", "carriersToShipWith", "cashDue", "changeCustomer",
-        "clientNames", "clientRetention", "clientSources", "clientValue", "collectionTotals",
+        "clientNames", "clientRetention", "clientSources", "clientValue",
         "costPart", "costTrends", "csvPlan", "customerAltName", "customerMix", "customerName",
         "customerRecords", "customerRecordsState", "digestDue", "digestEmail", "digestSent",
         "documentNumber", "editJob", "editMachine", "editOrderDetails", "editSpool",
         "endOfDayFacts", "expenseCsv", "filamentReport", "fillCampaignTemplate", "followUpDue",
-        "grossRaw", "inShopCurrency", "invoiceCsv", "invoiceNumberOwed", "invoiceRows",
+        "grossRaw", "inShopCurrency", "invoiceCsv", "invoiceRows",
         "invoiceSummary", "invoicesToChase", "leadTimeSnapshot", "linkedReprint", "locationPl",
         "loyalty", "machineProfit", "moveJob", "newWasteEntry", "ntfyRequest", "openOrders",
         "operatorPerformance", "operatorTime", "orderEmail", "outbound", "owedRaw",
-        "partBreakdown", "partCost", "paymentOutbound", "platform", "platformFeeLines",
+        "partBreakdown", "partCost", "partTotalCost", "paymentOutbound", "platform", "platformFeeLines",
         "pluginAgreeUpdate", "pluginApplyIndex", "pluginPhoneRecord", "pluginRevertUpdate",
         "pluginRunnable", "pluginSetSwitch", "pluginUpdateFetches", "portalPayload",
         "portalRecordPayment", "portalRefresh", "portalUndoPayment", "powerByMachine",
@@ -199,6 +207,9 @@ struct RuleSettingsGuardTests {
             }
         }
         // `print-library-tier` only says the word in a comment.
+        // `library-dedupe` left the bundle with #2952's port (LibraryDedupe.swift
+        // reads `settings.printLibrary.locatedHere` natively, from the WHOLE
+        // settings inside the write), so it is no longer on this list.
         #expect(naming == ["print-library-tier", "settings-edit", "store", "store-secret-paths"])
     }
 }

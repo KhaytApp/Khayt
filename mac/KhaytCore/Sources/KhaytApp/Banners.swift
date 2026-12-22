@@ -28,6 +28,18 @@ struct MoveBanners: View {
                 }
             }
         }
+        // ONE JOB, TWO NUMBERS (Dev Hub for Turki, Dec 21): two computers each numbered the same
+        // phone job; the number issued first stands and the other is void, never given again,
+        // so it shows as a gap. Said in the shared catalogue's words (`inv.twice_*`).
+        if !shop.numbersVoided.isEmpty {
+            Banner(text: shop.words.callIt("inv.twice_title") + ": "
+                       + shop.numbersVoided.map {
+                           shop.words.callIt("inv.twice_row", ["kept": .string($0.kept), "number": .string($0.number)])
+                       }.joined(separator: "; "),
+                   symbol: "number", tint: Khayt.attention) {
+                BannerClose(words: shop.words) { shop.numbersVoided = [] }
+            }
+        }
         // THE SHOP'S SWITCH, FROM KHAYT CLOUD, WAITING FOR A PERSON
         // (`Shop+NetworkSwitch`). Never applied on its own: an old "off" met
         // by a new install, or a change made at another computer at the
@@ -146,6 +158,12 @@ struct MoveBanners: View {
         if let note = shop.restoreHoldNote {
             Banner(text: note, symbol: "clock.arrow.circlepath", tint: Khayt.attention) {
                 BannerClose(words: shop.words) { shop.restoreHoldNote = nil }
+            }
+        }
+        // RECORDS ANOTHER DEVICE SENT THAT THE DOORS LEFT OUT (Mac audit M3): said once each.
+        if let note = shop.ledgerSkippedNote {
+            Banner(text: note, symbol: "tray.and.arrow.down", tint: Khayt.attention) {
+                BannerClose(words: shop.words) { shop.ledgerSkippedNote = nil }
             }
         }
         // THE OFF-SITE BACKUP HAS BEEN FAILING FOR MORE THAN TWO DAYS. A

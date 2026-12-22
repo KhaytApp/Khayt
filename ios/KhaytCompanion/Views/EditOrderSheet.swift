@@ -61,6 +61,9 @@ struct EditOrderSheet: View {
     @State private var markupProblem: String?
     @State private var newTotal: Double?
     @State private var askingMarkup = false
+    /// The job's own values put in, and its markup read: the baseline.
+    @State private var filled = false
+    @State private var markupRead = false
 
     static let dayFormat: DateFormatter = {
         let f = DateFormatter()
@@ -110,8 +113,9 @@ struct EditOrderSheet: View {
             .editsShop()
             .navigationTitle(L10n.tr(revising == nil ? "edit.title" : "quote.revise"))
             .navigationBarTitleDisplayMode(.inline)
+            .guardsUnsavedChanges([hasDue, due, level, price, notes, invoiceNotes, discount, shipping, markup] as [AnyHashable],
+                                  ready: filled && markupRead, cancel: "common.cancel")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.tr("common.save")) { Task { await save() } }.disabled(saving || !api.canWrite)
                 }
@@ -122,6 +126,7 @@ struct EditOrderSheet: View {
                 Button(L10n.tr("common.cancel"), role: .cancel) {}
             }
             .task {
+                defer { markupRead = true }
                 guard api.canWrite, let state = await api.markupState(orderId: orderId) else { return }
                 markupState = state
                 markup = state.typed
@@ -139,6 +144,7 @@ struct EditOrderSheet: View {
                     discount = Self.plain(quote.discountPct)
                     shipping = Self.plain(quote.shippingCost)
                 }
+                filled = true
             }
         }
     }
@@ -190,7 +196,7 @@ struct EditOrderSheet: View {
             newTotal = total; markupProblem = nil
         } catch {
             guard !Task.isCancelled else { return }
-            newTotal = nil; markupProblem = error.localizedDescription
+            newTotal = nil; markupProblem = ErrorWords.say(error)
         }
     }
 
@@ -303,10 +309,10 @@ struct EditOrderSheet: View {
             // Seen since the sheet opened (shared from the Mac): ask now.
             askingMarkup = true
         } catch let refused as BookWriter.JobEditRefused where refused.isMarkup {
-            markupProblem = refused.localizedDescription
+            markupProblem = ErrorWords.say(refused)
             CompanionHaptics.warning()
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

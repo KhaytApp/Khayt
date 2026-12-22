@@ -11,6 +11,7 @@ struct InventoryView: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var ordersNav: OrdersNavigationState
     @EnvironmentObject private var settings: ConnectionSettings
+    @EnvironmentObject private var health: ConnectionHealth
 
     @State private var spools: [InventorySpool] = []
     @State private var loaded = false
@@ -22,6 +23,12 @@ struct InventoryView: View {
     /// The shopping list (`ShoppingListPage`) — from the book, so offered
     /// only when this phone holds one.
     @State private var showShopping = false
+    /// Purchase orders still to come (Figma 558:3 · A), from the book.
+    @State private var orders: [PhonePurchaseOrder] = []
+    @State private var receiving: PhonePurchaseOrder?
+    @State private var askDraftLow = false
+    /// What the last order action said: drafted, received, or why not.
+    @State private var notice: String?
 
     /// A spool a link or a tag asked for (`OrdersNavigationState.openSpool`):
     /// opened once the shelf is loaded; one this phone does not hold, not.
@@ -66,7 +73,7 @@ struct InventoryView: View {
                     if let spool = openSpool {
                         detailPage(spool)
                     } else {
-                        ContentUnavailableView(L10n.tr("inventory.pick"), systemImage: "cylinder",
+                        ContentUnavailableView(L10n.tr("inventory.pick"), systemImage: "shippingbox",
                                                description: Text(L10n.tr("inventory.pick.sub")))
                             .background(KhaytDesign.ground.ignoresSafeArea())
                     }
@@ -88,7 +95,26 @@ struct InventoryView: View {
     private var listPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                search
+                if let notice {
+                    Text(notice)
+                        .font(.khayt(14, .medium, relativeTo: .subheadline))
+                        .foregroundStyle(KhaytDesign.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+                        .padding(.horizontal, 16).padding(.bottom, 10)
+                        .onTapGesture { self.notice = nil }
+                }
+                // Above the shelf, only when something is on order and nothing
+                // is being searched (the Mac's place for it).
+                if !orders.isEmpty, searchText.isEmpty {
+                    OnOrderCard(orders: orders, mayChange: api.mayOrderStock,
+                                onWifi: settings.isSampleShop || health.macInReach,
+                                receive: { receiving = $0 },
+                                close: { order in Task { await closeOrder(order) } })
+                        .padding(.horizontal, 16).padding(.bottom, 12)
+                }
                 chips
                 list
                 if api.holdsAll("inventory"), !spools.isEmpty {
@@ -99,6 +125,9 @@ struct InventoryView: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
+        // O1: the system search field, as Jobs has it (C4).
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: L10n.tr("inventory.search.v2"))
         .khaytScreen(title: L10n.tr("tab.inventory"))
         .background(KhaytDesign.ground.ignoresSafeArea())
         .toolbar {
@@ -106,6 +135,17 @@ struct InventoryView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showShopping = true } label: { Image(systemName: "cart") }
                         .accessibilityLabel(L10n.tr("shop.title"))
+                }
+            }
+            // Purchase orders for everything low, drafted, never sent (558:3 · A).
+            if api.mayOrderStock {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(L10n.tr("po.batch_gen"), systemImage: "cart.badge.plus") { askDraftLow = true }
+                            .disabled(!(settings.isSampleShop || health.macInReach))
+                        if !(settings.isSampleShop || health.macInReach) { Text(L10n.tr("po.wifi.draft")) }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel(L10n.tr("po.title"))
                 }
             }
             // A new spool asks what it cost: not a floor phone's (D-P6 a).
@@ -117,6 +157,13 @@ struct InventoryView: View {
             }
         }
         .navigationDestination(isPresented: $showShopping) { ShoppingListPage() }
+        .sheet(item: $receiving) { order in
+            ReceiveGoodsSheet(order: order) { said in notice = said; Task { await load() } }
+        }
+        .confirmationDialog(L10n.tr("po.batch_gen"), isPresented: $askDraftLow, titleVisibility: .visible) {
+            Button(L10n.tr("po.batch_gen")) { Task { await draftWhatIsLow() } }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        }
         .sheet(isPresented: $showAddSpool) {
             AddSpoolSheet { Task { await load() } }
         }
@@ -129,33 +176,6 @@ struct InventoryView: View {
 
     // MARK: - Parts
 
-    private var search: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(KhaytDesign.note)
-            TextField(L10n.tr("inventory.search.v2"), text: $searchText)
-                .font(.khayt(15, relativeTo: .body))
-                .foregroundStyle(KhaytDesign.ink)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-            if !searchText.isEmpty {
-                Button { searchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(KhaytDesign.note)
-                }
-                .buttonStyle(.plain)
-                .tapTarget()
-                .accessibilityLabel(L10n.tr("common.clear"))
-            }
-        }
-        .padding(.horizontal, 13)
-        .frame(minHeight: 46)
-        .card(radius: 12)
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-    }
-
     private var chips: some View {
         // One above the other at the accessibility text sizes ("Low sto…").
         (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7)) : AnyLayout(HStackLayout(spacing: 7))) {
@@ -165,7 +185,7 @@ struct InventoryView: View {
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 12)
+        .padding(.top, 14)
         .padding(.bottom, 14)
     }
 
@@ -221,7 +241,7 @@ struct InventoryView: View {
                 ForEach(displayed) { spool in
                     Button { openSpool = spool } label: { SpoolRow(spool: spool) }
                         .buttonStyle(.plain)
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
                             .strokeBorder(KhaytDesign.brand, lineWidth: 2)
                             .opacity(isSplit && openSpool?.id == spool.id ? 1 : 0))
                 }
@@ -250,6 +270,7 @@ struct InventoryView: View {
         errorMessage = nil
         do {
             spools = try await api.fetchInventory()
+            orders = await api.openPurchaseOrders()
             // A spool removed from its own page: in the split view `dismiss()`
             // has no stack to pop, so the page is closed by forgetting it here.
             if let open = openSpool, !spools.contains(where: { $0.id == open.id }) { openSpool = nil }
@@ -257,12 +278,28 @@ struct InventoryView: View {
             #if DEBUG
             if let id = KhaytCompanionApp.ScreenshotOpen.take("spool:") { openSpool = spools.first { $0.id == id } }
             if KhaytCompanionApp.ScreenshotOpen.take("shopping") != nil { showShopping = true }
+            if let id = KhaytCompanionApp.ScreenshotOpen.take("receive:") { receiving = orders.first { $0.id == id } }
             #endif
         } catch {
             spools = []
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
         loaded = true
+    }
+
+    private func draftWhatIsLow() async {
+        do {
+            let made = try await api.draftWhatIsLow()
+            notice = L10n.format("po.batch_done", made.formatted(.number.locale(L10n.locale)))
+        } catch {
+            notice = ErrorWords.say(error)
+        }
+        await load()
+    }
+
+    private func closeOrder(_ order: PhonePurchaseOrder) async {
+        do { try await api.closeOrder(order.id); notice = nil } catch { notice = ErrorWords.say(error) }
+        await load()
     }
 }
 
@@ -349,10 +386,10 @@ private struct SpoolRow: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading)
-        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous)
             .strokeBorder(spool.isLowStock ? KhaytDesign.attention.opacity(0.55) : KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusCard, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

@@ -30,7 +30,7 @@ struct Sidebar: View {
     /// into its isolated forms, which is a different (and unreadable) word.
     private func eyebrow(_ key: String) -> some View {
         Text(shop.words.callIt(key))
-            .font(TypeScale.eyebrow(10))
+            .font(TypeScale.eyebrow(.label))
             .tracking(shop.words.isRTL ? 0 : 1.2)
             .textCase(.uppercase)
             .foregroundStyle(.secondary)
@@ -279,7 +279,7 @@ struct Sidebar: View {
                         Chip(text: "\(count)", tint: tint)
                     } else {
                         Text("\(count)")
-                            .font(.caption)
+                            .font(TypeScale.caption())
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -340,8 +340,8 @@ private struct ShopCard: View {
                         .frame(width: 32, height: 32)
                         .background(Khayt.navy, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(shop.shopName).font(.headline).lineLimit(1)
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(shop.shopName).font(TypeScale.body(weight: .semibold)).lineLimit(1)
+                        Text(subtitle).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -433,7 +433,7 @@ private struct Provenance: View {
                 // Capped like every other line here. "VAT 15.00% included in
                 // the price" is thirty-one characters and this column is
                 // resizable, so without this its height depends on the width.
-                Label(tax, systemImage: "percent").lineLimit(1).help(tax)
+                Label(shop.taxShort ?? tax, systemImage: "percent").lineLimit(1).help(tax)
             }
             if shop.productionPaused {
                 // THE ONE NOTICE THAT IS ALSO A DEAD END. The shared rule
@@ -457,7 +457,7 @@ private struct Provenance: View {
             }
             if let backupProblem = shop.backupProblem {
                 Label(shop.words.callIt("mac.backup_failed"), systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Khayt.attention).font(.caption).lineLimit(1)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.caption()).lineLimit(1)
                     .help(backupProblem)
             }
             // Connector events waiting for THIS Mac's yes (#3020): nothing
@@ -467,7 +467,7 @@ private struct Provenance: View {
             let awaitingYes = shop.connectorEventsAwaitingYes
             if awaitingYes > 0 {
                 Label(shop.words.counting(awaitingYes, "mac.plg_awaiting_yes"), systemImage: "hand.raised")
-                    .foregroundStyle(Khayt.attention).font(.caption).lineLimit(1)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.caption()).lineLimit(1)
                     .help(shop.words.callIt("plg.hold_row"))
                     .onTapGesture {
                         shop.settingsPane = .integrations
@@ -479,7 +479,7 @@ private struct Provenance: View {
             // says it has been read.
             if shop.lastCrash != nil {
                 Label(shop.words.callIt("mac.last_crash"), systemImage: "exclamationmark.bubble")
-                    .foregroundStyle(Khayt.attention).font(.caption).lineLimit(1)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.caption()).lineLimit(1)
                     .help(shop.lastCrash ?? "")
                     .onTapGesture { shop.forgetLastCrash() }
                     // A crash is what a report is for — see `Feedback`. Not
@@ -493,7 +493,7 @@ private struct Provenance: View {
                 // Above everything, in the one place that is on every screen.
                 Label(shop.words.callIt("mac.engine_failed"), systemImage: "exclamationmark.octagon")
                     .foregroundStyle(Khayt.attention)
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .lineLimit(1)
                     .help(engineProblem)
             }
@@ -556,7 +556,7 @@ private struct Provenance: View {
                     .help(owner + "\n\n" + shop.words.callIt("mac.lock_why"))
             }
         }
-        .font(.caption)
+        .font(TypeScale.caption())
         .foregroundStyle(.secondary)
         .labelStyle(.titleAndIcon)
         .frame(maxWidth: .infinity, alignment: .leading)

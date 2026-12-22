@@ -13,9 +13,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d order is late</string>
+			<string>%d job is late</string>
 			<key>other</key>
-			<string>%d orders are late</string>
+			<string>%d jobs are late</string>
 		</dict>
 	</dict>
 	<key>pulse.low_stock</key>
@@ -464,6 +464,22 @@
 			<string>1 change on this phone, waiting for the Mac.</string>
 			<key>other</key>
 			<string>%d changes on this phone, waiting for the Mac.</string>
+		</dict>
+	</dict>
+	<key>sync.refused</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 change the Mac turned down.</string>
+			<key>other</key>
+			<string>%d changes the Mac turned down.</string>
 		</dict>
 	</dict>
 </dict>

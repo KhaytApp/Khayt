@@ -1,0 +1,894 @@
+{
+  "about": "Phone jobs numbered on arrival (Dev Hub, Dec 18). lib/order-new.js invoiceNumberOwed, numberOnArrival, keepNumbers; held by test/invoice-number-owed.test.js, and by the Mac and the phone against the same file. A marker names the computer that owes the number (its own id); only that computer numbers the job. dropMarkers (Fable, Mac #3481 review): `incoming` (revs set) taken onto `book` (a printLog) by the cloud merge (lib/cloud-inbox.js merge, server = { printLog: incoming }) and by the LAN fold on a computer that owes none of the jobs; the merge returns droppedMarkers and keptNumbers as given, and the fold's `numbered` (the jobs the host stamps and sends on) is `stamp`. Each job a marker was dropped from is stamped, so the cleared copy reaches the phones at a higher rev. numberedOnArrival (PR C): ensureInvoiceNumber sets it when it numbers a MARKED job, so the paper prints that number (lib/invoice-document.js documentNumber, `document`); keepNumbers brings it back with the number.",
+  "owed": [
+    {
+      "name": "a marked phone job with no number is owed one",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "owed": true
+    },
+    {
+      "name": "an unmarked phone job keeps its id: its invoice may already have gone out",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending"
+      },
+      "owed": false
+    },
+    {
+      "name": "a marked job already numbered owes nothing",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+        "invoiceNumber": "INV-2026-0007"
+      },
+      "owed": false
+    },
+    {
+      "name": "either spelling counts",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+        "invoiceNum": "INV-2026-0007"
+      },
+      "owed": false
+    },
+    {
+      "name": "a cancelled marked job is never numbered",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "cancelled",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "owed": false
+    },
+    {
+      "name": "a marked job in QC is owed",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "qc",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "owed": true
+    },
+    {
+      "name": "a marked job still a quote waits for its yes",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "quote",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "owed": false
+    },
+    {
+      "name": "the marker must name a computer",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": true
+      },
+      "owed": false
+    },
+    {
+      "name": "an accepted quote is owed, as before",
+      "order": {
+        "id": "QUO-2026-0003-ab12",
+        "status": "pending",
+        "quoteAcceptedAt": "2026-12-01T10:00:00Z"
+      },
+      "owed": true
+    },
+    {
+      "name": "a marker naming another computer is still owed: not issued anywhere until numbered",
+      "order": {
+        "id": "INV-2026-1766000000000-a1b2",
+        "status": "pending",
+        "numberOwed": "mac-9f8e7d6c5b4a3f2e"
+      },
+      "owed": true
+    }
+  ],
+  "arrival": [
+    {
+      "name": "two phone jobs numbered oldest first, the counter moved past them",
+      "year": 2026,
+      "book": {
+        "settings": {
+          "invNumNext": 12,
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "INV-2026-1766000000002-bbbb",
+            "status": "pending",
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+          },
+          {
+            "id": "INV-2026-0011-c3d4",
+            "status": "pending",
+            "invoiceNumber": "INV-2026-0011",
+            "invoiceNum": "INV-2026-0011"
+          },
+          {
+            "id": "INV-2026-1766000000001-aaaa",
+            "status": "pending",
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+          }
+        ]
+      },
+      "numbered": [
+        "INV-2026-1766000000001-aaaa",
+        "INV-2026-1766000000002-bbbb"
+      ],
+      "numbers": {
+        "INV-2026-1766000000001-aaaa": "INV-2026-0012",
+        "INV-2026-1766000000002-bbbb": "INV-2026-0013"
+      },
+      "invNumNext": 14,
+      "computer": "pc-0a1b2c3d4e5f6a7b"
+    },
+    {
+      "name": "a new year starts the count again",
+      "year": 2027,
+      "book": {
+        "settings": {
+          "invNumNext": 40,
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "INV-2026-1766000000001-aaaa",
+            "status": "pending",
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+          }
+        ]
+      },
+      "numbered": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "numbers": {
+        "INV-2026-1766000000001-aaaa": "INV-2027-0001"
+      },
+      "invNumNext": 2,
+      "computer": "pc-0a1b2c3d4e5f6a7b"
+    },
+    {
+      "name": "unmarked, cancelled and accepted-quote jobs are left to their own paths",
+      "year": 2026,
+      "book": {
+        "settings": {
+          "invNumNext": 5,
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "INV-2026-1766000000001-aaaa",
+            "status": "pending"
+          },
+          {
+            "id": "INV-2026-1766000000002-bbbb",
+            "status": "cancelled",
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+          },
+          {
+            "id": "QUO-2026-0003-ab12",
+            "status": "pending",
+            "quoteAcceptedAt": "2026-12-01T10:00:00Z"
+          }
+        ]
+      },
+      "numbered": [],
+      "numbers": {},
+      "invNumNext": 5,
+      "computer": "pc-0a1b2c3d4e5f6a7b"
+    },
+    {
+      "name": "another computer numbers nothing it is not named for, LAN or cloud",
+      "computer": "mac-9f8e7d6c5b4a3f2e",
+      "year": 2026,
+      "book": {
+        "settings": {
+          "invNumNext": 5,
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "INV-2026-1766000000001-aaaa",
+            "status": "pending",
+            "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+          }
+        ]
+      },
+      "numbered": [],
+      "numbers": {},
+      "invNumNext": 5
+    }
+  ],
+  "keep": [
+    {
+      "name": "a stale copy without the number keeps the book's number and drops the marker",
+      "held": [
+        {
+          "id": "J1",
+          "status": "pending",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "invoiceType": "simplified"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "status": "printing",
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "kept": [
+        "J1"
+      ],
+      "expect": {
+        "J1": {
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "invoiceType": "simplified",
+          "numberOwed": null
+        }
+      }
+    },
+    {
+      "name": "a number changed elsewhere (the renumber tool) is taken",
+      "held": [
+        {
+          "id": "J1",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "invoiceNumber": "INV-2026-0019",
+          "invoiceNum": "INV-2026-0019"
+        }
+      ],
+      "kept": [],
+      "expect": {
+        "J1": {
+          "invoiceNumber": "INV-2026-0019"
+        }
+      }
+    },
+    {
+      "name": "write-once: a stale unmarked copy keeps INV-2026-0008, so no gap (Fable, #3446 re-review)",
+      "held": [
+        {
+          "id": "J1",
+          "status": "pending",
+          "invoiceNumber": "INV-2026-0008",
+          "invoiceNum": "INV-2026-0008"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "status": "printing"
+        }
+      ],
+      "kept": [
+        "J1"
+      ],
+      "expect": {
+        "J1": {
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0008",
+          "invoiceNum": "INV-2026-0008",
+          "numberOwed": null
+        }
+      }
+    },
+    {
+      "name": "write-once: a host holding a number keeps it against an undo's copy from elsewhere; the undo restores that job's previous number there and never gives the withdrawn number back to the counter, so it stays used: a gap, never a duplicate (Dev Hub for Turki, #3446)",
+      "held": [
+        {
+          "id": "J1",
+          "jobNumber": "INV-2026-0007",
+          "invoiceNumber": "INV-2026-0020",
+          "invoiceNum": "INV-2026-0020"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "jobNumber": "INV-2026-0007"
+        }
+      ],
+      "kept": [
+        "J1"
+      ],
+      "expect": {
+        "J1": {
+          "invoiceNumber": "INV-2026-0020",
+          "invoiceNum": "INV-2026-0020",
+          "jobNumber": "INV-2026-0007"
+        }
+      }
+    },
+    {
+      "name": "a job the book never numbered is left as it came",
+      "held": [
+        {
+          "id": "J1",
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "log": [
+        {
+          "id": "J1",
+          "status": "printing",
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "kept": [],
+      "expect": {
+        "J1": {
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      }
+    },
+    {
+      "name": "numbered on arrival: a stale marked copy gets the number and the flag back, so its paper prints the number",
+      "held": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "pending",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "numberedOnArrival": true
+        }
+      ],
+      "log": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "printing",
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "kept": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "expect": {
+        "INV-2026-1766000000001-aaaa": {
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0012",
+          "numberedOnArrival": true,
+          "numberOwed": null
+        }
+      }
+    },
+    {
+      "name": "the same number arriving without the flag gets the flag back (Fable, #3493)",
+      "held": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "pending",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "numberedOnArrival": true
+        }
+      ],
+      "log": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012"
+        }
+      ],
+      "kept": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "expect": {
+        "INV-2026-1766000000001-aaaa": {
+          "status": "printing",
+          "invoiceNumber": "INV-2026-0012",
+          "numberedOnArrival": true
+        }
+      }
+    },
+    {
+      "name": "a different number without the flag is the renumber tool's, taken as it comes",
+      "held": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "invoiceNumber": "INV-2026-0012",
+          "invoiceNum": "INV-2026-0012",
+          "numberedOnArrival": true
+        }
+      ],
+      "log": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "invoiceNumber": "INV-2026-0019",
+          "invoiceNum": "INV-2026-0019"
+        }
+      ],
+      "kept": [],
+      "expect": {
+        "INV-2026-1766000000001-aaaa": {
+          "invoiceNumber": "INV-2026-0019",
+          "numberedOnArrival": null
+        }
+      }
+    }
+  ],
+  "ensure": [
+    {
+      "name": "the owner's cloud merge path (main's ensure) numbers its own job",
+      "computer": "pc-0a1b2c3d4e5f6a7b",
+      "order": {
+        "id": "P1",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": "INV-2026-0003",
+      "numberedOnArrival": true
+    },
+    {
+      "name": "another computer's ensure gives nothing",
+      "computer": "mac-9f8e7d6c5b4a3f2e",
+      "order": {
+        "id": "P1",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": null,
+      "numberedOnArrival": false
+    },
+    {
+      "name": "a caller that names no computer (approve, quote exit, invoice drawn) gives nothing",
+      "computer": null,
+      "order": {
+        "id": "P1",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": null,
+      "numberedOnArrival": false
+    },
+    {
+      "name": "adopted here: numbered by the computer that takes it over",
+      "computer": "mac-9f8e7d6c5b4a3f2e",
+      "adopt": true,
+      "order": {
+        "id": "P1",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "number": "INV-2026-0003",
+      "numberedOnArrival": true
+    },
+    {
+      "name": "an accepted quote that a phone marked is still the owner's to number (Fable, #3446 re-review)",
+      "computer": null,
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+        "quoteAcceptedAt": "2026-12-18"
+      },
+      "number": null,
+      "numberedOnArrival": false
+    },
+    {
+      "name": "the same accepted quote on its owner is numbered",
+      "computer": "pc-0a1b2c3d4e5f6a7b",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+        "quoteAcceptedAt": "2026-12-18"
+      },
+      "number": "INV-2026-0003",
+      "numberedOnArrival": true
+    }
+  ],
+  "dropMarkers": [
+    {
+      "name": "a marker an edit adds to a job the book held unmarked is dropped, and the job stamped",
+      "book": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "done",
+          "rev": 2,
+          "invoiceNumber": null
+        }
+      ],
+      "incoming": [
+        {
+          "id": "INV-2026-1766000000001-aaaa",
+          "status": "done",
+          "rev": 3,
+          "invoiceNumber": null,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "keptNumbers": [],
+      "stamp": [
+        "INV-2026-1766000000001-aaaa"
+      ],
+      "expect": {
+        "INV-2026-1766000000001-aaaa": {
+          "numberOwed": null,
+          "invoiceNumber": null,
+          "rev": 3
+        }
+      }
+    },
+    {
+      "name": "a job new to the book keeps its marker, and nothing is stamped",
+      "book": [],
+      "incoming": [
+        {
+          "id": "N1",
+          "status": "pending",
+          "rev": 1,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [],
+      "keptNumbers": [],
+      "stamp": [],
+      "expect": {
+        "N1": {
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      }
+    },
+    {
+      "name": "a job the book held marked keeps its marker through an edit",
+      "book": [
+        {
+          "id": "M1",
+          "status": "pending",
+          "rev": 1,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "incoming": [
+        {
+          "id": "M1",
+          "status": "printing",
+          "rev": 2,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [],
+      "keptNumbers": [],
+      "stamp": [],
+      "expect": {
+        "M1": {
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+          "status": "printing"
+        }
+      }
+    },
+    {
+      "name": "a stale marked copy of a numbered job: the number kept, the marker dropped, stamped once",
+      "book": [
+        {
+          "id": "J1",
+          "status": "pending",
+          "rev": 2,
+          "invoiceNumber": "INV-2026-0008",
+          "invoiceNum": "INV-2026-0008"
+        }
+      ],
+      "incoming": [
+        {
+          "id": "J1",
+          "status": "printing",
+          "rev": 3,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [
+        "J1"
+      ],
+      "keptNumbers": [
+        "J1"
+      ],
+      "stamp": [
+        "J1"
+      ],
+      "expect": {
+        "J1": {
+          "numberOwed": null,
+          "invoiceNumber": "INV-2026-0008",
+          "status": "printing"
+        }
+      }
+    },
+    {
+      "name": "a marked copy that loses on rev is not taken, so nothing is dropped",
+      "book": [
+        {
+          "id": "J2",
+          "status": "done",
+          "rev": 5
+        }
+      ],
+      "incoming": [
+        {
+          "id": "J2",
+          "status": "pending",
+          "rev": 4,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [],
+      "keptNumbers": [],
+      "stamp": [],
+      "expect": {
+        "J2": {
+          "numberOwed": null,
+          "status": "done",
+          "rev": 5
+        }
+      }
+    },
+    {
+      "name": "an edit that clears a held marker drops nothing",
+      "book": [
+        {
+          "id": "M2",
+          "status": "pending",
+          "rev": 1,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "incoming": [
+        {
+          "id": "M2",
+          "status": "printing",
+          "rev": 2
+        }
+      ],
+      "droppedMarkers": [],
+      "keptNumbers": [],
+      "stamp": [],
+      "expect": {
+        "M2": {
+          "numberOwed": null,
+          "status": "printing"
+        }
+      }
+    },
+    {
+      "name": "of two marked jobs only the one the book held unmarked is dropped",
+      "book": [
+        {
+          "id": "A1",
+          "status": "done",
+          "rev": 1
+        },
+        {
+          "id": "Z9",
+          "status": "done",
+          "rev": 1,
+          "invoiceNumber": null
+        }
+      ],
+      "incoming": [
+        {
+          "id": "N2",
+          "status": "pending",
+          "rev": 1,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        },
+        {
+          "id": "A1",
+          "status": "done",
+          "rev": 2,
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "droppedMarkers": [
+        "A1"
+      ],
+      "keptNumbers": [],
+      "stamp": [
+        "A1"
+      ],
+      "expect": {
+        "A1": {
+          "numberOwed": null,
+          "rev": 2
+        },
+        "N2": {
+          "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+        },
+        "Z9": {
+          "numberOwed": null,
+          "rev": 1
+        }
+      }
+    }
+  ],
+  "document": [
+    {
+      "name": "a phone job numbered on arrival prints the number it was given",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "invoiceNumber": "INV-2026-0012",
+        "invoiceNum": "INV-2026-0012",
+        "numberedOnArrival": true
+      },
+      "prints": "INV-2026-0012"
+    },
+    {
+      "name": "the older spelling alone",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "invoiceNum": "INV-2026-0013",
+        "numberedOnArrival": true
+      },
+      "prints": "INV-2026-0013"
+    },
+    {
+      "name": "a phone job given a counter number by another route (moved out of the quote column) keeps printing its id: that paper already went out",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-1766000000002-bbbb",
+        "status": "pending",
+        "invoiceNumber": "INV-2026-0014",
+        "invoiceNum": "INV-2026-0014"
+      },
+      "prints": "INV-2026-1766000000002-bbbb"
+    },
+    {
+      "name": "a phone job still owed its number prints its id (and is refused as an invoice until numbered)",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "prints": "INV-2026-1766000000001-aaaa"
+    },
+    {
+      "name": "a plain job with a custom prefix prints its id, not the counter (alpha.74 B1)",
+      "settings": {
+        "invPrefix": "ATH",
+        "quotePrefix": "QUO"
+      },
+      "order": {
+        "id": "ATH-2026-0012",
+        "status": "pending",
+        "invoiceNumber": "INV-2026-0012",
+        "invoiceNum": "INV-2026-0012"
+      },
+      "prints": "ATH-2026-0012"
+    },
+    {
+      "name": "an accepted quote prints its invoice number, as before",
+      "settings": {},
+      "order": {
+        "id": "QUO-2026-0007",
+        "status": "pending",
+        "quoteAcceptedAt": "2026-10-01",
+        "invoiceNumber": "INV-2026-0031"
+      },
+      "prints": "INV-2026-0031"
+    },
+    {
+      "name": "a quote prints its quote id, flag or not",
+      "settings": {},
+      "order": {
+        "id": "QUO-2026-1766000000003-cccc",
+        "status": "quote",
+        "invoiceNumber": "INV-2026-0099",
+        "numberedOnArrival": true
+      },
+      "prints": "QUO-2026-1766000000003-cccc"
+    },
+    {
+      "name": "a job with a job number prints it, not its tagged id",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-0042-k7qx",
+        "jobNumber": "INV-2026-0042",
+        "status": "pending",
+        "invoiceNumber": "INV-2026-0042"
+      },
+      "prints": "INV-2026-0042"
+    },
+    {
+      "name": "the flag without a number prints the id",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberedOnArrival": true
+      },
+      "prints": "INV-2026-1766000000001-aaaa"
+    },
+    {
+      "name": "the flag and a marker with no number prints the id (and the job is owed, so refused)",
+      "settings": {},
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "numberedOnArrival": true,
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "prints": "INV-2026-1766000000001-aaaa"
+    }
+  ],
+  "accounting": [
+    {
+      "name": "a phone job still owed its number is no invoice yet",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "price": 50,
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b"
+      },
+      "isInvoice": false
+    },
+    {
+      "name": "numbered on arrival, it is",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "price": 50,
+        "invoiceNumber": "INV-2026-0012",
+        "invoiceNum": "INV-2026-0012",
+        "numberedOnArrival": true
+      },
+      "isInvoice": true
+    },
+    {
+      "name": "a marker that names no computer marks nothing",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "price": 50,
+        "numberOwed": true
+      },
+      "isInvoice": true
+    },
+    {
+      "name": "an unmarked phone job is an invoice under its id, as before",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "completed",
+        "price": 50
+      },
+      "isInvoice": true
+    },
+    {
+      "name": "a marked job with a number in the older spelling is an invoice",
+      "order": {
+        "id": "INV-2026-1766000000001-aaaa",
+        "status": "pending",
+        "price": 50,
+        "numberOwed": "pc-0a1b2c3d4e5f6a7b",
+        "invoiceNum": "INV-2026-0013"
+      },
+      "isInvoice": true
+    }
+  ]
+}

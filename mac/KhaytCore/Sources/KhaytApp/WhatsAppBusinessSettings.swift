@@ -61,12 +61,12 @@ struct WhatsAppBusinessSettings: View {
     var body: some View {
         Section(shop.words.callIt("mac.wab_section")) {
             Text(shop.words.callIt("mac.wab_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(shop.words.callIt("mac.wab_enabled"), isOn: $draft.enabled)
             if otherProvider && draft.enabled && !original.enabled {
                 Text(shop.words.callIt("mac.wab_other_provider"))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if draft.enabled {
@@ -75,7 +75,7 @@ struct WhatsAppBusinessSettings: View {
                         .textFieldStyle(.roundedBorder).frame(width: 240)
                 }
                 Text(shop.words.callIt("mac.wab_number_id_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 LabeledContent(shop.words.callIt("mac.wab_token")) {
                     // The placeholder as a PROMPT: as a title, a grouped form
@@ -84,29 +84,29 @@ struct WhatsAppBusinessSettings: View {
                         .textFieldStyle(.roundedBorder).frame(width: 240)
                 }
                 Text(shop.words.callIt("mac.wab_token_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if storedToken && draft.token.isEmpty {
                     Toggle(shop.words.callIt("mac.wab_forget"), isOn: $draft.clearToken)
-                        .font(.caption)
+                        .font(TypeScale.caption())
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(shop.words.callIt("mac.wab_templates")).font(.callout.weight(.medium))
+                    Text(shop.words.callIt("mac.wab_templates")).font(TypeScale.body(weight: .medium))
                     Text(shop.words.callIt("mac.wab_templates_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     // Not monospaced: a fixed-width font pulls Arabic letters apart.
                     Text(shop.words.callIt("mac.wab_params_basic"))
-                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).textSelection(.enabled)
                     Text(shop.words.callIt("mac.wa_m_shipped") + ": " + shop.words.callIt("mac.wab_params_shipped"))
-                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                     Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
                         GridRow {
                             Color.clear.frame(width: 1, height: 1)
-                            Text(shop.words.callIt("mac.wab_template_name")).font(.caption).foregroundStyle(.secondary)
-                            Text(shop.words.callIt("mac.wab_langs")).font(.caption).foregroundStyle(.secondary)
+                            Text(shop.words.callIt("mac.wab_template_name")).font(TypeScale.caption()).foregroundStyle(.secondary)
+                            Text(shop.words.callIt("mac.wab_langs")).font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                         ForEach(Self.milestones, id: \.self) { m in
                             GridRow {
@@ -121,7 +121,7 @@ struct WhatsAppBusinessSettings: View {
                 }
             }
             if let problem = invalid {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -135,7 +135,7 @@ struct WhatsAppBusinessSettings: View {
                     .disabled(checking || draft != original || !storedToken)
                 }
                 if let result {
-                    Text(result).font(.callout)
+                    Text(result).font(TypeScale.body())
                         .foregroundStyle(result.hasPrefix("✓") ? Khayt.done : Khayt.attention)
                         .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }

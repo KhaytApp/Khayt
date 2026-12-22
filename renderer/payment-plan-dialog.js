@@ -6,6 +6,9 @@
  *   - saving is lib/payment-plan.js applyPlan, which never touches paidAmount,
  *     refuses a plan over what is owed, and locks paid rows;
  *   - "Three monthly payments" is monthlyPlan over what is OWED (owedNow);
+ *   - Record payment and Covered run collectRow: on the STORED plan when the
+ *     draft is unchanged and has its base (no re-save that a carry could refuse),
+ *     otherwise the edited plan is saved first;
  *   - a row is paid only by Record payment: recordRowPayment, which records
  *     the money through lib/order-payment.js recordPayment (its clamp, its
  *     status) and hands back recordPayment's effects, run as the payment
@@ -19,16 +22,71 @@
   const PP = () => global.KhaytPaymentPlan;
   const METHODS = ['cash', 'mada', 'transfer', 'stcpay', 'applepay', 'visa', 'other'];
   const byId = (id) => (typeof printLog !== 'undefined' ? printLog.find((o) => o && o.id === id) : null) || null;
-  const ctxOf = () => ({ settings, today: localDateStr() });
+  // The book and the customers too (money fuzz p1): what the job still owes counts a carry from a
+  // voided invoice (it needs the book) and the customer's currency (it needs the customers). Without
+  // them a row was collected in cash for money the carry had already paid.
+  const ctxOf = () => ({ settings, today: localDateStr(), orders: typeof printLog !== 'undefined' ? printLog : [],
+    clients: typeof clients !== 'undefined' ? clients : [] });
   const REASONS = ['over_owed', 'paid_row_locked', 'paid_needs_payment', 'bad_amount', 'over_billed', 'already_paid', 'quote', 'nothing_owed', 'voided', 'cancelled', 'use_recorded', 'not_covered', 'no_base', 'plan_recorded'];
   // t() answers the KEY for a missing one, so `t(k) || x` never falls back: name the known reasons.
   const reasonText = (r) => t(REASONS.includes(r.reason) ? 'ppd.refused.' + r.reason : 'js.refused_other', { over: fmt(r.over || 0) });
   let fmt = (n) => String(n);
 
+  /**
+   * Is the dialog's draft the plan as it is stored? Row for row, field for field (the draft starts as
+   * a copy of the stored rows; an edit, an added or a removed row makes it differ), and the plan has
+   * its starting point (instalmentBase).
+   */
+  function draftIsStored(order, rows) {
+    // A base that is not a finite, non-negative number is no base (lib hasBase, as applyPlan reads it).
+    if (!PP().hasBase(order)) return false;
+    const stored = (order.instalments || []).filter(Boolean);
+    if (stored.length !== rows.length) return false;
+    return stored.every((r, i) => JSON.stringify(r) === JSON.stringify(rows[i]));
+  }
+
+  /**
+   * The starting point a plan with none is about to get, shown to the shop before saving: what is paid
+   * less what each paid row holds (rowTaken), as applyPlan sets it, so the figure asked is the one saved
+   * (#3236 review LOW: it read the row amounts, and a row collected short holds less). At applyPlan's
+   * own precision, a thousandth (#3242 review LOW: at the job's places, 700.005 less 400 asked 300.01 and
+   * saved 300.005); the question shows it formatted as every amount is.
+   */
+  function noBaseFigure(order, rows) {
+    const paidRows = (rows || []).filter((x) => x && x.paid).reduce((s, x) => s + PP().rowTaken(x), 0);
+    return PP().roundAt(Math.max(0, (+(order && order.paidAmount) || 0) - paidRows), 3);
+  }
+
+  /**
+   * Record or cover one row: the core of the dialog's Record payment and Covered buttons.
+   * When the draft IS the stored plan (and the base is set), the row is collected on the STORED plan
+   * without saving it again. Re-saving could be refused (over_owed: a carry or a credit note came in
+   * after the plan was made) and leave the shop unable to collect what IS still owed; the lib's
+   * recordRowPayment already takes only what is owed and refuses the rest (over_billed). A changed
+   * draft, or a plan with no base, is saved first (applyPlan), as before. The Mac and the phone use
+   * the same rule (Dev Hub, Dec 10).
+   * kind: 'record' (payment { method, paidAt }) or 'cover'. Returns the lib's answer.
+   */
+  function collectRow(order, rows, rowId, kind, payment, ctx) {
+    const PPx = PP();
+    if (!draftIsStored(order, rows)) {
+      const saved = PPx.applyPlan(order, rows, ctx);
+      if (!saved.ok) return saved;
+    }
+    return kind === 'cover' ? PPx.coverRow(order, rowId, ctx) : PPx.recordRowPayment(order, rowId, payment, ctx);
+  }
+
   function openPaymentPlanDialog(orderId) {
     const order = byId(orderId);
     if (!order || !PP() || typeof openFormModal !== 'function') return;
-    fmt = (n) => (typeof fmtOrderPrice === 'function' ? fmtOrderPrice(n, order) : fmtMoney(n));
+    // At the JOB's currency and its own places (#3227 review): a dinar plan shown at 2 places is a
+    // figure the rule then refuses.
+    const places = PP().digitsFor(order, ctxOf());
+    const M = global.KhaytOrderMoney;
+    const code = M && M.orderCurrency ? M.orderCurrency(order, ctxOf()) : (order.currency || (settings && settings.currency) || '');
+    fmt = (n) => (typeof fmtMoneyMinor === 'function' ? fmtMoneyMinor(n, code) : (typeof fmtOrderPrice === 'function' ? fmtOrderPrice(n, order) : fmtMoney(n)));
+    const step = places === 0 ? '1' : '0.' + '0'.repeat(places - 1) + '1';
+    const half = 0.5 / Math.pow(10, places);
     // The rows as the dialog holds them; written only by Save (applyPlan).
     let rows = (order.instalments || []).filter(Boolean).map((r) => Object.assign({}, r));
     let modal = null;
@@ -41,7 +99,7 @@
     };
 
     /** Each row's state as the plan stands in the dialog (lib/payment-plan.js allocate: the one rule). */
-    const alloc = () => PP().allocate(Object.assign({}, order, { instalments: rows }));
+    const alloc = () => PP().allocate(Object.assign({}, order, { instalments: rows }), ctxOf());
 
     function trial() {
       const copy = JSON.parse(JSON.stringify(order));
@@ -51,37 +109,37 @@
     function draw() {
       const list = modal.querySelector('[data-pp="rows"]');
       const states = alloc().rows;
-      list.innerHTML = rows.length ? rows.map((r, i) => {
+      list.innerHTML = html`${rows.length ? rows.map((r, i) => {
         // A covered row whose money was corrected away is owed again (reopened):
         // it takes a payment like an open one, though it is stored paid.
         const reopened = !!(states[i] && states[i].reopened);
         const locked = !!r.paid && !reopened;
         const covered = states[i] && states[i].state === 'covered';
-        return `<div class="js-part pp-row${locked ? ' is-paid' : ''}" data-i="${i}">
+        return html`<div class="js-part pp-row${locked ? ' is-paid' : ''}" data-i="${i}">
           <div class="pp-fields">
-            <div class="js-part-name">${i + 1} · ${locked ? escapeHtml(t('ppd.due', { date: r.dueDate || '—' })) : ''}</div>
-            ${locked || reopened ? '' : `<div class="js-row">
-              <label class="js-field"><span>${escapeHtml(t('ppd.amount'))}</span><input type="number" min="0" step="0.01" data-pp-amt="${i}" value="${escapeHtml(String(r.amount || 0))}"></label>
-              <label class="js-field"><span>${escapeHtml(t('ppd.due_date'))}</span><input type="date" data-pp-due="${i}" value="${escapeHtml(r.dueDate || '')}"></label>
-              <label class="js-field"><span>${escapeHtml(t('inst.note'))}</span><input type="text" data-pp-note="${i}" value="${escapeHtml(r.note || '')}"></label>
+            <div class="js-part-name">${i + 1} · ${locked ? t('ppd.due', { date: r.dueDate || '—' }) : ''}</div>
+            ${locked || reopened ? '' : html`<div class="js-row">
+              <label class="js-field"><span>${t('ppd.amount')}</span><input type="number" min="0" step="${step}" data-pp-amt="${i}" value="${String(r.amount || 0)}"></label>
+              <label class="js-field"><span>${t('ppd.due_date')}</span><input type="date" data-pp-due="${i}" value="${r.dueDate || ''}"></label>
+              <label class="js-field"><span>${t('inst.note')}</span><input type="text" data-pp-note="${i}" value="${r.note || ''}"></label>
             </div>`}
-            <div class="js-hint">${escapeHtml(covered ? t('ppd.covered') : reopened ? t('ppd.reopened') : stateLine(r))}</div>
+            <div class="js-hint">${covered ? t('ppd.covered') : reopened ? t('ppd.reopened') : stateLine(r)}</div>
           </div>
           <div class="js-part-acts">
-            ${locked ? `<span class="js-amt">${escapeHtml(fmt(+r.amount || 0))}</span>` : `
+            ${locked ? html`<span class="js-amt">${fmt(+r.amount || 0)}</span>` : html`
               ${covered
-                ? `<button type="button" class="linkish" data-pp="cover" data-i="${i}">${escapeHtml(t('ppd.cover'))}</button>`
-                : `<button type="button" class="linkish" data-pp="record" data-i="${i}">${escapeHtml(t('ppd.record'))}</button>`}
-              ${reopened ? '' : `<button type="button" class="linkish" data-pp="remove" data-i="${i}">${escapeHtml(t('jpc.remove'))}</button>`}`}
+                ? html`<button type="button" class="linkish" data-pp="cover" data-i="${i}">${t('ppd.cover')}</button>`
+                : html`<button type="button" class="linkish" data-pp="record" data-i="${i}">${t('ppd.record')}</button>`}
+              ${reopened ? '' : html`<button type="button" class="linkish" data-pp="remove" data-i="${i}">${t('jpc.remove')}</button>`}`}
           </div></div>`;
-      }).join('') : `<p class="js-hint">${escapeHtml(t('ppd.empty'))}</p>`;
+      }) : html`<p class="js-hint">${t('ppd.empty')}</p>`}`;
       summary();
     }
 
     function summary() {
       const r = trial();
       const al = alloc();
-      const open = PP().round2(rows.filter((x, i) => !x.paid || (al.rows[i] && al.rows[i].reopened)).reduce((s, x) => s + (+x.amount || 0), 0));
+      const open = PP().roundAt(rows.filter((x, i) => !x.paid || (al.rows[i] && al.rows[i].reopened)).reduce((s, x) => s + (+x.amount || 0), 0), places);
       const line = modal.querySelector('[data-pp="summary"]');
       line.textContent = r.ok ? t('ppd.adds_up', { open: fmt(open), owed: fmt(PP().owedNow(order, ctxOf())) }) : reasonText(r);
       line.classList.toggle('is-refused', !r.ok);
@@ -93,9 +151,9 @@
       // Money recorded outside the plan pays the oldest payments first (allocate).
       const outside = al.unallocated;
       const out = modal.querySelector('[data-pp="outside"]');
-      out.textContent = outside > 0.005 ? t('ppd.outside', { amount: fmt(outside) }) : '';
-      out.hidden = !(outside > 0.005);
-      modal.querySelector('[data-pp="left"]').textContent = fmt(Math.max(0, PP().round2(open - Math.max(0, outside))));
+      out.textContent = outside >= half ? t('ppd.outside', { amount: fmt(outside) }) : '';
+      out.hidden = !(outside >= half);
+      modal.querySelector('[data-pp="left"]').textContent = fmt(Math.max(0, PP().roundAt(open - Math.max(0, outside), places)));
     }
 
     /**
@@ -105,9 +163,8 @@
      * true to go on.
      */
     async function baseReady() {
-      if (typeof order.instalmentBase === 'number') return true;
-      const paidRows = rows.filter((x) => x.paid).reduce((s, x) => s + (+x.amount || 0), 0);
-      const base = PP().round2(Math.max(0, (+order.paidAmount || 0) - paidRows));
+      if (PP().hasBase(order)) return true;
+      const base = noBaseFigure(order, rows);
       return confirmModal(t('ppd.no_base_q', { amount: fmt(base) }), { okText: t('ppd.no_base_ok') });
     }
 
@@ -116,25 +173,21 @@
       if (!(await baseReady())) return;
       const row = rows[i];
       if (!row) return;
-      const saved = PP().applyPlan(order, rows, ctxOf());
-      if (!saved.ok) { toast(reasonText(saved), 'error', 6000); return; }
-      const r = PP().coverRow(order, row.id, ctxOf());
+      const r = collectRow(order, rows, row.id, 'cover', null, ctxOf());
       if (!r.ok) { toast(reasonText(r), 'error', 6000); return; }
       saveAll();
       rows = (order.instalments || []).map((x) => Object.assign({}, x));
       draw();
     }
 
-    /** Collect one row: the plan is saved first (applyPlan), then the payment is recorded (recordRowPayment). */
+    /** Collect one row (collectRow): on the stored plan, or the edited plan saved first. */
     async function record(i) {
       const row = rows[i];
       if (!row) return;
       if (!(await baseReady())) return;
       const method = await askMethod(row);
       if (!method) return;
-      const saved = PP().applyPlan(order, rows, ctxOf());
-      if (!saved.ok) { toast(reasonText(saved), 'error', 6000); return; }
-      const r = PP().recordRowPayment(order, row.id, { method: method.method, paidAt: method.paidAt }, ctxOf());
+      const r = collectRow(order, rows, row.id, 'record', { method: method.method, paidAt: method.paidAt }, ctxOf());
       if (!r.ok) { toast(reasonText(r), 'error', 6000); return; }
       if (typeof runPaymentEffects === 'function') runPaymentEffects(order, r.effects); else saveAll();
       rows = (order.instalments || []).map((x) => Object.assign({}, x));
@@ -205,7 +258,7 @@
             if (owed <= 0) { toast(t((+order.price || 0) <= 0 ? 'inst.need_price' : 'inst.nothing_owed'), 'error'); return; }
             // Paid rows stay; the unpaid ones are replaced, after asking.
             if (rows.some((x) => !x.paid) && !(await confirmModal(t('inst.replace_q'), { danger: true }))) return;
-            const plan = PP().monthlyPlan({ owed });
+            const plan = PP().monthlyPlan({ owed, digits: PP().digitsFor(order, ctxOf()) });
             rows = rows.filter((x) => x.paid).concat(plan.map((s) => ({ id: uid('INS'), amount: s.amount, dueDate: s.dueDate, note: '', paid: false, paidAt: null })));
             draw();
           }
@@ -221,4 +274,6 @@
   }
 
   global.openPaymentPlanDialog = openPaymentPlanDialog;
+  // For the tests: the rule the two buttons run (test/payment-plan-dialog-collect.test.js).
+  global.KhaytPaymentPlanDialog = Object.freeze({ draftIsStored, collectRow, noBaseFigure });
 })(typeof window !== 'undefined' ? window : globalThis);

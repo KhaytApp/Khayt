@@ -6,7 +6,9 @@ import KhaytCore
 /// Dropbox folder — instead of copying their models into the vault.
 ///
 /// Asked for by the shop (Sep 2026) after looking at LayerMate, which works
-/// this way. Kept in `settings.printLibrary.linked` (a list of paths).
+/// this way. Kept in `settings.printLibrary.linked`, which the desktop links
+/// into too: `LinkedFolderList` says which entries are this Mac's, and every
+/// write here keeps the rest as they were.
 ///
 /// ── THE FILES ARE THE SHOP'S, AND STAY WHERE THEY ARE ──────────────────
 ///
@@ -19,10 +21,39 @@ import KhaytCore
 /// linked file.
 extension Shop {
 
-    /// The folders linked on this book.
-    var linkedFolders: [String] {
+    /// This Mac's entries in the book: its id's, and the old plain strings.
+    /// Another computer's entries are in the same list and are not ours.
+    /// SHOWN and WRITTEN from this list, never read: the book syncs, so an
+    /// entry here proves nothing about who picked it (`LinkedTrust`).
+    var linkedInBook: [String] {
         guard case .object(let l)? = settingsDict["printLibrary"], case .array(let rows)? = l["linked"] else { return [] }
-        return rows.compactMap { if case .string(let s) = $0, !s.isEmpty { s } else { nil } }
+        return LinkedFolderList.own(rows, computer: Self.linkedComputerId())
+    }
+
+    /// The folders this Mac READS: its entries in the book that were also
+    /// picked on this Mac (`LinkedTrust`) and still pass the refusals. Every
+    /// walk, index, read and open goes through this list.
+    var linkedFolders: [String] {
+        let trust = linkedTrust
+        return linkedInBook.filter { trust.holds($0) && linkedRefusal($0) == nil }
+    }
+
+    nonisolated static let linkedComputerKey = "khayt.linkedFolders.computerId"
+
+    /// This Mac's id on the entries it links: random, made once, and kept in
+    /// this Mac's own preferences, never in the book — a book restored on
+    /// another Mac must not make the two one computer.
+    nonisolated static func linkedComputerId(_ defaults: UserDefaults = .standard) -> String {
+        if let id = defaults.string(forKey: linkedComputerKey),
+           id.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil { return id }
+        let id = "mac-" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(16).lowercased()
+        defaults.set(id, forKey: linkedComputerKey)
+        return id
+    }
+
+    /// What the other computers show for this Mac's folders: its name.
+    nonisolated static func linkedComputerLabel() -> String {
+        Host.current().localizedName ?? ""
     }
 
     /// ── IS THIS LINKED FILE THIS MAC'S? ─────────────────────────────────────
@@ -37,8 +68,7 @@ extension Shop {
     /// it back under a NEW id, so jobs, products and quotes lost their model
     /// (Dec 1). Every reader of `externalPath` asks this first.
     nonisolated static func linkedHere(_ path: String?, linked: [String]) -> Bool {
-        guard let path, !path.isEmpty, path.hasPrefix("/") else { return false }
-        return linked.contains { !$0.isEmpty && LibraryMove.under(path, $0) }
+        LinkedFolderList.linkedHere(path, linked: linked)
     }
 
     /// The same, against this Mac's own list.
@@ -117,34 +147,62 @@ extension Shop {
         return !(path.hasPrefix("/") && FileManager.default.fileExists(atPath: path))
     }
 
+    /// The list after this Mac's own paths become `paths`, on the book as it
+    /// is on disk: another computer's entries, and shapes this version does
+    /// not know, stay exactly as they were.
+    nonisolated static func linkedRows(_ library: [String: JSONValue], computer: String, label: String,
+                                       paths: [String]) -> [JSONValue] {
+        var rows: [JSONValue] = []
+        if case .array(let a)? = library["linked"] { rows = a }
+        return LinkedFolderList.written(rows, computer: computer, label: label, paths: paths)
+    }
+
     private func writeLinked(_ paths: [String]) async throws {
         guard permitted("settings", "edit") else { throw Shop.MoveRefused(sentence: moveProblem ?? "") }
         guard let build = source.build else { throw CocoaError(.fileWriteNoPermission) }
+        let computer = Self.linkedComputerId(), label = Self.linkedComputerLabel()
         try await StoreWriter.updateOffMain(build) { root in
             var settings = Self.settings(root)
             var library: [String: JSONValue] = [:]
             if case .object(let l)? = settings["printLibrary"] { library = l }
-            library["linked"] = .array(paths.map(JSONValue.string))
+            library["linked"] = .array(Self.linkedRows(library, computer: computer, label: label, paths: paths))
             settings["printLibrary"] = .object(library)
             root["settings"] = .object(settings)
         }
     }
 
-    /// Link a folder and index what is in it.
+    /// The sentence for a refused folder: the library's own (or one in it),
+    /// or one around it. The desktop says the same (plib.linked_*).
+    static func vaultRefusalText(_ why: LinkedFolderList.VaultRefusal, words: Words) -> String {
+        switch why {
+        case .inside: words.callIt("mac.linked_not_vault")
+        case .holds: words.callIt("mac.linked_holds_library")
+        }
+    }
+
+    /// Link a folder the shop picked in this Mac's own dialog, and index what
+    /// is in it. Also how an entry the book holds but this Mac never picked is
+    /// confirmed ("Confirm on this Mac" runs the picker again).
     func linkFolder(_ url: URL) async {
         libraryMoveProblem = nil
         let path = url.standardizedFileURL.path
         guard !linkedFolders.contains(path) else { await rescanLinkedFolders(); return }
-        // Not inside the library's own folders, nor around them: those are
-        // the vault, and linking them would index every model twice.
-        if let roots = libraryRoots, roots.roots.contains(where: {
-            LibraryMove.under(path, $0) || LibraryMove.under($0, path)
-        }) {
-            libraryMoveProblem = words.callIt("mac.linked_not_vault"); return
+        // Never inside the library's own folders, nor around them (the vault:
+        // linking them would index every model twice), nor a system or
+        // private folder or one around it (#3394). Each says its own sentence,
+        // asked of the path and of its real path.
+        if let why = linkedRefusal(path) {
+            libraryMoveProblem = Self.linkedRefusalText(why, words: words); return
         }
-        do { try await writeLinked(linkedFolders + [path]) }
+        let inBook = linkedInBook.contains { LinkedTrust.same($0, path) }
+        if !inBook {
+            do { try await writeLinked(linkedInBook + [path]) }
+            catch { libraryMoveProblem = ErrorText.plain(error); return }
+        }
+        // Trusted only once the book holds it: a refused write trusts nothing.
+        do { try confirmLinked(path) }
         catch { libraryMoveProblem = ErrorText.plain(error); return }
-        await load(source)
+        if !inBook { await load(source) }
         await rescanLinkedFolders()
     }
 
@@ -159,7 +217,12 @@ extension Shop {
         guard !libraryMoveBusy else { libraryMoveProblem = words.callIt("mac.linked_unlink_busy"); return }
         libraryMoveProblem = nil
         guard let build = source.build else { return }
-        let remaining = linkedFolders.filter { $0 != path }
+        // From the BOOK's list: an entry this Mac shows but has not confirmed
+        // stays in the book until it is unlinked itself.
+        let remaining = linkedInBook.filter { $0 != path }
+        // Untrusted first: should the write be refused, the folder is no
+        // longer read here, and its card offers to confirm it again.
+        try? forgetLinked(path)
         // Held for the whole unlink: a Rescan started during its write read
         // the folders as they were and indexed this one's models again.
         libraryMoveBusy = true
@@ -168,8 +231,9 @@ extension Shop {
             // ONE write: the list, the records and what the deletes
             // remembered, together. Two writes left a refused second one with
             // the folder unlinked and its records still in the book.
+            let computer = Self.linkedComputerId(), label = Self.linkedComputerLabel()
             let gone = try await StoreWriter.updateOffMain(build) { root in
-                Self.unlink(path, remaining: remaining, in: &root)
+                Self.unlink(path, remaining: remaining, computer: computer, label: label, in: &root)
             }
             // The vault folders of those records hold only their pictures.
             if let roots = libraryRoots {
@@ -195,11 +259,12 @@ extension Shop {
     /// it. The deleted paths remembered under `path` are let go, so linking
     /// it again indexes what is there. Returns the ids taken out.
     nonisolated static func unlink(_ path: String, remaining: [String],
+                                   computer: String = linkedComputerId(), label: String = linkedComputerLabel(),
                                    in root: inout [String: JSONValue]) -> Set<String> {
         var settings = Self.settings(root)
         var library: [String: JSONValue] = [:]
         if case .object(let l)? = settings["printLibrary"] { library = l }
-        library["linked"] = .array(remaining.map(JSONValue.string))
+        library["linked"] = .array(Self.linkedRows(library, computer: computer, label: label, paths: remaining))
         func underPath(_ p: String) -> Bool {
             LibraryMove.under(p, path) && !remaining.contains { LibraryMove.under(p, $0) }
         }
@@ -729,12 +794,15 @@ extension Shop {
     /// it — which is what makes a File Provider fetch a file — and filled
     /// in. Bring Back's answer for a linked model (`bringBack`).
     func bringDownLinked(_ file: LibraryFile) async {
-        guard let path = file.externalPath, let build = source.build, let engine, let roots = libraryRoots else { return }
+        guard let path = file.externalPath, let build = source.build, let engine, let roots = libraryRoots,
+              // Only a model the linked gate passes, read by its real path
+              // (#3416 review): the book's path alone is not enough to read.
+              let model = Self.linkedOpenURL(path, trusted: linkedFolders) else { return }
         let pictures = Self.vaultFolder(file.id, roots: roots)
         try? FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
         do {
             // lock: system — reads a model the library already lists, as Bring Back does.
-            if let same = try await Self.fillDownloaded(id: file.id, file: URL(fileURLWithPath: path), pictures: pictures,
+            if let same = try await Self.fillDownloaded(id: file.id, file: model, pictures: pictures,
                                                         storeURL: build.storeURL, engine: engine,
                                                         owns: { StoreLock.weOwnIt(build) },
                                                         whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }) {

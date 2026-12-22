@@ -35,7 +35,7 @@ final class WidgetStringsTests: XCTestCase {
         XCTAssertNotNil(ar["%lld queued · %lld printing"])
         XCTAssertNotNil(ar["ETA %@"])
         XCTAssertNotNil(ar["Paused at %@"])
-        XCTAssertNotNil(ar["Ends %@"])
+        XCTAssertNotNil(ar["ends_at.when"], "the finish clock (EndsAtWords, #3260)")
         XCTAssertNotNil(ar["%lld unpaid"])
     }
 

@@ -423,7 +423,7 @@ final class PrinterCareBookTests: XCTestCase {
         scope = BookScope.Taken(collections: held, omitted: [], takenAt: scope.takenAt, meters: ["M1": 900])
         try book.replace(with: arrived, scope: scope)
         try book.replaceBaseline(with: arrived)
-        try book.update { root in root["printLog"] = .array([job("J1", 10), job("J9", 4)]) }
+        try book.edit(.test) { root in root["printLog"] = .array([job("J1", 10), job("J9", 4)]) }
 
         let care = try XCTUnwrap(Optional(CareBook(store: try book.read(), baseline: book.baseline(),
                                                     scope: book.scope(), now: Date())))
@@ -449,7 +449,7 @@ final class PrinterCareBookTests: XCTestCase {
     func testAFinishedJobArrivingByCloudChangeRaisesTheMeter() throws {
         try cutWithSnapshot()
         let after: [JSONValue] = [job("J1", 10), job("J5", 6)]
-        try book.update { root in root["printLog"] = .array(after) }
+        try book.edit(.test) { root in root["printLog"] = .array(after) }
         var baseline = try XCTUnwrap(book.baseline())
         baseline["printLog"] = .array(after)
         try book.replaceBaseline(with: baseline)
@@ -460,7 +460,7 @@ final class PrinterCareBookTests: XCTestCase {
 
     func testAJobFinishedOnThePhoneRaisesTheMeter() throws {
         try cutWithSnapshot()
-        try book.update { root in root["printLog"] = .array([job("J1", 10), job("J9", 4)]) }
+        try book.edit(.test) { root in root["printLog"] = .array([job("J1", 10), job("J9", 4)]) }
         let care = CareBook(store: try book.read(), baseline: book.baseline(), scope: book.scope(), now: Date())
         XCTAssertEqual(care.meters["M1"] ?? nil, 904)
         try BookWriter(book: book).markCareTaskDone(taskId: "T1")

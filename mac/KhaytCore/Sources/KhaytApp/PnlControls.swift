@@ -75,7 +75,7 @@ struct PnlCustomRange: View {
                      text: $shop.pnlRange.to)
             if shop.pnlRange.resolve() == .invalid {
                 Text(words.callIt("pnl.custom_invalid"))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -149,7 +149,7 @@ struct VatSummaryCard: View {
                            tint: vat.net < 0 ? Khayt.done : nil)
                 if vat.hasAdjustment {
                     Text(words.callIt("pnl.vat_adjustment_note", ["n": .number(Double(vat.adjustments ?? 0))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -157,14 +157,14 @@ struct VatSummaryCard: View {
                 // inclusive shop's revenue had it taken out and an exclusive
                 // shop's never held it.
                 Text(words.callIt(vat.mode == "exclusive" ? "pnl.vat_exclusive" : "pnl.vat_inclusive"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Input VAT is only what the expenses RECORDED. Said, so a low
                 // figure is not mistaken for the rule getting it wrong.
                 if vat.expensesWithoutVat > 0 {
                     Text(words.callIt("pnl.vat_missing", ["n": .number(Double(vat.expensesWithoutVat))]))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -175,7 +175,7 @@ struct VatSummaryCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 if returns.isEmpty {
                     Text(words.callIt("pnl.vat_returns_none"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 // One toggle per return period that has ended. ONLY THIS MARK
@@ -197,10 +197,10 @@ struct VatSummaryCard: View {
                             if !partOf.isEmpty {
                                 Text(words.callIt("mac.vat_filed_part_of",
                                                   ["period": .string(MonthLabel.period(partOf, words: words))]))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                             } else if r.filed {
                                 Text(words.callIt("pnl.vat_filed"))
-                                    .font(.caption).foregroundStyle(Khayt.done)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.done)
                             }
                         }
                     }
@@ -210,11 +210,11 @@ struct VatSummaryCard: View {
                     .accessibilityLabel(MonthLabel.period(r.period, words: words) + " · " + words.callIt("pnl.vat_filed"))
                 }
                 if let problem = shop.vatFiledProblem {
-                    Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(words.callIt("pnl.vat_filed_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // ── THE BOX-FORM RETURN, TO PRINT ───────────────────────
@@ -241,7 +241,7 @@ struct VatSummaryCard: View {
                 .fixedSize()
                 .disabled(!shop.lockAllows("analytics", "view"))
                 Text(words.callIt("mac.vat_return_print_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -20,12 +20,13 @@ const ALLOWED = {
   'lib/order-new.js': 2,        // writes them
   'lib/store-order-job.js': 19,  // a store line of a once-labour product carries its labourCost / packagingCost onto the job (productLine, build, assignLine; apply sets or deletes them by key)
   'lib/reprint.js': 6,          // copies a once-labour job's figures to its reprint
+  'lib/record-duplicate.js': 2, // jobInput: a copy carries the original's once-costs (moved from order-flows)
   'lib/order-edit.js': 13,      // applyParts rescales overheadCost with the hours; repriceFromParts (#2576) rebuilds newOrder's INPUT from the stored components, overhead, labour and packaging
   'lib/kpi-rows.js': 1,         // a comment saying why it does NOT add componentsCost
   'lib/quote-sheet.js': 1,      // q.packagingCost: a quote sheet's own input, not a job's
   'renderer/build.js': 6,       // the calculator's currentFixedCosts state, and its per-product groups (syncFixedCosts)
   'renderer/inventory.js': 10,  // catalogue → calculator: productJobParts' figures, kept as a group; +2 for mergeProductAgain (one line of N, Nov 19)
-  'renderer/order-flows.js': 14, // newOrder's input, and duplicate / reprint copies (one group)
+  'renderer/order-flows.js': 12, // newOrder's input, and duplicate / reprint copies (one group)
   'renderer/logs.js': 1,         // jobCostForMargin's fallback where order-money is not loaded (the old formula)
 };
 const RE = /\.(componentsCost|overheadCost|labourCost|packagingCost)\b(?!\s*\()/g;

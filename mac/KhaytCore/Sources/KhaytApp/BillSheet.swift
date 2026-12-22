@@ -18,8 +18,8 @@ struct BillSheet: View {
     var body: some View {
         SheetFrame(width: 420) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("po.ap_record")).font(.headline)
-                Text(order.itemName).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(shop.words.callIt("po.ap_record")).font(TypeScale.title())
+                Text(order.itemName).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -43,13 +43,13 @@ struct BillSheet: View {
             // off a piece of paper is comparing it with this.
             if let total = order.total, total > 0 {
                 Text(shop.words.callIt("po.qty") + " · " + Money.text(total, shop.currency))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             }
             if verdict != "none" {
                 Label(shop.words.callIt(verdict == "mismatch" ? "po.ap_mismatch" : "po.ap_matched"),
                       systemImage: verdict == "mismatch"
                           ? "exclamationmark.triangle" : "checkmark.circle")
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(verdict == "mismatch" ? Khayt.attention : Role.text2)
             }
         } footer: {

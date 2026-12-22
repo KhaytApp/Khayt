@@ -84,7 +84,7 @@ struct ConnectedApps: View {
                                 Text(verbatim: Self.name(app.name, shop.words)).lineLimit(1).truncationMode(.middle)
                                 Text(shop.words.callIt("mac.phones_seen", ["date": .string(
                                     shop.words.say(app.lastSeenAt, .dateTime.day().month(.abbreviated).year()))]))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                             }
                             Button(shop.words.callIt("mac.apps_remove") + "\u{2026}") { removing = app }
                                 .controlSize(.small)
@@ -96,7 +96,7 @@ struct ConnectedApps: View {
         }
         PairASlicer(shop: shop)
         Text(shop.words.callIt("mac.apps_hint"))
-            .font(.caption).foregroundStyle(.secondary)
+            .font(TypeScale.caption()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .task { shop.refreshConnectedApps() }
             .askFirst($removing,
@@ -128,12 +128,12 @@ struct PairASlicer: View {
             // to compare and nothing to approve: the sheet keeps waiting.
             if let asked = window.pending, let check = asked.check {
                 Text(shop.words.callIt("mac.apps_ask", ["name": .string(ConnectedApps.name(asked.name, shop.words))]))
-                    .font(.headline)
+                    .font(TypeScale.title())
                 Text(shop.words.callIt("mac.apps_ask_from", [
                     "app": .string(asked.app.isEmpty ? "?" : asked.app),
                     "version": .string(asked.version),
                     "address": .string(asked.address)]))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 // In a left-to-right ISOLATE, as the phone's sheet draws it:
                 // `.layoutDirection` places the view but does not order its
@@ -141,16 +141,16 @@ struct PairASlicer: View {
                 // comparing it with the slicer saw two different numbers and
                 // denied (the website's screenshots, Dec 1).
                 Text(verbatim: PhonePairingUI.number(check))
-                    .font(.system(size: 28, weight: .medium, design: .monospaced))
+                    .font(TypeScale.figure(.hero))
                     .frame(maxWidth: .infinity)
                     .environment(\.layoutDirection, .leftToRight)
                     .accessibilityIdentifier("connector-check")
                 Text(shop.words.callIt("mac.apps_check"))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
                 Text(shop.words.callIt("mac.apps_may"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer(minLength: 0)
@@ -177,11 +177,11 @@ struct PairASlicer: View {
                         .controlSize(.small)
                 }
                 Text(shop.words.callIt("mac.apps_pair_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let url = shop.lanURL {
                     Text(verbatim: url)
-                        .font(.system(.title3, design: .monospaced))
+                        .font(TypeScale.figure(.title, weight: .regular))
                         .textSelection(.enabled)
                         .environment(\.layoutDirection, .leftToRight)
                 }
@@ -207,7 +207,7 @@ struct PairASlicer: View {
                 if let why = Self.whyNoPairing(accepting: shop.slicersAccepting, reachable: reachable,
                                                pinMissing: shop.connectorPinMissing) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(shop.words.callIt(why)).font(.caption).foregroundStyle(.secondary)
+                        Text(shop.words.callIt(why)).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         if why != "ca.pair_needs_accept", shop.permitted("security", "edit") {
                             Button(shop.words.callIt("mac.apps_fix_server")) { Task { await shop.setAcceptSlicers(true) } }
@@ -217,7 +217,7 @@ struct PairASlicer: View {
                     }
                 }
                 if let said = Self.outcome(window.lastClosed, words: shop.words) {
-                    Text(said).font(.caption).foregroundStyle(.secondary)
+                    Text(said).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

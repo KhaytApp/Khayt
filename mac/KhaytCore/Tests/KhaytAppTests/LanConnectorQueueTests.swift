@@ -20,7 +20,7 @@ struct LanConnectorQueueTests {
         async throws -> (LanServerTests.Bench.Reply, [String: Any]?, String) {
         var headers = peer.headers("GET", path)
         if let ifNoneMatch { headers["If-None-Match"] = ifNoneMatch }
-        let reply = try await bench.send("GET", path, headers: headers, timeout: 30)
+        let reply = try await bench.send("GET", path, headers: headers)
         let nonce = headers["x-khayt-nonce"] ?? ""
         guard reply.status == 200 else { return (reply, nil, nonce) }
         let key = LanServer.sealKey(peer.key, connectorId: peer.id)

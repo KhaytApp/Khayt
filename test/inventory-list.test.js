@@ -87,7 +87,7 @@ test('wiring: the toolbar, select-all, bulk bar and scripts are on the page; lab
   assert.ok(html.indexOf('../lib/inventory-list.js') < html.indexOf('src="inventory.js"'));
   const inv = fs.readFileSync(path.join(ROOT, 'renderer/inventory.js'), 'utf8');
   assert.match(inv, /async function printSpoolLabel\(itemId\) \{ return printSpoolLabels\(\[itemId\]\); \}/);
-  assert.match(inv, /\$\{blocks\.join\('\\n'\)\}/, 'every label in one page');
+  assert.match(inv, /<body>\n\$\{blocks\}\n<script>/, 'every label in one page');
   const uiSrc = fs.readFileSync(path.join(ROOT, 'renderer/inventory-list-ui.js'), 'utf8');
   assert.match(uiSrc, /KhaytSpoolEdit\.transferStock\(item, \{ dest, qty: Math\.round\(\+item\.weight \|\| 0\) \}/, 'move: the Transfer rule, the whole spool');
 });

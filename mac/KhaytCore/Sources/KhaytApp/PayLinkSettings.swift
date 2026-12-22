@@ -58,17 +58,17 @@ struct PayLinkSettings: View {
                 if busy { ProgressView().controlSize(.small) }
             }
             if !mayWrite && loaded {
-                Text(shop.words.callIt("mac.paylink_role")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.paylink_role")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let note {
-                Text(note).font(.callout).foregroundStyle(.secondary)
+                Text(note).font(TypeScale.body()).foregroundStyle(.secondary)
             }
             Text(shop.words.callIt("mac.paylink_note"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .task { await load() }

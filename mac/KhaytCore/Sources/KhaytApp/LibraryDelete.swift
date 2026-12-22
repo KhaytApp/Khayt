@@ -356,7 +356,7 @@ extension Shop {
     // MARK: - The shop's side
 
     /// The remote in use, how its keys are tagged, and its prefix and provider.
-    private func deleteRemotes() async -> (remote: LibraryRemote?, bucket: LibraryRemote?, tag: String,
+    func deleteRemotes() async -> (remote: LibraryRemote?, bucket: LibraryRemote?, tag: String,
                                            prefix: String, provider: String) {
         let config = await cloudConfig()
         let bucket = await CloudLibrary.libraryBucket(settings: settingsDict, build: source.build).map(LibraryRemote.bucket)

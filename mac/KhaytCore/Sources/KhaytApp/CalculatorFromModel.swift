@@ -51,7 +51,7 @@ struct CalculatorFromModel: View {
             Button(shop.words.callIt("mac.calc_from_model")) { picking = true }
                 .controlSize(.small)
             if let model {
-                Text(model.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(model.title).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 let plates = shop.plates(of: model)
                 if !plates.isEmpty {
                     Picker("", selection: $plate) {
@@ -70,7 +70,7 @@ struct CalculatorFromModel: View {
                 }
             }
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention).lineLimit(2)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention).lineLimit(2)
             }
             Spacer(minLength: 0)
         }

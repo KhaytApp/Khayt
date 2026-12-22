@@ -47,7 +47,7 @@ final class DeltaBaseRevTests: XCTestCase {
 
     func testAnEditSaysTheRevItStartedFrom() async throws {
         try book.replace(with: pulled(job(rev: 7)), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
         let d = try await sentDelta()
         XCTAssertEqual(d["baseRev"], .number(7))
         guard case .object(let r)? = d["record"] else { return XCTFail() }
@@ -59,8 +59,8 @@ final class DeltaBaseRevTests: XCTestCase {
     /// started from 7, and says so.
     func testAPullBetweenEditsDoesNotHideTheStaleBase() async throws {
         try book.replace(with: pulled(job(rev: 7)), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("done") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string("done") }
         // Measured once (a badge refresh), then the Mac's copy moves to 8 at the desk.
         _ = try await reader.pendingChanges()
         try await reader.adopt(pulled(job(rev: 8, paid: 50)), scope: nil)
@@ -73,8 +73,8 @@ final class DeltaBaseRevTests: XCTestCase {
     /// measures before it moves the baseline.
     func testAPullIsItselfAMeasurement() async throws {
         try book.replace(with: pulled(job(rev: 7)), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("done") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string("done") }
         try await reader.adopt(pulled(job(rev: 8, paid: 50)), scope: nil)
         let d = try await sentDelta()
         XCTAssertEqual(d["baseRev"], .number(7))
@@ -82,7 +82,7 @@ final class DeltaBaseRevTests: XCTestCase {
 
     func testARecordThisPhoneCreatedCarriesNone() async throws {
         try book.replace(with: pulled(job(rev: 7)), scope: nil)
-        try book.appendRecord(collection: "printLog", record: ["id": .string("J-NEW"), "status": .string("quote"),
+        try book.appendRecord(.test, collection: "printLog", record: ["id": .string("J-NEW"), "status": .string("quote"),
                                                               "rev": .number(1)])
         let d = try await sentDelta("J-NEW")
         XCTAssertNil(d["baseRev"])
@@ -90,14 +90,14 @@ final class DeltaBaseRevTests: XCTestCase {
 
     func testOnceUpstreamTakesItTheNextEditStartsFromTheNewCopy() async throws {
         try book.replace(with: pulled(job(rev: 7)), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
         let snapshot = try await reader.pendingSnapshot()
         let first = try XCTUnwrap(snapshot)
         XCTAssertEqual(first.baseRevs["printLog/J-1"], 7)
         try book.markSynced(first.book)
         XCTAssertEqual(try book.baseRevs(), [:])
 
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("done") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string("done") }
         guard case .number(let sentRev)? = { () -> JSONValue? in
             if case .array(let rows)? = first.book["printLog"], case .object(let o)? = rows.first { return o["rev"] }
             return nil
@@ -113,7 +113,7 @@ final class DeltaBaseRevTests: XCTestCase {
 
     func testUnpairingForgetsTheNotes() async throws {
         try book.replace(with: pulled(job(rev: 7)), scope: nil)
-        try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
         _ = try await reader.pendingChanges()
         XCTAssertFalse(try book.baseRevs().isEmpty)
         book.forget()

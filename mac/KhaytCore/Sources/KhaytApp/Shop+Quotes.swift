@@ -197,7 +197,8 @@ extension Shop {
         }
     }
 
-    /// Overdue invoices, flagged ONCE a session each — the desktop's
+    /// Invoices due a payment reminder (the reminder queue, `invoicesToChase`; not Today's "past payment
+    /// date", which counts every job past it), flagged ONCE a session each — the desktop's
     /// `processPaymentReminders`, which only flags: the reminder is the
     /// shop's to send (Today's paper plane, or the job's), and it is recorded
     /// when it goes. Nothing is written and nobody is messaged here.

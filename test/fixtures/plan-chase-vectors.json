@@ -1,0 +1,549 @@
+{
+  "_about": "scripts/write-plan-chase-vectors.js: a payment plan reads what the job owes from the whole book (money fuzz p1/p2). ctx for every op is { settings, clients: [], orders: book, today }. `collect` = recordRowPayment(N, row, { method: \"cash\", paidAt: today }, ctx); `due` = dueRows(N, today, ctx) ids; `overBilled` = overBilledPlans(book, { settings, clients: [] }). Ops run in order on the same book.",
+  "cases": [
+    {
+      "name": "p1_collect_rows_after_a_carry",
+      "about": "plan 2 × 500 on 1000, then 600 carried in from a voided invoice: the first row takes only the 400 still owed, the second is refused over_billed; the customer is never asked to pay twice",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-09",
+      "book": [
+        {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-11-01",
+          "price": 600,
+          "paidAmount": 600,
+          "paidGross": true,
+          "paidAt": "2026-11-02",
+          "paidAtVoid": 600,
+          "paidAtVoidAt": "2026-11-02",
+          "voidedAt": "2026-12-02T09:00:00.000Z",
+          "voidedReason": "x",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-12-02T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 600,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-12-02"
+          },
+          "paymentStatus": "partial"
+        }
+      ],
+      "ops": [
+        {
+          "op": "collect",
+          "row": "r1"
+        },
+        {
+          "op": "collect",
+          "row": "r2"
+        }
+      ],
+      "said": [
+        {
+          "op": "collect",
+          "row": "r1",
+          "ok": true,
+          "reason": null,
+          "paid": 400,
+          "paidAmount": 400,
+          "owes": 0
+        },
+        {
+          "op": "collect",
+          "row": "r2",
+          "ok": false,
+          "reason": "over_billed",
+          "paid": 0,
+          "paidAmount": 400,
+          "owes": 0
+        }
+      ]
+    },
+    {
+      "name": "p2_voided_job_not_chased",
+      "about": "the planned job itself voided: no row is chased and Settings does not warn",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-09",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "voidedAt": "2026-12-02T09:00:00.000Z",
+          "voidedReason": "x",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-12-02T09:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "due"
+        },
+        {
+          "op": "overBilled"
+        }
+      ],
+      "said": [
+        {
+          "op": "due",
+          "owes": 1000,
+          "due": []
+        },
+        {
+          "op": "overBilled",
+          "over": []
+        }
+      ]
+    },
+    {
+      "name": "p2_cancelled_job_not_chased",
+      "about": "a cancelled job: no row chased",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-09",
+      "book": [
+        {
+          "id": "N",
+          "status": "cancelled",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "due"
+        }
+      ],
+      "said": [
+        {
+          "op": "due",
+          "owes": 1000,
+          "due": []
+        }
+      ]
+    },
+    {
+      "name": "p2_gift_card_paid_it_all",
+      "about": "a gift card paid the whole 1000: owes nothing, nothing chased, Settings warns the plan asks 1000 too much",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-09",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "giftCardCode": "GIFTB",
+          "giftCardDiscount": 1000
+        }
+      ],
+      "ops": [
+        {
+          "op": "due"
+        },
+        {
+          "op": "overBilled"
+        }
+      ],
+      "said": [
+        {
+          "op": "due",
+          "owes": 0,
+          "due": []
+        },
+        {
+          "op": "overBilled",
+          "over": [
+            {
+              "id": "N",
+              "owed": 0,
+              "over": 1000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p2_credit_note_in_full",
+      "about": "a credit note for the whole 1000: nothing chased",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-09",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "creditNotes": [
+            {
+              "id": "CN-1",
+              "amount": 1000,
+              "reason": "x",
+              "issuedAt": "2026-12-02T09:00:00.000Z"
+            }
+          ],
+          "creditedAt": "2026-12-02T09:00:00.000Z"
+        }
+      ],
+      "ops": [
+        {
+          "op": "due"
+        }
+      ],
+      "said": [
+        {
+          "op": "due",
+          "owes": 0,
+          "due": []
+        }
+      ]
+    },
+    {
+      "name": "p2_carry_leaves_300",
+      "about": "700 carried in: owes 300, so only the oldest row (500, which covers it) is chased; Settings warns the plan asks 700 too much",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-09",
+      "book": [
+        {
+          "id": "V",
+          "status": "completed",
+          "date": "2026-11-01",
+          "price": 700,
+          "paidAmount": 700,
+          "paidGross": true,
+          "paidAt": "2026-11-02",
+          "paidAtVoid": 700,
+          "paidAtVoidAt": "2026-11-02",
+          "voidedAt": "2026-12-02T09:00:00.000Z",
+          "voidedReason": "x",
+          "paymentStatus": "voided",
+          "statusHistory": [
+            {
+              "status": "voided",
+              "at": "2026-12-02T09:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ],
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 700,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-12-02"
+          },
+          "paymentStatus": "partial"
+        }
+      ],
+      "ops": [
+        {
+          "op": "due"
+        },
+        {
+          "op": "overBilled"
+        }
+      ],
+      "said": [
+        {
+          "op": "due",
+          "owes": 300,
+          "due": [
+            "r1"
+          ]
+        },
+        {
+          "op": "overBilled",
+          "over": [
+            {
+              "id": "N",
+              "owed": 300,
+              "over": 700
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "p2_nothing_settled_both_due",
+      "about": "nothing settled another way: both due rows are chased, no warning",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S"
+      },
+      "today": "2026-12-09",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "due"
+        },
+        {
+          "op": "overBilled"
+        }
+      ],
+      "said": [
+        {
+          "op": "due",
+          "owes": 1000,
+          "due": [
+            "r1",
+            "r2"
+          ]
+        },
+        {
+          "op": "overBilled",
+          "over": []
+        }
+      ]
+    },
+    {
+      "name": "p2_tax_on_top_is_owed",
+      "about": "VAT 15% on top (bill 1150) and 2 × 500 planned: the plan asks less than is owed, so no warning and both rows chased (without the settings the tax was not owed at all)",
+      "settings": {
+        "currency": "SAR",
+        "shopName": "S",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "today": "2026-12-09",
+      "book": [
+        {
+          "id": "N",
+          "status": "completed",
+          "date": "2026-12-01",
+          "price": 1000,
+          "instalmentBase": 0,
+          "instalments": [
+            {
+              "id": "r1",
+              "amount": 500,
+              "dueDate": "2026-12-05",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            },
+            {
+              "id": "r2",
+              "amount": 500,
+              "dueDate": "2026-12-08",
+              "note": "",
+              "paid": false,
+              "paidAt": null
+            }
+          ]
+        }
+      ],
+      "ops": [
+        {
+          "op": "due"
+        },
+        {
+          "op": "overBilled"
+        }
+      ],
+      "said": [
+        {
+          "op": "due",
+          "owes": 1150,
+          "due": [
+            "r1",
+            "r2"
+          ]
+        },
+        {
+          "op": "overBilled",
+          "over": []
+        }
+      ]
+    }
+  ]
+}

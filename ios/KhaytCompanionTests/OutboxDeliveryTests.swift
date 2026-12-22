@@ -250,7 +250,7 @@ final class DeliverOnceTests: XCTestCase {
     }
 
     private func edit(_ id: String) throws {
-        try book.appendRecord(collection: "wasteLog",
+        try book.appendRecord(.test, collection: "wasteLog",
                               record: ["id": .string(id), "grams": .number(12), "date": .string("2026-12-01")])
     }
 
@@ -391,15 +391,33 @@ final class DeliverOnceTests: XCTestCase {
     }
 
     /// D2: cancelling the caller cancels the request and ends the round.
+    ///
+    /// By order, not by the clock: the Mac holds the send until the test lets
+    /// it go, so the round can only end because the cancel reached the
+    /// request. It used to cancel 100 ms in and allow 3 s, and a loaded
+    /// runner took 3.3 s and 13.5 s (Dec 17, runs 50014394973 and
+    /// 50151146448).
     func testCancellingTheCallerEndsTheRoundAtOnce() async throws {
         let api = try client()
-        OnceMac.delay = 10
-        let started = Date()
+        let arrived = Hold("the send reaching the Mac")
+        let stopped = Hold("URLSession stopping the send")
+        OnceMac.hold(posted: { Task { await arrived.once() } })
+        OnceMac.onStop = { Task { await stopped.once() } }
+        defer { arrived.release(); stopped.release(); OnceMac.release(); OnceMac.onStop = nil }
         let t = Task { await api.deliverPending() }
-        try await Task.sleep(for: .milliseconds(100))
+        await arrived.reached(within: 60)               // the send is out, held at the Mac
         t.cancel()
-        await t.value
-        XCTAssertLessThan(Date().timeIntervalSince(started), 3, "the round ran on")
+        // Only a guard against hanging: the Mac never answers, so nothing but
+        // the cancel can end the round.
+        let ended: Bool? = await TimedWait.value("the cancelled round ending", within: 60) { done in
+            Task { await t.value; done(true) }
+        }
+        XCTAssertEqual(ended, true, "the round ran on")
+        // URLSession stops the request on its own thread, possibly after the
+        // round has returned: waited for, not read at once.
+        await stopped.reached(within: 60)
+        XCTAssertEqual(OnceMac.stops, 1, "the request was stopped, not answered")
+        XCTAssertEqual(OnceMac.answered, 0, "the Mac never answered")
         XCTAssertEqual(api.pendingCount, 1, "not delivered")
     }
 }
@@ -411,8 +429,12 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var failNext = 0
     nonisolated(unsafe) static var attempts = 0
     nonisolated(unsafe) static var delay: TimeInterval = 0.2
+    /// Requests URLSession stopped (cancelled), and requests answered.
+    nonisolated(unsafe) static var stops = 0
+    nonisolated(unsafe) static var answered = 0
+    nonisolated(unsafe) static var onStop: (@Sendable () -> Void)?
     static func reset() {
-        sends = 0; failNext = 0; attempts = 0; delay = 0.2
+        sends = 0; failNext = 0; attempts = 0; delay = 0.2; stops = 0; answered = 0; onStop = nil
         gate.withLock { $0 = Gate() }
     }
     private var work: DispatchWorkItem?
@@ -443,7 +465,11 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() { work?.cancel() }
+    override func stopLoading() {
+        if let work, !work.isCancelled, !finished { Self.stops += 1; Self.onStop?() }
+        work?.cancel()
+    }
+    private var finished = false
     override func startLoading() {
         var status = 404, body = #"{"error":"Not found"}"#
         if request.httpMethod == "POST", request.url?.path == "/api/store/deltas" {
@@ -457,6 +483,8 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
             }
         }
         let item = DispatchWorkItem { [self] in
+            finished = true
+            Self.answered += 1
             let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                            headerFields: ["Content-Type": "application/json"])!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

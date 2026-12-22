@@ -12,20 +12,20 @@ struct SlicerInboxSheet: View {
     var body: some View {
         SheetFrame(width: 520) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("mac.su_title")).font(.headline)
+                Text(shop.words.callIt("mac.su_title")).font(TypeScale.title())
                 Text(shop.words.callIt("mac.su_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem = shop.slicerInboxProblem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let said = shop.slicerInboxSaid {
-                Label(said, systemImage: "checkmark.circle").font(.caption).foregroundStyle(Khayt.done)
+                Label(said, systemImage: "checkmark.circle").font(TypeScale.caption()).foregroundStyle(Khayt.done)
             }
             if shop.slicerUploads.isEmpty {
-                Text(shop.words.callIt("mac.su_none")).font(.callout).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.su_none")).font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 SlicerInboxRows(shop: shop)
             }
@@ -73,24 +73,24 @@ struct SlicerInboxRows: View {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "doc.text").foregroundStyle(.secondary)
                 // A file name is an identifier: kept in its own direction.
-                Text(Figure.isolated(item.name)).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                Text(Figure.isolated(item.name)).font(TypeScale.body(weight: .medium)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 6)
                 Text(shop.words.callIt("mac.su_arrived", ["when": .string(
                     shop.words.say(item.arrived, Date.FormatStyle(date: .abbreviated, time: .shortened)))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             // Where it came from, and what a plugin ASKED for (never acted on).
             HStack(spacing: 6) {
-                Text(Self.source(item, words: shop.words)).font(.caption).foregroundStyle(.secondary)
+                Text(Self.source(item, words: shop.words)).font(TypeScale.caption()).foregroundStyle(.secondary)
                 if let asked = Self.asked(item, words: shop.words,
                                           machine: { id in shop.machines.first { $0.id == id }?.name }) {
-                    Text(asked).font(.caption.weight(.medium))
+                    Text(asked).font(TypeScale.caption(weight: .medium))
                         .padding(.horizontal, 6).padding(.vertical, 1)
                         .background(Capsule().fill(Khayt.brand.opacity(0.12)))
                 }
             }
             Text(SlicerInboxSheet.figures(item, words: shop.words))
-                .font(.callout).foregroundStyle(item.grams == nil && item.minutes == nil ? .secondary : .primary)
+                .font(TypeScale.body()).foregroundStyle(item.grams == nil && item.minutes == nil ? .secondary : .primary)
                 .monospacedDigit()
             HStack(spacing: 8) {
                 Button(shop.words.callIt("mac.su_add")) { take(item, job: nil) }
@@ -167,25 +167,25 @@ struct SlicerUploadSection: View {
                 set: { on in Task { await shop.setAcceptSlicers(on); if on { key = await SlicerKey.currentOffMain() } } }))
                 .disabled(!shop.permitted("security", "edit"))
             Text(shop.words.callIt("mac.su_accept_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if shop.slicersAccepting {
                 // As Connected apps: the Bonjour name first, the IP after it.
                 let addresses = shop.slicerAddresses
                 if let best = addresses.first {
                     LabeledContent(shop.words.callIt("mac.su_address")) {
-                        Text(verbatim: best).font(.body.monospaced()).textSelection(.enabled)
+                        Text(verbatim: best).font(TypeScale.body().monospaced()).textSelection(.enabled)
                             .environment(\.layoutDirection, .leftToRight)
                     }
                     if addresses.count > 1 {
                         LabeledContent(shop.words.callIt("mac.su_address_or")) {
-                            Text(verbatim: addresses[1]).font(.callout.monospaced()).foregroundStyle(.secondary)
+                            Text(verbatim: addresses[1]).font(TypeScale.body().monospaced()).foregroundStyle(.secondary)
                                 .textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
                         }
                     }
                 } else {
                     Label(shop.words.callIt("mac.su_needs_lan"), systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // The key lets anyone on the network send files into the
@@ -196,7 +196,7 @@ struct SlicerUploadSection: View {
                 } else if let key {
                     LabeledContent(shop.words.callIt("mac.su_key")) {
                         HStack(spacing: 8) {
-                            Text(key).font(.body.monospaced()).textSelection(.enabled)
+                            Text(key).font(TypeScale.body().monospaced()).textSelection(.enabled)
                                 .accessibilityIdentifier("slicer-key")
                             Button(shop.words.callIt("mac.su_copy")) {
                                 NSPasteboard.general.clearContents()
@@ -215,11 +215,11 @@ struct SlicerUploadSection: View {
                         .controlSize(.small)
                     }
                     Text(shop.words.callIt("mac.su_regenerate_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Label(shop.words.callIt("mac.su_no_key"), systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 }
             }
         }

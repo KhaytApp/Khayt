@@ -24,14 +24,14 @@ struct MachineReliabilityCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(words.callIt("mac.mr_title"))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase).tracking(Words.spaced(0.6))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if let rate = report?.totals.scrapRate {
                     Text(words.callIt("mac.mr_rate",
                                       ["pct": .string(Money.quantity(rate * 100, decimals: 1))]))
-                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
 
@@ -44,7 +44,7 @@ struct MachineReliabilityCard: View {
                         "name": .string(worst.name),
                         "fault": .string(Self.fault(fault.type, words)),
                     ]))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle((worst.scrapRate ?? 0) >= 0.05 ? Khayt.attention : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
@@ -78,13 +78,13 @@ struct MachineReliabilityCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Swatch(rgb: Swatch.rgb(fromHex: row.color), size: 7)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(row.name).font(.callout).lineLimit(1)
-                    Text(under(words)).font(.caption)
+                    Text(row.name).font(TypeScale.body()).lineLimit(1)
+                    Text(under(words)).font(TypeScale.caption())
                         .foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text(rate(words)).font(.callout.weight(.medium)).monospacedDigit()
+                    Text(rate(words)).font(TypeScale.body(weight: .medium)).monospacedDigit()
                         .foregroundStyle(tint ?? .primary)
                     // Against the same scale for every row, so a bad machine
                     // looks bad next to a good one rather than each row being

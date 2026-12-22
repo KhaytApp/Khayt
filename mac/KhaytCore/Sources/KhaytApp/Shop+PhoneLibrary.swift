@@ -163,9 +163,11 @@ extension Shop {
             // Only under a folder this book links or keeps its library in:
             // `externalPath` arrives by sync, and a path anywhere else on this
             // Mac is not read for a phone (as `fillNowLocal`, `OnlineMeasure`).
-            let places = linkedFolders + (libraryRoots.map { $0.roots + [$0.primary] } ?? [])
-            guard places.contains(where: { !$0.isEmpty && LibraryMove.under(path, $0) }) else { return nil }
-            return FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
+            // The full gate (#3416 review): a plain model file, inside one of
+            // these by its REAL path too, so a link inside a trusted folder
+            // that leads out is not served. The real path is what is read.
+            let places = (linkedFolders + (libraryRoots.map { $0.roots + [$0.primary] } ?? [])).filter { !$0.isEmpty }
+            return Self.linkedOpenURL(path, trusted: places)
         }
         guard let roots = libraryRoots, let name = file.sourceFile?.filename, !name.isEmpty,
               let dir = LibraryLocation.directory(for: file.id, roots: roots.roots) else { return nil }
