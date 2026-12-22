@@ -645,7 +645,7 @@ struct CloudSync {
             guard !payload.isEmpty else { return (s, macPaired && !stale.isEmpty ? .needsTheMac : .nothingToSend) }
             // The cloud may hold these edits from here (#3376 3): no Undo.
             // Not marked, not sent: the edits wait for the next round.
-            let attempted = try EditJournal.markAttempted(book)
+            let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: payload))
             do {
                 let sent: CloudWriter.Sent
                 do {

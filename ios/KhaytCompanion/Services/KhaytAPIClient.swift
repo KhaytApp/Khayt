@@ -1428,7 +1428,7 @@ final class KhaytAPIClient: ObservableObject {
         // From here the Mac may hold these edits, whatever comes back: no
         // Undo for them (#3376 3), unless the request provably never left.
         // Not marked, not sent: the edits wait for the next round.
-        let attempted = try EditJournal.markAttempted(book)
+        let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: outbox))
         let data: Data, response: URLResponse
         do {
             (data, response) = try await request(path: "/api/store/deltas", method: "POST",

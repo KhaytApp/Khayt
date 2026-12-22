@@ -259,7 +259,7 @@ final class EditJournalTests: XCTestCase {
                         $0["notes"] = .string("note \(i)")
                     }
                 case 1:
-                    let ids = (try? EditJournal.markAttempted(book)) ?? []
+                    let ids = (try? EditJournal.markAttempted(book, carrying: ["clients/C-1"])) ?? []
                     EditJournal.unmarkAttempted(ids, in: book)
                 default:
                     EditJournal.remove(["not-there-\(i)"], from: book)
@@ -330,7 +330,7 @@ final class EditJournalTests: XCTestCase {
         try book.appendRecord(BookEdit(.newJob), collection: "printLog",
                               record: ["id": .string("J-9"), "status": .string("pending"), "project": .string("Gear")])
         let entry = try XCTUnwrap(EditJournal.read(book).first)
-        let marked = try EditJournal.markAttempted(book)
+        let marked = try EditJournal.markAttempted(book, carrying: ["printLog/J-9"])
         XCTAssertEqual(marked, [entry.id])
         XCTAssertEqual(listing().rows.first?.state, .sent)
         XCTAssertThrowsError(try book.undo(entry, keeps: { _ in nil }), "the screen's stale copy is not believed") {
@@ -344,13 +344,55 @@ final class EditJournalTests: XCTestCase {
         XCTAssertEqual(listing().rows.first?.state, .undoable)
     }
 
+    /// An edit the send held back (a purchase order on the cloud road, a stale
+    /// one, the next batch) went nowhere: it keeps its Undo (week-52 review).
+    func testAnEditTheSendHeldBackKeepsItsUndo() throws {
+        try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
+        try book.updateRecord(BookEdit(.customerNote, "C-1"), collection: "clients", id: "C-1") { $0["notes"] = .string("VIP") }
+        let entries = EditJournal.read(book)
+        let moved = try XCTUnwrap(entries.first { $0.keys == ["printLog/J-1"] })
+        let noted = try XCTUnwrap(entries.first { $0.keys == ["clients/C-1"] })
+        XCTAssertEqual(try EditJournal.markAttempted(book, carrying: ["printLog/J-1"]), [moved.id])
+        XCTAssertEqual(listing().rows.first { $0.entry.id == moved.id }?.state, .sent)
+        XCTAssertEqual(listing().rows.first { $0.entry.id == noted.id }?.state, .undoable)
+        try book.undo(noted, keeps: { _ in nil })
+        XCTAssertEqual(EditJournal.records(try book.read())["clients/C-1"]?.value,
+                       EditJournal.records(shop())["clients/C-1"]?.value)
+        XCTAssertThrowsError(try book.undo(moved, keeps: { _ in nil })) {
+            XCTAssertEqual($0 as? CompanionBook.UndoRefused, .sent)
+        }
+    }
+
+    /// The keys a real payload names are the journal's own, a delete's too:
+    /// a send that carries a deletion marks the edit that made it.
+    func testADeletionInThePayloadMarksItsEdit() throws {
+        let outbox = KhaytEngine.Outbox(
+            deltas: [.object(["collection": .string("clients"), "record": .object(["id": .string("C-1")])])],
+            tombstones: [.object(["collection": .string("inventory"), "id": .string("S-1")])],
+            cursor: .null, settingsDiffer: false)
+        XCTAssertEqual(BookReader.sentKeys(of: outbox), ["clients/C-1", "inventory/S-1"])
+        // A second spool, so the list left behind is still one of records.
+        try book.appendRecord(.test, collection: "inventory",
+                              record: ["id": .string("S-2"), "material": .string("PETG"), "remaining": .number(1000)])
+        try book.markSynced(try book.read())
+        try book.edit(BookEdit(.deleteSpool, "S-1")) { root in
+            guard case .array(var rows)? = root["inventory"] else { return }
+            rows.removeFirst()
+            root["inventory"] = .array(rows)
+        }
+        let entry = try XCTUnwrap(EditJournal.read(book).first { $0.keys.contains("inventory/S-1") })
+        XCTAssertFalse(entry.keys.contains { $0.hasPrefix("@") }, "marked by its own key, not by the closed rule: \(entry.keys)")
+        XCTAssertEqual(try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: outbox)), [entry.id])
+        XCTAssertEqual(listing().rows.first?.state, .sent)
+    }
+
     /// Dev Hub on 0a6e7f393: a mark that cannot be written refuses, so the
     /// send does not go with its edits unmarked.
     func testAMarkThatCannotBeWrittenRefuses() throws {
         try book.updateRecord(BookEdit(.moveJob, "J-1"), collection: "printLog", id: "J-1") { $0["status"] = .string("printing") }
         EditJournal.failWritesForTesting = true
         defer { EditJournal.failWritesForTesting = false }
-        XCTAssertThrowsError(try EditJournal.markAttempted(book))
+        XCTAssertThrowsError(try EditJournal.markAttempted(book, carrying: ["printLog/J-1"]))
         EditJournal.failWritesForTesting = false
         XCTAssertNil(EditJournal.read(book).first?.attempted, "nothing marked")
         // A journal there but unreadable: what it holds is unknown, refused too.
@@ -358,10 +400,10 @@ final class EditJournalTests: XCTestCase {
         let kept = try Data(contentsOf: file)
         try FileManager.default.removeItem(at: file)
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
-        XCTAssertThrowsError(try EditJournal.markAttempted(book))
+        XCTAssertThrowsError(try EditJournal.markAttempted(book, carrying: ["printLog/J-1"]))
         try FileManager.default.removeItem(at: file)
         try kept.write(to: file)
-        XCTAssertEqual(try EditJournal.markAttempted(book).count, 1)
+        XCTAssertEqual(try EditJournal.markAttempted(book, carrying: ["printLog/J-1"]).count, 1)
     }
 
     /// 3b: an edit handed to the owner (item 12) is the Mac's to decide.

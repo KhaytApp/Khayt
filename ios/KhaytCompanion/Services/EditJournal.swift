@@ -318,20 +318,27 @@ enum EditJournal {
         }
     }
 
-    /// Before a send goes: every entry in the journal may now be on the Mac,
-    /// whatever the baseline says after (a reply lost). Returns the entries
-    /// newly marked, so a send that provably never left can take it back.
+    /// Before a send goes: every entry with a record in it may now be on the
+    /// Mac, whatever the baseline says after (a reply lost). Returns the
+    /// entries newly marked, so a send that provably never left can take it back.
+    ///
+    /// `carrying`: the `collection/id` of everything in the payload
+    /// (`BookReader.sentKeys`). An edit this send holds back (a purchase order
+    /// on the cloud road, one waiting for the Mac or the owner, the next
+    /// batch) has gone nowhere and keeps its Undo. An entry over something the
+    /// payload cannot name (a list kept whole, `@…`) is marked: closed.
     ///
     /// Throws when the mark cannot be kept (disk full, the file locked or
     /// unreadable): the caller does NOT send, so no edit goes out unmarked
     /// and Undo cannot open on one the Mac may hold (Dev Hub, #3376). The
     /// edits stay waiting and the next round tries again.
     @discardableResult
-    static func markAttempted(_ book: CompanionBook) throws -> Set<String> {
+    static func markAttempted(_ book: CompanionBook, carrying sent: Set<Key>) throws -> Set<String> {
         var marked = Set<String>()
         do {
             try change(book, strict: true) { all in
-                for i in all.indices where all[i].attempted != true {
+                for i in all.indices where all[i].attempted != true
+                    && all[i].keys.contains(where: { sent.contains($0) || $0.hasPrefix("@") }) {
                     all[i].attempted = true
                     marked.insert(all[i].id)
                 }
