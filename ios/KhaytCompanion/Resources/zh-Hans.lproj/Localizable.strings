@@ -543,7 +543,7 @@
 "po.weight_received" = "收货重量（克）";
 "po.wifi.draft" = "请连接店铺的 Wi-Fi 以起草采购单。";
 "po.wifi.receive" = "请连接店铺的 Wi-Fi 以收货。";
-"po.old_computer" = "工坊的电脑暂时还不能接收手机上的采购订单。请更新电脑上的 Khayt，或在电脑上操作。";
+"po.old_computer" = "店铺的电脑暂时还不能接收手机上的采购订单。请更新电脑上的 Khayt，或在电脑上操作。";
 "po.receive_undid" = "您之后对 %@ 的更改也一并撤销了。请检查，如有需要请重新输入。";
 "common.clear" = "清除";
 /* Add spool: colour */
