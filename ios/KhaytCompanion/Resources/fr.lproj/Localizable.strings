@@ -531,6 +531,7 @@
 "po.receive" = "Marquer reçu";
 "po.receive_filed" = "Aujourd'hui fait partie d'une déclaration de TVA déjà déposée (%@) : le coût de cette livraison ne peut pas être enregistré comme dépense aujourd'hui. Rien n'a été réceptionné ; annulez le dépôt de la période ou réessayez une fois celle-ci terminée.";
 "po.receive_more" = "Recevoir plus";
+"po.receive_not_saved" = "Livraison non enregistrée : %@. Ses données ont d’abord changé sur l’ordinateur de l’atelier. Vérifiez le bon de commande et, si cette livraison n’y figure pas, réceptionnez-la à nouveau.";
 "po.received_so_far" = "Reçu jusqu'à présent";
 "po.received_toast" = "BC marqué comme reçu";
 "po.status.draft" = "Brouillon";
@@ -542,6 +543,9 @@
 "po.weight_received" = "Poids reçu (g)";
 "po.wifi.draft" = "Connectez-vous au Wi-Fi de l'atelier pour préparer des bons de commande.";
 "po.wifi.receive" = "Connectez-vous au Wi-Fi de l'atelier pour réceptionner la marchandise.";
+"po.old_mac" = "L’ordinateur de l’atelier ne peut pas encore recevoir de bons de commande depuis le téléphone. Mettez-y Khayt à jour ou faites-le sur l’ordinateur.";
+"po.old_computer" = "L’ordinateur de l’atelier ne peut pas encore recevoir de bons de commande depuis le téléphone. Faites-le sur l’ordinateur.";
+"po.receive_undid" = "Votre modification ultérieure de %@ a été annulée avec elle. Vérifiez-la et saisissez-la à nouveau si besoin.";
 "common.clear" = "Effacer";
 /* Add spool: colour */
 "spool.form.colour" = "Couleur";
@@ -1063,6 +1067,7 @@
 "printer.stop.message" = "Une impression arrêtée ne peut pas être reprise.";
 "printer.sending" = "Demande au Mac…";
 "printer.sending.cloud" = "Demande au Mac via Khayt Cloud…";
+"printer.sending.stop" = "Votre demande d’arrêt est en route…";
 "printer.done.pause" = "En pause.";
 "printer.done.resume" = "Reprise.";
 "printer.done.stop" = "Arrêtée.";
@@ -1074,7 +1079,7 @@
 "printer.why.no_job" = "Rien n’est en cours d’impression dessus.";
 "printer.why.busy" = "Le Mac est occupé avec cette imprimante. Réessayez dans un instant.";
 "printer.why.old_mac" = "Mettez à jour Khayt sur le Mac pour contrôler les imprimantes depuis l’iPhone.";
-"printer.why.no_answer" = "Le Mac n’a pas répondu. Il est peut-être en veille ou hors ligne.";
+"printer.why.no_answer" = "Aucune réponse de l’ordinateur de l’atelier. Si vous avez demandé quelque chose à l’imprimante, elle peut encore le faire : vérifiez-la avant de réessayer.";
 "printer.why.unreachable" = "Ni le Mac ni Khayt Cloud n’ont pu être joints.";
 /* Customer page messages */
 "portal.title" = "Page du client";
@@ -1392,6 +1397,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Ce compte Khayt Cloud correspond à un autre atelier que celui de votre Mac. Connectez-vous en tant que %@.";
 "cloud.wrong_shop" = "Ce compte Khayt Cloud correspond à un autre atelier que celui de votre Mac. Connectez-vous avec le compte qu’utilise votre Mac.";
+"cloud.unsure_shop" = "Cet iPhone contient des modifications faites avec un Mac auquel il n’est plus connecté et ne peut pas savoir s’il s’agit du même atelier. Elles ne sont pas envoyées ici. Associez-le de nouveau à ce Mac pour les envoyer.";
 "cloud.empty_shop" = "Khayt Cloud détient une copie vide de cet atelier. Votre iPhone a gardé la sienne.";
 "cloud.adopt.action" = "Utiliser plutôt cet atelier";
 "cloud.adopt.title" = "Utiliser cet atelier Khayt Cloud ?";
@@ -1400,6 +1406,7 @@
 "diag.cloud_refused" = "Dernière récupération cloud refusée";
 "diag.refused.wrong_shop" = "refusée : autre atelier";
 "diag.refused.empty" = "refusée : vide";
+"diag.refused.unanswered" = "pas encore utilisée : est-ce votre atelier ?";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Attend votre accord sur le Mac";
@@ -1822,6 +1829,10 @@
 "printer.why.read_only" = "Le Mac affiche l’atelier d’exemple, qui ne peut pas être modifié.";
 "printer.why.not_saved" = "Le Mac n’a pas pu l’enregistrer pour le moment. Réessayez.";
 "printer.why.role" = "Le rôle de ce téléphone ne le permet pas. Demandez au propriétaire.";
+"printer.why.stale" = "L’imprimante a changé depuis, ou c’était il y a trop longtemps. Rien n’a été modifié. Vérifiez l’imprimante et réessayez.";
+"printer.why.stop_late" = "L’imprimante n’a PAS été arrêtée. Votre demande est arrivée trop tard. S’il faut encore l’arrêter, touchez « Arrêter » à nouveau.";
+"printer.why.stop_no_answer" = "Pas de réponse. L’imprimante tourne peut-être encore. Vérifiez-la ou touchez « Arrêter » à nouveau.";
+"printer.why.resume_no_answer" = "L’imprimante n’a pas répondu, donc l’impression n’a pas repris.";
 "send.title" = "Envoyer à l’imprimante";
 "send.printer" = "Imprimante";
 "send.file" = "Fichier";
@@ -1844,7 +1855,7 @@
 "send.done.sent" = "Envoyé à %@. Lancez l’impression depuis l’imprimante quand elle est prête.";
 "send.done.printing" = "Envoyé à %@, impression en cours.";
 "send.why.not_idle" = "L’imprimante n’est pas au repos : elle ne peut pas être lancée depuis le téléphone. Le fichier peut quand même être envoyé.";
-"send.why.bed_not_clear" = "Une impression s’est terminée sur cette imprimante après le dernier dégagement du plateau. Indiquez d’abord que le plateau est dégagé.";
+"send.why.bed_not_clear" = "Quelque chose a été imprimé ou modifié sur cette imprimante depuis le dernier dégagement du plateau. Regardez le plateau, puis touchez de nouveau « Le plateau est libre ».";
 "send.why.bed_unknown" = "Personne n’a indiqué que le plateau de cette imprimante est dégagé. Indiquez-le d’abord.";
 "send.why.blocked" = "Le Mac n’enverra pas ce fichier à cette imprimante. Ouvrez la commande sur le Mac pour savoir pourquoi.";
 "send.why.not_sliced" = "C’est un modèle, pas un fichier tranché. Tranchez-le d’abord sur le Mac.";
@@ -1861,7 +1872,19 @@
 "send.why.too_old_file" = "C’était il y a trop longtemps pour réessayer. Vérifiez sur l’imprimante si le fichier est arrivé avant de le renvoyer.";
 "send.why.unreadable" = "La réponse du Mac est illisible. Rien n’est connu comme envoyé.";
 "send.why.no_computer" = "Ouvrez Khayt une fois sur le Wi-Fi de l'atelier pour qu'il trouve le Mac, puis envoyez d'ici.";
+"send.why.not_saved" = "L’ordinateur n’a pas pu enregistrer cet envoi, donc rien n’a été envoyé. Vérifiez que son disque n’est pas plein, puis réessayez.";
+"send.why.log_damaged" = "La liste des envois de l’ordinateur est endommagée, donc rien n’a été envoyé. Effacez la liste sur l’ordinateur (Windows et Linux : Réglages, « Téléphones associés »), puis réessayez.";
+"send.why.log_unreadable" = "L’ordinateur de l’atelier n’a pas pu lire sa liste d’envois, donc rien n’a été envoyé à l’imprimante. Réessayez dans un instant.";
+"send.why.start_unknown" = "Khayt n’a pas pu savoir si l’impression a démarré. Regardez l’imprimante.";
+"send.why.file_unknown" = "Khayt n’a pas pu savoir si le fichier a atteint l’imprimante. Regardez l’imprimante.";
 "send.try_again" = "Réessayer";
+"send.bed.ask.title" = "Le plateau de %@ est-il vide ?";
+"send.bed.ask.body" = "Regardez l’imprimante. Cela ne lance pas d’impression. Cela indique à l’ordinateur de l’atelier que le plateau est libre.";
+"send.bed.away_changed" = "Quelque chose a été imprimé ou modifié sur cette imprimante depuis le dernier dégagement du plateau. Quelqu’un près de l’imprimante doit regarder le plateau et indiquer qu’il est libre.";
+"send.bed.away_unknown" = "Personne n’a indiqué que le plateau de cette imprimante est dégagé. Quelqu’un près de l’imprimante doit regarder le plateau et indiquer qu’il est libre.";
+"send.bed.not_known" = "Aucune réponse de l’ordinateur de l’atelier : on ne sait pas s’il l’a enregistré. Rien n’a été demandé à l’imprimante. Réessayez.";
+"send.bed.other_printer" = "Vous avez choisi une autre imprimante, donc rien n’a été enregistré pour %@.";
+"send.bed.left_wifi" = "Rien n’a été enregistré : cet iPhone ne peut pas joindre l’ordinateur de l’atelier. Connectez-vous au Wi-Fi de l’atelier et réessayez.";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Téléphones jumelés";
@@ -2217,6 +2240,34 @@
 "cloud.team.reason.bad_role" = "Ce rôle ne peut pas être donné ici. Un atelier garde toujours son unique propriétaire.";
 "cloud.team.reason.changed" = "Quelqu’un d’autre vient de changer le rôle de ce membre. Voici l’équipe telle qu’elle est.";
 "cloud.team.reason.role_change" = "Cet atelier a changé des rôles trop souvent pour le moment. Réessayez plus tard.";
+"cloud.ask.title" = "%@ est-il votre atelier ?";
+"cloud.ask.title_same" = "Cet atelier %@ est-il le vôtre ?";
+"cloud.ask.title_unnamed" = "Est-ce votre atelier ?";
+"cloud.ask.lead" = "Cet iPhone ne peut pas savoir s’il s’agit du même atelier. Comparez-les avant de continuer.";
+"cloud.ask.same_name" = "Les deux s’appellent %@, mais il peut s’agir de deux ateliers différents. Vérifiez la dernière commande de chacun.";
+"cloud.ask.here" = "Sur cet iPhone, depuis votre Mac";
+"cloud.ask.there" = "Dans Khayt Cloud";
+"cloud.ask.no_jobs" = "Aucune commande pour l’instant";
+"cloud.ask.last" = "Dernière commande : %@";
+"cloud.ask.fewer" = "Khayt Cloud contient moins de commandes que cet iPhone.";
+"cloud.ask.older" = "La dernière commande dans Khayt Cloud est plus ancienne que la dernière sur cet iPhone.";
+"cloud.ask.yes" = "Oui, utiliser %@";
+"cloud.ask.yes_same" = "Oui, utiliser cet atelier %@";
+"cloud.ask.yes_unnamed" = "Oui, utiliser cet atelier";
+"cloud.ask.not_mine" = "Ce n’est pas mon atelier";
+"cloud.ask.foot" = "« Oui » remplace l’atelier de cet iPhone par la copie de Khayt Cloud. « Ce n’est pas mon atelier » déconnecte cet iPhone de Khayt Cloud et ne change rien d’autre.";
+"cloud.ask.edits_wait" = "Les modifications faites sur cet iPhone et pas encore envoyées iront aussi à cet atelier.";
+"cloud.ask.out_title" = "Déconnecté de Khayt Cloud";
+"cloud.ask.out" = "Rien n’a été ajouté depuis %1$@ et rien n’a été supprimé. %2$@ est toujours sur cet iPhone et connecté à votre Mac.";
+"cloud.ask.out_unnamed" = "Rien n’a été ajouté ni supprimé. Votre atelier est toujours sur cet iPhone et connecté à votre Mac.";
+"cloud.ask.pending" = "Pas encore synchronisé. %@ est-il votre atelier ?";
+"cloud.ask.pending_unnamed" = "Pas encore synchronisé. L’atelier dans Khayt Cloud est-il le vôtre ?";
+"cloud.ask.compare" = "Comparer les deux ateliers";
+"cloud.ask.other_book" = "%@ a ses propres données : les modifications en attente sur cet iPhone ne peuvent donc pas y aller. Connectez cet iPhone au Wi-Fi de l’atelier pour qu’elles arrivent d’abord sur votre Mac. Celles qui attendent le propriétaire doivent y recevoir une réponse. Rouvrez ensuite cette page.";
+"cloud.ask.other_book_unnamed" = "Cet atelier a ses propres données : les modifications en attente sur cet iPhone ne peuvent donc pas y aller. Connectez cet iPhone au Wi-Fi de l’atelier pour qu’elles arrivent d’abord sur votre Mac. Celles qui attendent le propriétaire doivent y recevoir une réponse. Rouvrez ensuite cette page.";
+"cloud.ask.out_only" = "Rien n’a été ajouté ni supprimé.";
+"cloud.ask.out_waiting_some" = "Les modifications faites sur cet iPhone attendent toujours votre Mac.";
+"cloud.ask.mac_gone" = "Si ce Mac n’existe plus, allez dans Réglages ▸ %1$@ ▸ %2$@, puis reconnectez-vous à Khayt Cloud. Cela supprime les modifications en attente sur cet iPhone.";
 "expense.refused.bad_date" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu. Rien n’a été enregistré.";
 "exp.date.label" = "Date du reçu";
 "exp.date.not_real" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu.";
@@ -2412,6 +2463,20 @@
 "pair.copy_failed.body" = "Associé, mais le registre de l’atelier n’est pas arrivé sur ce téléphone. Sans lui, le téléphone n’affiche rien loin du Mac.";
 "pair.copy_failed.retry" = "Réessayer";
 "pair.copy_failed.continue" = "Continuer sans";
+"pair.left.title_named" = "%@ est encore sur cet iPhone";
+"pair.left.title" = "L’atelier est encore sur cet iPhone";
+"pair.left.remove_named" = "Retirer %@ de cet iPhone";
+"pair.left.remove" = "Retirer cet atelier de cet iPhone";
+"pair.left.ask_named" = "Retirer %@ de cet iPhone ?";
+"pair.left.ask" = "Retirer cet atelier de cet iPhone ?";
+"pair.left.nothing" = "Cet iPhone n’y est plus connecté. Retirez ses données et ses images, ou reconnectez-vous ci-dessous.";
+"pair.left.unknown" = "Les modifications qui ne sont jamais arrivées à l’atelier n’ont pas pu être comptées. Associez de nouveau l’iPhone à son Mac pour les envoyer, ou retirez l’atelier de cet iPhone.";
+"pair.left.warning" = "Ses données et ses images sont supprimées de cet iPhone.";
+"pair.left.warning_unknown" = "Les modifications jamais envoyées n’ont pas pu être comptées. S’il y en a, elles sont aussi supprimées, sans retour possible.";
+"pair.left.confirm" = "Retirer cet atelier";
+"pair.removed_named" = "%@ a été retiré de cet iPhone. L’ordinateur de l’atelier l’a déconnecté.";
+"pair.removed" = "L’atelier a été retiré de cet iPhone. L’ordinateur de l’atelier l’a déconnecté.";
+"pair.other_shop_edits" = "Cet iPhone garde encore des modifications pour le dernier atelier. Elles ne sont pas envoyées ici. Associez de nouveau le Mac de cet atelier, ou supprimez-les avec le bouton ci-dessous : %@.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ passe à %2$@";
@@ -2506,8 +2571,8 @@
 "dup.title" = "Dupliquer la commande";
 "dup.title.quote" = "Dupliquer le devis";
 "dup.project" = "Projet";
-"dup.footer.job" = "Recalculée selon les règles de l'atelier sur le Mac. Pièces, suppléments et notes suivent ; paiements et dates non.";
-"dup.footer.quote" = "La copie d'un devis est un nouveau devis, recalculé selon les règles de l'atelier sur le Mac.";
+"dup.footer.job" = "Recalculée selon les règles de l'atelier sur l'ordinateur. Pièces, suppléments et notes suivent ; paiements et dates non.";
+"dup.footer.quote" = "La copie d'un devis est un nouveau devis, recalculé selon les règles de l'atelier sur l'ordinateur.";
 "dup.set_due" = "Fixer une échéance";
 "dup.due" = "Échéance";
 "dup.machine" = "Machine";
@@ -2516,8 +2581,8 @@
 "dup.saving" = "Duplication…";
 "dup.made.title" = "Copie créée";
 "dup.made.total" = "Total";
-"dup.made.note" = "Calculée par le Mac. Elle est dans Commandes.";
-"dup.made.quote_note" = "Calculée par le Mac. Elle est dans Devis.";
+"dup.made.note" = "Calculée par l'ordinateur de l'atelier. Elle est dans Commandes.";
+"dup.made.quote_note" = "Calculée par l'ordinateur de l'atelier. Elle est dans Devis.";
 "dup.open_copy" = "Ouvrir la copie";
 "dup.bad_project" = "Donnez à la copie un nom de 200 caractères au plus.";
 "dup.bad_due" = "Cette échéance n'est pas un jour valide.";
@@ -2528,12 +2593,27 @@
 "dup.voided" = "Cette commande a été annulée et ne peut pas être copiée.";
 "dup.no_parts" = "Cette commande n'a aucune pièce à copier.";
 "dup.no_machine" = "Cette machine n'est plus dans l'atelier.";
-"dup.bad_field" = "Le Mac a refusé la copie. Mettez à jour Khayt sur ce téléphone.";
-"dup.no_route" = "Le Mac ne duplique pas encore les commandes. Mettez à jour Khayt sur le Mac.";
-"dup.refused" = "Le Mac a refusé la copie.";
-"dup.unknown" = "Pas de réponse claire du Mac. La copie a peut-être été créée : dupliquer à nouveau envoie la même demande, et le Mac ne la créera pas deux fois.";
-"dup.key_reused" = "Le Mac a refusé une demande répétée. Rien n'a été copié ; réessayez.";
+"dup.bad_field" = "L'ordinateur a refusé la copie. Mettez à jour Khayt sur ce téléphone.";
+"dup.no_route" = "L'ordinateur ne duplique pas encore les commandes. Mettez à jour Khayt sur l'ordinateur de l'atelier.";
+"dup.refused" = "L'ordinateur a refusé la copie.";
+"dup.unknown" = "Toujours pas de réponse claire de l’ordinateur. Réessayez sur le Wi‑Fi de l’atelier.";
+"dup.key_reused" = "L'ordinateur a refusé une demande répétée. Rien n'a été copié ; réessayez.";
 "dup.footer.job.here" = "Recalculé selon les règles de l'atelier sur ce téléphone. Les pièces, extras et notes sont copiés ; les paiements et les dates, non.";
 "dup.footer.quote.here" = "La copie d'un devis est un nouveau devis, recalculé selon les règles de l'atelier sur ce téléphone.";
-"dup.made.note.here" = "Calculée sur ce téléphone. Elle est dans Commandes et rejoint le Mac avec vos autres modifications.";
-"dup.made.quote_note.here" = "Calculée sur ce téléphone. Elle est dans Devis et rejoint le Mac avec vos autres modifications.";
+"dup.made.note.here" = "Calculée sur ce téléphone. Elle est dans Commandes et rejoint l'ordinateur de l'atelier avec vos autres modifications.";
+"dup.made.quote_note.here" = "Calculée sur ce téléphone. Elle est dans Devis et rejoint l'ordinateur de l'atelier avec vos autres modifications.";
+"dup.held.note" = "Votre dernier essai n’a pas reçu de réponse claire. L’ordinateur de l’atelier a peut-être créé la copie.";
+"dup.held.safe" = "« Redemander » envoie exactement ceci. Si la copie existe, l’ordinateur l’affiche et n’en crée pas une deuxième.";
+"dup.held.old" = "Votre dernier essai n’a pas reçu de réponse claire et il est trop ancien pour redemander. Cherchez la copie dans Commandes.";
+"dup.held.old.quote" = "Votre dernier essai n’a pas reçu de réponse claire et il est trop ancien pour redemander. Cherchez la copie dans Devis.";
+"dup.held.sent" = "Envoyé : %@";
+"dup.ask_again" = "Redemander";
+"dup.asking" = "Demande en cours…";
+"dup.look" = "Voir Commandes";
+"dup.look.quote" = "Voir Devis";
+"dup.discard" = "Ignorer mon dernier essai";
+"dup.discard.title" = "Ignorer votre dernier essai ?";
+"dup.discard.body" = "Regardez d’abord dans Commandes. Si la copie y est et que vous dupliquez à nouveau, il y en aura deux.";
+"dup.discard.body.quote" = "Regardez d’abord dans Devis. Si la copie y est et que vous dupliquez à nouveau, il y en aura deux.";
+"dup.discard.keep" = "Garder";
+"dup.discard.yes" = "Ignorer";

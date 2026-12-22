@@ -531,6 +531,7 @@
 "po.receive" = "受領済みにする";
 "po.receive_filed" = "今日は提出済みの消費税申告（%@）に含まれるため、この入荷の費用を今日の経費として計上できません。何も受け取っていません。期間の提出を取り消すか、期間終了後にもう一度お試しください。";
 "po.receive_more" = "追加受領";
+"po.receive_not_saved" = "入荷は保存されていません：%@。お店のコンピュータで先に記録が変更されました。発注書を確認し、この入荷がなければもう一度受領してください。";
 "po.received_so_far" = "受領済み数量";
 "po.received_toast" = "発注書を受領済みにしました";
 "po.status.draft" = "下書き";
@@ -542,6 +543,9 @@
 "po.weight_received" = "受領重量（g）";
 "po.wifi.draft" = "発注書を作成するにはショップのWi-Fiに接続してください。";
 "po.wifi.receive" = "入荷を記録するにはショップのWi-Fiに接続してください。";
+"po.old_mac" = "お店のコンピュータは、まだスマートフォンから発注書を受け取れません。コンピュータのKhaytを更新するか、コンピュータで操作してください。";
+"po.old_computer" = "お店のコンピュータは、まだスマートフォンから発注書を受け取れません。コンピュータで操作してください。";
+"po.receive_undid" = "その後の%@への変更も取り消されました。確認し、必要ならもう一度入力してください。";
 "common.clear" = "消去";
 /* Add spool: colour */
 "spool.form.colour" = "色";
@@ -1063,6 +1067,7 @@
 "printer.stop.message" = "停止した印刷は再開できません。";
 "printer.sending" = "Macに送信中…";
 "printer.sending.cloud" = "Khayt Cloud経由でMacに送信中…";
+"printer.sending.stop" = "停止の指示を送信中…";
 "printer.done.pause" = "一時停止しました。";
 "printer.done.resume" = "再開しました。";
 "printer.done.stop" = "停止しました。";
@@ -1074,7 +1079,7 @@
 "printer.why.no_job" = "印刷中のものがありません。";
 "printer.why.busy" = "Macはこのプリンターの処理中です。しばらくしてからもう一度お試しください。";
 "printer.why.old_mac" = "iPhoneからプリンターを操作するには、MacのKhaytをアップデートしてください。";
-"printer.why.no_answer" = "Macが応答しませんでした。スリープ中またはオフラインの可能性があります。";
+"printer.why.no_answer" = "工房のコンピュータから応答がありませんでした。プリンタに指示を出した場合は、これから実行される可能性があります。もう一度試す前にプリンタを確認してください。";
 "printer.why.unreachable" = "MacにもKhayt Cloudにも接続できませんでした。";
 /* Customer page messages */
 "portal.title" = "お客様ページ";
@@ -1392,6 +1397,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "このKhayt CloudアカウントはMacとは別のショップです。%@ でサインインしてください。";
 "cloud.wrong_shop" = "このKhayt CloudアカウントはMacとは別のショップです。Macが使っているアカウントでサインインしてください。";
+"cloud.unsure_shop" = "このiPhoneには、もう接続していないMacで行った変更が残っていますが、同じショップかどうか確認できません。変更はここには送信されません。送信するには、そのMacともう一度ペアリングしてください。";
 "cloud.empty_shop" = "Khayt Cloud上のこのショップのコピーは空です。iPhoneは自分のコピーを保持しました。";
 "cloud.adopt.action" = "代わりにこのショップを使う";
 "cloud.adopt.title" = "このKhayt Cloudのショップを使いますか？";
@@ -1400,6 +1406,7 @@
 "diag.cloud_refused" = "最後に拒否したクラウドの取得";
 "diag.refused.wrong_shop" = "拒否：別のショップ";
 "diag.refused.empty" = "拒否：空";
+"diag.refused.unanswered" = "未使用：あなたのショップですか？";
 
 /* Connector update badges (frame 21:729) */
 "connectors.badge.pending" = "Macでの承認待ち";
@@ -1822,6 +1829,10 @@
 "printer.why.read_only" = "Mac はサンプルショップを表示中で、変更できません。";
 "printer.why.not_saved" = "Mac が今は保存できませんでした。もう一度お試しください。";
 "printer.why.role" = "この電話の役割ではできません。オーナーに確認してください。";
+"printer.why.stale" = "その後プリンターの状態が変わったか、時間がたちすぎています。何も変更されていません。プリンターを確認して、もう一度お試しください。";
+"printer.why.stop_late" = "プリンタは停止していません。停止の指示が届くのが遅すぎました。まだ停止が必要な場合は、もう一度「停止」を押してください。";
+"printer.why.stop_no_answer" = "応答がありません。プリンタはまだ動いている可能性があります。確認するか、もう一度「停止」を押してください。";
+"printer.why.resume_no_answer" = "プリンタから応答がなかったため、再開されませんでした。";
 "send.title" = "プリンタに送信";
 "send.printer" = "プリンタ";
 "send.file" = "ファイル";
@@ -1844,7 +1855,7 @@
 "send.done.sent" = "%@ に送信しました。準備ができたらプリンタから開始してください。";
 "send.done.printing" = "%@ に送信し、印刷中です。";
 "send.why.not_idle" = "プリンタが待機中ではないため、電話から開始できません。ファイルは送信できます。";
-"send.why.bed_not_clear" = "最後にベッドを空にした後、このプリンタで印刷が終わっています。先にベッドが空だと伝えてください。";
+"send.why.bed_not_clear" = "最後にベッドを空にした後、このプリンタで何かが印刷されたか、変更がありました。ベッドを確認してから、もう一度「ベッドは空」をタップしてください。";
 "send.why.bed_unknown" = "このプリンタのベッドが空だと誰も伝えていません。先に伝えてください。";
 "send.why.blocked" = "Mac はこのファイルをこのプリンタに送信しません。理由は Mac で注文を開いて確認してください。";
 "send.why.not_sliced" = "これはモデルで、スライス済みファイルではありません。先に Mac でスライスしてください。";
@@ -1861,7 +1872,19 @@
 "send.why.too_old_file" = "時間が経ちすぎたため、再試行できません。もう一度送信する前に、ファイルが届いているかプリンタで確認してください。";
 "send.why.unreadable" = "Mac の応答を読み取れませんでした。送信されたかは不明です。";
 "send.why.no_computer" = "一度ショップのWi-FiでKhaytを開いてMacを見つけてから、ここから送信してください。";
+"send.why.not_saved" = "コンピュータがこの送信を保存できなかったため、何も送信されませんでした。ディスクに空きがあるか確認して、もう一度お試しください。";
+"send.why.log_damaged" = "コンピュータの送信リストが壊れているため、何も送信されませんでした。コンピュータでリストを消去してから（WindowsとLinux：設定の「ペアリング済みのスマートフォン」）、もう一度お試しください。";
+"send.why.log_unreadable" = "工房のコンピュータが送信リストを読み取れなかったため、プリンタには何も送信されませんでした。しばらくしてからもう一度お試しください。";
+"send.why.start_unknown" = "印刷が始まったかどうかをKhaytは確認できませんでした。プリンタを確認してください。";
+"send.why.file_unknown" = "ファイルがプリンタに届いたかどうかをKhaytは確認できませんでした。プリンタを確認してください。";
 "send.try_again" = "再試行";
+"send.bed.ask.title" = "%@ のベッドは空ですか？";
+"send.bed.ask.body" = "プリンタを確認してください。これで印刷が始まることはありません。ベッドが空であることを工房のコンピュータに伝えます。";
+"send.bed.away_changed" = "最後にベッドを空にした後、このプリンタで何かが印刷されたか、変更がありました。プリンタのそばにいる人がベッドを確認し、空であることを伝える必要があります。";
+"send.bed.away_unknown" = "このプリンタのベッドが空だと誰も伝えていません。プリンタのそばにいる人がベッドを確認し、空であることを伝える必要があります。";
+"send.bed.not_known" = "工房のコンピュータから応答がなかったため、記録されたかどうかは不明です。プリンタには何も指示していません。もう一度お試しください。";
+"send.bed.other_printer" = "別のプリンタを選んだため、%@については何も記録されませんでした。";
+"send.bed.left_wifi" = "何も記録されませんでした。このiPhoneから工房のコンピュータに接続できません。工房のWi-Fiに接続して、もう一度お試しください。";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "ペアリング済みの電話";
@@ -2217,6 +2240,34 @@
 "cloud.team.reason.bad_role" = "その役割はここでは付与できません。ショップのオーナーは常に1人です。";
 "cloud.team.reason.changed" = "ほかの人がたった今このメンバーの役割を変更しました。現在のチームを表示しています。";
 "cloud.team.reason.role_change" = "このショップでは役割の変更が多すぎます。しばらくしてからもう一度お試しください。";
+"cloud.ask.title" = "%@はあなたのショップですか？";
+"cloud.ask.title_same" = "この%@はあなたのショップですか？";
+"cloud.ask.title_unnamed" = "これはあなたのショップですか？";
+"cloud.ask.lead" = "同じショップかどうか、このiPhoneでは判断できません。続ける前に比べてください。";
+"cloud.ask.same_name" = "どちらも%@という名前ですが、別のショップの可能性があります。それぞれの最後のジョブを確認してください。";
+"cloud.ask.here" = "このiPhone（Macから）";
+"cloud.ask.there" = "Khayt Cloud";
+"cloud.ask.no_jobs" = "ジョブはまだありません";
+"cloud.ask.last" = "最後のジョブ：%@";
+"cloud.ask.fewer" = "Khayt Cloudのジョブは、このiPhoneより少なくなっています。";
+"cloud.ask.older" = "Khayt Cloudの最後のジョブは、このiPhoneの最後のジョブより古いものです。";
+"cloud.ask.yes" = "はい、%@を使う";
+"cloud.ask.yes_same" = "はい、この%@を使う";
+"cloud.ask.yes_unnamed" = "はい、このショップを使う";
+"cloud.ask.not_mine" = "自分のショップではない";
+"cloud.ask.foot" = "「はい」を選ぶと、このiPhoneのショップがKhayt Cloudのコピーに置き換わります。「自分のショップではない」を選ぶと、このiPhoneはKhayt Cloudからサインアウトし、ほかは何も変わりません。";
+"cloud.ask.edits_wait" = "このiPhoneでまだ送信されていない変更も、そのショップに送られます。";
+"cloud.ask.out_title" = "Khayt Cloudからサインアウトしました";
+"cloud.ask.out" = "%1$@からは何も追加されず、何も削除されていません。%2$@は引き続きこのiPhoneにあり、Macに接続されています。";
+"cloud.ask.out_unnamed" = "何も追加されず、何も削除されていません。ショップは引き続きこのiPhoneにあり、Macに接続されています。";
+"cloud.ask.pending" = "まだ同期していません。%@はあなたのショップですか？";
+"cloud.ask.pending_unnamed" = "まだ同期していません。Khayt Cloudのショップはあなたのものですか？";
+"cloud.ask.compare" = "2つのショップを比べる";
+"cloud.ask.other_book" = "%@には独自の記録があるため、このiPhoneで待機中の変更を入れることはできません。まずこのiPhoneをショップのWi-Fiに接続し、変更をMacに届けてください。オーナーの確認を待っている変更は、Macで回答が必要です。その後、もう一度この画面を開いてください。";
+"cloud.ask.other_book_unnamed" = "そのショップには独自の記録があるため、このiPhoneで待機中の変更を入れることはできません。まずこのiPhoneをショップのWi-Fiに接続し、変更をMacに届けてください。オーナーの確認を待っている変更は、Macで回答が必要です。その後、もう一度この画面を開いてください。";
+"cloud.ask.out_only" = "何も追加されず、何も削除されていません。";
+"cloud.ask.out_waiting_some" = "このiPhoneで行った変更は、引き続きMacを待っています。";
+"cloud.ask.mac_gone" = "そのMacがもうない場合は、設定 ▸ %1$@ ▸ %2$@ を選び、もう一度Khayt Cloudにサインインしてください。このiPhoneで待機中の変更は削除されます。";
 "expense.refused.bad_date" = "この日付は実在しない日です。レシートの日付を選んでください。何も保存されていません。";
 "exp.date.label" = "レシートの日付";
 "exp.date.not_real" = "この日付は実在しない日です。レシートの日付を選んでください。";
@@ -2412,6 +2463,20 @@
 "pair.copy_failed.body" = "ペアリングはできましたが、お店の帳簿がこのiPhoneに届きませんでした。帳簿がないと、Macから離れた場所では何も表示されません。";
 "pair.copy_failed.retry" = "もう一度試す";
 "pair.copy_failed.continue" = "帳簿なしで続ける";
+"pair.left.title_named" = "「%@」がまだこのiPhoneに残っています";
+"pair.left.title" = "ショップがまだこのiPhoneに残っています";
+"pair.left.remove_named" = "「%@」をこのiPhoneから削除";
+"pair.left.remove" = "このショップをこのiPhoneから削除";
+"pair.left.ask_named" = "「%@」をこのiPhoneから削除しますか？";
+"pair.left.ask" = "このショップをこのiPhoneから削除しますか？";
+"pair.left.nothing" = "このiPhoneはもう接続されていません。記録と画像を削除するか、下からもう一度接続してください。";
+"pair.left.unknown" = "ショップに届かなかった変更の数を確認できませんでした。送信するにはショップのMacともう一度ペアリングするか、ショップをこのiPhoneから削除してください。";
+"pair.left.warning" = "記録と画像がこのiPhoneから削除されます。";
+"pair.left.warning_unknown" = "送信されなかった変更の数を確認できませんでした。残っている場合はそれも削除され、元に戻せません。";
+"pair.left.confirm" = "このショップを削除";
+"pair.removed_named" = "「%@」はこのiPhoneから削除されました。お店のコンピュータがこのiPhoneをサインアウトさせました。";
+"pair.removed" = "ショップはこのiPhoneから削除されました。お店のコンピュータがこのiPhoneをサインアウトさせました。";
+"pair.other_shop_edits" = "この iPhone には前のショップの変更がまだ残っています。ここには送信されません。そのショップの Mac と再度ペアリングするか、下のボタンで削除してください：%@。";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@を%2$@に移動します";
@@ -2506,8 +2571,8 @@
 "dup.title" = "ジョブを複製";
 "dup.title.quote" = "見積もりを複製";
 "dup.project" = "プロジェクト";
-"dup.footer.job" = "Mac 上のショップのルールで価格を再計算します。パーツ・追加項目・メモは引き継ぎ、支払いと日付は引き継ぎません。";
-"dup.footer.quote" = "見積もりの複製は新しい見積もりで、Mac 上のショップのルールで価格を再計算します。";
+"dup.footer.job" = "お店のコンピュータにあるルールで価格を再計算します。パーツ・追加項目・メモは引き継ぎ、支払いと日付は引き継ぎません。";
+"dup.footer.quote" = "見積もりの複製は新しい見積もりで、お店のコンピュータにあるルールで価格を再計算します。";
 "dup.set_due" = "納期を設定";
 "dup.due" = "納期";
 "dup.machine" = "マシン";
@@ -2516,8 +2581,8 @@
 "dup.saving" = "複製中…";
 "dup.made.title" = "複製しました";
 "dup.made.total" = "合計";
-"dup.made.note" = "Mac が価格を計算しました。ジョブに追加されています。";
-"dup.made.quote_note" = "Mac が価格を計算しました。見積もりに追加されています。";
+"dup.made.note" = "お店のコンピュータが価格を計算しました。ジョブに追加されています。";
+"dup.made.quote_note" = "お店のコンピュータが価格を計算しました。見積もりに追加されています。";
 "dup.open_copy" = "複製を開く";
 "dup.bad_project" = "複製の名前は200文字以内にしてください。";
 "dup.bad_due" = "その納期は実在する日付ではありません。";
@@ -2528,12 +2593,27 @@
 "dup.voided" = "このジョブは無効化されたため複製できません。";
 "dup.no_parts" = "このジョブには複製するパーツがありません。";
 "dup.no_machine" = "そのマシンはもうショップにありません。";
-"dup.bad_field" = "Mac が複製を拒否しました。この iPhone の Khayt をアップデートしてください。";
-"dup.no_route" = "Mac はまだジョブを複製できません。Mac の Khayt をアップデートしてください。";
-"dup.refused" = "Mac が複製を拒否しました。";
-"dup.unknown" = "Mac から明確な応答がありません。複製は作成された可能性があります。もう一度複製すると同じリクエストが送られ、Mac が二重に作ることはありません。";
-"dup.key_reused" = "Mac が繰り返しのリクエストを拒否しました。何も複製されていません。もう一度お試しください。";
+"dup.bad_field" = "お店のコンピュータが複製を拒否しました。この iPhone の Khayt をアップデートしてください。";
+"dup.no_route" = "お店のコンピュータはまだジョブを複製できません。そちらの Khayt をアップデートしてください。";
+"dup.refused" = "お店のコンピュータが複製を拒否しました。";
+"dup.unknown" = "コンピュータからまだ明確な応答がありません。お店のWi‑Fiでもう一度お試しください。";
+"dup.key_reused" = "お店のコンピュータが繰り返しのリクエストを拒否しました。何も複製されていません。もう一度お試しください。";
 "dup.footer.job.here" = "この iPhone 上のショップのルールで価格を再計算します。パーツ・追加項目・メモは引き継ぎ、支払いと日付は引き継ぎません。";
 "dup.footer.quote.here" = "見積もりのコピーは新しい見積もりで、この iPhone 上のショップのルールで価格を再計算します。";
-"dup.made.note.here" = "この iPhone で価格を計算しました。ジョブに追加され、ほかの変更と一緒に Mac に送られます。";
-"dup.made.quote_note.here" = "この iPhone で価格を計算しました。見積もりに追加され、ほかの変更と一緒に Mac に送られます。";
+"dup.made.note.here" = "この iPhone で価格を計算しました。ジョブに追加され、ほかの変更と一緒にお店のコンピュータに送られます。";
+"dup.made.quote_note.here" = "この iPhone で価格を計算しました。見積もりに追加され、ほかの変更と一緒にお店のコンピュータに送られます。";
+"dup.held.note" = "前回の操作に明確な応答がありませんでした。お店のコンピュータが複製を作成した可能性があります。";
+"dup.held.safe" = "「もう一度確認」はこの内容をそのまま送ります。複製がすでにあれば、コンピュータはそれを表示し、二つ目は作りません。";
+"dup.held.old" = "前回の操作に明確な応答がなく、時間がたちすぎて確認できません。複製がジョブにあるか確認してください。";
+"dup.held.old.quote" = "前回の操作に明確な応答がなく、時間がたちすぎて確認できません。複製が見積もりにあるか確認してください。";
+"dup.held.sent" = "送信: %@";
+"dup.ask_again" = "もう一度確認";
+"dup.asking" = "確認中…";
+"dup.look" = "ジョブを見る";
+"dup.look.quote" = "見積もりを見る";
+"dup.discard" = "前回の操作を破棄";
+"dup.discard.title" = "前回の操作を破棄しますか？";
+"dup.discard.body" = "先にジョブを確認してください。複製がすでにある場合、もう一度複製すると二つになります。";
+"dup.discard.body.quote" = "先に見積もりを確認してください。複製がすでにある場合、もう一度複製すると二つになります。";
+"dup.discard.keep" = "残す";
+"dup.discard.yes" = "破棄";

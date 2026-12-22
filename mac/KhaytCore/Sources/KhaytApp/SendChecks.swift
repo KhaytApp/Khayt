@@ -137,6 +137,10 @@ enum SendChecks {
             let want = wantWord(f.want)
             return Line(title: words.callIt("mac.sc_colour", ["n": tool, "have": .string(f.have.map(loadedWord) ?? ""), "want": .string(want)]),
                         hint: words.callIt("mac.sc_load_hint", ["n": tool, "want": .string(want)]))
+        case "not-checked":
+            return Line(title: words.callIt("mac.sc_unnamed"), hint: words.callIt("mac.sc_sliced_hint", ["name": .string(printer)]))
+        case "not-sliced":
+            return Line(title: words.callIt("mac.send_not_sliced"))
         case "head-not-reported":
             return Line(title: words.callIt("mac.sc_not_reported", ["n": tool]), hint: words.callIt("mac.sc_not_checked"))
         default:

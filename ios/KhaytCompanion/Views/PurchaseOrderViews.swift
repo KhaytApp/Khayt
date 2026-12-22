@@ -9,9 +9,10 @@ import KhaytCore
 struct OnOrderCard: View {
     let orders: [PhonePurchaseOrder]
     let mayChange: Bool
-    /// On the shop's Wi-Fi (the Mac answers): PO writes are LAN-only in v1.
-    /// Away, the buttons stay and say why they wait (Figma 558:3 · D).
-    var onWifi = true
+    /// Why the buttons wait: away from the shop's Wi-Fi (PO writes are LAN-only
+    /// in v1), or a Mac too old to take them. They stay, and say so
+    /// (Figma 558:3 · D).
+    var blocked: String?
     var receive: (PhonePurchaseOrder) -> Void
     var close: (PhonePurchaseOrder) -> Void
 
@@ -33,8 +34,8 @@ struct OnOrderCard: View {
                     Rectangle().fill(KhaytDesign.hairline).frame(height: 1)
                 }
             }
-            if mayChange, !onWifi {
-                Label(L10n.tr("po.wifi.receive"), systemImage: "wifi")
+            if mayChange, let blocked {
+                Label(blocked, systemImage: [L10n.tr("po.old_computer"), L10n.tr("po.old_mac")].contains(blocked) ? "desktopcomputer" : "wifi")
                     .font(.khayt(12.5, .medium, relativeTo: .footnote))
                     .foregroundStyle(KhaytDesign.note)
                     .fixedSize(horizontal: false, vertical: true)
@@ -68,7 +69,7 @@ struct OnOrderCard: View {
                         .font(.khayt(13, .semibold, relativeTo: .footnote))
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .disabled(!onWifi)
+                        .disabled(blocked != nil)
                 }
             }
         }
@@ -77,12 +78,12 @@ struct OnOrderCard: View {
         .contextMenu {
             if mayChange {
                 Button(L10n.tr("po.close_po"), systemImage: "checkmark.circle") { close(order) }
-                    .disabled(!onWifi)
+                    .disabled(blocked != nil)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityActions {
-            if mayChange, onWifi { Button(L10n.tr("po.close_po")) { close(order) } }
+            if mayChange, blocked == nil { Button(L10n.tr("po.close_po")) { close(order) } }
         }
     }
 
@@ -122,7 +123,7 @@ struct ReceiveGoodsSheet: View {
 
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
-    @State private var amountText = ""
+    @State private var amountText: String
     @State private var notes = ""
     @State private var lot = ""
     @State private var billNumber = ""
@@ -131,8 +132,25 @@ struct ReceiveGoodsSheet: View {
     @State private var verdict = "none"
     @State private var consumable: Bool?
     @State private var currency: String?
+    /// What the rule would book for `amount`; nil until it has answered.
+    @State private var cost: Double?
     @State private var problem: String?
     @State private var busy = false
+
+    /// Opens on what is still to come, from the first frame: filled in later
+    /// it read as typed, and Cancel asked "Discard changes?" of a sheet
+    /// nobody had touched (week-52 review).
+    init(order: PhonePurchaseOrder, onDone: @escaping (String) -> Void) {
+        self.order = order
+        self.onDone = onDone
+        _amountText = State(initialValue: Self.opening(order))
+    }
+
+    static func opening(_ order: PhonePurchaseOrder) -> String {
+        guard order.outstanding > 0 else { return "" }
+        return order.outstanding.formatted(.number.locale(Locale(identifier: "en_US_POSIX"))
+            .grouping(.never).precision(.fractionLength(0...2)))
+    }
 
     private var amount: Double { PhoneCalculator.number(amountText) }
     private var bill: PurchaseOrderBook.Bill {
@@ -191,9 +209,9 @@ struct ReceiveGoodsSheet: View {
                 }
                 Section {
                     if let rate = order.unitPrice, rate > 0 {
-                        // A preview of the rule's figure; the expense itself is
-                        // the rule's (`lib/purchase-orders.js receive`).
-                        Text(L10n.tr("po.amount") + " " + Money.text((amount * rate * 100).rounded() / 100, currency))
+                        // The rule's own figure (`lib/purchase-orders.js
+                        // receive`), as the expense will carry it.
+                        Text(L10n.tr("po.amount") + " " + (cost.map { Money.text($0, currency) } ?? "…"))
                             .monospacedDigit()
                     } else {
                         Text(L10n.tr("po.no_price")).foregroundStyle(KhaytDesign.note)
@@ -217,13 +235,13 @@ struct ReceiveGoodsSheet: View {
                 }
             }
             .task(id: bill) { verdict = await api.billVerdict(on: order, bill: bill) }
+            .task(id: amount) {
+                let said = await api.receiptCost(of: order, quantity: amount)
+                if !Task.isCancelled { cost = said }
+            }
             .task {
                 consumable = await api.ordersAConsumable(order)
                 currency = await api.shopCurrency()
-                if amountText.isEmpty, order.outstanding > 0 {
-                    amountText = order.outstanding.formatted(.number.locale(Locale(identifier: "en_US_POSIX"))
-                        .grouping(.never).precision(.fractionLength(0...2)))
-                }
             }
         }
     }
@@ -244,6 +262,12 @@ struct ReceiveGoodsSheet: View {
         do {
             try await api.receiveGoods(orderId: order.id, quantity: amount, notes: notes, lot: lot, bill: bill)
             onDone(L10n.tr("po.received_toast"))
+            dismiss()
+        } catch let back as KhaytAPIClient.ReceiveTakenBack {
+            // Closed, not left filled in: the order may hold this delivery
+            // already (received on the computer too), and one more tap on
+            // the same figures would receive it twice.
+            onDone(back.line)
             dismiss()
         } catch {
             problem = ErrorWords.say(error)

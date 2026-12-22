@@ -24,7 +24,7 @@ extension KhaytAPIClient {
     }
 
     func portalMessages(token: String) async throws -> [PortalMessage] {
-        guard let cloud else { throw KhaytAPIError.server(L10n.tr("cloud.signed_out")) }
+        guard let cloud = cloudShop else { throw KhaytAPIError.server(cloudShopWords) }
         let request = try CloudReader.request(
             CloudReader.Connection(url: cloud.url, shopId: cloud.shopId, storedToken: ""),
             token: cloud.token, method: "GET", tail: "/published/" + Self.segment(token) + "/messages")
@@ -37,7 +37,7 @@ extension KhaytAPIClient {
     }
 
     func replyOnPortal(token: String, text: String) async throws {
-        guard let cloud else { throw KhaytAPIError.server(L10n.tr("cloud.signed_out")) }
+        guard let cloud = cloudShop else { throw KhaytAPIError.server(cloudShopWords) }
         guard cloud.canWrite else { throw KhaytAPIError.server(L10n.tr("portal.reply.viewer")) }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }

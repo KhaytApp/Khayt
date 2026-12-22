@@ -241,6 +241,20 @@ final class InvoiceOwnerTests: XCTestCase {
         XCTAssertEqual(try book.read()["settings"], settingsBefore, "no counter moved")
     }
 
+    /// A job taken from the waiting list never got its invoice number: it named
+    /// no computer to number it (review of Dec 22, M5).
+    func testAJobTakenFromTheWaitingListNamesItsComputer() throws {
+        let book = try emptyBook()
+        try book.edit(BookEdit(.test)) { $0["waitingList"] = .array([.object(["id": .string("W-1"), "project": .string("Bracket")])]) }
+        var draft = NewOrderDraft()
+        draft.project = "Bracket"; draft.price = "50"
+        let job = try BookWriter(book: book).takeWaiting(id: "W-1", draft: draft, machines: [], owner: Self.pc)
+        XCTAssertEqual(job["numberOwed"], .string(Self.pc))
+        guard case .array(let log)? = try book.read()["printLog"], case .object(let kept)? = log.first else { return XCTFail("no job") }
+        XCTAssertEqual(kept["numberOwed"], .string(Self.pc), "and the book's copy")
+        XCTAssertNil(kept["invoiceNumber"])
+    }
+
     func testADuplicateNamesItsComputerAndAQuoteCopyDoesNot() async throws {
         let book = try emptyBook()
         let engine = try BookReader.appWideEngine()
@@ -372,6 +386,8 @@ final class InvoiceOwnerTests: XCTestCase {
         XCTAssertTrue(client.contains("InvoiceOwner.note(o, identity: credential.identityKey)"),
                       "the owner is learned only from the verified answer")
         XCTAssertTrue(client.contains("addOrder(draft, machines: machines, owner: invoiceNumberOwner)"))
+        XCTAssertTrue(client.contains("owner = invoiceNumberOwner\n"))
+        XCTAssertTrue(client.contains("takeWaiting(id: id, draft: order, machines: machines, owner: owner)"))
         let dup = try String(contentsOf: services.appending(path: "KhaytAPIClient+Duplicate.swift"), encoding: .utf8)
         XCTAssertTrue(dup.contains("owner: invoiceNumberOwner"))
         XCTAssertTrue(client.contains("InvoiceOwner.ownJobs(EditJournal.read(book))"),

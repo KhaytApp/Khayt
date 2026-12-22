@@ -114,7 +114,7 @@ final class LiveChannel: ObservableObject {
     /// Open it if there is a cloud to open it to; close it otherwise.
     func setActive(_ active: Bool) {
         wanted = active
-        if active, api.cloud != nil, !api.cloudNeedsSignIn {
+        if active, api.cloudShop != nil, !api.cloudNeedsSignIn {
             guard task == nil else { return }
             task = Task { [weak self] in await self?.run() }
         } else {
@@ -139,7 +139,7 @@ final class LiveChannel: ObservableObject {
         var delay: Double = 5
         var refused = false
         while !Task.isCancelled {
-            guard let session = api.cloud else { break }
+            guard let session = api.cloudShop else { break }
             var retryAfter: Double?
             do {
                 var request = try CloudReader.request(

@@ -159,9 +159,12 @@ struct LanPhonePrinterSendTests {
         try await withPerfBook(PerfBook.synthesize(models: 1)) { shop, _ in
             shop.phoneSends = PhoneSendLog(memoryOnly: true)
             shop.lockDefaults = UserDefaults(suiteName: "khayt.lock.test.\(UUID().uuidString)")!
-            await shop.useLockFixture(operators: OperatorLockTests.staff(), settings: ["operatorLockEnabled": .bool(true)])
-            // In memory only, and with no address: nothing here can reach a printer.
-            shop.machines = [try MjpegStreamTests.machine(#"{"id":"PM1","name":"P","printerApi":{"type":"moonraker"}}"#)]
+            let staff = OperatorLockTests.staff()
+            // With no address: nothing here can reach a printer.
+            try await Self.inBook(shop, printer: #"{"id":"PM1","name":"P","printerApi":{"type":"moonraker"}}"#) { root in
+                root["operators"] = .array(staff)
+                Self.set(&root, ["operatorLockEnabled": .bool(true)])
+            }
             #expect(shop.lockInForce && shop.signedIn == nil)
             #expect(!shop.printerAllows("send"), "the Mac's own lock still closes its own Send")
             // Past every role question, to the job: before, this was 403 role-scope.
@@ -169,10 +172,9 @@ struct LanPhonePrinterSendTests {
             #expect(status == 404 && Self.json(text)["reason"] == .string("no-job"), "\(text)")
             // The relayed role is the one asked: an operator with Send, yes; a shop that took it away, no.
             #expect(shop.relayedRoleAllows("operator", verb: "send"))
-            await shop.useLockFixture(operators: OperatorLockTests.staff(), settings: [
-                "operatorLockEnabled": .bool(true),
-                "roleLimits": .object(["operator": .object(["printers": .object(["send": .bool(false)])])]),
-            ])
+            try await Self.inBook(shop) { root in
+                Self.set(&root, ["roleLimits": .object(["operator": .object(["printers": .object(["send": .bool(false)])])])])
+            }
             #expect(!shop.relayedRoleAllows("operator", verb: "send"))
             let c = CloudPrinterCommands.Command(id: "r", machineId: "PM1", verb: .pause, role: "operator", account: "shop")
             #expect(c.printerVerb == "control")
@@ -189,6 +191,33 @@ struct LanPhonePrinterSendTests {
         _ = try await LanConnectorRoutesTests.call(bench, phone, "POST", "/api/printer/M1/send", body: Data("nope".utf8))
         #expect(bench.sendCalls.calls == ["send M1 nil", "send M1 nil"])
         #expect(PhonePrinterSend.readBody(nil) == .bad(field: nil))
+    }
+
+    /// What a test needs, in the test's own BOOK and read back from there, never only in
+    /// memory: background work after a load (part ids, slicer figures) reloads the book when
+    /// it is done, and on a slow machine that took away a printer put up by hand, in the
+    /// middle of the test (CI, twice on Dec 22). Every reload keeps what is in the book.
+    ///
+    /// Written after `withPerfBook` opened it, which refuses a book that reaches a printer:
+    /// its `reachesOutOnLoad` stays off, and `printer` has no address, or a public one that
+    /// the upload refuses before any network.
+    static func inBook(_ shop: Shop, printer: String? = nil,
+                       _ change: @escaping @Sendable (inout [String: JSONValue]) -> Void = { _ in }) async throws {
+        #expect(!shop.reachesOutOnLoad)
+        let build = try #require(shop.source.build)
+        let row = try printer.map { try JSONValue.decode(JSONValue.self, from: Data($0.utf8)) }
+        try await StoreWriter.updateOffMain(build) { root in
+            if let row { root["machines"] = .array([row]) }
+            change(&root)
+        }
+        await shop.load(shop.source)
+        if row != nil { try #require(shop.machines.count == 1 && shop.machineRows.count == 1) }
+    }
+
+    nonisolated static func set(_ root: inout [String: JSONValue], _ more: [String: JSONValue]) {
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = root["settings"] { settings = s }
+        root["settings"] = .object(settings.merging(more) { $1 })
     }
 
     // MARK: - The rules, on the sample book (no printer is reached)

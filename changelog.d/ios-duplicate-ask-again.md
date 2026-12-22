@@ -1,0 +1,1 @@
+- iPhone: when Duplicate job gets no clear answer, the sheet now shows what was sent. **Ask again** sends exactly that, and the shop's computer shows the copy if it already made it. **Discard my last try** starts over. After 24 hours it is no longer sent again; look in Jobs first.

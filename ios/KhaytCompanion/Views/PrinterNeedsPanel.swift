@@ -46,7 +46,7 @@ struct PrinterNeedsPanel: View {
             note = nil
             CompanionHaptics.success()
         } else {
-            note = reply.sentence
+            note = reply.bedClearSentence
             CompanionHaptics.warning()
         }
     }

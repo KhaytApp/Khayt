@@ -2661,6 +2661,12 @@ final class Shop {
     var pendingSend: PendingHold?
     /// What the last send said, beside the button that made it.
     var sendNote: String?
+    /// Files Khayt sliced for a printer and could not tell whose they were, so did not
+    /// send, with what they call their printer: the Send sheet asks next time (`ForeignPrinter`).
+    var unsureSends: [String: UnsureSend] = [:]
+    /// Tests only: takes the upload's place, so a send can be followed to its end
+    /// without a printer. Given the file whose bytes would go, and whether it starts.
+    @ObservationIgnored var uploadInstead: ((URL, Bool, Machine) async throws -> PrinterSend.Sent)?
     /// The machine a model is being sliced for, while the slicer runs
     /// (`Shop+PrintPrep.swift`).
     var slicingFor: String?
@@ -4247,6 +4253,8 @@ final class Shop {
     /// What the last conversion had to say, and whether one is running.
     var convertNote: String?
     var convertProblem: String?
+    /// What finished conversions asked the shop to check (`ConversionWarnings`).
+    var convertWarnings: [ConversionWarning] = []
     var converting = false
 
     /// The ids of the spools running low — the shared rule's answer, asked

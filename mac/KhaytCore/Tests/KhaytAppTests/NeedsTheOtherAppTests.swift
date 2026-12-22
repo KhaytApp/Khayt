@@ -94,6 +94,10 @@ struct NeedsTheOtherAppTests {
             "Runs in the Windows and Linux app for now",            // ai.*
             "Do it in Khayt so it is sent",                         // outbound.*
             "Another app has this book open",                       // not a gap: a lock
+            // Not gaps: "in Khayt" is THIS app. The model is set in its own printer sheet
+            // (MachineSheet, held below).
+            "{name} has no printer model in Khayt. Set it in the printer's settings",
+            "To stop being asked, set the exact printer model of {name}",
             // The SAME gap as the line above it, said on a second screen: a
             // campaign is email, and email on an SMTP shop is `outbound.email.smtp`.
             // Two sentences, one dependency — so this is not a new Gap.
@@ -112,6 +116,11 @@ struct NeedsTheOtherAppTests {
             Either add a Gap with an honest `why`, or — better — the sentence is \
             stale and this app already does it.
             """))
+    }
+
+    @Test("the printer's model, which two sentences ask for, is set in this app")
+    func thePrinterModelIsSetHere() throws {
+        #expect(try SmartPlugTests.source("MachineSheet.swift").contains("mac.mach_model_machine"))
     }
 
     @Test("the list itself is honest: nothing on it is already done")

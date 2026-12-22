@@ -163,6 +163,111 @@ struct ConverterTests {
 
     static func engine() throws -> KhaytEngine { try KhaytEngine() }
 
+    @Test("a refusal with a code is said in the shop's language", arguments: ["unclear_filaments", "two_nozzles"])
+    @MainActor func refusals(code: String) async throws {
+        let failure = Converter.Failure(code: code, error: "English")
+        #expect(failure == (code == "two_nozzles" ? .twoNozzles("English") : .unclearFilaments("English")))
+        #expect(Converter.Failure(code: nil, error: "why") == .refused("why"))
+        #expect(Converter.Failure(code: "not-3mf", error: "why") == .refused("why"))
+        // Said in all nine languages, and nowhere as the key or as the English that a
+        // missing word falls back to.
+        let engine = try Self.engine()
+        var said: [String: String] = [:]
+        for language in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh"] {
+            let words = Words()
+            await words.load(language, engine: engine)
+            said[language] = failure.said(words)
+        }
+        for (language, sentence) in said {
+            #expect(!sentence.isEmpty && sentence != "conv." + code, Comment(rawValue: language))
+            #expect(language == "en" || sentence != said["en"], Comment(rawValue: language))
+        }
+    }
+
+    /// `held` in test/fixtures/foreign-gcode-vectors.json: a Bambu with two nozzles is refused
+    /// from any other model, when the printer is picked and again when it is converted.
+    @Test("a printer Khayt can't convert to is refused when it is picked, and no file is made")
+    func twoNozzles() async throws {
+        let dir = Self.temp()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = (0..<5).reduce(URL(filePath: #filePath)) { u, _ in u.deletingLastPathComponent() }
+        guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: repo.appending(path: "test/fixtures/foreign-gcode-vectors.json"))),
+              case .array(let rows)? = root["held"] else { Issue.record("no cases"); return }
+        #expect(rows.count >= 25)
+        let engine = try Self.engine()
+        for (n, row) in rows.enumerated() {
+            guard case .object(let o) = row, case .string(let name)? = o["name"], case .string(let from)? = o["from"], case .object(let to)? = o["target"] else { Issue.record("\(row)"); continue }
+            var refused: String?
+            if case .string(let c)? = o["code"] { refused = c }
+            let source = dir.appending(path: "in\(n).3mf"), out = dir.appending(path: "out\(n).3mf")
+            try ZipWrite.archive([
+                .init("[Content_Types].xml", Data("<Types/>".utf8)),
+                .init("3D/3dmodel.model", Data("<model><metadata name=\"Application\">BambuStudio-02.03.00.70</metadata><resources><object id=\"1\"><mesh><vertices><vertex x=\"0\" y=\"0\" z=\"0\"/><vertex x=\"9\" y=\"0\" z=\"0\"/><vertex x=\"0\" y=\"9\" z=\"0\"/></vertices><triangles><triangle v1=\"0\" v2=\"1\" v3=\"2\"/></triangles></mesh></object></resources><build><item objectid=\"1\"/></build></model>".utf8)),
+                .init("Metadata/project_settings.config", try JSONEncoder().encode(JSONValue.object([
+                    "printer_model": .string(from), "filament_colour": .array([.string("#000000"), .string("#FFFFFF")]), "filament_type": .array([.string("PLA"), .string("PLA")])]))),
+            ]).write(to: source)
+            let target: [String: JSONValue] = o["custom"] == .bool(true) ? ["targetProfile": .object(to)] : ["targetId": to["id"] ?? .null]
+            let preview = try await Converter.preview(source, target: target, bounds: nil, plans: false, engine: engine)
+            #expect(preview.ok == (refused == nil) && preview.code == refused, "\(name)")
+            do {
+                _ = try await Converter.convert(source, into: out, options: target, engine: engine)
+                #expect(refused == nil, "\(name)")
+            } catch Converter.Failure.twoNozzles { #expect(refused == "two_nozzles", "\(name)") }
+            #expect(FileManager.default.fileExists(atPath: out.path) == (refused == nil), "\(name)")
+        }
+    }
+
+    /// The settings of one case of the converter's own vectors, in a file.
+    static func layoutCase(at url: URL, where wanted: ([String: JSONValue]) -> Bool) throws {
+        let repo = (0..<5).reduce(URL(filePath: #filePath)) { u, _ in u.deletingLastPathComponent() }
+        let data = try Data(contentsOf: repo.appending(path: "test/fixtures/filament-layout-vectors.json"))
+        guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: data),
+              case .array(let cases)? = root["cases"] else { throw Converter.Failure.notOurs }
+        let rows = cases.compactMap { row -> [String: JSONValue]? in if case .object(let o) = row { return o }; return nil }
+        guard case .object(var config)? = rows.first(where: wanted)?["config"] else { throw Converter.Failure.notOurs }
+        config["printer_model"] = .string("Bambu Lab X1 Carbon")
+        try ZipWrite.archive([
+            .init("[Content_Types].xml", Data("<?xml version=\"1.0\"?><Types/>".utf8)),
+            .init("3D/3dmodel.model", Data("""
+                <model unit="millimeter"><resources><object id="1" type="model"><mesh><vertices>\
+                <vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices>\
+                <triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object></resources>\
+                <build><item objectid="1"/></build></model>
+                """.utf8)),
+            .init("Metadata/project_settings.config", try JSONEncoder().encode(JSONValue.object(config))),
+        ]).write(to: url)
+    }
+
+    @Test("each filament keeps its own temperature and flow limit when Bambu Studio wrote two of each")
+    func ownTemperatures() async throws {
+        let dir = Self.temp()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appending(path: "in.3mf"), out = dir.appending(path: "out.3mf")
+        try Self.layoutCase(at: source) { $0["name"] == .string("PLA, PETG, TPU, PLA from Bambu Studio 2.x: each keeps its own standard value") }
+        _ = try await Converter.convert(source, into: out, options: ["targetId": .string("snapmaker-u1")], engine: try Self.engine())
+        let entry = try #require(try Zip.entries(of: out).first { $0.name == "Metadata/project_settings.config" })
+        let config = try JSONDecoder().decode([String: JSONValue].self, from: try Zip.data(of: entry, in: out))
+        func row(_ values: [String]) -> JSONValue { .array(values.map(JSONValue.string)) }
+        #expect(config["nozzle_temperature"] == row(["220", "245", "230", "215"]))
+        #expect(config["filament_max_volumetric_speed"] == row(["21", "16", "3.6", "12"]))
+    }
+
+    @Test("a file that does not say whose its temperatures are is not converted, and nothing is written")
+    func unclearWritesNothing() async throws {
+        let dir = Self.temp()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appending(path: "in.3mf"), out = dir.appending(path: "out.3mf")
+        try Self.layoutCase(at: source) { $0["unclear"] == .bool(true) }
+        let engine = try Self.engine()
+        do {
+            _ = try await Converter.convert(source, into: out, options: ["targetId": .string("snapmaker-u1")], engine: engine)
+            Issue.record("converted")
+        } catch Converter.Failure.unclearFilaments {
+        } catch { Issue.record(error) }
+        #expect(!FileManager.default.fileExists(atPath: out.path))
+    }
+
     @Test("a 3MF converts, and comes back a readable 3MF")
     func roundTrip() async throws {
         let dir = Self.temp()
@@ -235,6 +340,36 @@ struct ConverterTests {
             .first { $0.name == "Metadata/project_settings.config" })
         let text = String(decoding: try Zip.data(of: entry, in: out), as: UTF8.self)
         #expect(!text.contains("Original Prusa MK4"), "the source printer survived the retarget")
+    }
+
+    @Test("nothing of the old printer's that could run stays in a converted file: its sliced plate, its preset, G-code typed in at a height")
+    func oldPrinterLeavesNothing() async throws {
+        let dir = Self.temp()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appending(path: "in.3mf"), out = dir.appending(path: "out.3mf")
+        let old = "M1002 gcode_claim_action : 1"
+        func text(_ s: String) -> Data { Data(s.utf8) }
+        try ZipWrite.archive([
+            .init("[Content_Types].xml", text("<Types/>")), .init("3D/3dmodel.model", text("<model><resources/><build/></model>")),
+            .init("Metadata/project_settings.config", text(##"{"printer_model":"Bambu Lab A1","printer_settings_id":"Bambu Lab A1 0.4 nozzle","filament_colour":["#FF0000"],"filament_type":["PLA"],"machine_start_gcode":"\##(old)"}"##)),
+            .init("Metadata/machine_settings_1.config", text(#"{"machine_start_gcode":"\#(old)"}"#)),
+            .init("Metadata/filament_settings_1.config", text(#"{"inherits":"Bambu PLA Basic @BBL A1","filament_start_gcode":["\#(old)"]}"#)),
+            .init("Metadata/custom_gcode_per_layer.xml", text(#"<custom_gcodes_per_layer><plate><layer top_z="5" type="4" extra="\#(old)" gcode="\#(old)"/><layer top_z="7" type="0" gcode="tool_change"/></plate></custom_gcodes_per_layer>"#)),
+            .init("Metadata/slice_info.config", text(#"<config><plate><metadata key="printer_model_id" value="N2S"/><metadata key="prediction" value="4000"/></plate></config>"#)),
+            .init("Metadata/plate_1.gcode", text(old)), .init("Metadata/plate_1.gcode.md5", text("0")),
+        ]).write(to: source)
+        _ = try await Converter.convert(source, into: out, options: ["targetId": .string("snapmaker-u1")], engine: try Self.engine())
+        let entries = try Zip.entries(of: out)
+        #expect(!entries.contains { $0.name.contains("plate_1.gcode") || $0.name.contains("machine_settings_1") })
+        for entry in entries {
+            let said = String(decoding: try Zip.data(of: entry, in: out), as: UTF8.self)
+            #expect(!said.contains("gcode_claim_action") && !said.contains("N2S") && !said.contains("prediction"), "\(entry.name)")
+        }
+        let layers = try #require(entries.first { $0.name == "Metadata/custom_gcode_per_layer.xml" })
+        #expect(String(decoding: try Zip.data(of: layers, in: out), as: UTF8.self).contains("tool_change"), "a colour change stays")
+        let facts = await ForeignPrinter.facts(out)
+        #expect(facts.sliced == false && facts.carries == nil)
     }
 
     /// A colour plan rewrites the paint codec inside the mesh, so for those

@@ -231,14 +231,16 @@ extension KhaytAPIClient {
 
     var showsTeam: Bool { PhoneTeam.shows(cloudRole: cloud?.role, sample: isSampleShop) }
 
-    private func teamConnection() -> (CloudReader.Connection, String)? {
-        guard let cloud else { return nil }
+    /// Throws while the shop is in question: its members are not this shop's.
+    private func teamConnection() throws -> (CloudReader.Connection, String) {
+        guard cloud != nil else { throw PhoneTeam.Refused(code: .signedOut) }
+        guard let cloud = cloudShop else { throw KhaytAPIError.server(cloudShopWords) }
         return (CloudReader.Connection(url: cloud.url, shopId: cloud.shopId, storedToken: ""), cloud.token)
     }
 
     /// The members as the cloud keeps them.
     func teamMembers() async throws -> [CloudTeam.Member] {
-        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        let (connection, token) = try teamConnection()
         do {
             return try await CloudTeam.members(connection, token: token, fetch: { try await CloudReader.session.data(for: $0) })
         } catch let refusal as CloudTeam.Refusal {
@@ -251,44 +253,47 @@ extension KhaytAPIClient {
     /// The signed-in devices (the owner and managers). Refusals come back as
     /// `CloudTeam.Refusal`, for `PhoneTeam.said`.
     func teamDevices() async throws -> [CloudTeam.Device] {
-        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        let (connection, token) = try teamConnection()
         return try await CloudTeam.devices(connection, token: token, fetch: teamFetch)
     }
 
     /// Invite `email` as `role`; answers whether the cloud could email the code.
     func teamInvite(_ email: String, role: String) async throws -> Bool {
-        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        let (connection, token) = try teamConnection()
         return try await CloudTeam.invite(email, role: role, connection, token: token, fetch: teamFetch)
     }
 
     func teamRemove(_ email: String) async throws {
-        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        let (connection, token) = try teamConnection()
         try await CloudTeam.remove(email, connection, token: token, fetch: teamFetch)
     }
 
     /// Give `email` another role; the caller reads the members again.
     @discardableResult
     func teamSetRole(_ email: String, role: String) async throws -> CloudTeam.RoleChange {
-        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        let (connection, token) = try teamConnection()
         return try await CloudTeam.setRole(email, role: role, connection, token: token, fetch: teamFetch)
     }
 
     func teamSignOut(device id: String) async throws {
-        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+        let (connection, token) = try teamConnection()
         try await CloudTeam.signOut(device: id, connection, token: token, fetch: teamFetch)
     }
 
     /// Leave the shop with the member's own password, then sign this phone out
-    /// of Khayt Cloud: the cloud has revoked its token. The password is passed
-    /// straight to the request and kept nowhere.
-    func teamLeave(password: String) async throws {
-        guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
+    /// as Sign out does (`leaveCloud`): with no Mac paired the shop's book,
+    /// pictures and traces go too. Signing out alone left all of it on a phone
+    /// whose person had just left, with Settings out of reach (review of Dec
+    /// 22, M6). The page has said what is unsent before asking. The password
+    /// is passed straight to the request and kept nowhere.
+    func teamLeave(password: String, saidItWipes: Bool) async throws {
+        let (connection, token) = try teamConnection()
         try await CloudTeam.leave(password: password, connection, token: token, fetch: teamFetch)
-        signOutOfCloud()
+        leaveCloud(saidItWipes: saidItWipes)
     }
 
     func setCameras(email: String, allowed: Bool) async -> MemberCameras.Answer {
-        guard let (connection, token) = teamConnection() else { return .refused(.signedOut) }
+        guard let (connection, token) = try? teamConnection() else { return .refused(.signedOut) }
         return await CloudTeam.setCameras(email, allowed: allowed, connection, token: token,
                                           fetch: { try await CloudReader.session.data(for: $0) })
     }

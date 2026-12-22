@@ -133,7 +133,7 @@ extension KhaytAPIClient {
     /// Best effort, like `registerForPush`: a refusal leaves the activity
     /// running on the countdown it already has. A viewer is never registered.
     func putLiveActivityToken(kind: LiveActivityTokenKind, hex: String, machineId: String?) async {
-        guard let session = cloud, session.canWrite,
+        guard let session = cloudShop, session.canWrite,
               var request = try? CloudReader.request(
                 CloudReader.Connection(url: session.url, shopId: session.shopId, storedToken: ""),
                 token: session.token, method: "PUT", tail: "/live-activity/tokens") else { return }
@@ -147,7 +147,7 @@ extension KhaytAPIClient {
     /// `session` for a withdrawal after a sign-out (`forgetShop`); otherwise
     /// the sign-in the client holds.
     func deleteLiveActivityToken(hex: String, session given: CloudSession? = nil) async {
-        guard let session = given ?? cloud,
+        guard let session = given ?? cloudShop,
               let request = try? CloudReader.request(
                 CloudReader.Connection(url: session.url, shopId: session.shopId, storedToken: ""),
                 token: session.token, method: "DELETE", tail: "/live-activity/tokens/" + hex) else { return }

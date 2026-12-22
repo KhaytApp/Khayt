@@ -1,1 +1,0 @@
-- Receiving a purchase order from a window left open no longer books the same delivery twice when another device received it meanwhile. Nothing is written, and the window says the order changed.

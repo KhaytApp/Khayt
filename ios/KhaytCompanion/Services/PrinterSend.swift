@@ -225,15 +225,25 @@ enum PrinterSend {
             case "printing": return "send.done.printing"
             case "sent": return "send.done.sent"
             case "sending": return "send.sending"
-            case "failed": return a.reason == "refused" ? "printer.refused" : "send.why.failed"
+            // A send that ended badly, a refused start kept under its id
+            // included: the words of its reason. A reason this table does not
+            // know says neither that it started nor that it did not.
+            case "failed": return refusalKey(a) ?? "send.why.start_unknown"
             default: return "send.why.unreadable"
             }
         }
+        return refusalKey(a) ?? "send.why.unreadable"
+    }
+
+    /// The key for a refusal's reason and why, nil for one this table does not know.
+    private static func refusalKey(_ a: Answer) -> String? {
         switch a.reason {
         case "start-refused":
             switch a.why {
             case "bed-not-clear": return "send.why.bed_not_clear"
             case "bed-unknown": return "send.why.bed_unknown"
+            // Taken, then too late at the last look before the start.
+            case "stale": return "send.why.stale"
             default: return "send.why.not_idle"
             }
         case "blocked": return "send.why.blocked"
@@ -246,7 +256,14 @@ enum PrinterSend {
         case "not-found": return "printer.why.not_found"
         case "not-connected", "not-watched": return "printer.why.not_connected"
         case "refused": return "printer.refused"
-        case "send-failed": return "send.why.failed"
+        case "send-failed":
+            // Refused before any upload: the computer could not record the send.
+            switch a.why {
+            case "not-saved": return "send.why.not_saved"
+            case "log-damaged": return "send.why.log_damaged"
+            case "log-unreadable": return "send.why.log_unreadable"
+            default: return "send.why.failed"
+            }
         case "device-key-required": return "printer.why.device"
         case "role-scope": return "printer.why.role"
         case "read-only": return "printer.why.read_only"
@@ -259,14 +276,17 @@ enum PrinterSend {
         case "no-answer": return "printer.why.no_answer"
         case "unreachable": return "printer.why.unreachable"
         case "no-computer": return "send.why.no_computer"
-        default: return "send.why.unreadable"
+        default: return nil
         }
     }
 
     /// The sentence to show, the printer's name or the printer's own words
     /// filled in where the key takes them.
-    static func sentence(_ a: Answer, printer: String) -> String {
-        let k = key(a)
+    /// `start`: whether the send asked for one. A file sent alone never
+    /// starts, so there the doubt is only whether it arrived.
+    static func sentence(_ a: Answer, printer: String, start: Bool = true) -> String {
+        var k = key(a)
+        if k == "send.why.start_unknown", !start { k = "send.why.file_unknown" }
         switch k {
         case "send.done.sent", "send.done.printing", "send.sending": return L10n.format(k, printer)
         case "printer.refused": return L10n.format(k, a.message ?? "")
@@ -281,6 +301,35 @@ enum PrinterSend {
             return m.isEmpty ? L10n.tr(k) : L10n.tr(k) + " " + m
         default: return L10n.tr(k)
         }
+    }
+
+    /// The bed's reason a start may not go, or nil when the bed is not what
+    /// stops it: from a send refused for it (on arrival, or at the last look
+    /// before the start), else from the files list.
+    static func bedWhy(_ result: Answer?, _ p: PrinterNow?) -> String? {
+        if let result, result.reason == "start-refused", !result.ok || result.state == "failed",
+           let why = result.why, isBed(why) { return why }
+        guard let p, !p.mayStart, let why = p.why, isBed(why) else { return nil }
+        return why
+    }
+
+    private static func isBed(_ why: String) -> Bool { why == "bed-not-clear" || why == "bed-unknown" }
+
+    /// The words for `bedWhy`. "Tap Bed is clear" is said only where the
+    /// button is; elsewhere, that it takes someone at the printer.
+    static func bedNote(_ why: String, canClear: Bool) -> String {
+        switch (why, canClear) {
+        case ("bed-unknown", true): return L10n.tr("send.why.bed_unknown")
+        case ("bed-unknown", false): return L10n.tr("send.bed.away_unknown")
+        case (_, true): return L10n.tr("send.why.bed_not_clear")
+        case (_, false): return L10n.tr("send.bed.away_changed")
+        }
+    }
+
+    /// The file to show after asking the computer again: the one the person
+    /// had chosen while it can still go, else the one the sheet opens on.
+    static func fileAfterReload(_ chosen: String?, _ rows: [FileRow]) -> String? {
+        rows.first { $0.id == chosen && $0.sendable && !$0.blocked }?.id ?? openingFile(rows)
     }
 
     /// Why the Start switch is off before anyone taps it (`printer.why` of
@@ -377,6 +426,21 @@ extension KhaytAPIClient {
         return LivePrinterSendRoad(api: self, macInReach: macInReach)
     }
 
+    /// "Bed is clear" for the sheet (Figma 581:2): where the printer card
+    /// offers it, on the shop's Wi-Fi for a role that controls machines. Nil
+    /// elsewhere, and the sheet then says who has to look.
+    func sendBedClearer(macInReach: Bool) -> (@MainActor (String) async -> PrinterReply)? {
+        #if DEBUG
+        if let stub = Self.debugSendRoad {
+            if (stub as? SampleSendRoad)?.scene == "away" { return nil }
+            return { _ in PrinterReply(ok: true) }
+        }
+        #endif
+        guard PrinterNeedsPanel.mayClear(canControl: settings.can("machines:control"), macInReach: macInReach,
+                                         sampleShop: settings.isSampleShop) else { return nil }
+        return { await self.clearBed(machineId: $0) }
+    }
+
     // MARK: LAN
 
     /// One signed call to the Mac. Nil when the Mac could not be reached, so
@@ -404,7 +468,7 @@ extension KhaytAPIClient {
     /// back could fall behind the computer's cursor and never be read.
     func printerSendOverCloud(_ fields: [String: JSONValue], machineId: String?, seconds: Double,
                               saidAgo: Duration = .zero, now: Date = Date()) async -> Data? {
-        guard let session = cloud else { return nil }
+        guard let session = cloudShop else { return nil }
         let id = BookWriter.lanId("cmd", now: now)
         var payload = fields
         payload["id"] = .string(id)
@@ -441,13 +505,26 @@ struct LivePrinterSendRoad: PrinterSendRoad {
     let macInReach: Bool
     /// What time it is, asked before each request a send makes.
     var clock: @Sendable () -> ContinuousClock.Instant = { .now }
+    /// Asks the Mac whether it is there, 3 s at most. Tests answer for it.
+    var answersSoon: (@Sendable () async -> Bool)?
+
+    /// Whether to try the shop's Wi-Fi now, asked again for every request:
+    /// `macInReach` is up to 30 s old, and just after leaving the shop a
+    /// request would wait 15 s for a Mac out of reach. Without the cloud
+    /// there is no other way, so nothing is asked (as `PrinterRoads.run`).
+    private func tryLan() async -> Bool {
+        guard macInReach else { return false }
+        guard await api.cloudShop != nil else { return true }
+        if let answersSoon { return await answersSoon() }
+        return await api.macAnswersSoon()
+    }
 
     private static func path(_ s: String) -> String {
         s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_."))) ?? s
     }
 
     func files(machineId: String, jobId: String) async -> PrinterSend.FilesAnswer {
-        if macInReach, let lan = await api.printerSendOverLAN(
+        if await tryLan(), let lan = await api.printerSendOverLAN(
             path: "/api/printer/\(Self.path(machineId))/files?job=\(Self.path(jobId))", method: "GET") {
             return (try? JSONDecoder().decode(PrinterSend.FilesAnswer.self, from: lan.body)) ?? .failed("unreadable")
         }
@@ -457,10 +534,12 @@ struct LivePrinterSendRoad: PrinterSendRoad {
     }
 
     func send(machineId: String, body: PrinterSend.Body, askedAt: ContinuousClock.Instant) async -> PrinterSend.Answer {
-        // Read first, so nothing is waited for between the check and the relay.
+        // Both first, so nothing is waited for between a check of the time and
+        // the request it is for: the phone can sleep while the Mac is asked.
         let computer = await api.macComputer
+        let near = await tryLan()
         return await PrinterSend.overTheRoads(body, askedAt: askedAt, clock: clock, lan: {
-            guard macInReach, let encoded = try? JSONEncoder().encode(body),
+            guard near, let encoded = try? JSONEncoder().encode(body),
                   let lan = await api.printerSendOverLAN(path: "/api/printer/\(Self.path(machineId))/send", method: "POST", body: encoded)
             else { return nil }
             return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: lan.body)) ?? .failed("unreadable")
@@ -480,7 +559,7 @@ struct LivePrinterSendRoad: PrinterSendRoad {
     }
 
     func status(sendId: String) async -> PrinterSend.Answer {
-        if macInReach, let lan = await api.printerSendOverLAN(path: "/api/printer/sends/\(Self.path(sendId))", method: "GET") {
+        if await tryLan(), let lan = await api.printerSendOverLAN(path: "/api/printer/sends/\(Self.path(sendId))", method: "GET") {
             return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: lan.body)) ?? .failed("unreadable")
         }
         guard let data = await api.printerSendOverCloud(["verb": .string("send-status"), "sendId": .string(sendId)],
@@ -490,9 +569,9 @@ struct LivePrinterSendRoad: PrinterSendRoad {
 }
 
 #if DEBUG
-/// `-KhaytSendShot idle|busy|bed` (with the sample shop): a road that answers
+/// `-KhaytSendShot idle|busy|bed|away` (with the sample shop): a road that answers
 /// as a Mac would, for the screenshots of frame 563:3. `-KhaytSendStep
-/// start|ask|sent|printing|refused` puts the sheet in that state.
+/// start|ask|askbed|sent|printing|refused` puts the sheet in that state.
 struct SampleSendRoad: PrinterSendRoad {
     let scene: String
 
@@ -506,14 +585,14 @@ struct SampleSendRoad: PrinterSendRoad {
         func at(_ minutes: Double) -> String { StoreWriter.iso(now.addingTimeInterval(-minutes * 60)) }
         let files = [
             PrinterSend.FileRow(id: "f3", name: "Dragon_0.2mm_PLA.gcode.3mf", kind: "3mf", slicedAt: at(12), sendable: true,
-                                code: nil, findings: scene == "bed" ? [.init(code: "bed-unknown", severity: "info")] : []),
+                                code: nil, findings: []),
             PrinterSend.FileRow(id: "f1", name: "Dragon_0.16mm_PLA.gcode", kind: "gcode", slicedAt: at(60 * 26), sendable: true, code: nil, findings: nil),
             PrinterSend.FileRow(id: "f2", name: "Dragon.stl", kind: nil, slicedAt: nil, sendable: false, code: "not_sliced", findings: nil),
         ]
         let printer: PrinterSend.PrinterNow
         switch scene {
         case "busy": printer = .init(state: "RUNNING", mayStart: false, why: "not-idle")
-        case "bed": printer = .init(state: "IDLE", mayStart: false, why: "bed-unknown")
+        case "bed", "away": printer = .init(state: "IDLE", mayStart: false, why: "bed-not-clear")
         default: printer = .init(state: "IDLE", mayStart: true, why: nil)
         }
         return PrinterSend.FilesAnswer(ok: true, files: files, printer: printer, reason: nil)

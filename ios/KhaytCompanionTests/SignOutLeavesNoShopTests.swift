@@ -142,7 +142,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         XCTAssertTrue(api.cloudSignOutLeavesShop)
         // Signed in to the cloud alone (no Mac) is not signed out: the guard needs BOTH gone.
         XCTAssertFalse(ShopTraces.signedOutOfEverything, "a cloud-only phone reads signed out")
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         XCTAssertTrue(ShopTraces.signedOutOfEverything, "after leaving the cloud the launch guard must run")
         try await expectNoShopLeft()
         XCTAssertNil(api.cloud)
@@ -153,7 +153,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     func testAPhonePairedWithAMacKeepsItsBookWhenLeavingTheCloud() async throws {
         let api = try await plantShop(pairedWithMac: true)
         XCTAssertFalse(api.cloudSignOutLeavesShop)
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         XCTAssertNil(api.cloud)
         XCTAssertNil(KeychainHelper.get("khayt.cloud.token"))
         XCTAssertTrue(try CompanionBook.inSharedContainer().exists, "the Mac link still uses the book")
@@ -219,7 +219,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         let round = Task { await api.syncThroughCloud() }
         await hold.reached()
         XCTAssertTrue(api.cloudRoundRunning, "the buttons are held while it runs")
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         hold.release()
         _ = await round.value
         XCTAssertGreaterThan(cloud.requests.count, 0, "the round went on after Sign out, to its write")
@@ -248,7 +248,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         }
         let round = Task { await api.syncThroughCloud() }
         await hold.reached()
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         XCTAssertNil(KeychainHelper.get("khayt.cloud.token"))
         hold.release()
         _ = await round.value
@@ -329,7 +329,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         holds.current = hold
         let round = Task { await api.syncThroughCloud() }
         await hold.reached()
-        api.leaveCloud()
+        api.leaveCloud(saidItWipes: api.cloudSignOutLeavesShop)
         XCTAssertTrue(book.exists, "a Mac-paired phone keeps its book")
         hold.release()
         _ = await round.value
@@ -401,7 +401,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         // and stages written beside it), in the App Group like the real one.
         let book = try CompanionBook.inSharedContainer()
         try book.replace(with: [
-            "settings": .object(["shopName": .string("\(marker) Workshop"), "currency": .string("SAR")]),
+            "settings": .object(["shopName": .string("\(marker) Workshop"), "currency": .string("SAR"), "bookId": .string("bk-1")]),
             "printLog": .array([.object(["id": .string("\(marker)-J1"), "status": .string("printing"),
                                          "project": .string("\(marker) bracket"), "client": .string("\(marker) Client"),
                                          "date": .string("2026-12-01"), "rev": .number(1)])]),
@@ -792,13 +792,36 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         XCTAssertTrue(SettingsCloudPage.leaveMessage(unsent: nil).hasSuffix(L10n.tr("cloud.leave.unsent_unknown")))
     }
 
+    /// The shop still on a signed-out phone (584:2): named when it is known,
+    /// and what is unsent is said, never guessed as nothing.
+    func testTheLeftShopSaysWhatRemovingDeletes() {
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        var shop = LeftShop(name: "Ward 3D", unsent: 1, signedOutByMac: true)
+        XCTAssertEqual(shop.title, "Ward 3D is still on this iPhone")
+        XCTAssertTrue(shop.body.contains("1 change never reached it"), shop.body)
+        XCTAssertEqual(shop.confirm, "Remove and delete 1 change")
+        shop.unsent = 3
+        XCTAssertTrue(shop.body.contains("3 changes never reached it"), shop.body)
+        XCTAssertTrue(shop.warning.contains("3 changes"))
+        shop.unsent = nil
+        XCTAssertEqual(shop.body, L10n.tr("pair.left.unknown"))
+        XCTAssertTrue(shop.warning.hasSuffix(L10n.tr("pair.left.warning_unknown")))
+        shop = LeftShop(name: nil, unsent: 0, signedOutByMac: true)
+        XCTAssertEqual(shop.title, "The shop is still on this iPhone")
+        XCTAssertEqual(shop.warning, L10n.tr("pair.left.warning"))
+        L10n.setLanguage(.ar)
+        XCTAssertEqual(LeftShop(name: nil, unsent: 2, signedOutByMac: true).confirm, "إزالة وحذف تعديلين")
+    }
+
     /// Every language has both, with the count in every form it uses.
     func testTheWarningIsInEveryLanguage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.stringsdict")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: Any], lang)
-            for key in ["settings.unpair.unsent", "settings.unpair.delete_n", "cloud.leave.unsent"] {
+            for key in ["settings.unpair.unsent", "settings.unpair.delete_n", "cloud.leave.unsent", "pair.left.signed_out",
+                        "pair.left.unsent", "pair.left.warning_unsent", "pair.left.confirm_n"] {
                 let entry = try XCTUnwrap(table[key] as? [String: Any], "\(lang) \(key)")
                 let forms = try XCTUnwrap(entry["n"] as? [String: Any], "\(lang) \(key)")
                 let other = try XCTUnwrap(forms["other"] as? String, "\(lang) \(key)")
@@ -819,7 +842,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         // Khayt Cloud on a phone with no Mac: asked, counted, the whole unpair.
         XCTAssertTrue(src.contains("if api.cloudSignOutLeavesShop {"))
         XCTAssertTrue(src.contains("unsentAtLeave = await api.unsentBeforeSignOut()"))
-        XCTAssertTrue(src.contains("Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud() }"))
+        XCTAssertTrue(src.contains("Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud(saidItWipes: true) }"))
     }
 }
 

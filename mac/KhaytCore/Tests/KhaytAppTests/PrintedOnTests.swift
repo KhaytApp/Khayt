@@ -149,7 +149,10 @@ struct PrintedOnTests {
         let printers = try SmartPlugTests.source("Shop+Printers.swift")
         // The send runs inside `commanding`, so the poll yields to it (#2624);
         // what it returns is still what the record waits for.
-        let send = try #require(printers.range(of: "let sent = try await printers.commanding(machine, shop: self) {\n                try await PrinterSend.send("))
+        let opened = try #require(printers.range(of: "let sent = try await printers.commanding(machine, shop: self) {"))
+        let send = try #require(printers.range(of: "return try await PrinterSend.send("))
+        #expect(opened.upperBound < send.lowerBound)
+        #expect(PrinterWiring2Tests.isInsideCommanding(send.lowerBound, in: printers))
         let record = try #require(printers.range(of: "await recordPrintRun(jobId: jobId"))
         #expect(send.upperBound < record.lowerBound, "recorded before the printer accepted it")
         #expect(printers.contains("try await StoreWriter.updateAsync(build) { root in\n                _ = try await Self.applyPrintRun("),

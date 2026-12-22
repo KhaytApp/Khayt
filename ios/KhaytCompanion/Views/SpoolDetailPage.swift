@@ -64,10 +64,10 @@ struct SpoolDetailPage: View {
                             .frame(maxWidth: .infinity, minHeight: 48)
                     }
                     .buttonStyle(.plain)
-                    .disabled(isWorking || !onWifi)
+                    .disabled(isWorking || orderBlocked != nil)
                     .padding(.top, 8)
-                    if !onWifi {
-                        Text(L10n.tr("po.wifi.draft"))
+                    if let orderBlocked {
+                        Text(orderBlocked)
                             .font(.khayt(12.5, relativeTo: .footnote))
                             .foregroundStyle(KhaytDesign.note)
                             .frame(maxWidth: .infinity)
@@ -283,7 +283,7 @@ struct SpoolDetailPage: View {
     }
 
     /// PO writes are LAN-only in v1 (Dev Hub, Dec 20).
-    private var onWifi: Bool { settings.isSampleShop || health.macInReach }
+    private var orderBlocked: String? { api.ordersBlocked(onWifi: health.macInReach, drafting: true) }
 
     private func draftOrder() async {
         isWorking = true

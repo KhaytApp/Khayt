@@ -62,18 +62,21 @@ extension KhaytEngine {
     /// text there is. `bounds` overrides the reader (a test's measured size).
     /// `loaded` is the machine's loaded filaments (`loaded-colours` shape);
     /// nil or empty gives no filament findings. A missing input never
-    /// invents a finding.
+    /// invents a finding. `printerNames`: what the file calls its printer, when the
+    /// caller has read that itself (a .3mf's own records).
     public func sendCheck(fileName: String, gcodeText: String?, wholeFile: Bool = false, bounds: JSONValue? = nil,
-                          machine: JSONValue, loaded: JSONValue?) throws -> SendCheck {
+                          printerNames: [String]? = nil, machine: JSONValue, loaded: JSONValue?) throws -> SendCheck {
         try runtime.call2("""
-            (function (name, text, bounds, machine, loaded, whole) {
+            (function (name, text, bounds, machine, loaded, whole, printers) {
               var G = globalThis.KhaytGcodeParse;
               var file = { name: name };
               var has = typeof text === 'string' && text.length > 0;
               if (has) {
                 file.filaments = G.parseFilaments(text);
                 file.header = G.parsePrinterHeader(text);
+                file.printerNames = G.parsePrinterNames(text);
               }
+              if (Array.isArray(printers)) file.printerNames = printers;
               if (bounds) file.bounds = bounds;
               else if (has) {
                 var b = globalThis.KhaytGcodePlacedExtents.placedExtents(text);
@@ -85,8 +88,9 @@ extension KhaytEngine {
                 bounds: fb ? { x: fb.x, y: fb.y, z: fb.z == null ? null : fb.z } : null,
                 boundsSource: fb && typeof fb.source === 'string' ? fb.source : null,
               };
-            })(ARG0, ARG1, ARG2, ARG3, ARG4, ARG5)
-            """, [.string(fileName), gcodeText.map(JSONValue.string) ?? .null, bounds ?? .null, machine, loaded ?? .null, .bool(wholeFile)],
+            })(ARG0, ARG1, ARG2, ARG3, ARG4, ARG5, ARG6)
+            """, [.string(fileName), gcodeText.map(JSONValue.string) ?? .null, bounds ?? .null, machine, loaded ?? .null, .bool(wholeFile),
+                printerNames.map { .array($0.map(JSONValue.string)) } ?? .null],
             as: SendCheck.self)
     }
 

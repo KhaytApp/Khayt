@@ -7,6 +7,11 @@ import SwiftUI
 /// machine; nothing else. The total shown after Save is the rule's answer
 /// (the host's SIGNED one when the host made it): Swift works out no price.
 /// Cancel writes nothing.
+///
+/// A try with no clear answer is held (`PendingRoutes`), and while it is the
+/// sheet shows what was sent (Figma 579:2): Ask again sends exactly that, and
+/// the computer answers with the copy it made; Discard forgets it. After 24
+/// hours it is only to look for or discard (`DuplicateAsk.mayAskAgain`).
 struct DuplicateJobSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var ordersNav: OrdersNavigationState
@@ -16,6 +21,8 @@ struct DuplicateJobSheet: View {
     let isQuote: Bool
     let machines: [MachineInfo]
     let currency: String?
+    /// Told before the sheet closes to show the list the copy would be in.
+    let lookForCopy: () -> Void
 
     @State private var project: String
     @State private var setDue = false
@@ -24,17 +31,27 @@ struct DuplicateJobSheet: View {
     @State private var saving = false
     @State private var problem: String?
     @State private var made: DuplicateAsk.Made?
+    @State private var held: PendingRoutes.Entry?
+    @State private var discarding = false
 
-    init(order: QueueOrder, isQuote: Bool, machines: [MachineInfo], currency: String?) {
+    init(order: QueueOrder, isQuote: Bool, machines: [MachineInfo], currency: String?,
+         lookForCopy: @escaping () -> Void = {}) {
         self.order = order
         self.isQuote = isQuote
         self.machines = machines
         self.currency = currency
+        self.lookForCopy = lookForCopy
         _project = State(initialValue: order.project ?? "")
         #if DEBUG
         if KhaytAPIClient.debugDuplicateShot == "made" {
             _made = State(initialValue: DuplicateAsk.Made(id: "INV-2026-0042-0h2k", project: order.project, status: "pending",
                                                           price: 180, duplicateOf: order.id))
+        }
+        if let shot = KhaytAPIClient.debugDuplicateShot, shot == "held" || shot == "old" {
+            let body = Data(#"{"dueDate":"2026-12-29","project":"Dragon (large) v2"}"#.utf8)
+            _held = State(initialValue: .init(shop: "shot", form: DuplicateAsk.form(order.id), key: "shot",
+                                              digest: PendingRoutes.digest(body),
+                                              sentAt: Date().addingTimeInterval(shot == "old" ? -30 * 3600 : -60), body: body))
         }
         #endif
     }
@@ -60,6 +77,8 @@ struct DuplicateJobSheet: View {
                         dismiss()
                         ordersNav.openOrder(id: id)
                     }
+                } else if let held {
+                    heldTry(held)
                 } else {
                     Section {
                         TextField(L10n.tr("dup.project"), text: $project)
@@ -93,6 +112,18 @@ struct DuplicateJobSheet: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(L10n.tr("common.done")) { dismiss() }
                     }
+                } else if let held {
+                    ToolbarItem(placement: .confirmationAction) {
+                        if DuplicateAsk.mayAskAgain(held) {
+                            Button(L10n.tr(saving ? "dup.asking" : "dup.ask_again")) { Task { await askAgain() } }
+                                .disabled(saving)
+                        } else {
+                            Button(L10n.tr(isQuote ? "dup.look.quote" : "dup.look")) {
+                                lookForCopy()
+                                dismiss()
+                            }
+                        }
+                    }
                 } else {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.tr(saving ? "dup.saving" : "dup.save")) { Task { await save() } }
@@ -102,10 +133,50 @@ struct DuplicateJobSheet: View {
             }
             // O3: Cancel or a swipe asks before what was typed is lost. Once
             // the copy is made there is nothing left to lose.
-            .guardsUnsavedChanges(made == nil ? change : DuplicateAsk.Change(),
+            .guardsUnsavedChanges(made == nil && held == nil ? change : DuplicateAsk.Change(),
                                   cancel: made == nil ? "common.cancel" : nil)
             .interactiveDismissDisabled(saving)
+            .alert(L10n.tr("dup.discard.title"), isPresented: $discarding) {
+                Button(L10n.tr("dup.discard.keep"), role: .cancel) {}
+                Button(L10n.tr("dup.discard.yes"), role: .destructive) { discard() }
+            } message: { Text(L10n.tr(isQuote ? "dup.discard.body.quote" : "dup.discard.body")) }
+            .onAppear { if held == nil, made == nil { held = heldNow } }
         }
+    }
+
+    private var heldNow: PendingRoutes.Entry? { api.pendingRoute(form: DuplicateAsk.form(order.id)) }
+
+    /// What was sent and not answered. Nothing here can be changed.
+    @ViewBuilder
+    private func heldTry(_ held: PendingRoutes.Entry) -> some View {
+        let fresh = DuplicateAsk.mayAskAgain(held)
+        Section {
+            Label(L10n.tr(fresh ? "dup.held.note" : (isQuote ? "dup.held.old.quote" : "dup.held.old")),
+                  systemImage: "exclamationmark.triangle")
+                .foregroundStyle(KhaytDesign.attention)
+            if let asked = DuplicateAsk.asked(held) {
+                if let name = asked.project ?? order.project, !name.isEmpty {
+                    LabeledContent(L10n.tr("dup.project"), value: name)
+                }
+                if let day = DueDateParser.display(asked.dueDate) { LabeledContent(L10n.tr("dup.due"), value: day) }
+                if let id = asked.machineId {
+                    LabeledContent(L10n.tr("dup.machine"), value: machines.first { $0.id == id }?.name ?? id)
+                }
+            }
+        } footer: {
+            if fresh { Text(L10n.tr("dup.held.safe")) }
+            else if let sent = held.sentAt { Text(L10n.format("dup.held.sent", Self.sentText(sent))) }
+        }
+        if let problem {
+            Text(problem).font(.footnote).foregroundStyle(KhaytDesign.late)
+        }
+        Button(L10n.tr("dup.discard")) { discarding = true }
+            .disabled(saving)
+    }
+
+    static func sentText(_ at: Date) -> String {
+        "\u{2068}" + at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened)
+            .locale(L10n.locale).gregorian()) + "\u{2069}"
     }
 
     /// What the person changed, and nothing they did not.
@@ -126,15 +197,49 @@ struct DuplicateJobSheet: View {
     }
 
     private func save() async {
+        await run { try await api.duplicateJob(order.id, change: change, isQuote: isQuote) }
+        // No clear answer: the held try says so itself.
+        if made == nil, let now = heldNow {
+            held = now
+            problem = nil
+        }
+    }
+
+    private func askAgain() async {
+        await run { try await api.duplicateAgain(order.id) }
+        // A refusal let it go: the form again, as it was sent, with the reason.
+        if made == nil, heldNow == nil { backToForm() }
+    }
+
+    private func run(_ ask: () async throws -> DuplicateAsk.Made) async {
         saving = true
         problem = nil
         do {
-            made = try await api.duplicateJob(order.id, change: change, isQuote: isQuote)
+            made = try await ask()
         } catch let p as KhaytAPIClient.DuplicateProblem {
             problem = p.message
         } catch {
             problem = ErrorWords.say(error)
         }
         saving = false
+    }
+
+    private func discard() {
+        api.discardPendingRoute(form: DuplicateAsk.form(order.id))
+        problem = nil
+        backToForm()
+    }
+
+    /// The ordinary form, holding what the let-go try asked for.
+    private func backToForm() {
+        if let asked = held.flatMap(DuplicateAsk.asked) {
+            if let name = asked.project { project = name }
+            if !isQuote, let day = asked.dueDate.flatMap(DueDateParser.parse) {
+                setDue = true
+                due = day
+            }
+            if let id = asked.machineId, machines.contains(where: { $0.id == id }) { machineId = id }
+        }
+        held = nil
     }
 }

@@ -78,7 +78,8 @@ extension Shop {
         return nil
     }
 
-    func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil) async {
+    func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
+                      sure: [String]? = nil) async {
         guard let engine else { return }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             if let gone = machines.first(where: { $0.id == machineId }) {
@@ -94,6 +95,15 @@ extension Shop {
         guard fit?.ok == true, type != "bambu" else {
             sendNote = words.callIt(type == "bambu" ? "mac.send_unsupported" : "mac.send_wrong_kind",
                                     ["kind": .string("gcode")])
+            return
+        }
+        // Which version of the model this is, before anything reads it.
+        let stamp = await ForeignPrinter.stamp(model)
+        // Whose project is it? One made for another printer is never sliced for this one.
+        if let refused = ForeignPrinter.refusal(project: await ForeignPrinter.project(model), for: machine,
+                                                sure: sure, in: self) {
+            printerProblem[machine.id] = refused
+            sendNote = refused
             return
         }
         guard let slicer = defaultSlicer,
@@ -139,20 +149,25 @@ extension Shop {
                                                      slicer: slicer.path, presets: .null) else {
             sendNote = words.callIt("slicer.fail"); return
         }
-        let sliced: Result<URL, SlicerRun.Failure> = await withCheckedContinuation { done in
+        let sliced: Result<(gcode: URL, unsure: Bool), SlicerRun.Failure> = await withCheckedContinuation { done in
             SlicerRun.queue.async {
                 do {
                     try SlicerRun.slice(input.model, with: slicer, argv: argv, allowed: true)
                     guard let gcode = SlicerRun.gcode(in: dir, expected: output) else {
                         done.resume(returning: .failure(.producedNothing(input.problem ?? ""))); return
                     }
+                    // By the slicer's own name for it, which says the plate.
+                    let look = SlicerRun.look(at: gcode, of: input.model)
+                    if let problem = look.problem {
+                        done.resume(returning: .failure(problem)); return
+                    }
                     // Named after the model: the printer lists it, and the job
                     // records the file it ran (`recordPrintRun`).
                     let named = dir.appending(path: Self.slicedName(stem))
                     if (try? FileManager.default.moveItem(at: gcode, to: named)) != nil {
-                        done.resume(returning: .success(named))
+                        done.resume(returning: .success((named, look.unsure)))
                     } else {
-                        done.resume(returning: .success(gcode))
+                        done.resume(returning: .success((gcode, look.unsure)))
                     }
                 } catch let failure as SlicerRun.Failure {
                     done.resume(returning: .failure(failure))
@@ -177,12 +192,22 @@ extension Shop {
             let said = words.callIt("slicer.fail") + " " + why
             printerProblem[machine.id] = said
             sendNote = said
-        case .success(let gcode):
+        case .success(let (gcode, unseen)):
             // The picture a headless slice leaves out, from the project's own
             // plate picture (`SlicerPicture`): the printer's screen and
             // Moonraker show it. A file that cannot take one goes without.
             await SlicerPicture.add(to: gcode, from: input.model, engine: engine)
-            await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId)
+            // Whose printer did the slicer make it for? Asked here too, to remember a file
+            // nobody can tell about; `sendToPrinter` is the stop.
+            let made = await ForeignPrinter.facts(gcode)
+            if made.read {
+                let open = made.carries == nil && ForeignPrinter.verdict(made.printerNames, for: machine, in: self) == .unknown
+                unsureSends[Self.unsureKey(model, machine.id)] = open ? unsure(made.printerNames, stamp: stamp, for: machine) : nil
+            }
+            await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId, route: .ownSlice(sure: sure),
+                                // Nobody is asked between the slice and the send here: sent, not started, and why.
+                                waits: unseen ? words.callIt("sc.objects_unsure") + ". " + words.callIt("sc.objects_unsure_hint")
+                                    + " " + words.callIt("mac.sf_label_objects") : nil)
         }
     }
 
@@ -294,7 +319,7 @@ extension Shop {
             let base = source.deletingPathExtension().lastPathComponent
             let destination = folder.appending(path: base + "-" + (tag.isEmpty ? "out" : tag) + ".3mf")
             do {
-                _ = try await Converter.convert(source, into: destination, options: options, engine: engine)
+                try await runConversion(source, into: destination, options: options, engine: engine)
                 if let added = try? await LibraryImport.add(destination, shop: self, keepOriginal: true) {
                     outputs.append(ConversionOutput(originalId: file.id, newId: added.id))
                 }

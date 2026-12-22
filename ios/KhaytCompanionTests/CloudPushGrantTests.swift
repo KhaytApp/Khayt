@@ -29,7 +29,7 @@ final class CloudPushGrantTests: XCTestCase {
     }
 
     private static let shop: [String: JSONValue] = [
-        "settings": .object(["currency": .string("SAR")]),
+        "settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
         "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara"), "rev": .number(1)])]),
     ]
 

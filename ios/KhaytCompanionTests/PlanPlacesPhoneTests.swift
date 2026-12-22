@@ -60,6 +60,7 @@ final class PlanPlacesPhoneTests: XCTestCase {
                    PlanRow(id: "k3", amount: 33.37, dueDate: "2027-03-01")]
         let over = try await w.planSheet(orderId: "N", rows: old, engine: engine, now: now)
         XCTAssertTrue(over.overOwed)
+        XCTAssertTrue(over.refusal?.contains("0.005") == true, "said to the fils, not 0.01: \(over.refusal ?? "")")
         let trimmed = try await w.trimmedRows(orderId: "N", rows: old, engine: engine, now: now)
         XCTAssertEqual(trimmed.map(\.amount), [33.375, 33.38, 33.37])
     }
