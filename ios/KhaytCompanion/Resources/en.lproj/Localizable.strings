@@ -1869,6 +1869,7 @@
 "send.why.log_damaged" = "The computer’s list of sends is damaged, so nothing was sent. On the computer, clear the list (Windows and Linux: Settings, “Paired phones”), then try again.";
 "send.why.log_unreadable" = "The shop’s computer could not read its list of sends, so it sent nothing to the printer. Try again in a moment.";
 "send.why.start_unknown" = "Khayt couldn’t tell whether the print started. Look at the printer.";
+"send.why.file_unknown" = "Khayt couldn’t tell whether the file reached the printer. Look at the printer.";
 "send.try_again" = "Try again";
 "send.bed.ask.title" = "Is the bed of %@ empty?";
 "send.bed.ask.body" = "Look at the printer. This doesn’t start a print. It tells the shop’s computer that the bed is clear.";

@@ -36,6 +36,8 @@ final class SendSheetModel {
     /// When it was tapped; a retry keeps it (`PrinterSend.isSameSend`).
     @ObservationIgnored private var askedAt = ContinuousClock.now
     private(set) var sending = false
+    /// Whether the last send asked for a start, for the words of its answer.
+    private(set) var askedToStart = false
     var result: PrinterSend.Answer?
 
     /// The printer the bed question on screen is about: the one the answer goes
@@ -107,14 +109,18 @@ final class SendSheetModel {
 
     // MARK: The send
 
+    /// Nothing heard, nothing readable, or a computer with no time to judge it
+    /// (neither computer keeps "busy" as a refusal, `keepsRefusal`): "Try
+    /// again" sends the same id, which starts at most once.
+    static func mayGoAgain(_ a: PrinterSend.Answer) -> Bool {
+        !a.ok && ["no-answer", "unreachable", "unreadable", "busy"].contains(a.reason ?? "unreadable")
+    }
+
     /// What came back. A start refused for any reason turns the switch off, so
     /// the next Send is a file alone unless the person turns it on again.
     func take(_ a: PrinterSend.Answer) {
         result = a
-        // Nothing heard, or nothing readable: not a refusal. "Try again" sends
-        // the same id, which starts at most once.
-        let unheard = !a.ok && ["no-answer", "unreachable", "unreadable"].contains(a.reason ?? "unreadable")
-        if !unheard, !a.ok || a.state == "failed" { start = false }
+        if !Self.mayGoAgain(a), !a.ok || a.state == "failed" { start = false }
         guard let why = PrinterSend.bedWhy(a, nil) else { return }
         bedProblem = nil
         // Newer than the files list, and it outlives this answer: a file sent
@@ -130,10 +136,13 @@ final class SendSheetModel {
             guard let held = pending else { return }
             body = held
         } else {
+            // The list read again under the open question can have turned it off.
+            guard !wanted || (start && mayStart) else { return }
             body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: jobId, file: fileId, start: wanted)
             pending = body
             askedAt = .now
         }
+        askedToStart = body.start
         let asked = askedAt
         sending = true
         defer { sending = false }

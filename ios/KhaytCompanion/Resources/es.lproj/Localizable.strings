@@ -1869,6 +1869,7 @@
 "send.why.log_damaged" = "La lista de envíos del ordenador está dañada, así que no se envió nada. Borra la lista en el ordenador (Windows y Linux: Ajustes, «Teléfonos vinculados») e inténtalo de nuevo.";
 "send.why.log_unreadable" = "El ordenador del taller no pudo leer su lista de envíos, así que no envió nada a la impresora. Inténtalo de nuevo en un momento.";
 "send.why.start_unknown" = "Khayt no pudo saber si la impresión comenzó. Mira la impresora.";
+"send.why.file_unknown" = "Khayt no pudo saber si el archivo llegó a la impresora. Mira la impresora.";
 "send.try_again" = "Reintentar";
 "send.bed.ask.title" = "¿Está vacía la cama de %@?";
 "send.bed.ask.body" = "Mira la impresora. Esto no inicia ninguna impresión. Le dice al ordenador del taller que la cama está libre.";

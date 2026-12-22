@@ -337,7 +337,7 @@ final class PrinterSendTests: XCTestCase {
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let button = L10n.tr("waiting.do.bed_clear", language: lang)
             for key in ["send.bed.away_changed", "send.bed.away_unknown", "send.bed.ask.body", "send.bed.not_known",
-                        "send.bed.other_printer", "send.bed.left_wifi", "send.why.start_unknown"] {
+                        "send.bed.other_printer", "send.bed.left_wifi", "send.why.start_unknown", "send.why.file_unknown"] {
                 let words = L10n.tr(key, language: lang)
                 XCTAssertNotEqual(words, key, "\(lang): \(key)")
                 XCTAssertFalse(words.contains("“\(button)”") || words.contains("«\(button)»"), "\(lang): \(key)")

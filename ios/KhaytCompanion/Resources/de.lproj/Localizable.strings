@@ -1869,6 +1869,7 @@
 "send.why.log_damaged" = "Die Liste der Sendungen auf dem Computer ist beschädigt, daher wurde nichts gesendet. Löschen Sie die Liste am Computer (Windows und Linux: Einstellungen, „Gekoppelte Telefone“) und versuchen Sie es erneut.";
 "send.why.log_unreadable" = "Der Computer der Werkstatt konnte seine Liste der Sendungen nicht lesen, daher wurde nichts an den Drucker gesendet. Versuche es gleich noch einmal.";
 "send.why.start_unknown" = "Khayt konnte nicht feststellen, ob der Druck gestartet ist. Sieh nach dem Drucker.";
+"send.why.file_unknown" = "Khayt konnte nicht feststellen, ob die Datei den Drucker erreicht hat. Sieh nach dem Drucker.";
 "send.try_again" = "Erneut versuchen";
 "send.bed.ask.title" = "Ist das Bett von %@ leer?";
 "send.bed.ask.body" = "Sieh nach dem Drucker. Das startet keinen Druck. Es meldet dem Computer der Werkstatt, dass das Bett frei ist.";

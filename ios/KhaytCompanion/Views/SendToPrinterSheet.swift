@@ -225,12 +225,12 @@ struct SendToPrinterSheet: View {
         Section {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if a.isSending { ProgressView() }
-                Text(PrinterSend.sentence(a, printer: printerName))
+                Text(PrinterSend.sentence(a, printer: printerName, start: model.askedToStart))
                     .foregroundStyle(a.ok && a.state != "failed" ? KhaytDesign.ink : KhaytDesign.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Nothing came back: the same send again (same id), never a new one.
-            if !a.ok, ["no-answer", "unreachable", "unreadable", "busy"].contains(a.reason ?? ""), pending != nil {
+            if SendSheetModel.mayGoAgain(a), pending != nil {
                 Button(L10n.tr("send.try_again")) { Task { await send(start: pending?.start ?? false, again: true) } }
             }
         }

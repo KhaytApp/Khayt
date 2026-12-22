@@ -282,8 +282,11 @@ enum PrinterSend {
 
     /// The sentence to show, the printer's name or the printer's own words
     /// filled in where the key takes them.
-    static func sentence(_ a: Answer, printer: String) -> String {
-        let k = key(a)
+    /// `start`: whether the send asked for one. A file sent alone never
+    /// starts, so there the doubt is only whether it arrived.
+    static func sentence(_ a: Answer, printer: String, start: Bool = true) -> String {
+        var k = key(a)
+        if k == "send.why.start_unknown", !start { k = "send.why.file_unknown" }
         switch k {
         case "send.done.sent", "send.done.printing", "send.sending": return L10n.format(k, printer)
         case "printer.refused": return L10n.format(k, a.message ?? "")

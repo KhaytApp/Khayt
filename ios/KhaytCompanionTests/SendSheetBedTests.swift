@@ -144,7 +144,7 @@ final class SendSheetBedTests: XCTestCase {
         let refusals: [PrinterSend.Answer] = [
             .init(ok: false, reason: "start-refused", why: "not-idle"), .init(ok: false, reason: "start-refused", why: "stale"),
             .init(ok: false, reason: "start-refused", why: "something-new"), .init(ok: false, reason: "stale"),
-            .init(ok: false, reason: "busy"), .init(ok: false, reason: "blocked"), .init(ok: false, reason: "refused", message: "no"),
+            .init(ok: false, reason: "blocked"), .init(ok: false, reason: "refused", message: "no"),
             .init(ok: false, reason: "something-new"), .init(ok: true, sendId: "x", state: "failed", reason: "start-refused", why: "not-idle"),
             .init(ok: true, sendId: "x", state: "failed", reason: "something-new"),
         ]
@@ -158,15 +158,32 @@ final class SendSheetBedTests: XCTestCase {
             XCTAssertNil(model.pending, "no Try again can send that start: \(refusal)")
             XCTAssertEqual(model.result, refusal, "and the reason is shown")
         }
-        // Nothing heard is no refusal: the same id may be sent again.
-        for reason in ["no-answer", "unreachable", "unreadable"] {
+        // Nothing heard, or no time to judge it, is no refusal: the same id may go again.
+        for reason in ["no-answer", "unreachable", "unreadable", "busy"] {
             let model = await opened()
             model.start = true
             await computer.answer(.failed(reason))
             await send(model, start: true)
             XCTAssertTrue(model.start, reason)
             XCTAssertEqual(model.pending?.start, true, reason)
+            XCTAssertTrue(SendSheetModel.mayGoAgain(.failed(reason)), reason)
+            let first = await computer.sent.last
+            await send(model, start: true, again: true)
+            let second = await computer.sent.last
+            XCTAssertEqual(first, second, "\(reason): the same id")
         }
+    }
+
+    /// The list came back under the open question and turned the switch off.
+    func testAStartNoLongerAllowedIsNotSentFromAnOpenQuestion() async {
+        await computer.set(.init(state: "IDLE", mayStart: true, why: nil))
+        let model = await opened()
+        model.start = true
+        await computer.set(.init(state: "RUNNING", mayStart: false, why: "not-idle"))
+        await model.load(jobId: "J", road: computer, keepingFile: true)
+        await send(model, start: true)
+        let sent = await computer.sent
+        XCTAssertEqual(sent, [])
     }
 
     /// After a bed refusal, a file sent alone does not give the switch back.
@@ -207,6 +224,19 @@ final class SendSheetBedTests: XCTestCase {
         XCTAssertEqual(PrinterSend.key(.init(ok: true, sendId: "x", state: "failed", reason: "something-new")), "send.why.start_unknown")
         XCTAssertEqual(PrinterSend.key(.init(ok: true, sendId: "x", state: "failed")), "send.why.start_unknown")
         XCTAssertEqual(PrinterSend.key(.init(ok: true, sendId: "x", state: "failed", reason: "send-failed")), "send.why.failed")
+    }
+
+    /// A file sent alone: nobody asked for a print, so none is spoken of.
+    func testAFileSentAloneIsNotAskedAboutAPrint() async {
+        await computer.set(.init(state: "IDLE", mayStart: true, why: nil))
+        let ended = PrinterSend.Answer(ok: true, sendId: "x", state: "failed", reason: "something-new")
+        await computer.answer(ended)
+        for (start, key) in [(false, "send.why.file_unknown"), (true, "send.why.start_unknown")] {
+            let model = await opened()
+            model.start = start
+            await send(model, start: start)
+            XCTAssertEqual(PrinterSend.sentence(ended, printer: "X", start: model.askedToStart), L10n.tr(key))
+        }
     }
 
     /// The button's road: the shop's Wi-Fi, a role that controls machines.

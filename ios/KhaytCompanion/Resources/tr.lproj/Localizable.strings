@@ -1869,6 +1869,7 @@
 "send.why.log_damaged" = "Bilgisayardaki gönderim listesi bozuk, bu yüzden hiçbir şey gönderilmedi. Listeyi bilgisayarda temizleyip (Windows ve Linux: Ayarlar, “Eşleştirilmiş telefonlar”) yeniden deneyin.";
 "send.why.log_unreadable" = "Atölyenin bilgisayarı gönderim listesini okuyamadı, bu yüzden yazıcıya hiçbir şey göndermedi. Biraz sonra yeniden deneyin.";
 "send.why.start_unknown" = "Khayt, baskının başlayıp başlamadığını anlayamadı. Yazıcıya bakın.";
+"send.why.file_unknown" = "Khayt, dosyanın yazıcıya ulaşıp ulaşmadığını anlayamadı. Yazıcıya bakın.";
 "send.try_again" = "Yeniden dene";
 "send.bed.ask.title" = "%@ yazıcısının tablası boş mu?";
 "send.bed.ask.body" = "Yazıcıya bakın. Bu, baskı başlatmaz. Atölyenin bilgisayarına tablanın boş olduğunu bildirir.";
