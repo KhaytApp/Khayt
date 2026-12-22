@@ -214,10 +214,11 @@ final class SyncAuditTests: XCTestCase {
     /// Closed before the new book landed: the last shop and its waiting change stay.
     func testALaunchNeverClearsABookThatWasNotReplaced() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
-        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
+        try book.updateRecord(BookEdit(.customerNote, "J-1"), collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
         try book.noteReplacing(with: shop(Self.job("B's own", paid: 0, rev: 9, updatedAt: "2026-12-02T10:00:00.000Z"), bookId: "book-B"))
         let api = client()
         XCTAssertEqual(try local()?["notes"], .string("shop A's edit"))
+        // A person's edit, as `.test` is not: only those are listed.
         XCTAssertEqual(book.waitingEdits().rows.count, 1, "the change no longer waits")
         await api.refreshPendingCount()
         XCTAssertEqual(api.pendingCount, 1)
