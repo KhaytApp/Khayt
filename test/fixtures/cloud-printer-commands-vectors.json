@@ -1,5 +1,5 @@
 {
-  "about": "lib/cloud-printer-commands.js read(), the Mac's CloudPrinterCommands.read. `plain` stands for the opened seal (null: it did not open). `at: \"ahead\"` is a send stamped more than 5 s ahead (-Infinity / distantPast). `late`: lateControl(), whether a relayed Resume, Stop or start is `409 stale`, asked right before the act (a start: before its upload begins; review of Dec 22, M1). Ages in ms: said (its oldest stamp), the printer's last change (null: not known), this computer's last phone command to that printer (null: none), and the last new print it SAW begin (null: none). A Stop reads the first and the last only: when it is not certain, a Stop goes through. `newPrint`: when a new print was seen to begin, `beganAgo` ms before the `after` answer, or null when none was (lib/printer-poll-cache.js newPrintAt; `before` and `after` are gapMs apart, with the state words as the printer says them; `between`: answers in between, evenly spaced). `lateAnswer`: what a late Resume or Stop is answered. A Stop's ages are taken before the printer is asked (newPrintAgo is negative when the print was noticed during the asking); a Resume's after. `message` is the English one; an app may say it in its own language. `settledBy`: whether another computer's `cmd-result` on the same page settles a pause, resume or stop, so this computer does not run it.",
+  "about": "lib/cloud-printer-commands.js read(), the Mac's CloudPrinterCommands.read. `plain` stands for the opened seal (null: it did not open). `at: \"ahead\"` is a send stamped more than 5 s ahead (-Infinity / distantPast). `late`: lateControl(), whether a relayed Resume, Stop or start is `409 stale`, asked right before the act (a start: before its upload begins; review of Dec 22, M1). Ages in ms: said (its oldest stamp), the printer's last change (null: not known), this computer's last phone command to that printer (null: none), and the last new print it SAW begin (null: none). A Stop reads the first and the last only: when it is not certain, a Stop goes through. `newPrint`: when a new print was seen to begin, `beganAgo` ms before the `after` answer, or null when none was (lib/printer-poll-cache.js newPrintAt; `before` and `after` are gapMs apart, with the state words as the printer says them; `between`: answers in between, evenly spaced). `lateAnswer`: what a late Resume or Stop is answered. A Stop's ages are taken before the printer is asked (newPrintAgo is negative when the print was noticed during the asking); a Resume's after. `message` is the English one; an app may say it in its own language. `settledBy`: whether another computer's `cmd-result` on the same page settles a Resume, so this computer does not run it. A Stop or a Pause is never skipped.",
   "now": "2026-12-21T10:00:00Z",
   "cases": [
     {
@@ -1696,22 +1696,22 @@
       "expect": true
     },
     {
-      "name": "a stop another computer did",
+      "name": "a stop another computer did: never skipped",
       "verb": "cancel",
       "answer": {
         "ok": true,
         "state": null
       },
-      "expect": true
+      "expect": false
     },
     {
-      "name": "a pause another computer did",
+      "name": "a pause another computer did: never skipped",
       "verb": "pause",
       "answer": {
         "ok": true,
         "state": "paused"
       },
-      "expect": true
+      "expect": false
     },
     {
       "name": "a stop another computer could not do: this one tries",
