@@ -2558,7 +2558,8 @@ public actor KhaytEngine {
                   const generic = target.id === P.GENERIC.id;
                   const cross = P.isCrossEcosystem(a.flavour, target);
                   const fsCapable = !generic && P.fullSpectrumCapable(a.flavour, target, used);
-                  if (target.flavour === 'bambu' && !cross && P.twoNozzlesReady !== true) {
+                  if (P.twoNozzlesReady !== true && !cross
+                      && (target.flavour === 'bambu' || P.nozzleCount(target) > 1 || P.targetKind(target) === 'two')) {
                     // Asked of the conversion itself, the only place that knows which printers are held.
                     const tried = MF.convertMembers(members.map((x) => Object.assign({}, x)), opts);
                     if (!tried.ok && tried.code === 'two_nozzles') return { ok: false, code: tried.code, error: tried.error };

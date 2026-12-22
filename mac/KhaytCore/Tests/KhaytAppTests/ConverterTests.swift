@@ -194,10 +194,10 @@ struct ConverterTests {
         let repo = (0..<5).reduce(URL(filePath: #filePath)) { u, _ in u.deletingLastPathComponent() }
         guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: repo.appending(path: "test/fixtures/foreign-gcode-vectors.json"))),
               case .array(let rows)? = root["held"] else { Issue.record("no cases"); return }
-        #expect(rows.count >= 10)
+        #expect(rows.count >= 25)
         let engine = try Self.engine()
         for (n, row) in rows.enumerated() {
-            guard case .object(let o) = row, case .string(let name)? = o["name"], case .string(let from)? = o["from"], case .string(let to)? = o["target"] else { Issue.record("\(row)"); continue }
+            guard case .object(let o) = row, case .string(let name)? = o["name"], case .string(let from)? = o["from"], case .object(let to)? = o["target"] else { Issue.record("\(row)"); continue }
             var refused: String?
             if case .string(let c)? = o["code"] { refused = c }
             let source = dir.appending(path: "in\(n).3mf"), out = dir.appending(path: "out\(n).3mf")
@@ -207,9 +207,7 @@ struct ConverterTests {
                 .init("Metadata/project_settings.config", try JSONEncoder().encode(JSONValue.object([
                     "printer_model": .string(from), "filament_colour": .array([.string("#000000"), .string("#FFFFFF")]), "filament_type": .array([.string("PLA"), .string("PLA")])]))),
             ]).write(to: source)
-            var profile: [String: JSONValue] = ["id": .string("shop"), "name": .string("Shop"), "flavour": .string("bambu"), "printerModel": .string(to)]
-            if to.hasSuffix("Q9") { profile["nozzles"] = .number(2) }
-            let target: [String: JSONValue] = to.contains(" ") ? ["targetProfile": .object(profile)] : ["targetId": .string(to)]
+            let target: [String: JSONValue] = o["custom"] == .bool(true) ? ["targetProfile": .object(to)] : ["targetId": to["id"] ?? .null]
             let preview = try await Converter.preview(source, target: target, bounds: nil, plans: false, engine: engine)
             #expect(preview.ok == (refused == nil) && preview.code == refused, "\(name)")
             do {
