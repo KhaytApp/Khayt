@@ -616,8 +616,26 @@ ipcMain.handle('hub:export-csv-bundle', async (_e, files) => {
   return { ok: true, dir, count: written };
 });
 
+// When main last checked the owner's PIN or the recovery code itself. One check, one wipe.
+let ownerProvenAt = 0;
+async function sayNothingWiped(win, why) {
+  await dialog.showMessageBox(win || undefined, {
+    type: 'error', buttons: ['OK'], title: 'Full wipe',
+    message: 'Nothing was deleted.',
+    detail: `${FLAVOR_NAME} could not save a safety copy of your book first, so it stopped before deleting anything.\n\n${why}`,
+  });
+  return { ok: false, error: 'safety-backup-failed', detail: why };
+}
+
 ipcMain.handle('hub:request-full-wipe', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
+  const provenAt = ownerProvenAt;
+  ownerProvenAt = 0;
+  let book = null;
+  try { book = recoverStoreRaw(MAX_STORE_BYTES); } catch (e) { console.error('hub:request-full-wipe: reading the book failed:', e); }
+  const may = require('./lib/main/wipe-gate.js').mayWipe(book, provenAt, Date.now());
+  if (may.error === 'unreadable') return sayNothingWiped(win, 'the book on disk could not be read');
+  if (!may.ok) return may;
   const { response } = await dialog.showMessageBox(win || undefined, {
     type: 'warning',
     buttons: ['Cancel', 'Delete everything'],
@@ -636,12 +654,7 @@ ipcMain.handle('hub:request-full-wipe', async (event) => {
   try { kept = writePreWipeBackup(); } catch (e) {
     const why = String((e && e.message) || e);
     console.error('hub:request-full-wipe: safety backup failed, nothing deleted:', why);
-    await dialog.showMessageBox(win || undefined, {
-      type: 'error', buttons: ['OK'], title: 'Full wipe',
-      message: 'Nothing was deleted.',
-      detail: `${FLAVOR_NAME} could not save a safety copy of your book first, so it stopped before deleting anything.\n\n${why}`,
-    });
-    return { ok: false, error: 'safety-backup-failed', detail: why };
+    return sayNothingWiped(win, why);
   }
   if (kept) console.warn('full wipe: kept a safety copy at', kept);
   const flag = path.join(app.getPath('userData'), PENDING_WIPE_FLAG);
@@ -6267,6 +6280,7 @@ ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
   if (ok && stored) {
     try {
       const disk = readStoreDecryptedFromDisk() || {};
+      if (require('./lib/main/wipe-gate.js').provesOwner(disk, stored, forOperatorId)) ownerProvenAt = Date.now();
       const ops = (Array.isArray(disk.operators) ? disk.operators : []).filter((o) => o && o.active !== false);
       if (forOperatorId) {
         const o = ops.find((x) => x.id === forOperatorId);

@@ -34,7 +34,7 @@ test('the copy is taken BEFORE the wipe is scheduled, and a failure deletes noth
   const copy = body.indexOf('writePreWipeBackup()');
   const flag = body.indexOf('PENDING_WIPE_FLAG');
   assert.ok(copy > 0 && flag > 0 && copy < flag, 'the wipe is scheduled before the copy exists');
-  assert.match(body.slice(copy, flag), /return \{ ok: false, error: 'safety-backup-failed'/,
+  assert.match(body.slice(copy, flag), /catch \(e\) \{[^}]*return sayNothingWiped\(win, why\);/,
     'a failed copy still falls through to scheduling the wipe');
 });
 

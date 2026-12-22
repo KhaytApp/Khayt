@@ -1,0 +1,656 @@
+{
+ "about": "lib/main/wipe-gate.js. `wipe`: mayWipe(book, provenAt, now). `proof`: provesOwner(book.data, stored, forOperatorId), the check main just passed being the owner's.",
+ "now": 1000000,
+ "wipe": [
+  {
+   "name": "no book yet",
+   "book": {
+    "existed": false,
+    "data": null
+   },
+   "provenAt": 0,
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "name": "a book that cannot be read",
+   "book": {
+    "existed": true,
+    "data": null
+   },
+   "provenAt": 1000000,
+   "expect": {
+    "ok": false,
+    "error": "unreadable"
+   }
+  },
+  {
+   "name": "the reading itself failed",
+   "book": null,
+   "provenAt": 1000000,
+   "expect": {
+    "ok": false,
+    "error": "unreadable"
+   }
+  },
+  {
+   "name": "no lock and no security",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {},
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 0,
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "name": "security on, nothing checked",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 0,
+   "expect": {
+    "ok": false,
+    "error": "owner_only"
+   }
+  },
+  {
+   "name": "security on, the owner signed in but nothing checked",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true,
+      "activeOperatorId": "o"
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 0,
+   "expect": {
+    "ok": false,
+    "error": "owner_only"
+   }
+  },
+  {
+   "name": "security on, checked a minute ago",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 940000,
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "name": "security on, checked two minutes ago",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 880000,
+   "expect": {
+    "ok": false,
+    "error": "owner_only"
+   }
+  },
+  {
+   "name": "security on, checked in the future (the clock moved)",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 1005000,
+   "expect": {
+    "ok": false,
+    "error": "owner_only"
+   }
+  },
+  {
+   "name": "only the lock, the owner signed in",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "operatorLockEnabled": true,
+      "activeOperatorId": "o"
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 0,
+   "expect": {
+    "ok": true
+   }
+  },
+  {
+   "name": "only the lock, a manager signed in",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "operatorLockEnabled": true,
+      "activeOperatorId": "m"
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 0,
+   "expect": {
+    "ok": false,
+    "error": "owner_sign_in"
+   }
+  },
+  {
+   "name": "only the lock, nobody signed in",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "provenAt": 0,
+   "expect": {
+    "ok": false,
+    "error": "owner_sign_in"
+   }
+  }
+ ],
+ "proof": [
+  {
+   "name": "the owner's own PIN",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-owner",
+   "forOperatorId": "o",
+   "expect": true
+  },
+  {
+   "name": "the recovery code",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-rec",
+   "expect": true
+  },
+  {
+   "name": "a manager's PIN, whatever their title says",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-man",
+   "forOperatorId": "m",
+   "expect": false
+  },
+  {
+   "name": "a manager's PIN, asked in the owner's name",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-man",
+   "forOperatorId": "o",
+   "expect": false
+  },
+  {
+   "name": "a hash that is not in the book",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-made-up",
+   "forOperatorId": "o",
+   "expect": false
+  },
+  {
+   "name": "an owner who was deactivated",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": false,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-owner",
+   "forOperatorId": "o",
+   "expect": false
+  },
+  {
+   "name": "an owner by the old title",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "role": "Admin",
+       "active": true,
+       "pinHash": "H-owner"
+      }
+     ]
+    }
+   },
+   "stored": "H-owner",
+   "forOperatorId": "o",
+   "expect": true
+  },
+  {
+   "name": "an owner by an old Arabic title, the lock off",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": false
+     },
+     "operators": [
+      {
+       "id": "o",
+       "role": "مدير",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "role": "فني",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-owner",
+   "forOperatorId": "o",
+   "expect": true
+  },
+  {
+   "name": "staff in that same old book",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "securityEnabled": true,
+      "recoveryCodeHash": "H-rec",
+      "operatorLockEnabled": false
+     },
+     "operators": [
+      {
+       "id": "o",
+       "role": "مدير",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "role": "فني",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "H-man",
+   "forOperatorId": "m",
+   "expect": false
+  },
+  {
+   "name": "no hash at all, in a book without a recovery code",
+   "book": {
+    "existed": true,
+    "data": {
+     "settings": {
+      "operatorLockEnabled": true
+     },
+     "operators": [
+      {
+       "id": "o",
+       "name": "Owner",
+       "roleKey": "owner",
+       "active": true,
+       "pinHash": "H-owner"
+      },
+      {
+       "id": "m",
+       "name": "Manager",
+       "role": "Admin assistant",
+       "roleKey": "manager",
+       "active": true,
+       "pinHash": "H-man"
+      }
+     ]
+    }
+   },
+   "stored": "",
+   "expect": false
+  }
+ ]
+}
