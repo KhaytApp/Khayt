@@ -666,7 +666,7 @@ function renderAiSettings() {
     const keyField = el.querySelector('#aiKeySetting');
     settings.ai = Object.assign({}, settings.ai, {
       provider: e.target.value,
-      // The model belongs to the provider. Carrying `claude-opus-5` across to
+      // The model belongs to the provider. Carrying `claude-opus-5-6` across to
       // OpenAI produces a 404 that reads as a broken key.
       model: '',
       features: Object.assign({}, settings.ai && settings.ai.features, kept),
@@ -714,7 +714,7 @@ function renderAiSettings() {
     try {
       const r = await khaytAiExtract({
         apiKey: key,
-        model: el.querySelector('#aiModelSetting').value.trim() || 'claude-opus-5',
+        model: el.querySelector('#aiModelSetting').value.trim() || 'claude-opus-5-6',
         task: 'quote',
         system: (typeof KhaytAiQuote !== 'undefined') ? KhaytAiQuote.buildSystemContext(inventory) : '',
         request: 'Estimate: one small 20mm PLA calibration cube.',

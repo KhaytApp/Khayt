@@ -30,10 +30,14 @@ test('each provider is asked for a tool call in its own dialect', () => {
   assert.equal(ask('google').body.tools[0].functionDeclarations[0].name, 'quote_extract');
 });
 
-test('each provider is forced to use the tool rather than offered it', () => {
+test('each provider is made to use the tool; Anthropic by asking, since 5.5 refuses a forced one', () => {
   // Without this they answer in prose when they feel like it, and the caller
-  // gets nothing it can put in a form.
-  assert.deepEqual(ask('anthropic').body.tool_choice, { type: 'tool', name: 'quote_extract' });
+  // gets nothing it can put in a form. Claude Opus 5.5 and 5.6 answer a forced
+  // tool_choice ('tool' or 'any') with a 400, so Anthropic gets `auto` and the
+  // system prompt names the tool.
+  const a = ask('anthropic').body;
+  assert.deepEqual(a.tool_choice, { type: 'auto' });
+  assert.match(a.system, /calling the `quote_extract` tool/);
   assert.equal(ask('openai').body.tool_choice.function.name, 'quote_extract');
   assert.equal(ask('google').body.toolConfig.functionCallingConfig.mode, 'ANY');
 });
@@ -251,4 +255,18 @@ test('the AI field and the cloud field agree on every address', () => {
     const aiOk = (() => { try { withBase(a); return true; } catch { return false; } })();
     assert.equal(aiOk, cloudOk, `${a}: cloud says ${cloudOk}, AI says ${aiOk}`);
   }
+});
+
+test('the Anthropic request sends nothing the 5.5 and 5.6 models refuse', () => {
+  // Thinking is always on there ('disabled' and 'between_tools' are a 400), Opus
+  // 5.6 refuses `speed` on the Claude API, sampling parameters are a 400, and a
+  // prefilled assistant turn is a 400. One user turn means no earlier turns or
+  // thinking blocks to resend, so none can be edited.
+  const b = ask('anthropic').body;
+  for (const k of ['thinking', 'speed', 'temperature', 'top_p', 'top_k', 'output_format']) {
+    assert.equal(k in b, false, `${k} was sent`);
+  }
+  assert.equal(b.messages.length, 1);
+  assert.equal(b.messages[0].role, 'user');
+  assert.equal(PROVIDERS.anthropic.defaultModel, 'claude-opus-5-6');
 });
