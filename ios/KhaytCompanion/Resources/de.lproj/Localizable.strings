@@ -531,7 +531,7 @@
 "po.receive" = "Als erhalten markieren";
 "po.receive_filed" = "Heute liegt in einer bereits abgegebenen Umsatzsteuererklärung (%@), daher können die Kosten dieser Lieferung heute nicht als Ausgabe gebucht werden. Es wurde nichts empfangen; hebe die Abgabe auf oder versuche es nach Ende des Zeitraums erneut.";
 "po.receive_more" = "Mehr empfangen";
-"po.receive_not_saved" = "Lieferung nicht gespeichert: %@. Die Einträge wurden zuerst am Computer der Werkstatt geändert. Prüfe die Bestellung und buche die Lieferung erneut, falls sie dort fehlt.";
+"po.receive_not_saved" = "Lieferung nicht gespeichert: %@. Die Einträge wurden zuerst am Computer des Shops geändert. Prüfe die Bestellung und buche die Lieferung erneut, falls sie dort fehlt.";
 "po.received_so_far" = "Bisher eingegangen";
 "po.received_toast" = "Bestellung als erhalten markiert";
 "po.status.draft" = "Entwurf";
