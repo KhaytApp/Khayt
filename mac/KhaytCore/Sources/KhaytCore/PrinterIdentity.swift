@@ -98,10 +98,11 @@ public enum PrinterIdentity {
                 if whose.count == 1 { return Model(vendor: whose[0], core: core(whose[0], words), known: false, said: said) }
             }
         }
-        let core = core(vendor, words)
-        if let vendor, isModel(vendor, core) { return Model(vendor: vendor, core: core, known: true, said: said) }
+        // Not named `core`: an older Swift compiler then takes the calls above for calls of this value.
+        let own = core(vendor, words)
+        if let vendor, isModel(vendor, own) { return Model(vendor: vendor, core: own, known: true, said: said) }
         if let within = modelWithin(vendor, words, label) { return Model(vendor: within.vendor, core: within.core, known: true, said: said) }
-        return core.isEmpty ? nil : Model(vendor: vendor, core: core, known: false, said: said)
+        return own.isEmpty ? nil : Model(vendor: vendor, core: own, known: false, said: said)
     }
 
     /// Some words of a name, joined and spelt one way.
