@@ -121,6 +121,27 @@ struct ForeignPrinterTests {
         }
     }
 
+    @Test("a customer's quote is still sliced: its settings are gone, and only its figures are kept")
+    func quoteStillSliced() async throws {
+        let b = try await Self.bench("; filament used [g] = 57.18\n; estimated printing time (normal mode) = 2h 5m 0s\n")
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        b.shop.slicers = [try #require(b.shop.defaultSlicer)]
+        b.shop.settingsValue = .object(["lanApi": .object(["intakeQuote": .object(["sliceUploads": .bool(true), "sliceWithId": .string("s")])])])
+        // Another printer's start code, none at all, and a model with no settings.
+        for config in [#"{"printer_model":"Snapmaker U1","machine_start_gcode":";===== machine: A1 ====="}"#, #"{"printer_model":"Snapmaker U1"}"#, nil] {
+            let url = try Self.project(b.dir, config)
+            let figures = await b.shop.sliceCustomerUpload(try Data(contentsOf: url), ext: "3mf")
+            guard case .object(let o)? = figures else { Issue.record("no figures: \(config ?? "none")"); continue }
+            #expect(o["filamentGrams"] == .number(57.18))
+        }
+        // The check itself steps aside for figures, whatever settings a slicer's own presets add.
+        let foreign = try Self.project(b.dir, #"{"printer_model":"Snapmaker U1"}"#), out = b.dir.appending(path: "q.gcode")
+        let slicer = try #require(b.shop.defaultSlicer)
+        #expect(throws: SlicerRun.Failure.startCode(.missing)) { try SlicerRun.slice(foreign, with: slicer, argv: [out.path], allowed: true) }
+        try SlicerRun.slice(foreign, with: slicer, argv: [out.path], allowed: true, figuresOnly: true)
+        #expect(FileManager.default.fileExists(atPath: out.path))
+    }
+
     @Test("a slicer that refuses the settings is said in words, not as a number or a list")
     func refusedSettings() async throws {
         let b = try await Self.bench(Self.u1)
@@ -202,6 +223,49 @@ struct ForeignPrinterTests {
         #expect(unread.findings == nil && unread.send && !unread.start)
         let unreadHere = try #require(await b.shop.sendAnswer(nc, on: machine, engine: engine, route: .sheet)).answer
         #expect(unreadHere.send && unreadHere.askStart && !unreadHere.start)
+    }
+
+    @Test("a phone's start of a file that names no printer, or that nobody read, answers 422 blocked and sends nothing; without a start it goes on")
+    func phoneAnswer() async throws {
+        var root = PerfBook.synthesize(models: 1)
+        root["printLog"] = .array([.object(["id": .string("S-1041"), "project": .string("P"), "status": .string("pending"),
+                                            "parts": .array([.object(["name": .string("a"), "printFileId": .string("pf000000000000")])])])])
+        try await withPerfBook(root) { shop, _ in
+            shop.phoneSends = PhoneSendLog(memoryOnly: true)
+            // A public address: the upload refuses it before any network.
+            let row = #"{"id":"PM1","name":"Big one","printerModelName":"Snapmaker U1","printerApi":{"type":"moonraker","host":"8.8.8.8"}}"#
+            shop.machines = [try MjpegStreamTests.machine(row)]
+            shop.machineRows = [try JSONValue.decode(JSONValue.self, from: Data(row.utf8))]
+            let library = try #require(shop.libraryRoots?.roots.first)
+            let folder = URL(fileURLWithPath: library).appending(path: LibraryLocation.itemDirName("pf000000000000"))
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let job = try #require(shop.phoneSendJob("S-1041"))
+            // The second one is this printer's own, and closed to Khayt.
+            for (name, text, mode) in [("mute.gcode", Self.mute, 0o644), ("unread.gcode", Self.u1, 0o000)] {
+                let file = folder.appending(path: name)
+                try Data(text.utf8).write(to: file)
+                try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: file.path)
+                let id = try #require(shop.phoneSendFiles(for: job).first { $0.url.lastPathComponent == name }?.id)
+                let sendId = UUID().uuidString
+                let held = await shop.phonePrinterSend("PM1", body: LanPhonePrinterSendTests.body(start: .bool(true), file: id, sendId: sendId),
+                                                       who: LanPhonePrinterSendTests.me)
+                let said = LanPhonePrinterSendTests.json(held.1)
+                #expect(held.0 == 422 && said["reason"] == .string("blocked"), "\(name): \(held)")
+                #expect(said["findings"] == .array([.object(["code": .string("not-checked"), "severity": .string("info")])]), "\(name)")
+                #expect(shop.printerProblem["PM1"] == nil && shop.sendingTo["PM1"] == nil, "\(name): it went on to the printer")
+            }
+            let id = try #require(shop.phoneSendFiles(for: job).first { $0.url.lastPathComponent == "mute.gcode" }?.id)
+            let sendId = UUID().uuidString
+            let sent = await shop.phonePrinterSend("PM1", body: LanPhonePrinterSendTests.body(start: .bool(false), file: id, sendId: sendId),
+                                                   who: LanPhonePrinterSendTests.me)
+            #expect(sent.0 == 202, "\(sent)")
+            var state: JSONValue? = .string("sending")
+            for _ in 0..<200 where state == .string("sending") {
+                try await Task.sleep(for: .milliseconds(20))
+                state = LanPhonePrinterSendTests.json(shop.phonePrinterSendStatus(sendId, who: LanPhonePrinterSendTests.me).1)["state"]
+            }
+            #expect(state == .string("failed"), "the upload was tried, and refused the address")
+        }
     }
 
     @Test("not asked is not a pass: a printer that is not in the book takes nothing from a phone or from Khayt's own slice")

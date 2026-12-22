@@ -112,14 +112,15 @@ enum SlicerRun {
     /// and nobody removed it, so every customer upload left an empty
     /// `khayt-slice-…` folder behind in the temporary directory.
     static func slice(_ model: URL, with slicer: KhaytEngine.Slicer, argv: [String],
-                      allowed: Bool, timeout: TimeInterval = patience) throws {
+                      allowed: Bool, figuresOnly: Bool = false, timeout: TimeInterval = patience) throws {
         guard allowed else { throw Failure.notAllowed(slicer.name) }
         guard !slicer.path.isEmpty, FileManager.default.isExecutableFile(atPath: slicer.path) else {
             throw Failure.noSlicer
         }
         guard FileManager.default.fileExists(atPath: model.path) else { throw Failure.missingModel }
         // THE LAST LOOK, at the very file the slicer is given, whoever asks for the slice.
-        if model.pathExtension.lowercased() == "3mf",
+        // `figuresOnly`: a customer's quote, whose G-code is weighed and thrown away.
+        if !figuresOnly, model.pathExtension.lowercased() == "3mf",
            let problem = StartCode.problem(projectConfig(model, entries: try? Zip.entries(of: model))) {
             throw Failure.startCode(problem)
         }
