@@ -1,0 +1,20 @@
+{
+  "rule": "lib/ai-tools.js describeHttpError: what the shop reads when the AI service refuses a request. `message` is the whole sentence; none of these is retried (shouldRetry).",
+  "cases": [
+    { "name": "Anthropic: the account keeps no data and the model needs it kept", "status": 400,
+      "body": { "type": "error", "error": { "type": "invalid_request_error", "message": "In order to access this model, your organization or workspace must have data retention enabled." } },
+      "message": "This AI model needs the AI provider to keep your data for 30 days, and your account is set not to allow that. Choose another model in Settings, such as claude-opus-5-5.", "retry": false },
+    { "name": "the same refusal, reworded by the service", "status": 400,
+      "body": { "error": { "message": "This model requires Data Retention to be turned on." } },
+      "message": "This AI model needs the AI provider to keep your data for 30 days, and your account is set not to allow that. Choose another model in Settings, such as claude-opus-5-5.", "retry": false },
+    { "name": "another invalid request keeps its own detail", "status": 400,
+      "body": { "error": { "message": "tools.0.input_schema: invalid" } },
+      "message": "The AI request was rejected as invalid. — tools.0.input_schema: invalid", "retry": false },
+    { "name": "a wrong key is still a wrong key", "status": 401,
+      "body": { "error": { "message": "invalid x-api-key" } },
+      "message": "AI key rejected. Check the API key in Settings. — invalid x-api-key", "retry": false },
+    { "name": "an unknown model is still an unknown model", "status": 404,
+      "body": { "error": { "message": "model: claude-opus-9" } },
+      "message": "Unknown model. Check the model name in Settings. — model: claude-opus-9", "retry": false }
+  ]
+}
