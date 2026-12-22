@@ -27,7 +27,7 @@ struct JobsLayoutPicker: View {
                     layout.wrappedValue = choice
                 } label: {
                     Text(shop.words.callIt(choice.titleKey))
-                        .font(.callout.weight(chosen ? .semibold : .regular))
+                        .font(TypeScale.body(weight: chosen ? .semibold : .regular))
                         .foregroundStyle(chosen ? Color.primary : Color.secondary)
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(chosen ? Color.primary.opacity(0.14) : Color.clear, in: Capsule())

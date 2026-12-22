@@ -130,7 +130,7 @@ struct NameIt: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase)
                 .tracking(Words.spaced(0.6))
                 .foregroundStyle(Khayt.faint)
@@ -140,7 +140,7 @@ struct NameIt: View {
                 .focused($focused)
                 .onSubmit { done(typed) }
             Text(note)
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(.secondary)
                 .frame(width: 260, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)

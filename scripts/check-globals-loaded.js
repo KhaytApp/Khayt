@@ -119,6 +119,9 @@ const KNOWN_ABSENT = {
     ['KhaytInternetUse', 'renderer/update-ui.js'],
     ['KhaytInternetUse', 'renderer/app-boot.js'],
     ['KhaytPhonePairing', 'renderer/settings.js'],
+    // Help ▸ "Report a problem or idea…" is Khayt's beta thank-you (Khayt Cloud); Bed Ready's Help
+    // keeps "Report an Issue" and never sends 'report-problem', and the read is guarded.
+    ['KhaytReportSheet', 'renderer/app-boot.js'],
     // A LAN move's owed customer message (lib/lan-owed.js): customer updates
     // are Khayt's business feature; the drain's read is guarded, so Bed Ready
     // drains its deductions and webhooks and simply sends no customer update.
@@ -131,6 +134,12 @@ const KNOWN_ABSENT = {
     // "New number" button does nothing, so the money code is deliberately not loaded there.
     ['KhaytInvoiceReversal', 'lib/invoice-document.js'],
     ['KhaytInvoiceReversal', 'renderer/settings.js'],
+    // Gift cards are Khayt's business feature: Bed Ready holds none, so the cloud merge's gift-card
+    // restore (#3211, restoreGiftCardsAfterMerge) is a guarded read that does nothing there.
+    ['KhaytGiftCard', 'renderer/settings.js'],
+    // USB printers (item 103) are a desktop preview behind a switch only index.html draws; every read in
+    // machines.js is guarded, so Bed Ready shows no USB section until its lane decides (bedready-hobbyist).
+    ['KhaytMarlinUsbUi', 'renderer/machines.js'],
   ],
 };
 

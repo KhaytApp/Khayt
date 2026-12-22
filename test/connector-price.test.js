@@ -7,7 +7,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const f of ['tax', 'pricing', 'order-money', 'print-rates', 'calculator-cost', 'spool-edit', 'loaded-colours', 'spool-match', 'connector-price']) require('../lib/' + f + '.js');
+for (const f of ['currencies', 'tax', 'pricing', 'order-money', 'print-rates', 'calculator-cost', 'spool-edit', 'loaded-colours', 'spool-match', 'connector-price']) require('../lib/' + f + '.js');
 const CP = globalThis.KhaytConnectorPrice, CC = globalThis.KhaytCalculatorCost;
 const V = require('./fixtures/connector-price-vectors.json');
 const ctxOf = (c) => ({ ...V.shop, ...c.ctx, settings: { ...V.shop.settings, ...((c.ctx && c.ctx.settings) || {}) } });
@@ -64,7 +64,12 @@ test('every priced vector with a cost states the markup; round only with rounded
     const got = CP.priceSlice(c.facts, ctxOf(c));
     if (got.unpriced) continue;
     assert.equal('pctOnCost' in got.margin, got.cost.total > 0, c.why);
-    assert.equal(got.margin.amount, Math.round((got.total - got.cost.total) * 100) / 100, c.why + ': amount is total - cost.total to the cent');
+    // The places rule: every figure to the currency's own places, and the lines add up as shown.
+    const scale = Math.pow(10, globalThis.KhaytCurrencies.minorDigits(got.currency));
+    const minor = (v) => Math.round(v * scale);
+    for (const k of ['unit', 'total']) assert.equal(minor(got[k]) / scale, got[k], c.why + ': ' + k + ' to the places');
+    assert.equal(minor(got.margin.amount), minor(got.total) - minor(got.cost.total), c.why + ': cost + margin = price, as shown');
+    assert.equal(got.unitExact, minor(got.unit) * got.qty === minor(got.total), c.why + ': unitExact says whether unit x qty = total');
     assert.equal('round' in got, got.rounded === true, c.why);
   }
 });

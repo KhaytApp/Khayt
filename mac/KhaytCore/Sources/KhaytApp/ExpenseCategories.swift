@@ -32,13 +32,13 @@ struct ExpenseCategoriesCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(words.callIt("an.exp_by_cat") + (period.map { " · " + $0 } ?? ""))
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(TypeScale.label(weight: .semibold))
                     .textCase(.uppercase).tracking(Words.spaced(0.6))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 if let report, !report.rows.isEmpty {
                     Text(Money.text(report.total, shop.currency))
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                 }
             }
 
@@ -58,12 +58,12 @@ struct ExpenseCategoriesCard: View {
                     Text(words.callIt("mac.ec_reclaimed",
                                       ["amount": .string(Money.text(report.reclaimed,
                                                                     shop.currency))]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -76,7 +76,7 @@ struct ExpenseCategoriesCard: View {
         var body: some View {
             HStack(spacing: 8) {
                 Text(shop.words.callIt("exp.cat." + row.category))
-                    .font(.callout).lineLimit(1)
+                    .font(TypeScale.body()).lineLimit(1)
                     .frame(width: 104, alignment: .leading)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
@@ -90,12 +90,12 @@ struct ExpenseCategoriesCard: View {
                 }
                 .frame(height: 14)
                 Text(Money.short(row.amount, shop.currency))
-                    .font(.callout.weight(.medium)).monospacedDigit()
+                    .font(TypeScale.body(weight: .medium)).monospacedDigit()
                     .frame(width: 78, alignment: .trailing)
                 // The share of the whole, which is what makes a column of
                 // amounts comparable between two periods of different size.
                 Text(verbatim: shop.words.numeral(Int((row.share * 100).rounded())) + "%")
-                    .font(.caption).monospacedDigit()
+                    .font(TypeScale.caption()).monospacedDigit()
                     .foregroundStyle(Khayt.faint)
                     .frame(width: 34, alignment: .trailing)
             }

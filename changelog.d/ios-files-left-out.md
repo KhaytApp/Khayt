@@ -1,0 +1,1 @@
+- iPhone: Send to printer away from the shop says how many files the Mac left out of a long list ("Not shown: N more"), and that the shop's Wi-Fi shows them all.

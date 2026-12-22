@@ -314,7 +314,7 @@ test('a past year\'s pair is renumbered inside that year, and this year\'s count
   assert.equal(s.quoteNumNext, 4, 'nor the quote counter');
 });
 
-test('a renumber can be undone, and the counter comes back only if nothing used it since', () => {
+test('a renumber can be undone, and the number it used stays used: a gap, never a duplicate (#3446)', () => {
   const s = { invNumNext: 42, invNumYear: 2026 };
   const num = 'INV-2026-0042';
   const job = { id: `${num}-ab12`, jobNumber: num, invoiceNumber: num, invoiceNum: num, status: 'pending', date: '2026-09-04' };
@@ -323,20 +323,16 @@ test('a renumber can be undone, and the counter comes back only if nothing used 
   N.renumber(job, s, [job, twin], 2026);
   const after = N.renumberSnapshot(job, s);
   assert.equal(job.jobNumber, 'INV-2026-0043');
+  const counterAfter = s.invNumNext;
   N.undoRenumber(job, s, before, after);
   assert.equal(job.jobNumber, num);
   assert.equal(job.invoiceNumber, num);
   assert.equal('renumberedFrom' in job, false, 'no trace of a renumber that was taken back');
-  assert.equal(s.invNumNext, 42, 'the number it used is free again');
-
-  // Something else took a number in between: that one is kept, and so is the counter.
-  const before2 = N.renumberSnapshot(job, s);
-  N.renumber(job, s, [job, twin], 2026);
-  const after2 = N.renumberSnapshot(job, s);
-  N.allocateInvoiceNumber(s, 2026);
-  N.undoRenumber(job, s, before2, after2);
-  assert.equal(job.jobNumber, num);
-  assert.equal(s.invNumNext, 45, 'never rolled back under a number another job now has');
+  // Dev Hub for Turki (#3446): the counter is never given back. INV-2026-0043 may already be on
+  // another device's copy of the job, which keeps it (keepNumbers, write-once), so 0043 is a gap.
+  assert.equal(s.invNumNext, counterAfter, 'the withdrawn number stays used');
+  assert.deepEqual(N.renumber(Object.assign({}, twin), Object.assign({}, s), [job, twin], 2026) === 'INV-2026-0043', false,
+    'and is never given to another job');
 });
 
 test('renumbering a quote moves its quote number; an approved quote its invoice number', () => {

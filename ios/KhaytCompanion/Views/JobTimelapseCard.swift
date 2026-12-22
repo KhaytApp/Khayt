@@ -104,8 +104,7 @@ struct JobTimelapseCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
     }
 
     private func keep() async {

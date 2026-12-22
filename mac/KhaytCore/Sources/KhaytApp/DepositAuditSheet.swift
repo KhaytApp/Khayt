@@ -33,13 +33,13 @@ struct DepositAuditSheet: View {
         // `SheetFrame`: one row per affected order, and a book can have many.
         SheetFrame(width: 520) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(shop.words.callIt("dep.head")).font(.headline)
+                Text(shop.words.callIt("dep.head")).font(TypeScale.title())
                 Text(shop.words.callIt("dep.body"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(shop.words.callIt("dep.total",
                                        ["n": .string(Money.text(shop.depositsUnaccounted, currency))]))
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .monospacedDigit()
             }
 
@@ -47,7 +47,7 @@ struct DepositAuditSheet: View {
                 // Everything has been put back. Not a fault, and not an empty
                 // screen either.
                 Label(shop.words.callIt("dep.restored"), systemImage: "checkmark.circle")
-                    .font(.callout).foregroundStyle(Khayt.done)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.done)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(shop.erasedDeposits) { entry in
@@ -59,7 +59,7 @@ struct DepositAuditSheet: View {
 
             if let problem = shop.moveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         } footer: {
             HStack {
@@ -94,16 +94,16 @@ struct DepositAuditSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.project).lineLimit(1)
                 Text(shop.words.callIt("pay.deposit_on_file", ["amt": .string(Money.text(entry.deposit, currency))]))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             // The pair, in the order a correction reads: what is on the record
             // now, then what it should be.
             Text(Money.text(entry.currentPaid, currency))
-                .font(.callout).monospacedDigit().foregroundStyle(Khayt.faint)
-            Image(systemName: "arrow.forward").font(.caption2).foregroundStyle(Khayt.faint)
+                .font(TypeScale.body()).monospacedDigit().foregroundStyle(Khayt.faint)
+            Image(systemName: "arrow.forward").font(TypeScale.caption()).foregroundStyle(Khayt.faint)
             Text(Money.text(entry.recovered, currency))
-                .font(.callout).monospacedDigit().fontWeight(.medium)
+                .font(TypeScale.body()).monospacedDigit().fontWeight(.medium)
             Button(shop.words.callIt("dep.restore_btn")) { confirming = entry }
                 .disabled(!shop.canMoveJobs)
         }

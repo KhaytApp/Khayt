@@ -114,18 +114,18 @@ struct PhotoSection: View {
                         .frame(height: 76)
                         .overlay {
                             Text(words.callIt("mac.lp_drop"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                 }
                 HStack(spacing: 10) {
                     Button(words.callIt(has ? "mac.lp_replace" : "mac.lp_add")) { choosing = true }
-                        .buttonStyle(.borderless).font(.caption)
+                        .buttonStyle(.borderless).font(TypeScale.caption())
                         .disabled(!shop.canMoveJobs)
                     if has {
                         Button(words.callIt("mac.lp_remove")) {
                             shop.clearLibraryPhoto(file.id)
                         }
-                        .buttonStyle(.borderless).font(.caption)
+                        .buttonStyle(.borderless).font(TypeScale.caption())
                         .disabled(!shop.canMoveJobs)
                     }
                 }
@@ -133,7 +133,7 @@ struct PhotoSection: View {
                 // screen the reason is self-evident.
                 if !has {
                     Text(words.callIt("mac.lp_why"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

@@ -34,7 +34,7 @@ test('the sheet says so in every language, and changes nothing', () => {
   assert.match(s, /if \(out\.refused === 'paid_above_bill'\) \{\s*toast\(t\(out\.plan \? 'pay\.paid_above_bill_plan' : 'pay\.paid_above_bill', \{ paid: fmtPay\(out\.paid\), bill: fmtPay\(out\.bill\), excess: fmtPay\(out\.excess\) \}\), 'error', 15000\);\s*return false;/);
   // Said BEFORE Save too, by the same rule, and Save is off.
   assert.match(s, /const cut = live && P\.paidAboveBill \? P\.paidAboveBill\(order, draft\.paidAmount, \{ settings, clients, orders: printLog,\s*refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft\.keepExcess === true \}\) : null;/);
-  assert.match(s, /if \(save\) save\.disabled = over \|\| between \|\| !!cut;/);
+  assert.match(s, /if \(save\) save\.disabled = over \|\| between \|\| !!cut \|\| confirmLower \|\| \(payMode === 'this' && !thisValid\(\)\);/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
     for (const key of ['pay.paid_above_bill', 'pay.paid_above_bill_plan']) {
@@ -266,7 +266,7 @@ test('item 80 B: the desktop sheet asks with two buttons (Figma 257:151) and Ref
   assert.match(of, /keepExcessAsOwedBack: draft\.keepExcess === true \}\);\n\s+if \(res\.refused\)/, 'the sheet\'s ctx goes through');
   for (const k of ['changed', 'below_kept', 'would_lose']) assert.ok(of.includes(`${k}: t(`), k);
   const jp = read('renderer/job-page.js');
-  assert.match(jp, /function openRefundAfterVoid\(id, amount\)/);
+  assert.match(jp, /function openRefundAfterVoid\(id, amount(?:, afterRecorded)?\)/);
   assert.match(jp, /const prefill = typeof amount === 'number' && amount > 0 \? Math\.min\(amount, owed\) : owed;/);
   assert.match(jp, /openRecordRefund: openRefundAfterVoid/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {

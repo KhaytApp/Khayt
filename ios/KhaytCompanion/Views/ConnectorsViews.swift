@@ -122,7 +122,7 @@ struct ConnectorsCard: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .foregroundStyle(c.isActive ? KhaytDesign.brand : KhaytDesign.note)
                             .background((c.isActive ? KhaytDesign.brand : KhaytDesign.note).opacity(0.1),
-                                        in: RoundedRectangle(cornerRadius: 10))
+                                        in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         }
                         .buttonStyle(.plain)
                         .disabled(!c.isActive || running != nil)
@@ -259,10 +259,8 @@ struct ConnectorFieldSheet: View {
             }
             .navigationTitle(field.label)
             .navigationBarTitleDisplayMode(.inline)
+            .guardsUnsavedChanges([text, flag, choice, day] as [AnyHashable], cancel: "common.cancel")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.cancel")) { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.tr("common.save")) { save(draft ?? .null) }
                         .disabled(saving || invalid)
@@ -330,7 +328,7 @@ struct ConnectorFieldSheet: View {
                 onSaved()
                 dismiss()
             } catch {
-                failure = error.localizedDescription
+                failure = ErrorWords.say(error)
             }
         }
     }
@@ -768,10 +766,8 @@ struct ConnectorKeySheet: View {
             }
             .navigationTitle(secret.label)
             .navigationBarTitleDisplayMode(.inline)
+            .guardsUnsavedChanges(value, cancel: "common.cancel")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.cancel")) { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.tr("common.save")) {
                         ConnectorKeys.set(connector.id, secret.name, value.trimmingCharacters(in: .whitespacesAndNewlines))

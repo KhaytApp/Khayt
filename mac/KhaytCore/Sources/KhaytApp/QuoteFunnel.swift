@@ -34,7 +34,7 @@ struct QuoteFunnelCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 12) {
             Text(words.callIt("an.funnel_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -51,7 +51,7 @@ struct QuoteFunnelCard: View {
 
                 if let days = report.totals.medianDaysToDecide {
                     Text(words.counting(Int(days.rounded()), "mac.qf_decide"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if report.totals.openCount > 0 {
                     Text(words.callIt("mac.qf_open", [
@@ -59,7 +59,7 @@ struct QuoteFunnelCard: View {
                         "amount": .string(Money.text(report.totals.openValue, shop.currency)),
                         "days": .string(words.counting(report.totals.oldestOpenDays ?? 0, "mac.qf_days")),
                     ]))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle((report.totals.oldestOpenDays ?? 0) > 14
                                      ? Khayt.attention : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -68,7 +68,7 @@ struct QuoteFunnelCard: View {
                 // A shop that has never quoted has no rate. Nought would read
                 // as "you win nothing", which is a different and untrue claim.
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -76,8 +76,8 @@ struct QuoteFunnelCard: View {
     private func Rate(_ label: String, _ value: Double, shop: Shop) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             BigFigure(value: Money.quantity(value * 100, decimals: 0), unit: "%",
-                      tint: nil, size: 22)
-            Text(label).font(.caption).foregroundStyle(.secondary)
+                      tint: nil)
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 
@@ -97,7 +97,7 @@ struct QuoteFunnelCard: View {
                 ForEach(steps) { step in
                     HStack(spacing: 8) {
                         Text(shop.words.callIt(QuoteFunnelCard.label[step.key] ?? step.key))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .frame(width: 92, alignment: .leading)
                             .lineLimit(1)
                         GeometryReader { geometry in
@@ -110,7 +110,7 @@ struct QuoteFunnelCard: View {
                         }
                         .frame(height: 12)
                         Text("\(step.count)")
-                            .font(.caption).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             .frame(width: 26, alignment: .trailing)
                     }
                 }

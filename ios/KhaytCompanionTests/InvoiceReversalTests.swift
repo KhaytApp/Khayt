@@ -43,6 +43,8 @@ final class InvoiceReversalTests: XCTestCase {
                 job("V-1", "completed", price: 50, ["voidedAt": .string("2026-11-30T10:00:00.000Z")]),
                 job("P-1", "completed", price: 120, ["paidAmount": .number(120), "paymentStatus": .string("paid"),
                                                      "paidAt": .string("2026-11-29T09:00:00.000Z")]),
+                job("G-1", "completed", price: 100, ["giftCardDiscount": .number(40), "paidAmount": .number(60),
+                                                     "paymentStatus": .string("paid")]),
             ]),
             "clients": .array([.object(["id": .string("C-1"), "name": .string("Acme Robotics"), "phone": .string("+966500000000"), "rev": .number(1)])]),
             "wasteLog": .array([]),
@@ -109,6 +111,26 @@ final class InvoiceReversalTests: XCTestCase {
         }
     }
 
+    /// Interim (Dev Hub, Dec 9, #3211): a job a gift card paid part of is
+    /// voided or credited on the Mac, which gives the card's money back. The
+    /// phone shows why, and its writer refuses both, writing nothing.
+    func testAGiftCardJobIsVoidedOrCreditedOnTheMac() async throws {
+        let gift = try await state("G-1"), plain = try await state("P-1")
+        XCTAssertTrue(gift.giftCardPaid)
+        XCTAssertFalse(plain.giftCardPaid)
+        let before = try job("G-1")
+        do {
+            try await writer.voidInvoice(orderId: "G-1", reason: "", logWaste: false, engine: engine,
+                                         wasteNote: "", refused: "x")
+            XCTFail("voided on the phone")
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.gift_card_on_mac")) }
+        do {
+            _ = try await writer.issueCreditNote(orderId: "G-1", amount: 10, reason: "x", engine: engine, nothingLeft: "x")
+            XCTFail("credited on the phone")
+        } catch { XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.gift_card_on_mac")) }
+        XCTAssertEqual(try job("G-1"), before, "nothing written")
+    }
+
     func testACreditNoteIsNoMoreThanWhatIsLeftAndTheLastOneCreditsInFull() async throws {
         let first = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "One arm cracked",
                                                      engine: engine, nothingLeft: "nothing")
@@ -133,6 +155,33 @@ final class InvoiceReversalTests: XCTestCase {
         }
     }
 
+    /// #3292 / item 7: an amount is required. No amount (0, or below a cent)
+    /// is refused with the sheet's own sentence and writes nothing; it never
+    /// means the whole invoice.
+    func testNoAmountIsRefusedAndWritesNothing() async throws {
+        let before = try job("J-1")
+        for amount in [0, 0.004] {
+            do {
+                try await writer.issueCreditNote(orderId: "J-1", amount: amount, reason: "", engine: engine,
+                                                 nothingLeft: "nothing", noAmount: "no amount")
+                XCTFail("issued \(amount)")
+            } catch {
+                XCTAssertEqual(error.localizedDescription, "no amount")
+            }
+        }
+        XCTAssertEqual(try job("J-1"), before, "nothing written")
+    }
+
+    /// Credit in full is asked for by name: what is left, whatever the amount says.
+    func testCreditInFullByNameCreditsWhatIsLeft() async throws {
+        try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "", engine: engine, nothingLeft: "nothing")
+        try await writer.issueCreditNote(orderId: "J-1", amount: 0, reason: "", engine: engine,
+                                         nothingLeft: "nothing", full: true)
+        let now = try await state("J-1")
+        XCTAssertEqual(now.credits.map(\.amount), [40, 140])
+        XCTAssertTrue(now.fullyCredited)
+    }
+
     // #2981 (Turki, Dec 4): what was paid before a void is OWED BACK, kept on
     // the job as `paidAtVoid` by the shared rule, so a later clear cannot
     // erase it. The phone writes the rule's whole job back: it must arrive.
@@ -153,12 +202,17 @@ final class InvoiceReversalTests: XCTestCase {
     }
 
     func testOnlyACreditInFullOwesThePaymentBack() async throws {
+        // A part credit on a job paid in full takes the bill BELOW what was paid: the 20 above it is owed
+        // back at once (money fuzz r2, #3191, lib/order-payment.js keepAboveBill): paid 100, 20 kept.
         try await writer.issueCreditNote(orderId: "P-1", amount: 20, reason: "", engine: engine, nothingLeft: "nothing")
         XCTAssertNil(try job("P-1")["paidAtVoid"], "a part credit is not a void")
+        XCTAssertEqual(try job("P-1")["paidAmount"], .number(100), "paid lowered to the bill")
         var back = try await owedBack("P-1")
-        XCTAssertEqual(back, 0, accuracy: 0.001)
+        XCTAssertEqual(back, 20, accuracy: 0.001, "the 20 above the bill is owed back")
+        // Credited in full: it reads as voided; what stayed paid (100) is held as paid before the void,
+        // and with the 20 already kept the whole 120 is owed back, once.
         try await writer.issueCreditNote(orderId: "P-1", amount: 100, reason: "", engine: engine, nothingLeft: "nothing")
-        XCTAssertEqual(try job("P-1")["paidAtVoid"], .number(120), "credited in full reads as voided")
+        XCTAssertEqual(try job("P-1")["paidAtVoid"], .number(100), "credited in full reads as voided")
         back = try await owedBack("P-1")
         XCTAssertEqual(back, 120, accuracy: 0.001)
     }
@@ -286,7 +340,7 @@ final class InvoiceReversalTests: XCTestCase {
     func testUndoLeavesARowThatMovedOn() async throws {
         let issued = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "")
         let w = try XCTUnwrap(issued.written)
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
             o["notes"] = .string("from the Mac"); rows[0] = .object(o); root["printLog"] = .array(rows)
         }
@@ -319,7 +373,7 @@ final class InvoiceReversalTests: XCTestCase {
                 if let r = Range(m.range(at: 1), in: text) { used.insert(String(text[r])) }
             }
         }
-        XCTAssertTrue(used.contains("reversal.credit.changed"), "the scan finds the code's keys")
+        XCTAssertTrue(used.contains("reversal.credit.voided_meanwhile"), "the scan finds the code's keys")
         for key in used { XCTAssertNotNil(en[key], "en \(key)") }
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")

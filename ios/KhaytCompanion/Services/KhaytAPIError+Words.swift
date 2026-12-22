@@ -12,7 +12,8 @@ extension KhaytAPIError: LocalizedError {
         case .pinTooShort: return L10n.tr("pair.pin.too_short")
         case .pairByNumberRequired: return L10n.tr("pair.by_number.title")
         case .server(let msg): return msg
-        case .transport(let err): return err.localizedDescription
+        // No answer: plain words, not the system's (J7, `ErrorWords`).
+        case .transport(let err): return ErrorWords.transport(err) ?? err.localizedDescription
         }
     }
 }

@@ -119,6 +119,9 @@ public struct CreditIssued: Decodable, Sendable {
     public var number: String? = nil
     /// The shop's credit-note counter after the allocation, to write back.
     public var counter: JSONValue? = nil
+    /// What is left to credit NOW, on a `changed` refusal (the sheet saw another figure, #3317) and on
+    /// `no_amount`; nil otherwise.
+    public var room: Double? = nil
 }
 
 /// The number a credit note prints (`lib/invoice-reversal.js creditNoteNumber`):

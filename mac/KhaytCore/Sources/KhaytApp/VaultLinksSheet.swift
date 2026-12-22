@@ -53,7 +53,7 @@ struct VaultLinksSheet: View {
     var body: some View {
         SheetFrame(width: 560) {
             HStack {
-                Text(words.callIt("mac.vl_links_title")).font(.headline)
+                Text(words.callIt("mac.vl_links_title")).font(TypeScale.title())
                 Spacer()
                 Button(words.callIt("mac.vl_refresh")) { Task { await load() } }
                     .disabled(loading)
@@ -65,7 +65,7 @@ struct VaultLinksSheet: View {
                 ProgressView().frame(maxWidth: .infinity)
             } else if grants.isEmpty && problem == nil {
                 Text(words.callIt("mac.vl_none"))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(grants) { g in
                 VaultGrantRow(shop: shop, grant: g, names: names, note: notes[g.grantId],
@@ -76,7 +76,7 @@ struct VaultLinksSheet: View {
                 Divider()
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
@@ -214,21 +214,21 @@ struct VaultGrantRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).font(.body.weight(.medium)).lineLimit(1)
+                Text(title).font(TypeScale.body(weight: .medium)).lineLimit(1)
                 if grant.password {
-                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "lock.fill").font(TypeScale.caption()).foregroundStyle(.secondary)
                         .accessibilityLabel(words.callIt("mac.vl_has_password"))
                 }
                 Spacer()
                 Text(stateWord)
-                    .font(.caption.weight(.semibold))
+                    .font(TypeScale.caption(weight: .semibold))
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(incomplete || disabled ? Khayt.attention.opacity(0.15)
                                                : live ? Khayt.done.opacity(0.15) : Color.secondary.opacity(0.15)))
                     .foregroundStyle(incomplete || disabled ? Khayt.attention : live ? Khayt.done : .secondary)
             }
             Text([Shop.say(words, "mac.vl_n_files", grant.items.count), downloadsLine, endLine].joined(separator: " · "))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             if let lockLine {
                 Label {
@@ -236,20 +236,20 @@ struct VaultGrantRow: View {
                 } icon: {
                     Image(systemName: "envelope").accessibilityHidden(true)
                 }
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if incomplete {
                 Text(words.callIt("mac.vl_incomplete_explain"))
-                    .font(.caption).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
             }
             if disabled {
                 VStack(alignment: .leading, spacing: 2) {
                     if let reason = grant.disabledReason {
                         Text(words.callIt("mac.vl_disabled_reason", ["reason": .string(isolated(reason))]))
-                            .font(.caption.weight(.medium))
+                            .font(TypeScale.caption(weight: .medium))
                     }
                     Text(words.callIt("mac.vl_disabled_explain"))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                 }
                 .foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
             }
@@ -296,10 +296,10 @@ struct VaultGrantRow: View {
                 }
             }
             if let told {
-                Text(told).font(.caption).foregroundStyle(Khayt.done)
+                Text(told).font(TypeScale.caption()).foregroundStyle(Khayt.done)
             }
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if showingActivity { activity }
@@ -325,21 +325,21 @@ struct VaultGrantRow: View {
     /// Who may open the link: the list, checked as it is typed, saved with one PATCH.
     @ViewBuilder private var lockEditor: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(words.callIt("mac.vl_lock_edit_title")).font(.caption.weight(.semibold))
+            Text(words.callIt("mac.vl_lock_edit_title")).font(TypeScale.caption(weight: .semibold))
             TextField(words.callIt("mac.vl_lock_ph"), text: $lockText, axis: .vertical)
                 .textFieldStyle(.roundedBorder).lineLimit(1...4)
                 .autocorrectionDisabled()
             switch lockCheck {
             case .success(let list):
-                Text(Shop.say(words, "mac.vl_lock_count", list.count)).font(.caption).foregroundStyle(.secondary)
+                Text(Shop.say(words, "mac.vl_lock_count", list.count)).font(TypeScale.caption()).foregroundStyle(.secondary)
             case .failure(let e):
                 if !lockText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(shop.linkProblem(e)).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(shop.linkProblem(e)).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Text(words.callIt("mac.vl_lock_explain") + " " + words.callIt("mac.vl_lock_edit_explain"))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button(words.callIt("common.cancel")) { editingLock = false }
@@ -359,11 +359,11 @@ struct VaultGrantRow: View {
     @ViewBuilder private var activity: some View {
         if let events {
             if events.isEmpty {
-                Text(words.callIt("mac.vl_no_activity")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("mac.vl_no_activity")).font(TypeScale.caption()).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(events.prefix(10)) { e in
-                        Text(eventLine(e)).font(.caption).foregroundStyle(.secondary)
+                        Text(eventLine(e)).font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.leading, 8)

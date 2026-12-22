@@ -12,12 +12,17 @@ import KhaytCore
 /// Back to Library returns to the grid as it was. Reached from View ▸ Library
 /// Health and from the bottom of the Show menu.
 ///
-/// Nothing is changed by looking. Nothing is ever merged.
+/// Nothing is changed by looking. Duplicates are merged only from their
+/// side-by-side compare (`DuplicateCompareView`), by the shop's own Keep /
+/// Delete checks and an Apply that says what it will do; deleted files go to
+/// the Trash, and Undo puts them and every link back.
 struct LibraryHealthView: View {
     @Bindable var shop: Shop
     @State private var askMeasureOnline = false
     /// A group's model list opened past its first few.
     @State private var opened: Set<LibraryHealth.Kind> = []
+    /// The duplicate group open side by side (`DuplicateCompareView`).
+    @State private var comparing: DuplicateCompare?
     /// "Show N dismissed look-alikes" opened (frame 1b).
     @State private var showDismissed = false
 
@@ -33,15 +38,15 @@ struct LibraryHealthView: View {
             Button(w.counting(sets.count, showDismissed ? "mac.lh_hide_dismissed" : "mac.lh_show_dismissed")) {
                 showDismissed.toggle()
             }
-            .buttonStyle(.link).font(.callout)
+            .buttonStyle(.link).font(TypeScale.body())
             if showDismissed {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(set.map { titles[$0] ?? $0 }.joined(separator: "  \u{2194}  "))
-                                    .font(.callout).lineLimit(2)
-                                Text(w.callIt("mac.lh_said_not_dups")).font(.caption).foregroundStyle(Khayt.attention)
+                                    .font(TypeScale.body()).lineLimit(2)
+                                Text(w.callIt("mac.lh_said_not_dups")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             }
                             Spacer(minLength: 8)
                             Button(w.callIt("mac.lh_dups_after_all")) { Task { await shop.markNotDuplicates(set, undo: true) } }
@@ -58,9 +63,29 @@ struct LibraryHealthView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                // The last merge, and its Undo while it is offered (10
+                // minutes): the files back from the Trash and what the merge
+                // changed put back (`Shop.undoLibraryMerge`).
+                if let merge = shop.lastLibraryMerge {
+                    TimelineView(.periodic(from: merge.at, by: 30)) { context in
+                        if merge.undoable(at: context.date) {
+                            HStack(spacing: 10) {
+                                Label(w.callIt("mac.dup_done", ["n": .number(Double(merge.deleted.count))]),
+                                      systemImage: "checkmark.circle")
+                                    .font(TypeScale.body())
+                                Text(w.callIt("mac.dup_undo_until"))
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
+                                Spacer(minLength: 8)
+                                Button(w.callIt("mac.dup_undo")) { Task { await shop.undoLibraryMerge() } }
+                                    .disabled(!shop.canWrite)
+                            }
+                            .card(rail: Khayt.done)
+                        }
+                    }
+                }
                 if let note = shop.libraryHealthNote {
                     Label(note, systemImage: "info.circle")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let groups = shop.libraryHealthGroups {
@@ -83,6 +108,8 @@ struct LibraryHealthView: View {
         // Again whenever the book changes: `files` is observed, and its
         // revision (not observed itself) tells one load from the next.
         .task(id: "\(shop.files.count)|\(shop.filesRevision)") { await shop.checkLibraryHealth() }
+        // Online deletes a merge could not finish, tried again.
+        .task { shop.dropOwedOnlineDeletes() }
         // And when a drive, share or card comes or goes: a model on it is
         // unreachable while it is away and back where it was once it returns.
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
@@ -90,6 +117,11 @@ struct LibraryHealthView: View {
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in
             Task { await shop.checkLibraryHealth() }
+        }
+        // Through ShopSheets, which carries the shop's locale and calendar into the sheet (a sheet on
+        // macOS starts again from the Mac's locale).
+        .shopSheet(item: $comparing) { compare in
+            DuplicateCompareView(shop: shop, compare: compare) { comparing = nil }
         }
         .confirmationDialog(w.callIt("mac.measure_online_q"), isPresented: $askMeasureOnline) {
             Button(w.callIt("mac.measure_online")) { Task { await shop.measureOnlineFromHealth() } }
@@ -107,7 +139,7 @@ struct LibraryHealthView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Label(w.callIt("mac.lh_title"), systemImage: "stethoscope")
-                    .font(.title2.weight(.semibold))
+                    .font(TypeScale.title(weight: .semibold))
                 Spacer(minLength: 8)
                 if shop.libraryHealthBusy || shop.libraryMoveBusy { ProgressView().controlSize(.small) }
                 Button(w.callIt("mac.lh_check_again")) { Task { await shop.checkLibraryHealth() } }
@@ -117,14 +149,14 @@ struct LibraryHealthView: View {
             }
             .controlSize(.small)
             Text(w.callIt("mac.lh_intro"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var allGood: some View {
         Label(w.callIt("mac.lh_all_good"), systemImage: "checkmark.seal")
-            .font(.callout)
+            .font(TypeScale.body())
             .foregroundStyle(Khayt.done)
             .fixedSize(horizontal: false, vertical: true)
             .card(rail: Khayt.done)
@@ -137,19 +169,19 @@ struct LibraryHealthView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: look.symbol).foregroundStyle(look.rail ?? Color.secondary)
-                Text(w.callIt(look.title)).font(.headline)
+                Text(w.callIt(look.title)).font(TypeScale.title())
                 Text(w.numeral(group.count))
-                    .font(.callout.monospacedDigit().weight(.semibold))
+                    .font(TypeScale.body().monospacedDigit().weight(.semibold))
                     .padding(.horizontal, 7).padding(.vertical, 1)
                     .background(Khayt.recessed, in: Capsule())
                 Spacer(minLength: 0)
             }
             Text(w.callIt(look.sentence))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if group.kind == .looksSame {
                 Label(w.callIt("mac.lh_mirror_note"), systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             contents(group)
@@ -169,7 +201,7 @@ struct LibraryHealthView: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(ids, id: \.self) { id in
                     HStack(spacing: 8) {
-                        Text(shop.healthProductName(id)).font(.callout).lineLimit(1)
+                        Text(shop.healthProductName(id)).font(TypeScale.body()).lineLimit(1)
                         Spacer(minLength: 8)
                         Button(w.callIt("mac.lh_open")) { Task { await shop.openHealthProduct(id) } }
                             .controlSize(.small)
@@ -185,11 +217,17 @@ struct LibraryHealthView: View {
                 ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
                     HStack(spacing: 8) {
                         Text(set.map { titles[$0] ?? $0 }.joined(separator: "  \u{2194}  "))
-                            .font(.callout).lineLimit(2)
+                            .font(TypeScale.body()).lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        // Each copy in its own column, with a Keep / Delete check.
+                        Button(w.callIt("mac.lh_side_by_side")) {
+                            comparing = DuplicateCompare(ids: set, kind: group.kind)
+                        }
+                        .controlSize(.small)
+                        .disabled(!shop.canWrite)
                         if group.kind == .looksSame {
                             // Frame 1b: looked at, and not the same (item 17).
-                            Spacer(minLength: 8)
                             Button(w.callIt("mac.lh_not_dups")) { Task { await shop.markNotDuplicates(set) } }
                                 .controlSize(.small)
                                 .disabled(!shop.canWrite)
@@ -212,7 +250,7 @@ struct LibraryHealthView: View {
                                            ["name": .string((gone.path as NSString).lastPathComponent),
                                             "models": .string(w.counting(gone.modelIds.count, "mac.n_models"))]),
                                   systemImage: "doc.zipper")
-                                .font(.callout).lineLimit(1).truncationMode(.middle)
+                                .font(TypeScale.body()).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 8)
                             if let first = gone.modelIds.first.flatMap({ byId[$0] }) {
                                 Button(w.callIt("mac.lh_locate") + "\u{2026}") { Task { await shop.locateMissing(first) } }
@@ -228,9 +266,9 @@ struct LibraryHealthView: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(rows) { file in
                     HStack(spacing: 8) {
-                        Text(file.title).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Text(file.title).font(TypeScale.body()).lineLimit(1).truncationMode(.middle)
                         if let folder = file.groupName {
-                            Text(folder).font(.caption).foregroundStyle(Khayt.faint).lineLimit(1)
+                            Text(folder).font(TypeScale.caption()).foregroundStyle(Khayt.faint).lineLimit(1)
                         }
                         Spacer(minLength: 8)
                         if group.kind == .missing {
@@ -253,7 +291,7 @@ struct LibraryHealthView: View {
                 if open { opened.remove(group.kind) } else { opened.insert(group.kind) }
             }
             .buttonStyle(.link)
-            .font(.caption)
+            .font(TypeScale.caption())
         }
     }
 
@@ -280,7 +318,7 @@ struct LibraryHealthView: View {
                     // In the bucket, not a linked drive: nothing here can
                     // measure them without bringing them back first.
                     Text(w.callIt("mac.lh_online_bring"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Button(w.callIt("mac.measure_online") + "\u{2026}") { askMeasureOnline = true }

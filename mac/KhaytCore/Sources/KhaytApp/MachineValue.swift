@@ -35,12 +35,12 @@ struct MachineValueLines: View {
             }
             if value.fullyDepreciated {
                 Text(shop.words.callIt("mac.dep_fully"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let needs = value.needs {
                 Text(shop.words.callIt("mac.dep_needs_" + needs))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -81,7 +81,7 @@ struct FailureHint: View {
                             "pct": .string(Money.quantity(pct, decimals: pct == pct.rounded() ? 0 : 1)),
                             "n": .number(Double(s.attempts)),
                         ]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         if current.map({ abs($0 - pct) > 0.05 }) ?? true {
                             Button(shop.words.callIt("mac.fail_use")) { use(pct) }
@@ -89,12 +89,12 @@ struct FailureHint: View {
                         }
                     }
                     Text(shop.words.callIt("mac.fail_scope_" + s.scope))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 } else {
                     Text(shop.words.callIt("mac.fail_too_few", [
                         "n": .number(Double(s.attempts)), "min": .number(Double(s.minSample)),
                     ]))
-                    .font(.caption2).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }

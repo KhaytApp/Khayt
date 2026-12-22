@@ -269,7 +269,7 @@ struct Catalogue: View {
                         .foregroundStyle(row.name.isEmpty ? AnyShapeStyle(.secondary)
                                                           : AnyShapeStyle(.primary))
                     if !row.description.isEmpty {
-                        Text(row.description).font(.caption).foregroundStyle(.secondary)
+                        Text(row.description).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
@@ -283,7 +283,7 @@ struct Catalogue: View {
                     // calculated one says "calculated", because saying
                     // "rounded" of a figure that did not move is noise.
                     Text(Self.reasonLine(row, shop.words, currency: shop.currency))
-                        .font(.caption2).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -490,7 +490,7 @@ private struct ProductCell: View {
                         // to it, and drawing it as a fault makes the whole
                         // grid look wrong.
                         Image(systemName: "shippingbox")
-                            .font(.system(size: 28)).foregroundStyle(Khayt.faint)
+                            .font(TypeScale.glyph(28)).foregroundStyle(Khayt.faint)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -500,10 +500,10 @@ private struct ProductCell: View {
             }
 
             Text(row.name.isEmpty ? shop.words.callIt("mac.unnamed") : row.name)
-                .lineLimit(2).font(.callout)
+                .lineLimit(2).font(TypeScale.body())
                 .foregroundStyle(row.name.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             Text(Money.text(row.final, shop.currency))
-                .moneyStyle().font(.callout).foregroundStyle(.secondary)
+                .moneyStyle().font(TypeScale.body()).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -548,8 +548,8 @@ struct CountTheShelf: View {
         // moved, so one taller than the screen hides its own buttons.
         SheetFrame(width: 420) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("mac.count_the_shelf")).font(.headline)
-                Text(row.name).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(shop.words.callIt("mac.count_the_shelf")).font(TypeScale.title())
+                Text(row.name).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
 
             LabeledContent(shop.words.callIt("mac.on_the_shelf")) {
@@ -565,7 +565,7 @@ struct CountTheShelf: View {
             // uses to say a piece can be posted today rather than printed to
             // order.
             Text(shop.words.callIt("mac.shelf_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let at = shop.stockCountedAt(of: row.id).flatMap(Order.day) {
@@ -573,7 +573,7 @@ struct CountTheShelf: View {
                     "date": .string(shop.words.say(
                         at, Date.FormatStyle(date: .abbreviated, time: .omitted))),
                 ]))
-                .font(.caption).foregroundStyle(Khayt.faint)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
             }
 
             // ── WHAT THIS SHOP HAS SOLD OFF ITS OWN SHELF ────────────────
@@ -591,9 +591,9 @@ struct CountTheShelf: View {
             if sold > 0 {
                 Divider()
                 Text(shop.words.callIt("mac.sold_here_n", ["n": .number(Double(sold))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 Text(shop.words.callIt("mac.sold_here_hint"))
-                    .font(.caption2).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } footer: {

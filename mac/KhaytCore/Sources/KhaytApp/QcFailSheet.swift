@@ -23,6 +23,9 @@ struct QcFailSheet: View {
     let subject: Shop.PendingHold
 
     @State private var failureType = "other"
+    /// Nothing until the inspector picks one, the same on every app: a
+    /// failure is never recorded as major because nobody looked.
+    @State private var severity: String? = nil
     @State private var reason = ""
     @State private var wasted = ""
     /// Who pays for a reprint, when QC is on: the shop (our defect — no
@@ -32,6 +35,8 @@ struct QcFailSheet: View {
     private var inspectorMissing: Bool {
         QcInspector.missing(settings: shop.settingsDict, operators: shop.activeOperators.count, chosen: inspector)
     }
+    /// Fail QC waits for a severity and, when the shop asks for one, an inspector.
+    private var cannotRecord: Bool { severity == nil || inspectorMissing }
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -45,6 +50,18 @@ struct QcFailSheet: View {
                     Picker("", selection: $failureType) {
                         ForEach(Shop.failureTypes, id: \.self) { type in
                             Text(shop.words.callIt("waste.ft." + type)).tag(type)
+                        }
+                    }
+                    .labelsHidden()
+                }
+                // Major or Minor (Figma 324:151), where the desktop asks it:
+                // right under what went wrong. It starts unpicked.
+                GridRow {
+                    Text(shop.words.callIt("qc.severity")).foregroundStyle(.secondary)
+                    Picker("", selection: $severity) {
+                        Text(shop.words.callIt("mac.pick_from_list")).tag(String?.none)
+                        ForEach(Shop.qcSeverities, id: \.self) { level in
+                            Text(shop.words.callIt("qc.sev." + level)).tag(Optional(level))
                         }
                     }
                     .labelsHidden()
@@ -103,14 +120,14 @@ struct QcFailSheet: View {
                     .keyboardShortcut(.cancelAction)
                 if shop.qcReprintFlow {
                     Button(shop.words.callIt("mac.qc_scrap"), role: .destructive) { commit(.scrap) }
-                        .disabled(inspectorMissing)
+                        .disabled(cannotRecord)
                     Button(shop.words.callIt("qc.reprint")) { commit(.reprint(cost: reprintCost)) }
                         .keyboardShortcut(.defaultAction)
-                        .disabled(inspectorMissing)
+                        .disabled(cannotRecord)
                 } else {
                     Button(shop.words.callIt("ord.qc_fail"), role: .destructive) { commit(nil) }
                         .keyboardShortcut(.defaultAction)
-                        .disabled(inspectorMissing)
+                        .disabled(cannotRecord)
                 }
             }
         }
@@ -123,10 +140,10 @@ struct QcFailSheet: View {
         let id = subject.id
         let type = failureType
         let note = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !inspectorMissing else { return }
+        guard let level = severity, !inspectorMissing else { return }  // the reason field's Return lands here too
         let grams = TypedNumber.parse(wasted) ?? 0
         let who = inspector.isEmpty ? nil : inspector
         shop.clearQuestion()
-        Task { await shop.recordQcFailure(id, failureType: type, reason: note, weight: grams, inspector: who, next: next) }
+        Task { await shop.recordQcFailure(id, failureType: type, severity: level, reason: note, weight: grams, inspector: who, next: next) }
     }
 }

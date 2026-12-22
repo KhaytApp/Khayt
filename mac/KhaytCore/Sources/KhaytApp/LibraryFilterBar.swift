@@ -493,7 +493,7 @@ struct LibraryFilterBar: View {
 
         private func column(_ key: String, _ rows: [FilterChipModel]) -> some View {
             VStack(alignment: .leading, spacing: 6) {
-                Text(words.callIt(key)).font(.headline)
+                Text(words.callIt(key)).font(TypeScale.title())
                 ForEach(rows) { chip in
                     HStack(spacing: 6) {
                         if let hex = chip.swatch { Image(nsImage: LibraryFilterBar.swatch(hex)) }

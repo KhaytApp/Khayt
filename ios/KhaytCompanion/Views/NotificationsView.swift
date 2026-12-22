@@ -76,7 +76,7 @@ private struct FeedRow: View {
 
     private var when: String {
         Calendar.current.isDateInToday(item.at)
-            ? item.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
+            ? item.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale).gregorian())
             : item.at.formatted(.relative(presentation: .named).locale(L10n.locale))
     }
 
@@ -104,9 +104,7 @@ private struct FeedRow: View {
         .overlay(alignment: .leading) {
             if item.tone == .late || item.tone == .attention { Rectangle().fill(tone).frame(width: 3) }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .khaytCardChrome(clips: true)
         .accessibilityElement(children: .combine)
     }
 }

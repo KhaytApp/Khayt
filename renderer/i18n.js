@@ -55,7 +55,7 @@ const i18n = {
       // is a smaller version of the problem this fixes.
       const menu = {};
       for (const k of ['menu.no_suggestions', 'menu.add_to_dictionary', 'menu.cut',
-        'menu.copy', 'menu.paste', 'menu.select_all']) menu[k] = this.t(k);
+        'menu.copy', 'menu.paste', 'menu.select_all', 'menu.join_community']) menu[k] = this.t(k);
       window.hubAPI?.setAppLanguage?.(lang, menu);
     } catch (e) { /* not fatal */ }
     if (typeof window.refreshCurrencyLabels === 'function') {

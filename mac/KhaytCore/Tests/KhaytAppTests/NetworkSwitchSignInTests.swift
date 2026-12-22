@@ -116,10 +116,15 @@ struct NetworkSwitchSignInTests {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "Sources/KhaytApp")
         let cloud = try String(contentsOf: app.appending(path: "Shop+Cloud.swift"), encoding: .utf8)
-        let signedIn = try #require(cloud.range(of: #"? [words.callIt("mac.cloud_signed_in")]"#))
+        // The retry is the last thing the completion both sign-ins share does
+        // (the passphrase's and the recovery key's), right before it returns.
+        let helper = try #require(cloud.range(of: "private func completeCloudSignIn("))
         let retry = try #require(cloud.range(of: "if networkSwitchUnsentOff != nil { Task { await self.checkNetworkSwitch() } }"))
-        #expect(retry.upperBound < signedIn.lowerBound && cloud.distance(from: retry.upperBound, to: signedIn.lowerBound) < 200,
+        let back = try #require(cloud.range(of: "return published", range: retry.upperBound..<cloud.endIndex))
+        #expect(helper.upperBound < retry.lowerBound && cloud.distance(from: retry.upperBound, to: back.lowerBound) < 40,
                 "the retry is not on the successful sign-in's path")
+        // ... and both sign-ins reach it only on success.
+        #expect(cloud.components(separatedBy: "try await completeCloudSignIn(").count == 3)
     }
 
     @Test("the words are frame H's, with the name and the time when the book has them")

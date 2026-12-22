@@ -38,7 +38,7 @@ struct LicenceAtSaleTests {
             #expect(record["licence"] == .string("commercial"))
             #expect(ModelLicence.saleProblems(["M"], records: [.object(record)], today: "2026-11-07").isEmpty,
                     Comment(rawValue: "\(free) still not for sale after the licence was bought"))
-            #expect(record["licenceCode"] == nil, "a blank code is not written")
+            #expect(record["licenceCode"] == .string(""), "a blank code is written as \"\", never removed (Turki, Dec 17)")
         }
         // A bought licence with an end date lapses the day after, as before.
         var dated: [String: JSONValue] = ["id": .string("M"), "licence": .string("sdfl")]
@@ -94,7 +94,8 @@ struct LicenceAtSaleTests {
         // a page: the sheet will not offer it without one, the write refuses.
         #expect(MenuCoverageTests.source("LicenceProofSheet.swift").contains(".disabled(noProof)"))
         #expect(MenuCoverageTests.source("Shop+Library.swift")
-            .contains("if !widened.isEmpty, code.isEmpty, url.isEmpty {"))
+            .contains("if let problem = ModelLicence.licenceProofProblem(code: code, url: url, expires: expires,"))
+        #expect(MenuCoverageTests.source("Shop+Library.swift").contains("widen: widened.count)"))
     }
 
     @Test("a remix of a model that may not be sold may not be sold either")

@@ -12,7 +12,7 @@
  */
 (function (global) {
   const api = () => (typeof window !== 'undefined' && window.hubAPI) || null;
-  const EXT_ICON = { stl: '🧊', obj: '🧊', '3mf': '🎨', gcode: '📄', gco: '📄' };
+  const EXT_ICON_KHAYT = { stl: 'cube', obj: 'cube', '3mf': 'palette', gcode: 'doc', gco: 'doc' };
   /** What is worth handing to a slicer. The vault folder also holds thumb.jpg
    *  and sidecars, so "the first file in the directory" is not an answer. */
   const MODEL_EXT = /\.(stl|3mf|obj|gcode|gco)$/i;
@@ -228,10 +228,15 @@
     const act = isCat ? 'pf-cat' : 'pf-folder';
     const attr = isCat ? 'data-cat' : 'data-folder';
     const active = isCat ? _catFilter : _folderFilter;
+    // A group chip wears its group's picture (C2); a category chip, All and Unfiled do not.
+    const pictured = !isCat && !!_GC();
+    const index = pictured ? groupIndex(names.map(([f]) => f)) : null;
+    const covers = pictured ? _GC().covers(_settingsNow()) : null;
     const chip = (val, label, n, on) =>
-      `<button type="button" class="pf-folderchip ${on ? 'on' : ''}" data-act="${act}"`
+      `<button type="button" class="pf-folderchip ${on ? 'on' : ''}${pictured && val && val !== UNFILED ? ' pf-folderchip-pic' : ''}" data-act="${act}"`
       + (val === UNFILED ? ' data-unfiled="1"' : ` ${attr}="${escapeHtml(val)}"`)
-      + `>${escapeHtml(label)}${n != null ? ` <span class="pf-tagchip-n">${n}</span>` : ''}</button>`;
+      + `>${pictured && val && val !== UNFILED ? groupPictureHtml(val, 'chip', index, covers) : ''}`
+      + `${escapeHtml(label)}${n != null ? ` <span class="pf-tagchip-n">${n}</span>` : ''}</button>`;
     let html = chip('', t(isCat ? 'plib.all_cats' : 'plib.all_files') || 'All', total, !active);
     html += names.map(([f, n]) => chip(f, f, n, active && active.toLowerCase() === f.toLowerCase())).join('');
     if (unfiled) html += chip(UNFILED, t(isCat ? 'plib.uncategorised' : 'plib.unfiled') || 'Unfiled', unfiled, active === UNFILED);
@@ -442,7 +447,7 @@
     const ext = rec.sourceFile?.ext;
     const ico = (_BDR && window.BedReadyIcons)
       ? window.BedReadyIcons.get(EXT_ICON_NAME[ext] || 'cube', 44)
-      : (EXT_ICON[ext] || '📦');
+      : _bi(EXT_ICON_KHAYT[ext] || 'box', '', 44);
     /* Say WHY there is no picture.
      *
      * Khayt never renders a model to make one: it lifts the preview the slicer
@@ -460,6 +465,286 @@
       ? (t('plib.no_preview') || 'This file has no preview embedded by the slicer.')
       : (t('plib.no_file') || 'No file on this computer — this record came from the printer\'s own history, so there is nothing to preview.');
     return `<div class="pf-thumb pf-thumb-icon" title="${escapeHtml(why)}">${ico}</div>`;
+  }
+
+  /* ── GROUP PICTURES (D7 step 2, C2; Figma 390:271–390:432) ──────────────────────────────────────
+   *
+   * A group chip, and the header of an open group, wear the group's picture by the Mac's rule
+   * (lib/group-cover.js pick): the one chosen on the Mac (settings.libraryGroups[path].cover), else
+   * the first of its models with a picture, in the library's order, else the plain mark. A chosen
+   * picture FILE is read off this computer only (main: hub:printlib-group-pictures); one that is not
+   * here is borrowed over, and nothing is ever downloaded for it. Pictures arrive after the bar is
+   * drawn and are patched into it, as the cards' are. */
+  const _GC = () => (typeof window !== 'undefined' && window.KhaytGroupCover) || null;
+  const _groupPics = new Map();      // 'group-pictures/<leaf>' → data URL, or null: not on this computer
+  const _groupThumbMissing = new Set(); // a model whose preview could not be read for a group's picture
+  const _settingsNow = () => (typeof settings !== 'undefined' && settings) || {};
+
+  function recHasPicture(r) {
+    return !!(r && (r.thumb || r.userPhoto || _thumbCache.has(r.id)
+      || (r.thumbFile && !_thumbUnavailable.has(r.id) && !_groupThumbMissing.has(r.id))));
+  }
+  const recPictureSrc = (r) => (r && (r.thumb || r.userPhoto || _thumbCache.get(r.id))) || null;
+
+  /**
+   * Each named group's models, in the library's order, walked once (each model counts towards every
+   * level of its group path, as on the Mac). → { members: Map(name → [{ id, group, picture }]), byId }
+   */
+  function groupIndex(names) {
+    const G = _GC();
+    const want = new Map();
+    for (const n of names) want.set(String(n).normalize('NFC'), n);
+    const members = new Map();
+    const byId = new Map();
+    if (!G || !want.size) return { members, byId };
+    for (const r of pool()) {
+      const g = groupOf(r);
+      if (!g) continue;
+      const parts = g.normalize('NFC').split('/');
+      let at = '';
+      for (let i = 0; i < parts.length; i++) {
+        at = i ? at + '/' + parts[i] : parts[i];
+        const name = want.get(at);
+        if (name === undefined) continue;
+        if (!members.has(name)) members.set(name, []);
+        members.get(name).push({ id: r.id, group: g, picture: recHasPicture(r) });
+        byId.set(r.id, r);
+      }
+    }
+    return { members, byId };
+  }
+
+  /** What a group wears now: { pick, src } (src null while a picture is on its way, or for none). */
+  function groupPictureOf(name, index, covers) {
+    const G = _GC();
+    if (!G) return null;
+    const cover = covers[String(name).normalize('NFC')] || null;
+    const pick = G.pick(name, cover, index.members.get(name) || [], (rel) => !!_groupPics.get(rel));
+    let src = null;
+    if (pick.kind === 'image') src = _groupPics.get(pick.rel) || null;
+    else if (pick.kind === 'model' || pick.kind === 'borrowed') src = recPictureSrc(index.byId.get(pick.id));
+    return { pick, src };
+  }
+
+  /** The picture's box: an image, the plain mark (drawn by CSS), or an empty box of the same size while it loads. */
+  function groupPictureHtml(name, size, index, covers) {
+    const got = groupPictureOf(name, index, covers);
+    if (!got) return '';
+    const inner = got.src ? `<img src="${safeImageSrc(got.src)}" alt="">` : '';
+    return `<span class="pf-gpic pf-gpic-${size}${got.pick.kind === 'none' ? ' pf-gpic-none' : ''}" data-gpath="${escapeHtml(name)}" aria-hidden="true">${inner}</span>`;
+  }
+
+  function hideGroupPicMenus() {
+    for (const id of ['pfGroupPicModels', 'pfGroupPicMenu']) {
+      try { const m = document.getElementById(id); if (m && m.matches(':popover-open')) m.hidePopover(); } catch (_) { /* no popover support */ }
+    }
+  }
+
+  /** A count in the language's plural form (`key_one`, `_two`, … else `key`), as kanban.js does. */
+  function countedWords(key, n) {
+    let form = 'other';
+    try {
+      const tag = typeof localeTag === 'function' ? localeTag() : ((typeof i18n !== 'undefined' && i18n && i18n.current) || 'en');
+      form = new Intl.PluralRules(tag).select(n);
+    } catch (_) { /* the plain key */ }
+    const k = key + '_' + form;
+    const v = t(k, { n: String(n) });
+    return v && v !== k ? v : t(key, { n: String(n) });
+  }
+
+  /** The open group's header, above its files: its picture, name, count and kind (the Mac's words). */
+  function groupHeadHtml() {
+    if (!_GC() || !_folderFilter || _folderFilter === UNFILED) return '';
+    const name = _folderFilter;
+    const n = pool().filter((r) => groupOf(r).toLowerCase() === name.toLowerCase()).length;
+    if (!n) return '';
+    const index = groupIndex([name]);
+    const covers = _GC().covers(_settingsNow());
+    const kind = _GC().kindOf(_settingsNow(), name) === 'collection' ? 'plib.group_kind_collection' : 'plib.group_kind_parts';
+    return `<div class="pf-group-head">${groupPictureHtml(name, 'head', index, covers)}`
+      + `<div class="pf-group-head-text"><div class="pf-group-head-name"><bdi>${escapeHtml(name)}</bdi></div>`
+      + `<div class="pf-group-head-sub">${escapeHtml(countedWords('plib.group_models', n))} · ${escapeHtml(t(kind))}</div></div>`
+      + groupPictureMenuHtml(name, covers) + `</div>`;
+  }
+
+  /* ── SETTING ONE (C2b; Figma 390:317 / 390:404) ────────────────────────────────────────────────
+   *
+   * The Mac's three items, in its words: Set Group Picture… (a picture file from this computer),
+   * Use a Model's Picture (one of the group's models that has one, by title), Remove Group Picture
+   * (back to the borrowed one). Written through lib/group-cover.js setCover, the Mac's round trip.
+   * Nothing is deleted: a replaced picture stays in group-pictures/ (Dev Hub for Turki, Dec 20). */
+  const mayEditGroups = () => !(typeof operatorCan === 'function') || operatorCan('inventory', 'edit');
+
+  /** The group's models that can lend their picture, for the submenu. */
+  function groupPictureCandidates(name) {
+    const G = _GC();
+    if (!G) return [];
+    const models = pool().map((r) => ({ id: r.id, title: r.name || r.originalName || '', group: groupOf(r), picture: recHasPicture(r) }));
+    return G.candidates(name, models, 20);
+  }
+
+  function groupPictureMenuHtml(name, covers) {
+    const G = _GC();
+    if (!G) return '';
+    const can = mayEditGroups();
+    const cover = covers[String(name).normalize('NFC')] || null;
+    const models = groupPictureCandidates(name);
+    const item = (act, label, on, extra) => `<button type="button" class="pf-sf-item" role="menuitem" data-act="${act}"${on ? '' : ' disabled'}${extra || ''}>${escapeHtml(label)}</button>`;
+    return `<button type="button" class="btn ghost small pf-gp-btn" popovertarget="pfGroupPicMenu" aria-haspopup="menu">${escapeHtml(t('plib.group_picture'))} ▾</button>`
+      + `<div id="pfGroupPicMenu" class="pf-ranges-pop pf-sf-menu pf-gp-menu" popover="auto" role="menu">`
+      + item('pf-gp-set', t('plib.group_picture_set'), can)
+      + item('pf-gp-models', t('plib.group_picture_use_model'), can && models.length > 0, ' popovertarget="pfGroupPicModels" aria-haspopup="menu"')
+      + item('pf-gp-remove', t('plib.group_picture_remove'), can && !!cover)
+      + `</div>`
+      + `<div id="pfGroupPicModels" class="pf-ranges-pop pf-sf-menu pf-gp-menu" popover="auto" role="menu">`
+      + models.map((m) => {
+        const r = (printFiles || []).find((x) => x && x.id === m.id);
+        const src = recPictureSrc(r);
+        const on = !!(cover && cover.model === m.id);
+        return `<button type="button" class="pf-sf-item pf-gp-model" role="menuitemradio" aria-checked="${on}" data-act="pf-gp-model" data-id="${escapeHtml(m.id)}">`
+          + `<span class="pf-gp-tick" aria-hidden="true">${on ? _bi('check', '', 12) : ''}</span>`
+          + `<span class="pf-gpic pf-gpic-row" aria-hidden="true">${src ? `<img src="${safeImageSrc(src)}" alt="">` : ''}</span>`
+          + `<bdi>${escapeHtml(m.title)}</bdi></button>`;
+      }).join('')
+      + `</div>`;
+  }
+
+  /** Write one group's cover into settings (the Mac's setCover), save, and draw it. */
+  function applyGroupCover(name, cover) {
+    const G = _GC();
+    if (!G || typeof settings === 'undefined' || !settings) return false;
+    const r = G.setCover({ settings, printFiles }, name, cover);
+    if (!r.changed) return false;
+    if (Object.prototype.hasOwnProperty.call(r.settings, G.KEY)) settings[G.KEY] = r.settings[G.KEY];
+    if (typeof saveAll === 'function') saveAll();
+    renderPrintFiles();
+    return true;
+  }
+
+  /** The Mac's limits for a picked file: 8 MB to read; written at most 600 px, JPEG 0.85, onto white. */
+  const GP_MAX_SOURCE = 8 * 1024 * 1024;
+  const GP_MAX_SIDE = 600;
+
+  /** A picked file as an upright JPEG on white, at most 600 px. → Uint8Array, or null when it is not a picture. */
+  const groupPictureJpeg = (file) => pictureJpeg(file, GP_MAX_SIDE, 0.85);
+
+  /**
+   * A picture (a File or Blob) as an upright JPEG on white, its longest side at most `maxSide`, at
+   * `quality`. The Mac's two: a group picture 600 px at 0.85 (GroupPictures), a model's photo 480 px
+   * at 0.82 (LibraryPhoto). → Uint8Array, or null when it is not a picture.
+   */
+  async function pictureJpeg(file, maxSide, quality) {
+    let bmp = null;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { return null; }
+    try {
+      const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, w, h);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(bmp, 0, 0, w, h);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
+      return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+    } catch (_) { return null; } finally { try { bmp.close(); } catch (_) { /* gone */ } }
+  }
+
+  /** Set Group Picture…: pick a file, make it, have main write it, then name it in settings. */
+  function chooseGroupPicture(name) {
+    const hub = api();
+    if (!hub || !hub.printLibGroupPictureWrite || !mayEditGroups()) return;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (file.size > GP_MAX_SOURCE) {
+        toast(t('plib.group_picture_too_big', { n: String(Math.floor(file.size / 1048576)) }), 'error', 6000);
+        return;
+      }
+      const bytes = await groupPictureJpeg(file);
+      if (!bytes) { toast(t('plib.group_picture_unreadable'), 'error', 6000); return; }
+      let r = null;
+      try { r = await hub.printLibGroupPictureWrite({ path: name, bytes }); } catch (_) { r = null; }
+      if (!r || r.ok !== true || typeof r.rel !== 'string') {
+        toast(t(r && r.reason === 'not-an-image' ? 'plib.group_picture_unreadable' : 'plib.group_picture_failed'), 'error', 6000);
+        return;
+      }
+      _groupPics.delete(r.rel);                       // read back from the library, as every picture is
+      applyGroupCover(name, { image: r.rel });
+    }, { once: true });
+    input.click();
+  }
+
+  /**
+   * After the list is drawn: fetch what the group boxes on screen are waiting for (the chosen picture
+   * files, and the previews of the models they borrow from), then patch the boxes. A few rounds at
+   * most: a borrowed preview that cannot be read moves the group on to its next model.
+   */
+  async function warmGroupPictures(round = 0) {
+    const hub = api();
+    const G = _GC();
+    if (!G || !hub || round > 3) return;
+    const boxes = [...document.querySelectorAll('#pfList .pf-gpic[data-gpath]')];
+    if (!boxes.length) return;
+    const names = [...new Set(boxes.map((b) => b.getAttribute('data-gpath')))];
+    const covers = G.covers(_settingsNow());
+    const rels = [];
+    for (const name of names) {
+      const c = covers[name.normalize('NFC')];
+      if (c && c.image && !_groupPics.has(c.image)) rels.push(c.image);
+    }
+    let changed = false;
+    if (rels.length && hub.printLibGroupPictures) {
+      let got = null;
+      try { got = await hub.printLibGroupPictures(rels); } catch (_) { got = null; }
+      for (const rel of rels) _groupPics.set(rel, (got && typeof got[rel] === 'string') ? got[rel] : null);
+      changed = true;
+    }
+    const index = groupIndex(names);
+    const wanted = [];
+    for (const name of names) {
+      const p = groupPictureOf(name, index, covers);
+      if (!p || p.src || (p.pick.kind !== 'model' && p.pick.kind !== 'borrowed')) continue;
+      const r = index.byId.get(p.pick.id);
+      if (r && r.thumbFile) wanted.push({ id: r.id, file: r.thumbFile });
+    }
+    if (wanted.length && hub.printLibLoadThumbs) {
+      let got = null;
+      try { got = await hub.printLibLoadThumbs(wanted); } catch (_) { got = null; }
+      for (const w of wanted) {
+        if (got && typeof got[w.id] === 'string') cacheThumb(w.id, got[w.id]);
+        else _groupThumbMissing.add(w.id);
+      }
+      changed = true;
+    }
+    if (!changed) return;
+    patchGroupPictures();
+    if (wanted.length) warmGroupPictures(round + 1);
+  }
+
+  /** Redraw only the group boxes, from what is known now. */
+  function patchGroupPictures() {
+    const G = _GC();
+    if (!G) return;
+    const boxes = [...document.querySelectorAll('#pfList .pf-gpic[data-gpath]')];
+    if (!boxes.length) return;
+    const names = [...new Set(boxes.map((b) => b.getAttribute('data-gpath')))];
+    const index = groupIndex(names);
+    const covers = G.covers(_settingsNow());
+    for (const b of boxes) {
+      const got = groupPictureOf(b.getAttribute('data-gpath'), index, covers);
+      if (!got) continue;
+      b.classList.toggle('pf-gpic-none', got.pick.kind === 'none');
+      if (!got.src) { b.replaceChildren(); continue; }
+      const img = b.querySelector('img') || document.createElement('img');
+      img.alt = '';
+      img.src = safeImageSrc(got.src);
+      if (!img.parentNode) b.replaceChildren(img);
+    }
   }
 
   /** Whether a record's swap count is a slicer's, not a guess. A record written
@@ -708,6 +993,10 @@
   // ── Smart folders and saved searches (parity item 8B, Figma 182:152) ──
   const _SS = () => (typeof window !== 'undefined' && window.KhaytLibrarySavedSearches) || null;
   const SF_ICON = { readyAnywhere: '✓', neverPrinted: '✦', noFigures: '?', inCatalogue: '🏷' };
+  const SF_ICON_KHAYT = { readyAnywhere: 'check', neverPrinted: 'star', inCatalogue: 'tag' };
+  /** A smart-folder mark: the shared line icon, or the typed one (Bed Ready, or no icon for it). */
+  const sfIcon = (flag) => (!_BDR && SF_ICON_KHAYT[flag] && window.KhaytIcons && window.KhaytIcons.icon(SF_ICON_KHAYT[flag], 12))
+    || escapeHtml(SF_ICON[flag] || '');
   const savedList = () => (_SS() ? _SS().all(typeof settings !== 'undefined' ? settings : {}) : []);
   /** The bar as a query's desktop half (lib queryOf's `bar`). The sidebar folder is not in a query, on either app. */
   function barNow() {
@@ -763,13 +1052,13 @@
       + `<span class="pf-sf-ic" aria-hidden="true">${icon}</span><bdi>${escapeHtml(label)}</bdi>${n != null ? ` <span class="pf-tagchip-n">${n}</span>` : ''}${extra}</button>`;
     const builtIns = SS.BUILT_INS.map((b) => {
       const n = pool.filter((r) => SS.inBuiltIn(b.flag, smartFacts(r, b.flag, c))).length;
-      return chip(`data-act="pf-smart" data-flag="${b.flag}" title="${escapeHtml(t('plib.sf_builtin_help'))}"`, SF_ICON[b.flag], t(b.key), n, !_openSearch && _smart === b.flag);
+      return chip(`data-act="pf-smart" data-flag="${b.flag}" title="${escapeHtml(t('plib.sf_builtin_help'))}"`, sfIcon(b.flag), t(b.key), n, !_openSearch && _smart === b.flag);
     }).join('');
     const saved = list.map((x) => {
       const { bar } = SS.barOf(x.query);
       const on = _openSearch === x.id;
       return `<span class="pf-sf-saved${on ? ' on' : ''}">`
-        + chip(`data-act="pf-ss-open" data-id="${escapeHtml(x.id)}"`, '⏷', x.name, countFor(bar), on)
+        + chip(`data-act="pf-ss-open" data-id="${escapeHtml(x.id)}"`, (!_BDR && window.KhaytIcons && window.KhaytIcons.icon('search', 12)) || '⏷', x.name, countFor(bar), on)
         + `<button type="button" class="pf-sf-more" data-act="pf-ss-menu" data-id="${escapeHtml(x.id)}" popovertarget="pfSearchMenu" aria-label="${escapeHtml(t('plib.sf_more', { name: x.name }))}" title="${escapeHtml(t('plib.sf_more', { name: x.name }))}">⋯</button></span>`;
     }).join('');
     const editing = _editSearch && list.find((x) => x.id === _editSearch);
@@ -1039,8 +1328,8 @@
     const p = rec.parsed || {};
     const chips = [];
     const ext = rec.sourceFile?.ext; if (ext) chips.push(ext.toUpperCase());
-    const tm = fmtTime(p.printTimeMins); if (tm) chips.push((_BDR ? '' : '⏱ ') + tm);
-    if (p.filamentGrams) chips.push((_BDR ? '' : '⛁ ') + Math.round(p.filamentGrams) + ' g');
+    const tm = fmtTime(p.printTimeMins); if (tm) chips.push({ ico: 'clock', text: tm });
+    if (p.filamentGrams) chips.push({ ico: 'spool', text: Math.round(p.filamentGrams) + ' g' });
     if (p.slicer) chips.push(escapeHtml(p.slicer));
     if (p.bbox && p.bbox.x) chips.push(`${Math.round(p.bbox.x)}×${Math.round(p.bbox.y)}×${Math.round(p.bbox.z)} mm`);
     /* The size of the PRINT, not of its first file. A four-part Spiderman that
@@ -1050,7 +1339,9 @@
     /* No "7 files" chip: partsListHtml() below says it on the same condition,
      * and says it as something you can open. The card carried both, one inert
      * line under the other. */
-    return chips.map((c) => `<span class="pf-chip">${escapeHtml(String(c))}</span>`).join('');
+    return chips.map((c) => (c && typeof c === 'object'
+      ? `<span class="pf-chip">${_BDR ? '' : _bi(c.ico, '', 12)}${escapeHtml(String(c.text))}</span>`
+      : `<span class="pf-chip">${escapeHtml(String(c))}</span>`)).join('');
   }
 
   /**
@@ -1485,7 +1776,7 @@
         saveAll();
         renderPrintFiles();
         if (allGone) toast(t('plib.bulk_deleted', { n: String(removed) }) || `${removed} files deleted`, 'success');
-        else toast('⚠ ' + (t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
+        else toast((t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
       },
     });
   }
@@ -1522,6 +1813,7 @@
           <div class="pf-name" title="${escapeHtml(rec.originalName || rec.name)}">${escapeHtml(rec.name || rec.originalName || 'Untitled')}</div>
           <div class="pf-chips">${metaChips(rec)}</div>
           ${fitChipsHtml(rec)}
+          ${global.KhaytLinkedUI ? global.KhaytLinkedUI.badgeHtml(rec) : ''}
           ${platesHtml(rec)}
           ${partsListHtml(rec)}
           ${colorDotsHtml(rec)}
@@ -1742,7 +2034,7 @@
              <span class="pf-more-n">${escapeHtml(t('plib.n_of_m', { n: String(painted.length), m: String(rows.length) }))}</span>
            </div>` : '')
       : `<div class="pf-empty">${escapeHtml(total ? ((_tagFilter || _folderFilter || _catFilter || _fitsOn || _smart || (_RG() && _RG().isActive(_rangesNow()))) ? (t('plib.no_filter_match') || 'No files match this filter.') : (t('plib.no_match') || 'No files match your search.')) : (t('plib.empty') || 'No print files yet. Add your first STL, 3MF or G-code file.'))}</div>`;
-    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + grid;
+    return focusBarHtml() + smartBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + groupHeadHtml() + grid;
   }
 
   /** Drop from the selection whatever the current filter, search or view
@@ -1762,6 +2054,7 @@
     // The pictures for WHAT WAS JUST DRAWN. This asked for every match — 3,415
     // thumbnails off disk to fill in 120 cards, on every keystroke.
     warmThumbs(visibleRows().slice(0, _page));
+    warmGroupPictures();
     watchForMore();
     /* The bar lives OUTSIDE #pfList, so narrowing the grid left its count
      * speaking for the old filter: "Select all 3,415 shown" over seven kings,
@@ -1921,6 +2214,7 @@
      * Found by looking at a screenshot — the E2E pressed the button, which
      * works, and never scrolled. */
     warmThumbs(visibleRows().slice(0, _page));
+    warmGroupPictures();
     watchForMore();
   }
 
@@ -2241,6 +2535,9 @@
       case 'pf-slice': openInSlicer(id); break;
       case 'pf-view3d': view3d(id); break;
       case 'pf-edit':  editPrintFile(id); break;
+      case 'pf-gp-set': hideGroupPicMenus(); if (_folderFilter && _folderFilter !== UNFILED) chooseGroupPicture(_folderFilter); break;
+      case 'pf-gp-model': hideGroupPicMenus(); if (_folderFilter && _folderFilter !== UNFILED && mayEditGroups()) applyGroupCover(_folderFilter, { model: id }); break;
+      case 'pf-gp-remove': hideGroupPicMenus(); if (_folderFilter && _folderFilter !== UNFILED && mayEditGroups()) applyGroupCover(_folderFilter, null); break;
       case 'pf-mr-publish': { const mr = _MR(); if (mr) mr.publish(id); break; }
       case 'pf-del':   deletePrintFile(id); break;
       case 'pf-fav':   toggleFav(id); break;
@@ -2514,8 +2811,8 @@
       </div>
       <button class="btn small ghost" data-sact="ok" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('setup.log_ok') || 'Log a good print')}">✓</button>
       <button class="btn small ghost" data-sact="fail" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('setup.log_fail') || 'Log a failure')}">✗</button>
-      <button class="btn small ghost" data-sact="edit" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('common.edit') || 'Edit')}">✎</button>
-      <button class="btn small ghost danger" data-sact="del" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('common.delete') || 'Delete')}">🗑</button>
+      <button class="btn small ghost" data-sact="edit" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('common.edit') || 'Edit')}" aria-label="${escapeHtml(t('common.edit') || 'Edit')}">${_bi('pencil', '✎')}</button>
+      <button class="btn small ghost danger" data-sact="del" data-sid="${escapeHtml(setup.id)}" title="${escapeHtml(t('common.delete') || 'Delete')}" aria-label="${escapeHtml(t('common.delete') || 'Delete')}">${_bi('trash', '🗑')}</button>
     </div>`;
   }
 
@@ -2937,7 +3234,7 @@
         if (wasPrimary) { rec.parsed = {}; rec.colors = []; rec.swapCount = 0; }
         partsChanged(rec);
         renderPrintFiles();
-        if (!gone) toast('⚠ ' + (t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
+        if (!gone) toast((t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
         if (wasPrimary) {
           const full = await resolveModelPath(rec);
           if (full) { await enrichPrintFile(rec, full); renderPrintFiles(); }
@@ -3388,6 +3685,12 @@
   }
 
   async function resolveModelPath(rec) {
+    // A linked model is read where it is: in this computer's own linked folder, or where a look
+    // through one found another computer's copy (renderer/linked-folders-ui.js; main checks again).
+    if (rec && rec.externalPath && global.KhaytLinkedUI) {
+      const here = global.KhaytLinkedUI.pathHere(rec);
+      if (here) return here;
+    }
     const hub = api(); if (!hub || !hub.printLibList) return null;
     const files = await hub.printLibList(rec.id);
     if (!Array.isArray(files) || !files.length) return null;
@@ -3526,6 +3829,13 @@
   function explainLinkedElsewhere(away, selected) {
     const one = away.length === 1 && selected === 1;
     const name = (r) => r.name || r.originalName || r.id;
+    // In THIS computer's own linked folder: unlinking the folder is how its models leave.
+    const LU = global.KhaytLinkedUI;
+    if (LU && away.every((r) => LU.isHere(r))) {
+      openFormModal({ title: t('plib.elsewhere_title'), sizeLg: false, noSave: true,
+        bodyHtml: `<p>${escapeHtml(t('plib.linked_here_no_delete'))}</p>` });
+      return;
+    }
     openFormModal({
       title: t('plib.elsewhere_title'),
       sizeLg: false, noSave: true,
@@ -3565,7 +3875,7 @@
         _selected.delete(id);
         saveAll(); renderPrintFiles();
         if (allGone) toast(t('plib.deleted') || 'File deleted', 'success');
-        else toast('⚠ ' + (t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
+        else toast((t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
       },
     });
   }
@@ -3664,11 +3974,11 @@
         saveAll(); renderPrintFiles();
         if (removed) toast(t('plib.del_removed', { n: String(removed) }) || `${removed} removed from this computer; still in the library, online`, 'success');
         if (gone.size) toast(t('plib.bulk_deleted', { n: String(gone.size) }) || `${gone.size} files deleted`, 'success');
-        if (kept.length) toast('⚠ ' + (t('plib.del_kept', { n: String(kept.length), names: kept.slice(0, 5).join(', ') })
+        if (kept.length) toast((t('plib.del_kept', { n: String(kept.length), names: kept.slice(0, 5).join(', ') })
           || `${kept.length} kept on this computer: their online copy could not be confirmed (${kept.slice(0, 5).join(', ')})`), 'warning', 9000);
-        if (notDeleted.length) toast('⚠ ' + (t('plib.del_remote_failed', { names: notDeleted.slice(0, 5).join(', ') })
+        if (notDeleted.length) toast((t('plib.del_remote_failed', { names: notDeleted.slice(0, 5).join(', ') })
           || `Not deleted: the online copy of ${notDeleted.slice(0, 5).join(', ')} could not be removed. Nothing of theirs was touched.`), 'error', 9000);
-        if (partial) toast('⚠ ' + (t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
+        if (partial) toast((t('plib.delete_partial') || 'Removed from the library, but some files could not be deleted from disk'), 'error', 7000);
       },
     });
     return true;
@@ -4029,7 +4339,7 @@
     if (hub && typeof hub.onPrintLibBroughtDown === 'function') hub.onPrintLibBroughtDown((d) => { onBroughtDown(d).catch(() => {}); });
   }
 
-  const pub = { renderPrintFiles, migrateThumbsToDisk, addPrintFile, addFromPath, openInSlicer, editPrintFile, deletePrintFile, attachConverted, importConvertedAsNew, warnIfAlreadyHave, identifyPrintFile, onBroughtDown };
+  const pub = { renderPrintFiles, enrichPrintFile, pictureJpeg, migrateThumbsToDisk, addPrintFile, addFromPath, openInSlicer, editPrintFile, deletePrintFile, attachConverted, importConvertedAsNew, warnIfAlreadyHave, identifyPrintFile, onBroughtDown };
   Object.assign(global, pub);
   global.KhaytPrintFiles = pub;
   if (typeof module !== 'undefined' && module.exports) module.exports = pub;

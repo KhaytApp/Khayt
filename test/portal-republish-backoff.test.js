@@ -69,7 +69,7 @@ test('the look retries only jobs whose wait is over', async () => {
 
 test('the job page says the page was not updated, only when given up', () => {
   const jp = read('renderer/job-page.js');
-  assert.match(jp, /\(o\.portalRepublishGaveUp === true \? `<p class="jp-note jp-pav-excess">\$\{escapeHtml\(t\('jp\.portal_not_updated'\)\)\}<\/p>` : ''\)/);
+  assert.match(jp, /o\.portalRepublishGaveUp === true \? html`<p class="jp-note jp-pav-excess">\$\{t\('jp\.portal_not_updated'\)\}<\/p>` : '',/);
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     assert.match(read(`renderer/locales/${lang}.js`), /"jp\.portal_not_updated": "[^"]+"/, lang);
   }

@@ -16,6 +16,9 @@ struct NewOrderSheet: View {
     @State private var draft = NewOrderDraft()
     @State private var hasDueDate = false
     @State private var dueDate = Date()
+    /// Loaded: the customer list read (it may link the typed name). What
+    /// the sheet holds from here is the baseline "Discard changes?" asks over.
+    @State private var loaded = false
 
     /// The book's day, always Gregorian, whatever the phone's own calendar.
     static let dayFormat: DateFormatter = {
@@ -145,7 +148,7 @@ struct NewOrderSheet: View {
                         .foregroundStyle(KhaytDesign.onBrand)
                         .frame(maxWidth: .infinity, minHeight: 58)
                         .background(KhaytDesign.brand.opacity(canSave && !blocked ? 1 : 0.45),
-                                    in: RoundedRectangle(cornerRadius: 14))
+                                    in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSave || blocked)
@@ -159,11 +162,7 @@ struct NewOrderSheet: View {
             .onAppear { if let initial, draft.project.isEmpty { draft = initial } }
             .navigationTitle(L10n.tr(draft.isQuote ? "order.new.title_quote" : "order.new.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges([draft, hasDueDate, dueDate] as [AnyHashable], ready: loaded, cancel: "common.close")
             .task {
                 currency = await api.shopCurrency()
                 clients = (try? await api.fetchClients()) ?? []
@@ -174,6 +173,7 @@ struct NewOrderSheet: View {
                     let exact = clients.filter { $0.displayName.lowercased() == typed }
                     if !typed.isEmpty, exact.count == 1 { draft.clientId = exact[0].id }
                 }
+                loaded = true
             }
         }
     }
@@ -187,7 +187,7 @@ struct NewOrderSheet: View {
                         .font(.khayt(13.5, .semibold, relativeTo: .subheadline))
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
-                        .background(on ? KhaytDesign.surface : .clear, in: RoundedRectangle(cornerRadius: 8))
+                        .background(on ? KhaytDesign.surface : .clear, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -195,7 +195,7 @@ struct NewOrderSheet: View {
             }
         }
         .padding(3)
-        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 10))
+        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         .padding(.bottom, 14)
     }
 
@@ -289,7 +289,7 @@ struct NewOrderSheet: View {
             onCreated()
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

@@ -6,7 +6,7 @@
 
 body.khayt-workbench .wb-dash {
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: var(--fs-body, 13.5px);
   line-height: 1.45;
 }
 
@@ -37,7 +37,7 @@ body.khayt-workbench .wb-stat-k {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   font-weight: 600;
   letter-spacing: 0.2px;
   color: var(--ink-3);
@@ -50,7 +50,7 @@ body.khayt-workbench .wb-stat-v {
   font-variant-numeric: tabular-nums;
 }
 body.khayt-workbench .wb-stat-d {
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   font-weight: 600;
   margin-block-start: 2px;
   min-height: 14px;
@@ -105,12 +105,12 @@ body.khayt-workbench .wb-panel-h {
 }
 body.khayt-workbench .wb-panel-h h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-body, 13px);
   font-weight: 700;
 }
 body.khayt-workbench .wb-meta {
   margin-inline-start: auto;
-  font-size: 11.5px;
+  font-size: var(--fs-meta, 11.5px);
   color: var(--ink-3);
 }
 body.khayt-workbench .wb-meta.wb-live {
@@ -130,7 +130,7 @@ body.khayt-workbench .wb-meta.wb-live::before {
 }
 
 body.khayt-workbench .wb-section-title {
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
   font-weight: 700;
   color: var(--ink-2);
   margin: 18px 2px 9px;
@@ -155,13 +155,13 @@ body.khayt-workbench .wb-glist li:hover { background: var(--panel-2); }
 body.khayt-workbench .wb-li-text { min-width: 0; }
 body.khayt-workbench .wb-ttl {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--fs-body, 13px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 body.khayt-workbench .wb-sub {
-  font-size: 11.5px;
+  font-size: var(--fs-meta, 11.5px);
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -175,7 +175,7 @@ body.khayt-workbench .wb-tail {
   flex: none;
 }
 body.khayt-workbench .wb-tail-pct {
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   color: var(--ink-3);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -183,7 +183,7 @@ body.khayt-workbench .wb-tail-pct {
 body.khayt-workbench .wb-empty {
   justify-content: center;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--fs-meta, 12.5px);
   padding: 18px 14px;
 }
 
@@ -202,7 +202,7 @@ body.khayt-workbench .wb-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   font-weight: 600;
   padding: 2px 9px;
   border-radius: 20px;
@@ -242,7 +242,7 @@ body.khayt-workbench .wb-fm-row {
   grid-template-columns: minmax(84px, max-content) 1fr 96px 52px;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
 }
 body.khayt-workbench .wb-fm-nm {
   font-weight: 600;
@@ -258,7 +258,7 @@ body.khayt-workbench .wb-fm-job {
 }
 body.khayt-workbench .wb-fm-pct {
   text-align: end;
-  font-size: 11px;
+  font-size: var(--fs-eyebrow, 11px);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -283,7 +283,7 @@ body.khayt-workbench .wb-qa {
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-meta, 12.5px);
   color: var(--ink);
   cursor: pointer;
   box-shadow: var(--shadow-1);
@@ -338,7 +338,7 @@ body.khayt-workbench .khayt-scroll.content label {
 
 /* Section card headers → prototype panel-header weight/size. */
 body.khayt-workbench .khayt-scroll.content .card-head {
-  font-size: 13px;
+  font-size: var(--fs-head, 13px);
   font-weight: 700;
   letter-spacing: -0.1px;
   color: var(--ink);

@@ -74,12 +74,12 @@ struct PrinterRolesSheet: View {
         let words = shop.words
         let canChange = shop.lockAllows("security", "edit") && shop.canWrite
         VStack(alignment: .leading, spacing: 14) {
-            Text(words.callIt("mac.roles_title")).font(.headline)
+            Text(words.callIt("mac.roles_title")).font(TypeScale.title())
             Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 10) {
                 GridRow {
-                    Text(words.callIt("mac.roles_printers")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.roles_printers")).font(TypeScale.caption(weight: .semibold)).foregroundStyle(.secondary)
                     ForEach(Self.roles, id: \.self) { role in
-                        Text(words.callIt("role." + role)).font(.caption).foregroundStyle(.secondary)
+                        Text(words.callIt("role." + role)).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .gridColumnAlignment(.center)
                     }
                 }
@@ -89,7 +89,7 @@ struct PrinterRolesSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(words.callIt("mac.roles_printer_" + verb))
                             Text(words.callIt("mac.roles_printer_" + verb + "_note"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                         ForEach(Self.roles, id: \.self) { role in
                             tick(role, verb, canChange: canChange)
@@ -98,10 +98,10 @@ struct PrinterRolesSheet: View {
                 }
             }
             Text(words.callIt("mac.roles_printers_note"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let problem = shop.moveProblem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.late)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.late)
             }
             HStack {
                 Spacer()

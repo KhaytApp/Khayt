@@ -174,7 +174,7 @@ struct WriteNFCTagSheet: View {
             let message = try NFCEncoder.encode(draft: draft, standard: selectedStandard, spoolId: spoolId)
             nfc.beginWrite(message: message)
         } catch {
-            encodeError = error.localizedDescription
+            encodeError = ErrorWords.say(error)
         }
     }
 }

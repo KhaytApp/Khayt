@@ -32,9 +32,9 @@ struct NetworkSwitchQuestion: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle")
-                    .font(.system(size: 13)).foregroundStyle(Khayt.attention).accessibilityHidden(true)
+                    .font(TypeScale.glyph(13)).foregroundStyle(Khayt.attention).accessibilityHidden(true)
                 Text(NetworkSwitchWords.sentence(ask, there: there, words: shop.words))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(TypeScale.body(weight: .medium))
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,7 +59,7 @@ struct NetworkSwitchQuestion: View {
             // The answer changed nothing, and why: the question stays.
             if let problem = shop.networkSwitchAnswerProblem {
                 Text(problem)
-                    .font(.system(size: 12)).foregroundStyle(Khayt.late)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.late)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -1,0 +1,12 @@
+/* Settings ▸ Invoice numbering: phone jobs waiting for a number (adopt; Figma 396-151). */
+.inv-adopt { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.inv-adopt-title { margin: 0; font-size: var(--fs-title, 15px); font-weight: 600; }
+.inv-adopt-intro, .inv-adopt-hint { margin: 0; font-size: var(--fs-meta, 12px); color: var(--text-muted); }
+.inv-adopt-row { display: flex; align-items: center; gap: 12px; }
+.inv-adopt-what { flex: 1; min-width: 0; }
+.inv-adopt-name { font-weight: 600; font-size: var(--fs-body, 13px); }
+.inv-adopt-sub { font-size: var(--fs-meta, 12px); color: var(--text-muted); }
+.inv-adopt-line { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: var(--fs-body, 13px); }
+.inv-adopt-line.is-good { background: var(--st-done-bg, #dcfce7); color: var(--success); }
+.inv-adopt-line.is-bad { background: var(--st-late-bg, #fdecec); color: var(--danger); }
+.inv-adopt-refused { margin: 0; font-size: var(--fs-meta, 12px); color: var(--warning); }

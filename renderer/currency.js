@@ -15,6 +15,13 @@
     return cur.pos === 'before' ? `${cur.symbol}\u202f${num}` : `${num}\u202f${cur.symbol}`;
   }
 
+  /** As fmtPrice, UNGROUPED ("15605.00 SAR"): for the printed statements, which print as the Mac's do. */
+  function fmtPricePlain(n) {
+    const cur = CURRENCIES[global.settings?.currency] || CURRENCIES.SAR;
+    const num = (typeof global.fmtMoneyPlain === 'function' ? global.fmtMoneyPlain : global.fmtMoney)(n);
+    return cur.pos === 'before' ? `${cur.symbol}\u202f${num}` : `${num}\u202f${cur.symbol}`;
+  }
+
   function currencySymbol() {
     return (CURRENCIES[global.settings?.currency] || CURRENCIES.SAR).symbol;
   }
@@ -29,9 +36,12 @@
     // The shared rule (lib/currencies.js formatMoney), which the Mac is held to by the same vectors.
     const L = (typeof globalThis !== 'undefined' && globalThis.KhaytCurrencies) || null;
     const code = currencyCode || global.settings?.currency || 'SAR';
-    if (L && typeof L.formatMoney === 'function') return L.formatMoney(n, code);
+    // The shared rule writes it ungrouped (its vectors say so: the Mac reads them); on screen it is grouped
+    // here, as every other figure (UI review Dec 13).
+    const group = typeof global.groupDigits === 'function' ? global.groupDigits : (x) => x;
+    if (L && typeof L.formatMoney === 'function') return group(L.formatMoney(n, code));
     const cur = CURRENCIES[code] || { symbol: String(code), pos: 'after' };
-    const val = (Math.round((+n || 0) * 100) / 100).toFixed(2);
+    const val = group((Math.round((+n || 0) * 100) / 100).toFixed(2));
     return cur.pos === 'before' ? `${cur.symbol} ${val}` : `${val} ${cur.symbol}`;
   }
 
@@ -214,6 +224,7 @@
   const api = {
     CURRENCIES,
     fmtPrice,
+    fmtPricePlain,
     currencySymbol,
     fmtMoneyIn,
     fmtMoneyMinor,

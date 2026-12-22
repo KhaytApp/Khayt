@@ -31,6 +31,8 @@ struct LogWasteSheet: View {
     @State private var deduct = true
 
     @State private var isSaving = false
+    /// The spools read (the material is filled from them): the baseline.
+    @State private var spoolsRead = false
     @State private var error: String?
 
     // The shop's own vocabulary (`FailureType.all`, the same list as the Mac's
@@ -99,12 +101,8 @@ struct LogWasteSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("waste.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
-            }
-            .task { await loadSpools() }
+            .guardsUnsavedChanges([material, failureType, weight, reason, deduct] as [AnyHashable], ready: spoolsRead, cancel: "common.close")
+            .task { await loadSpools(); spoolsRead = true }
         }
     }
 
@@ -138,7 +136,7 @@ struct LogWasteSheet: View {
             try await api.logWaste(entry, form: form)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
         }
     }
 }

@@ -356,15 +356,17 @@ struct WhatsAppReportsSection: View {
     let shop: Shop
     @State private var secret = ""
     @State private var busy = false
+    /// Asked before the hook goes (UI review DX1); the value is only a marker.
+    @State private var removingHook: String?
 
     var body: some View {
         Section(shop.words.callIt("mac.wa_hook_title")) {
             Text(shop.words.callIt("mac.wa_hook_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !Shop.cloudConnected(shop.settingsDict) {
                 Label(shop.words.callIt("mac.cr_needs_cloud"), systemImage: "icloud.slash")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             } else {
                 LabeledContent(shop.words.callIt("mac.wa_app_secret")) {
                     HStack {
@@ -387,17 +389,24 @@ struct WhatsAppReportsSection: View {
                             shop.words.callIt("mac.wa_hook_last", ["at": .string(
                                 shop.words.say($0, Date.FormatStyle(date: .abbreviated, time: .shortened)))])
                         } ?? shop.words.callIt("mac.wa_hook_none_yet"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         Spacer()
                         Button(shop.words.callIt("mac.wa_hook_remove"), role: .destructive) {
-                            busy = true
-                            Task { await shop.setWhatsAppHook(appSecret: nil); busy = false }
+                            removingHook = "whatsapp"
                         }
                         .disabled(busy)
                     }
+                    .askFirst($removingHook,
+                              title: { _ in shop.words.callIt("mac.wa_hook_remove_q") },
+                              message: { _ in shop.words.callIt("mac.wa_hook_remove_msg") },
+                              confirm: shop.words.callIt("mac.wa_hook_remove"),
+                              cancel: shop.words.callIt("common.cancel")) { _ in
+                        busy = true
+                        Task { await shop.setWhatsAppHook(appSecret: nil); busy = false }
+                    }
                 }
                 if let problem = shop.whatsAppHookProblem {
-                    Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -407,7 +416,7 @@ struct WhatsAppReportsSection: View {
     private func copyRow(_ key: String, _ value: String) -> some View {
         LabeledContent(shop.words.callIt(key)) {
             HStack {
-                Text(value).font(.caption.monospaced()).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                Text(value).font(TypeScale.caption().monospaced()).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
                 Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(value, forType: .string)

@@ -47,11 +47,11 @@ function renderRecurringStrip() {
   const exp = due[0];
   const label = `${expCatLabel(exp.category)} ${fmtPrice(exp.amount)}`;
   const more = due.length - 1;
-  el.innerHTML = `<div class="card" role="status" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;">
-    <span style="flex:1;min-width:200px;"><strong>${escapeHtml(t('exp.recurring_due'))}:</strong> ${escapeHtml(label)}${exp.note ? ' · ' + escapeHtml(String(exp.note).slice(0, 80)) : ''}
-      ${more ? `<span style="color:var(--text-muted);font-size:12px;margin-inline-start:6px;">${escapeHtml(t(more === 1 ? 'exp.recurring_more_one' : 'exp.recurring_more', { n: more }))}</span>` : ''}</span>
-    <button class="btn small primary" data-recur="add">${escapeHtml(t('common.add') || 'Add')}</button>
-    <button class="btn small ghost" data-recur="skip">${escapeHtml(t('exp.recurring_skip'))}</button>
+  el.innerHTML = html`<div class="card" role="status" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;">
+    <span style="flex:1;min-width:200px;"><strong>${t('exp.recurring_due')}:</strong> ${label}${exp.note ? ' · ' + String(exp.note).slice(0, 80) : ''}
+      ${more ? html`<span style="color:var(--text-muted);font-size:var(--fs-meta, 12px);margin-inline-start:6px;">${t(more === 1 ? 'exp.recurring_more_one' : 'exp.recurring_more', { n: more })}</span>` : ''}</span>
+    <button class="btn small primary" data-recur="add">${t('common.add') || 'Add'}</button>
+    <button class="btn small ghost" data-recur="skip">${t('exp.recurring_skip')}</button>
   </div>`;
   // `comeRound` is the rule the Mac answers the same prompt with: the copy
   // keeps the original's reclaimable tax and location, and the schedule moves
@@ -213,14 +213,14 @@ function openReceiptQr() {
     sizeLg: false,
     saveLabel: t('exp.receipt_use'),
     bodyHtml: `
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('exp.receipt_hint'))}</p>
+      <p style="font-size:var(--fs-meta, 12.5px);color:var(--text-muted);margin:0 0 10px;">${escapeHtml(t('exp.receipt_hint'))}</p>
       <button type="button" class="btn small" id="rqOpen">${escapeHtml(t('exp.receipt_open'))}</button>
       <label style="margin-top:12px;" for="rqText">${escapeHtml(t('exp.receipt_paste'))}</label>
       <div style="display:flex;gap:6px;">
         <input type="text" id="rqText" dir="ltr" spellcheck="false" autocomplete="off" style="font-family:var(--mono, monospace);flex:1;">
         <button type="button" class="btn small" id="rqRead">${escapeHtml(t('exp.receipt_read'))}</button>
       </div>
-      <p id="rqProblem" role="alert" style="font-size:12.5px;color:var(--danger);margin:10px 0 0;" hidden></p>
+      <p id="rqProblem" role="alert" style="font-size:var(--fs-meta, 12.5px);color:var(--danger);margin:10px 0 0;" hidden></p>
       <div id="rqCard" style="margin-top:12px;" hidden></div>`,
     onMount(modal) {
       const save = modal.querySelector('[data-act="save"]');
@@ -237,19 +237,19 @@ function openReceiptQr() {
         if (!r) { card.innerHTML = ''; return; }
         const who = r.supplier ? r.supplier.name : r.sellerName;
         const cur = (settings && settings.currency) || 'SAR';
-        card.innerHTML = `
+        card.innerHTML = html`
           <div class="card" style="padding:10px 12px;margin:0;">
-            <div style="font-weight:600;">${escapeHtml(who)}</div>
-            <div style="font-size:12px;color:var(--text-muted);" dir="auto">${escapeHtml(t('exp.receipt_vat_number', { vat: r.vatNumber }))}</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${escapeHtml(r.supplier ? t('exp.receipt_supplier') : t('exp.receipt_new_supplier'))}
-              ${r.supplier ? '' : `<button type="button" class="btn small ghost" id="rqAddSupplier" style="margin-inline-start:6px;">${escapeHtml(t('exp.receipt_add_supplier'))}</button>`}</div>
+            <div style="font-weight:600;">${who}</div>
+            <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);" dir="auto">${t('exp.receipt_vat_number', { vat: r.vatNumber })}</div>
+            <div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:2px;">${r.supplier ? t('exp.receipt_supplier') : t('exp.receipt_new_supplier')}
+              ${r.supplier ? '' : html`<button type="button" class="btn small ghost" id="rqAddSupplier" style="margin-inline-start:6px;">${t('exp.receipt_add_supplier')}</button>`}</div>
             <div style="display:flex;gap:16px;margin-top:8px;font-variant-numeric:tabular-nums;">
-              <span>${escapeHtml(t('common.date'))}: ${escapeHtml(r.draft.date || '—')}</span>
-              <span>${escapeHtml(t('exp.amount'))}: ${escapeHtml(r.draft.amount.toFixed(2))}</span>
-              ${r.draft.vatAmount ? `<span>${escapeHtml(t('exp.vat_paid'))}: ${escapeHtml(r.draft.vatAmount.toFixed(2))}</span>` : ''}
+              <span>${t('common.date')}: ${r.draft.date || '—'}</span>
+              <span>${t('exp.amount')}: ${r.draft.amount.toFixed(2)}</span>
+              ${r.draft.vatAmount ? html`<span>${t('exp.vat_paid')}: ${r.draft.vatAmount.toFixed(2)}</span>` : ''}
             </div>
-            ${cur !== 'SAR' ? `<p style="font-size:12px;color:var(--warning, var(--text-muted));margin:8px 0 0;">${escapeHtml(t('exp.receipt_sar', { currency: cur }))}</p>` : ''}
-            ${r.duplicateOf ? `<p style="font-size:12px;color:var(--danger);margin:8px 0 0;">${escapeHtml(t('exp.receipt_duplicate'))}</p>` : ''}
+            ${cur !== 'SAR' ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--warning, var(--text-muted));margin:8px 0 0;">${t('exp.receipt_sar', { currency: cur })}</p>` : ''}
+            ${r.duplicateOf ? html`<p style="font-size:var(--fs-meta, 12px);color:var(--danger);margin:8px 0 0;">${t('exp.receipt_duplicate')}</p>` : ''}
           </div>`;
         card.querySelector('#rqAddSupplier')?.addEventListener('click', () => {
           // Stored with its number as `vat`, the field the Mac writes, so the
@@ -301,7 +301,7 @@ function showLinkedExpenses(orderId) {
   const linked = expenses.filter(e => e.orderId === orderId);
   const total = linked.reduce((s, e) => s + (+e.amount || 0), 0);
   const tableHtml = linked.length === 0
-    ? `<p style="color:var(--text-muted); font-size:13px; text-align:center; padding:16px 0;">${escapeHtml(t('exp.no_linked'))}</p>`
+    ? `<p style="color:var(--text-muted); font-size:var(--fs-body, 13px); text-align:center; padding:16px 0;">${escapeHtml(t('exp.no_linked'))}</p>`
     : `<div class="table-wrap"><table style="width:100%;">
         <thead><tr>
           <th>${escapeHtml(t('common.date'))}</th>
@@ -310,13 +310,13 @@ function showLinkedExpenses(orderId) {
           <th>${escapeHtml(t('exp.note'))}</th>
         </tr></thead>
         <tbody>${linked.map(e => `<tr>
-          <td style="font-size:12px; color:var(--text-dim);">${escapeHtml(e.date || '')}</td>
+          <td style="font-size:var(--fs-meta, 12px); color:var(--text-dim);">${escapeHtml(e.date || '')}</td>
           <td><span class="exp-cat-badge cat-${escapeHtml(expCategory(e))}">${escapeHtml(expCatLabel(e.category))}</span></td>
           <td style="color:var(--danger); font-variant-numeric:tabular-nums;">${fmtPrice(e.amount)}</td>
-          <td style="color:var(--text-muted); font-size:12.5px;">${escapeHtml(e.note || '')}</td>
+          <td style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px);">${escapeHtml(e.note || '')}</td>
         </tr>`).join('')}</tbody>
       </table></div>
-      <div style="text-align:end; font-size:13px; font-weight:600; margin-top:10px; color:var(--danger);">
+      <div style="text-align:end; font-size:var(--fs-body, 13px); font-weight:600; margin-top:10px; color:var(--danger);">
         ${escapeHtml(t('exp.sum.expenses'))}: ${fmtPrice(total)}
       </div>`;
   openFormModal({
@@ -360,7 +360,7 @@ async function emailOrderToClient(orderId, isQuote = false) {
       <p>Date: ${escapeHtml(order.date || '')}</p>
       ${!isQuote && settings.paymentInstructions ? `<p>${escapeHtml(settings.paymentInstructions)}</p>` : ''}
       <p>Thank you for your business!</p>
-      <p style="font-size:12px;color:#888;">— ${escapeHtml(shop)}</p>
+      <p style="font-size:var(--fs-meta, 12px);color:#888;">— ${escapeHtml(shop)}</p>
     </div>`;
     try {
       const result = await window.hubAPI.sendEmail({ to: client.email, subject: subjectText, body: htmlBody, smtpConfig: cfg });
@@ -400,9 +400,9 @@ async function emailOrderToClient(orderId, isQuote = false) {
 function populateExpOrderDatalist() {
   const dl = $('#expOrderList');
   if (!dl) return;
-  dl.innerHTML = printLog.slice(0, 50).map(o =>
-    `<option value="${escapeHtml(o.id)}">${escapeHtml(jobRef(o))} — ${escapeHtml(o.project || '')}</option>`
-  ).join('');
+  dl.innerHTML = html`${printLog.slice(0, 50).map(o =>
+    html`<option value="${o.id}">${jobRef(o)} — ${o.project || ''}</option>`
+  )}`;
 }
 
 /**
@@ -431,10 +431,10 @@ function openExpenseEditor(id) {
   // In the shop's chosen language (format.js localeTag), never the computer's.
   const fmtDay = (iso) => { try { return iso ? new Date(iso).toLocaleDateString(localeTag()) : ''; } catch (_) { return ''; } };
   const receiptHtml = () => receiptPath
-    ? `📎 ${escapeHtml(t('exp.receipt_named', { name: String(receiptPath).split(/[\\/]/).pop() }))}
-       <button type="button" class="btn small" data-exp-edit="replace">${escapeHtml(t('exp.receipt_replace'))}</button>
-       <button type="button" class="btn small ghost" data-exp-edit="remove">${escapeHtml(t('exp.receipt_remove'))}</button>`
-    : `<button type="button" class="btn small ghost" data-exp-edit="replace">📎 ${escapeHtml(t('exp.attach_receipt'))}</button>`;
+    ? html`📎 ${t('exp.receipt_named', { name: String(receiptPath).split(/[\\/]/).pop() })}
+       <button type="button" class="btn small" data-exp-edit="replace">${t('exp.receipt_replace')}</button>
+       <button type="button" class="btn small ghost" data-exp-edit="remove">${t('exp.receipt_remove')}</button>`
+    : html`<button type="button" class="btn small ghost" data-exp-edit="replace">📎 ${t('exp.attach_receipt')}</button>`;
   openFormModal({
     title: t('exp.edit_title'),
     saveLabel: t('exp.edit_save'),
@@ -468,7 +468,7 @@ function openExpenseEditor(id) {
           if (!r.ok) { toast(t('oe.attach_failed'), 'error'); return; }
           receiptPath = r.path; receiptRef = null;
         }
-        modal.querySelector('#eeReceipt').innerHTML = receiptHtml();
+        modal.querySelector('#eeReceipt').innerHTML = html`${receiptHtml()}`;
       });
     },
     onSave(modal) {
@@ -533,29 +533,29 @@ function renderExpenses() {
   }
 
   if (expenses.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(t('exp.empty'))}</td></tr>`;
+    tbody.innerHTML = html`<tr><td colspan="5" class="empty-state">${t('exp.empty')}</td></tr>`;
   } else if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(t('exp.empty_filter'))}</td></tr>`;
+    tbody.innerHTML = html`<tr><td colspan="5" class="empty-state">${t('exp.empty_filter')}</td></tr>`;
   } else {
     const page = filtered.slice(0, expDisplayLimit);
     const more = filtered.length - page.length;
-    tbody.innerHTML = page.map(e => `
-      <tr data-expense-id="${escapeHtml(e.id)}">
-        <td style="font-family:var(--font-num); font-size:12px; color:var(--text-dim); white-space:nowrap;">${escapeHtml(e.date)}</td>
-        <td><span class="exp-cat-badge cat-${escapeHtml(expCategory(e))}">${escapeHtml(expCatLabel(e.category))}</span></td>
+    tbody.innerHTML = html`${page.map(e => html`
+      <tr data-expense-id="${e.id}">
+        <td style="font-family:var(--font-num); font-size:var(--fs-meta, 12px); color:var(--text-dim); white-space:nowrap;">${e.date}</td>
+        <td><span class="exp-cat-badge cat-${expCategory(e)}">${expCatLabel(e.category)}</span></td>
         <td style="font-weight:600; font-variant-numeric:tabular-nums; color:var(--danger);">${fmtPrice(e.amount)}</td>
-        <td style="color:var(--text-muted); font-size:12.5px;">
-          ${escapeHtml(e.note)}
-          ${e.recurring ? `<span class="rec-badge" style="font-size:10px;">🔁 ${escapeHtml(t('exp.recurring_' + e.recurring))}${e.nextDue ? ' · ' + escapeHtml(e.nextDue) : ''}</span>` : ''}
-          ${e.editedAt ? `<span class="exp-edited">${escapeHtml(t('exp.edited_short', { date: String(e.editedAt).slice(0, 10) }))}</span>` : ''}
+        <td style="color:var(--text-muted); font-size:var(--fs-meta, 12.5px);">
+          ${e.note}
+          ${e.recurring ? html`<span class="rec-badge" style="font-size:var(--fs-eyebrow, 10px);">🔁 ${t('exp.recurring_' + e.recurring)}${e.nextDue ? ' · ' + e.nextDue : ''}</span>` : ''}
+          ${e.editedAt ? html`<span class="exp-edited">${t('exp.edited_short', { date: String(e.editedAt).slice(0, 10) })}</span>` : ''}
         </td>
         <td style="white-space:nowrap;">
-          ${e.receiptPath ? `<button class="btn small ghost" data-act="open-receipt" data-path="${escapeHtml(e.receiptPath)}" title="${escapeHtml(t('exp.open_receipt'))}" aria-label="${escapeHtml(t('exp.open_receipt'))}"><span aria-hidden="true">📎</span></button>` : ''}
-          <button class="btn small" data-act="edit-exp" data-id="${escapeHtml(e.id)}">${escapeHtml(t('common.edit'))}</button>
-          <button class="btn danger small" data-act="del-exp" data-id="${e.id}">${escapeHtml(t('common.delete'))}</button>
+          ${e.receiptPath ? html`<button class="btn small ghost" data-act="open-receipt" data-path="${e.receiptPath}" title="${t('exp.open_receipt')}" aria-label="${t('exp.open_receipt')}"><span aria-hidden="true">📎</span></button>` : ''}
+          <button class="btn small" data-act="edit-exp" data-id="${e.id}">${t('common.edit')}</button>
+          <button class="btn danger small" data-act="del-exp" data-id="${e.id}">${t('common.delete')}</button>
         </td>
-      </tr>`).join('') + (more > 0 ? `<tr><td colspan="5" style="text-align:center;padding:12px;">
-        <button class="btn small ghost" data-act="exp-show-more">${escapeHtml(t('cl.show_more', { n: more }))}</button></td></tr>` : '');
+      </tr>`)}${more > 0 ? html`<tr><td colspan="5" style="text-align:center;padding:12px;">
+        <button class="btn small ghost" data-act="exp-show-more">${t('cl.show_more', { n: more })}</button></td></tr>` : ''}`;
   }
 
   // Summary
@@ -571,17 +571,17 @@ function renderExpenses() {
 
   const summaryEl = $('#expenseSummary');
   if (summaryEl) {
-    summaryEl.innerHTML = `
+    summaryEl.innerHTML = html`
       <div class="exp-summary-row">
-        <span>${escapeHtml(t('exp.sum.revenue'))}</span>
+        <span>${t('exp.sum.revenue')}</span>
         <strong style="color:var(--success);">${fmtPrice(revenue)}</strong>
       </div>
       <div class="exp-summary-row">
-        <span>${escapeHtml(t('exp.sum.expenses'))}</span>
+        <span>${t('exp.sum.expenses')}</span>
         <strong style="color:var(--danger);">${fmtPrice(totalExpenses)}</strong>
       </div>
       <div class="exp-summary-row exp-profit">
-        <span>${escapeHtml(t('exp.sum.profit'))}</span>
+        <span>${t('exp.sum.profit')}</span>
         <strong style="color:${profit >= 0 ? 'var(--success)' : 'var(--danger)'};">${fmtPrice(profit)}</strong>
       </div>
       <hr style="border:none; border-top:1px solid var(--border); margin:14px 0 10px;">
@@ -589,15 +589,15 @@ function renderExpenses() {
         const budget = (settings.expBudgets || {})[c] || 0;
         const pct = budget > 0 ? Math.min(100, (byCategory[c] / budget) * 100) : 0;
         const over = budget > 0 && byCategory[c] > budget;
-        return `
-        <div class="exp-summary-row" style="font-size:12.5px; flex-direction:column; align-items:stretch; gap:3px;">
+        return html`
+        <div class="exp-summary-row" style="font-size:var(--fs-meta, 12.5px); flex-direction:column; align-items:stretch; gap:3px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span class="exp-cat-badge cat-${escapeHtml(c)}">${escapeHtml(expCatLabel(c))}</span>
+            <span class="exp-cat-badge cat-${c}">${expCatLabel(c)}</span>
             <span style="color:${over ? 'var(--danger)' : 'var(--text-dim)'};">${fmtPrice(byCategory[c])}${budget > 0 ? ` / ${fmtPrice(budget)}` : ''}</span>
           </div>
-          ${budget > 0 ? `<div class="exp-budget-bar"><div class="exp-budget-fill${over ? ' over' : ''}" style="width:${pct.toFixed(1)}%;"></div></div>` : ''}
+          ${budget > 0 ? html`<div class="exp-budget-bar"><div class="exp-budget-fill${over ? ' over' : ''}" style="width:${pct.toFixed(1)}%;"></div></div>` : ''}
         </div>`;
-      }).join('')}
+      })}
     `;
   }
   renderExpenseBudgets();
@@ -611,7 +611,7 @@ function renderExpenseBudgets() {
   const budgets = settings.expBudgets || {};
   const hasBudgets = EXP_CATEGORIES.some(c => (budgets[c] || 0) > 0);
   if (!hasBudgets) {
-    el.innerHTML = `<p style="color:var(--text-muted); font-size:13px;">${escapeHtml(t('exp.no_budgets'))}</p>`;
+    el.innerHTML = html`<p style="color:var(--text-muted); font-size:var(--fs-body, 13px);">${t('exp.no_budgets')}</p>`;
     return;
   }
   // Budgets are monthly — use the active month if a month filter is selected, otherwise current month
@@ -627,26 +627,26 @@ function renderExpenseBudgets() {
     const remaining = budget - spent;
     const pct = Math.min(100, (spent / budget) * 100);
     const barColor = pct >= 100 ? 'var(--danger)' : pct >= 70 ? 'var(--warning)' : 'var(--success)';
-    return `<tr>
-      <td><span class="exp-cat-badge cat-${escapeHtml(c)}">${escapeHtml(expCatLabel(c))}</span></td>
+    return html`<tr>
+      <td><span class="exp-cat-badge cat-${c}">${expCatLabel(c)}</span></td>
       <td style="font-variant-numeric:tabular-nums; text-align:end;">${fmtPrice(budget)}</td>
       <td style="font-variant-numeric:tabular-nums; text-align:end; color:${pct >= 100 ? 'var(--danger)' : 'inherit'};">${fmtPrice(spent)}</td>
       <td style="font-variant-numeric:tabular-nums; text-align:end; color:${remaining >= 0 ? 'var(--success)' : 'var(--danger)'};">${remaining >= 0 ? fmtPrice(remaining) : '−' + fmtPrice(-remaining)}</td>
       <td style="min-width:120px; padding-inline-start:12px;">
-        <div style="background:rgba(255,255,255,0.08); border-radius:4px; height:8px; overflow:hidden;">
-          <div style="background:${barColor}; width:${pct.toFixed(1)}%; height:100%; border-radius:4px; transition:width 0.3s;"></div>
+        <div style="background:rgba(255,255,255,0.08); border-radius:var(--r-sm, 4px); height:8px; overflow:hidden;">
+          <div style="background:${barColor}; width:${pct.toFixed(1)}%; height:100%; border-radius:var(--r-sm, 4px); transition:width 0.3s;"></div>
         </div>
-        ${pct >= 100 ? `<div style="font-size:10px; color:var(--danger); margin-top:2px;">${escapeHtml(t('exp.over_budget'))}</div>` : ''}
+        ${pct >= 100 ? html`<div style="font-size:var(--fs-eyebrow, 10px); color:var(--danger); margin-top:2px;">${t('exp.over_budget')}</div>` : ''}
       </td>
     </tr>`;
-  }).join('');
+  });
 
-  el.innerHTML = `<div class="table-wrap"><table style="width:100%;">
+  el.innerHTML = html`<div class="table-wrap"><table style="width:100%;">
     <thead><tr>
-      <th>${escapeHtml(t('exp.category'))}</th>
-      <th style="text-align:end;">${escapeHtml(t('exp.budget_col'))}</th>
-      <th style="text-align:end;">${escapeHtml(t('exp.actual_col'))}</th>
-      <th style="text-align:end;">${escapeHtml(t('exp.remaining_col'))}</th>
+      <th>${t('exp.category')}</th>
+      <th style="text-align:end;">${t('exp.budget_col')}</th>
+      <th style="text-align:end;">${t('exp.actual_col')}</th>
+      <th style="text-align:end;">${t('exp.remaining_col')}</th>
       <th style="padding-inline-start:12px;">Progress</th>
     </tr></thead>
     <tbody>${rows}</tbody>
@@ -668,7 +668,7 @@ function exportExpensesCsv() {
    ============================================================ */
 function renderAttachedFiles(files) {
   if (!files || files.length === 0) {
-    return `<p style="font-size:12px; color:var(--text-muted); margin:6px 0 0;">${escapeHtml(t('oe.no_files'))}</p>`;
+    return `<p style="font-size:var(--fs-meta, 12px); color:var(--text-muted); margin:6px 0 0;">${escapeHtml(t('oe.no_files'))}</p>`;
   }
   return files.map((f, i) => {
     const fmtSize = f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB'
@@ -704,8 +704,8 @@ function buildProfitabilityHtml(order) {
   const estCol = estProfit >= 0 ? 'var(--success)' : 'var(--danger)';
 
   const statCell = (label, value, color = '') => `
-    <div style="background:var(--surface-2,rgba(255,255,255,.04)); padding:8px; border-radius:6px; text-align:center;">
-      <div style="color:var(--text-muted); font-size:11px;">${label}</div>
+    <div style="background:var(--surface-2,rgba(255,255,255,.04)); padding:8px; border-radius:var(--r-sm, 6px); text-align:center;">
+      <div style="color:var(--text-muted); font-size:var(--fs-eyebrow, 11px);">${label}</div>
       <div style="font-weight:600;${color ? ` color:${color};` : ''}">${value}</div>
     </div>`;
 
@@ -726,22 +726,22 @@ function buildProfitabilityHtml(order) {
     const actualMargin = revenue > 0 ? (actualProfit / revenue) * 100 : 0;
     const actualCol    = actualProfit >= 0 ? 'var(--success)' : 'var(--danger)';
     actualRowHtml = `
-      <div style="font-size:11px; color:var(--text-muted); margin:8px 0 4px; padding-inline-start:2px;">${escapeHtml(t('oe.actual_row'))}</div>
-      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:13px;">
+      <div style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin:8px 0 4px; padding-inline-start:2px;">${escapeHtml(t('oe.actual_row'))}</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:var(--fs-body, 13px);">
         ${statCell(escapeHtml(t('oe.revenue')), fmtPrice(revenue))}
         ${statCell(escapeHtml(t('oe.actual_cost')), fmtPrice(actualCost))}
-        ${statCell(escapeHtml(t('oe.profit')), `${fmtPrice(actualProfit)} <span style="font-size:11px;">(${actualMargin.toFixed(0)}%)</span>`, actualCol)}
+        ${statCell(escapeHtml(t('oe.profit')), `${fmtPrice(actualProfit)} <span style="font-size:var(--fs-eyebrow, 11px);">(${actualMargin.toFixed(0)}%)</span>`, actualCol)}
       </div>`;
   }
 
   return `
     <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-soft);">
       <label style="margin-top:0;">${escapeHtml(t('oe.profitability'))}</label>
-      <div style="font-size:11px; color:var(--text-muted); margin:6px 0 4px; padding-inline-start:2px;">${escapeHtml(t('oe.est_row'))}</div>
-      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:13px;">
+      <div style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin:6px 0 4px; padding-inline-start:2px;">${escapeHtml(t('oe.est_row'))}</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:var(--fs-body, 13px);">
         ${statCell(escapeHtml(t('oe.revenue')), fmtPrice(revenue))}
         ${statCell(escapeHtml(t('oe.est_cost')), fmtPrice(estCost))}
-        ${statCell(escapeHtml(t('oe.profit')), `${fmtPrice(estProfit)} <span style="font-size:11px;">(${estMargin.toFixed(0)}%)</span>`, estCol)}
+        ${statCell(escapeHtml(t('oe.profit')), `${fmtPrice(estProfit)} <span style="font-size:var(--fs-eyebrow, 11px);">(${estMargin.toFixed(0)}%)</span>`, estCol)}
       </div>
       ${actualRowHtml}
     </div>`;
@@ -876,8 +876,8 @@ function exportAccounting() {
             <input id="acctTaxCode" type="text" maxlength="40" placeholder="${escapeHtml(t('acct.tax_code_ph') || 'e.g. OUTPUT15')}" value="${escapeHtml((settings.accountingSync && settings.accountingSync.taxCode) || '')}">
           </div>
         </div>
-        <p style="font-size:11px;color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('acct.mapping_hint') || 'Xero/Zoho require an account code and a tax code on imported invoices.')}</p>
-        <p id="acctFormatNote" style="font-size:11px;color:var(--text-muted);margin:4px 0 0;" hidden></p>
+        <p style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;">${escapeHtml(t('acct.mapping_hint') || 'Xero/Zoho require an account code and a tax code on imported invoices.')}</p>
+        <p id="acctFormatNote" style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);margin:4px 0 0;" hidden></p>
       </div>`,
     onMount(modal) {
       // Wafeq and Daftra both ask the person to match columns and names on
@@ -914,6 +914,13 @@ function exportAccounting() {
       }
       downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), name);
       toast(t('maint.saved') || 'Exported', 'success');
+      // NUMBERS VOIDED AS DUPLICATES (Fable M6 on #3520) are in no row: the accountant is told which,
+      // so a gap in the sequence is explained. The file's columns are the accounting system's.
+      const NV = window.KhaytOrderNew;
+      const voided = dataset !== 'expenses' && NV && typeof NV.voidedNumbersIn === 'function' ? NV.voidedNumbersIn(printLog) : [];
+      if (voided.length) {
+        toast(t('inv.twice_export', { list: voided.map((v) => `${v.number} → ${v.kept}${v.ok ? '' : ' (' + t('inv.twice_gap_waiting_short') + ')'}`).join(', ') }), 'warning', 15000);
+      }
       return true;
     },
   });

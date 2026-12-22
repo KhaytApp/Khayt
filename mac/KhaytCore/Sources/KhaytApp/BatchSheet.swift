@@ -28,9 +28,9 @@ struct BatchSheet: View {
         // group, and a sheet cannot be moved off its own buttons.
         SheetFrame(width: 560) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("batch.title")).font(.headline)
+                Text(shop.words.callIt("batch.title")).font(TypeScale.title())
                 Text(shop.words.counting(candidates.count, "mac.jobs_word"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
 
             if candidates.isEmpty {
@@ -44,11 +44,11 @@ struct BatchSheet: View {
                 jobs
                 if let problem = shop.batchProblem {
                     Label(problem, systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if shop.batchIdle {
                     Text(shop.words.callIt("batch.select_hint"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 if let plan = shop.batchPlates { plates(plan) }
             }
@@ -78,9 +78,9 @@ struct BatchSheet: View {
             if !shop.batchChosen.isEmpty {
                 Text(shop.words.callIt("batch.selected",
                                        ["n": .number(Double(shop.batchChosen.count))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                 Button(shop.words.callIt("batch.clear_sel")) { shop.batchChosen = [] }
-                    .font(.caption)
+                    .font(TypeScale.caption())
             }
         }
     }
@@ -104,10 +104,10 @@ struct BatchSheet: View {
                             Text(takes.project).lineLimit(1)
                             Spacer(minLength: 8)
                             if !takes.material.isEmpty {
-                                Text(takes.material).font(.caption).foregroundStyle(.secondary)
+                                Text(takes.material).font(TypeScale.caption()).foregroundStyle(.secondary)
                             }
                             Text(hoursAndGrams(takes))
-                                .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                         }
                     }
                     .toggleStyle(.checkbox)
@@ -121,7 +121,7 @@ struct BatchSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(shop.words.callIt("batch.plates_n",
                                    ["n": .number(Double(plan.totalPlates))]))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
             ForEach(Array(plan.plates.enumerated()), id: \.offset) { index, plate in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -132,10 +132,10 @@ struct BatchSheet: View {
                         }
                         Spacer()
                         Text(plateTotals(plate))
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                     }
                     Text(plate.jobs.map(\.project).joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if plate.oversize {
                         // A job that will not fit a plate on its own. Said out
@@ -143,7 +143,7 @@ struct BatchSheet: View {
                         // a planner that hid it would be worse than none.
                         Label(shop.words.callIt("batch.oversize"),
                               systemImage: "exclamationmark.triangle")
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     }
                 }
                 .card(rail: plate.oversize ? Khayt.attention : nil)
@@ -191,7 +191,7 @@ private struct LabelledField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary)
             TextField("", value: $value, format: .number.locale(Money.digits).precision(.fractionLength(0...1)))
                 .textFieldStyle(.roundedBorder)
                 .monospacedDigit()

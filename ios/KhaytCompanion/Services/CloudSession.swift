@@ -55,6 +55,7 @@ struct CloudSession: Equatable, Sendable {
         static let role = "khayt.cloud.role"
         static let seenRev = "khayt.cloud.seenRev"
         static let adoptOtherShop = "khayt.cloud.adoptOtherShop"
+        static let email = "khayt.cloud.email"
     }
 
     static var defaults: UserDefaults {
@@ -70,6 +71,11 @@ struct CloudSession: Equatable, Sendable {
         return (true, defaults.string(forKey: Keys.role))
     }
 
+    /// A saved session with no role is treated as the least a role can do:
+    /// read only (#2855 review). Every owner-only door stays shut until the
+    /// cloud says who this sign-in is.
+    static let unknownRole = "viewer"
+
     /// The saved session, or nil when this phone is not signed in to the cloud.
     static func load(defaults: UserDefaults = Self.defaults) -> CloudSession? {
         guard let url = defaults.string(forKey: Keys.url), !url.isEmpty,
@@ -79,7 +85,7 @@ struct CloudSession: Equatable, Sendable {
               !dek.isEmpty else { return nil }
         let seen = defaults.object(forKey: Keys.seenRev) as? Int
         return CloudSession(url: url, shopId: shopId, token: token, dek: dek,
-                            role: defaults.string(forKey: Keys.role) ?? "owner", seenRev: seen,
+                            role: defaults.string(forKey: Keys.role) ?? Self.unknownRole, seenRev: seen,
                             adoptOtherShop: defaults.bool(forKey: Keys.adoptOtherShop))
     }
 
@@ -99,6 +105,18 @@ struct CloudSession: Equatable, Sendable {
     static func forget(defaults: UserDefaults = Self.defaults) {
         KeychainHelper.delete(Keys.token)
         KeychainHelper.delete(Keys.dek)
-        for key in [Keys.url, Keys.shopId, Keys.role, Keys.seenRev, Keys.adoptOtherShop] { defaults.removeObject(forKey: key) }
+        for key in [Keys.url, Keys.shopId, Keys.role, Keys.seenRev, Keys.adoptOtherShop, Keys.email] { defaults.removeObject(forKey: key) }
+    }
+
+    /// The email this phone signed in with: only so "Send the link again"
+    /// (an unverified account, in Report a problem or idea) knows where.
+    /// It goes with sign-out.
+    static func rememberEmail(_ email: String, defaults: UserDefaults = Self.defaults) {
+        defaults.set(email, forKey: Keys.email)
+    }
+
+    static func signedInEmail(defaults: UserDefaults = Self.defaults) -> String? {
+        let e = defaults.string(forKey: Keys.email) ?? ""
+        return e.isEmpty ? nil : e
     }
 }

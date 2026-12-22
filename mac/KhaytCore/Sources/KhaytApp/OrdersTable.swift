@@ -284,7 +284,7 @@ struct JobTitleCell: View {
             // data. Never truncated: the title gives way first.
             if job.nonBusiness == true {
                 Text(shop.words.callIt("mac.own_print"))
-                    .font(.caption2)
+                    .font(TypeScale.caption())
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .overlay(Capsule().strokeBorder(.tertiary, lineWidth: 1))
                     .foregroundStyle(.secondary)
@@ -296,7 +296,7 @@ struct JobTitleCell: View {
             // job is opened. Never truncated, like "Own print".
             if job.paidAfterVoid != nil {
                 Text(shop.words.callIt("log.paid_after_void"))
-                    .font(.caption2.weight(.semibold))
+                    .font(TypeScale.caption(weight: .semibold))
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(Capsule().fill(Khayt.late.opacity(0.15)))
                     .foregroundStyle(Khayt.late)
@@ -305,7 +305,7 @@ struct JobTitleCell: View {
             }
             if let matchedLot {
                 Text(shop.words.callIt("mac.lot_label", ["lot": .string(matchedLot)]))
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .lineLimit(1).fixedSize()
             }
             // THE ID WHOLE OR NOT AT ALL. Squeezed by the "Own print" tag it
@@ -314,7 +314,7 @@ struct JobTitleCell: View {
             // still opens the job either way.
             ViewThatFits(in: .horizontal) {
                 Text(job.reference)
-                    .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                     .lineLimit(1).fixedSize()
                 Color.clear.frame(width: 0, height: 0)
             }
@@ -360,7 +360,7 @@ private struct ColourPill: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2)
+            .font(TypeScale.caption())
             .padding(.horizontal, 5).padding(.vertical, 1)
             .background(Khayt.recessed, in: Capsule())
             .foregroundStyle(.secondary)
@@ -445,7 +445,7 @@ private struct StageCell: View {
     private func tooltip(stage: Stage, live: KhaytEngine.PrinterStatus) -> String {
         var said = shop.words.callIt(stage.key) + " · " + shop.words.numeral(live.progress) + "%"
         if let left = live.timeRemaining, left > 0 {
-            said += " · " + PrinterWatch.spell(left, shop.words)
+            said += " · " + PrinterWatch.spell(left, shop.words) + EndsAtText.suffix(live, words: shop.words)
         }
         if !live.filename.isEmpty { said += " · " + live.filename }
         return said
@@ -497,6 +497,16 @@ struct NewJobButton: ToolbarContent {
         // "Paid after void" (Figma 220:151 B, the desktop's log filter): every
         // job with money received after a void still owed back. Only while
         // there is one — or while it is on, so it can always be turned off.
+        // "Past payment date": on from Today's Chase, and shown only while it
+        // is on, so a list of six jobs always says why it is six.
+        if shop.pastPaymentOnly {
+            ToolbarItem {
+                Toggle(isOn: Binding(get: { shop.pastPaymentOnly }, set: { shop.pastPaymentOnly = $0 })) {
+                    Label(shop.words.callIt("mac.past_payment_filter"), systemImage: "calendar.badge.exclamationmark")
+                }
+                .help(shop.words.callIt("mac.chase_help"))
+            }
+        }
         if shop.paidAfterVoidOnly || shop.orders.contains(where: { $0.paidAfterVoid != nil }) {
             ToolbarItem {
                 Toggle(isOn: Binding(get: { shop.paidAfterVoidOnly }, set: { shop.paidAfterVoidOnly = $0 })) {
@@ -707,7 +717,7 @@ private struct Owed: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else if job.isSettled {
             Text(words.callIt("mac.settled"))
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(Khayt.faint)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else {

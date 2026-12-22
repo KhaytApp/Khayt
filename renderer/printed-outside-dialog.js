@@ -69,15 +69,15 @@
     const job = iso([order.project, order.jobNumber || order.id].filter(Boolean).join(' · '));
     const machineOf = (id) => printers.find((m) => m.id === id);
 
-    const bodyHtml = `<div class="pout">
-      <p class="pout-for">${escapeHtml(t('pout.for', { job }))}</p>
-      <label class="pout-row"><span>${escapeHtml(t('pout.printer'))}</span>
-        <select data-pout="machine">${printers.map((m) => `<option value="${escapeHtml(m.id)}"${m.id === st.machineId ? ' selected' : ''}>${escapeHtml(m.name || m.id)}</option>`).join('')}</select></label>
+    const bodyHtml = html`<div class="pout">
+      <p class="pout-for">${t('pout.for', { job })}</p>
+      <label class="pout-row"><span>${t('pout.printer')}</span>
+        <select data-pout="machine">${printers.map((m) => html`<option value="${m.id}"${m.id === st.machineId ? ' selected' : ''}>${m.name || m.id}</option>`)}</select></label>
       <div data-pout="list" aria-live="polite"></div>
       <hr class="pout-rule">
       <div data-pout="lapseBox"></div>
-      <label class="pout-check"><input type="checkbox" data-pout="finish"> <span>${escapeHtml(t('pout.mark_finished'))}</span></label>
-      <p class="pout-note">${escapeHtml(t('pout.note'))}</p>
+      <label class="pout-check"><input type="checkbox" data-pout="finish"> <span>${t('pout.mark_finished')}</span></label>
+      <p class="pout-note">${t('pout.note')}</p>
     </div>`;
 
     openFormModal({
@@ -94,28 +94,28 @@
           const m = machineOf(st.machineId);
           // Offered only for a print with a time-lapse, on a job that has none yet.
           q('lapseBox').innerHTML = p && p.lapse && !order.printerTimelapse
-            ? `<label class="pout-check"><input type="checkbox" data-pout="keepLapse"${st.keepLapse ? ' checked' : ''}>
-                 <span>${escapeHtml(t('pout.keep_lapse'))}<small class="pout-hint">${escapeHtml(t('pout.keep_lapse_hint', { machine: iso((m && m.name) || '') }))}</small></span></label>`
+            ? html`<label class="pout-check"><input type="checkbox" data-pout="keepLapse"${st.keepLapse ? ' checked' : ''}>
+                 <span>${t('pout.keep_lapse')}<small class="pout-hint">${t('pout.keep_lapse_hint', { machine: iso((m && m.name) || '') })}</small></span></label>`
             : '';
           save.disabled = !p;
         };
         const drawList = () => {
           const m = machineOf(st.machineId);
           const name = (m && m.name) || '';
-          let html;
-          if (st.prints === null && !st.error) html = `<p class="pout-muted">${escapeHtml(t('pout.reading', { machine: iso(name) }))}</p>`;
-          else if (st.error) html = `<p class="pout-warn" role="alert">${escapeHtml(t('pout.unreadable', { machine: iso(name), why: st.error }))}</p>`;
-          else if (!st.prints.length) html = `<p class="pout-muted">${escapeHtml(t('pout.empty', { machine: iso(name) }))}</p>`;
+          let markup;
+          if (st.prints === null && !st.error) markup = html`<p class="pout-muted">${t('pout.reading', { machine: iso(name) })}</p>`;
+          else if (st.error) markup = html`<p class="pout-warn" role="alert">${t('pout.unreadable', { machine: iso(name), why: st.error })}</p>`;
+          else if (!st.prints.length) markup = html`<p class="pout-muted">${t('pout.empty', { machine: iso(name) })}</p>`;
           else {
-            html = `<div class="pout-eyebrow">${escapeHtml(t('pout.on', { machine: iso(name) }))}</div>
-              <div class="pout-runs" role="radiogroup" aria-label="${escapeHtml(t('pout.on', { machine: iso(name) }))}">${st.prints.map((p) => `
-              <label class="pout-run${p.id === st.chosen ? ' on' : ''}" data-pout-run="${escapeHtml(p.id)}">
-                <input type="radio" name="poutRun" value="${escapeHtml(p.id)}"${p.id === st.chosen ? ' checked' : ''}>
-                <span class="pout-run-text"><bdi class="pout-file">${escapeHtml(p.filename)}</bdi><span class="pout-sub">${escapeHtml(statusLine(p))}</span></span>
-                ${p.lapse && sizeText(p.lapse.bytes) ? `<span class="pout-lapse">${escapeHtml(t('pout.lapse', { size: iso(sizeText(p.lapse.bytes)) }))}</span>` : (p.lapse ? `<span class="pout-lapse">${escapeHtml(t('pout.lapse', { size: '' }).replace(/\s·\s*$/, ''))}</span>` : '')}
-              </label>`).join('')}</div>`;
+            markup = html`<div class="pout-eyebrow">${t('pout.on', { machine: iso(name) })}</div>
+              <div class="pout-runs" role="radiogroup" aria-label="${t('pout.on', { machine: iso(name) })}">${st.prints.map((p) => html`
+              <label class="pout-run${p.id === st.chosen ? ' on' : ''}" data-pout-run="${p.id}">
+                <input type="radio" name="poutRun" value="${p.id}"${p.id === st.chosen ? ' checked' : ''}>
+                <span class="pout-run-text"><bdi class="pout-file">${p.filename}</bdi><span class="pout-sub">${statusLine(p)}</span></span>
+                ${p.lapse && sizeText(p.lapse.bytes) ? html`<span class="pout-lapse">${t('pout.lapse', { size: iso(sizeText(p.lapse.bytes)) })}</span>` : (p.lapse ? html`<span class="pout-lapse">${t('pout.lapse', { size: '' }).replace(/\s·\s*$/, '')}</span>` : '')}
+              </label>`)}</div>`;
           }
-          q('list').innerHTML = html;
+          q('list').innerHTML = html`${markup}`;
           drawLapse();
         };
         const load = async () => {

@@ -23,14 +23,14 @@ struct PriceRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.callout).lineLimit(1)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(title).font(TypeScale.body()).lineLimit(1)
+                Text(detail).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
             Text(figure)
-                .font(.callout.weight(.medium)).monospacedDigit()
+                .font(TypeScale.body(weight: .medium)).monospacedDigit()
             Text(change)
-                .font(.caption).monospacedDigit()
+                .font(TypeScale.caption()).monospacedDigit()
                 .foregroundStyle(changeTint)
                 .frame(width: 56, alignment: .trailing)
         }

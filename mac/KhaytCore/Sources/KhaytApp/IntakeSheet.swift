@@ -47,7 +47,7 @@ struct IntakeSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(shop.words.callIt("waiting.title")).font(.headline)
+                Text(shop.words.callIt("waiting.title")).font(TypeScale.title())
                 Spacer()
                 Button(shop.words.callIt("waiting.add")) {
                     editing = Editing(itemId: nil, fields: Fields())
@@ -56,7 +56,7 @@ struct IntakeSheet: View {
             }
             if let funnel, funnel.total > 0 { funnelRow(funnel) }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if shown.isEmpty {
@@ -119,8 +119,8 @@ struct IntakeSheet: View {
 
     private func figure(_ value: String, _ key: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.title3.weight(.semibold)).monospacedDigit()
-            Text(shop.words.callIt(key)).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(TypeScale.title(weight: .semibold)).monospacedDigit()
+            Text(shop.words.callIt(key)).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 
@@ -142,7 +142,7 @@ struct IntakeSheet: View {
             ?? Shop.plainNumber(o["estimatedValue"]) ?? 0
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "circle.fill")
-                .font(.caption2)
+                .font(TypeScale.caption())
                 .foregroundStyle(Self.tint(priority))
                 .help(shop.words.callIt("waiting.priority_" + priority))
                 .accessibilityLabel(shop.words.callIt("waiting.priority_" + priority))
@@ -151,22 +151,22 @@ struct IntakeSheet: View {
                     Text(project).fontWeight(.medium).lineLimit(1)
                     if status == "reminded" {
                         Text(shop.words.callIt("waiting.status_reminded"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
                 if !who.isEmpty {
-                    Label(who, systemImage: "person").font(.callout).foregroundStyle(.secondary)
+                    Label(who, systemImage: "person").font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 if let notes = Shop.plainString(o["notes"]), !notes.isEmpty, notes != project {
-                    Text(notes).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    Text(notes).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if value > 0 {
                     Text(shop.words.callIt("waiting.est_prefix") + " " + Money.text(value, shop.currency))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if due {
                     Text(shop.words.callIt("mac.intake_reminder_due", ["date": .string(reminder)]))
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 }
             }
             Spacer()
@@ -254,7 +254,7 @@ struct IntakeEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt(editing.itemId == nil ? "waiting.add" : "waiting.edit")).font(.headline)
+            Text(shop.words.callIt(editing.itemId == nil ? "waiting.add" : "waiting.edit")).font(TypeScale.title())
             Form {
                 TextField(shop.words.callIt("waiting.project"), text: $f.project,
                           prompt: Text(shop.words.callIt("waiting.project_ph")))
@@ -287,7 +287,7 @@ struct IntakeEditor: View {
             }
             .formStyle(.grouped)
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
             }
             HStack {
                 Spacer()
@@ -339,7 +339,7 @@ struct IntakeReminder: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("waiting.remind_title")).font(.headline)
+            Text(shop.words.callIt("waiting.remind_title")).font(TypeScale.title())
             VStack(alignment: .leading, spacing: 4) {
                 Text(shop.words.callIt("waiting.remind_msg")).foregroundStyle(.secondary)
                 TextEditor(text: $text).frame(minHeight: 80)
@@ -350,7 +350,7 @@ struct IntakeReminder: View {
                 TextField("+966501234567", text: $phone).textFieldStyle(.roundedBorder)
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention)
             }
             HStack {
                 Spacer()

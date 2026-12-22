@@ -67,10 +67,8 @@ struct AddSpoolSheet: View {
             .editsShop()
             .navigationTitle(navTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .guardsUnsavedChanges([draft] as [AnyHashable], cancel: "common.close")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
                 if step != .chooseMethod && step != .review {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(L10n.tr("pair.back")) { goBack() }
@@ -165,7 +163,7 @@ struct AddSpoolSheet: View {
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(tint)
                     .frame(width: 46, height: 46)
-                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(.khayt(16.5, .semibold, relativeTo: .headline))
@@ -180,7 +178,7 @@ struct AddSpoolSheet: View {
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
             .card()
-            .contentShape(RoundedRectangle(cornerRadius: 14))
+            .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         }
         .buttonStyle(.plain)
     }
@@ -329,7 +327,7 @@ struct AddSpoolSheet: View {
             onAdded()
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 }
@@ -404,10 +402,10 @@ struct SpoolReviewForm: View {
                     ForEach(Self.colours, id: \.hex) { c in
                         let picked = draft.colorHex.uppercased() == c.hex
                         Button { draft.colorHex = c.hex } label: {
-                            RoundedRectangle(cornerRadius: 10)
+                            RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
                                 .fill(Color(hex: c.hex) ?? .gray)
                                 .frame(height: 36)
-                                .overlay(RoundedRectangle(cornerRadius: 10)
+                                .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl)
                                     .strokeBorder(picked ? KhaytDesign.brand : KhaytDesign.swatchRing,
                                                   lineWidth: picked ? 3 : 1.5))
                         }
@@ -482,7 +480,7 @@ struct SpoolReviewForm: View {
                 .font(.khayt(17, .semibold, relativeTo: .headline))
                 .foregroundStyle(KhaytDesign.onBrand)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .background(KhaytDesign.brand.opacity(missingMaterial ? 0.45 : 1), in: RoundedRectangle(cornerRadius: 14))
+                .background(KhaytDesign.brand.opacity(missingMaterial ? 0.45 : 1), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
             }
             .buttonStyle(.plain)
             .disabled(isUploading || missingMaterial)
@@ -524,7 +522,7 @@ struct TagPreviewCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
     }
 
     private func meta(_ label: String, _ value: String) -> some View {

@@ -98,6 +98,11 @@ extension CompanionBook {
             if let next { try replaceBaseline(with: next) }
             if try swap(from: local, to: merged) {
                 try? FileManager.default.removeItem(at: adoptMarkerURL)
+                // Another shop's book adopted: none of this journal is its.
+                if BookReader.bookId(local) != BookReader.bookId(merged) {
+                    _ = try? ShopGate.write { try? FileManager.default.removeItem(at: EditJournal.url(self)) }
+                }
+                pruneJournal()
                 return true
             }
         } catch {

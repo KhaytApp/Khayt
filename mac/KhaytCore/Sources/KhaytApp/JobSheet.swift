@@ -103,11 +103,11 @@ struct JobSheet: View {
     @ViewBuilder private var printingOnLine: some View {
         if let m = printers.first(where: { $0.id == form.printingOn }) {
             Text(shop.words.callIt("mac.printing_on_kept", ["machine": .string(m.name)]))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             Label(shop.words.callIt("mac.printing_on_unknown"), systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(Khayt.attention)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -128,9 +128,9 @@ struct JobSheet: View {
     var body: some View {
         SheetFrame(width: Self.width) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(shop.words.callIt("mac.edit_job")).font(.headline)
+                Text(shop.words.callIt("mac.edit_job")).font(TypeScale.title())
                 Text([job?.reference, subject.project].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
             section("mac.job") { jobFields }
             section("mac.parts") { partRows }
@@ -192,7 +192,7 @@ struct JobSheet: View {
                     .disabled(shut)
                     if shut, let customerLock {
                         Text(Shop.customerLockWords(shop.words)[customerLock] ?? "")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -260,7 +260,7 @@ struct JobSheet: View {
         // What the rule allows, said before the shop tries.
         if let why = lock?.code.flatMap({ Shop.partsRefusalWords(shop.words)[$0] }) {
             Label(why, systemImage: "lock")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         // A GRID, with a header row: two bare numbers in a row say nothing
@@ -366,7 +366,7 @@ struct JobSheet: View {
                         // What the parts would come to now (Figma 174:223),
                         // by the same rule Recalculate uses; nothing saved.
                         if let keptHint {
-                            Text(keptHint).font(.caption).foregroundStyle(.secondary)
+                            Text(keptHint).font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -422,15 +422,15 @@ struct JobSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             if let refusal {
                 Label(refusal, systemImage: "exclamationmark.circle")
-                    .font(.caption).foregroundStyle(Khayt.late)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(shop.words.callIt(newTotal != nil ? "mac.js_new_total" : "common.total"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                     Text(newTotal ?? Money.text(job?.figures?.due ?? job?.price ?? 0, currency))
-                        .font(.title3.weight(.semibold)).monospacedDigit()
+                        .font(TypeScale.title(weight: .semibold)).monospacedDigit()
                 }
                 Spacer()
                 SaveProblem(text: shop.moveProblem)
@@ -470,7 +470,7 @@ struct JobSheet: View {
     /// A parts column's name, over the fields it names.
     private func header(_ key: String) -> some View {
         Text(shop.words.callIt(key))
-            .font(.caption).foregroundStyle(.secondary)
+            .font(TypeScale.caption()).foregroundStyle(.secondary)
             .lineLimit(1)
     }
 
@@ -625,9 +625,9 @@ extension View {
     /// capitals to raise.
     @ViewBuilder func sectionCaps(_ words: Words) -> some View {
         if words.isRTL {
-            self.font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            self.font(TypeScale.caption(weight: .semibold)).foregroundStyle(.secondary)
         } else {
-            self.textCase(.uppercase).font(.caption.monospaced()).foregroundStyle(.secondary)
+            self.textCase(.uppercase).font(TypeScale.caption().monospaced()).foregroundStyle(.secondary)
         }
     }
 }

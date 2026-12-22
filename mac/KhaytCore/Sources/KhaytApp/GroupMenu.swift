@@ -152,7 +152,7 @@ struct NameAGroup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("mac.name_this_group"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase)
                 .tracking(Words.spaced(0.6))
                 .foregroundStyle(Khayt.faint)
@@ -162,13 +162,13 @@ struct NameAGroup: View {
                 .focused($focused)
                 .onSubmit { done(typed, kind) }
             Text(words.callIt("mac.group_name_kept"))
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(.secondary)
             // Said BEFORE the shop presses File, so the name they get is never
             // a surprise: a slash would have made a group inside a group.
             if let flattened {
                 Text(words.callIt("mac.group_slash_flattened", ["name": .string(flattened)]))
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: 220, alignment: .leading)
@@ -222,12 +222,12 @@ struct ManyModels: View {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(w.counting(chosen.count, "mac.n_models"))
-                        .font(.title3.weight(.semibold))
+                        .font(TypeScale.title(weight: .semibold))
                     let hidden = shop.selectedButHidden
                     if hidden > 0 {
                         Label(w.callIt("mac.li_hidden_selected", ["n": .number(Double(hidden))]),
                               systemImage: "eye.slash")
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -391,12 +391,12 @@ struct ManyModels: View {
             if t.withFigures < t.count {
                 Text(w.callIt("mac.li_totals_partial", ["n": .number(Double(t.withFigures)),
                                                         "total": .number(Double(t.count))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if t.notHere > 0 {
                 Text(w.callIt("mac.li_not_here_n", ["n": .number(Double(t.notHere))]))
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -405,15 +405,15 @@ struct ManyModels: View {
     private func tile(_ label: String, _ value: String, unit: String?, dim: Bool = false,
                       approximate: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(label).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 if approximate {
-                    Text(verbatim: "\u{2248}").font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: "\u{2248}").font(TypeScale.body()).foregroundStyle(.secondary)
                 }
-                Text(value).font(.title3.weight(.semibold)).monospacedDigit()
+                Text(value).font(TypeScale.title(weight: .semibold)).monospacedDigit()
                     .foregroundStyle(dim ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                     .lineLimit(1).minimumScaleFactor(0.6)
-                if let unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
+                if let unit { Text(unit).font(TypeScale.caption()).foregroundStyle(.secondary) }
             }
         }
         .padding(.horizontal, 9).padding(.vertical, 7)
@@ -425,7 +425,7 @@ struct ManyModels: View {
     private func group<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase)
                 .tracking(Words.spaced(0.6))
                 .foregroundStyle(Khayt.faint)
@@ -491,10 +491,10 @@ struct ManyModels: View {
             if shop.cloudLibraryBusy { ProgressView().controlSize(.small) }
         }
         if let note = shop.cloudLibraryNote {
-            Text(note).font(.caption).foregroundStyle(.secondary)
+            Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
         if let problem = shop.cloudLibraryProblem {
-            Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+            Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -528,7 +528,7 @@ struct GroupKindChoice: View {
             .pickerStyle(.radioGroup)
             .labelsHidden()
             Text(words.callIt("mac.group_kind_hint"))
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: 220, alignment: .leading)

@@ -86,49 +86,55 @@ struct BookWriter {
         struct Moved: Error {}
         for _ in 0..<5 {
             let store = try book.read()
-            let orders = Self.rows(store, "printLog")
-            guard let order = orders.first(where: { Self.rowId($0) == orderId }) else {
-                throw Refusal.noSuchOrder
-            }
-            var settings: [String: JSONValue] = [:]
-            if case .object(let s)? = store["settings"] { settings = s }
-            let inventory = Self.rows(store, "inventory")
-            let consumables = Self.rows(store, "consumables")
-
-            let move = try await engine.moveJob(
-                order: order, to: status, orders: orders, settings: settings,
-                inventory: inventory, consumables: consumables,
-                machines: Self.rows(store, "machines"),
-                now: now, today: Self.localDay(now))
-            guard move.ok else { throw MoveRefused(gate: move.gate) }
-            guard case .object(var moved)? = move.order else { throw Refusal.noSuchOrder }
-            // A completion asks for a survey token, minted by the host because
-            // a pure module has no random source. The format is the shared one.
-            if move.performed?.contains("ensure_survey_token") == true, moved["surveyToken"] == nil {
-                moved["surveyToken"] = .string(Self.surveyToken())
-            }
-            // Everything else the move asked for — the webhooks, the Telegram
-            // message, the email, the portal refresh, the activity log, the
-            // redraws — is not done here. See the top of this file.
-
             var next = store
-            Self.putBack(&next, "printLog", changed: [.object(moved)])
-            Self.putBack(&next, "inventory", changed: move.inventory ?? [])
-            Self.putBack(&next, "consumables", changed: move.consumables ?? [])
+            let notices = try await Self.move(&next, orderId: orderId, to: status, engine: engine, now: now)
             // Nothing changed — a job moved to where it already is. No write,
             // no stamp: a stamp would outrank a real edit made on the Mac.
-            guard next != store else { return move.notices ?? [] }
+            guard next != store else { return notices }
             do {
-                try book.update { root in
+                try book.edit(BookEdit(.moveJob, orderId)) { root in
                     guard root == store else { throw Moved() }
                     root = next
                 }
-                return move.notices ?? []
+                return notices
             } catch is Moved {
                 continue
             }
         }
         throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")
+    }
+
+    /// The move itself, on a book in memory: the shop's status rule
+    /// (`engine.moveJob`: its gate, then its stock), written onto `root`. A
+    /// move the rule refuses throws `MoveRefused` and leaves `root` as it was.
+    /// `setOrderStatus` writes what this leaves; a QC failure with reprints
+    /// off runs it inside its own single swap (`QcFailureBook.record`'s
+    /// `thenPending`), so the failure and the move land together or not at all.
+    static func move(_ root: inout [String: JSONValue], orderId: String, to status: String,
+                                 engine: KhaytEngine, now: Date) async throws -> [Notice] {
+        let orders = rows(root, "printLog")
+        guard let order = orders.first(where: { rowId($0) == orderId }) else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = root["settings"] { settings = s }
+        let move = try await engine.moveJob(
+            order: order, to: status, orders: orders, settings: settings,
+            inventory: rows(root, "inventory"), consumables: rows(root, "consumables"),
+            machines: rows(root, "machines"),
+            now: now, today: localDay(now))
+        guard move.ok else { throw MoveRefused(gate: move.gate) }
+        guard case .object(var moved)? = move.order else { throw Refusal.noSuchOrder }
+        // A completion asks for a survey token, minted by the host because
+        // a pure module has no random source. The format is the shared one.
+        if move.performed?.contains("ensure_survey_token") == true, moved["surveyToken"] == nil {
+            moved["surveyToken"] = .string(surveyToken())
+        }
+        // Everything else the move asked for — the webhooks, the Telegram
+        // message, the email, the portal refresh, the activity log, the
+        // redraws — is not done here. See the top of this file.
+        putBack(&root, "printLog", changed: [.object(moved)])
+        putBack(&root, "inventory", changed: move.inventory ?? [])
+        putBack(&root, "consumables", changed: move.consumables ?? [])
+        return move.notices ?? []
     }
 
     /// What `setOrderStatus` would do, worked out and NOT written (H3 step A).
@@ -190,7 +196,7 @@ struct BookWriter {
     @discardableResult
     func reviseQuote(orderId: String, fields: [String: JSONValue], priceSeenOk: Bool = false,
                      engine: KhaytEngine, now: Date = Date()) async throws -> Bool {
-        try await rewriteOrder(orderId) { row, settings in
+        try await rewriteOrder(orderId, as: BookEdit(.reviseQuote, orderId)) { row, settings in
             guard case .object(let o) = row, o["status"] == .string("quote") else { throw Refusal.notAQuote }
             let editId = Self.lanId("edit", now: now)
             let priceId = Self.lanId("price", now: now)
@@ -263,7 +269,7 @@ struct BookWriter {
     /// then, so a count another device moved a moment ago is moved on from,
     /// not overwritten. Only a quote is followed up.
     func recordFollowUp(orderId: String, engine: KhaytEngine, now: Date = Date()) async throws {
-        try await rewriteOrder(orderId) { row, _ in
+        try await rewriteOrder(orderId, as: BookEdit(.quoteFollowUp, orderId)) { row, _ in
             guard case .object(let o) = row, o["status"] == .string("quote") else { throw Refusal.notAQuote }
             let marked = try await engine.markFollowUp(order: row, now: now)
             // The follow-up message carries the quote's total to the customer,
@@ -272,7 +278,7 @@ struct BookWriter {
             // a draft whose price may follow a parts change unasked.
             guard case .object(var after) = marked else { return marked }
             if after["quoteSharedAt"] == nil || after["quoteSharedAt"] == .null {
-                after["quoteSharedAt"] = .string(ISO8601DateFormatter().string(from: now))
+                after["quoteSharedAt"] = .string(StoreWriter.iso(now))
             }
             return .object(after)
         }
@@ -282,8 +288,10 @@ struct BookWriter {
     /// next-step rule counts as "sent" (`quoteSentAt` is written on every
     /// quote at creation, so it says nothing). The first share is kept.
     func markQuoteShared(orderId: String, now: Date = Date()) async throws {
-        let at = ISO8601DateFormatter().string(from: now)
-        try await rewriteOrder(orderId) { row, _ in
+        // As every stamp in the book: milliseconds, floored (#3256), never
+        // rounded into the next second, day or year.
+        let at = StoreWriter.iso(now)
+        try await rewriteOrder(orderId, as: BookEdit(.quoteShared, orderId)) { row, _ in
             guard case .object(var o) = row, o["status"] == .string("quote") else { throw Refusal.notAQuote }
             if let had = o["quoteSharedAt"], had != .null { return nil }
             o["quoteSharedAt"] = .string(at)
@@ -297,7 +305,7 @@ struct BookWriter {
     /// again. `change` returns nil for "nothing to write". Returns whether
     /// anything was written.
     @discardableResult
-    private func rewriteOrder(_ orderId: String,
+    private func rewriteOrder(_ orderId: String, as edit: BookEdit,
                               _ change: (JSONValue, [String: JSONValue]) async throws -> JSONValue?) async throws -> Bool {
         struct Moved: Error {}
         for _ in 0..<5 {
@@ -312,7 +320,7 @@ struct BookWriter {
             Self.putBack(&next, "printLog", changed: [changed])
             guard next != store else { return false }
             do {
-                try book.update { root in
+                try book.edit(edit) { root in
                     guard root == store else { throw Moved() }
                     root = next
                 }
@@ -454,7 +462,7 @@ struct BookWriter {
         // Taking a job off a printer clears both fields — a name left behind
         // outlives the assignment and reads as a job still on that machine.
         guard let machineId, !machineId.isEmpty else {
-            try book.updateRecord(collection: "printLog", id: orderId) { record in
+            try book.updateRecord(BookEdit(.assignMachine, orderId), collection: "printLog", id: orderId) { record in
                 record["machineId"] = .null
                 record["machine"] = .null
             }
@@ -467,7 +475,7 @@ struct BookWriter {
         guard let machine = machines.first(where: { $0.id == machineId }) else {
             throw Refusal.noSuchMachine
         }
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+        try book.updateRecord(BookEdit(.assignMachine, orderId), collection: "printLog", id: orderId) { record in
             record["machineId"] = .string(machineId)
             if let name = machine.name, !name.isEmpty { record["machine"] = .string(name) }
         }
@@ -492,7 +500,7 @@ struct BookWriter {
         }
         var found = false
         var printing = false
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+        try book.updateRecord(BookEdit(.printingOn, orderId), collection: "printLog", id: orderId) { record in
             found = true
             guard case .string(OrderStatus.printing.rawValue)? = record["status"] else { return }
             printing = true
@@ -595,7 +603,7 @@ struct BookWriter {
         let nowIso = CareRules.iso(ms: CareRules.ms(now))
         let baseline = book.baseline()
         let scope = book.scope()
-        try book.update { root in
+        try book.edit(BookEdit(.careDone, taskId)) { root in
             guard case .array(var tasks)? = root["machMaintTasks"],
                   let at = tasks.firstIndex(where: { Self.rowId($0) == taskId }),
                   case .object(var task) = tasks[at] else { throw Refusal.noSuchCareTask }
@@ -630,7 +638,7 @@ struct BookWriter {
         let nowIso = CareRules.iso(ms: CareRules.ms(now))
         let baseline = book.baseline()
         let scope = book.scope()
-        try book.update { root in
+        try book.edit(BookEdit(.careDeferred, taskId)) { root in
             guard case .array(var tasks)? = root["machMaintTasks"],
                   let at = tasks.firstIndex(where: { Self.rowId($0) == taskId }),
                   case .object(var task) = tasks[at] else { throw Refusal.noSuchCareTask }
@@ -674,7 +682,7 @@ struct BookWriter {
     /// is a typo, and a negative one is not a spool.
     func setSpoolRemaining(spoolId: String, grams: Int) throws {
         let clamped = Double(min(50_000, max(0, grams)))
-        try book.updateRecord(collection: "inventory", id: spoolId) { record in
+        try book.updateRecord(BookEdit(.spoolRemaining, spoolId), collection: "inventory", id: spoolId) { record in
             record["weight"] = .number(clamped)
             record["remaining"] = .number(clamped)
             record["weightRemaining"] = .number(clamped)
@@ -707,13 +715,13 @@ struct BookWriter {
     /// waiting list says "Reminder due".
     func setWaitingStatus(id: String, to status: String, reminderDate: String? = nil, now: Date = Date()) throws {
         guard status == "declined" || status == "converted" else {
-            try book.updateRecord(collection: "waitingList", id: id) { record in
+            try book.updateRecord(BookEdit(.waitingStatus, id), collection: "waitingList", id: id) { record in
                 record["status"] = .string(status)
                 if let reminderDate { record["reminderDate"] = .string(reminderDate) }
             }
             return
         }
-        try book.update { root in _ = Self.moveOutOfWaiting(&root, id: id, status: status, now: now) }
+        try book.edit(BookEdit(.waitingStatus, id)) { root in _ = Self.moveOutOfWaiting(&root, id: id, status: status, now: now) }
     }
 
     /// The request off the waiting list and into its history as `status`
@@ -762,7 +770,7 @@ struct BookWriter {
         struct NotWaiting: Error {}
         var made: [String: JSONValue] = [:]
         do {
-            try book.update { root in
+            try book.edit(BookEdit(.takeWaiting, id)) { root in
                 guard case .array(let queue)? = root["waitingList"],
                       queue.contains(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false })
                 else { throw NotWaiting() }
@@ -807,7 +815,7 @@ struct BookWriter {
     /// record this phone has never seen.
     func deleteSpool(id: String) throws {
         var found = false
-        try book.update { root in
+        try book.edit(BookEdit(.deleteSpool, id)) { root in
             guard case .array(var rows)? = root["inventory"],
                   let at = rows.firstIndex(where: {
                       if case .object(let o) = $0, o["id"] == .string(id) { return true }
@@ -863,7 +871,7 @@ struct BookWriter {
         ]
         let grams = pos(entry.weight)
         var deducted: String?
-        try book.update { root in
+        try book.edit(BookEdit(.logWaste)) { root in
             var log: [JSONValue] = []
             if case .array(let had)? = root["wasteLog"] { log = had }
             var stamped = record
@@ -970,7 +978,7 @@ struct BookWriter {
         // shared rule (`ExpenseRefusals.add`) on the book the record lands in.
         // A day inside a filed VAT return, or a book whose settings were lost,
         // is refused here with nothing saved, rather than queued and refused later.
-        try book.insertRecord(collection: "expenses", atFront: true,
+        try book.insertRecord(BookEdit(.expense), collection: "expenses", atFront: true,
                               check: { try Self.refuseExpense(day: day, store: $0) }) { _ in record }
         return record
     }
@@ -993,7 +1001,7 @@ struct BookWriter {
         struct AlreadyHeld: Error {}
         var added: [String: JSONValue]?
         do {
-            try book.insertRecord(collection: "suppliers", atFront: false) { rows in
+            try book.insertRecord(BookEdit(.supplier), collection: "suppliers", atFront: false) { rows in
                 // Inside the write, so two taps cannot both find no such row.
                 let held = rows.contains {
                     guard !vat.isEmpty, case .object(let o) = $0, case .string(let v)? = o["vat"] else { return false }
@@ -1051,6 +1059,65 @@ struct BookWriter {
         /// Paid above the price now, unanswered (`CashDue.aboveBill`, item
         /// 80 B): the money card offers Record payment for it, whose Save asks.
         var aboveBill: Double = 0
+        /// The question a price cut from ANOTHER device left (#120, item 105),
+        /// when the job page says it: `AboveQuestion.of`.
+        var question: AboveQuestion? = nil
+        /// Money the job keeps owed back now (lib `owedBackOf`): with `paid`,
+        /// what the "This payment" sheet says was paid so far (Dec 13).
+        var held: Double = 0
+        /// Past its PAYMENT date (`KhaytCore.PastPaymentDate`, lib
+        /// `receivables.pastPaymentDate`): owing, and today after the invoice
+        /// date plus the customer's terms (a plan's open row past its own
+        /// date). What turns the job page's Owing red. Not the delivery date.
+        var pastPaymentDate: Bool = false
+        /// Whole days past the payment date (the invoice date plus the
+        /// customer's terms), for "Overdue by 9d". Nil when not past, or on a
+        /// plan (its rows have their own dates).
+        var daysPastPayment: Int? = nil
+        /// The job's tax (lib `invoiceSummary`'s `taxTotal`), when the shop
+        /// is registered: the money block's indented "VAT 15%" line (C1).
+        var vat: Double = 0
+        /// "VAT 15%": the shop's tax name and rate. Nil when it charges none.
+        var vatLabel: String? = nil
+
+        /// "Paid so far" on the This payment sheet: paid, and the money kept
+        /// owed back that the job still holds (what lib's sheet opens at).
+        var paidSoFar: Double { Self.milli(paid + held) }
+
+        /// lib's owedNow grid (`underHalfUnit`'s): thousandths for SAR and
+        /// JPY, ten-thousandths for KWD. "This payment" is added on it on every
+        /// app (Dev Hub, Dec 13), so Paid in full is exactly what the rule takes.
+        var grid: Double { pow(10.0, Double(max(3, max(0, places) + 1))) }
+
+        /// The total the owner's phone sends for `thisPayment` (Dec 13): what
+        /// is paid now plus this payment, on lib's owedNow grid (a yen job
+        /// owing 111.6 after 100 paid is paid in full at 211.6, not 212).
+        ///
+        /// PAID + d, NOT OPENING + d: the phone's door is lib's FIGURE rule
+        /// (`refuseOverCap` without `overpaidWrites`: no keep-excess on the
+        /// phone until item 80 B phase 2), which sets paidAmount to the figure.
+        /// Adding the money kept owed back would move it into paid. With
+        /// keep-excess the sheet would send opening + d and lib's delta rule
+        /// would read the change; that is phase 2, not this.
+        func total(thisPayment d: Double) -> Double {
+            let g = grid
+            return ((paid + (d * g).rounded() / g) * g).rounded() / g
+        }
+
+        /// This payment, on the grid, is above nothing: Save stays off
+        /// (empty, 0 or below).
+        func isPayment(_ d: Double?) -> Bool {
+            guard let d, d.isFinite else { return false }
+            return (d * grid).rounded() >= 1
+        }
+
+        /// What is owed after this payment; below 0, the job would be above
+        /// the bill by that much. On the grid, so Paid in full leaves 0.
+        func owedAfter(_ d: Double) -> Double {
+            let g = grid
+            let rest = ((owed - (d * g).rounded() / g) * g).rounded() / g
+            return abs(rest) < 0.5 / g ? 0 : rest
+        }
 
         private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
 
@@ -1142,17 +1209,92 @@ struct BookWriter {
         return text(settings["currency"])
     }
 
+    /// The job page's line for `order.aboveBillAsk` (#120, item 105), as the
+    /// desktop's job page decides it (renderer/job-page.js): which words, and
+    /// the amount they say. Nothing here moves money: Keep and Refund go to
+    /// lib's `answerAboveBill` (`BookWriter.answerAboveBill`).
+    struct AboveQuestion: Equatable {
+        enum Kind: Equatable { case asked, again, plan }
+        let kind: Kind
+        /// What the line and its buttons say: a plan's whole excess now; an
+        /// ordinary question at most what is owed back; a repeated one whole.
+        let amount: Double
+        let at: String?
+        /// The question's key: "Not now" folds a plan's buttons for this one.
+        let key: String
+
+        static func of(_ ask: KhaytEngine.AboveBillAsk?, aboveNow: Double?, owedBack: Double?) -> AboveQuestion? {
+            guard let ask, ask.amount > 0 else { return nil }
+            let above = max(0, aboveNow ?? 0)
+            let owed = max(0, owedBack ?? 0)
+            if ask.planHeld == true {
+                // Said while the job is still above its bill: a stale mark (the
+                // rows corrected since) is not. The amount is what is above the
+                // bill NOW, which is what keepFromPlan keeps (#3275 review MED 1:
+                // a second cut synced before a settle raised it past the mark).
+                guard above > 0 else { return nil }
+                return AboveQuestion(kind: .plan, amount: above, at: ask.at, key: ask.key)
+            }
+            if ask.repeated == true {
+                // Answering first keeps what is above the bill NOW
+                // (keepRepeatedAsk); with nothing above it any more, at most what
+                // is still owed back. Settled elsewhere already: nothing to ask.
+                let amount = above > 0 ? above : min(ask.amount, owed)
+                guard amount > 0 else { return nil }
+                return AboveQuestion(kind: .again, amount: amount, at: ask.at, key: ask.key)
+            }
+            guard owed > 0 else { return nil }
+            return AboveQuestion(kind: .asked, amount: min(ask.amount, owed), at: ask.at, key: ask.key)
+        }
+    }
+
+    /// Is the job past its payment date today, by the shared rule
+    /// (`PastPaymentDate.isPast`, held to test/fixtures/overdue-invoices-vectors.json):
+    /// `owed` in the job's own currency, its customer from `clients`, a plan's
+    /// rows at the job currency's digits. The Mac's Today count asks the same.
+    nonisolated static func pastPaymentDate(order: [String: JSONValue], owed: Double, settings: [String: JSONValue],
+                                            clients: [JSONValue], today: String) -> Bool {
+        var client: [String: JSONValue]?
+        if let who = order["clientId"], who != .null {
+            for case .object(let c) in clients where c["id"] == who { client = c; break }
+        }
+        let places = PaymentPlanRules.digitsFor(order, settings: settings, clients: clients)
+        return PastPaymentDate.isPast(order, owed: owed, client: client, today: today, places: places)
+    }
+
+    /// "VAT 15%": the tax profile's name and its total rate, in the app's
+    /// numbers ("ضريبة 15٪" reads in Arabic digits where the app does).
+    nonisolated static func vatLabel(name: String, percent: Double) -> String {
+        let rate = (percent / 100).formatted(.percent.precision(.fractionLength(0...2)).locale(L10n.locale))
+        let tax = name.trimmingCharacters(in: .whitespaces)
+        return tax.isEmpty ? rate : tax + " " + rate
+    }
+
+    /// How many days past its payment date a job is (`PaymentTerms.dueDate`
+    /// to `today`), when it is past and not on a plan; else nil.
+    nonisolated static func daysPastPayment(order: [String: JSONValue], clients: [JSONValue], today: String) -> Int? {
+        if case .array(let rows)? = order["instalments"], !rows.isEmpty { return nil }
+        var client: [String: JSONValue]?
+        if let who = order["clientId"], who != .null {
+            for case .object(let c) in clients where c["id"] == who { client = c; break }
+        }
+        guard let days = PaymentTerms.daysBetween(PaymentTerms.dueDate(order: order, customer: client), today),
+              days > 0 else { return nil }
+        return days
+    }
+
     /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.
     static func paymentState(order: [String: JSONValue], gross: Double, cash: Double,
                              cap: Double? = nil, places: Int = 2, status: String? = nil,
-                             aboveBill: Double? = nil) -> PaymentState? {
+                             aboveBill: Double? = nil, question: AboveQuestion? = nil,
+                             owedBack: Double? = nil) -> PaymentState? {
         // A voided or credited job is not collected, and a free one never was.
         if order["voidedAt"].map({ $0 != .null }) == true || order["creditedAt"].map({ $0 != .null }) == true { return nil }
         guard gross > 0 else { return nil }
         var paid = 0.0
         if case .number(let n)? = order["paidAmount"] { paid = n }
         return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap, libStatus: status,
-                            aboveBill: max(0, aboveBill ?? 0))
+                            aboveBill: max(0, aboveBill ?? 0), question: question, held: max(0, owedBack ?? 0))
     }
 
     /// Record what a customer has paid, by the shop's own rule
@@ -1209,7 +1351,17 @@ struct BookWriter {
     func recordPayment(orderId: String, totalPaid: Double, method: String,
                        engine: KhaytEngine, now: Date = Date(), sheetKey: String?,
                        answer: KhaytEngine.PriceCutAnswer?) async throws -> PaymentOutcome {
-        let store = try book.read()
+        try await recordPayment(orderId: orderId, totalPaid: totalPaid, method: method, engine: engine, now: now,
+                                sheetKey: sheetKey, answer: answer, store: try book.read())
+    }
+
+    /// The same, on a copy of the book already read (`recordThisPayment`'s:
+    /// the copy its guard checked is the copy the rule reads and the write is
+    /// held to, so nothing can land between them, #3293 Fable MED).
+    func recordPayment(orderId: String, totalPaid: Double, method: String,
+                       engine: KhaytEngine, now: Date = Date(), sheetKey: String?,
+                       answer: KhaytEngine.PriceCutAnswer?, store: [String: JSONValue],
+                       askOnly: Bool = false, paidAt: String? = nil) async throws -> PaymentOutcome {
         guard case .array(let rows)? = store["printLog"],
               let order = rows.first(where: {
                   if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
@@ -1226,7 +1378,7 @@ struct BookWriter {
         let day = Self.localDay(now)
         let total = max(0, totalPaid)
         let done = try await engine.recordPayment(order: order, amount: total, method: method,
-                                                  paidAt: day, today: day, settings: settings,
+                                                  paidAt: paidAt ?? day, today: day, settings: settings,
                                                   orders: rows,
                                                   // Typed by hand on the sheet, as on the Mac's: above
                                                   // what is owed is refused (#3055), and a price cut
@@ -1251,6 +1403,8 @@ struct BookWriter {
                                            head: say("pay.price_below_paid_head"), sub: say("pay.price_below_paid_sub"),
                                            keep: say("pay.price_below_keep"), refund: say("pay.price_below_refund")))
         }
+        // Asking only (`priceCutQuestion`): no question, nothing written, ever.
+        if askOnly { return .repeated }
         // REFUSED: nothing written, and never "saved". Today the rule refuses a
         // total below what the job's payment plan records as paid
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read
@@ -1270,7 +1424,14 @@ struct BookWriter {
         }
         if done.repeat == true { return .repeated }
         guard case .object(let paid) = done.order, case .object(let before) = order else { throw Refusal.noSuchOrder }
-        try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book)
+        // Written only over the copy the rule read (Dec 13, as the cloud-pull
+        // settle in #3278): a pull or another write that moved the payment in
+        // between is never overwritten by a total worked out from the old one.
+        switch try Self.writeChanges(from: before, to: paid, orderId: orderId, book: book, as: BookEdit(.payment, orderId), onlyIfUnchanged: true) {
+        case .written: break
+        case .moved: throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        case .gone: throw Refusal.noSuchOrder
+        }
         if let kept = done.kept { return .kept(amount: kept, refund: done.refund) }
         return .saved
     }
@@ -1279,12 +1440,133 @@ struct BookWriter {
     /// itself, its `paymentLog` row (the phone used to copy five named fields
     /// and dropped it), and money kept owed back (`overpaid`). A field the
     /// rule took away is taken away.
+    ///
+    /// `onlyIfUnchanged`: the record must still be, rev and updatedAt aside,
+    /// the one `before` was read as (a credit note, a void or a payment pulled
+    /// in between is never written over, #3293 Fable LOW); checked inside the
+    /// write. The result says whether it was written, moved, or is gone.
+    enum Written: Equatable { case written, moved, gone }
+
+    @discardableResult
     nonisolated static func writeChanges(from before: [String: JSONValue], to after: [String: JSONValue],
-                                         orderId: String, book: CompanionBook) throws {
-        try book.updateRecord(collection: "printLog", id: orderId) { record in
+                                         orderId: String, book: CompanionBook, as edit: BookEdit,
+                                         onlyIfUnchanged: Bool = false) throws -> Written {
+        let content = { (r: [String: JSONValue]) in r.filter { $0.key != "rev" && $0.key != "updatedAt" } }
+        var result = Written.gone
+        try book.updateRecord(edit, collection: "printLog", id: orderId) { record in
+            if onlyIfUnchanged, content(record) != content(before) { result = .moved; return }
+            result = .written
             for (key, value) in after where before[key] != value { record[key] = value }
             for key in before.keys where after[key] == nil { record[key] = nil }
         }
+        return result
+    }
+
+    /// "This payment" (Turki, Dec 13): the owner's sheet takes the money in
+    /// hand today, and the total is worked out HERE, from the book as it is
+    /// at Save (`PaymentState.total(thisPayment:)`: paid + d).
+    ///
+    /// BOUND TO WHAT THE SHEET SHOWED: `shown` is the state the sheet's
+    /// "Paid so far" and "Owed after this" were read from. If the job's paid,
+    /// its money kept owed back or what it is due moved since (a pull landed,
+    /// another write), nothing is written and `changed` is thrown, so the
+    /// sheet reads again and the shop sees the new figures before saving:
+    /// two devices taking the same money is noticed, never counted twice.
+    /// A payment another device made that this phone has not pulled yet is
+    /// the sync's (whole records, higher rev wins, the loss reported), not
+    /// this door's.
+    func recordThisPayment(orderId: String, thisPayment d: Double, shown: PaymentState, method: String,
+                           engine: KhaytEngine, now: Date = Date(), sheetKey: String,
+                           answer: KhaytEngine.PriceCutAnswer?, askOnly: Bool = false) async throws -> PaymentOutcome {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"],
+              case .object(let order)? = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }) else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        let due = try await engine.cashDue(order: .object(order), settings: settings, orders: rows, clients: clients)
+        guard let now0 = Self.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
+                                           places: Self.moneyPlaces(order: order, settings: settings, clients: clients),
+                                           status: due.status, aboveBill: due.aboveBill, owedBack: due.owedBack)
+        else { throw Refusal.noSuchOrder }
+        let half = 0.5 / pow(10.0, Double(max(0, now0.places)))
+        let same = { (a: Double, b: Double) in abs(a - b) < half }
+        guard same(now0.paid, shown.paid), same(now0.held, shown.held), same(now0.due, shown.due) else {
+            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        }
+        // An answer with no new money (#3328 Fable MED 2): the job keeps its
+        // own method and payment day, as the desktop's sheet opens on them
+        // (order-flows.js openPaymentModal) and the Mac's; cash and today
+        // only when it has none.
+        let answersOnly = d == 0 && answer != nil
+        return try await recordPayment(orderId: orderId, totalPaid: now0.total(thisPayment: d),
+                                       method: answersOnly ? Self.keptMethod(order, else: method) : method,
+                                       engine: engine, now: now, sheetKey: sheetKey, answer: answer, store: store,
+                                       askOnly: askOnly, paidAt: answersOnly ? Self.keptDay(order) : nil)
+    }
+
+    /// The job's own payment method, or `fallback` when it has none.
+    nonisolated static func keptMethod(_ order: [String: JSONValue], else fallback: String) -> String {
+        if case .string(let m)? = order["paymentMethod"], !m.isEmpty { return m }
+        return fallback
+    }
+
+    /// The job's own payment day, or nil (today) when it has none.
+    nonisolated static func keptDay(_ order: [String: JSONValue]) -> String? {
+        if case .string(let d)? = order["paidAt"], !d.isEmpty { return d }
+        return nil
+    }
+
+    /// The price-cut question for a job paid above its price now, asked of
+    /// the rule on the copy `shown` was read from, and NEVER written (#3293
+    /// Fable re-check: opening a sheet must not write). nil when the rule asks
+    /// nothing, or the job moved since `shown`. The answer goes through
+    /// `recordThisPayment(thisPayment: 0, shown:, answer:)`, guarded the same way.
+    func priceCutQuestion(orderId: String, shown: PaymentState, method: String, engine: KhaytEngine,
+                          now: Date = Date(), sheetKey: String) async throws -> PriceCutQuestion? {
+        do {
+            if case .asked(let q) = try await recordThisPayment(orderId: orderId, thisPayment: 0, shown: shown,
+                                                                method: method, engine: engine, now: now,
+                                                                sheetKey: sheetKey, answer: nil, askOnly: true) {
+                return q
+            }
+        } catch Refusal.paymentRefused {}
+        return nil
+    }
+
+    /// The money card's Refund… / Keep for a cut made on this phone (UI review
+    /// item 6, Figma 448:3): the question asked again on `fresh` (the book as
+    /// read NOW, never the page's copy), then answered through the same guarded
+    /// write as the sheet's answer (`recordThisPayment` this payment 0, held to
+    /// `fresh`). Nil, nothing written, when there is no question any more (the
+    /// cut was answered or undone elsewhere). A refusal (`changed`, a payment
+    /// that would reach the customer) throws, with the rule's words.
+    func answerPriceCut(orderId: String, fresh: PaymentState, shown: Double? = nil,
+                        choice: KhaytEngine.PriceCutAnswer.Choice,
+                        method: String, engine: KhaytEngine, now: Date = Date(),
+                        sheetKey: String) async throws -> PaymentOutcome? {
+        guard fresh.aboveBill > 0,
+              case .asked(let q) = try await recordThisPayment(orderId: orderId, thisPayment: 0, shown: fresh,
+                                                              method: method, engine: engine, now: now,
+                                                              sheetKey: sheetKey, answer: nil, askOnly: true)
+        else { return nil }
+        return try await recordThisPayment(orderId: orderId, thisPayment: 0, shown: fresh, method: method,
+                                           engine: engine, now: now, sheetKey: sheetKey,
+                                           // Bound to the figure the card SHOWED (#3328 LOW 1, #3275):
+                                           // a different excess now is refused `changed` by the rule.
+                                           answer: KhaytEngine.PriceCutAnswer(choice: choice, excess: Self.shownExcess(shown ?? fresh.aboveBill, places: fresh.places, asked: q)))
+    }
+
+    /// The excess the answer is bound to: the figure on screen (`shown`),
+    /// unless it is the rule's within half a minor unit (the same money,
+    /// written as the rule writes it). A different figure is sent as shown,
+    /// and the rule refuses it as `changed`.
+    nonisolated static func shownExcess(_ shown: Double, places: Int, asked q: PriceCutQuestion) -> Double {
+        abs(shown - q.excess) < 0.5 / pow(10.0, Double(max(0, places))) ? q.excess : shown
     }
 
     /// The figure in the sheet's key, as the desktop writes `${sheetKey}:${amount}`:
@@ -1297,6 +1579,146 @@ struct BookWriter {
     /// (lib `recordRefund`: `order.overpaid.refunds`, or a voided job's own
     /// room). It never moves money. Refused, nothing written, with the rule's
     /// words: nothing owed back, or more than is.
+    /// The shop's answer to the question a price cut from another device left
+    /// (#120; a payment plan's, item 105): lib's `answerAboveBill`, through
+    /// the engine, written as any edit. "keep" keeps it owed back (a plan's:
+    /// its newest recorded rows collected short); "refund" records the refund
+    /// `method`, today. Refused: nothing is written, said in the desktop's words.
+    ///
+    /// BOUND TO WHAT THE SHOP SAW (#3275 review MED 1): `shown` is the
+    /// question's key and the amount its line and button said. If the book's
+    /// question is another one now, or the rule would keep or refund a
+    /// different amount (a second cut synced in since the page read it),
+    /// nothing is written and `changed` is thrown, so the page reads again.
+    ///
+    /// `settles`: whether a refused answer settles the job again here (#3285
+    /// follow-up), the cloud pull's gate (`KhaytAPIClient.settlesAboveBill`).
+    func answerAboveBill(orderId: String, answer: String, method: String? = nil,
+                         shown: (key: String, amount: Double), engine: KhaytEngine,
+                         now: Date = Date(), settles: Bool = true) async throws {
+        let store = try book.read()
+        guard case .array(let rows)? = store["printLog"],
+              let order = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }), case .object(let before) = order else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        // Answered already (another device, or a second tap): a Keep has
+        // nothing left to do. A Refund recorded nothing, so it is not said as
+        // saved (#3275 re-check LOW): the sheet says it changed.
+        guard case .object(let ask)? = before["aboveBillAsk"] else {
+            if answer == "refund" { throw Refusal.paymentRefused("changed", L10n.tr("above.changed")) }
+            return
+        }
+        if ask["key"] != .string(shown.key) { throw Refusal.paymentRefused("changed", L10n.tr("above.changed")) }
+        let done = try await engine.answerAboveBill(order: order, answer: answer, orders: rows, settings: settings,
+                                                    clients: clients, today: Self.localDay(now), method: method)
+        if !done.ok {
+            let code = done.refused ?? "not_kept"
+            if code == "no_question" {
+                if answer == "refund" { throw Refusal.paymentRefused("changed", L10n.tr("above.changed")) }
+                return
+            }
+            // A stale question (#3285): Keep is refused 'changed' and nothing
+            // is written. Settled now for this one job, as the next pull would,
+            // so the page shows the question as it is (a repeated one at what
+            // is above the bill now), never "not kept" until a pull.
+            if code == "changed" {
+                if settles { await resettle(orderId: orderId, engine: engine, now: now) }
+                throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+            }
+            throw Refusal.paymentRefused(code, L10n.tr(Self.aboveRefusalKey(code, answer: answer)))
+        }
+        guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
+        if answer == "refund", done.refunded == nil || (done.refunded ?? 0) <= 0 {
+            // Nothing owed back to refund any more (#3285): lib cleared the
+            // question and asked again at what is above the bill now. That is
+            // written (the question only; no money moved), settled for this
+            // job, and said as changed: nothing was refunded.
+            if done.refunded != nil, Self.onlyTheQuestion(before, after) {
+                Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.aboveBill, orderId))
+                if settles { await resettle(orderId: orderId, engine: engine, now: now) }
+            }
+            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        }
+        // What the rule acted on is what was shown, to the thousandth.
+        if let moved = done.refunded ?? done.kept, abs(moved - shown.amount) >= 0.0005 {
+            throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        }
+        // Only over the copy the rule read: a payment or refund pulled in
+        // while the rule ran is never written over (release review, Dec 18).
+        try Self.writeOrRefuse(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.aboveBill, orderId))
+    }
+
+    /// `writeChanges(onlyIfUnchanged: true)`, its answer said as the payment
+    /// door says it: moved = `changed` (the sheet reads again), gone = no order.
+    nonisolated static func writeOrRefuse(from before: [String: JSONValue], to after: [String: JSONValue],
+                                          orderId: String, book: CompanionBook, as edit: BookEdit) throws {
+        switch try writeChanges(from: before, to: after, orderId: orderId, book: book, as: edit, onlyIfUnchanged: true) {
+        case .written: return
+        case .moved: throw Refusal.paymentRefused("changed", L10n.tr("above.changed"))
+        case .gone: throw Refusal.noSuchOrder
+        }
+    }
+
+    /// The rule changed nothing but the job's question (`aboveBillAsk`).
+    nonisolated static func onlyTheQuestion(_ before: [String: JSONValue], _ after: [String: JSONValue]) -> Bool {
+        let keys = Set(before.keys).union(after.keys).subtracting(["aboveBillAsk", "rev", "updatedAt"])
+        return keys.allSatisfy { before[$0] == after[$0] }
+    }
+
+    /// Written only over the record the rule read (rev and updatedAt aside):
+    /// a pull or another write in between wins, and this is left for the
+    /// next settle. False when nothing was written.
+    @discardableResult
+    nonisolated static func writeIfUnchanged(from before: [String: JSONValue], to after: [String: JSONValue],
+                                             orderId: String, book: CompanionBook, as edit: BookEdit) -> Bool {
+        let content = { (r: [String: JSONValue]) in r.filter { $0.key != "rev" && $0.key != "updatedAt" } }
+        var wrote = false
+        try? book.updateRecord(edit, collection: "printLog", id: orderId) { record in
+            guard content(record) == content(before) else { return }
+            for (key, value) in after where before[key] != value { record[key] = value }
+            for key in before.keys where after[key] == nil { record[key] = nil }
+            wrote = true
+        }
+        return wrote
+    }
+
+    /// lib `settleAboveBill` for ONE job, through the engine, written if it
+    /// changed the job: what a merge or pull would settle, done now, so a
+    /// refused answer shows the question as it is (#3285 follow-up). Best
+    /// effort: the next pull settles it anyway.
+    func resettle(orderId: String, engine: KhaytEngine, now: Date) async {
+        guard let store = try? book.read(), case .array(let rows)? = store["printLog"],
+              case .object(let before)? = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }) else { return }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { settings = st }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        guard let settled = try? await engine.settleAboveBill(orders: rows, ids: [orderId], settings: settings,
+                                                              clients: clients, today: Self.localDay(now)),
+              case .object(let after)? = settled.changed.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }) else { return }
+        Self.writeIfUnchanged(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.settle, orderId))
+    }
+
+    /// The desktop's toast for a refused answer (renderer/job-page.js).
+    static func aboveRefusalKey(_ code: String, answer: String) -> String {
+        switch code {
+        case "plan_recorded": return "above.plan_recorded"
+        case "base_above_bill": return "above.plan_base"
+        default: return answer == "refund" && code != "not_kept" ? "pay.refund_refused" : "above.not_kept"
+        }
+    }
+
     func recordRefund(orderId: String, amount: Double, method: String, engine: KhaytEngine,
                       now: Date = Date()) async throws {
         let store = try book.read()
@@ -1320,7 +1742,7 @@ struct BookWriter {
                 .replacingOccurrences(of: "{amount}", with: owed))
         }
         guard case .object(let after) = done.order else { throw Refusal.noSuchOrder }
-        try Self.writeChanges(from: before, to: after, orderId: orderId, book: book)
+        try Self.writeOrRefuse(from: before, to: after, orderId: orderId, book: book, as: BookEdit(.refund, orderId))
     }
 
     /// The rule's refusal sentence with its figures filled in, as the Mac's
@@ -1357,7 +1779,7 @@ struct BookWriter {
     /// so it travels. The entry is built by the shared rule — see
     /// `KhaytAPIClient.logWhatsApp`.
     func addCommEntry(clientId: String, entry: JSONValue) throws {
-        try book.updateRecord(collection: "clients", id: clientId) { record in
+        try book.updateRecord(BookEdit(.customerNote, clientId), collection: "clients", id: clientId) { record in
             var log: [JSONValue] = []
             if case .array(let had)? = record["commLog"] { log = had }
             log.append(entry)
@@ -1401,7 +1823,7 @@ struct BookWriter {
             throw Refusal.noSuchRecord
         }
         var changed = false
-        try book.updateRecord(collection: collection, id: recordId) { record in
+        try book.updateRecord(BookEdit(.connectorValues, recordId), collection: collection, id: recordId) { record in
             let next = Self.withConnectorValues(record, connectorId: connector.id, values: checked)
             changed = next != record
             record = next
@@ -1434,12 +1856,12 @@ struct BookWriter {
 
     /// Put a roll on the shelf.
     func addSpool(_ record: [String: JSONValue]) throws {
-        try book.appendRecord(collection: "inventory", record: record)
+        try book.appendRecord(BookEdit(.addSpools), collection: "inventory", record: record)
     }
 
     /// Several identical rolls, in one write.
     func addSpools(_ records: [[String: JSONValue]]) throws {
-        try book.appendRecords(collection: "inventory", records: records)
+        try book.appendRecords(BookEdit(.addSpools), collection: "inventory", records: records)
     }
 
     /// The id the desk's own endpoint would have given it — `uniqueLanId`'s
@@ -1541,13 +1963,14 @@ struct BookWriter {
     }
 
     /// `localDay()` in `lib/lan-server.js`: the calendar day where the shop is.
-    static func localDay(_ date: Date, in zone: TimeZone = .current) -> String {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = zone
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
+    /// Built from the calendar's fields, as the Mac's `Shop.localDay` and
+    /// `BookCalendar`: they truncate, where a DateFormatter rounds to the
+    /// millisecond first and writes 23:59:59.9996 as the next day (#3256).
+    nonisolated static func localDay(_ date: Date, in zone: TimeZone = .current) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     // MARK: - Raising an order
@@ -1567,16 +1990,21 @@ struct BookWriter {
     /// Written at the FRONT of `printLog`, as the endpoint does. The fold on
     /// the Mac appends a record it has not seen, so there it lands at the end;
     /// screens order by date and `queuePos`, not by position in the array.
-    func addOrder(_ draft: NewOrderDraft, machines: [MachineInfo], now: Date = Date()) throws -> [String: JSONValue] {
+    ///
+    /// `owner`: the computer that numbers it (InvoiceOwner), named on the job
+    /// unless it is a quote. Nil marks nothing: its id stays its number.
+    func addOrder(_ draft: NewOrderDraft, machines: [MachineInfo], owner: String? = nil,
+                  now: Date = Date()) throws -> [String: JSONValue] {
         var made: [String: JSONValue] = [:]
         var settings: [String: JSONValue] = [:]
         var clients: [JSONValue] = []
         let store = try book.read()
         if case .object(let s)? = store["settings"] { settings = s }
         if case .array(let c)? = store["clients"] { clients = c }
-        try book.insertRecord(collection: "printLog", atFront: true) { rows in
-            made = try Self.orderRecord(from: draft, settings: settings, machines: machines,
-                                        existing: rows, clients: clients, now: now)
+        try book.insertRecord(BookEdit(.newJob), collection: "printLog", atFront: true) { rows in
+            made = InvoiceOwner.mark(try Self.orderRecord(from: draft, settings: settings, machines: machines,
+                                                          existing: rows, clients: clients, now: now),
+                                     owner: owner)
             return made
         }
         return made

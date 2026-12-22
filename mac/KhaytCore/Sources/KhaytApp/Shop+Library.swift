@@ -179,7 +179,7 @@ extension Shop {
             return (file, rec["parsed"])
         }
         guard !candidates.isEmpty else { return }
-        let roots = libraryRoots?.roots
+        let roots = libraryRoots?.roots, trusted = linkedFolders
         let isOnline = linkedIsOnline
         Task { [weak self] in
             // Where each model is, found off the main actor: a stat per root
@@ -191,7 +191,7 @@ extension Shop {
             // off the main actor — a cloud drive answers slowly.
             let due: [(id: String, url: URL, ext: String)] = await PinWork.run {
                 candidates.compactMap { c in
-                    guard let url = Shop.modelFile(for: c.file, roots: roots) else { return nil }
+                    guard let url = Shop.modelFile(for: c.file, roots: roots, linked: trusted) else { return nil }
                     let ext = url.pathExtension.lowercased()
                     guard ["3mf", "gcode", "gco"].contains(ext) else { return nil }
                     // Empty, or a 3MF read before plates were read one by one (its
@@ -345,6 +345,8 @@ extension Shop {
     /// context menu each used to assign `previewing` themselves, so a fix in
     /// one would have left the other still doing it.
     func quickLook(_ url: URL) {
+        // A script a previewer would run is shown in Finder instead (FileActions.revealOnly).
+        guard !FileActions.isRevealOnly(url), !FileActions.runsOnOpen(url) else { FileActions.reveal(url); return }
         guard previewing != nil else { previewing = url; return }
         previewing = nil
         Task { @MainActor in self.previewing = url }
@@ -829,35 +831,40 @@ extension Shop {
     }
 
     /// The QC failure's write, on a book in memory: the order, the waste row
-    /// and the shelf, in one swap. Returns what Undo needs — including the
-    /// waste row as a record this action CREATED, so undoing the failure takes
-    /// it away again (if nobody has changed it since).
+    /// and the shelf, in one swap (`QcFailureBook.writeFailure`, in KhaytCore
+    /// so the iPhone writes it the same way). Returns what Undo needs —
+    /// including the waste row as a record this action CREATED, so undoing
+    /// the failure takes it away again (if nobody has changed it since).
     static func writeQcFailure(_ root: inout [String: JSONValue], order: JSONValue,
                                waste wasteRow: JSONValue, inventory: [JSONValue],
                                ordersBefore orders: [JSONValue],
                                shelfBefore: [JSONValue]) -> [ChangedRecord] {
-        var undo: [ChangedRecord] = []
-        Self.write(&root, "printLog", changed: [order], before: orders, into: &undo)
+        undoRecords(QcFailureBook.writeFailure(&root, order: order, waste: wasteRow, inventory: inventory,
+                                               ordersBefore: orders, shelfBefore: shelfBefore), in: root)
+    }
 
-        // Newest first, the way the waste screen reads it. A new row is
-        // not an edit to an existing one, so nothing is stamped.
-        var waste = Self.rows(root, "wasteLog")
-        waste.insert(wasteRow, at: 0)
-        root["wasteLog"] = .array(waste)
-        // Made by this action, so undoing it takes the row away again — a
-        // failure undone whose scrap stayed on the waste screen would
-        // overstate the shop's waste.
-        if let wasteId = Self.recordId(wasteRow) {
-            undo.append(ChangedRecord(collection: "wasteLog", id: wasteId, was: [:], kind: .created))
+    /// What `QcFailureBook` touched, as this app's Undo records, sealed.
+    /// `then`: what a move made in the same write changed after it (QC
+    /// reprints off: back to Pending). A record both touched keeps the
+    /// failure's before-copy and takes the move's after-copy, so one Undo
+    /// puts it back as it was before either.
+    static func undoRecords(_ changes: [QcFailureBook.Change], in root: [String: JSONValue],
+                            then: [ChangedRecord] = []) -> [ChangedRecord] {
+        var undo: [ChangedRecord] = changes.map { change in
+            switch change {
+            case .edited(let collection, let id, let was, let now):
+                return ChangedRecord(collection: collection, id: id, was: was, now: now)
+            case .created(let collection, let id):
+                return ChangedRecord(collection: collection, id: id, was: [:], kind: .created)
+            }
         }
-
-        // THE SHELF, in the same swap. A failed print takes its filament off
-        // the spools it was printing from — a book saying a print failed and
-        // wasted 200g while the spool still holds them has told the shop it
-        // has filament it has already burned. Only the spools it actually
-        // touched are stamped, and they go into the undo so putting the
-        // failure back puts the grams back.
-        Self.write(&root, "inventory", changed: inventory, before: shelfBefore, into: &undo)
+        for later in then {
+            if let i = undo.firstIndex(where: { $0.collection == later.collection && $0.id == later.id }) {
+                undo[i].now = nil
+            } else {
+                undo.append(later)
+            }
+        }
         Self.sealUndo(&undo, in: root)
         return undo
     }
@@ -1756,10 +1763,12 @@ extension Shop {
     }
 
     /// Record the proof behind a bought licence — code, verification page, last
-    /// day covered. Blank clears a field. A link must be an http(s) address and
-    /// a date must be a real `YYYY-MM-DD`, or nothing is written: a proof the
-    /// shop cannot click, or a date `lib/model-licence.js` cannot read, is a
-    /// proof that silently never expires.
+    /// day covered. Blank clears a field (written as "", never removed). The
+    /// rules are KhaytCore's `ModelLicence.licenceProofProblem`, the same as
+    /// `lib/model-licence.js` and held to test/fixtures/licence-proof-vectors.json:
+    /// a link is http(s) with a real host and no user part, a date a real
+    /// `YYYY-MM-DD`, or nothing is written — a proof the shop cannot click, or
+    /// a date the desktop cannot read, is a proof that silently never expires.
     ///
     /// `alsoFor`: other models by the same designer the shop's licence covers
     /// (a membership or merchant tier covers the designer's whole catalogue).
@@ -1767,28 +1776,13 @@ extension Shop {
     /// renewing the membership is one edit, not one per model.
     func setLicenceProof(_ fileId: LibraryFile.ID, code: String, url: String, expires: String,
                          alsoFor others: [LibraryFile.ID] = []) {
-        let code = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        let url = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        let expires = expires.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !url.isEmpty {
-            guard let u = URL(string: url), ["http", "https"].contains(u.scheme?.lowercased() ?? ""),
-                  u.host() != nil else { writeProblem = words.callIt("mac.licence_bad_link"); return }
-        }
-        if !expires.isEmpty {
-            let f = DateFormatter()
-            f.calendar = Calendar(identifier: .gregorian)
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.dateFormat = "yyyy-MM-dd"
-            guard f.date(from: expires).map({ f.string(from: $0) == expires }) == true else {
-                writeProblem = words.callIt("mac.licence_bad_date"); return
-            }
-        }
         let widened = Set(others).subtracting([fileId])
         // Widening turns NonCommercial and Standard Digital File models
         // sellable, so it takes the proof that says so: a code or a page.
         // An end date alone proves nothing.
-        if !widened.isEmpty, code.isEmpty, url.isEmpty {
-            writeProblem = words.callIt("mac.licence_whole_needs_proof"); return
+        if let problem = ModelLicence.licenceProofProblem(code: code, url: url, expires: expires,
+                                                          widen: widened.count) {
+            writeProblem = words.callIt("mac.licence_" + problem); return
         }
         editFiles(widened.union([fileId]), named: words.callIt("mac.licence_proof")) { record in
             Self.applyLicenceProof(&record, code: code, url: url, expires: expires)
@@ -1812,24 +1806,21 @@ extension Shop {
     /// a code or a page (above).
     nonisolated static func applyLicenceProof(_ record: inout [String: JSONValue],
                                               code: String, url: String, expires: String) {
-        record["licence"] = .string("commercial")
-        for (key, value) in [("licenceCode", code), ("licenceUrl", url), ("licenceExpires", expires)] {
-            if value.isEmpty { record.removeValue(forKey: key) } else { record[key] = .string(value) }
-        }
+        ModelLicence.applyLicenceProof(&record, code: code, url: url, expires: expires)
     }
 
     /// The other models by the designer `file` names, that a licence bought
     /// from that designer could cover: same `source` (not an address), not
-    /// the shop's own work. Empty when the file names no designer.
+    /// the shop's own work. Empty when the file names no designer. "Same" is
+    /// KhaytCore's `ModelLicence.designerKey` (the desktop's rule, held to the
+    /// shared vectors), not Foundation's diacritic-insensitive compare.
     func sameDesigner(as file: LibraryFile) -> [LibraryFile] { Self.sameDesigner(as: file, in: files) }
 
     nonisolated static func sameDesigner(as file: LibraryFile, in files: [LibraryFile]) -> [LibraryFile] {
-        let designer = (file.source ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !designer.isEmpty, !designer.lowercased().hasPrefix("http") else { return [] }
+        guard ModelLicence.designer(of: file.source) != nil else { return [] }
         return files.filter {
-            $0.id != file.id && ($0.licence ?? "") != "own"
-                && ($0.source ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    .compare(designer, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+            $0.id != file.id
+                && ModelLicence.coveredBySameDesigner(file.source, other: $0.source, otherLicence: $0.licence)
         }
     }
 
@@ -1938,7 +1929,7 @@ extension Shop {
         // Read first, write once, and read OFF the main thread: this opens
         // up to a few hundred model zips, and doing that on the MainActor
         // froze the window just after launch.
-        let roots = libraryRoots?.roots
+        let roots = libraryRoots?.roots, trusted = linkedFolders
         let isOnline = linkedIsOnline
         // On a dispatch queue, not a detached task holding a cooperative
         // thread for a few hundred zips. Where each model is, too: finding
@@ -1946,7 +1937,7 @@ extension Shop {
         let read: [LibraryFile.ID: (designer: String, licence: String)] = await PinWork.run {
             var out: [LibraryFile.ID: (designer: String, licence: String)] = [:]
             for file in candidates {
-                guard let url = Shop.modelFile(for: file, roots: roots) else { continue }
+                guard let url = Shop.modelFile(for: file, roots: roots, linked: trusted) else { continue }
                 // Never a linked file the cloud would have to download first.
                 if file.isLinked, isOnline(url) { continue }
                 guard let said = Mesh.provenance(of: url) else { continue }

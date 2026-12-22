@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Beta thank-you — top helpers get Khayt Cloud Creator for life
+    url: https://khaytapp.com/beta-thanks/
+    about: How reports are counted, and the helpers list.
+  - name: Private report (security or your own data)
+    url: mailto:support@khaytapp.com
+    about: Please email security issues or anything with private shop data instead of opening a public issue.

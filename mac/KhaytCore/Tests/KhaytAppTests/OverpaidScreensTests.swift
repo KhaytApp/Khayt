@@ -98,7 +98,10 @@ import KhaytCore
                 && code.contains("orders: Self.rows(root, \"printLog\"),\n")
                 && code.contains("clients: Self.rows(root, \"clients\"))"), "the undo has the book and the customers")
         let sheet = try String(contentsOf: dir.appending(path: "PaymentSheet.swift"), encoding: .utf8)
-        #expect(sheet.contains("guard !over else { return }"), "nothing is saved over the cap")
-        #expect(sheet.contains("|| over)"), "Save is off over the cap")
+        // `blocked` is over the cap, below the kept money, or a take-back not yet confirmed (#3097, #3187);
+        // the keep button alone saves over the cap, and only when it is.
+        #expect(sheet.contains("guard !blocked else { return }"), "nothing is saved over the cap")
+        #expect(sheet.contains("if keep { guard over else { return } }"), "the keep button only over the cap")
+        #expect(sheet.contains("|| blocked)"), "Save is off over the cap")
     }
 }

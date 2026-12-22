@@ -49,7 +49,7 @@ struct VaultProductsSheet: View {
     var body: some View {
         SheetFrame(width: 600) {
             HStack {
-                Text(words.callIt("mac.vp_title")).font(.headline)
+                Text(words.callIt("mac.vp_title")).font(TypeScale.title())
                 Spacer()
                 Button(words.callIt("mac.vl_refresh")) { Task { await load() } }.disabled(loading)
                 Button(words.callIt("mac.vp_new") + "\u{2026}") { editing = .new([]) }
@@ -57,21 +57,21 @@ struct VaultProductsSheet: View {
                     .disabled(!shop.canWrite || loading || shop.vaultLapseDisplay.isOver)
             }
             Text(words.callIt("mac.vp_explain"))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(TypeScale.body()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             // Over the plan after a move down: new products, edits, previews
             // and releases are paused; removing a product still works.
             VaultLapseNotice(shop: shop, display: shop.vaultLapseDisplay)
             if loading && products.isEmpty {
                 ProgressView().frame(maxWidth: .infinity)
             } else if live.isEmpty && problem == nil {
-                Text(words.callIt("mac.vp_none")).font(.callout).foregroundStyle(.secondary)
+                Text(words.callIt("mac.vp_none")).font(TypeScale.body()).foregroundStyle(.secondary)
             }
             ForEach(live) { p in
                 row(p)
                 Divider()
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
             }
             if !loading {
                 VaultSalesHooksBlock(shop: shop, hooks: $hooks)
@@ -114,9 +114,9 @@ struct VaultProductsSheet: View {
     @ViewBuilder private func row(_ p: VaultProducts.Product) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title(p)).font(.body.weight(.medium)).lineLimit(1)
+                Text(title(p)).font(TypeScale.body(weight: .medium)).lineLimit(1)
                 if let price = p.priceText, !price.isEmpty {
-                    Text(verbatim: "\u{2066}" + price + "\u{2069}").font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: "\u{2066}" + price + "\u{2069}").font(TypeScale.body()).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if p.status == "unpublished" {
@@ -127,7 +127,7 @@ struct VaultProductsSheet: View {
                     CapsLabel(words.callIt("mac.vp_not_listable"), tint: Khayt.attention)
                 }
             }
-            Text(releaseLine(p)).font(.caption).foregroundStyle(.secondary)
+            Text(releaseLine(p)).font(TypeScale.caption()).foregroundStyle(.secondary)
             HStack {
                 Button(words.callIt("mac.vp_edit") + "\u{2026}") { editing = .edit(p) }.disabled(!shop.canWrite)
                 Button(words.callIt("mac.vp_release") + "\u{2026}") { releasing = p }.disabled(!shop.canWrite)
@@ -155,14 +155,14 @@ struct VaultProductsSheet: View {
 
     @ViewBuilder private var connectionBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: "makerrun.com").font(.subheadline.weight(.semibold))
+            Text(verbatim: "makerrun.com").font(TypeScale.caption(weight: .semibold))
             if let c = connections.first(where: { $0.client == "makerrun" }) {
                 Text(words.callIt("mac.vp_makerrun_connected", ["name": .string(c.shopName ?? "")]))
-                    .font(.callout)
+                    .font(TypeScale.body())
                 Button(words.callIt("mac.vp_makerrun_disconnect")) { Task { await disconnect() } }
                     .controlSize(.small).disabled(!shop.canWrite)
             } else {
-                Text(words.callIt("mac.vp_makerrun_how")).font(.callout).foregroundStyle(.secondary)
+                Text(words.callIt("mac.vp_makerrun_how")).font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -278,8 +278,8 @@ struct VaultProductEditor: View {
 
     var body: some View {
         SheetFrame(width: 560) {
-            Text(words.callIt(productId == nil ? "mac.vp_new_title" : "mac.vp_edit_title")).font(.headline)
-            Text(words.callIt("mac.vp_public_note")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt(productId == nil ? "mac.vp_new_title" : "mac.vp_edit_title")).font(TypeScale.title())
+            Text(words.callIt("mac.vp_public_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                 GridRow {
@@ -329,7 +329,7 @@ struct VaultProductEditor: View {
                     VStack(alignment: .leading, spacing: 2) {
                         TextField("", text: $draft.providerProductId).textFieldStyle(.roundedBorder)
                             .environment(\.layoutDirection, .leftToRight)
-                        Text(words.callIt("mac.vp_provider_id_hint")).font(.caption).foregroundStyle(.secondary)
+                        Text(words.callIt("mac.vp_provider_id_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -349,7 +349,7 @@ struct VaultProductEditor: View {
             Toggle(words.callIt("mac.vp_hide"), isOn: Binding(get: { draft.status == "unpublished" },
                                                              set: { draft.status = $0 ? "unpublished" : "active" }))
             if let msg = problem ?? (draft.files.isEmpty && draft.title.en.isEmpty ? nil : invalid) {
-                Text(msg).font(.callout).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
+                Text(msg).font(TypeScale.body()).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
             HStack {
@@ -386,8 +386,8 @@ struct VaultProductEditor: View {
 
     @ViewBuilder private var filesBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(words.callIt("mac.vp_files")).font(.subheadline.weight(.semibold))
-            Text(words.callIt("mac.vp_files_hint")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt("mac.vp_files")).font(TypeScale.caption(weight: .semibold))
+            Text(words.callIt("mac.vp_files_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             let all = names.sorted { $0.value.localizedStandardCompare($1.value) == .orderedAscending }
             ScrollView {
@@ -403,13 +403,13 @@ struct VaultProductEditor: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 160)
-            Text(Shop.say(words, "mac.vp_n_files", draft.files.count)).font(.caption).foregroundStyle(.secondary)
+            Text(Shop.say(words, "mac.vp_n_files", draft.files.count)).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 
     @ViewBuilder private var deliveryBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(words.callIt("mac.vp_delivery")).font(.subheadline.weight(.semibold))
+            Text(words.callIt("mac.vp_delivery")).font(TypeScale.caption(weight: .semibold))
             HStack {
                 Stepper(value: $draft.delivery.maxDownloads, in: 1...1000) {
                     Text(Shop.say(words, "mac.vp_n_downloads", draft.delivery.maxDownloads))
@@ -427,16 +427,16 @@ struct VaultProductEditor: View {
                     }
                 }
             }
-            Text(words.callIt("mac.vp_delivery_hint")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt("mac.vp_delivery_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     @ViewBuilder private var previewsBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(words.callIt("mac.vp_previews")).font(.subheadline.weight(.semibold))
+            Text(words.callIt("mac.vp_previews")).font(TypeScale.caption(weight: .semibold))
             HStack {
-                Text(Shop.say(words, "mac.vp_n_previews", previews.count)).font(.callout)
+                Text(Shop.say(words, "mac.vp_n_previews", previews.count)).font(TypeScale.body())
                 Spacer()
                 Button(words.callIt("mac.vp_add_preview") + "\u{2026}") { Task { await addPreview() } }
                     .disabled(previews.count >= 8 || working)
@@ -444,7 +444,7 @@ struct VaultProductEditor: View {
                     Button(words.callIt("mac.vp_clear_previews")) { Task { await clearPreviews() } }.disabled(working)
                 }
             }
-            Text(words.callIt("mac.vp_previews_hint")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt("mac.vp_previews_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -521,16 +521,16 @@ struct VaultReleaseSheet: View {
 
     var body: some View {
         SheetFrame(width: 500) {
-            Text(words.callIt("mac.vp_release_title")).font(.headline)
+            Text(words.callIt("mac.vp_release_title")).font(TypeScale.title())
             if let result {
                 Label(words.callIt("mac.vp_released", ["n": .number(Double(result.items))]),
                       systemImage: "checkmark.circle.fill").foregroundStyle(Khayt.done)
                 if result.grantsUpdated + result.grantsQueued > 0 {
                     Text(Shop.say(words, "mac.vp_buyers_updated", result.grantsUpdated + result.grantsQueued))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 }
             } else {
-                Text(words.callIt("mac.vp_release_list")).font(.callout.weight(.medium))
+                Text(words.callIt("mac.vp_release_list")).font(TypeScale.body(weight: .medium))
                 if loading { ProgressView() }
                 ForEach(lines, id: \.fileId) { l in
                     HStack {
@@ -538,11 +538,11 @@ struct VaultReleaseSheet: View {
                         Text(l.name).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Text(words.callIt("mac.vp_version", ["v": .number(Double(l.version))]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
                 if !missing.isEmpty {
-                    Text(Shop.say(words, "mac.vp_missing", missing.count)).font(.callout)
+                    Text(Shop.say(words, "mac.vp_missing", missing.count)).font(TypeScale.body())
                         .foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
                 }
                 // FILES THAT MAY NOT BE THE SHOP'S TO SELL: downloaded, or under
@@ -551,26 +551,26 @@ struct VaultReleaseSheet: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Shop.say(words, "mac.vp_licence_doubt", doubts.count))
-                            Text(doubts.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                            Text(doubts.joined(separator: ", ")).font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .lineLimit(3)
                         }
                     } icon: { Image(systemName: "exclamationmark.triangle") }
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 // The privacy policy's own sentences (website #74). Change them
                 // there first, then here.
                 Text(words.callIt("mac.vp_release_promise"))
-                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Role.line2.opacity(0.4)))
                 if !dropping.isEmpty {
-                    Text(Shop.say(words, "mac.vp_dropping", dropping.count)).font(.callout)
+                    Text(Shop.say(words, "mac.vp_dropping", dropping.count)).font(TypeScale.body())
                         .foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
             HStack {
@@ -670,9 +670,9 @@ struct VaultBuyersSheet: View {
 
     var body: some View {
         SheetFrame(width: 540) {
-            Text(words.callIt("mac.vp_buyers_title")).font(.headline)
+            Text(words.callIt("mac.vp_buyers_title")).font(TypeScale.title())
             if loading && buyers.isEmpty { ProgressView() }
-            else if buyers.isEmpty { Text(words.callIt("mac.vp_no_buyers")).font(.callout).foregroundStyle(.secondary) }
+            else if buyers.isEmpty { Text(words.callIt("mac.vp_no_buyers")).font(TypeScale.body()).foregroundStyle(.secondary) }
             ForEach(buyers) { b in
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -683,10 +683,10 @@ struct VaultBuyersSheet: View {
                             "provider": .string("\u{2068}" + shop.providerName(b.provider) + "\u{2069}"),
                             "order": .string("\u{2068}" + b.orderId + "\u{2069}"), "used": .number(Double(b.used)),
                         ]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(words.callIt("mac.vp_status_" + b.status, fallback: b.status)).font(.caption)
+                    Text(words.callIt("mac.vp_status_" + b.status, fallback: b.status)).font(TypeScale.caption())
                         .foregroundStyle(b.status == "paid" ? Khayt.done : Role.text2)
                     if b.status == "paid" {
                         Button(words.callIt("mac.vl_revoke") + "\u{2026}", role: .destructive) { askingRevoke = b }
@@ -696,8 +696,8 @@ struct VaultBuyersSheet: View {
                 Divider()
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text(words.callIt("mac.vp_add_buyer")).font(.subheadline.weight(.semibold))
-                Text(words.callIt("mac.vp_add_buyer_hint")).font(.caption).foregroundStyle(.secondary)
+                Text(words.callIt("mac.vp_add_buyer")).font(TypeScale.caption(weight: .semibold))
+                Text(words.callIt("mac.vp_add_buyer_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 TextField("", text: $email, prompt: Text(verbatim: "buyer@example.com")).textFieldStyle(.roundedBorder)
                     .environment(\.layoutDirection, .leftToRight)
@@ -708,9 +708,9 @@ struct VaultBuyersSheet: View {
                 Button(words.callIt("mac.vp_deliver")) { Task { await add() } }
                     .disabled(working || !VaultLinks.isEmail(email.trimmingCharacters(in: .whitespacesAndNewlines)) || !shop.canWrite)
             }
-            if let told { Text(told).font(.callout).foregroundStyle(Khayt.done) }
+            if let told { Text(told).font(TypeScale.body()).foregroundStyle(Khayt.done) }
             if let problem {
-                Text(problem).font(.callout).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
+                Text(problem).font(TypeScale.body()).foregroundStyle(Khayt.attention).fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
             HStack { Spacer(); Button(words.callIt("common.close")) { done() }.keyboardShortcut(.cancelAction) }
@@ -770,22 +770,33 @@ struct VaultSalesHooksBlock: View {
     @State private var shownURL: String?
     @State private var working = false
     @State private var problem: String?
+    /// The provider whose webhook the shop asked to remove, held until it answers (UI review DX1).
+    @State private var removing: String?
 
     private var words: Words { shop.words }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(words.callIt("mac.vp_hooks")).font(.subheadline.weight(.semibold))
-            Text(words.callIt("mac.vp_hooks_hint")).font(.caption).foregroundStyle(.secondary)
+            Text(words.callIt("mac.vp_hooks")).font(TypeScale.caption(weight: .semibold))
+            Text(words.callIt("mac.vp_hooks_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(hooks, id: \.provider) { h in
                 HStack {
                     Text(shop.providerName(h.provider))
-                    if let u = h.url { copyable(u) } else { Text(words.callIt("mac.vp_hook_set")).font(.caption).foregroundStyle(.secondary) }
+                    if let u = h.url { copyable(u) } else { Text(words.callIt("mac.vp_hook_set")).font(TypeScale.caption()).foregroundStyle(.secondary) }
                     Spacer()
-                    Button(words.callIt("mac.wa_hook_remove"), role: .destructive) { Task { await remove(h.provider) } }
+                    Button(words.callIt("mac.wa_hook_remove"), role: .destructive) { removing = h.provider }
                         .controlSize(.small).disabled(working || !shop.canWrite)
                 }
+            }
+            // UI review DX1: every other destructive button here asks first; this one cut a
+            // provider's sales off in one click.
+            .askFirst($removing,
+                      title: { words.callIt("mac.vp_hook_remove_q", ["provider": .string(shop.providerName($0))]) },
+                      message: { words.callIt("mac.vp_hook_remove_msg", ["provider": .string(shop.providerName($0))]) },
+                      confirm: words.callIt("mac.wa_hook_remove"),
+                      cancel: words.callIt("common.cancel")) { p in
+                Task { await remove(p) }
             }
             HStack {
                 Picker("", selection: $provider) {
@@ -802,17 +813,17 @@ struct VaultSalesHooksBlock: View {
             }
             if let shownURL {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(words.callIt(provider == "gumroad" ? "mac.vp_hook_url_once" : "mac.vp_hook_url")).font(.caption)
+                    Text(words.callIt(provider == "gumroad" ? "mac.vp_hook_url_once" : "mac.vp_hook_url")).font(TypeScale.caption())
                     copyable(shownURL)
                 }
             }
-            if let problem { Text(problem).font(.caption).foregroundStyle(Khayt.attention) }
+            if let problem { Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention) }
         }
     }
 
     private func copyable(_ u: String) -> some View {
         HStack(spacing: 4) {
-            Text(verbatim: u).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+            Text(verbatim: u).font(TypeScale.caption().monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
             Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(u, forType: .string) }
             label: { Image(systemName: "doc.on.doc") }
                 .buttonStyle(.borderless).help(words.callIt("mac.ik_copy"))

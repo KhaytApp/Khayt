@@ -1,0 +1,42 @@
+{
+ "about": "The collections a paired phone may write through POST /api/store/deltas: lib/lan-store-deltas.js PHONE_WRITABLE and the Mac's LanServer.phoneWritable, the same set (what ios/KhaytCompanion BookWriter.swift writes). Anything else is dropped and counted as `dropped`; a ledger collection is never deleted (its tombstone is ignored). notWritable: names that must stay out.",
+ "writable": [
+  "printLog",
+  "inventory",
+  "waitingList",
+  "expenses",
+  "wasteLog",
+  "clients",
+  "suppliers",
+  "machMaintTasks",
+  "machMaintLog",
+  "waitingListHistory",
+  "consumables",
+  "stockMoves",
+  "stockSuperseded",
+  "purchaseOrders"
+ ],
+ "ledger": [
+  "stockMoves",
+  "stockSuperseded"
+ ],
+ "notWritable": [
+  "settings",
+  "operators",
+  "apiTokens",
+  "auditLog",
+  "_auditLog",
+  "tombstones",
+  "machines",
+  "quotes",
+  "invoices",
+  "creditNotes",
+  "payments",
+  "printerCompletions",
+  "lanDevices",
+  "giftCards",
+  "shiftLogs",
+  "timeEntries",
+  ""
+ ]
+}

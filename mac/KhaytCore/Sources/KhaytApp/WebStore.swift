@@ -755,7 +755,7 @@ struct WebStoreSheet: View {
             Form {
                 Section {
                     Text(shop.words.callIt("mac.ws_desc"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     LabeledContent(shop.words.callIt("mac.ws_state")) {
                         HStack(spacing: 6) {
@@ -779,7 +779,7 @@ struct WebStoreSheet: View {
                     Toggle(shop.words.callIt("store.include_photos"), isOn: $photos)
                     if shop.webStoreLive == true {
                         Label(shop.words.callIt("mac.ws_follows"), systemImage: "arrow.triangle.2.circlepath")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -803,7 +803,7 @@ struct WebStoreSheet: View {
                             }
                         }
                         Text(shop.words.callIt("mac.ws_prices_held_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } header: {
                         Text(shop.words.callIt("mac.ws_prices_held"))
@@ -820,10 +820,10 @@ struct WebStoreSheet: View {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Image(systemName: "exclamationmark.circle").foregroundStyle(Khayt.attention)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: listing.name).font(.callout.weight(.medium))
+                                    Text(verbatim: listing.name).font(TypeScale.body(weight: .medium))
                                     Text(listing.issues.map { shop.words.callIt("mac.ws_issue_" + $0) }
                                             .formatted(.list(type: .and).locale(shop.words.locale)))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 8)
@@ -843,7 +843,7 @@ struct WebStoreSheet: View {
                         }
                         if review.hidden > 0 {
                             Label(shop.words.counting(review.hidden, "mac.ws_hidden"), systemImage: "eye.slash")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -861,7 +861,7 @@ struct WebStoreSheet: View {
                     DisclosureGroup(isExpanded: $showSettings) {
                         storeSettings
                     } label: {
-                        Text(shop.words.callIt("mac.ws_settings")).font(.callout)
+                        Text(shop.words.callIt("mac.ws_settings")).font(TypeScale.body())
                     }
                 }
                 // ── WHO CAME, AND WHAT THEY SAID ─────────────────────────────
@@ -873,7 +873,7 @@ struct WebStoreSheet: View {
                 if let page = connection.flatMap(CatalogPublisher.shopPage) {
                     Section(shop.words.callIt("mac.ws_page")) {
                         Text(verbatim: page.absoluteString)
-                            .font(.caption.monospaced())
+                            .font(TypeScale.caption().monospaced())
                             .textSelection(.enabled)
                         HStack {
                             Button(shop.words.callIt("mac.ws_open_page")) { NSWorkspace.shared.open(page) }
@@ -934,10 +934,10 @@ struct WebStoreSheet: View {
             settingRow("store.pay_url", $store.payUrl, prompt: "https://pay…/{amount}")
         }
         Text(w.callIt("store.pay_url_hint"))
-            .font(.caption).foregroundStyle(.secondary)
+            .font(TypeScale.caption()).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
-        Text(w.callIt("store.shipping_label")).font(.callout.weight(.medium)).padding(.top, 6)
+        Text(w.callIt("store.shipping_label")).font(TypeScale.body(weight: .medium)).padding(.top, 6)
         ForEach($store.shipping.byID) { $row in
             HStack {
                 TextField(w.callIt("store.ship_label_ph"), text: $row.label).textFieldStyle(.roundedBorder)
@@ -955,7 +955,7 @@ struct WebStoreSheet: View {
         Button("+ " + w.callIt("store.add_shipping")) { store.shipping.append(.init()) }
             .disabled(store.shipping.count >= 8)
 
-        Text(w.callIt("store.promos_label")).font(.callout.weight(.medium)).padding(.top, 6)
+        Text(w.callIt("store.promos_label")).font(TypeScale.body(weight: .medium)).padding(.top, 6)
         ForEach($store.promos.byID) { $promo in
             HStack {
                 TextField(w.callIt("store.promo_code"), text: $promo.code).textFieldStyle(.roundedBorder)
@@ -1010,13 +1010,13 @@ struct WebStoreSheet: View {
                 ProgressView().controlSize(.small)
             }
             Text(text)
-                .font(.callout.weight(.medium))
+                .font(TypeScale.body(weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             Spacer(minLength: 0)
             if let at {
                 Text(shop.words.say(at, Date.FormatStyle(date: .omitted, time: .shortened)))
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .padding(12)
@@ -1040,10 +1040,10 @@ struct HeldPriceRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle").foregroundStyle(Khayt.attention)
-            Text(verbatim: change.name).font(.callout.weight(.medium)).lineLimit(1)
+            Text(verbatim: change.name).font(TypeScale.body(weight: .medium)).lineLimit(1)
             Spacer(minLength: 8)
             Text(verbatim: Self.figures(change, currency: shop.currency))
-                .font(.callout.monospacedDigit())
+                .font(TypeScale.body().monospacedDigit())
             Button(shop.words.callIt("mac.edit_product") + "\u{2026}", action: edit)
                 .controlSize(.small)
                 .disabled(!shop.canMoveJobs)

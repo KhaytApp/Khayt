@@ -100,6 +100,23 @@ public enum StoreWriter {
         }
     }
 
+    /// `update`, also showing `written` the book as read and as it is about to
+    /// be written (after the stamping and the tombstones), inside the write,
+    /// before the swap. The phone keeps its list of edits waiting to send from
+    /// it (B2). Throwing from it writes nothing. A name of its own: a defaulted
+    /// closure before `mutate` took the callers' trailing closures.
+    public static func updateNoting(storeURL url: URL,
+                       owns: () -> Bool,
+                       whoHasIt: () -> String?,
+                       recordingDeletes: Bool = true,
+                       written: ([String: JSONValue], [String: JSONValue]) throws -> Void,
+                       mutate: (inout [String: JSONValue]) throws -> Void) throws {
+        try serialised {
+            try readModifyWrite(storeURL: url, owns: owns, whoHasIt: whoHasIt,
+                                recordingDeletes: recordingDeletes, written: written, mutate: mutate)
+        }
+    }
+
     /// Marks a thread that is inside a read-modify-write (debug check only).
     private static let insideWriteKey = "khayt.store-writer.inside-write"
 
@@ -109,6 +126,7 @@ public enum StoreWriter {
                                         whoHasIt: () -> String?,
                                         recordingDeletes: Bool,
                                         announce: Bool = true,
+                                        written: ([String: JSONValue], [String: JSONValue]) throws -> Void = { _, _ in },
                                         mutate: (inout [String: JSONValue]) throws -> Void) throws {
         // Never a write from inside a write: the outer one would save its
         // older copy over this one's change (see `chain`).
@@ -145,6 +163,7 @@ public enum StoreWriter {
         guard owns() else {
             throw Refusal.notOurs(whoHasIt() ?? "Another app took the book")
         }
+        try written(before, root)
         try atomicWrite(next, to: url, keepingRollback: fromRollback, announce: announce)
     }
 
@@ -612,10 +631,15 @@ public enum StoreWriter {
     ///
     /// Writes that FOLD another copy in pass `recordingDeletes: false`. What a
     /// merge removes it removes because of a tombstone it already carries.
+    /// The stock ledger's collections (item 14, rev 5 §3): append-only and never deleted. A record
+    /// missing from a save is a device that dropped it, never a delete, so no tombstone is written:
+    /// one would erase it everywhere. The twin of `lib/sync.js NEVER_DELETED` (Phase 0.2).
+    public static let neverDeleted: Set<String> = ["stockMoves", "stockSuperseded"]
+
     public static func recordDeletions(before: [String: JSONValue], after: inout [String: JSONValue],
                                        now: Date = Date()) {
         var gone: [(collection: String, id: String, rev: Double)] = []
-        for (collection, value) in before where collection != "tombstones" {
+        for (collection, value) in before where collection != "tombstones" && !neverDeleted.contains(collection) {
             guard case .array(let was) = value else { continue }
             var kept = Set<String>()
             if case .array(let now)? = after[collection] {
@@ -739,7 +763,7 @@ public enum StoreWriter {
     }
 
     /// The old id's prefix (`PROD-`, `SUP-`, …) and a new random tail.
-    static func freshId(like old: String) -> String {
+    public static func freshId(like old: String) -> String {
         let prefix = old.firstIndex(of: "-").map { String(old[...$0]) } ?? ""
         let alphabet = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
         return prefix + String((0..<11).map { _ in alphabet.randomElement()! })
@@ -868,13 +892,18 @@ public enum StoreWriter {
     }
 
     /// `new Date().toISOString()` — millisecond precision, always UTC, always Z.
+    ///
+    /// Floored to the millisecond first, as JavaScript's time value is. DateFormatter ROUNDS to the
+    /// millisecond before it splits the fields, so 23:59:59.9996 on Dec 31 was written as the next
+    /// year's 00:00:00.000: a stamp after the moment it records, on another day, month and year.
     public static func iso(_ date: Date) -> String {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "UTC")
         f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
-        return f.string(from: date)
+        let ms = (date.timeIntervalSince1970 * 1000).rounded(.down)
+        return f.string(from: Date(timeIntervalSince1970: ms / 1000))
     }
 
     /// A record put back as it was, but moving forward.

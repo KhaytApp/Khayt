@@ -365,6 +365,10 @@ test('the lifted rules and the originals agree on every transition', () => {
           // un-stamping of shipped/delivered and nothing outward; pinned by
           // "a shipped job moved back to completed …" below.
           if (target === 'completed' && (o.status === 'completed' || o.status === 'delivered')) continue;
+          // A THIRD. The original cancelled a job straight out of QC; the gate
+          // now refuses it (`qc_fail_not_cancel`): a job in QC is failed, never
+          // cancelled. Pinned by "a job in QC cannot be cancelled …" below.
+          if (target === 'cancelled' && o.status === 'qc') continue;
           const a = {
             printLog: JSON.parse(JSON.stringify(base)), settings, inventory: INVENTORY,
             calls: [], notices: [],

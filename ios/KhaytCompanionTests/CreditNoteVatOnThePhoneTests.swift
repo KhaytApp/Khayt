@@ -112,7 +112,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         // A shop on ZATCA whose invoice named no VAT number: no QR short of a tag.
         var bare = Self.now
         bare["vat"] = .string("")
-        try book.update { root in
+        try book.edit(.test) { root in
             root["settings"] = .object(bare)
             guard case .array(var rows)? = root["printLog"] else { return }
             for i in rows.indices { if case .object(var o) = rows[i] { o["invoiceTax"] = nil; rows[i] = .object(o) } }
@@ -144,7 +144,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
     /// freeze (`creditNoteClientName`): the linked client in the shop's
     /// language, never the job's stale `client` text.
     func testTheFrozenCustomerIsTheLinkedClientInTheShopsLanguage() async throws {
-        try book.update { root in
+        try book.edit(.test) { root in
             root["clients"] = .array([.object(["id": .string("C-9"), "nameEn": .string("Acme Robotics"),
                                                "nameAr": .string("أكمي"), "phone": .string("+966500000000")])])
             guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[1] else { return }
@@ -168,7 +168,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
     /// the phone it is the same paper (no VAT block, VAT number or QR), as the
     /// Mac prints it.
     func testAnUnstampedNoteReprintsAsItWasGiven() async throws {
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
             o["creditNotes"] = .array([.object(["id": .string("CN-old"), "amount": .number(50), "reason": .string("x"),
                                                 "issuedAt": .string("2026-12-01T10:00:00.000Z")])])
@@ -189,7 +189,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
     /// Settings that hold only the numbering counters are not the shop's: a
     /// note issued against them is left unstamped, never stamped at 0% for good.
     func testCounterOnlySettingsNeverStampAZeroRate() async throws {
-        try book.update { root in root["settings"] = .object(["cnNumNext": .number(3), "cnNumYear": .number(2026)]) }
+        try book.edit(.test) { root in root["settings"] = .object(["cnNumNext": .number(3), "cnNumYear": .number(2026)]) }
         let n = try await issue("J-2", 60)
         XCTAssertNil(n["vat"])
         XCTAssertNil(try job("J-2")["invoiceTax"])
@@ -198,7 +198,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
     /// invoice HELD (drawn live), never stamped at 0%; the first note once the
     /// settings are real stamps both, and the hold goes.
     func testAHeldInvoiceIsStampedAtItsFirstNoteWithRealSettings() async throws {
-        try book.update { root in
+        try book.edit(.test) { root in
             root["settings"] = .object(["settingsLostAt": .string("2026-12-07T09:00:00.000Z"),
                                         "invNumNext": .number(4), "invNumYear": .number(2026)])
         }
@@ -210,7 +210,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         case .paper, .refused: break   // drawn live, as a job from before the stamp
         }
 
-        try book.update { root in root["settings"] = .object(Self.now) }
+        try book.edit(.test) { root in root["settings"] = .object(Self.now) }
         let real = try await issue("J-2", 20)
         guard case .object(let vat)? = real["vat"] else { return XCTFail("not stamped with real settings") }
         XCTAssertEqual(vat["percent"], .number(20))
@@ -230,7 +230,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
                                         "date": .string("2026-11-28"), "price": .number(100), "currency": .string("SAR"),
                                         "invoiceNumber": .string("INV-2026-0009"), "rev": .number(1)]
         let stamped = try await Self.stamp(.object(job), onTop, engine)
-        try book.update { root in
+        try book.edit(.test) { root in
             root["settings"] = .object(["settingsLostAt": .string("2026-12-07T09:00:00.000Z"),
                                         "invNumNext": .number(10), "invNumYear": .number(2026)])
             guard case .array(var rows)? = root["printLog"] else { return }
@@ -262,7 +262,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
                                         "date": .string("2026-11-28"), "price": .number(100), "currency": .string("SAR"),
                                         "invoiceNumber": .string("INV-2026-0010"), "rev": .number(1)]
         let stamped = try await Self.stamp(.object(job), onTop, engine)
-        try book.update { root in
+        try book.edit(.test) { root in
             root["settings"] = .object(["settingsLostAt": .string("2026-12-07T09:00:00.000Z"),
                                         "invNumNext": .number(11), "invNumYear": .number(2026)])
             guard case .array(var rows)? = root["printLog"] else { return }
@@ -272,7 +272,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         let n = try await issue("T-2", 40)
         guard case .object(let kept)? = n["issued"] else { return XCTFail("no snapshot") }
         XCTAssertNil(kept["zatcaQr"], "the switch was unknown, not off: no mark")
-        try book.update { root in root["settings"] = .object(Self.now) }   // the shop's settings, ZATCA on, back
+        try book.edit(.test) { root in root["settings"] = .object(Self.now) }   // the shop's settings, ZATCA on, back
         guard case .string(let id)? = n["id"],
               case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "T-2", noteId: id, language: "en") else {
             return XCTFail("no paper")
@@ -283,7 +283,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
     /// A note issued without a tax keeps no VAT number or address: the
     /// total alone, now and on every reprint.
     func testANoteWithoutATaxKeepsNoSeller() async throws {
-        try book.update { root in root["settings"] = .object(["cnNumNext": .number(3), "cnNumYear": .number(2026)]) }
+        try book.edit(.test) { root in root["settings"] = .object(["cnNumNext": .number(3), "cnNumYear": .number(2026)]) }
         let n = try await issue("J-2", 60)
         guard case .object(let kept)? = n["issued"] else { return XCTFail("no snapshot") }
         XCTAssertNil(kept["vatNumber"]); XCTAssertNil(kept["shopAddress"])
@@ -292,7 +292,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
     /// A synced `vat` lib refuses (it does not add up) is no stamp on the
     /// phone either: no VAT block, no QR.
     func testAStampLibRefusesIsReadAsNone() async throws {
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
             o["creditNotes"] = .array([.object(["id": .string("CN-bad"), "amount": .number(50),
                                                 "issuedAt": .string("2026-12-01T10:00:00.000Z"),
@@ -316,11 +316,11 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         XCTAssertEqual(k["zatcaQr"], .string("1"))
         var off = Self.now
         off["enableZatca"] = .bool(false)
-        try book.update { root in root["settings"] = .object(off) }
+        try book.edit(.test) { root in root["settings"] = .object(off) }
         let without = try await issue("J-1", 20)
         guard case .object(let k2)? = without["issued"] else { return XCTFail("no snapshot") }
         XCTAssertEqual(k2["zatcaQr"], .string("0"))
-        try book.update { root in root["settings"] = .object(Self.now) }   // ZATCA back on
+        try book.edit(.test) { root in root["settings"] = .object(Self.now) }   // ZATCA back on
         guard case .string(let a)? = withQr["id"], case .string(let b)? = without["id"],
               case .paper(let first, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: a, language: "en"),
               case .paper(let second, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: b, language: "en") else {
@@ -333,7 +333,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
     /// A note the phone issued before snapshots, on an unlinked job, reprints
     /// the customer it printed then (the job's `client` text), not the project.
     func testANoteWithoutASnapshotReprintsItsOldCustomer() async throws {
-        try book.update { root in
+        try book.edit(.test) { root in
             guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[1] else { return }
             o["client"] = .string("Ahmed")
             o["creditNotes"] = .array([.object(["id": .string("CN-pre"), "amount": .number(10),

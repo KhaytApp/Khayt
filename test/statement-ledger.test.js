@@ -178,15 +178,16 @@ test('money held before the log is ONE combined entry; a log that does not add u
   assert.equal(M2.closing, owing([o], c));
 });
 
-test('clearing a payment empties the log; a correction down nets on its day; after-void money is not logged', () => {
+test('clearing a payment is a dated reversal in the log; a correction down nets on its day; after-void money is not logged', () => {
   const c = ctx();
   const o = { id: 'L', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 300 };
   P.recordPayment(o, { amount: 200, paidAt: '2026-01-10' }, { settings: c.settings });
-  P.recordPayment(o, { amount: 150, paidAt: '2026-01-12' }, { settings: c.settings });
+  P.recordPayment(o, { amount: 150, paidAt: '2026-01-12' }, { settings: c.settings, today: '2026-01-12' });
   assert.deepEqual(o.paymentLog.map((e) => e.amount), [200, -50]);
   assert.equal(SD.statementLedger('C1', [o], c, {}).closing, 150);
-  P.clearPayment(o, { settings: c.settings });
-  assert.deepEqual(o.paymentLog, []);
+  // #3108 phase 2: the payment keeps its day; the clearing is its own entry, on the day it was made.
+  P.clearPayment(o, { settings: c.settings, today: '2026-02-03' });
+  assert.deepEqual(o.paymentLog.map((e) => [e.at, e.amount, e.why || null]), [['2026-01-10', 200, null], ['2026-01-12', -50, 'lowered'], ['2026-02-03', -150, 'cleared']]);
   assert.equal(SD.statementLedger('C1', [o], c, {}).closing, 300);
   const v = { id: 'V', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 100, voidedAt: '2026-01-06' };
   P.recordPayment(v, { amount: 100, paidAt: '2026-01-07' }, { settings: c.settings, received: true });

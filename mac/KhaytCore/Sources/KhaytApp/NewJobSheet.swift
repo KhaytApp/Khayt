@@ -58,9 +58,6 @@ struct NewJobSheet: View {
                 sectionTitle("mac.job")
                 who
             }
-            if let agreementNote {
-                Text(agreementNote).font(.caption).foregroundStyle(.secondary)
-            }
             // ── MAY THIS BE SOLD? — asked before the quote or job exists ──
             //
             // The job's inspector and the product sheet already said so; a
@@ -154,9 +151,9 @@ struct NewJobSheet: View {
     /// cannot ask it a question in the middle of a body.
     @State private var platforms: [KhaytEngine.Platform] = []
     @State private var platformId = ""
-    /// "Price agreement applied" — said once, under the customer, when
-    /// choosing them changed a figure in the cart.
-    @State private var agreementNote: String?
+    /// What the total carries in tax (`Shop.taxSplit`, lib/tax.js), worked out with the total; nil for
+    /// a shop that is not registered.
+    @State private var quotedTax: TaxSplit?
     @FocusState private var focused: Bool
 
     /// One part, as this screen collects it.
@@ -399,7 +396,7 @@ struct NewJobSheet: View {
 
     private var header: some View {
         HStack {
-            Text(shop.words.callIt(preferQuote ? "mac.new_quote" : "mac.new_job")).font(.headline)
+            Text(shop.words.callIt(preferQuote ? "mac.new_quote" : "mac.new_job")).font(TypeScale.title())
             Spacer()
         }
         .padding(18)
@@ -408,7 +405,7 @@ struct NewJobSheet: View {
     /// A part field under its name.
     private func named<Field: View>(_ key: String, @ViewBuilder _ field: () -> Field) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(shop.words.callIt(key)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt(key)).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
             // One height for all five, so the names sit on one line: a picker
             // is a few points shorter than a text field and its name dropped.
             field().frame(height: 24)
@@ -506,7 +503,7 @@ struct NewJobSheet: View {
             if nothingToCost, let product {
                 Text(shop.words.callIt("mac.product_not_costed",
                                        ["product": .string(product.anyName())]))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -522,7 +519,7 @@ struct NewJobSheet: View {
                             HStack(spacing: 8) {
                                 Text(Money.grams(TypedNumber.parse(part.grams) ?? 0) + " " + shop.words.callIt("common.grams")
                                      + " · " + Money.quantity(TypedNumber.parse(part.hours) ?? 0) + " " + shop.words.callIt("common.hours"))
-                                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                                     .lineLimit(1)
                                 FigureSourceLabel(shop: shop, source: source, note: part.sourceNote)
                             }
@@ -531,12 +528,16 @@ struct NewJobSheet: View {
                     Text("×\(part.qty)").foregroundStyle(.secondary).monospacedDigit()
                     Spacer()
                     if let agreed = part.agreedPrice {
-                        // The agreed figure IS the price of this line; the
-                        // cost it replaced is said small beside it.
-                        Text(Money.figure(agreed * Double(part.qty)))
+                        // The agreed figure IS the price of this line, and says so; the calculated
+                        // figure it replaced is named beside it, and tinted when the agreement sells
+                        // the part below it (UI review Dec 13, J1: "45.00 · 127.18" said neither).
+                        let line = Self.agreedLine(agreed: agreed, calculated: part.cost, qty: part.qty)
+                        Text(Money.figure(line.agreed))
                             .monospacedDigit()
-                        Text(shop.words.callIt("ce.pl_autofill") + " · " + Money.figure(part.cost * Double(part.qty)))
-                            .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
+                        Text(shop.words.callIt("mac.agreed_price") + " · "
+                             + shop.words.callIt("pe.price_is_base") + " " + Money.figure(line.calculated))
+                            .font(TypeScale.caption()).monospacedDigit()
+                            .foregroundStyle(line.below ? Khayt.attention : Khayt.faint)
                     } else {
                         Text(Money.figure(part.cost * Double(part.qty)))
                             .monospacedDigit().foregroundStyle(.secondary)
@@ -578,7 +579,7 @@ struct NewJobSheet: View {
                 Text(Money.figure(componentsCost)).monospacedDigit().foregroundStyle(.secondary)
             }
             Text(shop.words.callIt("mac.job_components_hint"))
-                .font(.caption).foregroundStyle(Khayt.faint)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 2)
@@ -614,7 +615,7 @@ struct NewJobSheet: View {
                 if drafting {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small)
-                        Text(shop.words.callIt("mac.drafting")).font(.caption)
+                        Text(shop.words.callIt("mac.drafting")).font(TypeScale.caption())
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -624,15 +625,15 @@ struct NewJobSheet: View {
                 if !assumptions.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(shop.words.callIt("mac.it_assumed"))
-                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            .font(TypeScale.caption(weight: .semibold)).foregroundStyle(.secondary)
                         ForEach(assumptions, id: \.self) { note in
-                            Text("• " + note).font(.caption).foregroundStyle(.secondary)
+                            Text("• " + note).font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
                 if let aiProblem {
-                    Text(aiProblem).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(aiProblem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -737,13 +738,13 @@ struct NewJobSheet: View {
                     Color.clear.frame(height: 0)
                     HStack(spacing: 6) {
                         Text(shop.words.callIt("cat.pick_tier"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         ForEach(Shop.tiers(of: product)) { tier in
                             Button {
                                 margin = tier.margin
                             } label: {
                                 Text(verbatim: "\(tier.label) \(Money.quantity(tier.margin))%")
-                                    .font(.caption)
+                                    .font(TypeScale.caption())
                             }
                             .buttonStyle(.bordered)
                             // The one in force is shown as chosen, so a shop
@@ -803,14 +804,14 @@ struct NewJobSheet: View {
                             ["n": .number(Double(c.count)),
                              "pct": .number(median),
                              "material": .string(c.material)]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         // The figure is a margin on PRICE; the field is a
                         // markup on cost (`lib/pricing.js`). Typing the
                         // median in priced 30% as 23.1%, so the field gets
                         // the markup that earns it.
                         if let markup = c.suggestedMarkup, abs(margin - markup) >= 0.05 {
                             Button(shop.words.callIt("mac.use_it")) { margin = markup }
-                                .buttonStyle(.link).font(.caption)
+                                .buttonStyle(.link).font(TypeScale.caption())
                         }
                         // The OPTIONAL second opinion. The median above was
                         // computed here with nothing sent anywhere; this asks a
@@ -820,7 +821,7 @@ struct NewJobSheet: View {
                             Button(shop.words.callIt("mac.ask_what_to_charge")) {
                                 Task { await advise() }
                             }
-                            .buttonStyle(.link).font(.caption)
+                            .buttonStyle(.link).font(TypeScale.caption())
                             .disabled(advising)
                         }
                         if advising { ProgressView().controlSize(.small) }
@@ -831,7 +832,7 @@ struct NewJobSheet: View {
             if let advice {
                 GridRow {
                     Color.clear.frame(height: 0)
-                    Text(advice).font(.caption).foregroundStyle(.secondary)
+                    Text(advice).font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -934,7 +935,7 @@ struct NewJobSheet: View {
                                 line.pct.map { Money.fieldValue($0) + "%" }
                                     ?? Money.figure(line.amount ?? 0)
                             }.joined(separator: " + "))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -1012,7 +1013,7 @@ struct NewJobSheet: View {
                                     Text(shop.words.callIt("mac.extra_fee_from", [
                                         "platform": .string(platforms.first(where: { $0.id == from })?.name ?? from),
                                     ]))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 }
                             }
                             .padding(.leading, 4)
@@ -1020,7 +1021,7 @@ struct NewJobSheet: View {
                     }
                     if extraLines.contains(where: \.isPercent) {
                         Text(shop.words.callIt("mac.extra_fee_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: 420, alignment: .leading)
                     }
@@ -1053,12 +1054,7 @@ struct NewJobSheet: View {
     @ViewBuilder private var breakdown: some View {
         let sum = Self.breakdownSum(parts)
         if sum.m + sum.k + sum.l + sum.b > 0 {
-            HStack(spacing: 14) {
-                chip("calc.bd.material", sum.m)
-                chip("calc.bd.machine", sum.k)
-                chip("calc.bd.labor", sum.l)
-                chip("calc.bd.buffer", sum.b)
-            }
+            CostBreakdownRow(shop: shop, material: sum.m, machine: sum.k, labour: sum.l, buffer: sum.b)
         }
     }
 
@@ -1075,51 +1071,40 @@ struct NewJobSheet: View {
         }
     }
 
-    private func chip(_ key: String, _ value: Double) -> some View {
-        HStack(spacing: 4) {
-            Text(shop.words.callIt(key)).foregroundStyle(.secondary)
-            Text(Money.figure(value)).monospacedDigit()
-        }
-        .font(.caption)
-        // One line, always. A label that wraps inside a row whose height the
-        // window is measuring is the shape that crashed this app once — see
-        // `SidebarLayoutTests`. Four of these across a 560pt sheet is a
-        // comfortable fit until somebody quotes six figures, and then they
-        // shrink rather than fold.
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-    }
-
     /// What it comes to, said once and plainly.
     private var total: some View {
         HStack(spacing: 8) {
             Text(shop.words.callIt("common.total")).foregroundStyle(.secondary)
-            Text(quoted.map { Money.figure($0.total) } ?? "—")
-                .font(.title2.weight(.semibold)).monospacedDigit()
-            // A customer kept in another currency is quoted in theirs: said,
-            // so the figure is never read as the shop's money.
-            if quoted != nil, let quotedCurrency, quotedCurrency != shop.currency {
-                Text(verbatim: quotedCurrency).font(.callout).foregroundStyle(.secondary)
+            // In its currency, always (UI review Dec 13, J2): a customer kept in another currency is
+            // quoted in theirs, and the mark says which, so the figure is never read as the shop's money.
+            let currency = quotedCurrency ?? shop.currency
+            Text(quoted.map { Money.text($0.total, currency, digits: CurrencyDigits.minor(currency)) } ?? "—")
+                .font(TypeScale.title(weight: .semibold)).monospacedDigit()
+            // What the total carries in tax, as the job page says it: inside the price, or on top.
+            if let line = Self.taxLine(split: quotedTax, mode: shop.taxProfile?.mode,
+                                       name: shop.taxProfile.map { Shop.taxLabel($0.name, words: shop.words) },
+                                       currency: currency, words: shop.words) {
+                Text(line).font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
             }
             if let quoted, quoted.differsFromComputed, let computed = quoted.computedTotal {
                 // A rounded or typed total never passes for a calculated one.
                 Text(shop.words.callIt(quoted.priceSource == "override" ? "pe.price_is_override" : "pe.price_is_rounded")
                      + " · " + shop.words.callIt("pe.price_is_base") + " " + Money.figure(computed))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
             }
             if let quoted, quoted.discountAmount > 0 {
                 Text("−" + Money.figure(quoted.discountAmount))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
             }
             if let quoted, quoted.rushFee > 0 {
                 Text("+" + Money.figure(quoted.rushFee) + " " + shop.words.callIt("calc.rush_fee"))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
             }
             // The shop's fixed costs by the print hour — in the total, marked
             // up, and said here so the shop sees why the price moved.
             if let quoted, let overhead = quoted.overhead, overhead > 0 {
                 Text(shop.words.callIt("calc.bd.overhead") + " " + Money.figure(overhead))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
             }
             // THE SHOP'S MINIMUM ORDER. Settings has always saved it and only
             // the other app's calculator read it: here a job was quoted under
@@ -1127,13 +1112,13 @@ struct NewJobSheet: View {
             // may have its reasons — never a refusal.
             if let quoted, let min = Self.belowMinimum(total: quoted.total, settings: shop.settingsDict) {
                 Text(shop.words.callIt("calc.min_order_warn", ["min": .string(Money.figure(min))]))
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
             }
             // Percentage fees too high to build into the price (the rule's
             // cap): the shop keeps less than this total reads as, so say so.
             if let quoted, quoted.feeWarning == "fees-too-high" {
                 Text(shop.words.callIt("calc.fee_pct_too_high", ["pct": .number(quoted.feePct ?? 0)]))
-                    .font(.callout).foregroundStyle(Khayt.late)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.late)
             }
         }
     }
@@ -1148,10 +1133,10 @@ struct NewJobSheet: View {
                 SaveProblem(text: shop.words.callIt("mac.price_not_read"))
             } else if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention).lineLimit(2)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention).lineLimit(2)
             } else if let note = Self.footerNote(parts: parts.count, pending: draft.isComplete,
                                                  justAdded: addedOnSave) {
-                Text(shop.words.callIt(note)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(shop.words.callIt(note)).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
             // Escape used to throw a five-part job away in one keypress.
@@ -1241,7 +1226,6 @@ struct NewJobSheet: View {
         // customer is picked; here the customer is usually picked first.
         if let agreed = await shop.agreedPrices(for: [next.name], clientId: clientId).first ?? nil {
             next.agreedPrice = agreed
-            agreementNote = shop.words.callIt("ce.pl_autofill")
         }
         parts.append(next)
     }
@@ -1254,19 +1238,15 @@ struct NewJobSheet: View {
     /// margin (`lib/price-agreements.js`). A part with no agreement for this
     /// customer loses one a previous customer left on it.
     private func customerChosen(_ chosen: String?) async {
-        agreementNote = nil
         guard let chosen, let client = shop.clients.first(where: { $0.id == chosen }) else {
             for i in parts.indices { parts[i].agreedPrice = nil }
             return
         }
         if client.defaultDiscount > 0 { discountPct = client.defaultDiscount }
         let prices = await shop.agreedPrices(for: parts.map(\.name), clientId: chosen)
-        var applied = 0
         for (i, price) in prices.enumerated() where i < parts.count {
             parts[i].agreedPrice = price
-            if price != nil { applied += 1 }
         }
-        if applied > 0 { agreementNote = shop.words.callIt("ce.pl_autofill") }
     }
 
     /// Ask what this shop has made on jobs in this material.
@@ -1338,10 +1318,27 @@ struct NewJobSheet: View {
     private func reprice() async {
         let input = jobInput(asQuote: preferQuote)
         takeable = await shop.canTakeNewJob(input)
-        guard !parts.isEmpty else { quoted = nil; quotedCurrency = nil; return }
+        guard !parts.isEmpty else { quoted = nil; quotedCurrency = nil; quotedTax = nil; return }
         let preview = await shop.previewNewJob(input)
         quoted = preview?.quote
         quotedCurrency = preview?.currency
+        if let total = preview?.quote.total { quotedTax = await shop.taxSplit(total) } else { quotedTax = nil }
+    }
+
+    /// A part row's figures at its quantity: the agreed price, the calculated one it replaced, and
+    /// whether the agreement sells it below that (more than half a cent).
+    static func agreedLine(agreed: Double, calculated: Double, qty: Int) -> (agreed: Double, calculated: Double, below: Bool) {
+        let a = agreed * Double(qty), c = calculated * Double(qty)
+        return (a, c, a < c - 0.005)
+    }
+
+    /// The total's tax line: "Includes VAT 5.87 SAR" when the tax is inside the price, "+ VAT 6.75 SAR"
+    /// when it goes on top; nil for a shop with no registered tax, or no tax in this total.
+    static func taxLine(split: TaxSplit?, mode: TaxProfile.Mode?, name: String?, currency: String, words: Words) -> String? {
+        guard let split, let mode, let name, split.taxTotal >= 0.005 else { return nil }
+        let amount = Money.text(split.taxTotal, currency, digits: CurrencyDigits.minor(currency))
+        let key = mode == .inclusive ? "mac.total_includes_tax" : "mac.total_plus_tax"
+        return words.callIt(key, ["name": .string(name), "amount": .string(amount)])
     }
 
     /// The shop's minimum order amount when `total` is under it, else nil.
@@ -1385,5 +1382,45 @@ struct NewJobSheet: View {
         }
         await shop.createJob(jobInput(asQuote: asQuote), sheetKey: sheetKey)
         if shop.moveProblem == nil { shop.takingAJob = false } else { problem = shop.moveProblem }
+    }
+}
+
+/// Where a new job's cost went, before margin: four figures in one row (the
+/// new job sheet's breakdown). A view of its own, taking the figures as
+/// values, so the UI review can shoot it with six-figure amounts (C2b batch 9).
+struct CostBreakdownRow: View {
+    let shop: Shop
+    let material: Double
+    let machine: Double
+    let labour: Double
+    let buffer: Double
+
+    var body: some View {
+        HStack(spacing: 14) {
+            chip("calc.bd.material", material)
+            chip("calc.bd.machine", machine)
+            chip("calc.bd.labor", labour)
+            chip("calc.bd.buffer", buffer)
+        }
+    }
+
+    private func chip(_ key: String, _ value: Double) -> some View {
+        HStack(spacing: 4) {
+            Text(shop.words.callIt(key)).foregroundStyle(.secondary)
+                .truncationMode(.tail)
+            // The money is never the part that is cut (C2b batch 9): the
+            // figure keeps its width and the word gives way first.
+            Text(Money.figure(value)).monospacedDigit()
+                .fixedSize().layoutPriority(1)
+        }
+        .font(TypeScale.caption())
+        // One line, always. A label that wraps inside a row whose height the
+        // window is measuring is the shape that crashed this app once — see
+        // `SidebarLayoutTests`. Four of these across a 560pt sheet is a
+        // comfortable fit until somebody quotes six figures, and then they
+        // shrink rather than fold — never under the label role
+        // (ShrinkFloorTests), and then the word, not the figure, is cut.
+        .lineLimit(1)
+        .minimumScaleFactor(0.91)
     }
 }

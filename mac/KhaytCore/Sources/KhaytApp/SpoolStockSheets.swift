@@ -30,8 +30,8 @@ struct StockAdjustSheet: View {
     var body: some View {
         SheetFrame(width: 440) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("inv.adjust_title")).font(.headline)
-                Text(spool.label(shop.words, unit: shop.unit(of: spool))).font(.callout)
+                Text(shop.words.callIt("inv.adjust_title")).font(TypeScale.title())
+                Text(spool.label(shop.words, unit: shop.unit(of: spool))).font(TypeScale.body())
                     .foregroundStyle(.secondary).lineLimit(1)
             }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -61,16 +61,16 @@ struct StockAdjustSheet: View {
             }
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Khayt.attention).font(.callout)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.body())
             }
             DetailSection(shop.words.callIt("inv.adj_history")) {
                 if history.isEmpty {
-                    Text(shop.words.callIt("mac.adj_none")).font(.callout).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("mac.adj_none")).font(TypeScale.body()).foregroundStyle(.secondary)
                 } else {
                     ForEach(history) { row in
                         HStack(spacing: 10) {
                             Text(row.date.isEmpty ? "\u{2014}" : row.date)
-                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                                 .frame(width: 84, alignment: .leading)
                             let added = row.text("type") == "add"
                             Text(verbatim: (added ? "+" : "\u{2212}")
@@ -128,8 +128,8 @@ struct DryingLogSheet: View {
     var body: some View {
         SheetFrame(width: 520) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("inv.dry_log")).font(.headline)
-                Text(spool.label(shop.words, unit: shop.unit(of: spool))).font(.callout)
+                Text(shop.words.callIt("inv.dry_log")).font(TypeScale.title())
+                Text(spool.label(shop.words, unit: shop.unit(of: spool))).font(TypeScale.body())
                     .foregroundStyle(.secondary).lineLimit(1)
             }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -162,17 +162,17 @@ struct DryingLogSheet: View {
             }
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Khayt.attention).font(.callout)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.body())
             }
             Divider()
             if log.isEmpty {
                 Text(shop.words.callIt("mac.dry_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 0) {
                     ForEach(log) { row in
                         HStack(spacing: 10) {
-                            Text(row.date).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            Text(row.date).font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                                 .frame(width: 84, alignment: .leading)
                             Text(row.number("tempC").map { Money.quantity($0, decimals: 0) + "\u{00B0}C" } ?? "\u{2014}")
                                 .monospacedDigit().frame(width: 60, alignment: .leading)
@@ -238,8 +238,8 @@ struct TransferStockSheet: View {
     var body: some View {
         SheetFrame(width: 440) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("inv.transfer_title")).font(.headline)
-                Text(spool.label(shop.words, unit: shop.unit(of: spool))).font(.callout)
+                Text(shop.words.callIt("inv.transfer_title")).font(TypeScale.title())
+                Text(spool.label(shop.words, unit: shop.unit(of: spool))).font(TypeScale.body())
                     .foregroundStyle(.secondary).lineLimit(1)
             }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -267,11 +267,11 @@ struct TransferStockSheet: View {
                 }
             }
             Text(shop.words.callIt("inv.transfer_split_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Khayt.attention).font(.callout)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.body())
             }
         } footer: {
             HStack {

@@ -22,6 +22,10 @@ test('icon() returns empty string for an unknown name — never a broken tag', (
   assert.equal(icon(null), '');
 });
 
+test('icon() reads PATHS\' own glyphs only: an inherited name is unknown, not stringified into the SVG', () => {
+  for (const n of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) assert.equal(icon(n), '', n);
+});
+
 test('every declared glyph produces a well-formed single <svg>', () => {
   for (const name of Object.keys(PATHS)) {
     const out = icon(name);

@@ -62,6 +62,20 @@ extension Snapshot {
                  caption: "Settings \u{25B8} Khayt Cloud: Back up the book off this Mac every night"),
     ]
 
+    /// The website's Mac windows (khaytapp.com: hero and board Dec 14, calculator and inventory Dec 21),
+    /// taken in the same run and listed in the same manifest with `"article": "site"`. Kept apart from `helpSlots`, which are the twelve the help articles
+    /// have room for. Both are the REAL main window photographed by `screencapture`, never an offscreen
+    /// render: the old hero was one, and its selected sidebar row came out blue with no icon and no label.
+    static let siteSlots: [HelpSlot] = [
+        HelpSlot(key: "site/home-hero", caption: "The main window on Today, with the sample shop"),
+        HelpSlot(key: "site/board", caption: "The production board, with the sample shop's jobs"),
+        HelpSlot(key: "site/calculator", caption: "The calculator, pricing a 120 g, 4.5-hour print"),
+        HelpSlot(key: "site/inventory", caption: "Inventory: what to order, consumables and the price on the shelf"),
+    ]
+
+    /// The main window's size for the website's pictures, in points: the hero's 1920 × 1172 shape.
+    static let siteWindow = CGSize(width: 1280, height: 781)
+
     /// The made-up printer's address: TEST-NET-1, reserved for documentation.
     static let helpPrinterHost = "192.0.2.10"
     /// The Mac's address the pairing card shows (TEST-NET, RFC 5737).
@@ -79,6 +93,27 @@ extension Snapshot {
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: row) else { return nil }
         return try? JSONDecoder().decode(KhaytEngine.FoundPrinter.self, from: data)
+    }
+
+    /// The website's pictures show the sample shop at work: Today counts the
+    /// book's printing jobs ("5 printing"), while its Machines card lists only
+    /// what the printers themselves report, and the sample's printers are made
+    /// up and never answer, so the hero said "Nothing is printing" under
+    /// "5 printing". This puts a reading in place on each machine the book has
+    /// a printing job on, so both say the same thing. Only those machines: the
+    /// rest stay quiet, as a real floor's do. Cleared after each picture.
+    static func helpLiveReadings(_ shop: Shop, at now: Date = Date()) -> [Machine.ID: PrinterWatch.Reading] {
+        var out: [Machine.ID: PrinterWatch.Reading] = [:]
+        let jobs = TodayMachinesCard.printingJobs(shop)
+        for (i, id) in jobs.keys.sorted().enumerated() {
+            out[id] = PrinterWatch.Reading(
+                status: KhaytEngine.PrinterStatus(
+                    state: "printing", progress: [64, 27, 88, 41, 12][i % 5], progressSource: "layers",
+                    filename: "", timeRemaining: [1.4, 3.2, 0.6, 2.1, 4.5][i % 5] * 3600,
+                    tempNozzle: 215, tempBed: 60, type: "moonraker"),
+                problem: nil, at: now)
+        }
+        return out
     }
 
     /// A preset the sample does not have, for the calculator's Cost rates.
@@ -128,6 +163,7 @@ extension Snapshot {
             SpoolSheet.pretendNew = nil
             Calculator.pretendOpening = nil
             PairAPhone.pretendReachable = false
+            shop.printers.clearReadingsForTesting()
         }
 
         func say(_ line: String) { FileHandle.standardError.write(Data("help: \(line)\n".utf8)) }
@@ -142,8 +178,20 @@ extension Snapshot {
             await settle()
             return await helpScreencapture(main.windowNumber, to: url)
         }
+        /// The main window at the website's size, on one place in the app.
+        func siteWindow(to url: URL, place: () -> Void) async -> Bool {
+            guard let main else { return false }
+            let was = main.frame
+            main.setContentSize(NSSize(width: Self.siteWindow.width, height: Self.siteWindow.height))
+            place()
+            await settle()
+            let ok = await mainWindow(to: url)
+            main.setFrame(was, display: true)
+            await settle()
+            return ok
+        }
 
-        for slot in helpSlots {
+        for slot in helpSlots + siteSlots {
             let url = langDir.appending(path: slot.file)
             // lock: system — the DEBUG-only help runner replacing its own picture in
             // KHAYT_SNAPSHOT_DIR before retaking it; never the book or the shop's files.
@@ -227,6 +275,32 @@ extension Snapshot {
                                 size: CGSize(width: 620, height: 520), to: url)
                 shop.closePairing()
                 PairAPhone.pretendReachable = false
+
+            case "site/home-hero":
+                for (id, reading) in helpLiveReadings(shop) { shop.printers.setReadingForTesting(id, reading) }
+                ok = await siteWindow(to: url) { shop.shelf = .dashboard }
+                shop.printers.clearReadingsForTesting()
+
+            case "site/board":
+                ok = await siteWindow(to: url) {
+                    shop.shelf = .jobs(nil)
+                    shop.jobsLayout = .board
+                    shop.selectJobs([])
+                }
+                note(slot, "every job, laid out as the board")
+
+            case "site/calculator":
+                // The sample's own presets, a part filled in, so the price is worked out.
+                Calculator.pretendOpening = (presetId: shop.presets.first?.id ?? "", grams: "120", hours: "4.5")
+                ok = await siteWindow(to: url) { shop.shelf = .calculator }
+                Calculator.pretendOpening = nil
+                shop.shelf = .jobs(nil)
+                if shop.presets.isEmpty { note(slot, "the sample has no preset; the calculator's own rates") }
+
+            case "site/inventory":
+                ok = await siteWindow(to: url) { shop.shelf = .inventory }
+                shop.shelf = .jobs(nil)
+                note(slot, "the Inventory page from its top; the sample's \(shop.spools.count) spools")
 
             case "backup/offsite":
                 ok = await host(Form { OffsiteBackupSettings(shop: shop) }.formStyle(.grouped),
@@ -368,10 +442,10 @@ extension Snapshot {
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         let old = manifest["slots"] as? [[String: Any]] ?? []
         var slots: [[String: Any]] = []
-        for slot in helpSlots {
+        for slot in helpSlots + siteSlots {
             var entry = old.first { $0["key"] as? String == slot.key } ?? [:]
             entry["key"] = slot.key
-            entry["article"] = slot.article
+            entry["article"] = siteSlots.contains { $0.key == slot.key } ? "site" : slot.article
             entry["screen"] = slot.caption
             var files = entry["files"] as? [String: Any] ?? [:]
             if let d = done[slot.key] {
@@ -391,7 +465,7 @@ extension Snapshot {
                                                      options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         else { return }
         try? data.write(to: url)
-        FileHandle.standardError.write(Data("help: wrote manifest.json (\(done.count) of \(helpSlots.count) in \(lang))\n".utf8))
+        FileHandle.standardError.write(Data("help: wrote manifest.json (\(done.count) of \(helpSlots.count + siteSlots.count) in \(lang))\n".utf8))
     }
 }
 

@@ -196,7 +196,10 @@ extension LanServer {
         if path == "/api/suppliers" { return true }
         if let (id, rest) = restSegment(path, under: "/api/orders/"), !id.isEmpty {
             // "" is the job itself (`PATCH /api/orders/:id`), which the phone keys.
-            return ["", "payment", "shared", "ship", "shipped", "printed-outside", "edit", "revise"].contains(rest)
+            // "duplicate": a copy takes an invoice number, so a retry replays it (#3373).
+            // "qc-fail": a retry must not fail the job twice (its key is required there).
+            return ["", "payment", "shared", "ship", "shipped", "delivered", "printed-outside", "edit", "revise", "duplicate",
+                    "qc-fail"].contains(rest)
         }
         if let (id, rest) = restSegment(path, under: "/api/waiting-list/"), !id.isEmpty { return rest == "take" }
         if let (id, rest) = restSegment(path, under: "/api/machines/care/"), !id.isEmpty {
@@ -211,7 +214,8 @@ extension LanServer {
         guard ["POST", "PATCH", "PUT", "DELETE"].contains(method.uppercased()) else { return false }
         // A new job too (Dev Hub, Dec 4): a duplicate is money owed twice.
         if path == "/api/expense" || path == "/api/orders" { return true }
-        if let (id, rest) = restSegment(path, under: "/api/orders/"), !id.isEmpty { return rest == "payment" }
+        // And a copy of a job: a new receivable each time it runs (#3373).
+        if let (id, rest) = restSegment(path, under: "/api/orders/"), !id.isEmpty { return rest == "payment" || rest == "duplicate" }
         return false
     }
 

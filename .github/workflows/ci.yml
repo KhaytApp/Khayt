@@ -58,6 +58,9 @@ jobs:
     name: Changelog entry
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
+    # A check that takes seconds. Without a limit a stuck runner holds it for
+    # GitHub's default 6 h, and Linux minutes count against the monthly cap.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
@@ -79,6 +82,9 @@ jobs:
     name: DCO sign-off
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # A check that takes seconds. Without a limit a stuck runner holds it for
+    # GitHub's default 6 h, and Linux minutes count against the monthly cap.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
@@ -93,6 +99,9 @@ jobs:
   check:
     name: Syntax check
     runs-on: ubuntu-latest
+    # 10-11 min on main in Dec 2026 (four npm test runs of ~3 min). A hung test
+    # otherwise holds a Linux runner for GitHub's default 6 h.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 
@@ -593,6 +602,9 @@ jobs:
   mac-relevant:
     name: Does this touch the Mac app?
     runs-on: ubuntu-latest
+    # A check that takes seconds. Without a limit a stuck runner holds it for
+    # GitHub's default 6 h, and Linux minutes count against the monthly cap.
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
     steps:
@@ -613,7 +625,7 @@ jobs:
           # fixtures and vectors are read by named Mac tests.
           # test/ci-mac-relevant.test.js checks that every repo path the Mac tests
           # name matches this pattern, so a new one can't be missed silently.
-          pattern='^(mac/|lib/|main\.js$|renderer/(app-state\.js|index\.html|inventory\.js|invoice\.css|labels\.js|order-flows\.js|locales/)|test/fixtures/|docs/lan-device-keys\.vectors\.json$|docs/phone-pair\.vectors\.json$|docs/LAN_API\.md$|ios/KhaytCompanion/Services/BookWriter\.swift$|\.github/workflows/ci\.yml$)'
+          pattern='^(mac/|lib/|main\.js$|renderer/(app-state\.js|index\.html|inventory\.js|invoice\.css|labels\.js|order-flows\.js|locales/)|test/fixtures/|docs/lan-device-keys\.vectors\.json$|docs/phone-pair\.vectors\.json$|docs/LAN_API\.md$|ios/KhaytCompanion/Services/BookWriter\.swift$|scripts/write-synced-above-bill-vectors\.js$|\.github/workflows/ci\.yml$)'
           # A here-string, not `printf | grep -q`: under pipefail grep's early
           # exit can SIGPIPE printf on a long list and flip the answer.
           if grep -qE "$pattern" <<< "$files"; then run=true; else run=false; fi
@@ -643,6 +655,11 @@ jobs:
     # of this file, and the group only accepts this file from main. Variable
     # unset or 'false' = GitHub's macOS runners, as before.
     runs-on: ${{ (vars.LAPTOP_RUNNER_MAC == 'true' && github.event_name != 'pull_request') && fromJSON('["self-hosted","macOS","khayt-laptop"]') || 'macos-latest' }}
+    # 41-46 min on main in Dec 2026: the build 4-16 min, the tests 26-29. The
+    # two long steps have limits of their own below, so a hang fails THAT step
+    # with time left to keep its logs; this is the backstop for everything else.
+    # Without it a hang held a macOS runner (one of ~5) for GitHub's 6 h.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7
 
@@ -707,6 +724,7 @@ jobs:
       # first day, for a different reason.
       - name: Build the app and its extensions
         id: build
+        timeout-minutes: 40
         run: swift build --package-path mac/KhaytCore --build-tests -Xswiftc -enable-incremental-file-hashing
 
       - name: Keep this build for the next run
@@ -720,6 +738,7 @@ jobs:
       # process has one main thread, and in one process the whole suite queued
       # on it while the runner's other cores idled. See mac/test-shards.sh.
       - name: Mac app tests
+        timeout-minutes: 50
         run: bash mac/test-shards.sh
 
       # ── A TEST PROCESS THAT DIED, NOT A TEST THAT FAILED ──────────────────
@@ -760,5 +779,19 @@ jobs:
         with:
           name: mac-test-crash-reports
           path: crash-reports
+          if-no-files-found: ignore
+          retention-days: 3
+
+      # The three shard logs, whole. The step log prints a failing shard in
+      # full but a shard cut off by the time limit prints nothing at all, and a
+      # hang is exactly when the log is needed. Only when the job did not pass:
+      # three passing logs are ~80 MB (mac/test-shards.sh).
+      - name: Keep the test logs
+        if: failure() || cancelled()
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-test-logs-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/khayt-test-shards
           if-no-files-found: ignore
           retention-days: 3

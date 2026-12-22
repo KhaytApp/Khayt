@@ -13,9 +13,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d pedido está atrasado</string>
+			<string>%d trabalho está atrasado</string>
 			<key>other</key>
-			<string>%d pedidos estão atrasados</string>
+			<string>%d trabalhos estão atrasados</string>
 		</dict>
 	</dict>
 	<key>pulse.low_stock</key>
@@ -109,9 +109,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d pedido está atrasado</string>
+			<string>%d trabalho está atrasado</string>
 			<key>other</key>
-			<string>%d pedidos estão atrasados</string>
+			<string>%d trabalhos estão atrasados</string>
 		</dict>
 	</dict>
 	<key>needs.low.count</key>
@@ -464,6 +464,22 @@
 			<string>%d alteração neste iPhone aguardando o Mac.</string>
 			<key>other</key>
 			<string>%d alterações neste iPhone aguardando o Mac.</string>
+		</dict>
+	</dict>
+	<key>sync.refused</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 alteração recusada pelo Mac.</string>
+			<key>other</key>
+			<string>%d alterações recusadas pelo Mac.</string>
 		</dict>
 	</dict>
 </dict>

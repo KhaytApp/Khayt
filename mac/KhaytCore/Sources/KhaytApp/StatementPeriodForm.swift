@@ -45,10 +45,10 @@ struct StatementPeriodForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(w.callIt("cl.stmt_range_title", ["name": .string(name)])).font(.headline)
+            Text(w.callIt("cl.stmt_range_title", ["name": .string(name)])).font(TypeScale.title())
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(w.callIt("cl.stmt_period")).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                Text(w.callIt("cl.stmt_period")).font(TypeScale.body(weight: .medium)).foregroundStyle(.secondary)
                 Picker(w.callIt("cl.stmt_period"), selection: $preset) {
                     ForEach(Shop.statementPresets, id: \.id) { p in
                         Text(w.callIt(p.key)).tag(Optional(p.id))
@@ -69,7 +69,7 @@ struct StatementPeriodForm: View {
                 }
                 if badRange {
                     Text(w.callIt("cl.stmt_bad_range"))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                         .foregroundStyle(Khayt.late)
                         .padding(.horizontal, 8).padding(.vertical, 6)
                         .background(Khayt.late.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
@@ -77,7 +77,7 @@ struct StatementPeriodForm: View {
             }
 
             Text(w.callIt("cl.stmt_range_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
@@ -100,7 +100,7 @@ struct StatementPeriodForm: View {
 
     private func day(_ label: String, _ value: Binding<Date>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            Text(label).font(TypeScale.body(weight: .medium)).foregroundStyle(.secondary)
             DatePicker(label, selection: value, displayedComponents: .date)
                 .labelsHidden()
                 .datePickerStyle(.field)

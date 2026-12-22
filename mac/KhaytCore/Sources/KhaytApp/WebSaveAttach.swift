@@ -292,12 +292,12 @@ struct WebAttachPrompt: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: offer.isArchive ? "doc.zipper" : "cube.transparent")
-                    .font(.system(size: 30, weight: .light))
+                    .font(TypeScale.glyph(30, weight: .light))
                     .foregroundStyle(.tint)
                     .frame(width: 40)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(w.callIt("mac.sfw_attach_title"))
-                        .font(.headline)
+                        .font(TypeScale.title())
                     Text(w.callIt("mac.sfw_attach_body", ["file": .string(offer.name), "title": .string(offer.title)]))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -313,7 +313,7 @@ struct WebAttachPrompt: View {
                     Text(offer.title).lineLimit(1).truncationMode(.tail)
                 }
             }
-            .font(.callout)
+            .font(TypeScale.body())
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
@@ -324,12 +324,12 @@ struct WebAttachPrompt: View {
                                                      w.callIt("mac.sfw_attach_gone")].contains($0) } ?? false
             if !deadEnd {
                 Text(w.callIt(offer.isArchive ? "mac.sfw_attach_note_archive" : "mac.sfw_attach_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let problem = inbox.attachProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {

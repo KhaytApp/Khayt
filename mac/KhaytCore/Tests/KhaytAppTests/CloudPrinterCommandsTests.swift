@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import Testing
 import KhaytCore
 @testable import KhaytApp
@@ -17,11 +18,13 @@ struct CloudPrinterCommandsTests {
 
     static func event(_ id: String, verb: String = "pause", machine: String = "M1",
                       ago: TimeInterval = 10, saidAgo: TimeInterval? = nil, kind: String = "cmd-printer",
-                      key: Data = dek) throws -> CloudPrinterCommands.Event {
+                      key: Data = dek, by: CloudPrinterCommands.By? = .init(role: "operator", account: "acct-1"),
+                      receivedAgo: TimeInterval? = nil) throws -> CloudPrinterCommands.Event {
         let payload: [String: JSONValue] = ["id": .string(id), "machineId": .string(machine),
                                             "verb": .string(verb), "at": .string(stamp(saidAgo ?? ago))]
         let blob = try SyncCrypto.seal(payload, dek: key)
-        return .init(id: "ev-" + id, kind: kind, at: stamp(ago), ciphertext: blob)
+        return .init(id: "ev-" + id, kind: kind, at: stamp(ago), ciphertext: blob, by: by,
+                     receivedAt: receivedAgo.map { stamp($0) })
     }
 
     @Test("a fresh command runs, with stop meaning cancel")
@@ -29,9 +32,9 @@ struct CloudPrinterCommandsTests {
         let run = CloudPrinterCommands.commands(
             [try Self.event("c1"), try Self.event("c2", verb: "stop", machine: "M2"), try Self.event("c3", verb: "resume")],
             dek: Self.dek, now: Self.now, handled: [])
-        #expect(run == [.init(id: "c1", machineId: "M1", verb: .pause),
-                        .init(id: "c2", machineId: "M2", verb: .cancel),
-                        .init(id: "c3", machineId: "M1", verb: .resume)])
+        #expect(run == [.init(id: "c1", machineId: "M1", verb: .pause, role: "operator", account: "acct-1"),
+                        .init(id: "c2", machineId: "M2", verb: .cancel, role: "operator", account: "acct-1"),
+                        .init(id: "c3", machineId: "M1", verb: .resume, role: "operator", account: "acct-1")])
     }
 
     @Test("stale, from the future, or stamped stale by the phone: not run")
@@ -72,5 +75,45 @@ struct CloudPrinterCommandsTests {
         #expect(Set(restarted.handled.keys) == ["c1"])
         #expect(CloudPrinterCommands.commands([try Self.event("c1", verb: "stop")], dek: Self.dek, now: Self.now,
                                               handled: Set(restarted.handled.keys)).isEmpty)
+    }
+
+    /// A files answer of `n` rows, each with a name gzip cannot fold into the one before.
+    static func filesAnswer(_ n: Int) -> [String: JSONValue] {
+        let rows: [JSONValue] = (0..<n).map { i in
+            let h = SHA256.hash(data: Data("row-\(i)".utf8)).map { String(format: "%02x", $0) }.joined()
+            return .object(["id": .string("f\(i)"), "name": .string("plate-\(h).gcode.3mf"),
+                            "sendable": .bool(true), "findings": .array([])])
+        }
+        return ["ok": .bool(true), "files": .array(rows), "id": .string("c1"),
+                "printer": .object(["state": .string("idle"), "mayStart": .bool(true), "why": .null])]
+    }
+
+    @Test("a files answer over the cloud's 3 KB keeps its rows from the top and says how many it left out (#3529)")
+    func filesAnswerIsTrimmed() throws {
+        let small = Self.filesAnswer(2)
+        #expect(CloudPrinterCommands.fitting(small, dek: Self.dek) == small, "under the cap: sent whole")
+
+        let big = Self.filesAnswer(80)
+        #expect(!CloudPrinterCommands.fits(big, dek: Self.dek), "the fixture is over the cap")
+        let cut = try #require(CloudPrinterCommands.fitting(big, dek: Self.dek))
+        #expect(CloudPrinterCommands.fits(cut, dek: Self.dek))
+        guard case .array(let kept)? = cut["files"], case .array(let all)? = big["files"],
+              case .number(let left)? = cut["filesLeftOut"] else {
+            Issue.record("no files, or no filesLeftOut")
+            return
+        }
+        #expect(!kept.isEmpty && kept == Array(all.prefix(kept.count)), "rows from the top, in order")
+        #expect(Int(left) == 80 - kept.count)
+        #expect(cut["printer"] == big["printer"] && cut["id"] == big["id"], "the rest of the answer is kept")
+        // As many as fit: one more row would not.
+        var more = cut
+        more["files"] = .array(Array(all.prefix(kept.count + 1)))
+        more["filesLeftOut"] = .number(Double(80 - kept.count - 1))
+        #expect(!CloudPrinterCommands.fits(more, dek: Self.dek))
+
+        // Anything else too large is not sent at all.
+        let other: [String: JSONValue] = ["ok": .bool(false), "reason": .string(String(repeating: "x", count: 1)),
+                                          "note": .array(big["files"].map { [$0] } ?? [])]
+        #expect(CloudPrinterCommands.fitting(other, dek: Self.dek) == nil)
     }
 }

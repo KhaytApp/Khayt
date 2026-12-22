@@ -13,13 +13,155 @@ const OrderNew = () => global.KhaytOrderNew
 /** Voiding and crediting — lib/invoice-reversal.js, which the Mac writes with too. */
 const Reversal = () => global.KhaytInvoiceReversal
   || (typeof require === 'function' ? require('../lib/invoice-reversal.js') : null);
-function nextInvoiceNumber() {
+/* ONE ALLOCATOR (#3166 review). Every invoice and quote number is given by MAIN, inside its write
+   chain, on the newest book (lib/main/invoice-numbers.js, `hub:numbers`): the same chain the API's
+   approve and the customer's link number in, so two invoices can never take one number. This window
+   only applies the answer: the number, the job fields and the counters as written (its own copy of the
+   counters is never the one a number is drawn from; lib/store-io.js keeps main's on every save).
+   With no main at all (a unit test's page), the shared rule runs on this window's copy, as before. */
+const NUMBER_COUNTERS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear', 'invNumPrefix', 'invNumFormat', 'cnNumNext', 'cnNumYear'];
+function hasMainNumbers() {
+  return typeof window !== 'undefined' && !!(window.hubAPI && typeof window.hubAPI.numbers === 'function');
+}
+async function numbersFromMain(req) {
+  let r = await window.hubAPI.numbers(req);
+  // NO BOOK YET (a fresh install, before this window's first save lands): the window's own copy is
+  // saved first, then asked once more, so the first job or split on a new computer is numbered (#3178
+  // E2E). Only then: a book that EXISTS but cannot be read (store_unreadable) is never saved over.
+  if (r && r.ok === false && r.error === 'no_book_yet' && typeof flushSave === 'function') {
+    await flushSave();
+    r = await window.hubAPI.numbers(req);
+  }
+  if (!r || !r.ok) { const err = new Error((r && r.error) || 'numbers_failed'); err.result = r; throw err; }
+  for (const k of NUMBER_COUNTERS) if (r.counters && r.counters[k] !== undefined) settings[k] = r.counters[k];
+  return r;
+}
+async function nextInvoiceNumber() {
+  if (hasMainNumbers()) return (await numbersFromMain({ op: 'invoice', year: new Date().getFullYear() })).number;
   // The book goes in so the counter moves past numbers another computer on
   // this book already issued — settings, where the counter lives, never sync.
   const result = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(),
     typeof printLog !== 'undefined' ? printLog : undefined);
   saveAll();
   return result;
+}
+/** `n` invoice numbers at once, in one write of main's (a split's parts, a batch of recurring orders). */
+async function nextInvoiceNumbers(n) {
+  const count = Math.max(0, Math.floor(Number(n) || 0));
+  if (!count) return [];
+  if (hasMainNumbers()) return (await numbersFromMain({ op: 'invoices', count })).numbers.map((x) => x.number);
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(await nextInvoiceNumber());
+  return out;
+}
+/** The numbers a NEW job is built from, taken from main before the job exists (lib/order-new.js
+ *  newOrder `ctx.allocated`). Null without main: newOrder then allocates as before. */
+async function allocateForNewJob(asQuote) {
+  if (!hasMainNumbers()) return null;
+  const year = new Date().getFullYear();
+  if (asQuote) return { quoteSeq: (await numbersFromMain({ op: 'quote', year })).seq };
+  const r = await numbersFromMain({ op: 'invoice', year });
+  return { invoice: { number: r.number, seq4: r.seq4 } };
+}
+/**
+ * THE JOB AS SAVED, NUMBERED ONCE, by main (lib/order-new.js ensureInvoiceNumber on the book on disk):
+ * after a quote becomes an order (moved on, approved here, by the customer's link or the API). This
+ * window's change is saved first, so main reads the job as it now is. Idempotent: a job that already
+ * has a number keeps it, so a re-read that failed, or two paths at once, never give it a second one.
+ */
+const _ensuring = new Map();
+/**
+ * AT LAUNCH: every job whose ask for a number failed (marked `pendingNumber`) is asked again, once each.
+ */
+async function sweepUnnumbered() {
+  if (!hasMainNumbers()) return 0;
+  const N = OrderNew();
+  if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
+  // ONLY jobs a failed ask marked (pendingNumber), never every job the rule calls owed: the Mac does not
+  // number old jobs on open either (Shop+Jobs.swift), and a 2024 job must not take a number from today.
+  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
+  let n = 0;
+  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  return n;
+}
+/**
+ * PHONE JOBS FROM THE CLOUD (Dev Hub, Dec 18). A job a phone made offline arrives marked `numberOwed`;
+ * the merge runs in this window, which never draws a number itself, so each is asked of main, on the
+ * book as saved (ensureNumberOnDisk), oldest first. Main numbers only a job owed BY this computer (the
+ * marker names it, lib/order-new.js owedTo); another computer's job comes back unnumbered, and nothing
+ * is written for it. A LAN phone's jobs are numbered in main's fold.
+ */
+async function numberArrivedPhoneJobs(ids) {
+  if (!hasMainNumbers()) return 0;
+  const N = OrderNew();
+  if (!N || typeof N.invoiceNumberOwed !== 'function' || typeof N.owedTo !== 'function') return 0;
+  const log = typeof printLog !== 'undefined' ? printLog : [];
+  const waiting = log.filter((o) => o && o.id != null && N.owedTo(o) != null && N.invoiceNumberOwed(o, settings));
+  // ONLY the jobs THIS merge brought in, and only those owed to THIS computer (Dev Hub for Turki,
+  // Dec 21). Every waiting job was asked of main before: one owed elsewhere was refused, and after
+  // three failed asks marked for the launch sweep, every launch; and a job this computer held waiting
+  // while away may meanwhile have been numbered by the computer that stood in for it (adopt).
+  const self = await adoptSelf();
+  const brought = new Set((Array.isArray(ids) ? ids : []).map((x) => String(x)));
+  const owed = self ? waiting.filter((o) => N.owedTo(o) === self && brought.has(String(o.id))).reverse() : [];
+  let n = 0;
+  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  // The ones another computer is to number: this computer notes when it first saw them (adopt waits
+  // a day from then, lib/main/owed-seen.js). Asked here, as they arrive, not only when Settings opens.
+  if (waiting.length > n) await adoptSeen();
+  return n;
+}
+function ensureNumberOnDisk(orderId) {
+  if (!hasMainNumbers()) return Promise.resolve(null);
+  const key = String(orderId);
+  if (_ensuring.has(key)) return _ensuring.get(key);
+  const run = (async () => {
+    try {
+      if (typeof flushSave === 'function') await flushSave();
+      // A FAILED ASK IS ASKED AGAIN (#3178 review 6): three tries a moment apart; still failing, the job
+      // is left for the launch sweep (sweepUnnumbered), never silently unnumbered for good.
+      let r = null, lastErr = null;
+      for (let attempt = 0; attempt < 3 && !r; attempt++) {
+        if (attempt) await new Promise((res) => setTimeout(res, 400 * attempt));
+        try { r = await numbersFromMain({ op: 'ensure', orderId: key }); } catch (e) { lastErr = e; }
+      }
+      if (!r) {
+        // Still failing: MARKED, so the launch sweep numbers this job, and only jobs so marked (#3178
+        // re-check 2: a sweep of every job "owed" one gave today's numbers to old and archived jobs).
+        const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && String(x.id) === key);
+        if (o && !o.pendingNumber) { o.pendingNumber = true; saveAll(); }
+        throw lastErr || new Error('numbers_failed');
+      }
+      const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
+      if (order && order.pendingNumber) delete order.pendingNumber;   // asked and answered: unmarked
+      // A phone job, numbered: main's flag with it, or this window's save would drop it and the paper
+      // would print the phone's id again (lib/invoice-document.js documentNumber).
+      if (order && order.numberOwed && r.number) {
+        delete order.numberOwed;
+        if (r.fields && r.fields.numberedOnArrival === true) order.numberedOnArrival = true;
+        saveAll();
+      }
+      if (order && r.number && !(order.invoiceNumber || order.invoiceNum)) {
+        for (const [k, v] of Object.entries(r.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
+        // Its first number: main's issue stamp, whole. Filling the gaps only kept an early stamp this
+        // copy carried, and the save below wrote it back over main's (#3251 review).
+        OrderNew().takeIssueStamp(order, r.fields);
+        order.invoiceNum = r.number;
+        order.invoiceNumber = r.number;
+        saveAll();
+        if (typeof renderLogs === 'function') renderLogs();
+        if (typeof renderKanban === 'function') renderKanban();
+      }
+      return r.number || null;
+    } catch (e) {
+      console.warn('[numbers] could not number', key, e && e.message);
+      return null;
+    } finally {
+      _ensuring.delete(key);
+    }
+  })();
+  _ensuring.set(key, run);
+  return run;
 }
 /* A quote that leaves the quote column for anything but cancelled is an order,
    and an order's invoice carries a number. Only the Approve button and the LAN
@@ -31,10 +173,42 @@ function nextInvoiceNumber() {
  * The moment an invoice is issued (its number given): stamp what it says about the buyer and its
  * kind on the job (lib/invoice-document.js stampInvoiceParty), so a reprint prints what was issued.
  */
+/**
+ * A PHONE JOB STILL WAITING FOR ITS NUMBER IS NOT INVOICED (Fable, #3493 review). A job a phone made
+ * offline is numbered by the computer it names (lib/order-new.js owedTo); one that reaches this computer
+ * through the cloud before that computer has numbered it would print under its long id, with a ZATCA QR.
+ * The Mac (Shop+Jobs.swift invoiceNumbering, `.notIssued`) and the phone refuse it; so does this. It is
+ * asked of main first, as the Mac asks issueInvoiceNumberIfOwed: main numbers it only when this computer
+ * is the one named. Still owed, it is refused in the Mac's words. True when refused.
+ */
+function invoiceWaitsForNumber(order) {
+  const N = OrderNew();
+  return !!order && !!N && typeof N.owedTo === 'function' && typeof N.invoiceNumberOwed === 'function'
+    && N.owedTo(order) != null && N.invoiceNumberOwed(order, settings);
+}
+async function refuseInvoiceWithoutNumber(order, { quiet = false } = {}) {
+  if (!invoiceWaitsForNumber(order)) return false;
+  try { await ensureNumberOnDisk(order.id); } catch (_) { /* left owed: refused below */ }
+  const now = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && o.id === order.id) || order;
+  if (!invoiceWaitsForNumber(now)) return false;
+  if (!quiet && typeof toast === 'function') toast(t('inv.not_issued'), 'warning');
+  return true;
+}
+
 function stampIssuedInvoice(order) {
-  if (!order || typeof KhaytInvoiceDocument === 'undefined' || !KhaytInvoiceDocument.stampInvoiceParty) return;
-  const client = order.clientId && typeof clients !== 'undefined' ? clients.find((c) => c && c.id === order.clientId) : null;
-  KhaytInvoiceDocument.stampInvoiceParty(order, client, typeof settings !== 'undefined' ? settings : {});
+  if (!order) return;
+  // lib/order-new.js stampIssued: the buyer only from a customer FOUND, never an empty one that would
+  // hide the customer's numbers for good (#3251 review); the kind, the tax and the seller either way.
+  OrderNew().stampIssued(order, typeof settings !== 'undefined' ? settings : {}, typeof clients !== 'undefined' ? clients : []);
+}
+
+/**
+ * Its FIRST number was just given here: what the job carried is not what was issued (a stamp is only
+ * ever right on a numbered job), so it is dropped and stamped now (lib/order-new.js stampNewlyIssued).
+ */
+function stampNewlyIssuedInvoice(order) {
+  if (!order) return;
+  OrderNew().stampNewlyIssued(order, typeof settings !== 'undefined' ? settings : {}, typeof clients !== 'undefined' ? clients : []);
 }
 
 function ensureOrderInvoiceNumber(order, newStatus) {
@@ -45,15 +219,18 @@ function ensureOrderInvoiceNumber(order, newStatus) {
     order.invoiceNumber = had;
     return false;
   }
-  order.invoiceNum = nextInvoiceNumber();
+  // Numbered by main once this move is saved (ensureNumberOnDisk). Without main, here, as before.
+  if (hasMainNumbers()) { Promise.resolve().then(() => ensureNumberOnDisk(order.id)); return true; }
+  order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
   order.invoiceNumber = order.invoiceNum;
-  stampIssuedInvoice(order);
+  stampNewlyIssuedInvoice(order);
   return true;
 }
 /* Separate quote sequence so two quotes never collide on id (Bug A).
    Quotes intentionally do NOT advance the invoice counter, but they still
    need their own monotonic number or back-to-back quotes share an id. */
-function nextQuoteSeq() {
+async function nextQuoteSeq() {
+  if (hasMainNumbers()) return (await numbersFromMain({ op: 'quote', year: new Date().getFullYear() })).seq;
   // lib/order-new.js `allocateQuoteSeq` — the rule the Mac numbers quotes with,
   // reading the book so a quote number another computer used is skipped.
   const seq4 = OrderNew().allocateQuoteSeq(settings, new Date().getFullYear(),
@@ -134,7 +311,7 @@ async function exportClientInvoices(clientId) {
     // sends the owner to their accountant a document short, with no way to tell which.
     const failedIds = [];
     for (let i = 0; i < orders.length; i++) {
-      await renderInvoiceForOrder(orders[i]);
+      if (await renderInvoiceForOrder(orders[i], { quiet: true }) === false) { failedIds.push(orders[i].id); continue; }
       await new Promise(r => setTimeout(r, 60));
       try {
         const r = await window.hubAPI.exportPDF({ filename: `${orders[i].id}.pdf`, askWhere: i === 0, openAfter: false });
@@ -159,7 +336,7 @@ async function exportClientInvoices(clientId) {
   area.innerHTML = '';
   const pages = [];
   for (const order of orders) {
-    await renderInvoiceForOrder(order);
+    if (await renderInvoiceForOrder(order, { quiet: true }) === false) continue;
     pages.push(area.innerHTML);
     area.innerHTML = '';
   }
@@ -175,10 +352,14 @@ function approveQuote(orderId) {
   if (!order || order.status !== 'quote') return;
   order.status = 'pending';
   order.quoteAcceptedAt = localDateStr();
-  if (!order.invoiceNum) {
-    order.invoiceNum = nextInvoiceNumber();
-    order.invoiceNumber = order.invoiceNum;
-    stampIssuedInvoice(order);
+  // Numbered by main once this approval is saved (ensureNumberOnDisk, #3166 review); without main, here.
+  if (!OrderNew().hasInvoiceNumber(order)) {
+    if (hasMainNumbers()) Promise.resolve().then(() => ensureNumberOnDisk(order.id));
+    else {
+      order.invoiceNum = OrderNew().allocateInvoiceNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : undefined);
+      order.invoiceNumber = order.invoiceNum;
+      stampNewlyIssuedInvoice(order);
+    }
   }
   if (!order.statusHistory) order.statusHistory = [];
   order.statusHistory.push({ status: 'pending', at: new Date().toISOString() });
@@ -249,18 +430,28 @@ function renderInvoiceNumberingSection() {
       <button class="btn small ghost" id="btnInvNumReset">${escapeHtml(t('set.inv_num_reset'))}</button>
       <button class="btn small ghost" id="btnInvNumDetectGaps">${escapeHtml(t('set.inv_num_detect_gaps'))}</button>
     </div>
-    <div id="invNumGapsResult" style="margin-top:8px; font-size:12.5px;"></div>`;
+    <div id="invNumGapsResult" style="margin-top:8px; font-size:12.5px;"></div>
+    <div id="invAdoptBlock"></div>
+    <div id="invVoidedBlock"></div>`;
+  renderAdoptBlock();
+  renderVoidedBlock();
 
   // lib/settings-edit.js `invoiceNumbering` / `invoiceNumberGaps`: the Mac's
   // numbering section sets and audits the counter through the same rules.
-  const numbering = (form) => {
+  // The counter is MAIN's (#3166 review): the form is applied inside its write chain, so a number main
+  // gives a moment later reads it, and this window only takes the result.
+  const numbering = async (form) => {
+    if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+      await numbersFromMain({ op: 'numbering', form, year: new Date().getFullYear() });
+      return;
+    }
     const next = KhaytSettingsEdit.invoiceNumbering(settings, form, { year: new Date().getFullYear() });
     for (const k of ['invNumPrefix', 'invNumNext', 'invNumFormat', 'invNumYear']) {
       if (next[k] !== undefined) settings[k] = next[k];
     }
   };
-  el.querySelector('#btnSaveInvNum').addEventListener('click', () => {
-    numbering({
+  el.querySelector('#btnSaveInvNum').addEventListener('click', async () => {
+    await numbering({
       prefix: el.querySelector('#invNumPrefix').value,
       next: el.querySelector('#invNumNext').value,
       format: el.querySelector('#invNumFormat').value,
@@ -268,8 +459,8 @@ function renderInvoiceNumberingSection() {
     saveAll();
     toast(t('set.saved'), 'success');
   });
-  el.querySelector('#btnInvNumReset').addEventListener('click', () => {
-    numbering({ reset: true });
+  el.querySelector('#btnInvNumReset').addEventListener('click', async () => {
+    await numbering({ reset: true });
     saveAll();
     el.querySelector('#invNumNext').value = '1';
     toast(t('set.inv_num_reset'), 'success');
@@ -277,13 +468,206 @@ function renderInvoiceNumberingSection() {
   el.querySelector('#btnInvNumDetectGaps').addEventListener('click', () => {
     const gaps = KhaytSettingsEdit.invoiceNumberGaps(printLog);
     const res = el.querySelector('#invNumGapsResult');
+    // A gap that is a number VOIDED as a duplicate (lib/order-new.js voidedNumbersIn) says so, and
+    // whether the owner has OK'd it (Fable M6 on #3520).
+    const N = OrderNew();
+    const voided = new Map();
+    for (const v of (N && typeof N.voidedNumbersIn === 'function' ? N.voidedNumbersIn(printLog) : [])) {
+      const m = /(\d+)$/.exec(v.number);
+      if (m) voided.set(parseInt(m[1], 10), v);
+    }
+    const label = (g) => {
+      const v = voided.get(g);
+      return v ? `${g} (${t(v.ok ? 'inv.twice_gap_ok' : 'inv.twice_gap_waiting', { kept: v.kept })})` : String(g);
+    };
     if (res) {
       res.textContent = gaps.length === 0
         ? t('set.inv_num_no_gaps')
-        : t('set.inv_num_gaps_found', { n: gaps.length }) + ': ' + gaps.slice(0, 20).join(', ');
+        : t('set.inv_num_gaps_found', { n: gaps.length }) + ': ' + gaps.slice(0, 20).map(label).join(', ');
       res.style.color = gaps.length === 0 ? 'var(--success)' : 'var(--warning)';
     }
   });
+}
+
+/* ============================================================
+   ONE JOB, TWO NUMBERS (Dev Hub for Turki, Dec 21). Two computers each numbered a phone job (one
+   stood in for the other, which came back): the first issued stands, the other is voided on the job
+   (lib/order-new.js keepNumbers), never given again, so it shows as a gap. Each waits here for the
+   owner's OK (voidedToCheck / okVoided). Settings/edit only.
+   ============================================================ */
+function renderVoidedBlock() {
+  const host = typeof document !== 'undefined' ? document.querySelector('#invVoidedBlock') : null;
+  if (!host) return;
+  const N = OrderNew();
+  const rows = N && typeof N.voidedToCheck === 'function' ? N.voidedToCheck(typeof printLog !== 'undefined' ? printLog : []) : [];
+  if (!rows.length) { host.innerHTML = ''; return; }
+  const refused = adoptRefusal();
+  const html = (globalThis.KhaytHtml || require('../lib/html-tag.js')).html;
+  // The adopt block's look (renderer/css/invoice-adopt.css): the same section, the same rows.
+  const rowHtml = rows.map((r, i) => {
+    const btn = !refused ? html`<button class="btn small ghost" data-act="inv-voided-ok" data-i="${String(i)}">${t('inv.twice_ok')}</button>` : '';
+    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${t('inv.twice_row', { kept: r.kept, number: r.number })}</div></div>${btn}</div>`;
+  });
+  host.innerHTML = html`
+    <div class="inv-adopt">
+      <h4 class="inv-adopt-title">${t('inv.twice_title')}</h4>
+      <p class="inv-adopt-intro">${t('inv.twice_hint')}</p>
+      ${rowHtml}
+      ${refused ? html`<p class="inv-adopt-refused">${refused}</p>` : ''}
+    </div>`;
+  host.querySelectorAll('[data-act="inv-voided-ok"]').forEach((b) => b.addEventListener('click', () => {
+    if (adoptRefusal() != null) return;
+    const r = rows[Number(b.dataset.i)];
+    const order = r && printLog.find((o) => o && String(o.id) === String(r.id));
+    if (order && N.okVoided(order, r.number)) { saveAll(); renderVoidedBlock(); }
+  }));
+}
+
+/* ============================================================
+   PHONE JOBS WAITING FOR A NUMBER, NUMBERED HERE INSTEAD (adopt; Dev Hub for Turki, Dec 20,
+   Figma 396-151). A job a phone made offline waits for the computer it names; when that computer
+   is no longer used, the shop may number them here. The rule (which jobs, a day's wait, oldest
+   first, the computer's name) is lib/order-new.js adoptable / adopt, held to
+   test/fixtures/order-adopt-vectors.json; main gives the numbers in its write (op 'adopt').
+   Settings/edit only: it spends this computer's counter on another computer's jobs.
+   ============================================================ */
+let _adoptSelf;            // this computer's id (hub:linked-computer), asked once
+let _adoptLine = null;     // { kind: 'good' | 'bad', text } after a run, until the next one
+let _adoptBusy = false;
+/** The shop's linked folders, whose entries name each computer (the label in the list and the ask). */
+function adoptLinked() {
+  const lib = settings && settings.printLibrary;
+  return lib && typeof lib === 'object' && Array.isArray(lib.linked) ? lib.linked : [];
+}
+/** This computer's first sight of each job waiting on another (main, hub:owed-seen); {} when not known. */
+async function adoptSeen() {
+  try {
+    const r = window.hubAPI && typeof window.hubAPI.owedSeen === 'function' ? await window.hubAPI.owedSeen() : null;
+    return r && r.ok && r.seen && typeof r.seen === 'object' ? r.seen : {};
+  } catch (_) { return {}; }
+}
+async function adoptSelf() {
+  if (_adoptSelf !== undefined) return _adoptSelf;
+  try {
+    const r = window.hubAPI && typeof window.hubAPI.linkedComputer === 'function' ? await window.hubAPI.linkedComputer() : null;
+    _adoptSelf = r && typeof r.id === 'string' && r.id ? r.id : null;
+  } catch (_) { _adoptSelf = null; }
+  return _adoptSelf;
+}
+/** Why this operator may not number them here, in the Mac's words; null when they may. */
+function adoptRefusal() {
+  if (typeof operatorCan !== 'function' || operatorCan('settings', 'edit')) return null;
+  return t(settings.operatorLockEnabled && !settings.activeOperatorId ? 'plib.lock_sign_in_first' : 'plib.lock_not_allowed');
+}
+function adoptName(row) {
+  return row.label || t('inv.adopt_unknown', { id: String(row.computer).slice(0, 6) });
+}
+/** The numbers these jobs would be given now: the rule run on a copy, for the ask to name. */
+function adoptPreview(row, self, seen) {
+  const book = JSON.parse(JSON.stringify({ settings, printLog, clients }));
+  return OrderNew().adopt(book, self, row.computer, row.ready, new Date().getFullYear(), new Date(), seen).map((g) => g.number);
+}
+function adoptRange(numbers) {
+  if (!numbers.length) return '';
+  return numbers.length === 1 ? numbers[0] : t('inv.adopt_range', { first: numbers[0], last: numbers[numbers.length - 1] });
+}
+async function renderAdoptBlock() {
+  const host = typeof document !== 'undefined' ? document.querySelector('#invAdoptBlock') : null;
+  if (!host) return;
+  const N = OrderNew();
+  const self = await adoptSelf();
+  if (!N || typeof N.adoptable !== 'function' || !self || !hasMainNumbers()) { host.innerHTML = ''; return; }
+  const rows = N.adoptable({ settings, printLog }, self, new Date(), await adoptSeen(), adoptLinked());
+  if (!rows.length && !_adoptLine) { host.innerHTML = ''; return; }
+  const refused = adoptRefusal();
+  const html = (globalThis.KhaytHtml || require('../lib/html-tag.js')).html;
+  const line = _adoptLine
+    ? html`<p class="inv-adopt-line ${_adoptLine.kind === 'good' ? 'is-good' : 'is-bad'}" role="status">${_adoptLine.text}</p>` : '';
+  const rowHtml = rows.map((row) => {
+    const since = row.since ? t('inv.adopt_since', { date: formatPrintDate(row.since.slice(0, 10)) }) : '';
+    const young = row.waiting - row.ready.length;
+    const sub = [t('inv.adopt_jobs', { n: String(row.waiting) }), since, young > 0 ? t('inv.adopt_young', { n: String(young) }) : '']
+      .filter(Boolean).join(' · ');
+    const btn = !refused && row.ready.length
+      ? html`<button class="btn small ghost" data-act="inv-adopt" data-computer="${row.computer}" ${_adoptBusy ? 'disabled' : ''}>${t('inv.adopt_btn')}</button>` : '';
+    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${adoptName(row)}</div><div class="inv-adopt-sub">${sub}</div></div>${btn}</div>`;
+  });
+  host.innerHTML = html`
+    <div class="inv-adopt">
+      <h4 class="inv-adopt-title">${t('inv.adopt_title')}</h4>
+      ${rows.length ? html`<p class="inv-adopt-intro">${t('inv.adopt_intro')}</p>` : ''}
+      ${line}
+      ${rowHtml}
+      ${refused && rows.length ? html`<p class="inv-adopt-refused">${refused}</p>` : ''}
+      ${!refused && rows.some((r) => r.ready.length) ? html`<p class="inv-adopt-hint">${t('inv.adopt_hint')}</p>` : ''}
+    </div>`;
+  host.querySelectorAll('[data-act="inv-adopt"]').forEach((b) => b.addEventListener('click', () => adoptFrom(b.dataset.computer)));
+}
+/**
+ * Ask, then have main number that computer's waiting jobs here. Returns how many were numbered.
+ * The ask names the numbers; main gives exactly those or refuses (`changed`: a number was taken, a
+ * job changed, meanwhile), and then the shop is asked again with the numbers as they are now.
+ */
+async function adoptFrom(computer) {
+  if (_adoptBusy) return 0;
+  const refused = adoptRefusal();
+  if (refused) { _adoptLine = { kind: 'bad', text: refused }; await renderAdoptBlock(); return 0; }
+  const self = await adoptSelf();
+  const N = OrderNew();
+  if (!self || !N) { await renderAdoptBlock(); return 0; }
+  _adoptBusy = true;
+  let given = [];
+  let asked = false;
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const seen = await adoptSeen();
+      const row = N.adoptable({ settings, printLog }, self, new Date(), seen, adoptLinked()).find((r) => r.computer === computer);
+      if (!row || !row.ready.length) { _adoptLine = asked ? { kind: 'bad', text: t('inv.adopt_none') } : _adoptLine; break; }
+      const name = adoptName(row);
+      const numbers = adoptPreview(row, self, seen);
+      if (!numbers.length) { _adoptLine = { kind: 'bad', text: t('inv.adopt_none') }; break; }
+      const message = t('inv.adopt_ask_body', { n: String(numbers.length), computer: name, numbers: adoptRange(numbers) })
+        + '\n\n' + t('inv.adopt_ask_warn', { computer: name });
+      const yes = await confirmModal(message, { title: t('inv.adopt_ask_title'), okText: t('inv.adopt_ok'), focusCancel: true });
+      if (!yes) break;
+      asked = true;
+      if (typeof flushSave === 'function') await flushSave();
+      let r;
+      try {
+        r = await numbersFromMain({ op: 'adopt', computer: row.computer, ids: row.ready.slice(), expect: numbers });
+      } catch (e) {
+        if (e && e.result && e.result.error === 'changed') continue;   // asked again, with the numbers now
+        throw e;
+      }
+      given = Array.isArray(r.given) ? r.given : [];
+      for (const g of given) {
+        const order = printLog.find((o) => o && String(o.id) === String(g.id));
+        if (!order || !g.number || order.invoiceNumber || order.invoiceNum) continue;
+        for (const [k, v] of Object.entries(g.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
+        OrderNew().takeIssueStamp(order, g.fields);
+        order.invoiceNum = g.number;
+        order.invoiceNumber = g.number;
+        delete order.numberOwed;
+        if (order.pendingNumber) delete order.pendingNumber;
+      }
+      _adoptLine = given.length
+        ? { kind: 'good', text: t('inv.adopt_done', { n: String(given.length), numbers: adoptRange(given.map((g) => g.number)) }) }
+        : { kind: 'bad', text: t('inv.adopt_none') };
+      if (given.length) {
+        saveAll();
+        if (typeof renderLogs === 'function') renderLogs();
+        if (typeof renderKanban === 'function') renderKanban();
+      }
+      break;
+    }
+  } catch (e) {
+    console.warn('[numbers] adopt failed', e && e.message);
+    _adoptLine = { kind: 'bad', text: t('inv.adopt_failed') };
+  } finally {
+    _adoptBusy = false;
+  }
+  await renderAdoptBlock();
+  return given.length;
 }
 
 /* ============================================================
@@ -356,8 +740,8 @@ async function exportInvoicePDF(orderId, { askWhere = true, openAfter = true } =
   const btn = document.querySelector(`[data-act="inv-pdf"][data-id="${orderId}"]`);
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
   try {
-    // Render invoice into print area, then call printToPDF via IPC
-    await renderInvoiceForOrder(order);
+    // Render invoice into print area, then call printToPDF via IPC (refused: a phone job not yet numbered)
+    if (await renderInvoiceForOrder(order) === false) return null;
     await new Promise(r => setTimeout(r, 60)); // let layout settle
     if (!window.hubAPI?.exportPDF) return null;
     const finalPath = await window.hubAPI.exportPDF({
@@ -383,7 +767,7 @@ async function shareInvoiceWhatsApp(orderId) {
   if (!order) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   // Save PDF to default location (not the dialog) so we have a file path to attach
-  await renderInvoiceForOrder(order);
+  if (await renderInvoiceForOrder(order) === false) return;
   await new Promise(r => setTimeout(r, 60));
   let pdfPath = null;
   if (window.hubAPI?.exportPDF) {
@@ -638,6 +1022,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   const order = printLog.find(o => o.id === orderId);
   if (!order) return { ok: false, error: 'Order not found' };
   if (order.voidedAt) return { ok: false, error: 'Invoice voided' };
+  if (invoiceWaitsForNumber(order)) return { ok: false, error: 'Invoice number not issued yet' };
   if (!zatcaPhase2Ready()) return { ok: false, error: 'ZATCA Phase 2 not configured' };
   // `orderEligibleForZatcaSubmit` is the same two conditions, named — and the
   // named one is what the tests exercise. The messages stay separate so a shop
@@ -745,6 +1130,11 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // single tax invoice stays the job's; a milestone never takes an invoice
   // number or a ZATCA QR. lib/invoice-document.js prints it as one line.
   const milestone = proforma && opts.milestone ? opts.milestone : null;
+  if (!proforma && await refuseInvoiceWithoutNumber(order, { quiet: opts.quiet === true })) {
+    const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
+    if (area) area.innerHTML = '';
+    return false;
+  }
   // AN ISSUED INVOICE IS DRAWN AS ISSUED (lib/invoice-document.js issuedSettings): the tax profile,
   // the VAT number and the seller's name and address stamped when its number was given, laid over
   // today's settings; a job issued before the stamp draws live, as before. A proforma is not issued.
@@ -849,14 +1239,15 @@ async function renderInvoiceForOrder(order, opts = {}) {
 
   // Payment QR — EMVCo-inspired format for GCC banking apps (SARIE/Mada compatible)
   let payQrSvg = '';
-  if (S.iban && window.hubAPI?.generateQR) {
+  // What it asks for: what is still owed (the total on a proforma, a milestone's own part), at the
+  // places of the job's currency; nothing owed, no QR (lib/invoice-document.js payQrAmount).
+  const payAmt = S.iban ? InvoiceDocument().payQrAmount(order, {
+    settings: S, clients: typeof clients !== 'undefined' ? clients : [], orders: typeof printLog !== 'undefined' ? printLog : [],
+    profile: _taxProfile, proforma, milestone,
+  }) : null;
+  if (S.iban && payAmt && window.hubAPI?.generateQR) {
     const iban = S.iban.replace(/\s+/g, '');
     const beneName = sellerName() || '';
-    // A milestone asks for its own part, tax worked out on it the way the
-    // document prints it — not the whole job's price.
-    const payAmt = (milestone
-      ? KhaytTax.computeTax(+milestone.amount || 0, _taxProfile).total
-      : price).toFixed(2);
     const payRef = proforma ? String(order.id) : invoiceDocNumber(order);
     // Structured format: BeneficiaryName\nIBAN\nAmount\nRef
     const payText = `${beneName}\n${iban}\n${payAmt}\n${payRef}`;
@@ -1114,7 +1505,7 @@ async function buildZatcaPhase2TLV({ sellerName, vatNumber, timestamp, total, va
 async function generateInvoice(id) {
   const order = printLog.find(o => o.id === id);
   if (!order) return;
-  await renderInvoiceForOrder(order);
+  if (await renderInvoiceForOrder(order) === false) return;
   setTimeout(() => window.print(), 80);
 }
 
@@ -1127,6 +1518,26 @@ function runReversalEffects(order, effects) {
   for (const e of effects || []) {
     if (e && e.type === 'republish_portal' && typeof republishPortalIfPublished === 'function') republishPortalIfPublished(order.id);
   }
+}
+
+/**
+ * A job voided or credited in full gives its gift-card money back to the cards it came from (money fuzz
+ * r6; lib/gift-card.js restoreOnReversal). Called after the reversal, before the save. → true when a
+ * card was given money back.
+ */
+function restoreGiftCardsOnReversal(order) {
+  if (typeof KhaytGiftCard === 'undefined' || typeof KhaytGiftCard.restoreOnReversal !== 'function') return false;
+  // today: the shop's day, from which a card that had expired is reopened (item 96 (a)).
+  const r = KhaytGiftCard.restoreOnReversal(giftCards, order, { now: new Date().toISOString(), today: localDateStr() });
+  // What could not go back is SAID, never silent (#3211 review): the card no longer exists. It stays
+  // repairable: a later void or credit gives back whatever a card still has out on the job.
+  if (r.unreturned > 0.0005 && typeof toast === 'function') {
+    toast(t('gc.restore_unreturned', { amt: typeof fmtOrderPrice === 'function' ? fmtOrderPrice(r.unreturned, order) : r.unreturned }), 'warning', 9000);
+  }
+  if (!r.ok) return false;
+  r.cards.forEach((card, i) => { if (card !== giftCards[i]) Object.assign(giftCards[i], card); });
+  Object.assign(order, r.order);
+  return r.restored.length > 0;
 }
 
 async function voidInvoice(orderId) {
@@ -1171,6 +1582,7 @@ async function voidInvoice(orderId) {
       });
       if (!out.ok) { toast(t('inv.already_voided'), 'warning'); return true; }
       if (out.waste) wasteLog.unshift(out.waste);
+      restoreGiftCardsOnReversal(order);
       saveAll();
       runReversalEffects(order, out.effects);
       renderLogs(); renderKanban();
@@ -1184,31 +1596,66 @@ function openCreditNoteModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
   // What is left to credit: the price less any earlier credit notes, at the job's currency's digits.
-  const cnDigits = creditNoteDigits(order);
+  const cnDigits = creditAmountPlaces(order);
   const cnStep = 1 / Math.pow(10, cnDigits);
   const creditRoom = Reversal().creditRoom(order, cnDigits);
   if (creditRoom < cnStep) { toast(t('cn.nothing_left'), 'warning'); return; }
-  let creditAmt = creditRoom;
   let reason = '';
+  // AN AMOUNT IS REQUIRED (UI review Dec 13): the box opens EMPTY and says how much is left ("up to"); an
+  // empty box used to credit the whole invoice. Crediting in full is its own button, which fills the box with
+  // what is left and asks the rule for the rest by name (lib/invoice-reversal.js creditNote `full`).
+  const roomText = fmtOrderPrice(creditRoom, order);
+  let full = false;
+  const unit = Math.pow(10, cnDigits);
+  const typedAmount = (modal) => Math.round(num(modal.querySelector('#cnAmtInput').value, 0) * unit) / unit;
 
   const bodyHtml = `
     <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 14px;">
       ${escapeHtml(t('cn.ref_order'))}: <strong>${escapeHtml(jobRef(order))}</strong> · ${fmtOrderPrice(order.price, order)}
     </p>
-    <label>${escapeHtml(t('cn.credit_amount'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
-    <input type="number" id="cnAmtInput" value="${creditAmt.toFixed(cnDigits)}" min="${cnStep}" step="${cnStep}" max="${creditRoom}">
+    <label for="cnAmtInput">${escapeHtml(t('cn.credit_amount'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <input type="number" id="cnAmtInput" value="" placeholder="${(0).toFixed(cnDigits)}" min="${cnStep}" step="${cnStep}" max="${creditRoom}" style="flex:1;">
+      <button type="button" class="btn small ghost" id="cnFullBtn">${escapeHtml(t('cn.credit_full'))}</button>
+    </div>
+    <p id="cnUpTo" style="font-size:12px;color:var(--text-muted);margin:6px 0 0;">${escapeHtml(t('cn.up_to', { amount: roomText }))}</p>
     <label style="margin-top:14px;">${escapeHtml(t('cn.reason'))}</label>
     <textarea id="cnReasonInput" rows="3" style="resize:vertical;" placeholder="${escapeHtml(t('cn.reason_ph'))}">${escapeHtml(reason)}</textarea>`;
+
+  // Save only for an amount the rule will issue as typed: at least one unit, and no more than is left.
+  const refresh = (modal) => {
+    const amt = typedAmount(modal);
+    const over = !full && amt > creditRoom;
+    const save = modal.querySelector('[data-act="save"]');
+    if (save) save.disabled = !(full || (amt >= cnStep && !over));
+    const upTo = modal.querySelector('#cnUpTo');
+    if (upTo) {
+      upTo.textContent = over ? t('cn.over_room', { amount: roomText }) : t('cn.up_to', { amount: roomText });
+      upTo.style.color = over ? 'var(--danger)' : '';
+    }
+  };
 
   openFormModal({
     title: t('cn.title'),
     saveLabel: t('cn.generate'),
     sizeLg: false,
     bodyHtml,
-    onSave() {
-      const amt = num(document.getElementById('cnAmtInput').value, creditAmt);
-      const rsn = document.getElementById('cnReasonInput').value.trim();
-      generateCreditNote(order, amt, rsn);
+    onMount(modal) {
+      const box = modal.querySelector('#cnAmtInput');
+      box.addEventListener('input', () => { full = false; refresh(modal); });   // a typed figure is not "in full"
+      modal.querySelector('#cnFullBtn').addEventListener('click', () => {
+        box.value = creditRoom.toFixed(cnDigits);
+        full = true;
+        refresh(modal);
+      });
+      refresh(modal);
+    },
+    onSave(modal) {
+      const amt = typedAmount(modal);
+      if (!full && !(amt >= cnStep && amt <= creditRoom)) return false;   // Save is off; this holds if pressed anyway
+      const rsn = modal.querySelector('#cnReasonInput').value.trim();
+      // What was left when the sheet opened: the note is judged against it (`seenRoom`), as the phone does.
+      generateCreditNote(order, full ? null : amt, rsn, { full, seenRoom: creditRoom });
       return true;
     }
   });
@@ -1223,7 +1670,111 @@ function creditNoteDigits() {
   return 2;
 }
 
-async function generateCreditNote(order, creditAmount, reason) {
+/**
+ * The places a credit note's AMOUNT is typed, judged and kept at: the job's own currency's (KWD 3, JPY 0),
+ * as what it owes is (lib/invoice-reversal.js amountPlaces). A KWD job of 1.234 credited in full to the cent
+ * was left owing 0.004 with nothing left to credit. The note's VAT stays at its invoice's (creditNoteDigits).
+ */
+function creditAmountPlaces(order) {
+  return Reversal().amountPlaces(order, { settings, clients: typeof clients !== 'undefined' ? clients : [] });
+}
+
+/**
+ * AS ISSUED (lib/invoice-reversal.js `issued`): what a credit note's paper says about whom and what, as
+ * things are now. Kept on a new note, so a reprint (the Mac's #2954 "Print again") is that note, not one
+ * re-derived from the job and the customer as they are later; a reprint of an older note without one
+ * passes it as the host's values. Plain text: the lib escapes it when it prints.
+ */
+function creditNoteIssuedNow(order, S, R, linkedClient) {
+  const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
+    ? KhaytContentLanguages.read(S, base, i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
+  return {
+    // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
+    // the linked client's name in the shop's language, else the job's own text, else walk-in.
+    // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
+    clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
+      || (order.project || '').trim() || t('inv.walk_in'),
+    clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
+    invoiceNumber: invoiceDocNumber(order) || '',
+    jobRef: jobRef(order) || '',
+    currencySymbol: String(orderCurrencySymbol(order) || ''),
+    titleKey: R.creditNoteTitleKey(order, settings),
+    project: String(order.project || ''),
+    shopName: String(sellerField('biz') || ''),
+    // The day the invoice PRINTS (lib/payment-terms.js paperDate: a late-numbered phone job's issueDate,
+    // an accepted quote's acceptance), so the note names the invoice as it was issued (Dev Hub, Dec 21).
+    invoiceDate: String((window.KhaytPaymentTerms && typeof window.KhaytPaymentTerms.paperDate === 'function'
+      ? window.KhaytPaymentTerms.paperDate(order) : '') || order.date || ''),
+    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
+    vatNumber: String(S.vat || '').trim(),
+    shopAddress: String(sellerField('addr') || '').trim(),
+  };
+}
+
+/**
+ * Why a credit note from a sheet that showed `seenRoom` as left must not be issued now, as a sentence, or null.
+ * Read on the book's own job (printLog, by id), never the object the sheet was opened with: a sync replaces it.
+ * Gone or voided meanwhile: refused (the phone refuses a void, InvoiceReversal.swift). What is left no longer
+ * `seenRoom`, to the cent: refused with what is left now, in full and typed alike, as the rule and the phone.
+ */
+function creditNoteStale(order, seenRoom) {
+  const live = typeof printLog !== 'undefined' ? printLog.find((o) => o && o.id === order.id) : null;
+  if (!live) return t('cn.nothing_left');
+  if (live.voidedAt) return t('inv.already_voided');
+  const places = creditAmountPlaces(live);
+  const roomNow = Reversal().creditRoom(live, places);
+  if (roomNow < 1 / Math.pow(10, places) - 1e-9) return t('cn.nothing_left');
+  // This sheet showed the job's own places (exact): no cent of grace (Fable on #3513, MED1).
+  if (Reversal().seenRoomMoved(roomNow, seenRoom, places, true)) {
+    return t('cn.room_changed', { amount: fmtOrderPrice(roomNow, live) });
+  }
+  return null;
+}
+
+/**
+ * The sentence for a note the rule refused (lib/invoice-reversal.js creditNote `error`), or main's allocator
+ * refused on the job as on disk (lib/main/invoice-numbers.js creditNote: also `voided`, `not_found`).
+ */
+function creditNoteRefusal(out, order) {
+  if (out.error === 'changed') return t('cn.room_changed', { amount: fmtOrderPrice(out.room, order) });
+  if (out.error === 'voided') return t('inv.already_voided');
+  return t(out.error === 'no_amount' ? 'cn.no_amount' : 'cn.nothing_left');
+}
+const CN_MAIN_REFUSALS = ['changed', 'voided', 'not_found', 'nothing_to_credit'];
+
+/**
+ * A credit-note number taken for a note then refused, given back (#3317 follow-up: the sequence stays
+ * gapless). Main's counter goes back only while no number was taken since (lib/main/invoice-numbers.js
+ * releaseCreditNote); without main, the window's own counter, by the same rule. A failure keeps the gap.
+ */
+async function releaseCreditNoteNumber(taken) {
+  if (!taken || !taken.after) return;
+  if (taken.main) {
+    try { await numbersFromMain({ op: 'releaseCreditNote', number: taken.number, before: taken.before, after: taken.after }); } catch (_) { /* the gap stays */ }
+    return;
+  }
+  const a = taken.after, b = taken.before || {};
+  if (settings.cnNumYear === a.cnNumYear && settings.cnNumNext === a.cnNumNext) {
+    // As values, as main writes them (#3322 review LOW 1): no `before`, or another year's, is the year's start.
+    settings.cnNumYear = a.cnNumYear;
+    settings.cnNumNext = b.cnNumYear === a.cnNumYear && Number.isFinite(b.cnNumNext) ? b.cnNumNext : 1;
+  }
+}
+
+async function generateCreditNote(order, creditAmount, reason, { full = false, seenRoom = null } = {}) {
+  // An amount, or in full by name (lib/invoice-reversal.js creditNote): refused here BEFORE a number is taken,
+  // so a note that will not be issued leaves no gap in the sequence.
+  // At the job's own places: a KWD top-up of 0.004 is an amount, not a cent rounded to nothing.
+  const amtPlaces = creditAmountPlaces(order), amtUnit = Math.pow(10, amtPlaces);
+  if (full !== true && !(Math.round((Number(creditAmount) || 0) * amtUnit) / amtUnit >= 1 / amtUnit - 1e-9)) { toast(t('cn.no_amount'), 'warning'); return; }
+  // WHAT IS LEFT MOVED WHILE THE SHEET WAS OPEN (#3292 follow-up, #3317 review; the phone's `seenRoom`,
+  // InvoiceReversal.swift): a phone or the Mac credited or voided the job, or its price changed. Judged on the
+  // book's own job, before a number is taken (so the usual case uses none), and again after (below).
+  if (seenRoom != null) {
+    const why = creditNoteStale(order, seenRoom);
+    if (why) { toast(why, 'warning', 9000); return; }
+    order = printLog.find((o) => o && o.id === order.id);
+  }
   // A credit note reduces the amount DUE (a refund / cancelled charge). It is
   // recorded only in creditNotes[]; paidAmount is left untouched so the credit
   // is applied exactly once — orderOwedBase and payStatus both subtract it from
@@ -1242,44 +1793,77 @@ async function generateCreditNote(order, creditAmount, reason) {
   const S = InvoiceDocument().issuedSettings(order, settings);
   const taxProfile = KhaytTax.profileFromSettings(S);
   const digits = creditNoteDigits(order);
-  const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
-    ? KhaytContentLanguages.read(S, base, i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
-  // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
-  // on the note, so a reprint (the Mac's #2954 "Print again") is this note, not one re-derived from
-  // the job and the customer as they are later. Plain text: the lib escapes it when it prints.
-  const issued = {
-    // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
-    // the linked client's name in the shop's language, else the job's own text, else walk-in.
-    // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
-    clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
-      || (order.project || '').trim() || t('inv.walk_in'),
-    clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
-    invoiceNumber: invoiceDocNumber(order) || '',
-    jobRef: jobRef(order) || '',
-    currencySymbol: String(orderCurrencySymbol(order) || ''),
-    titleKey: R.creditNoteTitleKey(order, settings),
-    project: String(order.project || ''),
-    shopName: String(sellerField('biz') || ''),
-    invoiceDate: String(order.date || ''),
-    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
-    vatNumber: String(S.vat || '').trim(),
-    shopAddress: String(sellerField('addr') || '').trim(),
-  };
+  const issued = creditNoteIssuedNow(order, S, R, linkedClient);
+  // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), from main's one
+  // allocator (#3166 review), and only once the note can be issued, so a refused one uses no number.
+  const places = creditAmountPlaces(order);
+  const canIssue = R.creditRoom(order, places) >= 1 / Math.pow(10, places) - 1e-9;
+  let cnNumber, taken = null;
+  if (canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+    // MAIN CHECKS THE JOB IN THE WRITE THAT NUMBERS IT (#3317 follow-up; lib/main/invoice-numbers.js creditNote
+    // `orderId`, `seenRoom`): refused there, no number is spent. The flush just before is a whole-book save,
+    // so main mostly judges this window's own copy: it catches what that copy already shows (and anything
+    // main wrote that the save kept), not a phone's credit the window has not heard of. The race is caught by
+    // the window's re-check after the await (below), which gives the number back (releaseCreditNote).
+    const judge = seenRoom != null ? { orderId: order.id, seenRoom, seenPlaces: places } : {};
+    if (seenRoom != null && typeof flushSave === 'function') { try { await flushSave(); } catch (_) { /* main judges the disk */ } }
+    try {
+      taken = await numbersFromMain(Object.assign({ op: 'creditNote', year: new Date().getFullYear() }, judge));
+      taken.main = true;
+      cnNumber = taken.number;
+    } catch (e) {
+      const refused = e && e.result && CN_MAIN_REFUSALS.includes(e.result.error) ? e.result : null;
+      if (refused) { toast(creditNoteRefusal(refused, order), 'warning', 9000); return; }
+      toast(t('num.alloc_failed'), 'error', 9000); return;
+    }
+  } else if (canIssue) {
+    const before = { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext };
+    cnNumber = R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []);
+    taken = { number: cnNumber, before, after: { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext } };
+  }
+  // AFTER THE NUMBER (#3317 review MED): the allocation awaits main, and a change can reach this window
+  // meanwhile. Read the book's job again and judge it once more; from here to the write nothing awaits, so the
+  // note is judged on the job it is written to. A move caught here gives the number back (releaseCreditNote,
+  // only while no number was taken since), never a note for a figure nobody saw. The rule refuses it too.
+  if (seenRoom != null) {
+    const why = creditNoteStale(order, seenRoom);
+    if (why) { toast(why, 'warning', 9000); await releaseCreditNoteNumber(taken); return; }
+    order = printLog.find((o) => o && o.id === order.id);
+  }
   const out = R.creditNote(order, {
-    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+    amount: creditAmount, full: full === true, seenRoom, seenPlaces: places, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
     tax: taxProfile, digits, settings,
-    // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), only once
-    // the note can be issued, so a refused one uses no number.
-    number: R.creditRoom(order, digits) >= 1 / Math.pow(10, digits) ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,
+    // The whole book (#3191 review 2): what is due after a carry-in, in the customer's currency.
+    orders: typeof printLog !== 'undefined' ? printLog : [], clients: typeof clients !== 'undefined' ? clients : [],
+    number: cnNumber,
   });
-  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  if (!out.ok) { toast(creditNoteRefusal(out, order), 'warning', out.error === 'changed' ? 9000 : undefined); await releaseCreditNoteNumber(taken); return; }
   if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
+  // Credited in full: its gift-card money goes back to the cards (money fuzz r6).
+  if (order.creditedAt) restoreGiftCardsOnReversal(order);
   saveAll();
   runReversalEffects(order, out.effects);
+  await renderCreditNotePaper(order, out.note, { R, S, taxProfile, digits, issued });
+  // Printed: from here its number may be in the customer's hands, so it is never renumbered
+  // (lib/invoice-reversal.js renumberCreditNote refuses it).
+  out.note.printedAt = new Date().toISOString();
+  saveAll();
+  setTimeout(() => window.print(), 80);
+}
+
+/**
+ * A credit note's paper into the print area (lib/invoice-reversal.js creditNoteHtml + its ZATCA QR).
+ * `issued` is the host's values; a note that kept its own (`note.issued`) prints those.
+ */
+async function renderCreditNotePaper(order, note, { R, S, taxProfile, digits, issued, reprint }) {
+  const kept = note && note.issued && typeof note.issued === 'object' ? note.issued : {};
+  const sellerName = kept.shopName || issued.shopName;
+  // As the paper says it (#3197 review 3): a kept VAT number, empty included, else today's.
+  const { vatNumber } = R.creditNotePaperFacts(note, issued);
   // The ZATCA QR, as the invoice draws its own (lib/invoice-reversal.js creditNoteQr: Phase 1, the
   // note's total and VAT as positive riyals). Refused like the invoice's when a tag cannot be filled.
-  const figures = R.creditNoteFigures(order, out.note, taxProfile, digits);
-  const qr = R.creditNoteQr(order, out.note, { settings: S, sellerName: issued.shopName, vatNumber: issued.vatNumber, figures });
+  const figures = R.creditNoteFigures(order, note, taxProfile, digits);
+  const qr = R.creditNoteQr(order, note, { settings: S, sellerName, vatNumber, figures });
   let qrSvg = '';
   let qrProblem = null;
   if (qr.show && !qr.ok) {
@@ -1290,7 +1874,7 @@ async function generateCreditNote(order, creditAmount, reason) {
     catch (e) { console.error('Credit note QR error:', e); qrProblem = t('inv.qr_failed'); }
   }
   const area = $('#invoice-print-area');
-  const doc = R.creditNoteHtml(order, out.note, {
+  const doc = R.creditNoteHtml(order, note, {
     t, i18n, escapeHtml, formatPrintDate, settings: S,
     // At the job's currency's own digits (a Kuwaiti dinar has three), as the figures were worked out.
     fmtMoney: (n) => R.roundAt(n, digits).toFixed(digits),
@@ -1301,14 +1885,85 @@ async function generateCreditNote(order, creditAmount, reason) {
     vatNumber: issued.vatNumber, shopAddress: issued.shopAddress,
     taxProfile, digits, qr, qrSvg, qrProblem,
     today: localDateStr(),
+    reprint: reprint === true,
   });
   area.innerHTML = doc.html;
-  // Printed: from here its number may be in the customer's hands, so it is never renumbered
-  // (lib/invoice-reversal.js renumberCreditNote refuses it).
-  out.note.printedAt = new Date().toISOString();
-  saveAll();
+}
 
+/**
+ * A credit note the book holds, ready to print or send AS ISSUED (#3174; the Mac's "Print again"). A
+ * CARRIED note (a split's share) has no number until its first print or send: main gives it one, once,
+ * in its write (lib/main/invoice-numbers.js ensureCreditNote), so the shop's one sequence is shared
+ * with the Mac and the phone. → the note, or null (said) when it could not be numbered.
+ */
+async function prepareCreditNotePaper(orderId, noteId) {
+  const order = printLog.find((o) => o && String(o.id) === String(orderId));
+  const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === String(noteId));
+  if (!note) return null;
+  const R = Reversal();
+  const S = InvoiceDocument().issuedSettings(order, settings);
+  const linkedClient = order.clientId ? clients.find((c) => c.id === order.clientId) : null;
+  const taxProfile = KhaytTax.profileFromSettings(S);
+  const issued = creditNoteIssuedNow(order, S, R, linkedClient);
+  // A CARRIED note is numbered AND frozen at its first print or send (#3197 review 2): its date, what
+  // the paper says and its VAT, in main's write with the number, as a new note is stamped at issue.
+  const unnumbered = !(typeof note.number === 'string' && note.number);
+  if (note.carried === true && (unnumbered || !note.issuedAt)) {
+    const now = new Date().toISOString();
+    if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+      try {
+        if (typeof flushSave === 'function') await flushSave();
+        const r = await numbersFromMain({ op: 'ensureCreditNote', orderId: order.id, noteId: note.id, issued, tax: taxProfile });
+        if (!r || !r.number || r.number === R.creditNoteNumber(order, {})) throw new Error('no_number');
+        // The note as main saved it: the window keeps what is on disk.
+        if (r.note && typeof r.note === 'object') Object.assign(note, r.note);
+        else note.number = r.number;
+      } catch (_) { toast(t('num.alloc_failed'), 'error', 9000); return null; }
+    } else {
+      R.ensureCreditNoteNumber(order, note, settings, printLog, new Date().getFullYear());
+      R.freezeCarriedNote(order, note, { issued, tax: taxProfile, settings, now });
+      saveAll();
+    }
+  }
+  await renderCreditNotePaper(order, note, {
+    R, S, taxProfile, digits: creditNoteDigits(order), issued, reprint: true,
+  });
+  return { order, note };
+}
+
+/** "Print again": the note as issued, on paper. */
+async function reprintCreditNote(orderId, noteId) {
+  const got = await prepareCreditNotePaper(orderId, noteId);
+  if (!got) return;
+  if (!got.note.printedAt) { got.note.printedAt = new Date().toISOString(); saveAll(); }
   setTimeout(() => window.print(), 80);
+}
+
+/** "Send": the note as issued, as a PDF shared with the customer (as the invoice's Share does). */
+async function sendCreditNote(orderId, noteId) {
+  const got = await prepareCreditNotePaper(orderId, noteId);
+  if (!got) return;
+  const { order, note } = got;
+  await new Promise((r) => setTimeout(r, 60));
+  const number = Reversal().creditNoteNumber(order, note);
+  let pdfPath = null;
+  if (window.hubAPI?.exportPDF) {
+    try { pdfPath = await window.hubAPI.exportPDF({ askWhere: false, defaultName: `${number}.pdf` }); }
+    catch (e) { console.error(e); }
+  }
+  if (!pdfPath) { toast(t('inv.pdf_failed'), 'error', 6000); return; }
+  const client = order.clientId ? clients.find((c) => c.id === order.clientId) : null;
+  if (!client?.phone) toast(t('inv.no_phone'), 'info', 3200);
+  // Sent only once the share has OPENED (#3197 review): a share that failed to open sent nothing.
+  let opened = false;
+  if (window.hubAPI?.shareWhatsApp) {
+    try {
+      opened = (await window.hubAPI.shareWhatsApp({ phone: client?.phone || '', message: t('cn.send_message', { number }), pdfPath })) === true;
+    } catch (e) { console.error(e); }
+  }
+  if (!opened) { toast(t('cn.share_failed'), 'error', 6000); return; }
+  // Sent: its number may be in the customer's hands (renumberCreditNote refuses it from here).
+  if (!note.sentAt) { note.sentAt = new Date().toISOString(); saveAll(); }
 }
 
 /* --- extracted 18410-18484 --- */
@@ -1365,7 +2020,11 @@ function renderInvoice(order, money) {
   const docSettings = (money && money.settings) || settings;
   const docShopField = (money && typeof money.shopField === 'function') ? money.shopField : shopField;
   const out = D.invoiceHtml(order, Object.assign({}, money, {
-    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney,
+    // The plain figure, as the Mac hands it (lib/invoice-document.js is shared): the paper groups its own digits
+    // (groupDigits, #3301), so a screen's grouping never reaches it twice.
+    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney: (typeof fmtMoneyPlain === 'function' ? fmtMoneyPlain : fmtMoney),
+    // The book, so the Paid / Balance due rows count a payment carried in from a voided invoice.
+    orders: typeof printLog !== 'undefined' ? printLog : [],
     // Neither the printed date nor the contact line under the bill-to name is
     // passed in: both are the document's own rules now, so this window and the
     // Mac app print the same invoice. `formatPrintDate` below is still the way
@@ -1443,7 +2102,15 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     // of those calls was skipped by its typeof guard and the buyer was never stamped there (CI).
     stampIssuedInvoice,
     nextInvoiceNumber,
-    ensureOrderInvoiceNumber,
+    hasMainNumbers,
+    numbersFromMain,
+    nextInvoiceNumbers,
+    sweepUnnumbered,
+    allocateForNewJob,
+    ensureNumberOnDisk,
+    reprintCreditNote,
+    sendCreditNote,
+    ensureOrderInvoiceNumber, numberArrivedPhoneJobs, renderVoidedBlock,
     invoiceDocNumber,
     nextQuoteSeq,
     generateClientStatement,
@@ -1452,9 +2119,11 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     approveQuote,
     rejectQuote,
     renderInvoiceNumberingSection,
+    renderAdoptBlock, adoptFrom,
     reviseQuote,
     openQuoteRevisionsModal,
     exportInvoicePDF,
+    refuseInvoiceWithoutNumber,
     shareInvoiceWhatsApp,
     sendStatusWhatsApp,
     sendPaymentReminder,

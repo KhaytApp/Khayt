@@ -35,6 +35,7 @@ function boot({ strings = {} } = {}) {
     return el;
   };
   window.t = (key) => strings[key] || key;   // unknown key → tr() uses its fallback
+  window.KhaytHtml = require('../lib/html-tag.js');   // a script tag before it in both windows
 
   vm.runInContext(SRC, vm.createContext(window), { filename: 'update-ui.js' });
   return { window, cb };

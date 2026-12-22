@@ -62,11 +62,80 @@ public enum CashFlow {
     /// host hands no converted figure (`beforeIn`); the engine always does.
     static func paidBeforeVoid(_ o: [String: JSONValue]) -> Double {
         guard JSSemantics.truthy(o["voidedAt"]) || JSSemantics.truthy(o["creditedAt"]) else { return 0 }
-        let cents = { (v: Double) in (v * 100).rounded() / 100 }
-        if let at = o["paidAtVoid"], at != .null { return max(0, cents(num(at))) }
+        // To the fils, as lib keeps it (`milli`), not the halala: a dinar's 0.125 is not 0.13.
+        if let at = o["paidAtVoid"], at != .null { return max(0, milli(numberOf(at))) }
         var after = 0.0
-        if case .object(let pav)? = o["paidAfterVoid"] { after = num(pav["amount"]) }
-        return max(0, cents(num(o["paidAmount"]) - after))
+        if case .object(let pav)? = o["paidAfterVoid"] { after = numberOf(pav["amount"]) }
+        return max(0, milli(numberOf(o["paidAmount"]) - after))
+    }
+
+    // MARK: - Payments as dated facts (#3108 phase 2, #54; lib/order-payment.js paymentLogFor and
+    // lib/journal-rows.js paymentLogRows, natively, #129). Held to test/fixtures/payment-log-vectors.json.
+
+    /// `+v || 0`.
+    static func numberOf(_ v: JSONValue?) -> Double {
+        let n = JSSemantics.number(v)
+        return n.isNaN || n == 0 ? 0 : n
+    }
+    /// `Math.round`, exactly: a half goes up, and x + 0.5 is never formed (0.49999999999999994 is 0).
+    static func jsRound(_ x: Double) -> Double {
+        guard x.isFinite else { return x }
+        let r = x.rounded(.down)
+        return x - r >= 0.5 ? r + 1 : r
+    }
+    /// lib `milli`: to the fils, `Math.round` with a half going up.
+    static func milli(_ n: Double) -> Double { jsRound(n * 1000) / 1000 }
+
+    /// lib/order-payment.js `dayOnly`: the shop's own day. A plain day is itself; a stamp with a time
+    /// is read as JavaScript reads it (`JSDate.parse`) and given in LOCAL time, never cut at UTC's; a
+    /// stamp nothing can read is its first ten characters.
+    static func dayOnly(_ v: JSONValue?) -> String? {
+        guard let v, v != .null, v != .string("") else { return nil }
+        let s = JSSemantics.text(v)
+        let u = Array(s.utf16)
+        let digit = { (c: UInt16) in c >= 0x30 && c <= 0x39 }
+        if u.count == 10, u[4] == 0x2D, u[7] == 0x2D,
+           [0, 1, 2, 3, 5, 6, 8, 9].allSatisfy({ digit(u[$0]) }) { return s }
+        guard let ms = JSDate.parse(s) else { return String(decoding: u.prefix(10), as: UTF16.self) }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone.current
+        let c = cal.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: ms / 1000))
+        let p = { (x: Int) in x < 10 ? "0\(x)" : "\(x)" }
+        return "\(c.year ?? 0)-\(p(c.month ?? 0))-\(p(c.day ?? 0))"
+    }
+
+    struct LogEntry: Equatable { let at: String?; let amount: Double; let noDate: Bool }
+
+    /// lib `paymentLogFor`: the job's payment log when it is the whole story of what is HELD (paid less
+    /// what came in after a void), to the fils, or within half a cent for a log written in cents; else nil.
+    static func paymentLogFor(_ o: [String: JSONValue]) -> [LogEntry]? {
+        guard case .array(let log)? = o["paymentLog"], !log.isEmpty else { return nil }
+        var afterVoid = 0.0
+        if case .object(let pav)? = o["paidAfterVoid"] { afterVoid = numberOf(pav["amount"]) }
+        let held = max(0, numberOf(o["paidAmount"]) - afterVoid)
+        let amount = { (e: JSONValue) -> Double in
+            if case .object(let x) = e { return numberOf(x["amount"]) }
+            return 0
+        }
+        let sum = log.reduce(0) { $0 + amount($1) }
+        let exact = abs(milli(sum) - milli(held)) < 0.0005
+        let legacy = !exact && log.allSatisfy({ abs(amount($0) * 100 - jsRound(amount($0) * 100)) < 1e-6 })
+            && abs(sum - held) < 0.005 + 1e-9
+        guard exact || legacy else { return nil }
+        return log.map { e in
+            guard case .object(let x) = e else { return LogEntry(at: nil, amount: 0, noDate: false) }
+            return LogEntry(at: dayOnly(x["at"]), amount: numberOf(x["amount"]), noDate: x["noDate"] == .bool(true))
+        }
+    }
+
+    /// lib/journal-rows.js `paymentLogRows(o, cash, milli)`: the log's entries, each to the fils and the
+    /// zero ones dropped, ONLY when they add up to `cash`. A voided job's log that nets to 0 still is.
+    static func paymentLogRows(_ o: [String: JSONValue], cash: Double) -> [LogEntry]? {
+        guard let log = paymentLogFor(o) else { return nil }
+        let rows = log.map { LogEntry(at: $0.at, amount: milli($0.amount), noDate: $0.noDate) }.filter { $0.amount != 0 }
+        let sum = milli(rows.reduce(0) { $0 + $1.amount })
+        guard sum == milli(cash) else { return nil }
+        return rows
     }
 
     /// `KhaytOrderPayment.overpaidReceipts`: the receipts of money received
@@ -78,6 +147,47 @@ public enum CashFlow {
         var out: [[String: JSONValue]] = [], seen = Set<String>()
         for case .object(let r) in list {
             guard num(r["amount"]) > 0 else { continue }
+            let key: String = { switch r["key"] { case .none, .null?: return ""; default: return JSSemantics.text(r["key"]) } }()
+            if !key.isEmpty, seen.contains(key) { continue }
+            if !key.isEmpty { seen.insert(key) }
+            out.append(r)
+        }
+        return out
+    }
+
+    /// `KhaytOrderPayment.overpaidReceiptsGross` (#3171): each receipt at what
+    /// it FIRST received — `gross` when a correction lowered its `amount`, else
+    /// the amount — one per key, in the order written. A receipt cleared to 0
+    /// still counts here: the money did come in, on its day; its reversal is
+    /// the money that went back, on the correction's day.
+    public static func overpaidReceiptsGross(_ o: [String: JSONValue]) -> [[String: JSONValue]] {
+        guard case .object(let op)? = o["overpaid"], case .array(let list)? = op["receipts"] else { return [] }
+        var out: [[String: JSONValue]] = [], seen = Set<String>()
+        for case .object(var r) in list {
+            let gross: Double = {
+                if case .number(let g)? = r["gross"], g.isFinite { return g }
+                return num(r["amount"])
+            }()
+            guard gross > 0 else { continue }
+            let key: String = { switch r["key"] { case .none, .null?: return ""; default: return JSSemantics.text(r["key"]) } }()
+            if !key.isEmpty, seen.contains(key) { continue }
+            if !key.isEmpty { seen.insert(key) }
+            r["amount"] = .number((gross * 1000).rounded() / 1000)
+            out.append(r)
+        }
+        return out
+    }
+
+    /// `KhaytOrderPayment.overpaidReversals` (#3171): the dated corrections of
+    /// kept money (`cleared`, `taken_back`, `shrunk`), one per key, in the
+    /// order written. Anything else, or nothing to reverse, is not one.
+    public static func overpaidReversals(_ o: [String: JSONValue]) -> [[String: JSONValue]] {
+        guard case .object(let op)? = o["overpaid"], case .array(let list)? = op["reversals"] else { return [] }
+        var out: [[String: JSONValue]] = [], seen = Set<String>()
+        for case .object(let r) in list {
+            guard num(r["amount"]) > 0 else { continue }
+            let why = JSSemantics.text(r["why"])
+            guard why == "cleared" || why == "taken_back" || why == "shrunk" else { continue }
             let key: String = { switch r["key"] { case .none, .null?: return ""; default: return JSSemantics.text(r["key"]) } }()
             if !key.isEmpty, seen.contains(key) { continue }
             if !key.isEmpty { seen.insert(key) }
@@ -129,7 +239,10 @@ public enum CashFlow {
                               receiptsIn: [[Double]]? = nil,
                               refundsOut: [[Double]]? = nil,
                               beforeIn: [Double]? = nil,
+                              beforeOwnIn: [Double]? = nil,
+                              toBaseFactor: [Double]? = nil,
                               overpaidIn: [[Double]]? = nil,
+                              overpaidReversed: [[Double]]? = nil,
                               overpaidOut: [[Double]]? = nil,
                               expenses: [JSONValue], endMonth: String,
                               months: Double = 6,
@@ -169,7 +282,22 @@ public enum CashFlow {
             if JSSemantics.truthy(o["voidedAt"]) || JSSemantics.truthy(o["creditedAt"]) {
                 let before = (beforeIn.flatMap { index < $0.count && $0[index].isFinite ? $0[index] : nil })
                     ?? paidBeforeVoid(o)
-                if before > 0 {
+                // Each payment in its own month where the log is the whole story (as the journal books
+                // it), a cleared one netting to 0 included: a void never takes a past month's payment or
+                // clearing away (#3181 review 2). In the job's own currency, each entry into the shop's by
+                // the order's rate (`toBaseFactor`: orderToBase is one multiplication, so exact).
+                let beforeOwn = (beforeOwnIn.flatMap { index < $0.count && $0[index].isFinite ? $0[index] : nil })
+                    ?? paidBeforeVoid(o)
+                let factor = (toBaseFactor.flatMap { index < $0.count && $0[index].isFinite ? $0[index] : nil }) ?? 1
+                if let vlog = paymentLogRows(o, cash: beforeOwn) {
+                    for e in vlog {
+                        let part = abs(e.amount) * factor
+                        guard !e.noDate, let at = e.at, !at.isEmpty else { undated += e.amount > 0 ? part : -part; continue }
+                        let month = monthOf(.string(at))
+                        guard collected[month] != nil else { continue }
+                        if e.amount > 0 { collected[month]! += part } else { paidOut[month]! += part }
+                    }
+                } else if before > 0 {
                     var movedByReceipt = false
                     if case .object(let p0)? = o["paidAfterVoid"], num(p0["amount"]) > 0 { movedByReceipt = true }
                     let at: JSONValue? = JSSemantics.truthy(o["paidAtVoidAt"]) ? o["paidAtVoidAt"]
@@ -186,7 +314,27 @@ public enum CashFlow {
             // in, owed back, on each receipt's day (one per key); each refund of
             // it is money out on its day. Not in paidAmount, so the main loop
             // never counts it. lib/cash-flow.js, exactly.
-            for (k, rc) in overpaidReceipts(o).enumerated() {
+            //
+            // EACH CORRECTION IN ITS OWN MONTH (#3171): a receipt is counted at
+            // what it first received (`gross`), and each reversal of it on the
+            // day it was made — `cleared` and `taken_back` were money that went
+            // back, money out; `shrunk` now pays the raised price, which
+            // paidAmount below already counts, so it comes off that month's
+            // collected. A month already shown never changes.
+            for (k, rv) in overpaidReversals(o).enumerated() {
+                let base = given(overpaidReversed, index, k) ?? num(rv["amount"])
+                guard base > 0 else { continue }
+                if JSSemantics.text(rv["why"]) == "shrunk" {
+                    guard JSSemantics.truthy(rv["at"]) else { undated -= base; continue }
+                    let month = monthOf(rv["at"])
+                    if collected[month] != nil { collected[month]! -= base }
+                } else {
+                    guard JSSemantics.truthy(rv["at"]) else { undatedOut += base; continue }
+                    let month = monthOf(rv["at"])
+                    if paidOut[month] != nil { paidOut[month]! += base }
+                }
+            }
+            for (k, rc) in overpaidReceiptsGross(o).enumerated() {
                 let base = given(overpaidIn, index, k) ?? num(rc["amount"])
                 guard base > 0 else { continue }
                 guard JSSemantics.truthy(rc["at"]) else { undated += base; continue }
@@ -256,9 +404,37 @@ public enum CashFlow {
                       billed[index] > 0 else { return price }
                 return billed[index]
             }()
-            let paid = Swift.min(num(o["paidAmount"]), gross)
+            let paid = Swift.min(Swift.max(0, num(o["paidAmount"])), gross)
+            // CREDITED IN FULL: its money is counted above, by the void path,
+            // as the journal counts it (#3191 review 1); here it would be
+            // counted twice, or divided by a float's 2e-13 of the price.
+            guard !JSSemantics.truthy(o["creditedAt"]) else { continue }
+            // Against the price AFTER its credit notes, as `revenueOf` is
+            // (money fuzz r2: 500 paid on 1000 less a 300 note read as 350),
+            // in thousandths, never as a float difference (#3191 review 1).
+            var credited = 0.0
+            if case .array(let notes)? = o["creditNotes"] {
+                for n in notes { if case .object(let cn) = n { credited += num(cn["amount"]) } }
+            }
+            let earnedOn = Swift.max(0, ((price - credited) * 1000).rounded() / 1000)
+            // EACH PAYMENT IN ITS OWN MONTH (#3108 phase 2, #54) where the log is the whole story: a
+            // lowering is money out in the month it was made, so clearing a November payment in December
+            // leaves November as it was. Anywhere else, the rule before: the share paid, in paidAt's month.
+            // Read against the price after its notes, as lib/cash-flow.js is.
+            if let log = paymentLogRows(o, cash: paid) {
+                let revenue = index < revenues.count ? revenues[index] : 0
+                let per = earnedOn > 0 ? revenue / earnedOn : 0
+                for e in log {
+                    let part = per * e.amount
+                    guard !e.noDate, let at = e.at, !at.isEmpty else { undated += part; continue }
+                    let month = monthOf(.string(at))
+                    guard collected[month] != nil else { continue }
+                    if part >= 0 { collected[month]! += part } else { paidOut[month]! -= part }
+                }
+                continue
+            }
             guard paid > 0 else { continue }
-            let share = price > 0 ? paid / price : 0
+            let share = earnedOn > 0 ? paid / earnedOn : 0
             let amount = (index < revenues.count ? revenues[index] : 0) * share
 
             guard JSSemantics.truthy(o["paidAt"]) else { undated += amount; continue }

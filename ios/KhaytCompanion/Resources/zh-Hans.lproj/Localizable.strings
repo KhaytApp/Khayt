@@ -1,5 +1,5 @@
 /* Tabs */
-"tab.home" = "首页";
+"tab.home" = "今天";
 "tab.orders" = "订单";
 "tab.inventory" = "库存";
 "tab.machines" = "打印机";
@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "正在检查…";
 "connection.connected" = "已连接";
-"connection.unreachable" = "无法连接桌面端";
+"connection.unreachable" = "无法连接到你的电脑";
 "connection.moved" = "你的 Mac 在新地址上响应";
 "connection.moved.line" = "仅当这是你店里的 Mac 时才切换到 %@。重新配对之前，不会向它发送任何内容。";
 "connection.moved.use" = "切换";
 "connection.moved.not_now" = "暂不";
-"connection.unauthorized" = "LAN PIN 错误";
-"connection.banner.unreachable" = "无法在你的网络上连接 Khayt。请检查 Wi‑Fi 和桌面端的局域网 API。";
-"connection.banner.pin" = "LAN PIN 被拒绝。请在设置中更新 PIN，使其与桌面端一致。";
+"connection.unauthorized" = "PIN 错误";
+"connection.banner.unreachable" = "无法连接到电脑上的 Khayt。请确认手机与电脑在同一 Wi‑Fi，且 Khayt 已在电脑上打开。";
+"connection.banner.pin" = "你的电脑拒绝了此手机的 PIN。请在设置中重新配对此手机。";
 "sync.mac_refused" = "Mac 未接受其中 %d 项。它们会保留在此 iPhone 上并重新发送。";
 "sync.mac_newer" = "已先在 Mac 上更改，因此此 iPhone 的更改未保留（%d）。现在显示的是 Mac 上的版本。";
 "sync.mac_newer.named" = "这些内容已先在 Mac 上更改，因此此手机对以下内容的更改未保留：%@。现在显示的是 Mac 上的版本；如仍需要，请重新操作。";
 "sync.deleted_on_mac" = "%@（已在 Mac 上删除）";
 "sync.mac_stale_cap" = "此手机发送时 Mac 一直在更改这些记录，因此暂时停止尝试。你的其他更改仍在此手机上，之后会再次发送。";
-"connection.error.reach_status" = "无法连接 %@。是否在同一 Wi‑Fi 下？请在桌面端“设置”→“LAN API”中启用，设为监听所有接口，并记下 IP 和端口。";
+"connection.error.reach_status" = "无法连接到 %@。请确认手机与电脑在同一 Wi‑Fi，Khayt 已在电脑上打开并允许手机连接，且地址和端口一致。";
 "settings.host_required" = "请输入电脑的 IP 地址。";
 "settings.host_invalid" = "地址无效。请使用如 192.168.1.42 的格式（不要输入带 http:// 的完整网址）。";
 "home.pipeline" = "生产线";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "连接";
-"settings.connection.footer" = "与 Khayt“设置”→“LAN API”中的 PIN 相同。需要桌面端 v2.2.1 或更高版本。";
+"settings.connection.footer" = "与运行 Khayt 的电脑上的 PIN 相同。电脑上需要 Khayt 2.2.1 或更高版本。";
 "settings.shop_name" = "店铺名称";
 "settings.host" = "Mac 或 PC 的地址";
 "settings.port" = "端口：%d";
-"settings.pin" = "店主 LAN PIN";
+"settings.pin" = "店主 PIN";
 "settings.retest" = "重新测试配对";
 "settings.unpair" = "退出登录";
 "settings.unpair.footer" = "将从此 iPhone 删除店铺账本、PIN 及连接器密钥。此 iPhone 也会退出 Khayt Cloud。";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "队列已更新";
 "notify.queue.body" = "队列中有 %d 个作业（%d 个正在打印）";
 "notify.offline.title" = "Khayt 已断开连接";
-"notify.offline.body" = "无法在局域网中连接桌面端";
+"notify.offline.body" = "在此 Wi‑Fi 上无法连接到你的电脑";
 "notify.overdue.title" = "逾期订单";
 "notify.overdue.body" = "有 %d 个订单已超过截止日期";
 "notify.low_stock.title" = "耗材不足";
@@ -160,6 +160,8 @@
 "waste.reason" = "发生了什么？";
 "waste.save" = "记录";
 "waste.deduct" = "从线轴中扣除";
+"waste.unconfirmed" = "Mac 未及时响应。失败的打印可能已在那里记录；请再次点击“记录”，不会重复记录。";
+"waste.first_logged" = "第一次尝试已到达 Mac：这次失败的打印已记录在那里。没有再发送任何内容；如需更改，请在 Mac 上修改。";
 "waste.deduct.footer" = "从匹配的线轴中扣除浪费的克数。如果你已手动调整过，请关闭此项。";
 "waste.ft.bed_adhesion" = "热床附着";
 "waste.ft.nozzle_jam" = "喷嘴堵塞";
@@ -214,10 +216,10 @@
 "pair.manual" = "手动输入地址";
 "pair.browse.failed" = "Khayt 无法在此网络上查找店铺。";
 "pair.browse.permission" = "如果你拒绝了本地网络提示，请前往“设置”→“Khayt”→“本地网络”中允许。";
-"pair.browse.looking" = "正在查找…请确保 Mac 上已打开 Khayt 并启用了 LAN API。";
+"pair.browse.looking" = "正在查找… 请确认 Mac 上的 Khayt 已打开并允许手机连接。";
 "pair.browse.none" = "暂未找到。";
 "pair.shop.offline" = "可与此店铺离线使用";
-"pair.manual.host" = "桌面端 IP";
+"pair.manual.host" = "电脑地址";
 "pair.verify.ok" = "已连接——队列中的作业：%d。PIN 已通过。";
 
 /* Shared words */
@@ -274,7 +276,7 @@
 "spool.detail.remove_q" = "移除线轴？";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "生产队列";
+"queue.title" = "订单";
 "queue.empty" = "队列为空";
 "queue.empty.sub" = "没有进行中的订单。";
 "intake.title" = "受理";
@@ -286,11 +288,11 @@
 "intake.email" = "邮件";
 "clients.search" = "姓名、电话、邮箱";
 "clients.none" = "没有客户";
-"clients.none.sub" = "请在 Khayt 桌面端添加客户。";
+"clients.none.sub" = "请在电脑上的 Khayt 中添加客户。";
 "clients.no_match" = "无匹配";
 "clients.no_match.sub" = "没有与“%@”匹配的客户。";
 "machines.none" = "没有打印机";
-"machines.none.sub" = "请在 Khayt 桌面端添加打印机。";
+"machines.none.sub" = "请在电脑上的 Khayt 中添加打印机。";
 "machines.no_live" = "无实时连接";
 
 "spool.detail.remove" = "移除线轴";
@@ -372,9 +374,9 @@
 "spool.tag.bed" = "热床";
 
 /* Errors */
-"error.not_configured" = "请在“设置”中连接 Khayt 桌面端。";
+"error.not_configured" = "请在设置中连接到你电脑上的 Khayt。";
 "error.invalid_url" = "服务器地址无效。";
-"error.unauthorized" = "LAN PIN 错误。请检查桌面端“设置”→“LAN API”。";
+"error.unauthorized" = "PIN 错误。请检查运行 Khayt 的电脑上的 PIN。";
 "error.no_such_machine" = "该打印机不在店铺的列表中。";
 "error.decline_needs_mac" = "拒绝请求需要使用 Mac。";
 "error.material_required" = "材料名称为必填项。";
@@ -441,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "使用账本中的数据 · 截至 %@";
+"connection.answer_as_of" = "电脑的最后回复 · 截至 %@";
 "connection.live_only" = "来自 Mac 的实时数据 · 此 iPhone 上不保存任何内容";
 "connection.refresh" = "刷新";
 
@@ -474,7 +477,7 @@
 "pair.shop.needs_mac" = "需要 Mac 在附近";
 "pair.manual.why" = "适用于未广播的 Mac，或屏蔽广播的网络。";
 "pair.manual.title" = "Mac 的地址";
-"pair.manual.body" = "Khayt 会在桌面端“设置”→“LAN API”下显示地址和端口。";
+"pair.manual.body" = "Khayt 会在电脑上的手机设置中同时显示这两项。";
 "pair.manual.port" = "端口";
 "pair.signed_out" = "Mac 已将此 iPhone 退出登录。请重新配对：在 Mac 上点按“配对手机”，并核对数字。";
 "pair.pin.title" = "店主 PIN";
@@ -495,7 +498,7 @@
 "pair.pull.settings" = "设置";
 "pair.pull.open_orders" = "未完成订单";
 "pair.pull.newest_finished" = "最新已完成";
-"pair.pull.foot" = "支出、打印文件、产品、审计日志及账本的其余部分未被发送。iPhone 知道自己没有这些数据。";
+"pair.pull.foot" = "支出、模型库、产品、审计日志及账本的其余部分未被发送。iPhone 知道自己没有这些数据。";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "克 剩余";
@@ -503,6 +506,42 @@
 "inventory.search.v2" = "搜索品牌、材料、颜色…";
 "inventory.whole.count" = "%@ 卷线轴";
 "inventory.whole.body" = "iPhone 保存了店铺的所有线轴。";
+"po.amount" = "金额";
+"po.ap_matched" = "应付账款已匹配";
+"po.ap_mismatch" = "金额不符";
+"po.ap_record" = "记录供应商发票";
+"po.batch_done" = "已创建 %@ 张采购订单。";
+"po.batch_gen" = "为低库存生成采购订单";
+"po.close_po" = "关闭采购订单";
+"po.created_toast" = "采购订单已创建";
+"po.draft_an_order" = "起草采购单";
+"po.est_delivery" = "预计交付";
+"po.gone" = "这张采购订单已不在工坊的记录中，因此没有做任何更改。";
+"po.item_gone" = "此采购单的物品已不在库存中，因此未收货。请重新添加该物品，或手动关闭此采购单。";
+"po.lot" = "批号 / 批次";
+"po.lot_hint" = "与料盘自身批次不同的批次会登记为新料盘，以便召回时能够查到。";
+"po.no_amount" = "请先输入到货数量。";
+"po.no_price" = "此订单没有价格，因此收货不会记录任何支出。";
+"po.none_needed" = "所有物品均高于补货点。";
+"po.notes" = "备注";
+"po.on_order" = "已订购";
+"po.ordered_at" = "订购日期";
+"po.qty" = "数量";
+"po.qty_received" = "收货数量";
+"po.receive" = "标记为已收货";
+"po.receive_filed" = "今天属于你已提交的增值税申报期（%@），这次收货的成本今天无法记为支出。未收货；请撤销该期间的提交，或在期间结束后再试。";
+"po.receive_more" = "继续收货";
+"po.received_so_far" = "已收货总量";
+"po.received_toast" = "采购订单已标记为已收货";
+"po.status.draft" = "草稿";
+"po.sup_inv_amount" = "发票金额";
+"po.sup_inv_date" = "发票日期";
+"po.sup_inv_num" = "供应商发票号";
+"po.title" = "采购订单";
+"po.unsafe_id" = "这张采购订单的编号无法发送到电脑，因此没有收货。请在电脑上标记为已收货。";
+"po.weight_received" = "收货重量（克）";
+"po.wifi.draft" = "请连接店铺的 Wi-Fi 以起草采购单。";
+"po.wifi.receive" = "请连接店铺的 Wi-Fi 以收货。";
 "common.clear" = "清除";
 /* Add spool: colour */
 "spool.form.colour" = "颜色";
@@ -547,7 +586,7 @@
 "settings.from_book" = "使用账本中的数据";
 "settings.not_sent" = "未发送：%@。";
 "book.collection.expenses" = "支出";
-"book.collection.printFiles" = "打印文件";
+"book.collection.printFiles" = "模型库";
 "book.collection.products" = "产品";
 "book.collection.auditLog" = "审计日志";
 "book.collection.giftCards" = "礼品卡";
@@ -569,7 +608,6 @@
 /* Live printer tracking */
 "machines.live" = "实时";
 "machines.live.ago" = "%d 秒前";
-"machines.left_until" = "剩余 %1$@ · %2$@ 完成";
 "order.detail.print_progress" = "打印进度";
 "order.detail.no_estimate" = "暂无预估——设备尚未上报。";
 "machines.not_published" = "Mac 尚未将其打印机发布到 Khayt Cloud。";
@@ -637,7 +675,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "记录付款";
-"pay.amount_paid" = "已付金额";
 "pay.method" = "付款方式";
 "pay.method.cash" = "现金";
 "pay.method.mada" = "Mada";
@@ -651,24 +688,24 @@
 "pay.status.partial" = "部分付款";
 "pay.status.unpaid" = "未付款";
 "pay.owed" = "待收 %@";
-"pay.billed" = "已开账";
+"pay.billed" = "合计";
 "pay.total_hint" = "此作业迄今为止已付的全部款项，而不仅是今天的。";
-"pay.received_now" = "本次收款";
-"pay.received_hint" = "你现在收取的金额，会加到这项工作已付的金额上。";
-"pay.over_balance" = "超出了应付金额。余额为 %@。";
+"pay.over_balance" = "超出了欠款。欠款为 %@。";
 "pay.positive_only" = "请输入收到的金额。退款由店主记录。";
 "pay.not_payable" = "这项工作已取消或已冲销，不能记录付款。";
 "route.pending_differs" = "你上次的操作可能已保存在 Mac 上。请原样重新发送，或先检查。";
 "route.in_flight" = "Mac 上仍在保存，请稍后再试。";
 "route.mac_update" = "请更新 Mac 上的 Khayt，才能从经理的手机执行此操作。";
 "route.saved_not_shown" = "已保存在 Mac 上。下拉刷新即可在这里看到。";
+"route.order_gone" = "该订单已不在 Mac 上。";
+"route.reply_unchecked" = "Mac 没有给出明确答复，此手机无法确定是否已保存。下拉刷新即可查看；重试会发送同一请求，Mac 不会重复执行。";
 "pay.pending_note" = "一笔 %@ 的付款可能已保存在 Mac 上。请先检查。";
 "pay.check" = "检查";
 "pay.resend_same" = "重新发送同一笔付款";
 "pay.not_landed" = "Mac 上还没有显示：这项工作已付 %@。你可以重新发送同一笔付款。";
 "pay.check_unreachable" = "无法连接 Mac。如果重新发送而它已保存，将会记录两次。";
 "pay.discard_saved" = "已保存 — 放弃";
-"pay.already_saved" = "已保存在 Mac 上 ✓";
+"pay.already_saved" = "已保存在 Mac 上";
 "route.discard" = "已保存 — 放弃我上次的操作";
 "route.pending_note" = "你上次的操作可能已保存在 Mac 上。请原样重新发送，或在 Mac 上看到后放弃。";
 "pay.save" = "存储付款";
@@ -788,6 +825,7 @@
 "calc.cost" = "你的成本";
 "calc.keeps" = "你的利润";
 "calc.overhead" = "间接费用（固定成本）";
+"calc.overhead_unknown" = "无法计算店铺的间接费用，因此暂时没有价格。不计间接费用的价格会过低。请重试。";
 "calc.per_piece" = "单件成本构成";
 "calc.add_colour" = "添加耗材/颜色";
 "calc.remove_colour" = "移除此颜色";
@@ -926,7 +964,7 @@
 "invoice.refused.missing" = "此作业不在 iPhone 的账本副本中。请在店铺 Wi-Fi 下重新拉取账本。";
 "invoice.refused.quote" = "这仍是报价。客户接受后才会生成发票。";
 "invoice.refused.cancelled" = "已取消的作业没有发票。";
-"invoice.refused.not_numbered" = "此发票需要先有编号。请先在 Mac 或 PC 上打开一次以生成编号，之后便会显示在这里。";
+"invoice.refused.not_numbered" = "此发票会在店铺的电脑收到这项作业后由其编号。之后再共享或打印。";
 "invoice.refused.failed" = "无法生成发票。请重试，或在 Mac 或 PC 上打开。";
 
 "api.request_failed" = "请求失败（HTTP %lld）";
@@ -950,6 +988,7 @@
 "quote.decline" = "拒绝";
 "quote.decline_q" = "拒绝此报价？";
 "quote.decline_body" = "它将从“报价”中移出，并以已取消状态保留在历史中。";
+"quote.decline.needs_manager" = "拒绝报价需要经理的手机。未做任何更改。";
 "licence.not_for_sale" = "无销售授权";
 "licence.nc_line" = "%1$@：其许可不允许销售打印件。";
 "licence.expired_line" = "%1$@：购买的许可已于 %2$@ 到期。";
@@ -1065,6 +1104,7 @@
 "customer.new_order" = "为此客户新建订单";
 /* Rush, machine job */
 "orders.rush" = "加急";
+"orders.no_match" = "没有“%@”的结果";
 "machines.job" = "作业：%@";
 
 /* The New sheet (redesign phase 2). */
@@ -1195,6 +1235,8 @@
 "energy.sub" = "由打印机的智能插座计量";
 "energy.cost" = "电费";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "张";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -1383,6 +1425,55 @@
 "job.next.send_to_qc" = "送去质检";
 "job.next.mark_ready" = "标记为就绪";
 "job.next.hand_over" = "交付";
+"job.cancel" = "取消订单";
+"job.cancel_q" = "取消此订单？";
+"job.cancel_body" = "它会离开队列，并以已取消的状态留在历史中。付款仍保留在订单上：如需退款，请记录一笔退款。已开票订单的增值税会离开其所属期间。";
+"job.cancel_keep" = "保留订单";
+"job.cancel_on_mac" = "在 Mac 上取消";
+"job.cancel_on_mac.why" = "此 iPhone 无法取消订单。请在 Mac 上取消。";
+"job.cancel.busy" = "另一项更改仍在保存。请稍后再试取消订单。";
+"job.cancel.not_granted" = "此手机已不能取消订单：店主已收回该权限。请在 Mac 上取消。";
+"job.cancel.not_cancellable" = "此订单已作废或已开具贷项，无法取消。";
+"job.cancel_qc.why" = "质检中的订单不能取消：请在 Mac 上记录报废、重印或退回。";
+"qcfail.title" = "质检不通过";
+"qcfail.what_went_wrong" = "出了什么问题？";
+"qcfail.severity" = "严重程度";
+"qcfail.major" = "严重";
+"qcfail.minor" = "轻微";
+"qcfail.reason" = "失败原因";
+"qcfail.wasted" = "浪费的耗材 (g)";
+"qcfail.weight_typed" = "这次打印没有实测数据，请填写实际用量。耗材会从库存中扣除。";
+"qcfail.inspector" = "检验员";
+"qcfail.inspector_none" = "—";
+"qcfail.inspector_required" = "请选择检验员";
+"qcfail.severity_required" = "请选择严重程度";
+"qcfail.settings_changed" = "此窗口打开期间，工作室的质检设置已更改。未记录任何内容，请重新打开。";
+"qcfail.true_cost" = "真实成本";
+"qcfail.filament" = "耗材";
+"qcfail.machine" = "机器时间";
+"qcfail.power" = "电费";
+"qcfail.true_note" = "仅供参考。机器时间和电费已计入你的支出，因此损益表只统计耗材。";
+"qcfail.after_hint" = "创建关联的重印，或报废此订单。浪费的耗材已计入损耗——重印是一个新订单。";
+"qcfail.who_pays" = "谁承担重印费用？";
+"qcfail.cost_shop" = "工作室（免费——我方缺陷）";
+"qcfail.cost_billable" = "客户（可计费——规格/文件更改）";
+"qcfail.reprint" = "重印";
+"qcfail.scrap" = "报废";
+"qcfail.not_in_qc" = "此任务已不在等待检验，无法记录不合格。未做任何更改。";
+"qcfail.scrapped" = "此任务在检验不合格后已报废，无法再记录不合格。未做任何更改。";
+"qcfail.already_failed" = "此任务在本次检验中的不合格已记录，无法再添加。未做任何更改。";
+"qcfail.on_mac" = "请在 Mac 上记录质检不合格";
+"qcfail.on_mac.why" = "此 iPhone 无法更改账本。请在 Mac 上记录不合格。";
+"qcfail.reprint_on_computer" = "这会记录在保存账本的电脑上。重新打印是有自己价格的新任务，请在那里创建。";
+"qcfail.too_heavy" = "这超过了本次打印可能用掉的耗材。最多输入 %@ 克。";
+"qcfail.inspector_gone" = "该检验员已不在团队中。请选择其他人。";
+"job.handover_q" = "%@ 是如何收到的？";
+"job.handover_q.nobody" = "客户是如何收到的？";
+"job.handover_body" = "“已交付”会将其标记为今天已送达。“发货”会记录承运商和追踪号码。";
+"job.handover.handed" = "已交付";
+"job.handover.ship" = "发货…";
+"job.handover.not_now" = "暂不";
+"job.handover.refused" = "只有已完成的订单才能交付。";
 "job.next.resume" = "恢复";
 "job.next.done" = "已完成并付款";
 "job.next.none" = "无需操作";
@@ -1394,10 +1485,10 @@
 "job.section.parts" = "零件";
 "job.section.money" = "金额";
 "job.section.activity" = "动态";
-"job.money.price" = "价格";
+"job.money.price" = "合计";
 "job.money.paid" = "已付";
-"job.money.owing" = "待付";
-"job.money.owing_overdue" = "待付 · 已逾期";
+"job.money.owing" = "欠款";
+"job.money.owing_overdue" = "欠款 · 已逾期";
 "job.parts.on_machine" = "在 %@ 上";
 "job.money.quote_sent" = "已发送";
 /* Settings in groups (S2) */
@@ -1413,8 +1504,60 @@
 "settings.phones_wifi" = "手机与 Wi-Fi";
 "settings.cloud.sub" = "同步与客户页面";
 "settings.help" = "帮助";
+"beta.row" = "报告问题或想法…";
+"beta.row.sub" = "感谢你帮助测试 Beta 版";
+"beta.title" = "报告问题或想法";
+"beta.send" = "发送";
+"beta.app" = "App";
+"beta.app.value" = "Khayt iPhone 版 · %@ · %@";
+"beta.kind" = "类型";
+"beta.kind.bug" = "问题";
+"beta.kind.idea" = "想法";
+"beta.kind.wording" = "措辞";
+"beta.what" = "发生了什么？";
+"beta.what.prompt" = "你做了什么、预期是什么、实际发生了什么。";
+"beta.shot.add" = "添加截图";
+"beta.shot.sub" = "可选。只发送你选择的图片。";
+"beta.shot.head" = "截图";
+"beta.shot.remove" = "移除";
+"beta.shot.check" = "请确认其中没有客户的隐私信息：姓名、电话号码、地址、你报出的价格。";
+"beta.shot.another" = "另选一张";
+"beta.helpers.name" = "帮助者名单上的名字";
+"beta.helpers.note" = "只在你第一次报告时询问一次。字母、数字和空格，2 到 24 个字符。";
+"beta.github" = "GitHub 用户名";
+"beta.optional" = "可选";
+"beta.github.show" = "在帮助者名单上显示";
+"beta.you" = "%@ · 已在帮助者名单上";
+"beta.proof.head" = "关联你的 GitHub 名字";
+"beta.proof.body" = "在 GitHub 上 KhaytApp/Khayt 的任意 issue 或评论中发布这段内容即可关联：";
+"beta.copy" = "拷贝";
+"beta.proof.wait" = "等待发布。无论如何你的报告都会计入。";
+"beta.page_link" = "Beta 感谢活动说明";
+"beta.thanks" = "谢谢你";
+"beta.thanks.body" = "我们收到了你的报告。每一份我们都会阅读。";
+"beta.closes.open" = "开放至 Khayt Cloud 结束 Beta";
+"beta.closes.on" = "开放至 %@";
+"beta.open_page" = "打开网页";
+"beta.unverified.title" = "请先验证你的电子邮件";
+"beta.unverified.body" = "注册时 Khayt Cloud 给你发送了一个链接。也可以改为在网页上发送这份报告。";
+"beta.unverified.resend" = "重新发送链接";
+"beta.unverified.sent" = "已发送。请查看你的电子邮件。";
+"beta.copied.title" = "已拷贝你的报告";
+"beta.copied.body" = "App 内报告目前不可用。你的文字已在剪贴板中：请粘贴到打开的页面。";
+"beta.err.web" = "请在网页上发送这份报告。";
+"beta.err.text" = "至少写 10 个字符（最多 4,000 个）。";
+"beta.err.handle" = "名单上的名字请使用 2 到 24 个字母、数字或空格。";
+"beta.err.github" = "这不是 GitHub 用户名：字母、数字和连字符，最多 39 个。";
+"beta.err.invalid" = "Khayt Cloud 无法读取这份报告。请检查后重新发送。";
+"beta.err.handle_taken" = "另一位帮助者已使用这个名字。请换一个。";
+"beta.err.github_taken" = "另一位帮助者已关联这个 GitHub 名字。";
+"beta.err.shot_large" = "截图太大。请选择更小的一张。";
+"beta.err.shot_type" = "请选择 JPEG 或 PNG 图片。";
+"beta.err.rate" = "报告太多了。请在 %d 分钟后再试。";
+"beta.err.error" = "Khayt Cloud 无法接收这份报告。你输入的内容不会丢失：请稍后再试。";
 "settings.diag.sub" = "此手机保存的内容、最近同步";
 "settings.diag.syncs" = "最近同步";
+"settings.community" = "加入 Khayt 社区";
 "state.paired" = "已配对";
 "state.away" = "不在附近";
 "state.unproven" = "未验证";
@@ -1594,7 +1737,6 @@
 "floor.today.next.none" = "没有等待中的。";
 "floor.today.no_money.operator" = "此屏幕不显示金额：操作员手机不接收价格。";
 "floor.today.no_money.viewer" = "此屏幕不显示金额：查看者手机不接收价格。";
-"floor.today.done_at" = "%@ 完成";
 "floor.today.due" = "截止 %@";
 "floor.job.banner.operator" = "操作员：你可以推进这个订单并添加备注或照片。价格和客户留在 Mac 上。";
 "floor.job.banner.viewer" = "查看者：你可以查看这个订单，但不能更改任何内容。价格和客户留在 Mac 上。";
@@ -1680,6 +1822,44 @@
 "printer.why.read_only" = "Mac 正在显示示例店铺，无法更改。";
 "printer.why.not_saved" = "Mac 暂时无法保存。请重试。";
 "printer.why.role" = "这部手机的角色不能执行此操作。请询问店主。";
+"send.title" = "发送到打印机";
+"send.printer" = "打印机";
+"send.file" = "文件";
+"send.no_printers" = "没有机器连接了打印机。请在 Mac 上机器的设置中添加。";
+"send.no_files" = "此订单的模型旁没有切片文件。请在 Mac 上切片后再发送。";
+"send.loading" = "正在询问 Mac…";
+"send.start" = "文件到达后开始打印";
+"send.start.off_note" = "关闭：文件在打印机上等待。可在打印机上开始，或打开此项。";
+"send.only" = "发送";
+"send.and_print" = "发送并打印";
+"send.ask.title" = "在 %@ 上开始打印？";
+"send.ask.body" = "打印床必须是空的。文件一到，打印机就会开始。";
+"send.ask.start" = "开始打印";
+"send.file.model" = "这是模型：请先在 Mac 上切片";
+"send.file.sliced" = "切片于 %@";
+"send.file.left_out" = "还有 %@ 个文件未显示。请在店里的 Wi-Fi 下打开 Khayt 查看全部文件。";
+"send.checks.warn" = "Mac 对此打印机上的这个文件有提示。发送前请检查。";
+"send.checks.ok" = "✓ 未发现此打印机的问题";
+"send.sending" = "正在发送到 %@…";
+"send.done.sent" = "已发送到 %@。准备好后请在打印机上开始。";
+"send.done.printing" = "已发送到 %@，正在打印。";
+"send.why.not_idle" = "打印机不空闲，无法从手机开始打印。文件仍可发送。";
+"send.why.bed_not_clear" = "上次清空打印床后，这台打印机又完成了一次打印。请先确认打印床已清空。";
+"send.why.bed_unknown" = "还没有人确认这台打印机的打印床已清空。请先确认。";
+"send.why.blocked" = "Mac 不会把这个文件发送到这台打印机。请在 Mac 上打开订单查看原因。";
+"send.why.not_sliced" = "这是模型，不是切片文件。请先在 Mac 上切片。";
+"send.why.wrong_kind" = "这台打印机无法运行 .%@ 文件。";
+"send.why.unsupported" = "暂不支持向这种打印机发送文件。";
+"send.why.no_file" = "该文件已不在 Mac 上此订单旁。请重新选择。";
+"send.why.no_job" = "Mac 上没有这个订单。";
+"send.why.changed" = "这次发送已用其他选择完成过。请关闭后重试。";
+"send.why.failed" = "文件没有送达打印机。没有开始任何打印。";
+"send.why.interrupted" = "发送过程中 Mac 已关闭。请先检查打印机，再重新发送。";
+"send.why.unknown_send" = "Mac 已不记得这次发送。";
+"send.why.stale" = "开始指令到达 Mac 太晚，因此没有发送任何内容。";
+"send.why.unreadable" = "无法读取 Mac 的回复。不确定是否已发送。";
+"send.why.no_computer" = "请先在店里的 Wi-Fi 下打开一次 Khayt 以找到 Mac，然后再从这里发送。";
+"send.try_again" = "重试";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "已配对的手机";
@@ -1809,6 +1989,19 @@
 "move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";
 "move.already_on_mac" = "Mac 已移动过此任务，因此没有再从库存中扣除。";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "作品集";
+"portfolio.partial" = "此 iPhone 保存最新完成的订单。更早作品的照片在 Mac 上。";
+"portfolio.empty.title" = "还没有照片";
+"portfolio.empty.body" = "在已完成订单的页面添加一张，或让打印机在打印结束时拍一张。";
+"portfolio.no_match" = "没有与“%@”匹配的订单照片。";
+"portfolio.search" = "搜索订单和客户";
+"portfolio.search.jobs" = "搜索订单";
+"portfolio.source.printer" = "打印结束时由打印机拍摄";
+"portfolio.source.shop" = "在工坊添加";
+"portfolio.source.phone" = "用手机拍摄";
+"portfolio.open_job" = "打开订单";
+"portfolio.finished" = "%@ 完成";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "贷项通知单…";
 "reversal.credit.title" = "贷项通知单";
@@ -1821,7 +2014,6 @@
 "reversal.credit.room" = "最多还可贷记 %@。";
 "reversal.credit.generate" = "生成贷项通知单";
 "reversal.credit.nothing_left" = "此订单已没有可贷记的金额。";
-"reversal.credit.changed" = "自你打开以来，这项工作已在 Mac 上更改：现在还可以贷记 %@。未开具任何内容。请检查金额后重试。";
 "reversal.credit.voided_meanwhile" = "这张发票已在 Mac 上作废，因此无法贷记。未开具任何内容。";
 "reversal.credit.no_invoice_meanwhile" = "这项工作在 Mac 上已没有发票（已取消或改回报价），因此无法贷记。未开具任何内容。";
 "reversal.void.menu" = "作废发票…";
@@ -1961,6 +2153,68 @@
 "import.send" = "发送";
 "import.waiting.unconfirmed" = "此 iPhone 正在等待确认 Mac。在此之前不会发送任何内容。";
 "cloud.waiting_for_mac.line" = "这些更改基于比 Khayt Cloud 中更旧的版本。此 iPhone 连接到 Mac 时，Mac 会检查它们。";
+"cloud.team.title" = "团队";
+"cloud.team.sub" = "成员、邀请和设备";
+"cloud.team.cameras" = "可以查看摄像头";
+"cloud.team.cameras_always" = "始终可以查看摄像头";
+"cloud.team.you" = "%@（你）";
+"cloud.team.not_verified" = "未验证";
+"cloud.team.note" = "查看者在车间外一次只能查看一台打印机的摄像头。关闭后，其摄像头会立即停止。";
+"cloud.team.owner_only" = "只有店主可以更改谁能查看摄像头。";
+"cloud.team.gone" = "此人已不在团队中。";
+"cloud.team.failed" = "Khayt Cloud 未保存。请重试。";
+"cloud.team.is_owner" = "店主始终可以查看摄像头。";
+"cloud.team.offline" = "无法连接 Khayt Cloud。请检查网络连接后重试。";
+"cloud.team.server" = "Khayt Cloud 出现问题。请稍后重试。";
+"cloud.team.remove" = "移除";
+"cloud.team.remove_title" = "要移除此成员吗？";
+"cloud.team.remove_body" = "%@ 现在失去访问权限，使用该账户登录的所有设备都会被退出登录。";
+"cloud.team.invite_title" = "邀请";
+"cloud.team.email" = "电子邮件地址";
+"cloud.team.invite" = "邀请";
+"cloud.team.invite_hint" = "对方会通过电子邮件收到一个有效期为 7 天的代码。查看者可以读取店铺但不能更改——可用于店面的服务器。";
+"cloud.team.invited" = "已邀请 %@。代码正通过电子邮件发送。";
+"cloud.team.invited_no_mail" = "已邀请 %@，但 Khayt Cloud 无法发送电子邮件。请让对方使用此地址注册。";
+"cloud.team.devices_title" = "已登录的设备";
+"cloud.team.devices_explain" = "所有能访问此店铺 Khayt Cloud 的密钥，以及上次使用时间。请退出你不认识的设备。";
+"cloud.team.devices_shop_key" = "店铺自己的密钥";
+"cloud.team.devices_since" = "自 %@ 起";
+"cloud.team.devices_last_used" = "上次使用：%@";
+"cloud.team.devices_never_used" = "从未使用";
+"cloud.team.devices_this_iphone" = "此 iPhone";
+"cloud.team.sign_out" = "退出登录";
+"cloud.team.sign_out_title" = "要退出此设备的登录吗？";
+"cloud.team.sign_out_body" = "其密钥会立即失效。若要再次使用 Khayt Cloud，必须重新登录。";
+"cloud.team.leave" = "离开此店铺";
+"cloud.team.leave_title" = "要离开此店铺吗？";
+"cloud.team.leave_body" = "你现在会失去访问权限，此 iPhone 也会退出 Khayt Cloud 上该店铺的登录。所有者可以再次邀请你。";
+"cloud.team.leave_action" = "离开";
+"cloud.team.reason.role" = "只有店铺所有者或经理才能执行此操作。";
+"cloud.team.reason.owner_only" = "只有店铺所有者可以移除经理、将某人设为经理或取消其经理身份。";
+"cloud.team.reason.manager_device" = "只有店铺所有者可以退出经理设备的登录。";
+"cloud.team.reason.owner_device" = "只有店铺所有者可以退出所有者设备的登录。";
+"cloud.team.reason.owner" = "店铺所有者不能被移除、不能更改角色，也不能离开店铺。";
+"cloud.team.reason.self" = "这是你自己。要离开，请使用“离开此店铺”；要让此 iPhone 退出登录，请使用 Khayt Cloud。";
+"cloud.team.reason.email" = "这看起来不像电子邮件地址。";
+"cloud.team.reason.not_member" = "此人已不在该店铺的团队中。";
+"cloud.team.reason.shop_key" = "店铺自己的密钥不能在此退出登录。";
+"cloud.team.reason.no_device" = "该设备已退出登录。";
+"cloud.team.reason.invite_shop" = "此店铺目前发送的邀请过多。请稍后再试。";
+"cloud.team.reason.invite_recipient" = "%@ 目前收到的邀请过多。请稍后再试。";
+"cloud.team.reason.invite_elsewhere" = "%@ 已有来自 Khayt Cloud 上另一家店铺的邀请。请先让对方接受或拒绝该邀请；邀请 7 天后失效。";
+"cloud.team.reason.wrong_password" = "该密码不正确。";
+"cloud.team.reason.too_many" = "尝试次数过多。请等几分钟后再试。";
+"cloud.team.role_menu" = "角色";
+"cloud.team.role_viewer_title" = "将 %@ 设为查看者？";
+"cloud.team.role_viewer_body" = "查看者可以读取店铺但不能更改，并且将无法再查看摄像头。";
+"cloud.team.role_viewer_action" = "设为查看者";
+"cloud.team.role_manager_title" = "将 %@ 设为经理？";
+"cloud.team.role_manager_body" = "经理可以邀请和移除操作员与查看者、更改他们的角色，并让他们的设备退出登录。";
+"cloud.team.role_manager_action" = "设为经理";
+"cloud.team.owner_told" = "当你移除成员、让设备退出登录或更改角色时，店铺所有者会收到一封电子邮件。";
+"cloud.team.reason.bad_role" = "此处不能授予该角色。一个店铺始终只有一位所有者。";
+"cloud.team.reason.changed" = "刚刚有其他人更改了此成员的角色。下面是当前的团队。";
+"cloud.team.reason.role_change" = "此店铺目前更改角色的次数过多。请稍后再试。";
 "expense.refused.bad_date" = "这个日期不是真实存在的日子。请选择收据的日期。没有保存任何内容。";
 "exp.date.label" = "收据日期";
 "exp.date.not_real" = "这个日期不是真实存在的日子。请选择收据的日期。";
@@ -1982,6 +2236,7 @@
 "pair.sample.unsent_unknown" = "此 iPhone 无法统计未发送的更改。请先在设置中退出登录，再打开示例店铺。";
 "sync.unreadable_reply" = "无法读取 Mac 的回复，因此没有任何内容算作已发送。更改会留在此 iPhone 上并再次发送。";
 "diag.outcome.skipped_other_shop" = "已跳过：另一家店的 Mac";
+"diag.camera_awake" = "上次保持摄像头唤醒";
 "sameshop.action" = "同一家店？";
 "sameshop.title" = "这是同一家店吗？";
 "sameshop.message" = "此 iPhone 的更改属于 %1$@。你配对的 Mac“%2$@”管理的是 %3$@。";
@@ -2037,15 +2292,246 @@
 "pay.price_now" = "当前价格";
 "pay.already_paid" = "已付款";
 "pay.price_below_gone" = "询问后此工作已更改。请核对金额后再次保存。";
-"pay.refund_exactly" = "正好是差额。记录之前仍为应退款。";
-"pay.refund_not_now" = "暂不：保留为应退款";
+"pay.refund_exactly" = "正好是差额。记录之前仍为客户余额。";
+"pay.refund_not_now" = "暂不：保留为客户余额";
 "pay.above_price" = "付款高于价格";
-"pay.above_price_sub" = "价格在付款后被下调。目前还没有应退款。";
-"pay.owed_back" = "应退还";
+"pay.above_price_sub" = "价格在付款后被下调。目前还没有客户余额。";
+"pay.owed_back" = "客户余额";
 "pay.owed_back_sub" = "为客户保留，可退款或转到其他工作。";
 "pay.record_refund" = "记录退款…";
-"pay.refund_refused" = "无法记录该退款：超过了此工作的应退款。";
+"pay.refund_refused" = "无法记录该退款：超过了此订单的客户余额。";
 "pav.refund_amount" = "退款金额";
 "pav.refund_date" = "退款日期";
 "pav.refund_method" = "退款方式";
 "pav.refund_save" = "记录退款";
+
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "付款计划";
+"ppd.due" = "到期 {date}";
+"ppd.amount" = "金额";
+"ppd.due_date" = "到期日";
+"ppd.method" = "付款方式";
+"ppd.date" = "付款日期";
+"ppd.paid_recorded" = "已付 {date} · {method}";
+"ppd.paid_legacy" = "已标记为已付 {date}（无付款记录）";
+"ppd.not_paid" = "尚未付款";
+"ppd.record" = "记录付款";
+"ppd.record_title" = "记录 {amount}";
+"ppd.record_hint" = "像\"记录付款\"一样在工作上记录这笔付款，并把这一行标为已付。";
+"ppd.empty" = "还没有计划的付款。";
+"ppd.adds_up" = "未付款项合计 {open}；尚欠 {owed}。";
+"ppd.monthly" = "每月三期";
+"ppd.add" = "添加一笔付款";
+"ppd.left" = "待收";
+"ppd.reopened" = "曾被抵扣，但其背后的款项已更正，所以又变为欠款";
+"ppd.covered" = "已由工作上已记录的款项支付";
+"ppd.cover" = "已由已记录的付款抵扣";
+"ppd.outside" = "计划外已记录 {amount}；先抵扣最早的款项。";
+"inst.replace_q" = "是否替换当前的分期付款？";
+"inst.note" = "备注";
+"plan.menu" = "付款计划…";
+"plan.owed_line" = "{job} · 待付 {owed}";
+"plan.payments" = "付款";
+"plan.too_much" = "超出";
+"plan.trim" = "削减至应付金额";
+"plan.edit" = "编辑";
+"plan.locked" = "已付，已锁定";
+"plan.line" = "已付 {paid}/{total} 笔 · 下一笔 {date} {amount}";
+"plan.line_done" = "已付 {paid}/{total} 笔";
+"ppd.no_base_q" = "此计划创建于 Khayt 保存起点之前。将起点设为 {amount}（已付金额减去已付的各期）并继续吗？";
+"ppd.no_base_ok" = "设置并继续";
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "只有店主或经理可以更改付款链接。";
+"paylink.remove_q" = "移除付款链接？";
+"paylink.remove_msg" = "客户的页面将不再显示付款按钮。";
+"paylink.failed" = "Khayt Cloud 未接受此更改。请重试。";
+"paylink.signed_out" = "付款链接保存在 Khayt Cloud 上。登录后即可查看或设置。";
+"paylink.sub" = "客户页面上的付款按钮";
+"paylink.title" = "付款链接";
+"paylink.url" = "链接";
+"paylink.label" = "标签(可选)";
+"paylink.note" = "粘贴您的支付服务商的 https 链接。链接中的 {amount} 会替换为应付金额。客户页面会显示“支付定金”“支付余款”或“支付”。";
+"paylink.saved" = "已保存。";
+"paylink.removed" = "已移除。";
+"paylink.remove" = "移除";
+"paylink.save" = "存储";
+
+/* A change over the Mac's 1 MB body cap (security review, Dec 9). */
+"sync.too_big" = "有一项更改太大，无法一次发送到 Mac（超过 1 MB）。它会留在这部手机上；请缩小它，或在 Mac 上进行。";
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "请在 Mac 上操作：部分款项由礼品卡支付。";
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "%@ 的摄像头";
+"camera.live.hint" = "放大并实时查看";
+"camera.away.live.mac" = "来自你的 Mac 的实时画面 · %@ · 轻点放大";
+"camera.away.live.computer" = "来自你的电脑的实时画面 · %@ · 轻点放大";
+"camera.away.stale.mac" = "来自你的 Mac 的最后一帧 · %@ · 未更新";
+"camera.away.stale.computer" = "来自你的电脑的最后一帧 · %@ · 未更新";
+"camera.away.not_sending.mac" = "你的 Mac 目前没有发送相机画面。请在 Mac 上打开 Khayt，或回到店铺的 Wi-Fi 再看。";
+"camera.away.not_sending.computer" = "你的电脑目前没有发送相机画面。请在电脑上打开 Khayt，或回到店铺的 Wi-Fi 再看。";
+"camera.away.asking" = "每 30 秒重新询问一次";
+"camera.away.not_for_you" = "店主尚未为你开启店外查看相机的权限。";
+"camera.away.busy" = "店铺的相机现在都在使用中。请稍后再试。";
+"camera.away.try_again" = "重试";
+"camera.away.on_wifi" = "在店铺的 Wi-Fi 上，相机照常显示。";
+"camera.away.unreachable" = "Khayt Cloud 没有响应，所以现在无法在店外显示相机。";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "结束于 %@";
+"ends_at.tomorrow" = "明天 %@";
+"machines.time_left" = "剩余 %@";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "在另一台设备上更改价格后，已付款超出账单 {amount}（{date}）。目前作为客户余额保留。";
+"above.ask_again" = "在另一台设备上更改价格后，已付款再次超出账单 {amount}（{date}）；同一更改之前已结清过一次。请退款，或作为客户余额保留。";
+"above.refund" = "退款 {amount}…";
+"above.keep" = "保留为客户余额";
+"above.not_kept" = "暂时无法作为客户余额保留，因此仍保留在此订单上。请重试，或在付款页面更正付款。";
+"above.plan_held" = "此订单的付款计划记录的金额比新账单多 {amount}（{date}）。将差额保留为客户余额？";
+"above.plan_keep" = "将 {amount} 保留为客户余额";
+"above.plan_not_now" = "暂不";
+"above.plan_base" = "此计划开始时已付金额就高于新账单，分期无法容纳这笔差额。问题会保留在订单上。";
+"above.plan_recorded" = "此工作的付款计划记录的已付金额多于这个数。请先更正计划中的付款。";
+"above.changed" = "显示后已有变化：另一台设备更改了价格或付款。未记录任何内容，现已按当前情况重新显示。";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "本次付款";
+"pay.above_bill_by" = "超出账单 %@";
+"pay.paid_in_full" = "全额付清";
+"pay.correct_total" = "更正已付总额";
+"pay.total_paid_so_far" = "累计已付";
+"pay.back_to_this_payment" = "改为记录一笔新付款";
+"pay.over_owed_now" = "超过了应付金额（%@）。";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "选择其他 Mac";
+"pair.copy_failed.title" = "无法复制账本";
+"pair.copy_failed.body" = "已配对，但店铺的账本没有传到这部手机。没有账本，离开 Mac 时手机将无法显示任何内容。";
+"pair.copy_failed.retry" = "重试";
+"pair.copy_failed.continue" = "不复制，继续";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@ 将移至%2$@";
+"move.undo" = "撤销";
+"move.back_ask" = "将 %1$@ 退回%2$@？";
+"move.jump_ask" = "将 %1$@ 移至%2$@？";
+"move.confirm_back" = "退回";
+"move.confirm" = "移动";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "全额贷记";
+"cn.up_to" = "最多 %@";
+"cn.over_room" = "超过了可贷记的余额（%@）。";
+"cn.room_changed" = "自你打开以来，此订单已更改：现在剩余可贷记金额为 %@。未开具任何内容。请检查金额后重试。";
+"cn.no_amount" = "请输入贷记金额，或选择“全额贷记”。";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "合计（含）";
+"job.money.days_overdue" = "已逾期 %@ 天";
+"job.money.remind" = "发送提醒";
+"job.money.paid_so_far" = "已付金额";
+"job.money.owed_after" = "本次后待付";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d 笔已过付款日期";
+"today.next_up" = "下一个";
+"today.all_jobs" = "全部订单";
+"today.on_the_floor" = "车间里";
+/* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
+"sync.title" = "同步";
+
+/* C4 C: the job's long-press menu, copying its S- reference. */
+"job.copy_reference" = "复制编号";
+
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "等待发送 · %d";
+"waiting.at" = "等待发送 · %@";
+"waiting.undo" = "撤销";
+"waiting.open" = "打开";
+"waiting.sending" = "正在发送…";
+"waiting.later_first" = "请先撤销 %@ 的更改";
+"waiting.money" = "款项请在其页面冲回";
+"waiting.changed" = "无法撤销：之后已被更改";
+"waiting.sent" = "已发送";
+"waiting.keeps" = "已编号：请改为作废";
+"waiting.earlier.title" = "较早的更改 · %d";
+"waiting.earlier.detail" = "本版本之前 · 将按原样发送";
+"waiting.confirm.title" = "撤销此更改？";
+"waiting.confirm.undo" = "撤销更改";
+"waiting.confirm.keep" = "保留";
+"waiting.confirm.message" = "将恢复为 %@ 时的样子。它尚未到达 Mac，其他内容不会改变。";
+"waiting.undo.busy" = "正在发送。请稍后再试。";
+"waiting.undo.changed" = "之后已被更改，无法在此撤销。";
+"waiting.undo.sent" = "已发送。未做任何更改。";
+"waiting.kind.stage" = "阶段";
+"waiting.kind.job" = "订单";
+"waiting.kind.new_job" = "新订单";
+"waiting.kind.quote" = "报价";
+"waiting.kind.ship" = "发货";
+"waiting.kind.payment" = "付款";
+"waiting.kind.refund" = "退款";
+"waiting.kind.void" = "作废";
+"waiting.kind.credit_note" = "贷项通知单";
+"waiting.kind.expense" = "支出";
+"waiting.kind.spool" = "料盘";
+"waiting.kind.waste" = "废料";
+"waiting.kind.qc" = "质检不合格";
+"waiting.kind.machine" = "机器";
+"waiting.kind.care" = "保养";
+"waiting.kind.supplier" = "供应商";
+"waiting.kind.customer" = "客户备注";
+"waiting.kind.waiting_list" = "等候名单";
+"waiting.kind.plan" = "付款计划";
+"waiting.kind.change" = "更改";
+"waiting.kind.purchase_order" = "采购订单";
+"waiting.unchecked" = "未检查：打开订单";
+"waiting.undo.kept" = "金额或店铺保留的订单需在其页面修改。未做任何更改。";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "Mac 没有响应。未保存任何内容。";
+"error.mac_no_answer_maybe" = "Mac 未及时响应。再试之前，请先确认是否已保存。";
+"error.cloud_no_answer" = "Khayt Cloud 没有响应。未保存任何内容。";
+"error.cloud_no_answer_maybe" = "Khayt Cloud 未及时响应。再试之前，请先确认是否已保存。";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "放弃更改？";
+"common.discard" = "放弃更改";
+"common.keep_editing" = "继续编辑";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "复制订单";
+"dup.title" = "复制订单";
+"dup.title.quote" = "复制报价";
+"dup.project" = "项目";
+"dup.footer.job" = "按 Mac 上的店铺规则重新计价。零件、附加项和备注会一并复制；付款和日期不会。";
+"dup.footer.quote" = "报价的副本是一份新报价，按 Mac 上的店铺规则重新计价。";
+"dup.set_due" = "设置交付日期";
+"dup.due" = "交付";
+"dup.machine" = "机器";
+"dup.machine.none" = "暂不";
+"dup.save" = "复制";
+"dup.saving" = "正在复制…";
+"dup.made.title" = "已复制";
+"dup.made.total" = "合计";
+"dup.made.note" = "由 Mac 计价，已在订单中。";
+"dup.made.quote_note" = "由 Mac 计价，已在报价中。";
+"dup.open_copy" = "打开副本";
+"dup.bad_project" = "副本名称不超过 200 个字符。";
+"dup.bad_due" = "该交付日期不是有效日期。";
+"dup.quote_has_no_due" = "报价没有交付日期。";
+"dup.needs_role" = "此手机的角色不允许此复制。";
+"dup.needs_key" = "请用号码配对此手机以复制订单。";
+"dup.gone" = "该订单已不在账簿中。";
+"dup.voided" = "此订单已作废，无法复制。";
+"dup.no_parts" = "此订单没有可复制的零件。";
+"dup.no_machine" = "该机器已不在店中。";
+"dup.bad_field" = "Mac 拒绝了复制。请更新此手机上的 Khayt。";
+"dup.no_route" = "Mac 还不能复制订单。请更新 Mac 上的 Khayt。";
+"dup.refused" = "Mac 拒绝了复制。";
+"dup.unknown" = "Mac 未给出明确答复。副本可能已创建：再次复制会发送同一请求，Mac 不会重复创建。";
+"dup.key_reused" = "Mac 拒绝了重复的请求。未复制任何内容；请重试。";
+"dup.footer.job.here" = "在这部手机上按店铺规则重新计价。零件、附加项和备注会一并复制；付款和日期不会。";
+"dup.footer.quote.here" = "报价的副本是一份新报价，在这部手机上按店铺规则重新计价。";
+"dup.made.note.here" = "已在这部手机上计价，现在在订单中，会随你的其他更改一起发送到 Mac。";
+"dup.made.quote_note.here" = "已在这部手机上计价，现在在报价中，会随你的其他更改一起发送到 Mac。";

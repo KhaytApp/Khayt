@@ -1,0 +1,1474 @@
+{
+  "about": "lib/order-new.js adoptable (linked: the shop's linked-folder entries, handed in) / adopt / markSeen / isoMs / dateMs (adopt: Dev Hub for Turki, Dec 20; Figma 396-151; gate on first sight: Fable on #3497). Generated from the JS by a script; the Mac ports these. Times in `seen` are ms since 1970.",
+  "now": "2026-12-20T12:00:00.000Z",
+  "isoMs": [
+    {
+      "input": "2026-12-19T12:00:00.000Z",
+      "expect": 1797681600000
+    },
+    {
+      "input": "2026-12-19T12:00Z",
+      "expect": 1797681600000
+    },
+    {
+      "input": "2026-12-19T12:00:00Z",
+      "expect": 1797681600000
+    },
+    {
+      "input": "2026-12-19T12:00:00.5Z",
+      "expect": 1797681600500
+    },
+    {
+      "input": "2026-12-19T12:00:00.123456Z",
+      "expect": 1797681600123
+    },
+    {
+      "input": "2026-12-19T12:00:00.123456789Z",
+      "expect": 1797681600123
+    },
+    {
+      "input": "2026-12-19T12:00:00.9999999999Z",
+      "expect": null
+    },
+    {
+      "input": "2026-12-19T09:00:00-03:00",
+      "expect": 1797681600000
+    },
+    {
+      "input": "2026-12-19T15:30:00+03:30",
+      "expect": 1797681600000
+    },
+    {
+      "input": "2026-12-19T12:00:00",
+      "expect": null
+    },
+    {
+      "input": "2026-02-30T00:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "2026-02-29T00:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "2028-02-29T00:00:00Z",
+      "expect": 1835395200000
+    },
+    {
+      "input": "2100-02-29T00:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "2000-02-29T00:00:00Z",
+      "expect": 951782400000
+    },
+    {
+      "input": "2026-04-31T00:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "2026-12-00T00:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "2026-13-01T00:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "2026-00-10T00:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "2026-12-19T24:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "2026-12-19T23:60:00Z",
+      "expect": null
+    },
+    {
+      "input": "2026-12-19T23:59:60Z",
+      "expect": null
+    },
+    {
+      "input": "2026-12-19T12:00:00+24:00",
+      "expect": null
+    },
+    {
+      "input": "2026-12-19 12:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "Dec 19 2026 12:00",
+      "expect": null
+    },
+    {
+      "input": "",
+      "expect": null
+    },
+    {
+      "input": null,
+      "expect": null
+    },
+    {
+      "input": 5,
+      "expect": null
+    }
+  ],
+  "dateMs": [
+    {
+      "input": "2026-12-10",
+      "expect": 1796860800000
+    },
+    {
+      "input": "2026-12-00",
+      "expect": null
+    },
+    {
+      "input": "2026-02-30",
+      "expect": null
+    },
+    {
+      "input": "2024-02-29",
+      "expect": 1709164800000
+    },
+    {
+      "input": "2026-02-29",
+      "expect": null
+    },
+    {
+      "input": "2026-4-01",
+      "expect": null
+    },
+    {
+      "input": "2026-12-10T00:00:00Z",
+      "expect": null
+    },
+    {
+      "input": "",
+      "expect": null
+    },
+    {
+      "input": null,
+      "expect": null
+    }
+  ],
+  "markSeen": [
+    {
+      "name": "new waiting jobs are first seen now; ones already seen keep their time",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "P1": 1797588000000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "P2",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-11-01T00:00:00.000Z"
+          },
+          {
+            "id": "P1",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "seen": {
+          "P2": 1797768000000,
+          "P1": 1797588000000
+        },
+        "changed": true
+      }
+    },
+    {
+      "name": "a job no longer waiting on another is dropped; this computer's own are never recorded",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "gone": 1797588000000,
+        "numbered": 1797588000000,
+        "mine": 1797588000000,
+        "kept": 1797588000000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "numbered",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "invoiceNumber": "INV-2026-0001"
+          },
+          {
+            "id": "mine",
+            "status": "pending",
+            "numberOwed": "pc-this"
+          },
+          {
+            "id": "kept",
+            "status": "pending",
+            "numberOwed": "pc-b"
+          }
+        ]
+      },
+      "expect": {
+        "seen": {
+          "kept": 1797588000000
+        },
+        "changed": true
+      }
+    },
+    {
+      "name": "nothing new, nothing gone: unchanged",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "k": 1797750000000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "k",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "seen": {
+          "k": 1797750000000
+        },
+        "changed": false
+      }
+    },
+    {
+      "name": "a time that is not a number is replaced by now; a repeated id is recorded once",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "j": "yesterday"
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "j",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "j",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "seen": {
+          "j": 1797768000000
+        },
+        "changed": true
+      }
+    },
+    {
+      "name": "no usable now: new jobs are not recorded yet",
+      "self": "pc-this",
+      "now": null,
+      "seen": {},
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "j",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "seen": {},
+        "changed": false
+      }
+    },
+    {
+      "name": "no record yet (a fresh computer, a lost file): everything waiting is first seen now",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "j",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2025-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "expect": {
+        "seen": {
+          "j": 1797768000000
+        },
+        "changed": true
+      }
+    }
+  ],
+  "adoptable": [
+    {
+      "name": "two computers, grouped, log order oldest first; one seen only 6 h ago",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "P3": 1797746400000,
+        "P2": 1797508800000,
+        "P1": 1797422400000,
+        "X1": 1797660000000
+      },
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "P3",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-12-20T06:00:00.000Z"
+          },
+          {
+            "id": "X1",
+            "status": "pending",
+            "numberOwed": "pc-b",
+            "timestamp": "2026-12-01T08:00:00.000Z"
+          },
+          {
+            "id": "P2",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-12-12T09:00:00.000Z"
+          },
+          {
+            "id": "P1",
+            "status": "completed",
+            "numberOwed": "pc-a",
+            "date": "2026-12-10"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 3,
+          "ready": [
+            "P1",
+            "P2"
+          ],
+          "since": "2026-12-10T00:00:00.000Z"
+        },
+        {
+          "computer": "pc-b",
+          "label": null,
+          "waiting": 1,
+          "ready": [
+            "X1"
+          ],
+          "since": "2026-12-01T08:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "the gate is first sight here, not creation: made 3 days ago, seen an hour ago, not ready",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "late": 1797764400000
+      },
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "late",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-12-17T12:00:00.000Z"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 1,
+          "ready": [],
+          "since": "2026-12-17T12:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "not seen here yet: not ready, however old",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {},
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "old",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 1,
+          "ready": [],
+          "since": "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "seen exactly a day ago is ready; a millisecond less is not",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "young": 1797681600001,
+        "day": 1797681600000
+      },
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "young",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "day",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 2,
+          "ready": [
+            "day"
+          ],
+          "since": null
+        }
+      ]
+    },
+    {
+      "name": "since is the oldest time made, wherever the job sits; unreadable times are left out",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "a": 1797595200000,
+        "b": 1797595200000,
+        "c": 1797595200000,
+        "d": 1797595200000
+      },
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "a",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-11-02T08:00:00.000Z"
+          },
+          {
+            "id": "b",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-12-05T08:00:00.000Z"
+          },
+          {
+            "id": "c",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-02-30T08:00:00Z",
+            "date": "2026-02-30"
+          },
+          {
+            "id": "d",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 4,
+          "ready": [
+            "d",
+            "c",
+            "b",
+            "a"
+          ],
+          "since": "2026-11-02T08:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "unknown age only: since is null, the job still offered once seen a day",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "n": 1797678000000
+      },
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "n",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 1,
+          "ready": [
+            "n"
+          ],
+          "since": null
+        }
+      ]
+    },
+    {
+      "name": "this computer's own, numbered, cancelled, quote and unmarked jobs are not listed",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "mine": 1797411600000,
+        "numbered": 1797411600000,
+        "cancelled": 1797411600000,
+        "quote": 1797411600000,
+        "plain": 1797411600000
+      },
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "mine",
+            "status": "pending",
+            "numberOwed": "pc-this"
+          },
+          {
+            "id": "numbered",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "invoiceNumber": "INV-2026-0001"
+          },
+          {
+            "id": "numbered2",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "invoiceNum": "INV-2026-0002"
+          },
+          {
+            "id": "cancelled",
+            "status": "cancelled",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "quote",
+            "status": "quote",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "plain",
+            "status": "pending"
+          },
+          {
+            "id": "QUO-7",
+            "status": "completed"
+          },
+          {
+            "id": "badid",
+            "status": "pending",
+            "numberOwed": "pc a!"
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "name": "the label: the last linked-folder entry naming it; blank and other computers' ignored",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "A": 1797660000000,
+        "C": 1797660000000
+      },
+      "linked": [
+        {
+          "path": "/a",
+          "computer": "pc-a",
+          "label": "Old name"
+        },
+        "/plain/string",
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-a",
+          "label": "  Workshop PC  "
+        },
+        {
+          "path": "/b",
+          "computer": "pc-a",
+          "label": "   "
+        },
+        {
+          "path": "/c",
+          "computer": "pc-b",
+          "label": "Front desk"
+        }
+      ],
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "C",
+            "status": "pending",
+            "numberOwed": "pc-c"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-c",
+          "label": null,
+          "waiting": 1,
+          "ready": [
+            "C"
+          ],
+          "since": null
+        },
+        {
+          "computer": "pc-a",
+          "label": "Workshop PC",
+          "waiting": 1,
+          "ready": [
+            "A"
+          ],
+          "since": null
+        }
+      ]
+    },
+    {
+      "name": "linked folders are handed in, never read from the book's settings; not a list, no labels",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "A": 1797660000000
+      },
+      "linked": {
+        "pc-a": "Workshop PC"
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026,
+          "linkedFolders": [
+            {
+              "computer": "pc-a",
+              "label": "From settings"
+            }
+          ]
+        },
+        "printLog": [
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 1,
+          "ready": [
+            "A"
+          ],
+          "since": null
+        }
+      ]
+    },
+    {
+      "name": "seen values that are not times are not a day old",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "s": "2026-12-01",
+        "n": null,
+        "o": {
+          "t": 1
+        }
+      },
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "s",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "n",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "o",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 3,
+          "ready": [],
+          "since": null
+        }
+      ]
+    },
+    {
+      "name": "no usable now: nothing is ready",
+      "self": "pc-this",
+      "now": null,
+      "seen": {
+        "old": 0
+      },
+      "linked": null,
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "printLog": [
+          {
+            "id": "old",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "computer": "pc-a",
+          "label": null,
+          "waiting": 1,
+          "ready": [],
+          "since": null
+        }
+      ]
+    },
+    {
+      "name": "no book, no log",
+      "self": "pc-this",
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {},
+      "linked": null,
+      "book": null,
+      "expect": []
+    }
+  ],
+  "adopt": [
+    {
+      "name": "numbers the asked, ready jobs oldest first; one seen under a day ago stays owed",
+      "self": "pc-this",
+      "computer": "pc-a",
+      "ids": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "P1": 1797595200000,
+        "P2": 1797595200000,
+        "P3": 1797760800000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "P3",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-12-20T06:00:00.000Z"
+          },
+          {
+            "id": "P2",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-12-12T09:00:00.000Z"
+          },
+          {
+            "id": "P1",
+            "status": "completed",
+            "numberOwed": "pc-a",
+            "date": "2026-12-10"
+          }
+        ]
+      },
+      "expect": {
+        "given": [
+          {
+            "id": "P1",
+            "number": "INV-2026-0042"
+          },
+          {
+            "id": "P2",
+            "number": "INV-2026-0043"
+          }
+        ],
+        "log": [
+          {
+            "id": "P3",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-a",
+            "numberedOnArrival": false
+          },
+          {
+            "id": "P2",
+            "invoiceNumber": "INV-2026-0043",
+            "invoiceNum": "INV-2026-0043",
+            "numberOwed": null,
+            "numberedOnArrival": true
+          },
+          {
+            "id": "P1",
+            "invoiceNumber": "INV-2026-0042",
+            "invoiceNum": "INV-2026-0042",
+            "numberOwed": null,
+            "numberedOnArrival": true
+          }
+        ],
+        "invNumNext": 44
+      }
+    },
+    {
+      "name": "only the ids the shop was shown",
+      "self": "pc-this",
+      "computer": "pc-a",
+      "ids": [
+        "P2"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "P1": 1797595200000,
+        "P2": 1797595200000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "P2",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "P1",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "given": [
+          {
+            "id": "P2",
+            "number": "INV-2026-0042"
+          }
+        ],
+        "log": [
+          {
+            "id": "P2",
+            "invoiceNumber": "INV-2026-0042",
+            "invoiceNum": "INV-2026-0042",
+            "numberOwed": null,
+            "numberedOnArrival": true
+          },
+          {
+            "id": "P1",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-a",
+            "numberedOnArrival": false
+          }
+        ],
+        "invNumNext": 43
+      }
+    },
+    {
+      "name": "a cancelled job and a quote waiting for its yes, named in the ids, are left alone",
+      "self": "pc-this",
+      "computer": "pc-a",
+      "ids": [
+        "C",
+        "Q",
+        "H",
+        "A"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "C": 1797595200000,
+        "Q": 1797595200000,
+        "H": 1797595200000,
+        "A": 1797595200000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "C",
+            "status": "cancelled",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "Q",
+            "status": "quote",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "H",
+            "status": "on_hold",
+            "numberOwed": "pc-a",
+            "hasQuote": true
+          },
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "given": [
+          {
+            "id": "A",
+            "number": "INV-2026-0042"
+          }
+        ],
+        "log": [
+          {
+            "id": "C",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-a",
+            "numberedOnArrival": false
+          },
+          {
+            "id": "Q",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-a",
+            "numberedOnArrival": false
+          },
+          {
+            "id": "H",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-a",
+            "numberedOnArrival": false
+          },
+          {
+            "id": "A",
+            "invoiceNumber": "INV-2026-0042",
+            "invoiceNum": "INV-2026-0042",
+            "numberOwed": null,
+            "numberedOnArrival": true
+          }
+        ],
+        "invNumNext": 43
+      }
+    },
+    {
+      "name": "a job numbered meanwhile is left as it is",
+      "self": "pc-this",
+      "computer": "pc-a",
+      "ids": [
+        "P1",
+        "P2"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "P1": 1797595200000,
+        "P2": 1797595200000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "P2",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "P1",
+            "status": "pending",
+            "invoiceNumber": "INV-2026-0040",
+            "invoiceNum": "INV-2026-0040"
+          }
+        ]
+      },
+      "expect": {
+        "given": [
+          {
+            "id": "P2",
+            "number": "INV-2026-0042"
+          }
+        ],
+        "log": [
+          {
+            "id": "P2",
+            "invoiceNumber": "INV-2026-0042",
+            "invoiceNum": "INV-2026-0042",
+            "numberOwed": null,
+            "numberedOnArrival": true
+          },
+          {
+            "id": "P1",
+            "invoiceNumber": "INV-2026-0040",
+            "invoiceNum": "INV-2026-0040",
+            "numberOwed": null,
+            "numberedOnArrival": false
+          }
+        ],
+        "invNumNext": 43
+      }
+    },
+    {
+      "name": "not seen here: not numbered, even named",
+      "self": "pc-this",
+      "computer": "pc-a",
+      "ids": [
+        "A"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {},
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a",
+            "timestamp": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      "expect": {
+        "given": [],
+        "log": [
+          {
+            "id": "A",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-a",
+            "numberedOnArrival": false
+          }
+        ],
+        "invNumNext": 42
+      }
+    },
+    {
+      "name": "another computer's jobs are never touched",
+      "self": "pc-this",
+      "computer": "pc-a",
+      "ids": [
+        "A",
+        "B"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "A": 1797595200000,
+        "B": 1797595200000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "B",
+            "status": "pending",
+            "numberOwed": "pc-b"
+          },
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "given": [
+          {
+            "id": "A",
+            "number": "INV-2026-0042"
+          }
+        ],
+        "log": [
+          {
+            "id": "B",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-b",
+            "numberedOnArrival": false
+          },
+          {
+            "id": "A",
+            "invoiceNumber": "INV-2026-0042",
+            "invoiceNum": "INV-2026-0042",
+            "numberOwed": null,
+            "numberedOnArrival": true
+          }
+        ],
+        "invNumNext": 43
+      }
+    },
+    {
+      "name": "this computer cannot adopt its own jobs",
+      "self": "pc-a",
+      "computer": "pc-a",
+      "ids": [
+        "A"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "A": 1797595200000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "given": [],
+        "log": [
+          {
+            "id": "A",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-a",
+            "numberedOnArrival": false
+          }
+        ],
+        "invNumNext": 42
+      }
+    },
+    {
+      "name": "a malformed computer id is refused",
+      "self": "pc-this",
+      "computer": "pc a!",
+      "ids": [
+        "A"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "A": 1797595200000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc a!"
+          }
+        ]
+      },
+      "expect": {
+        "given": [],
+        "log": [
+          {
+            "id": "A",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc a!",
+            "numberedOnArrival": false
+          }
+        ],
+        "invNumNext": 42
+      }
+    },
+    {
+      "name": "no ids, nothing numbered",
+      "self": "pc-this",
+      "computer": "pc-a",
+      "ids": null,
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "A": 1797595200000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 42,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          }
+        ]
+      },
+      "expect": {
+        "given": [],
+        "log": [
+          {
+            "id": "A",
+            "invoiceNumber": null,
+            "invoiceNum": null,
+            "numberOwed": "pc-a",
+            "numberedOnArrival": false
+          }
+        ],
+        "invNumNext": 42
+      }
+    },
+    {
+      "name": "the counter moves past numbers already in the book",
+      "self": "pc-this",
+      "computer": "pc-a",
+      "ids": [
+        "A"
+      ],
+      "year": 2026,
+      "now": "2026-12-20T12:00:00.000Z",
+      "seen": {
+        "A": 1797595200000
+      },
+      "book": {
+        "settings": {
+          "invNumPrefix": "INV",
+          "invNumNext": 5,
+          "invNumFormat": "{prefix}-{year}-{seq4}",
+          "invNumYear": 2026
+        },
+        "clients": [],
+        "printLog": [
+          {
+            "id": "A",
+            "status": "pending",
+            "numberOwed": "pc-a"
+          },
+          {
+            "id": "Z",
+            "status": "pending",
+            "invoiceNumber": "INV-2026-0009",
+            "invoiceNum": "INV-2026-0009"
+          }
+        ]
+      },
+      "expect": {
+        "given": [
+          {
+            "id": "A",
+            "number": "INV-2026-0010"
+          }
+        ],
+        "log": [
+          {
+            "id": "A",
+            "invoiceNumber": "INV-2026-0010",
+            "invoiceNum": "INV-2026-0010",
+            "numberOwed": null,
+            "numberedOnArrival": true
+          },
+          {
+            "id": "Z",
+            "invoiceNumber": "INV-2026-0009",
+            "invoiceNum": "INV-2026-0009",
+            "numberOwed": null,
+            "numberedOnArrival": false
+          }
+        ],
+        "invNumNext": 11
+      }
+    }
+  ]
+}

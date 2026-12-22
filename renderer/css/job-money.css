@@ -1,0 +1,31 @@
+/* The job page's money block (C1, Figma 7Iqw0GcrLLRW7CLDEhTa1P page 294:151), at the C2 type
+   scale (Turki, Dec 14): 11 eyebrow, 12 caption, 14 body, 20 headline. Status colours are the
+   shared --st-* tokens (renderer/styles.css), so it reads the same in every theme. */
+
+.jp-money-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.jp-money-figure { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jp-money-label { font-size: var(--fs-body, 14px); color: var(--text-muted); }
+.jp-money-amount { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-figure, 20px); font-weight: 600;
+  color: var(--text); white-space: nowrap; }
+.jp-money-figure.is-late .jp-money-amount,
+.jp-money-late { color: var(--st-move-ink); }
+.jp-money-late { font-size: var(--fs-meta, 12px); font-weight: 500; }
+.jp-money-figure.is-settled .jp-money-label,
+.jp-money-figure.is-settled .jp-money-amount { color: var(--st-done-ink); }
+.jp-money-figure.is-settled .jp-money-label { font-weight: 600; }
+.jp-money-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.jp-money-bar { display: flex; block-size: 8px; margin-top: 12px; border-radius: 999px; overflow: hidden;
+  background: var(--bg-soft, var(--border)); }
+.jp-money-seg { display: block; block-size: 100%; }
+.jp-money-seg.is-paid { background: var(--st-done-dot); }
+.jp-money-bar.is-late .jp-money-seg.is-paid { background: var(--st-move-dot); }
+/* A credit note takes its part off the END of the bill (Figma F): what is still owed is the gap between. */
+.jp-money-seg.is-credited { background: var(--st-wait-dot); opacity: .45; margin-inline-start: auto; }
+.jp-money-seg.is-above { background: var(--st-late-dot); }
+
+.jp-money-caption { margin: 8px 0 0; font-size: var(--fs-meta, 12px); color: var(--text-muted); }
+
+.jp-money-rows { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); font-size: var(--fs-body, 14px); }
+.jp-money-rows .jp-row { padding: 3px 0; }
+.jp-money-rows.is-shop { color: var(--text-muted); }

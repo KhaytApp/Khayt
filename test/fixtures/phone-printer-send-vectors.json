@@ -1,0 +1,1088 @@
+{
+ "about": "Send to printer from a phone (docs/LAN_API.md: GET /api/printer/{machineId}/files, POST /api/printer/{machineId}/send, GET /api/printer/sends/{sendId}, and the same through the Cloud relay). lib/phone-printer-send.js holds these in JS; the native Mac and the iPhone hold themselves to this file. files: fileRows(printerType, files): sliced first, newest first, then models, by name; a file id that is not the computer’s own handle (a path) is never listed. body: readBody(body): start is false unless JSON true; anything loose is bad-body. start: startGate(machine, live, opts): null = a phone may start a print (Dev Hub, Dec 20: idle AND the bed said clear after its last print, on either road); upload-only has no gate. replies: replyKey(answer): the phone’s Localizable.strings key. Synthetic.",
+ "files": [
+  {
+   "why": "bambu",
+   "printerType": "bambu",
+   "files": [
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "slicedAt": "2026-12-19T09:00:00Z"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "slicedAt": null
+    },
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "slicedAt": "2026-12-20T09:48:00Z"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z"
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "slicedAt": null
+    },
+    {
+     "id": "../etc",
+     "name": "x.gcode",
+     "slicedAt": null
+    }
+   ],
+   "expect": [
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "kind": "3mf",
+     "slicedAt": "2026-12-20T09:48:00Z",
+     "sendable": true
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "kind": "bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z",
+     "sendable": false,
+     "code": "wrong_kind"
+    },
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "kind": "gcode",
+     "slicedAt": "2026-12-19T09:00:00Z",
+     "sendable": true
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "kind": "3mf",
+     "slicedAt": null,
+     "sendable": true
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "kind": null,
+     "slicedAt": null,
+     "sendable": false,
+     "code": "not_sliced"
+    }
+   ]
+  },
+  {
+   "why": "moonraker",
+   "printerType": "moonraker",
+   "files": [
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "slicedAt": "2026-12-19T09:00:00Z"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "slicedAt": null
+    },
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "slicedAt": "2026-12-20T09:48:00Z"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z"
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "slicedAt": null
+    },
+    {
+     "id": "../etc",
+     "name": "x.gcode",
+     "slicedAt": null
+    }
+   ],
+   "expect": [
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "kind": "3mf",
+     "slicedAt": "2026-12-20T09:48:00Z",
+     "sendable": false,
+     "code": "wrong_kind"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "kind": "bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z",
+     "sendable": false,
+     "code": "wrong_kind"
+    },
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "kind": "gcode",
+     "slicedAt": "2026-12-19T09:00:00Z",
+     "sendable": true
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "kind": "3mf",
+     "slicedAt": null,
+     "sendable": false,
+     "code": "not_sliced"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "kind": null,
+     "slicedAt": null,
+     "sendable": false,
+     "code": "not_sliced"
+    }
+   ]
+  },
+  {
+   "why": "prusalink",
+   "printerType": "prusalink",
+   "files": [
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "slicedAt": "2026-12-19T09:00:00Z"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "slicedAt": null
+    },
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "slicedAt": "2026-12-20T09:48:00Z"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z"
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "slicedAt": null
+    },
+    {
+     "id": "../etc",
+     "name": "x.gcode",
+     "slicedAt": null
+    }
+   ],
+   "expect": [
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "kind": "3mf",
+     "slicedAt": "2026-12-20T09:48:00Z",
+     "sendable": false,
+     "code": "wrong_kind"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "kind": "bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z",
+     "sendable": true
+    },
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "kind": "gcode",
+     "slicedAt": "2026-12-19T09:00:00Z",
+     "sendable": true
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "kind": "3mf",
+     "slicedAt": null,
+     "sendable": false,
+     "code": "not_sliced"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "kind": null,
+     "slicedAt": null,
+     "sendable": false,
+     "code": "not_sliced"
+    }
+   ]
+  },
+  {
+   "why": "octoprint",
+   "printerType": "octoprint",
+   "files": [
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "slicedAt": "2026-12-19T09:00:00Z"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "slicedAt": null
+    },
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "slicedAt": "2026-12-20T09:48:00Z"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z"
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "slicedAt": null
+    },
+    {
+     "id": "../etc",
+     "name": "x.gcode",
+     "slicedAt": null
+    }
+   ],
+   "expect": [
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "kind": "3mf",
+     "slicedAt": "2026-12-20T09:48:00Z",
+     "sendable": false,
+     "code": "wrong_kind"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "kind": "bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z",
+     "sendable": false,
+     "code": "wrong_kind"
+    },
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "kind": "gcode",
+     "slicedAt": "2026-12-19T09:00:00Z",
+     "sendable": true
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "kind": "3mf",
+     "slicedAt": null,
+     "sendable": false,
+     "code": "not_sliced"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "kind": null,
+     "slicedAt": null,
+     "sendable": false,
+     "code": "not_sliced"
+    }
+   ]
+  },
+  {
+   "why": "snapmaker-acme",
+   "printerType": "snapmaker-acme",
+   "files": [
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "slicedAt": "2026-12-19T09:00:00Z"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "slicedAt": null
+    },
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "slicedAt": "2026-12-20T09:48:00Z"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z"
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "slicedAt": null
+    },
+    {
+     "id": "../etc",
+     "name": "x.gcode",
+     "slicedAt": null
+    }
+   ],
+   "expect": [
+    {
+     "id": "f3",
+     "name": "Dragon_0.2mm_PLA.gcode.3mf",
+     "kind": "3mf",
+     "slicedAt": "2026-12-20T09:48:00Z",
+     "sendable": false,
+     "code": "unsupported"
+    },
+    {
+     "id": "f4",
+     "name": "Dragon_plate.bgcode",
+     "kind": "bgcode",
+     "slicedAt": "2026-12-20T08:00:00Z",
+     "sendable": false,
+     "code": "unsupported"
+    },
+    {
+     "id": "f1",
+     "name": "Dragon_0.16mm_PLA.gcode",
+     "kind": "gcode",
+     "slicedAt": "2026-12-19T09:00:00Z",
+     "sendable": false,
+     "code": "unsupported"
+    },
+    {
+     "id": "f5",
+     "name": "Base.3mf",
+     "kind": "3mf",
+     "slicedAt": null,
+     "sendable": false,
+     "code": "unsupported"
+    },
+    {
+     "id": "f2",
+     "name": "Dragon.stl",
+     "kind": null,
+     "slicedAt": null,
+     "sendable": false,
+     "code": "unsupported"
+    }
+   ]
+  }
+ ],
+ "body": [
+  {
+   "why": "upload only, start left out",
+   "body": {
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3"
+   },
+   "expect": {
+    "ok": true,
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3",
+    "start": false
+   }
+  },
+  {
+   "why": "start true",
+   "body": {
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3",
+    "start": true
+   },
+   "expect": {
+    "ok": true,
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3",
+    "start": true
+   }
+  },
+  {
+   "why": "start false",
+   "body": {
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3",
+    "start": false
+   },
+   "expect": {
+    "ok": true,
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3",
+    "start": false
+   }
+  },
+  {
+   "why": "start as a string is refused, never read as true",
+   "body": {
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3",
+    "start": "true"
+   },
+   "expect": {
+    "ok": false,
+    "reason": "bad-body",
+    "field": "start"
+   }
+  },
+  {
+   "why": "start as 1 is refused",
+   "body": {
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3",
+    "start": 1
+   },
+   "expect": {
+    "ok": false,
+    "reason": "bad-body",
+    "field": "start"
+   }
+  },
+  {
+   "why": "a path instead of a file id",
+   "body": {
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "/Users/shop/Dragon.gcode"
+   },
+   "expect": {
+    "ok": false,
+    "reason": "bad-body",
+    "field": "file"
+   }
+  },
+  {
+   "why": "no send id",
+   "body": {
+    "jobId": "S-1041",
+    "file": "f3"
+   },
+   "expect": {
+    "ok": false,
+    "reason": "bad-body",
+    "field": "sendId"
+   }
+  },
+  {
+   "why": "a short send id",
+   "body": {
+    "sendId": "abc",
+    "jobId": "S-1041",
+    "file": "f3"
+   },
+   "expect": {
+    "ok": false,
+    "reason": "bad-body",
+    "field": "sendId"
+   }
+  },
+  {
+   "why": "an unknown field",
+   "body": {
+    "sendId": "7f3c2a10-5b4e-4d7a-9c1e-2f6b8a9d0e11",
+    "jobId": "S-1041",
+    "file": "f3",
+    "machineId": "M-2"
+   },
+   "expect": {
+    "ok": false,
+    "reason": "bad-body",
+    "field": "machineId"
+   }
+  },
+  {
+   "why": "not an object",
+   "body": [
+    "f3"
+   ],
+   "expect": {
+    "ok": false,
+    "reason": "bad-body",
+    "field": null
+   }
+  }
+ ],
+ "start": [
+  {
+   "why": "idle, bed clear after the last print",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastFinishedByMachine": {
+     "M-1": 1797757200000
+    }
+   },
+   "expect": null
+  },
+  {
+   "why": "idle, a print finished after the last clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T08:00:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastFinishedByMachine": {
+     "M-1": 1797757200000
+    }
+   },
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "idle, nobody ever said the bed is clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    }
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {},
+   "expect": "bed-unknown"
+  },
+  {
+   "why": "idle, clears its own bed",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "clearsOwnBed": true
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {},
+   "expect": null
+  },
+  {
+   "why": "printing",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "RUNNING"
+   },
+   "opts": {},
+   "expect": "not-idle"
+  },
+  {
+   "why": "paused",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "PAUSE"
+   },
+   "opts": {},
+   "expect": "not-idle"
+  },
+  {
+   "why": "finished: the last print is on the bed",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "moonraker"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "complete",
+    "lastActivityAt": 1797760200000
+   },
+   "opts": {},
+   "expect": "not-idle"
+  },
+  {
+   "why": "no state reported",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {},
+   "opts": {},
+   "expect": "not-idle"
+  },
+  {
+   "why": "a state nobody knows",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "warming"
+   },
+   "opts": {},
+   "expect": "not-idle"
+  },
+  {
+   "why": "moonraker ready, bed clear",
+   "machine": {
+    "id": "M-2",
+    "printerApi": {
+     "type": "moonraker"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "ready"
+   },
+   "opts": {
+    "lastFinishedByMachine": {
+     "M-2": 1797757200000
+    }
+   },
+   "expect": null
+  },
+  {
+   "why": "idle, but the computer is sending to it right now",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "busy": true
+   },
+   "expect": "not-idle"
+  },
+  {
+   "why": "idle, but a print was started on it after the bed was said clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-1": 1797760200000
+    }
+   },
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "idle, the last start was before the bed was said clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-1": 1797757200000
+    }
+   },
+   "expect": null
+  },
+  {
+   "why": "idle, a start on another machine says nothing about this one",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-2": 1797760200000
+    }
+   },
+   "expect": null
+  },
+  {
+   "why": "idle, a print started after the clear and finished after that: still not clear",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "bedClearedAt": "2026-12-20T09:30:00Z"
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-1": 1797760200000
+    },
+    "lastFinishedByMachine": {
+     "M-1": 1797761000000
+    }
+   },
+   "expect": "bed-not-clear"
+  },
+  {
+   "why": "clears its own bed: a start after the clear does not matter",
+   "machine": {
+    "id": "M-1",
+    "printerApi": {
+     "type": "bambu"
+    },
+    "clearsOwnBed": true
+   },
+   "live": {
+    "state": "IDLE"
+   },
+   "opts": {
+    "lastStartedByMachine": {
+     "M-1": 1797760200000
+    }
+   },
+   "expect": null
+  }
+ ],
+ "replies": [
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "sending"
+   },
+   "expect": "send.sending"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "sent"
+   },
+   "expect": "send.done.sent"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "printing"
+   },
+   "expect": "send.done.printing"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "send-failed",
+    "message": "FTPS timed out"
+   },
+   "expect": "send.why.failed"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
+    "reason": "refused",
+    "message": "SD card full"
+   },
+   "expect": "printer.refused"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "start-refused",
+    "why": "not-idle"
+   },
+   "expect": "send.why.not_idle"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "start-refused",
+    "why": "bed-not-clear"
+   },
+   "expect": "send.why.bed_not_clear"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "start-refused",
+    "why": "bed-unknown"
+   },
+   "expect": "send.why.bed_unknown"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "blocked",
+    "findings": [
+     {
+      "code": "too-big",
+      "severity": "block"
+     }
+    ]
+   },
+   "expect": "send.why.blocked"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "not_sliced"
+   },
+   "expect": "send.why.not_sliced"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "wrong_kind",
+    "kind": "3mf"
+   },
+   "expect": "send.why.wrong_kind"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "unsupported"
+   },
+   "expect": "send.why.unsupported"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "no-file"
+   },
+   "expect": "send.why.no_file"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "not-found"
+   },
+   "expect": "printer.why.not_found"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "not-connected"
+   },
+   "expect": "printer.why.not_connected"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "refused",
+    "message": "SD card full"
+   },
+   "expect": "printer.refused"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "send-failed",
+    "message": "FTPS timed out"
+   },
+   "expect": "send.why.failed"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "device-key-required"
+   },
+   "expect": "printer.why.device"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "role-scope",
+    "required": "machines:control"
+   },
+   "expect": "printer.why.role"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "read-only"
+   },
+   "expect": "printer.why.read_only"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "busy"
+   },
+   "expect": "printer.why.busy"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "not-offered"
+   },
+   "expect": "printer.why.old_mac"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "unknown-send"
+   },
+   "expect": "send.why.unknown_send"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "stale"
+   },
+   "expect": "send.why.stale"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "no-job"
+   },
+   "expect": "send.why.no_job"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "changed"
+   },
+   "expect": "send.why.changed"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "bad-body",
+    "field": "start"
+   },
+   "expect": "send.why.unreadable"
+  },
+  {
+   "answer": {
+    "ok": false,
+    "reason": "something-new"
+   },
+   "expect": "send.why.unreadable"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "state": "warming"
+   },
+   "expect": "send.why.unreadable"
+  }
+ ],
+ "lastStarted": [
+  {
+   "why": "only runs the printer was told to start, latest per machine; bad rows skipped",
+   "orders": [
+    {
+     "printRuns": [
+      {
+       "machineId": "M-1",
+       "at": "2026-12-20T08:00:00Z",
+       "started": true
+      },
+      {
+       "machineId": "M-1",
+       "at": "2026-12-20T10:00:00Z",
+       "started": false
+      }
+     ]
+    },
+    {
+     "printRuns": [
+      {
+       "machineId": "M-1",
+       "at": "2026-12-20T09:00:00Z",
+       "started": true
+      },
+      {
+       "machineId": "M-2",
+       "at": "not a time",
+       "started": true
+      },
+      {
+       "machineId": "",
+       "at": "2026-12-20T09:00:00Z",
+       "started": true
+      }
+     ]
+    },
+    {
+     "printRuns": "nope"
+    },
+    null,
+    {
+     "id": "S-1"
+    }
+   ],
+   "expect": {
+    "M-1": 1797757200000
+   }
+  },
+  {
+   "why": "nothing",
+   "orders": [],
+   "expect": {}
+  }
+ ]
+}

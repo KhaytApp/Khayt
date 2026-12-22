@@ -1,0 +1,16 @@
+{
+  "_about": "A job in QC is failed (Scrap or Reprint, or back to Pending when QC is off), never set straight to cancelled (lib/order-status.js gate, code qc_fail_not_cancel). Each case is a job in `from`, moved to `to`: `ok` is the gate's answer and `code` its block. Read by test/qc-no-cancel.test.js (gate and the LAN PATCH) and the Mac's QcNoCancelTests (KhaytEngine.moveJob). Hand-written: the spec.",
+  "cases": [
+    { "name": "a job in QC cannot be cancelled", "from": "qc", "to": "cancelled", "ok": false, "code": "qc_fail_not_cancel" },
+    { "name": "a scrapped job, kept in QC, cannot be cancelled either", "from": "qc", "scrapped": true, "to": "cancelled", "ok": false, "code": "qc_fail_not_cancel" },
+    { "name": "an invoiced and paid job in QC cannot be cancelled", "from": "qc", "invoiced": true, "to": "cancelled", "ok": false, "code": "qc_fail_not_cancel" },
+    { "name": "a job in QC still passes to completed", "from": "qc", "to": "completed", "ok": true },
+    { "name": "a job in QC still goes back to pending (the QC-off failure)", "from": "qc", "to": "pending", "ok": true },
+    { "name": "a job in QC still goes back to printing (a failure with QC on)", "from": "qc", "to": "printing", "ok": true },
+    { "name": "a pending job can still be cancelled", "from": "pending", "to": "cancelled", "ok": true },
+    { "name": "a printing job can still be cancelled", "from": "printing", "to": "cancelled", "ok": true },
+    { "name": "a job in post-processing can still be cancelled", "from": "post", "to": "cancelled", "ok": true },
+    { "name": "a job on hold can still be cancelled", "from": "on_hold", "to": "cancelled", "ok": true },
+    { "name": "a quote can still be cancelled (declined)", "from": "quote", "to": "cancelled", "ok": true }
+  ]
+}

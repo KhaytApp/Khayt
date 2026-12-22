@@ -98,6 +98,14 @@ public enum Zip {
     /// and far under any mesh, which is the point.
     public static let defaultLimit = 8 * 1024 * 1024
 
+    /// The most members one archive may list. A real 3MF holds tens, a big
+    /// project a few thousand; a linked NAS folder can hold a file from
+    /// anywhere, and a directory of millions of empty members would be built
+    /// as millions of entries. An archive that declares more is refused before
+    /// its directory is read. `lib/zip-read.js` MAX_ENTRIES holds the same
+    /// line; both are held to `test/fixtures/zip-entry-cap-vectors.json`.
+    public static let maxEntries = 100_000
+
     // MARK: - Reading
 
     /// Every member, without decompressing any of them.
@@ -152,6 +160,8 @@ public enum Zip {
             directoryAt = u64(record, 48)
             guard count >= 0 else { throw Failure.corrupt("the zip64 record's entry count is not one") }
         }
+        // Too many members declared: refused before the directory is read (maxEntries).
+        guard count <= maxEntries else { throw Failure.corrupt("the archive lists more than \(maxEntries) members") }
         guard directoryAt >= 0, directorySize >= 0, directoryAt <= fileSize,
               directorySize <= fileSize - directoryAt else {
             throw Failure.corrupt("the directory is outside the file")

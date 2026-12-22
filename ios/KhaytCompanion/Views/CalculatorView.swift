@@ -42,6 +42,8 @@ struct CalculatorView: View {
     @State private var showRates = false
     @State private var makingOrder: NewOrderDraft?
     @State private var machines: [MachineInfo] = []
+    /// The shelf, machines and seed put in: the baseline (as a sheet only).
+    @State private var loaded = false
 
     private var currency: String? { model.shelf.currency }
 
@@ -74,13 +76,8 @@ struct CalculatorView: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("calc.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if asSheet {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(L10n.tr("common.close")) { dismiss() }
-                    }
-                }
-            }
+            // As a sheet: Close asks before typed parts go. The tab keeps them.
+            .guardsUnsavedChanges(model.question, ready: asSheet && loaded, cancel: asSheet ? "common.close" : nil)
             .task {
                 await model.load(reader)
                 machines = (try? await reader.machines()) ?? []
@@ -94,6 +91,7 @@ struct CalculatorView: View {
                     if bits.count > 2 { model.addColour(); model.lines[1].grams = bits[2] }
                 }
                 #endif
+                loaded = true
             }
             // Every input in one value: any change re-prices, and a change
             // made while the last answer is still coming cancels it.
@@ -442,8 +440,8 @@ struct CalculatorView: View {
                         .font(.khayt(15.5, .semibold, relativeTo: .body))
                         .foregroundStyle(KhaytDesign.brand)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1))
+                        .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
                 }
             }
             V2PrimaryButton(title: L10n.tr("calc.make_order")) {

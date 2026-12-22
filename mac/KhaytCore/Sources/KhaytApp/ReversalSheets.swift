@@ -88,9 +88,9 @@ struct VoidInvoiceSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("inv.void_btn")).font(.headline)
+            Text(shop.words.callIt("inv.void_btn")).font(TypeScale.title())
             Text(shop.words.callIt("inv.void_confirm", ["id": .string(subject.id)]))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(shop.words.callIt("inv.void_reason")).foregroundStyle(.secondary)
@@ -106,7 +106,7 @@ struct VoidInvoiceSheet: View {
                             "grams": .string(String(Int(material.weight.rounded()))),
                             "material": .string(material.material),
                         ]))
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
                 .toggleStyle(.checkbox)
@@ -136,13 +136,20 @@ struct VoidInvoiceSheet: View {
 
 /// A credit note: how much, and why. The amount is in the job's own
 /// currency and can be no more than what is still uncredited.
+///
+/// AN AMOUNT IS REQUIRED (UI review Dec 13, the desktop's #3292): the box opens
+/// EMPTY with "Up to X"; it opened at the whole room, so a press of Generate
+/// credited the whole invoice. Crediting in full is its own button, asked of the
+/// rule by name (`full`).
 struct CreditNoteSheet: View {
     static let width: CGFloat = 420
 
     let shop: Shop
     let subject: Shop.PendingHold
 
-    @State private var amount = 0.0
+    @State private var amount: Double?
+    /// "Credit in full" pressed and the box not typed in since.
+    @State private var full = false
     @State private var room = 0.0
     @State private var reason = ""
     @State private var loaded = false
@@ -152,20 +159,32 @@ struct CreditNoteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("cn.title")).font(.headline)
+            Text(shop.words.callIt("cn.title")).font(TypeScale.title())
             if let job {
                 Text(shop.words.callIt("cn.ref_order") + ": " + job.reference + " · " + Money.text(job.price, code))
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
             if loaded && room < 0.01 {
                 Text(shop.words.callIt("cn.nothing_left")).foregroundStyle(.secondary)
             } else {
                 LabeledContent(shop.words.callIt("cn.credit_amount") + " (\(code))") {
-                    TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
-                        .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
+                    HStack(spacing: 6) {
+                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                            .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
+                        Button(shop.words.callIt("cn.credit_full")) {
+                            amount = room
+                            full = true
+                        }
+                        .controlSize(.small)
+                        .fixedSize()
+                    }
                 }
-                Text(shop.words.callIt("mac.credit_room", ["amount": .string(Money.text(room, code))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                // "Up to X", and red with the room named once the box is above it.
+                let over = Self.over(amount, room: room, full: full)
+                Text(shop.words.callIt(over ? "cn.over_room" : "cn.up_to", ["amount": .string(Money.text(room, code))]))
+                    .font(TypeScale.caption())
+                    .foregroundStyle(over ? AnyShapeStyle(Khayt.late) : AnyShapeStyle(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("cn.reason")).foregroundStyle(.secondary)
                     TextField(shop.words.callIt("cn.reason_ph"), text: $reason, axis: .vertical)
@@ -178,24 +197,48 @@ struct CreditNoteSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button(shop.words.callIt("cn.generate"), action: commit)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!loaded || room < 0.01 || amount <= 0)
+                    .disabled(!loaded || !Self.canIssue(amount, room: room, full: full))
             }
         }
         .padding(18)
         .frame(width: Self.width)
+        // A typed figure is not "in full" (the desktop clears it on input).
+        .onChange(of: amount) { if amount != room { full = false } }
         .task(id: subject.id) {
             room = await shop.creditRoom(subject.id)
-            amount = room
             loaded = true
         }
     }
 
+    /// To the cent, as lib's creditNote reads an amount.
+    static func cents(_ amount: Double?) -> Double? {
+        guard let amount, amount.isFinite else { return nil }
+        return (amount * 100).rounded() / 100
+    }
+    /// Above what is left to credit (and not in full).
+    static func over(_ amount: Double?, room: Double, full: Bool) -> Bool {
+        guard !full, let typed = cents(amount) else { return false }
+        return typed > room + 0.005
+    }
+    /// What Generate takes: in full with something left, or an amount of at least a cent within the room.
+    static func canIssue(_ amount: Double?, room: Double, full: Bool) -> Bool {
+        guard room >= 0.01 else { return false }
+        if full { return true }
+        guard let typed = cents(amount) else { return false }
+        return typed >= 0.01 && !over(amount, room: room, full: false)
+    }
+
     private func commit() {
+        guard Self.canIssue(amount, room: room, full: full) else { return }
         let id = subject.id
-        let typed = min(max(0.01, amount), room)
+        let typed = Self.cents(amount) ?? 0
+        let inFull = full
         let why = reason
         shop.clearQuestion()
-        Task { await shop.issueCreditNote(id, amount: typed, reason: why) }
+        // The "up to" this sheet showed (#3317): a job credited or repriced meanwhile is refused, not
+        // quietly held to what is left now.
+        let seen = room
+        Task { await shop.issueCreditNote(id, amount: inFull ? 0 : typed, reason: why, full: inFull, seenRoom: seen) }
     }
 }
 
@@ -217,18 +260,18 @@ struct CreditPaperSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(shop.words.callIt("doc.credit_note")).font(.headline)
-                    Text(request.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(shop.words.callIt("doc.credit_note")).font(TypeScale.title())
+                    Text(request.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
-                Text(request.number).font(.callout.monospaced()).foregroundStyle(.secondary)
+                Text(request.number).font(TypeScale.body().monospaced()).foregroundStyle(.secondary)
             }
             .padding(16)
             Divider()
             InvoicePaperView(paper: paper).frame(minWidth: 620, minHeight: 520)
             Divider()
             HStack {
-                if let saved { Text(saved).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                if let saved { Text(saved).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer()
                 Button(shop.words.callIt("common.close")) { shop.clearQuestion() }
                     .keyboardShortcut(.cancelAction)
@@ -277,11 +320,11 @@ struct RmaSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("qc.rma_title")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("qc.rma_title")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             Label(shop.words.callIt(inWindow ? "qc.within_warranty" : "qc.out_of_warranty"),
                   systemImage: inWindow ? "checkmark.shield" : "exclamationmark.shield")
-                .font(.callout)
+                .font(TypeScale.body())
             VStack(alignment: .leading, spacing: 4) {
                 Text(shop.words.callIt("qc.rma_reason")).foregroundStyle(.secondary)
                 TextField(shop.words.callIt("qc.rma_reason_ph"), text: $reason).textFieldStyle(.roundedBorder)
@@ -293,7 +336,7 @@ struct RmaSheet: View {
             }
             Toggle(shop.words.callIt("qc.within_warranty"), isOn: $within).toggleStyle(.checkbox)
             if resolution == "refund" {
-                Text(shop.words.callIt("mac.rma_refund_hint")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.rma_refund_hint")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -334,9 +377,9 @@ struct ReprintSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("oe.reprint")).font(.headline)
-            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            Text(shop.words.callIt("mac.reprint_hint")).font(.callout).foregroundStyle(.secondary)
+            Text(shop.words.callIt("oe.reprint")).font(TypeScale.title())
+            Text(subject.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("mac.reprint_hint")).font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker(shop.words.callIt("qc.reprint_cost"), selection: $cost) {
                 Text(shop.words.callIt("qc.cost_billable")).tag("billable")
@@ -372,8 +415,8 @@ struct OrderHistorySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("ord.timeline_title")).font(.headline)
-            Text(request.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("ord.timeline_title")).font(TypeScale.title())
+            Text(request.project).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             Picker("", selection: $edits) {
                 Text(shop.words.callIt("ord.timeline")).tag(false)
                 Text(shop.words.callIt("ord.edit_history")).tag(true)
@@ -440,7 +483,7 @@ struct OrderHistorySheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     if let at = entry.at.flatMap(Self.date) {
                         Text(shop.words.say(at, Date.FormatStyle(date: .abbreviated, time: .shortened)))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     ForEach(entry.fields, id: \.field) { f in
                         HStack(spacing: 6) {
@@ -448,7 +491,7 @@ struct OrderHistorySheet: View {
                                 .fontWeight(.medium)
                             Text(f.from.isEmpty ? "—" : f.from).foregroundStyle(.secondary)
                             Image(systemName: "arrow.forward")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
                             Text(f.to.isEmpty ? "—" : f.to)
                         }

@@ -27,11 +27,11 @@ struct PrintPhotosCard: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(photos) { photo in
-                            if let image = UIImage(data: photo.thumb) {
+                            if let image = ThumbnailCache.image(photo.thumb) {
                                 Button { showing = photo } label: {
                                     Image(uiImage: image).resizable().scaledToFill()
                                         .frame(width: 84, height: 84)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                                         .overlay(alignment: .bottomLeading) {
                                             if let source = photo.source { Self.badge(source).padding(4) }
                                         }
@@ -77,9 +77,9 @@ struct PrintPhotosCard: View {
         }
         .sheet(item: $showing) { photo in
             VStack(spacing: 14) {
-                if let image = UIImage(data: photo.thumb) {
+                if let image = ThumbnailCache.image(photo.thumb) {
                     Image(uiImage: image).resizable().scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         .accessibilityLabel(L10n.tr("printphotos.one"))
                 }
                 if let source = photo.source {

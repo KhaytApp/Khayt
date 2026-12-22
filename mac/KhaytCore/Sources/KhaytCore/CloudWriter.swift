@@ -58,6 +58,9 @@ public enum CloudWriter {
         case readOnly
         case http(Int, String)
         case malformed(String)
+        /// A 423 `shop-deleting` (cloud #268): the shop waits to be deleted and writes are refused
+        /// until `deleteAfter`. Read by `CloudShopDeletionRule`; nothing local is cleared.
+        case shopDeleting(deleteAfter: String?)
 
         public var description: String {
             switch self {
@@ -79,6 +82,8 @@ public enum CloudWriter {
                 return "Khayt Cloud answered \(code)\(body.isEmpty ? "" : ": \(body)")"
             case .malformed(let what):
                 return "Khayt Cloud's answer was not the shape this app expects: \(what)"
+            case .shopDeleting:
+                return "This shop is waiting to be deleted, so it is read-only."
             }
         }
     }
@@ -138,6 +143,8 @@ public enum CloudWriter {
             // same way and neither is a race.
             if conflict?.compact == true || head == 0 { throw Failure.chainFull(head) }
             throw Failure.moved(head)
+        case 423 where CloudShopDeletion.deletingSince(status: 423, body: data).isDeleting:
+            throw Failure.shopDeleting(deleteAfter: CloudShopDeletion.deletingSince(status: 423, body: data).deleteAfter)
         case let code:
             throw Failure.http(code, Self.said(data))
         }
@@ -185,6 +192,8 @@ public enum CloudWriter {
         case 409:
             let head = (try? JSONDecoder().decode(Conflict.self, from: data))?.rev ?? 0
             throw Failure.moved(head)
+        case 423 where CloudShopDeletion.deletingSince(status: 423, body: data).isDeleting:
+            throw Failure.shopDeleting(deleteAfter: CloudShopDeletion.deletingSince(status: 423, body: data).deleteAfter)
         case let code:
             // 413 (over the plan's size) and 412 both answer with a sentence
             // written for a person. Showing them 200 bytes of raw JSON instead

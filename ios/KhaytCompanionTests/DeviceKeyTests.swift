@@ -705,16 +705,35 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertTrue(s.signedOutByMac)
     }
 
-    func testAMacWithAnotherClockIsBelievedOnce() async throws {
+    /// A Mac ten minutes off is believed when it SIGNS its clock (security
+    /// review, Dec 9, LOW 3); unsigned, the phone moves at most five minutes.
+    func testAMacWithAnotherClockIsBelievedOnceWhenItSignsIt() async throws {
         let s = pairedSettings()
         let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
         _ = await api.enrolDevice(name: "Test iPhone")
         StubMac.clockAhead = 600
+        StubMac.clockSigned = true
+        StubMac.revokeSignature = .genuine
         let fetched = await api.fetchIdentityKey()
         XCTAssertNotNil(fetched)
         let last = try XCTUnwrap(StubMac.seen.last)
         XCTAssertTrue(last.signedOK)
         XCTAssertNil(last.pin, "a clock difference is not a reason to send the PIN")
+    }
+
+    func testAnUnsignedClockTenMinutesOffIsNotBelieved() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        _ = await api.enrolDevice(name: "Test iPhone")
+        StubMac.seen = []   // enrolment sends the PIN; the clock path must not
+        StubMac.clockAhead = 600
+        _ = await api.fetchIdentityKey()
+        XCTAssertFalse(StubMac.seen.last?.signedOK ?? true, "moved five minutes, still outside the Mac's two")
+        XCTAssertTrue(StubMac.seen.allSatisfy { $0.pin == nil }, "and never the PIN")
+        StubMac.clockAhead = 200
+        StubMac.seen = []
+        _ = await api.fetchIdentityKey()
+        XCTAssertTrue(StubMac.seen.last?.signedOK ?? false, "a few minutes off is still fixed without a signature")
     }
 
     func testAComputerWithoutTheRouteKeepsThePinAndIsAskedADayLater() async {
@@ -766,6 +785,8 @@ final class StubMac: URLProtocol, @unchecked Sendable {
     /// answer to a PIN request, and after it its 401 (before the PIN is read).
     nonisolated(unsafe) static var pinGrace: (until: String, after: Bool, afterBody: [String: Any])?
     nonisolated(unsafe) static var clockAhead: TimeInterval = 0
+    /// The `device-clock` refusal comes signed (with `revokeSignature`).
+    nonisolated(unsafe) static var clockSigned = false
     /// What answers `/api/proof`: the pinned Mac, an impostor, or nothing.
     enum Proof { case genuine, forged, missing }
     nonisolated(unsafe) static var proof = Proof.genuine
@@ -789,7 +810,7 @@ final class StubMac: URLProtocol, @unchecked Sendable {
     static let deviceId = "dev_stubPhone0001"
 
     static func reset() {
-        seen = []; hasRoute = true; knowsDevice = true; revoked = false; clockAhead = 0; key = nil; pairingClosed = false; pairingLocked = false; pinRetired = false; pinGrace = nil; proof = .genuine; enrolledName = nil; revokeSignature = .none; signedRevokePaths = []; hasSelfRoute = true; revokedPaths = []
+        seen = []; hasRoute = true; knowsDevice = true; revoked = false; clockAhead = 0; clockSigned = false; key = nil; pairingClosed = false; pairingLocked = false; pinRetired = false; pinGrace = nil; proof = .genuine; enrolledName = nil; revokeSignature = .none; signedRevokePaths = []; hasSelfRoute = true; revokedPaths = []
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-stub.invalid" }
@@ -843,6 +864,7 @@ final class StubMac: URLProtocol, @unchecked Sendable {
                 answer = (401, ["reason": "device-unknown"])
             } else if abs(now - TimeInterval(time)) > 120 {
                 answer = (401, ["reason": "device-clock", "now": Int(now)])
+                if Self.clockSigned { revokedNonce = nonce }   // signed as a refusal is
             } else if let claimed = request.value(forHTTPHeaderField: DeviceKey.contentHashHeader) {
                 // As the Mac checks a large upload at the head (#3103): the MAC
                 // over the CLAIMED hash, then the body against the claim.

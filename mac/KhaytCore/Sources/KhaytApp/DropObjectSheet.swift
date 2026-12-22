@@ -23,26 +23,26 @@ struct DropObjectSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("mac.drop_object")).font(.headline)
-            Text(machine.name).font(.callout).foregroundStyle(.secondary)
+            Text(shop.words.callIt("mac.drop_object")).font(TypeScale.title())
+            Text(machine.name).font(TypeScale.body()).foregroundStyle(.secondary)
 
             if let plate {
                 if !plate.supported {
                     // A setting to change, which is a different sentence from
                     // "nothing is printing".
                     Text(shop.words.callIt("mac.drop_unsupported"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if plate.remaining.isEmpty {
                     Text(shop.words.callIt("mac.drop_nothing"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 } else {
                     List(plate.remaining, id: \.self, selection: $chosen) { name in
                         HStack {
                             Text(name).lineLimit(1).truncationMode(.middle)
                             if name == plate.current {
                                 Text(shop.words.callIt("mac.drop_printing_now"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                             }
                         }
                         .tag(name)
@@ -50,7 +50,7 @@ struct DropObjectSheet: View {
                     .frame(height: 160)
 
                     Label(shop.words.callIt("mac.drop_forever"), systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {

@@ -1,0 +1,420 @@
+import CryptoKit
+import Foundation
+import KhaytCore
+
+/// A paired phone sending a job's sliced file to a printer (Dev Hub, Dec 20;
+/// docs/LAN_API.md "Send to printer", the contract of #3503).
+///
+/// The Mac's own Send sheet asked from the phone. The phone never holds the
+/// file and never talks to the printer: it names a printer, a job and a file id
+/// this Mac listed for that job, and the Mac sends its own bytes through
+/// `sendToPrinter`, the one door every send goes through, with the shared checks
+/// in front of it. What both ends agree on (the list's order, reading the body,
+/// whether a start is allowed, the phone's words) is `PhonePrinterSend` in
+/// KhaytCore, held to `test/fixtures/phone-printer-send-vectors.json`.
+///
+/// Three rules this file exists to keep:
+///
+/// - **A start only on an idle printer whose bed was said clear after its last
+///   print** (`PhonePrinterSend.startGate`), asked again inside `sendToPrinter`
+///   immediately before the upload. Otherwise the whole request is refused with
+///   the reason; nothing is uploaded "instead".
+/// - **Only a file this Mac listed for that job.** The phone sends back an id,
+///   never a path; an id not in the job's list now is `404 no-file`.
+/// - **At most once per `sendId`** for 24 hours, across a restart
+///   (`PhoneSendLog`): a retry is told how the first went and sends nothing.
+///
+/// Reached from `LanServer` (signed, enrolled phones whose role allows
+/// `machines:control` and the shop's per-printer "send") and from the cloud
+/// relay (`CloudPrinterCommands`, verbs `files`, `send`, `send-status`).
+extension Shop {
+    /// A relayed start older than this is `409 stale` (the contract's 60 s).
+    nonisolated static let relayedStartMaxAge: TimeInterval = 60
+
+    /// This Mac's handle for a file: `f` and 31 hex digits of the SHA-256 of
+    /// its path. Stable while the file is where it is, and never a path.
+    nonisolated static func phoneFileId(_ url: URL) -> String {
+        let digest = SHA256.hash(data: Data(url.standardizedFileURL.path.utf8))
+        return "f" + digest.map { String(format: "%02x", $0) }.joined().prefix(31)
+    }
+
+    /// The files a phone may name for `job`: what the Mac's Send sheet offers
+    /// (the sliced files beside the job's models, then the models), each with
+    /// its handle.
+    func phoneSendFiles(for job: Order) -> [(id: String, url: URL)] {
+        var urls = slicedFiles(for: job)
+        for model in modelFiles(for: job) where !urls.contains(model) { urls.append(model) }
+        return urls.map { (Self.phoneFileId($0), $0) }
+    }
+
+    /// When a sliced file was written, for the list; nil for a model.
+    static func slicedAt(_ url: URL) -> String? {
+        guard PhonePrinterSend.kindOf(url.lastPathComponent) != nil,
+              let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        else { return nil }
+        return ShopEventPublisher.stamp(date)
+    }
+
+    /// How old a printer's answer may be and still let a phone start a print.
+    /// The poll runs every ten seconds, so a good answer is never older than
+    /// that while the watch runs. An older one comes from a stalled loop or a
+    /// Mac just back from sleep, so the printer is unknown.
+    nonisolated static let phoneStartFreshFor: TimeInterval = 90
+
+    /// Whether a phone could start a print on `machine` now: nil, or why not.
+    ///
+    /// Only a FRESH answer counts. A failed poll (unreachable, 401/403) leaves
+    /// no status, and an answer older than `phoneStartFreshFor` is ignored.
+    /// Either way the printer is unknown, and unknown is `not-idle`: the last
+    /// "idle" heard is never passed on (the desktop's Fable review, Dec 21).
+    func phoneStartGate(_ machine: Machine, now: Date = Date()) -> String? {
+        guard case .object(let row)? = machineRow(machine.id) else { return "bed-unknown" }
+        var live: [String: JSONValue] = [:]
+        if let seen = printers.readings[machine.id], let state = seen.status?.state,
+           now.timeIntervalSince(seen.at) <= Self.phoneStartFreshFor {
+            live["state"] = .string(state)
+        }
+        // The jobs as the book holds them: their finishes, and the print runs
+        // started on this machine (a start after the clear is on the bed).
+        var book: [JSONValue] = []
+        if case .array(let log)? = lanBook["printLog"] { book = log }
+        // Busy: this Mac is sending to or commanding it now; it may still read idle.
+        return PhonePrinterSend.startGate(machine: row, live: live,
+                                          lastFinishedByMachine: PhonePrinterSend.lastFinishedByMachine(book),
+                                          lastStartedByMachine: PhonePrinterSend.lastStartedByMachine(book),
+                                          busy: printerBusy.contains(machine.id) || sendingTo[machine.id] != nil)
+    }
+
+    private nonisolated static func refuse(_ status: Int, _ reason: String,
+                                           _ more: [String: JSONValue] = [:]) -> (Int, String) {
+        var body: [String: JSONValue] = ["ok": .bool(false), "reason": .string(reason)]
+        for (k, v) in more { body[k] = v }
+        return (status, jsonText(body))
+    }
+
+    nonisolated static func jsonText(_ object: [String: JSONValue]) -> String {
+        (try? String(decoding: JSONEncoder().encode(JSONValue.object(object)), as: UTF8.self))
+            ?? #"{"ok":false,"reason":"encode"}"#
+    }
+
+    /// The machine a phone named, or the refusal: `503 busy` while starting,
+    /// `404 not-found`, `409 not-connected` / `not-watched` (and a printer
+    /// under service or retired, which nobody is there to take a print off).
+    private func phoneSendMachine(_ machineId: String) -> Result<Machine, PhoneRefusal> {
+        guard engine != nil else { return .failure(.init(503, "busy")) }
+        guard let machine = machinesInUse.first(where: { $0.id == machineId }) else {
+            return .failure(.init(404, "not-found"))
+        }
+        if let why = PrinterWatch.notWatched(machine) {
+            return .failure(.init(409, why == .noConnection ? "not-connected" : "not-watched"))
+        }
+        guard sendablePrinters.contains(where: { $0.id == machine.id }) else { return .failure(.init(409, "not-watched")) }
+        return .success(machine)
+    }
+
+    struct PhoneRefusal: Error {
+        let status: Int
+        let reason: String
+        init(_ status: Int, _ reason: String) { self.status = status; self.reason = reason }
+    }
+
+    /// Whether a relayed command's stamped role may do `verb` ("control" or
+    /// "send") here: the shop's rule with its per-printer limits
+    /// (`settings.roleLimits`), as the LAN gate asks of a phone's role. No rule
+    /// read yet: no.
+    func relayedRoleAllows(_ role: String, verb: String) -> Bool {
+        guard let rbac else { return false }
+        return rbac.canPrinter(role: role, verb: verb, lockEnabled: true, limits: settingsDict["roleLimits"])
+    }
+
+    /// The statuses no print run is written on (`lib/print-runs.js` CLOSED):
+    /// a send there would reach the printer and leave the job no record of it.
+    nonisolated static let phoneSendClosed: Set<String> = ["completed", "cancelled"]
+
+    /// The job a phone named, or nil when there is none or it is closed. Both
+    /// are `404 no-job`, as on the desktop (Fable review, Dec 21).
+    func phoneSendJob(_ id: String) -> Order? {
+        guard let job = orders.first(where: { $0.id == id }), !Self.phoneSendClosed.contains(job.status) else { return nil }
+        return job
+    }
+
+    // MARK: - GET /api/printer/{machineId}/files?job=
+
+    func phonePrinterFiles(_ machineId: String, jobId: String?) async -> (Int, String) {
+        // lock: system — a paired phone reading which files a job could send; nothing is written
+        let machine: Machine
+        switch phoneSendMachine(machineId) {
+        case .failure(let r): return Self.refuse(r.status, r.reason)
+        case .success(let m): machine = m
+        }
+        guard let engine, let jobId, PhonePrinterSend.isJobId(jobId),
+              let job = phoneSendJob(jobId) else { return Self.refuse(404, "no-job") }
+        let type = machine.printerApi?.type ?? ""
+        var urls: [String: URL] = [:]
+        var files: [PhonePrinterSend.File] = []
+        for (id, url) in phoneSendFiles(for: job) where urls[id] == nil {
+            urls[id] = url
+            files.append(.init(id: id, name: url.lastPathComponent, slicedAt: Self.slicedAt(url)))
+        }
+        let rows: [PhonePrinterSend.Row]
+        do {
+            rows = try await PhonePrinterSend.fileRows(type, files) { type, name in
+                let fit = try await PrinterSend.fit(type: type, name: name, engine: engine)
+                return (fit.ok, fit.code)
+            }
+        } catch {
+            return Self.refuse(503, "busy")
+        }
+        var out: [JSONValue] = []
+        for row in rows {
+            var found: [KhaytEngine.SendFinding]?
+            if row.sendable, let url = urls[row.id] { found = await sendFindings(url, on: machine, engine: engine) }
+            out.append(Self.fileRowJSON(row, findings: found))
+        }
+        let why = phoneStartGate(machine)
+        let state = printers.readings[machine.id]?.status?.state
+        let printer: [String: JSONValue] = ["state": state.map(JSONValue.string) ?? .null, "mayStart": .bool(why == nil),
+                                            "why": why.map(JSONValue.string) ?? .null]
+        return (200, Self.jsonText(["ok": .bool(true), "files": .array(out), "printer": .object(printer)]))
+    }
+
+    /// A files row as the phone reads it. `findings` on a sendable row: `[]` when
+    /// the shared check ran and found nothing, LEFT OUT only when it could not be
+    /// asked (nil), so a phone never reads "not checked" as "clean".
+    nonisolated static func fileRowJSON(_ row: PhonePrinterSend.Row, findings: [KhaytEngine.SendFinding]?) -> JSONValue {
+        guard case .object(var o) = row.json else { return row.json }
+        if row.sendable, let findings { o["findings"] = .array(findings.map(findingJSON)) }
+        return .object(o)
+    }
+
+    nonisolated static func findingJSON(_ f: KhaytEngine.SendFinding) -> JSONValue {
+        .object(["code": .string(f.code), "severity": .string(f.severity)])
+    }
+
+    // MARK: - POST /api/printer/{machineId}/send
+
+    /// `who`: who asked: `device:<id>` on the LAN, `account:<id>` through the
+    /// relay. A send is answered only to whoever made it.
+    /// `relayedAt`: when a relayed command was said (the oldest of its stamps;
+    /// nil on the LAN).
+    func phonePrinterSend(_ machineId: String, body value: JSONValue?, who: String, relayedAt: Date? = nil,
+                          now: Date = Date()) async -> (Int, String) {
+        // lock: system — a paired phone's send; the LAN route takes a signed enrolled device whose role allows machines:control and the shop's per-printer "send", the relay a sealed command from a write-role member holding the shop key; the phone's role is the authority, so this Mac's staff lock is not asked (sendToPrinter byPhone)
+        guard engine != nil else { return Self.refuse(503, "busy") }
+        let body: PhonePrinterSend.Body
+        switch PhonePrinterSend.readBody(value) {
+        case .bad(let field): return Self.refuse(400, "bad-body", ["field": field.map(JSONValue.string) ?? .null])
+        case .ok(let b): body = b
+        }
+        // ONCE PER sendId, before anything else is asked: a retry is told how
+        // the first went, whatever has changed since, and never sends again.
+        if let held = phoneSends.entry(body.sendId, now: now) {
+            // `changed` only when it is NOT the same send: the same body to the same
+            // printer over the other road (LAN, relay) is a retry, told how it went.
+            guard held.machineId == machineId, held.body == body else { return Self.refuse(409, "changed") }
+            return (200, Self.jsonText(held.answer(body.sendId)))
+        }
+        // CLAIMED NOW, before the first await (Fable, #3504 review): this runs on
+        // the main actor, so nothing else reads the log between the check above
+        // and this line. A second request with the same sendId that arrives
+        // while this one awaits the checks is a repeat, never a second send.
+        // Every refusal below gives the claim back.
+        let sendId = body.sendId
+        phoneSends.put(sendId, .init(machineId: machineId, body: body, who: who, state: "sending", at: now))
+        func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
+            phoneSends.release(sendId)
+            return Self.refuse(status, reason, more)
+        }
+        if body.start, let relayedAt, now.timeIntervalSince(relayedAt) > Self.relayedStartMaxAge {
+            return refuse(409, "stale")
+        }
+        let machine: Machine
+        switch phoneSendMachine(machineId) {
+        case .failure(let r): return refuse(r.status, r.reason)
+        case .success(let m): machine = m
+        }
+        guard source.build != nil else { return refuse(409, "read-only") }
+        // Not this Mac's staff lock: the PHONE's role is the authority, already
+        // judged by the LAN gate or the relay (`relayedRoleAllows`), as for its
+        // pause and stop. A shop whose Mac sits at its lock screen still takes a
+        // send from the owner's phone (beta.48 review, M4, decided for Turki).
+        // The start gates (start literally true, idle, bed cleared) still hold.
+        guard let engine, let job = phoneSendJob(body.jobId) else { return refuse(404, "no-job") }
+        guard let url = phoneSendFiles(for: job).first(where: { $0.id == body.file })?.url else {
+            return refuse(404, "no-file")
+        }
+        // The shared fit, then the shared checks: what sendToPrinter would
+        // refuse, said to the phone with its code rather than as a failed send.
+        let fit: KhaytEngine.UploadFit
+        do { fit = try await PrinterSend.fit(type: machine.printerApi?.type ?? "", name: url.lastPathComponent, engine: engine) }
+        catch { return refuse(503, "busy") }
+        if !fit.ok {
+            let code = fit.code ?? "unsupported"
+            return refuse(422, code, code == "wrong_kind" ? ["kind": fit.kind.map(JSONValue.string) ?? .null] : [:])
+        }
+        let found = await sendFindings(url, on: machine, engine: engine) ?? []
+        if found.contains(where: \.blocks) {
+            return refuse(422, "blocked", ["findings": .array(found.filter(\.blocks).map(Self.findingJSON))])
+        }
+        if body.start, let why = phoneStartGate(machine) {
+            return refuse(409, "start-refused", ["why": .string(why)])
+        }
+        let start = body.start
+        let jobId = job.id
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            var gate: (@MainActor () -> String?)?
+            if start { gate = { [weak self] in self?.phoneStartGate(machine) ?? "not-idle" } }
+            let outcome = await self.sendToPrinter(url, machineId: machine.id, startPrint: start, jobId: jobId,
+                                                   startGate: gate, byPhone: true)
+            self.phoneSends.finish(sendId, outcome)
+        }
+        return (202, Self.jsonText(["ok": .bool(true), "sendId": .string(sendId), "state": .string("sending")]))
+    }
+
+    // MARK: - GET /api/printer/sends/{sendId}
+
+    /// Only to whoever made the send (`who`): another device asking is told
+    /// there is no such send.
+    func phonePrinterSendStatus(_ sendId: String, who: String, now: Date = Date()) -> (Int, String) {
+        // lock: system — a paired phone reading how its send went; nothing is written
+        guard PhonePrinterSend.isSendId(sendId), let held = phoneSends.entry(sendId, now: now), held.who == who else {
+            return Self.refuse(404, "unknown-send")
+        }
+        return (200, Self.jsonText(held.answer(sendId)))
+    }
+}
+
+/// Every send a phone asked for in the last 24 hours, by `sendId`, kept in the
+/// defaults so a Mac restarted between a send and its retry still knows it.
+@MainActor
+final class PhoneSendLog {
+    nonisolated static let keep: TimeInterval = 24 * 3600
+    nonisolated static let key = "phone.printerSends"
+
+    struct Entry: Codable, Equatable {
+        let machineId: String
+        /// Who made it (`device:<id>` or `account:<id>`).
+        let who: String?
+        let sendId: String?
+        let jobId: String
+        let file: String
+        let start: Bool
+        var state: String
+        var reason: String?
+        var message: String?
+        let at: Double
+
+        init(machineId: String, body: PhonePrinterSend.Body, who: String, state: String, at: Date) {
+            self.machineId = machineId
+            self.who = who
+            sendId = body.sendId
+            jobId = body.jobId
+            file = body.file
+            start = body.start
+            self.state = state
+            self.at = at.timeIntervalSince1970
+        }
+
+        var body: PhonePrinterSend.Body {
+            .init(sendId: sendId ?? "", jobId: jobId, file: file, start: start)
+        }
+
+        func answer(_ sendId: String) -> [String: JSONValue] {
+            var o: [String: JSONValue] = ["ok": .bool(true), "sendId": .string(sendId), "state": .string(state)]
+            if let reason { o["reason"] = .string(reason) }
+            if let message { o["message"] = .string(message) }
+            return o
+        }
+    }
+
+    private(set) var entries: [String: Entry] = [:]
+    private let defaults: UserDefaults?
+
+    /// `defaults` nil: kept in memory only (the tests).
+    init(defaults: UserDefaults? = .standard) {
+        self.defaults = defaults
+        if let data = defaults?.data(forKey: Self.key),
+           let stored = try? JSONDecoder().decode([String: Entry].self, from: data) {
+            entries = stored
+        }
+        // A send still "sending" when this Mac started again was cut off by the
+        // quit: it did not finish here, and nothing will finish it. Said as
+        // failed, never left "sending" for a phone to wait on for a day.
+        var cut = false
+        for (id, e) in entries where e.state == "sending" {
+            var f = e
+            f.state = "failed"; f.reason = "send-failed"; f.message = "interrupted"
+            entries[id] = f
+            cut = true
+        }
+        if cut { save() }
+    }
+
+    func entry(_ sendId: String, now: Date) -> Entry? {
+        guard let e = entries[sendId] else { return nil }
+        return now.timeIntervalSince1970 - e.at < Self.keep ? e : nil
+    }
+
+    func put(_ sendId: String, _ entry: Entry) {
+        let now = entry.at
+        entries = entries.filter { now - $0.value.at < Self.keep }
+        entries[sendId] = entry
+        save()
+    }
+
+    /// A claim given back: the send was refused before anything was sent.
+    func release(_ sendId: String) {
+        guard entries.removeValue(forKey: sendId) != nil else { return }
+        save()
+    }
+
+    /// How a send ended. A send the gate stopped at the last moment, or the
+    /// checks blocked, is `failed`/`refused`: nothing reached the printer.
+    func finish(_ sendId: String, _ outcome: Shop.SendOutcome) {
+        guard var e = entries[sendId] else { return }
+        switch outcome {
+        case .sent(let started): e.state = started ? "printing" : "sent"
+        case .failed(let said): e.state = "failed"; e.reason = "send-failed"; e.message = said
+        case .blocked(let said): e.state = "failed"; e.reason = "refused"; e.message = said
+        case .startRefused(let why): e.state = "failed"; e.reason = "refused"; e.message = why
+        case .notSent: e.state = "failed"; e.reason = "send-failed"
+        }
+        entries[sendId] = e
+        save()
+    }
+
+    private func save() {
+        guard let defaults, let data = try? JSONEncoder().encode(entries) else { return }
+        defaults.set(data, forKey: Self.key)
+    }
+}
+
+extension LanServer {
+    /// `/api/printer/{machineId}/files` → the machine.
+    nonisolated static func printerFilesPath(_ path: String) -> String? { printerSendRoute(path, "files") }
+    /// `/api/printer/{machineId}/send` → the machine.
+    nonisolated static func printerSendPath(_ path: String) -> String? { printerSendRoute(path, "send") }
+
+    private nonisolated static func printerSendRoute(_ path: String, _ last: String) -> String? {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 5, parts[0].isEmpty, parts[1] == "api", parts[2] == "printer", parts[4] == last,
+              parts[3] != "sends", let id = String(parts[3]).removingPercentEncoding, !id.isEmpty else { return nil }
+        return id
+    }
+
+    /// `/api/printer/sends/{sendId}` → the send id.
+    nonisolated static func printerSendStatusPath(_ path: String) -> String? {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 5, parts[0].isEmpty, parts[1] == "api", parts[2] == "printer", parts[3] == "sends",
+              !parts[4].isEmpty else { return nil }
+        return String(parts[4])
+    }
+
+    /// The per-printer verb a phone's printer route needs from the shop's
+    /// limits (`settings.roleLimits`): "send" for the send routes, else "control".
+    nonisolated static func printerVerb(forPath path: String) -> String {
+        printerFilesPath(path) != nil || printerSendPath(path) != nil || printerSendStatusPath(path) != nil
+            ? "send" : "control"
+    }
+}

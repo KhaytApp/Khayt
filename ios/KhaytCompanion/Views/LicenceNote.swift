@@ -24,7 +24,7 @@ struct LicenceNote: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KhaytDesign.attention.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+        .background(KhaytDesign.attention.opacity(0.10), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         .accessibilityElement(children: .combine)
     }
 }

@@ -29,7 +29,7 @@ struct WidgetRenderTests {
         let ar: [String: String] = [
             "printingTitle": "قيد الطباعة الآن", "nothingPrinting": "لا شيء قيد الطباعة",
             "idleMachines": "كل الطابعات متاحة", "noMachines": "لا طابعات بعد", "paused": "متوقفة مؤقتًا",
-            "todayTitle": "اليوم", "dueToday": "مستحقة اليوم", "overdue": "متأخرة", "owed": "المستحق",
+            "todayTitle": "اليوم", "dueToday": "للتسليم اليوم", "overdue": "متأخرة", "owed": "المستحق",
             "updated": "حُدّث", "more": "+{n} أخرى",
             "filamentTitle": "خيط على وشك النفاد", "allStocked": "كل البكرات متوفرة", "grams": "{n} غ",
             "upNextTitle": "التالي", "queueEmpty": "لا شيء بانتظار الطباعة", "urgent": "عاجل",

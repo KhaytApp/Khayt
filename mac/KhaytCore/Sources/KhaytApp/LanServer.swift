@@ -228,6 +228,22 @@ final class LanServer {
         /// Unset, the route is not here and the phone reads the 404 as "this
         /// Mac predates it".
         var bedClear: (@MainActor (_ machineId: String) async -> (Int, String))? = nil
+        /// Send to printer from a paired phone (`Shop+PhonePrinterSend`): the
+        /// files a job could send, the send, and how it went. Unset, the routes
+        /// are not here, `/api/devices/self` does not say `printer-send`, and
+        /// the phone hides the button.
+        var printerFiles: (@MainActor (_ machineId: String, _ jobId: String?) async -> (Int, String))? = nil
+        /// `who`: `device:<id>`, the signed device asking; a send is answered only to it.
+        var printerSend: (@MainActor (_ machineId: String, _ body: JSONValue?, _ who: String) async -> (Int, String))? = nil
+        var printerSendStatus: (@MainActor (_ sendId: String, _ who: String) async -> (Int, String))? = nil
+        /// A paired phone keeping a printer's camera awake for 90 s
+        /// (`Shop.phoneCameraAwake`). Unset, the route is not here and the
+        /// phone reads the 404 as "this Mac predates it".
+        var cameraAwake: (@MainActor (_ machineId: String) async -> (Int, String))? = nil
+        /// Fail QC from a paired phone (`Shop.phoneQcFail`): the desktop's
+        /// `lib/lan-rest.js orderQcFail` on this Mac. Unset, the route is not
+        /// here and `can` does not say "qc-fail".
+        var qcFail: (@MainActor (_ orderId: String, _ body: Data) async -> (Int, String))? = nil
         /// A printer's recent prints, as `lib/printed-outside.js prints` reads
         /// this Mac's two GETs (`Shop.outsideReads`). Nil: the phone's
         /// "Printed outside Khayt" routes are not served (page 29, frame 6).
@@ -238,6 +254,9 @@ final class LanServer {
         /// routes are not here (404).
         var timelapse: (@MainActor (_ jobId: String) async -> (Int, String))? = nil
         var keepTimelapse: (@MainActor (_ jobId: String) async -> (Int, String))? = nil
+        /// Another of a job, built here by the shop's rule (`Shop.phoneDuplicate`,
+        /// `DuplicateJob`). Unset, the route is not here (404).
+        var duplicate: (@MainActor (_ jobId: String, _ body: Data, _ viaToken: Bool) async -> (Int, String))? = nil
         /// The spool tags a printer's heads read, and saying which of the
         /// shop's spools is in a head (`Shop.phoneTrays`, `Shop.phoneLinkTray`).
         /// Unset, the routes are not here (404).
@@ -1435,7 +1454,7 @@ final class LanServer {
             // while the PIN was being checked.
             guard let window = host.pairing, window.isOpen() else { return .json(403, LanPairingWindow.closedBody) }
             guard let identity = host.identity() else { return .json(503, #"{"error":"no_identity"}"#) }
-            guard case .object(let asked)? = try? JSONDecoder().decode(JSONValue.self, from: request.body),
+            guard case .object(let asked)? = Self.body(request.body),
                   case .string(let publicKey)? = asked["publicKey"] else {
                 return .json(400, #"{"error":"publicKey"}"#)
             }
@@ -1466,7 +1485,7 @@ final class LanServer {
             guard let window = host.connectorPairing, window.isOpen() else {
                 return .json(403, LanConnectorPairing.closedBody)
             }
-            guard case .object(let asked)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) else {
+            guard case .object(let asked)? = Self.body(request.body) else {
                 return .json(400, #"{"error":"commit"}"#)
             }
             guard case .number(let v)? = asked["v"], v == 2, case .string(let commit)? = asked["commit"] else {
@@ -1503,7 +1522,7 @@ final class LanServer {
             guard connectorsOn else { return Self.connectorsOff }
             guard let window = host.connectorPairing else { return .json(404, #"{"state":"unknown"}"#) }
             var publicKey = "", nonce = ""
-            if case .object(let shown)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) {
+            if case .object(let shown)? = Self.body(request.body) {
                 if case .string(let k)? = shown["publicKey"] { publicKey = k }
                 if case .string(let n)? = shown["nonce"] { nonce = n }
             }
@@ -1583,10 +1602,12 @@ final class LanServer {
         // `pinGate` does the constant-time compare and the lockout.
         case ("/api/store", true):
             if let refused = await pinGate(request) { return refused }
+            let seal = storeSeal(request)
+            if seal.flag == .badSeal { return await storeAnswer(.json(400, #"{"reason":"bad-seal"}"#), seal) }
             guard let masked = try? await engine.storeForPhone(host.store()) else {
                 // Deliberately not an empty book. A phone that took `{}` for an
                 // answer would replace a shop it already had with nothing.
-                return .json(500, #"{"error":"The book could not be prepared to send"}"#)
+                return await storeAnswer(.json(500, #"{"error":"The book could not be prepared to send"}"#), seal, sealing: false)
             }
             let whole = request.query["scope"] == "whole"
             // ── THE WHOLE BOOK IS THE OWNER'S (Dec 3, #2934 read) ─────────
@@ -1596,7 +1617,7 @@ final class LanServer {
             // app never asks for it, but a manager's key could. The owner PIN
             // or an owner's phone only; anyone else is told what it lacked.
             if whole, await restActor(request).ownerRole != true {
-                return signedForPhone(.json(403, #"{"reason":"role-scope","required":"owner"}"#), request)
+                return await storeAnswer(.json(403, #"{"reason":"role-scope","required":"owner"}"#), seal, sealing: false)
             }
             // OFF THE MAIN ACTOR. Cutting the book and encoding it ran right
             // here, on the main actor — and `?scope=whole` on a 15 MB book is
@@ -1605,9 +1626,9 @@ final class LanServer {
             // on a Dispatch thread (not the cooperative pool — see `PinWork`).
             let now = host.now()
             guard let body = await PinWork.run({ Self.storeBody(masked: masked, whole: whole, now: now) }) else {
-                return .json(500, #"{"error":"The book could not be prepared to send"}"#)
+                return await storeAnswer(.json(500, #"{"error":"The book could not be prepared to send"}"#), seal, sealing: false)
             }
-            return .json(200, body)
+            return await storeAnswer(.json(200, body), seal, sealing: true)
 
         // ── THE SHOP'S SETTINGS, ON THEIR OWN ─────────────────────────────
         //
@@ -1626,14 +1647,16 @@ final class LanServer {
         // settings with what this says.
         case ("/api/store/settings", true):
             if let refused = await pinGate(request) { return refused }
+            let seal = storeSeal(request)
+            if seal.flag == .badSeal { return await storeAnswer(.json(400, #"{"reason":"bad-seal"}"#), seal) }
             guard let masked = try? await engine.storeForPhone(host.store()) else {
-                return .json(500, #"{"error":"The settings could not be prepared to send"}"#)
+                return await storeAnswer(.json(500, #"{"error":"The settings could not be prepared to send"}"#), seal, sealing: false)
             }
             let now = host.now()
             guard let body = await PinWork.run({ Self.settingsBody(masked: masked, now: now) }) else {
-                return .json(500, #"{"error":"The settings could not be prepared to send"}"#)
+                return await storeAnswer(.json(500, #"{"error":"The settings could not be prepared to send"}"#), seal, sealing: false)
             }
-            return .json(200, body)
+            return await storeAnswer(.json(200, body), seal, sealing: true)
 
         // ── AND THE WAY BACK ──────────────────────────────────────────────
         //
@@ -1705,7 +1728,13 @@ final class LanServer {
                 return .json(415, #"{"error":"Content-Type must be application/json"}"#)
             }
             if let refused = await pinGate(request) { return refused }
-            return await foldFromPhone(request)
+            // SIGNED for a key-paired phone (#3237 review MED 2): the 200, its ledgerRefused/idRefused
+            // and the 413 ledger-too-large, so nothing on the Wi-Fi can forge a refusal that makes a
+            // phone set a real row aside, or a 200 that makes it think a change landed. Only when the
+            // request was signed (verified above, in pinGate); a PIN-only or token-scoped request is
+            // never signed, as on every other signing route.
+            let folded = await foldFromPhone(request)
+            return !request.tokenScoped && LanDevices.isSigned(request.headers) ? signedForPhone(folded, request) : folded
 
         case ("", true), ("/", true):
             if case .object(let settings)? = host.store()["settings"], settings["onlineEnabled"] == .bool(true) {
@@ -1805,16 +1834,64 @@ final class LanServer {
             let (status, body) = await host.bedClear!(Self.bedClearPath(path)!)
             return .json(status, body)
 
-        // `GET /api/orders/{id}/timelapse`: whether the job has a
-        // time-lapse on its printer, kept or not. SIGNED PHONES ONLY (an API
-        // token's `orders:read` does not open it: the answer holds a
-        // printer's address). The gate's role check asks `orders:read`.
-        case (_, true) where request.method == "GET" && host.timelapse != nil && Self.timelapseReadPath(path) != nil:
+        // ── A PHONE KEEPS A PRINTER'S CAMERA AWAKE ───────────────────────
+        //
+        // `POST /api/machines/{machineId}/camera/awake`: a 90-second lease,
+        // renewed by the phone every 45 while its camera page is open
+        // (`Shop+PhoneCamera.swift`). SIGNED PHONES ONLY; the gate's role
+        // check asks `machines:read` (`lib/device-roles.js`). Answers are
+        // signed back: the phone acts on `needed:false` by stopping.
+        case (_, false) where request.method == "POST" && host.cameraAwake != nil
+                && Self.cameraAwakePath(path) != nil:
             if let refused = await pinGate(request) { return refused }
             guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
-            let (status, body) = await host.timelapse!(Self.timelapseReadPath(path)!)
+            let (status, body) = await host.cameraAwake!(Self.cameraAwakePath(path)!)
+            return signedForPhone(.json(status, body), request)
+
+        // ── A PHONE FAILS A JOB AT QC ────────────────────────────────────
+        //
+        // `POST /api/orders/{id}/qc-fail`, as `lib/lan-server.js` serves it:
+        // the failure, its waste row, the grams off the shelf and the ending
+        // the shop's QC setting decides, in one write (`Shop+PhoneQcFail`).
+        // SIGNED PHONES ONLY; the gate's role check asks `orders:write`. An
+        // Idempotency-Key is REQUIRED: a retry without one would fail the job
+        // a second time, or be refused for its own success. Refusals and a
+        // busy book are not kept, so a retry after the shop changed its
+        // setting is judged again. Every answer is signed back.
+        case (_, false) where request.method == "POST" && host.qcFail != nil
+                && Self.qcFailPath(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            guard request.headers["idempotency-key"] != nil else {
+                return signedForPhone(.json(400, #"{"error":"An Idempotency-Key header is required.","code":"idempotency_key_required"}"#), request)
+            }
+            let id = Self.qcFailPath(path)!
+            let answer = await once(request, path: Self.routePath(request.path)) {
+                let (status, body) = await self.host.qcFail!(id, request.body)
+                var out = Response.json(status, body)
+                if status == 503 { out.headers["Retry-After"] = "2" }
+                if status != 200 { out.headers[Self.notKeptHeader] = "1" }
+                return out
+            }
+            return signedForPhone(answer, request)
+
+        // `GET /api/orders/{id}/timelapse`: whether the job has a
+        // time-lapse on its printer, kept or not. SIGNED PHONES ONLY (an API
+        // token's `orders:read` does not open it: the answer holds a
+        // printer's address). The gate's role check asks `orders:read`.
+        case (_, true) where request.method == "GET" && host.timelapse != nil && Self.timelapseReadPath(Self.encodedRoutePath(request)) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                // NOT signed: nothing on this path verified a signature (a token skips pinGate's check), and a
+                // reply MAC over a nonce the caller chose would hand it a signature under another phone's key.
+                // The desktop signs only a verified device too (#3411 review).
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body) = await host.timelapse!(Self.timelapseReadPath(Self.encodedRoutePath(request))!)
             // SIGNED BACK. The answer carries `url`, which the phone opens:
             // unsigned, anything on the Wi-Fi answering in the Mac's place
             // could hand the phone any address (iPhone lane's review).
@@ -1824,13 +1901,46 @@ final class LanServer {
         // from the printer into the job's files. It writes the job and up to
         // 150 MB of disk, so: a signed phone, and `orders:write`
         // (`lib/device-roles.js`), the phone's orders/edit.
-        case (_, false) where request.method == "POST" && host.keepTimelapse != nil && Self.timelapseKeepPath(path) != nil:
+        case (_, false) where request.method == "POST" && host.keepTimelapse != nil && Self.timelapseKeepPath(Self.encodedRoutePath(request)) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)   // unsigned: see the GET above
+            }
+            // No body is taken, as on the desktop (lib/lan-server.js): the phone sends none, so
+            // nothing in a request can name a file. Signed, as every answer here is.
+            if !request.body.isEmpty {
+                return signedForPhone(.json(413, #"{"ok":false,"reason":"no-body-expected"}"#), request)
+            }
+            if let type = request.headers["content-type"]?.trimmingCharacters(in: .whitespaces), !type.isEmpty,
+               !Self.isJSONType(type) {
+                return signedForPhone(.json(415, #"{"ok":false,"reason":"unsupported-type"}"#), request)
+            }
+            let (status, body) = await host.keepTimelapse!(Self.timelapseKeepPath(Self.encodedRoutePath(request))!)
+            return signedForPhone(.json(status, body), request)
+
+        // `POST /api/orders/{id}/duplicate`: another of a job, built HERE by
+        // the shop's own rule (`DuplicateJob`), the phone naming only the job
+        // and at most its name, due day and machine. A signed, enrolled phone
+        // only: the PIN alone or an API token is 403 device-key-required.
+        // The gate asks `orders:write`, or `quote:write` for a quote's copy
+        // (and for a job it cannot find). EVERY answer is signed over this
+        // request's nonce, the idempotency layer's own too: a replayed 201
+        // must read as the copy made, never as "unknown" (Fable H1 on #3373).
+        // A book not read yet is 503 busy, never kept for the key.
+        case (_, false) where request.method == "POST" && host.duplicate != nil && Self.duplicatePath(path) != nil:
             if let refused = await pinGate(request) { return refused }
             guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
-            let (status, body) = await host.keepTimelapse!(Self.timelapseKeepPath(path)!)
-            return signedForPhone(.json(status, body), request)
+            let jobId = Self.duplicatePath(path)!
+            let copy = host.duplicate!
+            let answer = await once(request, path: path) {
+                let (status, body) = await copy(jobId, request.body, request.tokenScoped)
+                var response = Response.json(status, body)
+                if status == 503 { response.headers["Retry-After"] = "2" }
+                return response
+            }
+            return signedForPhone(answer, request)
 
         // `GET /api/printer/{machineId}/trays`: the spool tags the heads
         // read, each matched against the shelf. SIGNED PHONES ONLY (never an
@@ -1888,6 +1998,32 @@ final class LanServer {
                 await printedOutsideKeep(request, orderId: orderId)
             }
             return signedForPhone(answer, request)
+
+        // ── A PHONE SENDS A JOB'S FILE TO A PRINTER (`Shop+PhonePrinterSend`) ──
+        //
+        // SIGNED PHONES ONLY, like the commands below: a send may start a
+        // print. The gate runs first (host, PIN, and the device's ROLE:
+        // `machines:control` and the shop's per-printer "send"); an API token
+        // skips the signature check there, so it is refused here.
+        case (_, true) where host.printerFiles != nil && Self.printerFilesPath(path) != nil,
+             (_, false) where host.printerSend != nil && request.method == "POST" && Self.printerSendPath(path) != nil,
+             (_, true) where host.printerSendStatus != nil && Self.printerSendStatusPath(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let who = "device:" + (request.headers["x-khayt-device"] ?? "")
+            let (status, body): (Int, String)
+            if let id = Self.printerFilesPath(path) {
+                (status, body) = await host.printerFiles!(id, request.query["job"])
+            } else if let id = Self.printerSendPath(path) {
+                // At most 4 KB, read as one JSON value; `readBody` does the rest.
+                let value = request.body.count <= 4096 ? Self.body(request.body) : nil
+                (status, body) = await host.printerSend!(id, value, who)
+            } else {
+                (status, body) = await host.printerSendStatus!(Self.printerSendStatusPath(path)!, who)
+            }
+            return signedForPhone(.json(status, body), request)
 
         // ── A PHONE TELLS A PRINTER WHAT TO DO ───────────────────────────
         //
@@ -2822,27 +2958,79 @@ final class LanServer {
             return nil
         }
         let deltas = sentDeltas.filter { named($0).map(Self.phoneWritable.contains) ?? false }
-        let tombstones = sentTombstones.filter { named($0).map(Self.phoneWritable.contains) ?? false }
-        let dropped = (sentDeltas.count - deltas.count) + (sentTombstones.count - tombstones.count)
+        // A ledger record is never deleted (StoreWriter.neverDeleted): its tombstone is IGNORED, and
+        // answered as delivered, not dropped. A phone marks nothing synced while anything is dropped
+        // (KhaytAPIClient), so one ledger tombstone would hold its whole outbox for ever.
+        let ledgerTombstones = sentTombstones.filter { named($0).map(StoreWriter.neverDeleted.contains) ?? false }.count
+        let tombstones = sentTombstones.filter {
+            named($0).map { Self.phoneWritable.contains($0) && !StoreWriter.neverDeleted.contains($0) } ?? false
+        }
+        let dropped = (sentDeltas.count - deltas.count) + (sentTombstones.count - tombstones.count - ledgerTombstones)
+        // ── THE DOORS (Mac audit M3, lib's one rule at every door) ──────────
+        //
+        // A record or tombstone whose id cannot be carried safely (isSafeRecordId) is left out and
+        // named `unsafe_id`; then the ledger rows are judged (LedgerDoor.check, refuse mode): an
+        // invalid row is left out and named, and a write over a cap (50,000 rows of a collection, or
+        // one row past COVERS_CAP × 512 bytes) is refused WHOLE, 413 `ledger-too-large`, nothing
+        // applied. What is left out is SKIPPED, never `dropped`: a phone marks nothing synced while
+        // anything is dropped, so a row that will never land would hold its whole outbox for ever
+        // (the sync wedge #3220's review designed out). It is named in `ledgerRefused` / `idRefused`.
+        var idRefused: [LedgerDoor.Refused] = []
+        let safeDeltas = deltas.filter { d in
+            guard case .object(let o) = d, case .object(let r)? = o["record"] else { return true }
+            if LedgerDoor.isSafeRecordId(r["id"]) { return true }
+            idRefused.append(.init(collection: named(d) ?? "", id: LedgerDoor.idForReply(r["id"]), reason: "unsafe_id"))
+            return false
+        }
+        let safeTombstones = tombstones.filter { t in
+            guard case .object(let o) = t else { return true }
+            if LedgerDoor.isSafeRecordId(o["id"]) { return true }
+            idRefused.append(.init(collection: named(t) ?? "", id: LedgerDoor.idForReply(o["id"]), reason: "unsafe_id"))
+            return false
+        }
+        // A purchase-order batch is ONE Receive (the order, the spool or consumable, the expense):
+        // a record of it left out would land the rest, so an unsafe id refuses it whole
+        // (Fable, #3500; lib/lan-store-deltas.js screen).
+        if !idRefused.isEmpty && PurchaseOrderBatch.touches(payload) {
+            return .json(409, Self.jsonText(PurchaseOrderBatch.unsafeIdBody(idRefused.map(\.json))))
+        }
+        let doorDeltas: [JSONValue]
+        let ledgerRefused: [LedgerDoor.Refused]
+        switch LedgerDoor.check(safeDeltas, mode: .refuse) {
+        case .tooLarge(let collection):
+            return .json(413, Self.jsonText(.object(["reason": .string("ledger-too-large"), "collection": .string(collection)])))
+        case .ok(let kept, let refused):
+            doorDeltas = kept; ledgerRefused = refused
+        }
+        let doorSkipped = idRefused.count + ledgerRefused.count
+        func answer(applied: Int, skipped: Int, removed: Int) -> Response {
+            var out: [String: JSONValue] = ["applied": .number(Double(applied)), "skipped": .number(Double(skipped)),
+                                            "removed": .number(Double(removed)), "dropped": .number(Double(dropped))]
+            if !ledgerRefused.isEmpty { out["ledgerRefused"] = .array(ledgerRefused.map(\.json)) }
+            if !idRefused.isEmpty { out["idRefused"] = .array(idRefused.map(\.json)) }
+            return .json(200, Self.jsonText(.object(out)))
+        }
         var allowed: [String: JSONValue] = payload
-        allowed["deltas"] = JSONValue.array(deltas)
-        allowed["tombstones"] = JSONValue.array(tombstones)
-        guard !deltas.isEmpty || !tombstones.isEmpty else {
-            if dropped > 0 {
-                return .json(200, #"{"applied":0,"skipped":\#(dropped),"removed":0,"dropped":\#(dropped)}"#)
-            }
+        allowed["deltas"] = JSONValue.array(doorDeltas)
+        allowed["tombstones"] = JSONValue.array(safeTombstones)
+        guard !doorDeltas.isEmpty || !safeTombstones.isEmpty else {
             // Nothing to do, and worth answering rather than writing the book
             // to say so: a write with no change still rewrites the file and
             // still rolls `.prev`.
-            return .json(200, #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#)
+            return answer(applied: 0, skipped: dropped + ledgerTombstones + doorSkipped, removed: 0)
         }
         do {
             let folded = try await fold(allowed)
-            return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
+            return answer(applied: folded.applied, skipped: folded.skipped + dropped + ledgerTombstones + doorSkipped,
+                          removed: folded.removed)
         } catch let refused as Shop.RefusedPhoneWrite {
             // An expense the filed-return rules refuse: nothing was applied.
             // The phone undoes those keys and says why; never rebases them.
             return .json(409, refused.body)
+        } catch let unchecked as Shop.UncheckedPurchaseOrders {
+            // A purchase-order batch the Mac cannot check whole (`PurchaseOrderBatch`):
+            // nothing was applied. The phone sends it again with what it lacked.
+            return .json(409, Self.jsonText(unchecked.body))
         } catch let stale as Shop.StalePhoneWrite {
             // Made from a copy the Mac has since changed: nothing was applied.
             // The phone pulls again and redoes the edit on the Mac's copy.
@@ -2919,9 +3107,19 @@ final class LanServer {
     /// The test read only direct root assignments, so it missed that write, the Mac
     /// dropped it with a 200, and the phone's outbox never drained (iPhone
     /// sync audit H2, Dec 2).
+    /// `stockMoves` and `stockSuperseded` (stock ledger Phase 0.2, Fable blocker 5): no phone writes
+    /// them yet, but one will in Phase 1, and an older Mac that dropped them with a 200 would let the
+    /// phone count its batch delivered while the records never landed. Carried from now; the
+    /// winner fold is 0.3, and their tombstones are dropped (above).
+    /// `purchaseOrders` (Dec 2026): the phone lists, raises and receives orders. A Receive
+    /// sends the order, the spool or consumable and the expense, whole, in one batch
+    /// (`test/fixtures/po-phone-write-vectors.json`); the phone applies the rule
+    /// (`lib/purchase-orders.js receive`) and this Mac folds what arrives.
     nonisolated static let phoneWritable: Set<String> = [
         "printLog", "inventory", "waitingList", "expenses", "wasteLog", "clients", "suppliers",
         "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables",
+        "stockMoves", "stockSuperseded",
+        "purchaseOrders",
     ]
 
     nonisolated static let storefrontHookPath = "/api/webhook/"
@@ -3210,8 +3408,7 @@ final class LanServer {
         guard let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) else {
             return .json(401, #"{"reason":"device-unknown"}"#)
         }
-        let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
-                                              rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+        let device = KhaytEngine.deviceRecord(stored: stored)
         // ── A KEY SENT TWICE IS NOT READ (Nov 26 review, MED-1) ──────────
         // The rule below reads the body with JavaScript, where the LAST of a
         // repeated key wins; the routes read it in Swift, where the FIRST
@@ -3238,10 +3435,11 @@ final class LanServer {
             // Printers, `settings.roleLimits`) is obeyed here as at the Mac
             // (`printerRoleHas`): the same rule, `KhaytRbac.canPrinter`.
             guard answer.required == "machines:control" else { return nil }
-            var limits: JSONValue?
-            if case .object(let settings)? = host.store()["settings"] { limits = settings["roleLimits"] }
             guard let role = try? await host.engine.deviceRole(device),
-                  (try? await host.engine.rbacCanPrinter(role: role, verb: "control", lockEnabled: true, limits: limits)) == true else {
+                  // The route's own spelling (`/v1` as `/api`, no trailing slash): judged
+                  // on the raw path, `/v1/printer/M1/send` read as "control" and was
+                  // then ROUTED as a send, past a shop that took Send away (beta.48 review, H1).
+                  await printerRoleAllows(role, verb: Self.printerVerb(forPath: Self.routePath(request.path))) else {
                 return signedForPhone(.json(403, #"{"reason":"role-scope","required":"machines:control"}"#), request)
             }
             return nil
@@ -3255,8 +3453,16 @@ final class LanServer {
     /// A write to `/api/orders` or `/api/orders/<id>`: the stored job the
     /// path names (nil for a create, or an id the book does not have). Nil
     /// for every other request, whose body the rule does not read.
+    ///
+    /// And `/api/orders/<id>/duplicate`: whether the copy is a job or a quote
+    /// is the ORIGINAL's, so the rule is handed it (`requiredScopeFor` asks
+    /// `quote:write` for a quote's copy, and for a job it cannot find).
     func jobWrite(_ request: Request) -> (job: JSONValue?, Void)? {
         guard ["POST", "PATCH", "PUT"].contains(request.method) else { return nil }
+        if request.method == "POST", let id = Self.duplicatePath(Self.routePath(request.path)) {
+            guard case .array(let orders)? = host.store()["printLog"] else { return (nil, ()) }
+            return (orders.first { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }, ())
+        }
         let parts = Self.routePath(request.path).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         // ["", "api", "orders"] or ["", "api", "orders", "<id>"]
         guard parts.count == 3 || parts.count == 4, parts[1] == "api", parts[2] == "orders" else { return nil }
@@ -3278,6 +3484,98 @@ final class LanServer {
         return r
     }
 
+    // ── SIGNED AND SEALED BOOKS (#3151; ~/Khayt-proposals/lan-store-seal.md) ─────
+    //
+    // `/api/store` and `/api/store/settings` hand a phone the shop's clients and
+    // money. Over plain HTTP on the shop's Wi-Fi they went back unsigned and in
+    // the clear. Now every answer to a VERIFIED device signature is signed, and
+    // a phone that asks with `?seal=1` gets the book sealed under a key derived
+    // from its own (KhaytCore `LanStoreSeal`, held to the shared vectors). The
+    // flag is read from the target the request MAC already verified, raw: a
+    // `?seal=1` stripped on the way fails that MAC (401), never the book in the
+    // clear. A PIN-only caller or a scoped API token has no device key: any
+    // `seal` from one is 400, and without one it is answered as before.
+
+    /// What a store request asked for and who may read the answer, CAPTURED ONCE, before any await.
+    ///
+    /// ── NEVER RE-READ AFTER AN AWAIT (#3225 review, MEDIUM) ─────────────────
+    ///
+    /// The device key was looked up again when the answer was made, after the book had been cut
+    /// (`storeForPhone`, `restActor`, `PinWork`). A phone removed in that window (Remove, a PIN change,
+    /// an eviction) had no key by then, and the answer went back as it was: the plain book, unsigned, to a
+    /// request that asked `seal=1`. The review's probe leaked 140 times in 240. Now the key and the nonce
+    /// are taken with the flag, from the request that verified, and that is what the answer is sealed and
+    /// signed under, whatever happens to the device list meanwhile.
+    struct StoreSeal: Sendable {
+        struct Signer: Sendable { let key: Data; let nonce: String }
+        let flag: LanStoreSeal.Flag
+        let signer: Signer?
+        let method: String
+        let target: String
+    }
+
+    func storeSeal(_ request: Request) -> StoreSeal {
+        let target = request.target.isEmpty ? request.path : request.target
+        let signer = storeSigner(request)
+        return StoreSeal(flag: LanStoreSeal.flag(target: target, signed: signer != nil),
+                         signer: signer, method: request.method, target: target)
+    }
+
+    /// The device key and nonce of a request whose DEVICE signature verified (`pinGate` let it through on
+    /// it), or nil: a PIN, a scoped token, or no key held.
+    func storeSigner(_ request: Request) -> StoreSeal.Signer? {
+        guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+              let id = request.headers["x-khayt-device"], let nonce = request.headers["x-khayt-nonce"],
+              let key = host.devices.phoneKey(id) else { return nil }
+        return StoreSeal.Signer(key: key, nonce: nonce)
+    }
+
+    /// The answer as sent: sealed when the flag asked for it and `sealing` (the book itself: a refusal is
+    /// signed, never sealed), then signed over the bytes on the wire, for any request whose device
+    /// signature verified. A seal that cannot be made is a signed 500, never the plain book. And a request
+    /// that asked for a seal is never answered in the clear: with no signer (which `flag` rules out, said
+    /// outright here) it is a 500, unsigned and empty of the book.
+    ///
+    /// OFF THE MAIN ACTOR, like the cut and the encode before it: sealing and hashing a 15 MB book is
+    /// tens of milliseconds of window held still, on demand from any paired phone.
+    func storeAnswer(_ response: Response, _ seal: StoreSeal, sealing: Bool = false) async -> Response {
+        guard let signer = seal.signer else {
+            if seal.flag == .sealed { return .json(500, #"{"error":"The book could not be sealed"}"#) }
+            return response
+        }
+        let target = seal.target
+        let method = seal.method
+        let wantsSeal = sealing && seal.flag == .sealed && response.status == 200
+        return await PinWork.run {
+            var r = response
+            if wantsSeal {
+                guard let sealed = LanStoreSeal.seal(r.body, deviceKey: signer.key, method: method, target: target,
+                                                     nonce: signer.nonce, status: 200) else {
+                    r = .json(500, #"{"error":"The book could not be sealed"}"#)
+                    r.headers["x-khayt-reply-mac"] = LanStoreSeal.replyMac(key: signer.key, nonce: signer.nonce, status: r.status, body: r.body)
+                    r.headers["Cache-Control"] = "no-store"
+                    return r
+                }
+                r.body = sealed
+                // A hint only: no MAC covers it, and the phone never decides from it.
+                r.headers["x-khayt-sealed"] = "1"
+            }
+            r.headers["x-khayt-reply-mac"] = LanStoreSeal.replyMac(key: signer.key, nonce: signer.nonce, status: r.status, body: r.body)
+            r.headers["Cache-Control"] = "no-store"
+            return r
+        }
+    }
+
+    /// Whether a phone's `role` may do `verb` ("control", "send") to the
+    /// printers, by the shop's own limits (`settings.roleLimits`,
+    /// `KhaytRbac.canPrinter`): what the role gate asks, and what devices/self
+    /// asks before it offers a button.
+    func printerRoleAllows(_ role: String, verb: String) async -> Bool {
+        var limits: JSONValue?
+        if case .object(let settings)? = host.store()["settings"] { limits = settings["roleLimits"] }
+        return (try? await host.engine.rbacCanPrinter(role: role, verb: verb, lockEnabled: true, limits: limits)) == true
+    }
+
     /// `GET /api/devices/self`: what the device that signed this request is:
     /// its id, its role as the rule reads it, and the scopes that role holds.
     /// The phone draws its screens from this; the 403 above is the check.
@@ -3287,10 +3585,11 @@ final class LanServer {
               let stored = host.devices.rulesRecord(id) else {
             return .json(403, #"{"reason":"device-auth"}"#)
         }
-        let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
-                                              rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+        let device = KhaytEngine.deviceRecord(stored: stored)
+        // `scopes`: what this phone HOLDS, its role's and the owner's grants that
+        // count on it (`heldScopes`; J11 B2: orders:cancel on a ticked manager).
         guard let role = try? await host.engine.deviceRole(device),
-              let scopes = try? await host.engine.deviceScopes(role: role) else {
+              let scopes = try? await host.engine.deviceHeldScopes(device) else {
             return .json(500, #"{"reason":"role"}"#)
         }
         // `can`: the phone writes this Mac serves that are not a scope in the
@@ -3300,14 +3599,42 @@ final class LanServer {
         if host.networkSwitch != nil, role == "owner" { can.append(.string("network-switch")) }
         // "Keep as proof": said when this Mac serves it, to a phone whose role may ask.
         if host.keepTimelapse != nil, scopes.contains("orders:write") { can.append(.string("timelapse-keep")) }
+        // "Duplicate job": this Mac builds the copy by the shop's rule (`DuplicateJob`).
+        // A phone whose role also holds `quote:write` may copy a quote.
+        if host.duplicate != nil, scopes.contains("orders:write") { can.append(.string("duplicate-job")) }
         // The spool-tag routes: said when this Mac serves them, to a phone
         // whose role may at least read them.
         if host.trays != nil, scopes.contains("inventory:read") { can.append(.string("trays")) }
         // The owner's read-only views (`LanServer+OwnerViews`).
         if role == "owner" { can.append(.string("devices")); can.append(.string("slicer-prices")) }
+        // This Mac signs every /api/store/deltas reply (#3237): a phone that has read it here, signed,
+        // trusts no unsigned deltas answer from this Mac to drop a row or mark one delivered.
+        can.append(.string("signs-deltas"))
+        // Sealed books (#3151): this Mac answers `/api/store?seal=1` sealed. A Mac before it ignores the
+        // flag and answers plain and unsigned, which a phone that asked refuses, so the phone asks only
+        // when this signed list says so (and, having seen it once from this Mac, keeps asking: a list
+        // without it later is a downgrade, not a reason to stop).
+        if scopes.contains("book:read") { can.append(.string("store-seal")) }
+        // J11 B2: cancelling a job (orders:cancel), declining a quote (quote:write)
+        // and handing a finished job over (orders:write), all served here.
+        if scopes.contains("orders:cancel") { can.append(.string("cancel-job")) }
+        if scopes.contains("quote:write") { can.append(.string("decline-quote")) }
+        if scopes.contains("orders:write") { can.append(.string("mark-delivered")) }
+        // Fail QC at the bench (`Shop+PhoneQcFail`): whoever moves jobs, as the desktop says it.
+        if host.qcFail != nil, scopes.contains("orders:write") { can.append(.string("qc-fail")) }
+        // Send to printer (`Shop+PhonePrinterSend`): all three routes and the relay verbs are served,
+        // to a role that may send there: the shop's per-printer limit (`settings.roleLimits`) is the
+        // one the route asks, so a phone is not offered a button that is always refused.
+        if host.printerSend != nil, scopes.contains("machines:control"), await printerRoleAllows(role, verb: "send") {
+            can.append(.string("printer-send"))
+        }
+        // `computer`: this Mac's own id (`linkedComputerId`), which a phone names on the jobs it
+        // makes offline so that only this Mac numbers them (InvoiceNumberOwed; the desktop's same
+        // field, #3446). Signed, and to a paired device only: this route is past the device check.
         let answer: JSONValue = .object(["deviceId": .string(id), "role": .string(role),
                                          "scopes": .array(scopes.map(JSONValue.string)),
-                                         "can": .array(can)])
+                                         "can": .array(can),
+                                         "computer": .string(Shop.linkedComputerId())])
         // Signed back: the phone draws its screens, and keeps or drops its
         // copy of the book, on this answer.
         return signedForPhone(.json(200, Self.jsonText(answer)), request)
@@ -3340,7 +3667,7 @@ final class LanServer {
         if rest.isEmpty {
             guard request.method == "POST" else { return .json(405, #"{"error":"method"}"#) }
             guard window.isOpen() else { return .json(403, LanConnectorPairing.closedBody) }
-            guard case .object(let asked)? = try? JSONDecoder().decode(JSONValue.self, from: request.body),
+            guard case .object(let asked)? = Self.body(request.body),
                   case .number(let v)? = asked["v"], v == 2, case .string(let commit)? = asked["commit"] else {
                 return .json(400, #"{"error":"commit"}"#)
             }
@@ -3386,7 +3713,7 @@ final class LanServer {
         }
         if parts.count == 2, parts[1] == "reveal", request.method == "POST" {
             var publicKey = "", nonce = ""
-            if case .object(let shown)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) {
+            if case .object(let shown)? = Self.body(request.body) {
                 if case .string(let k)? = shown["publicKey"] { publicKey = k }
                 if case .string(let n)? = shown["nonce"] { nonce = n }
             }
@@ -3496,6 +3823,21 @@ final class LanServer {
                    let key = host.devices.revokedReplyKey(headers: request.headers, method: request.method,
                                                           target: request.target.isEmpty ? request.path : request.target,
                                                           body: request.body, now: host.now()) {
+                    refusal.headers["x-khayt-reply-mac"] = Self.replyMac(key: key, nonce: nonce, status: refusal.status, body: refusal.body)
+                    refusal.headers["Cache-Control"] = "no-store"
+                }
+                // ── "YOUR CLOCK IS OFF" IS SIGNED TOO ────────────────────
+                //
+                // `device-clock` carries this Mac's `now`, and a phone resets
+                // its offset to it. Unsigned, anything on the Wi-Fi could
+                // steer a phone's clock. `verify` checks the request MAC
+                // BEFORE the skew, so on a whole request (not a large-upload
+                // head, whose MAC waits for the body) `device-clock` means the
+                // signature verified: signed under that phone's key, over its
+                // nonce. A request whose MAC failed is `device-auth`, unsigned.
+                if case .refused("device-clock", _) = verdict, !headOnly,
+                   let id = request.headers["x-khayt-device"], let nonce = request.headers["x-khayt-nonce"],
+                   let key = host.devices.phoneKey(id) {
                     refusal.headers["x-khayt-reply-mac"] = Self.replyMac(key: key, nonce: nonce, status: refusal.status, body: refusal.body)
                     refusal.headers["Cache-Control"] = "no-store"
                 }
@@ -4115,14 +4457,32 @@ extension Shop {
             guard let self else { return .array([]) }
             return try await self.outsideReads(machineId: id)
         }
+        host.cameraAwake = { [weak self] id in
+            await self?.phoneCameraAwake(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.qcFail = { [weak self] id, body in
+            await self?.phoneQcFail(id, body: body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
         host.bedClear = { [weak self] id in
             await self?.phoneBedClear(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.printerFiles = { [weak self] id, job in
+            await self?.phonePrinterFiles(id, jobId: job) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.printerSend = { [weak self] id, body, who in
+            await self?.phonePrinterSend(id, body: body, who: who) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.printerSendStatus = { [weak self] id, who in
+            self?.phonePrinterSendStatus(id, who: who) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
         host.timelapse = { [weak self] id in
             await self?.phoneTimelapse(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
         host.keepTimelapse = { [weak self] id in
             await self?.phoneKeepTimelapse(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.duplicate = { [weak self] id, body, viaToken in
+            await self?.phoneDuplicate(id, body: body, viaToken: viaToken) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
         host.trays = { [weak self] id in
             await self?.phoneTrays(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
@@ -4424,6 +4784,12 @@ extension Shop {
     }
 
     /// `409 {error:'refused', refused:[…], stale?:[…]}`: nothing of the batch applied.
+    /// A phone's purchase-order batch without what keeps it whole: 409 with the
+    /// body `PurchaseOrderBatch.refusal` gives, nothing applied.
+    struct UncheckedPurchaseOrders: Error, Equatable {
+        let body: JSONValue
+    }
+
     struct RefusedPhoneWrite: Error, Equatable {
         let refused: [RefusedExpense]
         let stale: [StalePhoneWrite.Record]
@@ -4443,6 +4809,8 @@ extension Shop {
     /// The one check before a phone's batch is folded: a refusal the phone can
     /// read (refused, with stale beside it), else a stale batch, else nothing.
     nonisolated static func refuseIfRefusedOrStale(_ payload: [String: JSONValue], root: [String: JSONValue]) throws {
+        // First: a purchase-order batch must be checkable whole (Fable, #3500).
+        if let body = PurchaseOrderBatch.refusal(payload, root: root) { throw UncheckedPurchaseOrders(body: body) }
         let refused = handlesRefused(payload) ? refusedExpenses(payload, root: root) : []
         if !refused.isEmpty {
             throw RefusedPhoneWrite(refused: refused, stale: handlesStale(payload) ? staleWrites(payload, root: root) : [])
@@ -4501,6 +4869,7 @@ extension Shop {
             for delta in deltas {
                 guard case .object(let d) = delta, let base = d["baseRev"], base != .null,
                       case .string(let collection)? = d["collection"], !collection.isEmpty,
+                      !StoreWriter.neverDeleted.contains(collection),
                       case .object(let rec)? = d["record"], case .string(let id)? = rec["id"], !id.isEmpty else { continue }
                 if let r = check(collection, id, base, goneIsStale: true) { out.append(r) }
             }
@@ -4512,6 +4881,7 @@ extension Shop {
                 // the two apps answer alike (#3017 review).
                 guard case .object(let t) = tomb, let base = t["baseRev"], base != .null,
                       case .string(let collection)? = t["collection"], !collection.isEmpty,
+                      !StoreWriter.neverDeleted.contains(collection),
                       case .string(let id)? = t["id"] else { continue }
                 if let r = check(collection, id, base, goneIsStale: false) { out.append(r) }
             }
@@ -4577,6 +4947,7 @@ extension Shop {
         guard let engine else { throw CocoaError(.fileWriteUnknown) }
         var result: KhaytEngine.Folded?
         var losses: [SyncLoss] = []
+        var settledHere: [String] = []
         let keepAt = SyncLosses.fileURL(for: build.storeURL)
         // lock: system — a paired phone's changes; the LAN server gates them with the owner LAN PIN and the phone-writable allowlist.
         try await StoreWriter.update(
@@ -4592,8 +4963,13 @@ extension Shop {
             // as before, but what it changed against the filed return is kept
             // and logged — never silently (#87).
             let unheard = Self.handlesRefused(payload) ? [] : Self.refusedExpenses(payload, root: root)
-            let guarded = await Self.phoneConnectorValues(payload, root: root, engine: engine)
+            var guarded = await Self.phoneConnectorValues(payload, root: root, engine: engine)
             let before = root
+            // A PHONE NEVER NUMBERS (Fable L7 on #3520; lib/lan-store-deltas.js phoneNeverNumbers): a
+            // phone's copy of a job carries the book's number fields, a new job none. So an issue
+            // moment never comes from a phone, and a number reaches this Mac only from a computer.
+            // The ids it put back are stamped above the phone's rev, so the phone re-reads them.
+            let restored = InvoiceNumberOwed.phoneNeverNumbers(&guarded, before: Self.rows(before, "printLog"))
             let folded = try await engine.foldDeltas(base: root, deltas: [guarded])
             // WHAT THE PHONE'S COPY REPLACED IS KEPT, as a cloud pull keeps it.
             // The Mac records a payment (rev 8); the phone, still holding rev
@@ -4606,6 +4982,18 @@ extension Shop {
             losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
             var after = folded.store
+            // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): a number the book held is never
+            // dropped by the phone's stale copy, and a job a phone made offline naming THIS Mac is
+            // numbered here, on arrival, from this Mac's counter, inside this write.
+            // Only the jobs THIS write brought in are numbered (`broughtIds`, lib/lan-store-deltas.js
+            // fold, Dec 21), dated by this write's moment.
+            let now = Date()
+            let arrivals = try await Self.numberArrivals(
+                &after, held: Self.rows(before, "printLog"), computer: Self.linkedComputerId(),
+                engine: engine, year: Calendar.book.component(.year, from: now),
+                restored: restored, only: Self.broughtIds(guarded), now: now)
+            losses = Self.dropNumberOnlyLosses(losses, kept: arrivals.kept, book: after)
+            settledHere = arrivals.settled
             if !unheard.isEmpty {
                 let seen = Set(losses.map { $0.collection + ":" + $0.recordId })
                 // Only what the fold actually changed: a delta the Mac's newer
@@ -4630,8 +5018,24 @@ extension Shop {
         }
         announceSyncLosses(losses, file: keepAt)
         await load(source)
+        announceVoidedNumbers(settledHere)
         guard let result else { throw CocoaError(.fileWriteUnknown) }
         return result
+    }
+
+    /// The ids of the jobs a phone's write brought in: every `printLog` delta's record id, as
+    /// JavaScript's `String(d.record.id)` (lib/lan-store-deltas.js fold). Only these are numbered
+    /// on arrival, so a stale Mac never numbers a job it merely held waiting, which a computer
+    /// standing in for it may have numbered meanwhile (Dev Hub for Turki, Dec 21).
+    nonisolated static func broughtIds(_ payload: [String: JSONValue]) -> Set<String> {
+        guard case .array(let deltas)? = payload["deltas"] else { return [] }
+        var out = Set<String>()
+        for case .object(let d) in deltas {
+            guard d["collection"] == .string("printLog"), case .object(let record)? = d["record"],
+                  let id = InvoiceNumberOwed.idKey(record) else { continue }
+            out.insert(id)
+        }
+        return out
     }
 
     /// A phone's batch with each job's and customer's connector values held to

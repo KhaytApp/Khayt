@@ -61,7 +61,7 @@ struct SettingsInternetUsePage: View {
         model = InternetUseModel.make(
             shopOffline: macSaid?.offline ?? gate.isShopOffline, rows: gate.rows(), blocked: gate.blockedCounts(),
             countInstall: settings.countInstall, countReady: ActiveCountSender.ready,
-            clock: { $0.formatted(.dateTime.hour().minute().locale(L10n.locale)) })
+            clock: { $0.formatted(.dateTime.hour().minute().locale(L10n.locale).gregorian()) })
     }
 
     // MARK: - The switch

@@ -23,7 +23,7 @@ struct SuppliersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CapsLabel(shop.words.callIt("sup.title"), tint: Role.text3, size: 9)
+                CapsLabel(shop.words.callIt("sup.title"), tint: Role.text3)
                 Spacer()
                 Button(shop.words.callIt("mac.add_supplier")) {
                     shop.editingSupplier = Supplier.blank()
@@ -34,7 +34,7 @@ struct SuppliersCard: View {
             }
             if rows.isEmpty {
                 Text(shop.words.callIt("sup.empty"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .padding(.vertical, 6)
             } else {
                 VStack(spacing: 0) {
@@ -58,7 +58,7 @@ struct SuppliersCard: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(supplier.name).lineLimit(1)
-                    Text(said).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(said).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 // What they have cost, which is the figure a shop comparing
@@ -68,7 +68,7 @@ struct SuppliersCard: View {
                 Text(supplier.totalSpent > 0
                      ? Money.text(supplier.totalSpent, shop.currency)
                      : "—")
-                    .font(.callout).monospacedDigit()
+                    .font(TypeScale.body()).monospacedDigit()
                 Button(shop.words.callIt("common.edit")) {
                     shop.editingSupplier = supplier
                 }
@@ -186,7 +186,7 @@ struct SupplierSheet: View {
     var body: some View {
         SheetFrame(width: Self.width) {
             Text(shop.words.callIt(existing ? "mac.edit_supplier" : "mac.add_supplier"))
-                .font(.headline)
+                .font(TypeScale.title())
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
@@ -236,7 +236,7 @@ struct SupplierSheet: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(shop.words.callIt("sup.price_list")).font(.callout)
+                Text(shop.words.callIt("sup.price_list")).font(TypeScale.body())
                 ForEach($draft.priceList.byID) { $quote in
                     HStack(spacing: 6) {
                         TextField(shop.words.callIt("sup.price_material_ph"),
@@ -252,7 +252,7 @@ struct SupplierSheet: View {
                         // says "SAR" beside one figure and ﷼ beside the next
                         // reads as two different currencies.
                         Text(Money.mark(shop.currency))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         Button {
                             draft.priceList.removeAll { $0.id == quote.id }
                         } label: {
@@ -281,13 +281,13 @@ struct SupplierSheet: View {
             if existing, draft.purchaseCount > 0 {
                 Text(shop.words.callIt("mac.supplier_kept_history",
                                        ["n": .number(Double(draft.purchaseCount))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         } footer: {
             HStack {

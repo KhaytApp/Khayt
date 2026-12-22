@@ -56,6 +56,12 @@ final class LanDevices: @unchecked Sendable {
         /// roles existed, and is the owner, as it was (D-P1). A code-paired
         /// phone always carries 1, so one that lost its role is a viewer.
         var rolesVersion: Int? = nil
+        /// The owner's grants on a PHONE (`lib/device-roles.js` GRANTS, J11 B2):
+        /// today only "orders:cancel", honoured by the rule on a manager alone.
+        /// Written only by the owner's own screen on this Mac (`setGrant`);
+        /// no LAN route writes it, a pairing starts without it, and a change
+        /// of role clears it. Optional, so a file saved before it decodes.
+        var grants: [String]? = nil
 
         /// Paired by a code approved on this Mac, not by the PIN: it holds
         /// no tag of any PIN, and a PIN change does not sign it out (D-P7).
@@ -248,6 +254,8 @@ final class LanDevices: @unchecked Sendable {
         var codePaired: Bool = false
         /// A connector's price grant: nil (none), `price` or `cost`.
         var priceGrant: String? = nil
+        /// A phone's grants as stored (see `Device.grants`).
+        var grants: [String] = []
     }
 
     /// Every paired phone, the one seen most recently first.
@@ -257,7 +265,8 @@ final class LanDevices: @unchecked Sendable {
             .map { d in
                 Listed(id: d.id, name: d.name, createdAt: d.createdAt, lastSeenAt: d.lastSeenAt, kind: d.kind,
                        role: d.role, rolesVersion: d.rolesVersion, codePaired: d.codePaired,
-                       priceGrant: d.kind == Self.kindConnector ? d.priceGrant.flatMap { Self.priceGrants.contains($0) ? $0 : nil } : nil)
+                       priceGrant: d.kind == Self.kindConnector ? d.priceGrant.flatMap { Self.priceGrants.contains($0) ? $0 : nil } : nil,
+                       grants: d.kind == nil ? (d.grants ?? []).filter { Self.phoneGrants.contains($0) } : [])
             }
             .sorted { $0.lastSeenAt > $1.lastSeenAt }
     }
@@ -321,6 +330,8 @@ final class LanDevices: @unchecked Sendable {
         if let kind = d.kind { out["kind"] = kind }
         if let role = d.role { out["role"] = role }
         if let v = d.rolesVersion { out["rolesVersion"] = String(v) }
+        // The owner's grants, comma-joined as stored; the shared rule decides what counts.
+        if let g = d.grants, !g.isEmpty { out["grants"] = g.filter { !$0.contains(",") }.prefix(8).joined(separator: ",") }
         return out
     }
 
@@ -339,6 +350,10 @@ final class LanDevices: @unchecked Sendable {
         // owner again. So it is the owner or it is removed; a lesser role
         // needs pairing again by code (security review of the first draft).
         guard saved.devices[i].codePaired || role == "owner" else { return false }
+        // A CHANGE OF ROLE CLEARS THE GRANTS (J11 B2): a manager ticked to
+        // cancel jobs and then demoted keeps nothing, and promoted again holds
+        // nothing until the owner ticks it again.
+        if saved.devices[i].role != role { saved.devices[i].grants = nil }
         saved.devices[i].role = role
         saved.devices[i].rolesVersion = Self.rolesVersion
         save()
@@ -352,6 +367,26 @@ final class LanDevices: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         guard let d = saved.devices.first(where: { $0.id == id }), d.kind == nil else { return nil }
         return d.key
+    }
+
+    /// The grants a phone may be given (`lib/device-roles.js` GRANTS).
+    static let phoneGrants = ["orders:cancel"]
+
+    /// The owner ticks or unticks a grant for a code-paired MANAGER phone, from
+    /// the owner's own screen on this Mac: never a LAN route (J11 B2). Ticking
+    /// one on any other role is refused, as the rule would not honour it.
+    @discardableResult
+    func setGrant(_ id: String, _ grant: String, on: Bool) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard Self.phoneGrants.contains(grant),
+              let i = saved.devices.firstIndex(where: { $0.id == id }), saved.devices[i].kind == nil,
+              saved.devices[i].codePaired else { return false }
+        if on, saved.devices[i].role != "manager" { return false }
+        var next = (saved.devices[i].grants ?? []).filter { $0 != grant }
+        if on { next.append(grant) }
+        saved.devices[i].grants = next.isEmpty ? nil : next
+        save()
+        return true
     }
 
     /// A connector's price grant: nil (none), `price` or `cost`.

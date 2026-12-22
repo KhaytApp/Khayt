@@ -25,7 +25,7 @@ struct WhatsAppCard: View {
                             .foregroundStyle(KhaytDesign.ink)
                         if let sent = offer.sentAt, let day = DueDateParser.parse(sent) {
                             Text(L10n.format("wa.update_sent", milestoneName,
-                                             day.formatted(.dateTime.day().month().locale(L10n.locale))))
+                                             day.formatted(.dateTime.day().month().locale(L10n.locale).gregorian())))
                                 .font(.khayt(12, relativeTo: .caption))
                                 .foregroundStyle(KhaytDesign.note)
                         }
@@ -52,6 +52,8 @@ struct WhatsAppSheet: View {
 
     @State private var update: WhatsAppUpdate?
     @State private var text = ""
+    /// The message written for the first time: the baseline.
+    @State private var filled = false
     @State private var lang = "ar"
     @State private var problem: String?
     @State private var opening = false
@@ -103,10 +105,8 @@ struct WhatsAppSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("wa.update"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
-            }
-            .task { await fill(lang: api.whatsAppStartLanguage(orderId: orderId)) }
+            .guardsUnsavedChanges([text, lang, photo] as [AnyHashable], ready: filled, cancel: "common.close")
+            .task { await fill(lang: api.whatsAppStartLanguage(orderId: orderId)); filled = true }
             .sheet(isPresented: $showCamera) { LabelCameraPicker(image: $photo) }
             .sheet(isPresented: $sharing) {
                 ShareSheet(items: [photo as Any, text].compactMap { $0 }) { activity, completed in
@@ -139,7 +139,7 @@ struct WhatsAppSheet: View {
         HStack(spacing: 12) {
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill()
-                    .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 Button(L10n.tr("wa.photo.remove")) { self.photo = nil; picked = nil }
                     .font(.khayt(14, .medium, relativeTo: .subheadline)).foregroundStyle(KhaytDesign.late)
             } else {

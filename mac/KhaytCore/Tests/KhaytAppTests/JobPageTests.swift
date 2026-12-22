@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import KhaytCore
 @testable import KhaytApp
@@ -155,6 +157,24 @@ struct JobPageTests {
         let inspector = MenuCoverageTests.source("OrderInspector.swift")
         #expect(inspector.contains("if !embedded { header }"))
         #expect(inspector.contains("shop.nextStep(for: job.id)"), "the inspector's own button is unchanged")
+    }
+
+    @Test("a step's name is never broken one letter a line; the bar lays itself out again instead")
+    @MainActor
+    func stepNamesNeverBreak() {
+        // Measured, not drawn: no window is opened. Squeezed to 20 pt, the button
+        // keeps its one line and its whole width (it broke into one letter a line
+        // at a 1024 pt window: help shot order-flow/stages, Dec 20).
+        for primary in [true, false] {
+            let button = NSHostingController(rootView: Button("Start printing") {}
+                .buttonStyle(StepButtonStyle(primary: primary)))
+            let roomy = button.sizeThatFits(in: CGSize(width: 1000, height: 1000))
+            let squeezed = button.sizeThatFits(in: CGSize(width: 20, height: 1000))
+            #expect(squeezed.height == roomy.height, "one line, primary: \(primary)")
+            #expect(squeezed.width >= roomy.width - 0.5, "the whole name, primary: \(primary)")
+        }
+        let page = MenuCoverageTests.source("JobPage.swift")
+        #expect(page.contains("ViewThatFits(in: .horizontal)"), "narrower, the menus take a line of their own")
     }
 
     @Test("the list leads with open work; finished and cancelled jobs follow, newest first")

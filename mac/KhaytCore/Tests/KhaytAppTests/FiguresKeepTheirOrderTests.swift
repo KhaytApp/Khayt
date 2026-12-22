@@ -51,12 +51,12 @@ struct ArabicHeadingsAndTaxLineTests {
 
     @Test("a small heading is monospaced in Latin script and the interface face in Arabic")
     func eyebrowFace() {
-        #expect(TypeScale.eyebrow(11, joined: false) == Font.system(size: 11, weight: .medium, design: .monospaced))
-        #expect(TypeScale.eyebrow(11, joined: true) == Font.system(size: 12, weight: .semibold))
+        #expect(TypeScale.eyebrow(.caption, joined: false) == Font.system(size: 11, weight: .medium, design: .monospaced))
+        #expect(TypeScale.eyebrow(.caption, joined: true) == Font.system(size: 12, weight: .semibold))
         // The three headings that drew Arabic in a typewriter fallback.
-        #expect(MenuCoverageTests.source("Sidebar.swift").contains(".font(TypeScale.eyebrow(10))"))
+        #expect(MenuCoverageTests.source("Sidebar.swift").contains(".font(TypeScale.eyebrow(.label))"))
         let today = MenuCoverageTests.source("TodayPieces.swift")
-        #expect(today.contains(".font(TypeScale.eyebrow(11))") && today.contains(".font(TypeScale.eyebrow(10))"))
+        #expect(today.contains(".font(TypeScale.eyebrow(.caption))") && today.contains(".font(TypeScale.eyebrow(.label))"))
         #expect(!today.contains("design: .monospaced"))
     }
 

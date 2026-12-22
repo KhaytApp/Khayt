@@ -43,3 +43,11 @@ test('the button, the card link and Health opening on duplicates are wired (sour
     for (const k of ['plib.dups', 'plib.dups_hint', 'plib.dups_compare']) assert.match(src, new RegExp(`"${k.replace('.', '\\.')}": "[^"]+"`), `${lang} ${k}`);
   }
 });
+
+test('the button shows its amber: its rule outranks .btn.ghost, and the count is not white on amber', () => {
+  // .pf-dups-btn alone lost to styles.css .btn.ghost (transparent, grey), so frame F's button was never drawn.
+  const css = read('renderer/css/library-duplicates.css');
+  assert.match(css, /button\.btn\.ghost\.pf-dups-btn \{[^}]*border-color:[^}]*background:/);
+  assert.match(css, /\.pf-dups-n \{[^}]*color: var\(--bg/);
+  assert.match(css, /\.pf-dup-compare \{[^}]*color: inherit/);
+});

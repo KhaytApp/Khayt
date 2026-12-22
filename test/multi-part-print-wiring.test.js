@@ -139,9 +139,21 @@ test('no part launches before every part has been checked', () => {
   // only after the slicer had already opened with the rest.
   const at = mainJs.indexOf("ipcMain.handle('hub:printlib-open-in-slicer'");
   const body = mainJs.slice(at, mainJs.indexOf('\nipcMain.handle(', at + 10));
-  const lastCheck = Math.max(body.lastIndexOf('printLibContains(safe)'), body.lastIndexOf('printLibRehydrate(safe)'));
-  assert.ok(lastCheck > -1 && lastCheck < body.indexOf('spawn('),
-    'a part is launched before the others have been confined and fetched back');
+  // Everything before the slicer starts: the loop over the wanted parts must open, check each part
+  // and collect it (safes.push) there, and nothing after it may add a part to what is launched.
+  const spawnAt = body.indexOf('spawn(');
+  assert.ok(spawnAt > -1, 'no slicer launch found');
+  const before = body.slice(0, spawnAt);
+  const after = body.slice(spawnAt);
+  const loopAt = before.indexOf('for (const w of wanted)');
+  assert.ok(loopAt > -1, 'the loop over the wanted parts is not before the launch');
+  const loop = before.slice(loopAt);
+  for (const check of ['printLibReadable(safe)', 'printLibReadyToRead(safe)', 'safes.push(safe)']) {
+    assert.ok(loop.includes(check), check + ' is not in the loop before the launch');
+  }
+  assert.ok(loop.indexOf('safes.push(safe)') > loop.indexOf('printLibReadyToRead(safe)'),
+    'a part is collected before it has been fetched back');
+  assert.doesNotMatch(after, /safes\.push\(/, 'a part is added after the slicer has started');
 });
 
 test('an archive is asked about, and closing the question imports nothing', () => {

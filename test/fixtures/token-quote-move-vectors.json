@@ -20,13 +20,22 @@
       "required": null
     },
     {
-      "name": "a token cancels a quote: 400, cancelled is not a status this route takes",
+      "name": "a token declines a quote: refused, quotes:write",
       "from": "quote",
       "extra": {},
       "to": "cancelled",
       "viaToken": true,
-      "status": 400,
-      "required": null
+      "status": 403,
+      "required": "quotes:write"
+    },
+    {
+      "name": "a token cancels a job: refused, orders:cancel is no token's scope",
+      "from": "pending",
+      "extra": {},
+      "to": "cancelled",
+      "viaToken": true,
+      "status": 403,
+      "required": "orders:cancel"
     },
     {
       "name": "a token moves an order along (pending to printing): allowed",

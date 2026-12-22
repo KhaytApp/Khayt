@@ -15,7 +15,7 @@ extension LibraryEditPerfTests {
                               _ body: (Shop, URL) async throws -> Void) async throws {
         var root = PerfBook.synthesize(models: 0)
         root["printFiles"] = .array([.object(record)])
-        _ = try PerfBook.install(root)
+        _ = try await PerfBook.install(root)
         let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
         UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
         let shop = Shop()
@@ -34,7 +34,7 @@ extension LibraryEditPerfTests {
         }
         await shop.settleLibraryWrites()
         await shop.load(.sample)
-        StoreReader.Build.supportFolderForTests = nil
+        PerfBook.uninstall()
         UserDefaults.standard.set(spotlight, forKey: Spotlight.defaultsKey)
     }
 

@@ -187,7 +187,7 @@ struct ServiceLog: View {
             VStack(alignment: .leading, spacing: 7) {
                 if rows.isEmpty {
                     Text(words.callIt("maint.empty"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 } else {
                     ForEach(rows.prefix(Self.shown)) { entry in
                         Row(shop: shop, entry: entry) { confirming = entry }
@@ -198,7 +198,7 @@ struct ServiceLog: View {
                         // that is all of them.
                         Text(words.callIt("mac.sl_more",
                                           ["n": .number(Double(rows.count - Self.shown))]))
-                            .font(.caption).foregroundStyle(Khayt.faint)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                     }
                     // What this machine has cost so far, over everything in the
                     // log rather than the six drawn — the total of a visible
@@ -211,11 +211,11 @@ struct ServiceLog: View {
                             Spacer()
                             Text(Money.text(spent, shop.currency)).monospacedDigit()
                         }
-                        .font(.callout)
+                        .font(TypeScale.body())
                     }
                 }
                 Button(words.callIt("mac.sl_add")) { adding = true }
-                    .buttonStyle(.borderless).font(.caption)
+                    .buttonStyle(.borderless).font(TypeScale.caption())
                     // A sample book is not the shop's to write to.
                     .disabled(!shop.canMoveJobs)
             }
@@ -244,22 +244,22 @@ struct ServiceLog: View {
         var body: some View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(entry.date)
-                    .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                     .frame(width: 78, alignment: .leading)
                 Text(entry.note.isEmpty ? shop.words.callIt("mac.unnamed") : entry.note)
-                    .font(.callout).lineLimit(1)
+                    .font(TypeScale.body()).lineLimit(1)
                 Spacer(minLength: 6)
                 // A service with no price on it is not a free service — it is
                 // one nobody has typed a figure for. A dash says that; a zero
                 // would claim it cost nothing.
                 Text(entry.cost > 0 ? Money.short(entry.cost, shop.currency) : "—")
-                    .font(.callout).monospacedDigit()
+                    .font(TypeScale.body()).monospacedDigit()
                     .foregroundStyle(entry.cost > 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(Khayt.faint))
                 Button(action: remove) {
                     Image(systemName: "xmark.circle.fill")
                 }
                 .buttonStyle(.borderless)
-                .font(.caption)
+                .font(TypeScale.caption())
                 .foregroundStyle(Khayt.faint)
                 .opacity(hovering ? 1 : 0)
                 .disabled(!shop.canMoveJobs)
@@ -289,8 +289,8 @@ struct ServiceEntrySheet: View {
     var body: some View {
         let words = shop.words
         SheetFrame(width: Self.width) {
-            Text(words.callIt("mac.sl_add")).font(.headline)
-            Text(machine.name).font(.callout).foregroundStyle(.secondary)
+            Text(words.callIt("mac.sl_add")).font(TypeScale.title())
+            Text(machine.name).font(TypeScale.body()).foregroundStyle(.secondary)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     Text(words.callIt("maint.date")).foregroundStyle(.secondary)
@@ -322,7 +322,7 @@ struct ServiceEntrySheet: View {
             Toggle(words.callIt("mac.sl_as_expense"), isOn: $alsoAnExpense)
                 .disabled(cost <= 0)
             Text(words.callIt("mac.sl_as_expense_why"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } footer: {
             HStack {
@@ -476,8 +476,8 @@ struct MaintenanceTaskSheet: View {
     var body: some View {
         let words = shop.words
         SheetFrame(width: Self.width) {
-            Text(words.callIt(existing == nil ? "mac.mt_new" : "mac.mt_edit")).font(.headline)
-            Text(machine.name).font(.callout).foregroundStyle(.secondary)
+            Text(words.callIt(existing == nil ? "mac.mt_new" : "mac.mt_edit")).font(TypeScale.title())
+            Text(machine.name).font(TypeScale.body()).foregroundStyle(.secondary)
             // A new shop starts from the usual dozen rather than a blank form.
             // Picking one fills the three fields, which stay editable — the
             // intervals are starting points and the maker's manual wins.
@@ -493,7 +493,7 @@ struct MaintenanceTaskSheet: View {
                 }
                 .fixedSize()
                 Text(words.callIt("mac.mt_common_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -521,18 +521,18 @@ struct MaintenanceTaskSheet: View {
             // looking scheduled and never ask for anything, which is worse than
             // refusing to save it.
             Text(words.callIt("mac.mt_why_interval"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if existing != nil {
                 // Said out loud, because it is the question somebody editing an
                 // interval is actually asking.
                 Text(words.callIt("mac.mt_edit_keeps"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
             HStack {
-                if let refusal { Text(words.callIt(refusal)).font(.caption).foregroundStyle(.secondary) }
+                if let refusal { Text(words.callIt(refusal)).font(TypeScale.caption()).foregroundStyle(.secondary) }
                 Spacer()
                 Button(words.callIt("common.cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -578,7 +578,7 @@ struct AddMaintenanceTask: View {
 
     var body: some View {
         Button(shop.words.callIt("mac.mt_new")) { adding = true }
-            .buttonStyle(.borderless).font(.caption)
+            .buttonStyle(.borderless).font(TypeScale.caption())
             // A sample book is not the shop's to write to.
             .disabled(!shop.canMoveJobs)
             .shopSheet(isPresented: $adding) {

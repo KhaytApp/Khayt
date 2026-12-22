@@ -25,7 +25,7 @@ import Testing
     /// Rules this app has NOT ported yet. A story that needs one is skipped and COUNTED as a known
     /// issue, never silently: "keepExcess" is #3097's typed-excess rule (stories 30–49). Remove it from
     /// here when the Mac ports #3097, and every one of those stories runs.
-    static let notPortedYet: Set<String> = ["keepExcess"]
+    static let notPortedYet: Set<String> = []
     struct After: Decodable, Equatable {
         let paid: Double
         let overpaidIn: Double
@@ -140,7 +140,10 @@ import Testing
                 // The SHEET and the RULE agree: the cap the Record payment
                 // sheet reads (cashDue's manualCap, one crossing) says "over"
                 // exactly when recordPayment's refuseOverCap refuses (#3055).
-                if st["refuseOverCap"] == .bool(true) {
+                // Only for a PLAIN save without the flag: with the keep option, or on a host that keeps
+                // overpaid money, a figure above the cap can be accepted (kept, or the same total), and
+                // the sheet's own preflight (KeptMoneyOnceVectorTests) is what agrees with the rule there.
+                if st["refuseOverCap"] == .bool(true), st["keepExcess"] != .bool(true), st["flag"] != .bool(true) {
                     let due = try await engine.cashDue(order: a, settings: settings, orders: book)
                     let typed = num(st["amount"]) ?? 0
                     let sheetSaysOver = due.cap.map { typed > $0 + 0.0005 } ?? false
@@ -148,11 +151,46 @@ import Testing
                     #expect(sheetSaysOver == wantRefused,
                             "\(story.name) · step \(i + 1): the sheet's cap \(due.cap ?? -1) says over=\(sheetSaysOver) for \(typed)")
                 }
-                let r = try await engine.recordPayment(order: a, amount: num(st["amount"]) ?? 0, method: "cash",
-                                                       paidAt: "2026-11-03", today: "2026-11-03", settings: settings,
-                                                       orders: book, refuseOverCap: st["refuseOverCap"] == .bool(true))
-                if let why = r.refused { got = ["refused": .string(why), "cap": r.cap.map { .number($0) } ?? .null] }
-                else { book[index("A")] = r.order; got = ["ok": .bool(true)] }
+                // As the writer plays it: `keepExcess` is the sheet's "Record {cap} and keep {rest}"
+                // (keepExcessAsOwedBack, under the sheet's key); `flag` a save WITH overpaidWrites but
+                // without the keep; `withoutFlag` a host that keeps nothing (both flags off).
+                let keep = st["keepExcess"] == .bool(true)
+                let writes = (keep || st["flag"] == .bool(true)) && st["withoutFlag"] != .bool(true)
+                let r = try await engine.recordPayment(order: a, amount: num(st["amount"]) ?? 0,
+                                                       method: str(st["method"]) ?? "cash",
+                                                       paidAt: str(st["paidAt"]) ?? "2026-11-03", today: "2026-11-03",
+                                                       settings: settings, orders: book,
+                                                       refuseOverCap: st["refuseOverCap"] == .bool(true),
+                                                       overpaidWrites: writes, keepExcessAsOwedBack: keep,
+                                                       paymentKey: str(st["key"]))
+                if let why = r.refused {
+                    got = ["refused": .string(why), "cap": r.cap.map { .number($0) } ?? .null]
+                    if let kept = r.kept { got["kept"] = .number(kept) }
+                } else {
+                    book[index("A")] = r.order
+                    got = ["ok": .bool(true)]
+                    if let over = r.overpaid { got["overpaid"] = .number(over) }
+                    if r.repeat == true { got["repeat"] = .bool(true); got["effects"] = .number(Double(r.effects.count)) }
+                    if st["showEffects"] == .bool(true) {
+                        got["effects"] = .array(r.effects.map { .string($0) })
+                        if case .object(let o) = r.order {
+                            got["paidAt"] = o["paidAt"] ?? .null
+                            got["method"] = o["paymentMethod"] ?? .null
+                        }
+                    }
+                }
+            case "clear", "clearNoBook", "clearEmptyBook", "clearOtherBook":
+                // The Mac's Clear payment passes the whole book; the others prove the rule FAILS CLOSED
+                // without one, with an empty one, or with one that does not hold this job.
+                let shape: [JSONValue]? = kind == "clear" ? book : kind == "clearNoBook" ? nil
+                    : kind == "clearEmptyBook" ? [] : book.filter { idOf($0) != "A" }
+                let r = try await engine.clearPayment(order: a, orders: shape)
+                if let why = r.refused { got = ["refused": .string(why)] } else {
+                    book[index("A")] = r.order; got = ["ok": .bool(true)]
+                }
+            case "setPrice":
+                if case .object(var o) = a { o["price"] = st["price"] ?? .null; book[index("A")] = .object(o) }
+                got = ["ok": .bool(true)]
             default:
                 Issue.record("\(story.name): step \(kind) is new, and this test does not know it"); continue
             }

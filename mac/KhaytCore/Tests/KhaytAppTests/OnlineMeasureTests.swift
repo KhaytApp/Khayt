@@ -119,12 +119,16 @@ extension LibraryEditPerfTests {
         if case .object(let s)? = root["settings"] { settings = s }
         settings["printLibrary"] = .object(["linked": .array([.string(drive.standardizedFileURL.path)])])
         root["settings"] = .object(settings)
-        let support = try PerfBook.install(root)
+        let support = try await PerfBook.install(root)
         let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
         UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
         let shop = Shop()
         let evicted = OnlineMeasureTests.Evicted()
         shop.linkedIsOnline = { _ in true }
+        // The drive is a temp folder under /private/var, which the real system
+        // list refuses (#3394 hardening): only "/" here, so the one adoption at
+        // load trusts it as this Mac's own entry, as it would a shop's drive.
+        shop.linkedSystemFolders = .init(exact: ["/"], tree: [], around: [])
         shop.linkedEvict = { evicted.add($0) }
         shop.linkedScannedBooks.insert(StoreReader.Build.shipped.rawValue)
         shop.storageScannedBooks.insert(StoreReader.Build.shipped.rawValue)
@@ -136,7 +140,7 @@ extension LibraryEditPerfTests {
         }
         await shop.settleLibraryWrites()
         await shop.load(.sample)
-        StoreReader.Build.supportFolderForTests = nil
+        PerfBook.uninstall()
         UserDefaults.standard.set(spotlight, forKey: Spotlight.defaultsKey)
         try? FileManager.default.removeItem(at: support.deletingLastPathComponent())
     }

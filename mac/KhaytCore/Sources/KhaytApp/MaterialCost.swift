@@ -21,7 +21,7 @@ struct MaterialCostCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("mac.mc_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
             // WHICH PRICE THIS IS. The price-history card below read "What
@@ -30,7 +30,7 @@ struct MaterialCostCard: View {
             // like one question. This one is the SHELF's: each material's most
             // recent spool. The other is the purchase LOG's.
             Text(words.callIt("mac.mc_sub"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let report, !report.rows.isEmpty {
@@ -41,7 +41,7 @@ struct MaterialCostCard: View {
                         "name": .string(steepest.material),
                         "pct": .number(pct.rounded()),
                     ]))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(pct >= 10 ? Khayt.attention : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 } else if !report.totals.anyChangeKnown {
@@ -49,7 +49,7 @@ struct MaterialCostCard: View {
                     // each thing once cannot be told a price has moved, and
                     // saying why beats printing nothing.
                     Text(words.callIt("mac.mc_none"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Rows(shop: shop, rows: report.rows)

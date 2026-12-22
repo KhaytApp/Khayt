@@ -19,11 +19,11 @@ struct LocationPlCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("an.location_pl"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
             Text(words.callIt("mac.location_pl_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
@@ -35,7 +35,7 @@ struct LocationPlCard: View {
                     Text(words.callIt("an.location_profit")).gridColumnAlignment(.trailing)
                     Text(words.callIt("an.margin")).gridColumnAlignment(.trailing)
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 Divider().gridCellUnsizedAxes(.horizontal)
                 let peak = max(report.rows.map(\.revenue).max() ?? 0, 0.0001)
                 ForEach(report.rows) { row in
@@ -63,7 +63,7 @@ struct LocationPlCard: View {
                         Text(row.marginPct.map { Money.quantity($0, decimals: 1) + "%" } ?? "—").monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
-                    .font(.callout)
+                    .font(TypeScale.body())
                 }
             }
         }

@@ -89,6 +89,27 @@ struct MacReviewFixesTests {
         #expect(Self.counter(root) == .number(2))
     }
 
+    @Test("a phone job numbered by a move here keeps its flag through the undo, and is owed nothing (Fable, #3493)")
+    func undoKeepsNumberedOnArrival() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        var root = Self.quoteBook(extra: ["numberOwed": .string(Shop.linkedComputerId())])
+        let out = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
+                                           engine: engine, words: words)
+        let moved = try #require(Self.job(root))
+        #expect(moved["numberedOnArrival"] == .bool(true), "numbered here as the computer it names")
+        #expect(moved["numberOwed"] == nil)
+        let number = moved["invoiceNumber"]
+
+        _ = Shop.undoing(out.undo, in: &root)
+        let undone = try #require(Self.job(root))
+        #expect(undone["status"] == .string("quote"), "the undo put the status back")
+        #expect(undone["invoiceNumber"] == number, "and left the number")
+        #expect(undone["numberedOnArrival"] == .bool(true), "and the flag the paper prints by")
+        #expect(undone["numberOwed"] == nil, "and owes nothing: no marker put back on a numbered job")
+    }
+
     @Test("approving on the board stamps the buyer and the kind; undoing keeps them (#2930 third read)")
     func boardApprovalStampsTheBuyer() async throws {
         let engine = try KhaytEngine()
@@ -113,6 +134,73 @@ struct MacReviewFixesTests {
         #expect(undone["status"] == .string("quote"))
         #expect(undone["invoiceBuyer"] == buyer, "the undo keeps what was issued with the number")
         #expect(undone["invoiceType"] == .string("simplified"))
+    }
+
+    @Test("an early stamp on the quote is dropped by its first number, and the undo does not bring it back (#3251 review)")
+    func earlyStampDroppedAndNotUndone() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        // Stamped before it had a number (an empty buyer and a kind), its customer not in the book, ZATCA off.
+        let earlyBuyer = JSONValue.object(["cr": .string(""), "vat": .string("")])
+        var root = Self.quoteBook(extra: ["clientId": .string("C-gone"), "invoiceBuyer": earlyBuyer,
+                                          "invoiceType": .string("simplified")])
+        let out = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
+                                           engine: engine, words: words)
+        let moved = try #require(Self.job(root))
+        #expect(moved["invoiceNumber"] != nil)
+        #expect(moved["invoiceBuyer"] == nil, "never an empty buyer kept from before the number")
+        #expect(moved["invoiceType"] == nil, "no kind without ZATCA")
+
+        _ = Shop.undoing(out.undo, in: &root)
+        let undone = try #require(Self.job(root))
+        #expect(undone["status"] == .string("quote"))
+        #expect(undone["invoiceBuyer"] == nil, "the undo leaves the early stamp gone")
+        #expect(undone["invoiceType"] == nil)
+
+        // The customer in the book: the buyer of now replaces the early one.
+        var withBuyer = Self.quoteBook(extra: ["clientId": .string("C2"), "invoiceBuyer": earlyBuyer])
+        withBuyer["clients"] = .array([.object(["id": .string("C2"), "name": .string("Acme Trading"),
+                                                "cr": .string("1010123456"), "vat": .string("300000000000003")])])
+        _ = try await Shop.applyMove(to: &withBuyer, id: "QUO-2026-0007", stage: .pending,
+                                     engine: engine, words: words)
+        let stamped = try #require(Self.job(withBuyer))
+        #expect(stamped["invoiceBuyer"] == .object(["cr": .string("1010123456"), "vat": .string("300000000000003")]))
+    }
+
+    @Test("Renumber stamps the buyer from the book's customers, and an invoice issued without a number keeps its stamp (#3255 review)")
+    func renumberStampsBuyerAndKeepsLegacy() async throws {
+        let engine = try KhaytEngine()
+        let buyer = JSONValue.object(["id": .string("C2"), "name": .string("Acme Trading"),
+                                      "cr": .string("1010123456"), "vat": .string("300000000000003")])
+        let accepted = Self.quoteBook(status: "pending", extra: ["clientId": .string("C2"),
+                                                                 "quoteAcceptedAt": .string("2026-12-10")])
+        let order = try #require(accepted["printLog"].flatMap { if case .array(let r) = $0 { return r.first } else { return nil } })
+        guard case .object(let settings)? = accepted["settings"] else { Issue.record("no settings"); return }
+
+        let withClients = try await engine.renumber(order: order, settings: settings, orders: [order], year: 2026, clients: [buyer])
+        guard case .object(let stamped) = withClients.order else { Issue.record("no order"); return }
+        #expect(withClients.number != nil)
+        #expect(stamped["invoiceBuyer"] == .object(["cr": .string("1010123456"), "vat": .string("300000000000003")]),
+                "a first number stamps the buyer of now, as the desktop does")
+
+        // An invoice from before the number fields existed, with a credit note that stamped its tax at 15%:
+        // the shop at 5% now, Renumber keeps the 15% its credit note says.
+        let tax15 = JSONValue.object(["name": .string("VAT"), "rates": .array([.object(["percent": .number(15)])])])
+        let legacy = JSONValue.object(["id": .string("INV-2024-0012"), "status": .string("completed"), "price": .number(100),
+                                       "clientId": .string("C2"), "invoiceTax": tax15,
+                                       "creditNotes": .array([.object(["id": .string("cn-1"), "amount": .number(10)])])])
+        var now = settings
+        now["enableVat"] = .bool(true); now["vatRate"] = .number(5)
+        let kept = try await engine.renumber(order: legacy, settings: now, orders: [legacy], year: 2026, clients: [buyer])
+        guard case .object(let legacyOut) = kept.order else { Issue.record("no order"); return }
+        #expect(kept.number != nil)
+        #expect(legacyOut["invoiceTax"] == tax15, "the invoice agrees with its own credit note")
+
+        // The Shop passes the book's customers (a source check: renumberJob needs a live store).
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/KhaytApp/Shop+Jobs.swift"), encoding: .utf8)
+        #expect(src.contains("clients: Self.rows(root, \"clients\"))"))
     }
 
     @Test("a quote cancelled is not given a number")

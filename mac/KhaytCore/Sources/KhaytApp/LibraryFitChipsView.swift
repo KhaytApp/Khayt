@@ -56,10 +56,10 @@ struct FitChipRow: View {
     private func chipBox(text: String, symbol: String?, ink: Color, fill: Color) -> some View {
         HStack(spacing: 2) {
             if let symbol {
-                Image(systemName: symbol).font(.system(size: 7.5, weight: .bold))
+                Image(systemName: symbol).font(TypeScale.glyph(7.5, weight: .bold))
             }
             Text(verbatim: text)
-                .font(.system(size: 9.5, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(ink)

@@ -66,11 +66,7 @@ struct CloudSignInSheet: View {
             .khaytForm()
             .navigationTitle(L10n.tr("cloud.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.cancel")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges([email, password, passphrase, server], cancel: "common.cancel")
             .confirmationDialog(L10n.tr("cloud.adopt.title"), isPresented: $confirmAdopt, titleVisibility: .visible) {
                 Button(Self.adoptLabel(unsent: unsentAtAdopt), role: .destructive) { Task { await adoptThisShop() } }
                 Button(L10n.tr("common.cancel"), role: .cancel) {}
@@ -133,6 +129,7 @@ struct CloudSignInSheet: View {
             refusal = nil
             // Held back at sign-in while the shop was in question.
             await api.registerForPush()
+            CloudSession.rememberEmail(email.trimmingCharacters(in: .whitespaces))
             CompanionHaptics.success()
             dismiss()
         }
@@ -158,7 +155,7 @@ struct CloudSignInSheet: View {
             if case SyncCrypto.Failure.wrongKey = error {
                 problem = L10n.tr("cloud.signin.wrong_passphrase")
             } else {
-                problem = error.localizedDescription
+                problem = ErrorWords.say(error)
             }
             CompanionHaptics.warning()
         }

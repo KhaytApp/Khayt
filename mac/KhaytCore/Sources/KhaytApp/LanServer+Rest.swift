@@ -140,7 +140,10 @@ extension LanServer {
                 // `viaToken`: the shared rule refuses a token's move into or
                 // out of quote (pricing, an invoice number) — #3154 review.
                 let viaToken = request.tokenScoped
-                return await restWrite(request, "orderPatch") { [.string(id), $0, self.restContext(viaToken: viaToken)] }
+                // The caller's cancel scope, for the rule to judge again on the job inside the write
+                // (#3409 review): a Decline racing the customer's yes must not cancel the order.
+                let mayCancel = await restMayCancel(request)
+                return await restWrite(request, "orderPatch", signed: true) { [.string(id), $0, self.restContext(viaToken: viaToken, mayCancel: mayCancel)] }
             }
             // ── THE MANAGER PHONE'S ROUTES (manager-routes-contract.md) ──
             // Gated by `lib/device-roles.js` in `pinGate`, decided by
@@ -151,7 +154,7 @@ extension LanServer {
                 // (`orders:manage`, which no token can hold — #3154); and as
                 // the bed-clear route does, a route for signed phones refuses
                 // a token itself too, so a later scope change cannot open it.
-                if ["payment", "shared", "ship", "shipped"].contains(rest), request.tokenScoped {
+                if ["payment", "shared", "ship", "shipped", "delivered"].contains(rest), request.tokenScoped {
                     return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
                 }
                 switch rest {
@@ -164,6 +167,9 @@ extension LanServer {
                     return await restWrite(request, "orderShip") { [.string(id), $0, self.restContext()] }
                 case "shipped":
                     return await restWrite(request, "orderShipped") { _ in [.string(id), self.restContext()] }
+                // Handed over (J11 B2): deliveredAt on a finished job, orders:write.
+                case "delivered":
+                    return await restWrite(request, "orderDelivered", signed: true) { _ in [.string(id), self.restContext()] }
                 default:
                     break
                 }
@@ -210,7 +216,7 @@ extension LanServer {
     /// tracking link, 16 for the quote approval and 4 for the id tag. With
     /// `tokens.id` present, `orderCreate` tags the id from those bytes rather
     /// than from `rand`, as it does on the desktop.
-    func restContext(withTokens: Bool = false, actor: JSONValue? = nil, viaToken: Bool = false) -> JSONValue {
+    func restContext(withTokens: Bool = false, actor: JSONValue? = nil, viaToken: Bool = false, mayCancel: Bool = false) -> JSONValue {
         let now = host.now()
         var ctx: [String: JSONValue] = [
             "nowMs": .number((now.timeIntervalSince1970 * 1000).rounded()),
@@ -224,7 +230,21 @@ extension LanServer {
         }
         if let actor { ctx["actor"] = actor }
         if viaToken { ctx["viaToken"] = .bool(true) }
+        if mayCancel { ctx["mayCancel"] = .bool(true) }
         return .object(ctx)
+    }
+
+    /// `ctx.mayCancel` for `lib/lan-rest.js` orderPatch: the PIN is the owner; a phone holds
+    /// orders:cancel by its own record here (its role's scopes and its grants); a token never.
+    /// The owner's role carries it; any other role only by a grant (`KhaytEngine.heldGrants`, held
+    /// to the cancel vectors). The role is `restActor`'s, so this asks the engine nothing new.
+    func restMayCancel(_ request: Request) async -> Bool {
+        if request.tokenScoped { return false }
+        guard let id = request.headers["x-khayt-device"] else { return true }
+        guard let stored = host.devices.rulesRecord(id) else { return false }
+        guard case .object(let who) = await restActor(request), case .string(let role)? = who["role"] else { return false }
+        if role == "owner" { return true }
+        return KhaytEngine.heldGrants(KhaytEngine.deviceRecord(stored: stored), role: role).contains("orders:cancel")
     }
 
     /// Who made this request, as the gate verified it: a signed phone's
@@ -240,8 +260,7 @@ extension LanServer {
             return .object(["device": .string(who), "role": .string("token")])
         }
         if let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) {
-            let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
-                                                  rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+            let device = KhaytEngine.deviceRecord(stored: stored)
             let role = (try? await host.engine.deviceRole(device)) ?? "viewer"
             return .object(["device": .string(id), "role": .string(role)])
         }
@@ -273,15 +292,19 @@ extension LanServer {
     /// rule again inside the write. `args` builds the rule's arguments after
     /// the book from the parsed body. With no `restWrite` wired, the route is
     /// not here at all.
-    private func restWrite(_ request: Request, _ op: String, empty: JSONValue = .object([:]),
+    private func restWrite(_ request: Request, _ op: String, empty: JSONValue = .object([:]), signed: Bool = false,
                            args: (JSONValue) -> [JSONValue]) async -> Response? {
         guard let write = host.restWrite else { return nil }
         if let refused = await pinGate(request) { return refused }
         // After the gate: a repeat with the same Idempotency-Key replays
         // the first answer (`LanServer+Idempotency`).
-        return await once(request, path: Self.routePath(request.path)) {
+        let answer = await once(request, path: Self.routePath(request.path)) {
             await restWriteAfterGate(request, empty: empty, args: args, write: write, op: op)
         }
+        // SIGNED BACK (#3409 review): a phone acts on the cancel and the Delivered, so their
+        // answers, refusals and replays included, are signed to the phone that signed the request,
+        // as the desktop signs them. Only after the gate verified that signature; never a token's.
+        return signed && !request.tokenScoped && LanDevices.isSigned(request.headers) ? signedForPhone(answer, request) : answer
     }
 
     private func restWriteAfterGate(_ request: Request, empty: JSONValue, args: (JSONValue) -> [JSONValue],
@@ -326,6 +349,12 @@ extension LanServer {
 
     nonisolated static func historyPath(_ path: String) -> String? {
         guard let (id, rest) = restSegment(path, under: "/api/machines/"), rest == "history", !id.isEmpty else { return nil }
+        return id
+    }
+
+    /// `/api/machines/{id}/camera/awake` → the machine's id.
+    nonisolated static func cameraAwakePath(_ path: String) -> String? {
+        guard let (id, rest) = restSegment(path, under: "/api/machines/"), rest == "camera/awake", !id.isEmpty else { return nil }
         return id
     }
 
@@ -633,6 +662,12 @@ extension Shop {
             owed.before = before
             owed.whatsApp = true
             owed.portal = op == "orderShip"
+        case "orderDelivered":
+            // As Shop.markDelivered (#3409 review): the same activity line, and the WhatsApp
+            // milestone a status move would send but a stamp never reaches on its own.
+            appendActivity(&root, text: "\(id) → delivered", ref: id, root: root, actor: nil)
+            owed.before = before
+            owed.whatsApp = true
         default:
             break
         }
@@ -704,7 +739,7 @@ extension Shop {
     static func applyLanRestWrite(into root: inout [String: JSONValue], engine: KhaytEngine, words: Words,
                                   op: String, args: [JSONValue]) async throws -> LanRestApplied {
         if op == "orderApprove" { return try await applyLanRestApproval(into: &root, engine: engine, args: args) }
-        if op == "orderPayment" || op == "orderShip" || op == "orderShipped" {
+        if op == "orderPayment" || op == "orderShip" || op == "orderShipped" || op == "orderDelivered" {
             return try await applyLanOwedWrite(into: &root, engine: engine, words: words, op: op, args: args)
         }
         if op == "printedOutside" {
@@ -734,7 +769,13 @@ extension Shop {
         clearPrintNext(&moved, acceptedFrom: before,
                        now: rows(moved, "printLog").first { recordId($0) == id })
         root = moved
-        let out = try await applyLanRest(into: &root, engine: engine, op: op, args: args)
+        var out = try await applyLanRest(into: &root, engine: engine, op: op, args: args)
+        // The MOVE changed the book even when the second pass has nothing to add: a cancel finds
+        // the job already cancelled and answers "nothing written" (J11 B2's repeat-is-safe rule),
+        // which read as unchanged and threw the cancel away (#3409 review, found by its Mac test).
+        if out.changed == nil, (200..<300).contains(out.status) {
+            out = KhaytEngine.LanRestOutcome(status: out.status, body: out.body, store: .object(lanRestBook(from: root)))
+        }
         return LanRestApplied(outcome: out, move: LanRestMove(jobId: id, before: before, outcome: move))
     }
 

@@ -85,7 +85,8 @@ try {
   const before = await proSnapshot();
   ok(before.loyaltyEditor && !before.loyaltySimple, 'Professional: the full loyalty editor, not the small card');
   ok(before.expTracker && !before.expSimple && before.proTag, 'Professional: the full expense tracker with its PRO tag');
-  ok(before.anLabel === 'Analytics' && before.anPro && before.anToolbar && !before.money, `Professional: Analytics as before (${before.anLabel})`);
+  // One vocabulary (#3307): Professional calls the tab Reports, the Mac's word; Simple still calls it Money.
+  ok(before.anLabel === 'Reports' && before.anPro && before.anToolbar && !before.money, `Professional: Reports as before (${before.anLabel})`);
 
   // ── Simple, by clicking the mode switch ──
   await clickMode('#btnModeSimple');

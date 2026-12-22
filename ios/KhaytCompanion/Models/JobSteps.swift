@@ -71,11 +71,14 @@ enum JobSteps {
     }
 
     /// The stage the track rings: the rule's `current` node (a held job stands
-    /// where it was held; a shipped job at the last node).
+    /// where it was held; a shipped one at Shipped, the track's last node,
+    /// since J11). A handed-over job has every node done and none current:
+    /// it stands at the last, Delivered, as the Mac's `StageTrack.currentIndex`.
+    /// A cancelled job (some done, the rest to do) has no place on it.
     static func trackCurrent(_ rule: Rule) -> OrderStatus? {
-        guard let node = rule.track.first(where: { $0.state == "current" }) else { return nil }
-        if node.stage == "shipped" || node.stage == "delivered" { return .completed }
-        return OrderStatus(rawValue: node.stage)
+        if let node = rule.track.first(where: { $0.state == "current" }) { return OrderStatus(rawValue: node.stage) }
+        guard let last = rule.track.last, rule.track.allSatisfy({ $0.state == "done" }) else { return nil }
+        return OrderStatus(rawValue: last.stage)
     }
 
     /// Only a share the sheet reports as done stamps a quote as sent — a send,

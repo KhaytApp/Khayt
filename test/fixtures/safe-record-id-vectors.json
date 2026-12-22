@@ -1,0 +1,146 @@
+{
+  "_about": "scripts/write-safe-record-id-vectors.js: lib/store-validate.js isSafeRecordId. True when the id is a string of 1..SAFE_ID_MAX UTF-16 code units with no U+0000-U+001F, no U+007F and none of < > \" ' ` & \\. Replay: isSafeRecordId(id) === safe.",
+  "SAFE_ID_MAX": 200,
+  "cases": [
+    {
+      "name": "one character",
+      "id": "a",
+      "safe": true
+    },
+    {
+      "name": "exactly SAFE_ID_MAX characters",
+      "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "safe": true
+    },
+    {
+      "name": "one past SAFE_ID_MAX",
+      "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "safe": false
+    },
+    {
+      "name": "empty",
+      "id": "",
+      "safe": false
+    },
+    {
+      "name": "not a string (number)",
+      "id": 7,
+      "safe": false
+    },
+    {
+      "name": "not a string (null)",
+      "id": null,
+      "safe": false
+    },
+    {
+      "name": "a hex order id",
+      "id": "19a3f0c2b7",
+      "safe": true
+    },
+    {
+      "name": "a UUID",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "safe": true
+    },
+    {
+      "name": "a printer found on the network (pipe, dot, space)",
+      "id": "Prusa CORE One|_octoprint._tcp.local",
+      "safe": true
+    },
+    {
+      "name": "a sweep key (pipes and an address)",
+      "id": "sweep|moonraker|10.0.0.5",
+      "safe": true
+    },
+    {
+      "name": "colon, at and underscore",
+      "id": "m:abc@shop_1",
+      "safe": true
+    },
+    {
+      "name": "a stock ledger id",
+      "id": "checkpoint|S1|00000000-0000-4000-8000-000000000001",
+      "safe": true
+    },
+    {
+      "name": "Arabic letters",
+      "id": "طلب-١٢",
+      "safe": true
+    },
+    {
+      "name": "a surrogate pair counts as two",
+      "id": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "safe": true
+    },
+    {
+      "name": "a surrogate pair past the length",
+      "id": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀x",
+      "safe": false
+    },
+    {
+      "name": "contains <",
+      "id": "a<b",
+      "safe": false
+    },
+    {
+      "name": "contains >",
+      "id": "a>b",
+      "safe": false
+    },
+    {
+      "name": "contains \"",
+      "id": "a\"b",
+      "safe": false
+    },
+    {
+      "name": "contains '",
+      "id": "a'b",
+      "safe": false
+    },
+    {
+      "name": "contains `",
+      "id": "a`b",
+      "safe": false
+    },
+    {
+      "name": "contains &",
+      "id": "a&b",
+      "safe": false
+    },
+    {
+      "name": "contains \\",
+      "id": "a\\b",
+      "safe": false
+    },
+    {
+      "name": "contains a newline",
+      "id": "a\nb",
+      "safe": false
+    },
+    {
+      "name": "contains a NUL",
+      "id": "a\u0000b",
+      "safe": false
+    },
+    {
+      "name": "contains a tab",
+      "id": "a\tb",
+      "safe": false
+    },
+    {
+      "name": "contains DEL (U+007F)",
+      "id": "ab",
+      "safe": false
+    },
+    {
+      "name": "contains U+001F",
+      "id": "a\u001fb",
+      "safe": false
+    },
+    {
+      "name": "a space alone is allowed",
+      "id": " ",
+      "safe": true
+    }
+  ]
+}

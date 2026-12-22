@@ -358,10 +358,9 @@ extension LanServer {
     }
 
     /// `HMAC(K, "khayt-reply-v1\n" + requestNonce + "\n" + status + "\n" + sha256hex(body))`, base64.
+    /// One formula for every signed answer: KhaytCore's, which the iPhone checks with.
     nonisolated static func replyMac(key: Data, nonce: String, status: Int, body: Data) -> String {
-        let text = [connectorReplyPrefix, nonce, String(status), hex(SHA256.hash(data: body))].joined(separator: "\n")
-        return Data(HMAC<SHA256>.authenticationCode(for: Data(text.utf8), using: SymmetricKey(data: key)))
-            .base64EncodedString()
+        LanStoreSeal.replyMac(key: key, nonce: nonce, status: status, body: body)
     }
 
     func signedReply(_ response: Response, for caller: ConnectorCaller) -> Response {
@@ -414,7 +413,7 @@ extension LanServer {
 
     /// The plain bytes of a sealed body, or nil when anything about it is off.
     nonisolated static func unseal(_ sealed: Data, key: SymmetricKey, aad: Data) -> Data? {
-        guard case .object(let e)? = try? JSONDecoder().decode(JSONValue.self, from: sealed),
+        guard case .object(let e)? = Self.body(sealed),
               case .number(let v)? = e["v"], v == 1, case .string("A256GCM")? = e["alg"],
               case .string(let n)? = e["nonce"], let nonceData = Data(base64Encoded: n), nonceData.count == 12,
               case .string(let c)? = e["ct"], let ct = Data(base64Encoded: c), ct.count >= 16,
@@ -527,12 +526,23 @@ extension LanServer {
     /// The keys a device with the `price` grant sees; `cost` adds `cost` and
     /// `margin`. An ALLOW-list: a key the rule adds later is not passed on
     /// until somebody decides who may see it.
-    nonisolated static let priceKeys = ["currency", "qty", "unit", "total", "rounded", "basis"]
+    nonisolated static let priceKeys = ["currency", "qty", "unit", "total", "unitExact", "rounded", "basis", "tax"]
     nonisolated static let costKeys = ["cost", "margin"]
     /// Inside `cost` and `margin`, an allow-list too: the margin of the price
     /// (`pct`), on the cost (`pctOnCost`) and in money (`amount`).
     nonisolated static let costInnerKeys = ["unit", "total"]
     nonisolated static let marginKeys = ["pct", "pctOnCost", "amount"]
+    /// Inside `tax` (Orca #7): the shop's tax as its invoice charges it, so the
+    /// plugin can say "incl. VAT 15%" or "+ VAT 15%". `name` text, `percent`
+    /// every rate together, `included` only when there is a rate and the shop
+    /// prices tax-inclusive. Not a figure: the price is the same either way,
+    /// so the `price` grant sees it.
+    nonisolated static func taxOf(_ v: JSONValue?) -> JSONValue? {
+        guard case .object(let tax)? = v, case .string(let name)? = tax["name"],
+              case .number(let percent)? = tax["percent"], percent.isFinite, percent >= 0,
+              case .bool(let included)? = tax["included"] else { return nil }
+        return .object(["name": .string(name), "percent": .number(percent), "included": .bool(included && percent > 0)])
+    }
 
     /// `POST /api/connectors/price`: the shop's price for a sliced plate, from
     /// the plugin's slice facts, priced by the shared rule
@@ -556,7 +566,7 @@ extension LanServer {
         guard plain.count <= Self.connectorPriceMaxBytes else {
             return .json(413, #"{"ok":false,"reason":"too-large"}"#)
         }
-        guard let facts = try? JSONDecoder().decode(JSONValue.self, from: plain) else {
+        guard let facts = Self.body(plain) else {
             return .json(400, #"{"ok":false,"reason":"not-json"}"#)
         }
         var answer: [String: JSONValue] = ["prices": .string("off")]
@@ -579,7 +589,8 @@ extension LanServer {
             out["unpriced"] = why
             return out
         }
-        for key in priceKeys { if let v = priced[key] { out[key] = v } }
+        for key in priceKeys where key != "tax" { if let v = priced[key] { out[key] = v } }
+        if let tax = Self.taxOf(priced["tax"]) { out["tax"] = tax }
         // The step a price was rounded to says nothing of the cost, so the
         // `price` grant sees it; only with `rounded: true`, and only a
         // positive step.
@@ -628,7 +639,7 @@ extension LanServer {
         guard plain.count <= Self.connectorMaxMetaBytes else {
             return .json(413, #"{"ok":false,"reason":"too-large"}"#)
         }
-        guard let input = try? JSONDecoder().decode(JSONValue.self, from: plain) else {
+        guard let input = Self.body(plain) else {
             return .json(400, #"{"ok":false,"reason":"not-json"}"#)
         }
         let maxFile = min(host.slicerMaxBytes, Self.maxInflate)

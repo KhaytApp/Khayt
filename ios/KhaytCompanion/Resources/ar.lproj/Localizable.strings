@@ -1,5 +1,5 @@
 /* Tabs */
-"tab.home" = "الرئيسية";
+"tab.home" = "اليوم";
 "tab.orders" = "الطلبات";
 "tab.inventory" = "المخزون";
 "tab.machines" = "الآلات";
@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "جاري الاتصال…";
 "connection.connected" = "متصل";
-"connection.unreachable" = "تعذر الوصول للكمبيوتر";
+"connection.unreachable" = "تعذر الوصول إلى الكمبيوتر";
 "connection.moved" = "أجاب الماك من عنوان جديد";
 "connection.moved.line" = "انتقل إلى %@ فقط إن كان هذا ماك ورشتك. لا يُرسل إليه شيء حتى تقرن الهاتف من جديد.";
 "connection.moved.use" = "انتقل";
 "connection.moved.not_now" = "ليس الآن";
 "connection.unauthorized" = "رمز PIN خاطئ";
-"connection.banner.unreachable" = "لا يمكن الوصول إلى تطبيق خيط على الشبكة. تحقق من الواي فاي وتفعيل LAN API.";
-"connection.banner.pin" = "رمز LAN مرفوض. حدّث PIN في الإعدادات ليطابق سطح المكتب.";
+"connection.banner.unreachable" = "تعذر الوصول إلى خيط على الكمبيوتر. تأكد أن الهاتف على شبكة الواي فاي نفسها وأن خيط مفتوح هناك.";
+"connection.banner.pin" = "رفض الكمبيوتر رمز PIN لهذا الهاتف. اقرن الهاتف من جديد في الإعدادات.";
 "sync.mac_refused" = "لم يقبل الماك %d منها. تبقى على هذا الهاتف وتُرسل مرة أخرى.";
 "sync.mac_newer" = "تغيّر على الماك أولًا، فلم تُحفظ تغييرات هذا الهاتف عليه (%d). تظهر الآن نسخة الماك.";
 "sync.mac_newer.named" = "تغيّرت على الماك أولاً، فلم تُحفظ تغييرات هذا الهاتف على: %@. تظهر نسخة الماك الآن؛ أعد إجراءها إن كنت ما زلت تحتاجها.";
 "sync.deleted_on_mac" = "%@ (محذوف على الماك)";
 "sync.mac_stale_cap" = "ظل الماك يغيّر هذه السجلات أثناء الإرسال من هذا الهاتف، فتوقّف عن المحاولة الآن. تغييراتك الأخرى ما زالت على هذا الهاتف وستُرسل مرة أخرى.";
-"connection.error.reach_status" = "تعذر الوصول إلى %@. نفس شبكة الواي فاي؟ سطح المكتب ← الإعدادات ← LAN API: مفعّل، الاستماع على كل الواجهات، وتأكد من IP والمنفذ.";
+"connection.error.reach_status" = "تعذر الوصول إلى %@. تأكد أن الهاتف على شبكة الواي فاي نفسها التي عليها الكمبيوتر، وأن خيط مفتوح هناك ويسمح للهواتف بالاتصال، وأن العنوان والمنفذ صحيحان.";
 "settings.host_required" = "أدخل عنوان IP للكمبيوتر.";
 "settings.host_invalid" = "عنوان غير صالح. استخدم مثلاً 192.168.1.42 (بدون ⁦http://⁩).";
 "home.pipeline" = "سير العمل";
@@ -48,7 +48,7 @@
 
 /* Settings */
 "settings.connection" = "الاتصال";
-"settings.connection.footer" = "نفس PIN من إعدادات تطبيق خيط ← LAN API. يتطلب سطح المكتب 2.2.1+";
+"settings.connection.footer" = "رمز PIN نفسه الموجود على الكمبيوتر الذي يعمل عليه خيط. يتطلب خيط 2.2.1 أو أحدث هناك.";
 "settings.shop_name" = "اسم الورشة";
 "settings.host" = "عنوان الماك أو الكمبيوتر";
 "settings.port" = "المنفذ: %d";
@@ -82,7 +82,7 @@
 "notify.queue.title" = "تحديث الطابور";
 "notify.queue.body" = "%d في الطابور (%d طباعة)";
 "notify.offline.title" = "انقطع الاتصال";
-"notify.offline.body" = "تعذر الوصول لسطح المكتب";
+"notify.offline.body" = "تعذر الوصول إلى الكمبيوتر على هذه الشبكة";
 "notify.overdue.title" = "طلبات متأخرة";
 "notify.overdue.body" = "%d طلب متأخر";
 "notify.low_stock.title" = "نقص الخيط";
@@ -160,6 +160,8 @@
 "waste.reason" = "ماذا حدث؟";
 "waste.save" = "سجّل";
 "waste.deduct" = "اخصمها من البكرة";
+"waste.unconfirmed" = "لم يردّ الماك في الوقت المحدد. ربما سُجّلت الطباعة الفاشلة هناك؛ اضغط «سجّل» مرة أخرى، ولن تُسجَّل مرتين.";
+"waste.first_logged" = "وصلت المحاولة الأولى إلى الماك: هذا الطبع الفاشل مسجَّل هناك. لم يُرسَل شيء آخر؛ عدّله على الماك إن لزم.";
 "waste.deduct.footer" = "يخصم الغرامات المهدرة من البكرة المطابقة. أوقفه إن كنت قد عدّلتها.";
 "waste.ft.bed_adhesion" = "ضعف الالتصاق بالمنصّة";
 "waste.ft.nozzle_jam" = "انسداد الفوهة";
@@ -214,10 +216,10 @@
 "pair.manual" = "سأُدخل العنوان بنفسي";
 "pair.browse.failed" = "لا يستطيع تطبيق خيط البحث عن الورش على هذه الشبكة.";
 "pair.browse.permission" = "إن رفضت طلب الشبكة المحلية، فاسمح به من الإعدادات ← خيط ← الشبكة المحلية.";
-"pair.browse.looking" = "جاري البحث… تأكد أن تطبيق خيط مفتوح على الماك وأن LAN API مفعّل.";
+"pair.browse.looking" = "جارٍ البحث… تأكد أن خيط مفتوح على الماك ويسمح للهواتف بالاتصال.";
 "pair.browse.none" = "لم يُعثر على شيء بعد.";
 "pair.shop.offline" = "يعمل دون اتصال مع هذه الورشة";
-"pair.manual.host" = "عنوان IP لسطح المكتب";
+"pair.manual.host" = "عنوان الكمبيوتر";
 "pair.verify.ok" = "متصل — الطلبات في الطابور: %d. تم قبول رمز PIN.";
 
 /* Shared words */
@@ -230,7 +232,7 @@
 "field.client" = "العميل";
 "field.status" = "الحالة";
 "field.machine" = "الطابعة";
-"field.due" = "الاستحقاق";
+"field.due" = "التسليم";
 "field.priority" = "الأولوية";
 "field.material" = "المادة";
 "field.brand" = "العلامة التجارية";
@@ -250,8 +252,8 @@
 "order.new.price" = "السعر";
 "order.new.price_in" = "السعر (%@)";
 "order.new.schedule" = "الموعد والطابعة";
-"order.new.set_due" = "تحديد تاريخ الاستحقاق";
-"order.new.due" = "الاستحقاق";
+"order.new.set_due" = "تحديد تاريخ التسليم";
+"order.new.due" = "التسليم";
 "order.new.machine" = "الطابعة";
 "order.new.unassigned" = "غير مُسنَد";
 "order.new.create_quote" = "إنشاء عرض السعر";
@@ -274,7 +276,7 @@
 "spool.detail.remove_q" = "إزالة البكرة؟";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "طابور الإنتاج";
+"queue.title" = "الطلبات";
 "queue.empty" = "الطابور فارغ";
 "queue.empty.sub" = "لا طلبات نشطة.";
 "intake.title" = "الطلبات الواردة";
@@ -286,11 +288,11 @@
 "intake.email" = "بريد";
 "clients.search" = "الاسم، الهاتف، البريد";
 "clients.none" = "لا عملاء";
-"clients.none.sub" = "أضف العملاء من تطبيق خيط على سطح المكتب.";
+"clients.none.sub" = "أضف العملاء من خيط على الكمبيوتر.";
 "clients.no_match" = "لا نتائج";
 "clients.no_match.sub" = "لا عميل يطابق “%@”.";
 "machines.none" = "لا طابعات";
-"machines.none.sub" = "أضف الطابعات من تطبيق خيط على سطح المكتب.";
+"machines.none.sub" = "أضف الطابعات من خيط على الكمبيوتر.";
 "machines.no_live" = "لا اتصال مباشر";
 
 "spool.detail.remove" = "إزالة البكرة";
@@ -372,9 +374,9 @@
 "spool.tag.bed" = "المنصّة";
 
 /* Errors */
-"error.not_configured" = "اقرن هذا الهاتف بتطبيق خيط على سطح المكتب من الإعدادات.";
+"error.not_configured" = "اتصل بخيط على الكمبيوتر من الإعدادات.";
 "error.invalid_url" = "عنوان الخادم غير صالح.";
-"error.unauthorized" = "رمز PIN خاطئ. راجع الإعدادات ← LAN API على سطح المكتب.";
+"error.unauthorized" = "رمز PIN خاطئ. راجع الرمز على الكمبيوتر الذي يعمل عليه خيط.";
 "error.no_such_machine" = "هذه الطابعة ليست في قائمة الورشة.";
 "error.decline_needs_mac" = "رفض الطلب يحتاج الماك.";
 "error.material_required" = "اسم المادة مطلوب.";
@@ -441,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "يعمل من الدفتر · كما في %@";
+"connection.answer_as_of" = "آخر ما أرسله حاسوبك · كما في %@";
 "connection.live_only" = "مباشر من الماك · لا يُحفظ شيء على هذا الهاتف";
 "connection.refresh" = "تحديث";
 
@@ -474,7 +477,7 @@
 "pair.shop.needs_mac" = "يحتاج الماك قريباً";
 "pair.manual.why" = "لماك لا يعلن عن نفسه، أو شبكة تحجب ذلك.";
 "pair.manual.title" = "عنوان الماك";
-"pair.manual.body" = "يعرضهما تطبيق خيط على سطح المكتب، في الإعدادات ← LAN API.";
+"pair.manual.body" = "يعرضهما خيط على الكمبيوتر، في إعدادات الهواتف.";
 "pair.manual.port" = "المنفذ";
 "pair.signed_out" = "سجّل الماك خروج هذا الهاتف. أقرنه من جديد: اضغط «إقران جوال» على الماك وتحقّق من الرقم.";
 "pair.pin.title" = "رمز المالك";
@@ -495,7 +498,7 @@
 "pair.pull.settings" = "الإعدادات";
 "pair.pull.open_orders" = "طلبات مفتوحة";
 "pair.pull.newest_finished" = "أحدث المنتهية";
-"pair.pull.foot" = "لم تُرسل المصروفات وملفات الطباعة والمنتجات وسجل التدقيق وبقية الدفتر. والهاتف يعلم أنها ليست لديه.";
+"pair.pull.foot" = "لم تُرسل المصروفات والمكتبة والمنتجات وسجل التدقيق وبقية الدفتر. والهاتف يعلم أنها ليست لديه.";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "غ متبقٍ";
@@ -503,6 +506,42 @@
 "inventory.search.v2" = "ابحث بالعلامة أو المادة أو اللون…";
 "inventory.whole.count" = "%@ بكرات";
 "inventory.whole.body" = "الهاتف يحتفظ بكل بكرات الورشة.";
+"po.amount" = "المبلغ";
+"po.ap_matched" = "متطابق";
+"po.ap_mismatch" = "غير متطابق";
+"po.ap_record" = "تسجيل في الذمم الدائنة";
+"po.batch_done" = "تم إنشاء %@ أوامر شراء.";
+"po.batch_gen" = "إنشاء طلبات شراء دفعة";
+"po.close_po" = "إغلاق طلب الشراء";
+"po.created_toast" = "تم إنشاء أمر الشراء";
+"po.draft_an_order" = "إنشاء مسودة أمر شراء";
+"po.est_delivery" = "التسليم المتوقع";
+"po.gone" = "لم يعد أمر الشراء هذا في سجلات الورشة، لذلك لم يتغيّر شيء.";
+"po.item_gone" = "العنصر الذي طُلب في أمر الشراء لم يعد موجودًا في المخزون، لذلك لم يُستلم شيء. أعد إضافته أو أغلق الأمر يدويًا.";
+"po.lot" = "الدفعة / اللوط";
+"po.lot_hint" = "الدفعة المختلفة عن دفعة البكرة تُسجَّل بكرةً جديدة، ليسهل تتبّعها عند الاستدعاء.";
+"po.no_amount" = "أدخل الكمية التي وصلت أولاً.";
+"po.no_price" = "لا يحمل هذا الطلب سعراً، لذا لن يُسجَّل أي مصروف عند استلامه.";
+"po.none_needed" = "لا توجد حاجة لطلبات شراء";
+"po.notes" = "ملاحظات";
+"po.on_order" = "قيد الطلب";
+"po.ordered_at" = "تاريخ الطلب";
+"po.qty" = "الكمية";
+"po.qty_received" = "الكمية المستلمة";
+"po.receive" = "تأكيد الاستلام";
+"po.receive_filed" = "اليوم ضمن إقرار ضريبة قيمة مضافة قدّمته بالفعل (%@)، فلا يمكن تسجيل تكلفة هذا التوريد كمصروف اليوم. لم يُستلم شيء؛ ألغِ تقديم الفترة أو حاول مجددًا بعد انتهائها.";
+"po.receive_more" = "استلام المزيد";
+"po.received_so_far" = "المستلم حتى الآن";
+"po.received_toast" = "تم تأكيد استلام أمر الشراء";
+"po.status.draft" = "مسودة";
+"po.sup_inv_amount" = "مبلغ فاتورة المورد";
+"po.sup_inv_date" = "تاريخ فاتورة المورد";
+"po.sup_inv_num" = "رقم فاتورة المورد";
+"po.title" = "أوامر الشراء";
+"po.unsafe_id" = "لا يمكن إرسال معرّف أمر الشراء هذا إلى الكمبيوتر، لذلك لم يُستلم شيء. أكّد استلامه من الكمبيوتر.";
+"po.weight_received" = "الوزن المستلم";
+"po.wifi.draft" = "اتصل بشبكة Wi-Fi الخاصة بالورشة لإنشاء أوامر الشراء.";
+"po.wifi.receive" = "اتصل بشبكة Wi-Fi الخاصة بالورشة لاستلام البضاعة.";
 "common.clear" = "مسح";
 /* Add spool: colour */
 "spool.form.colour" = "اللون";
@@ -547,7 +586,7 @@
 "settings.from_book" = "يعمل من الدفتر";
 "settings.not_sent" = "لم تُرسل: %@.";
 "book.collection.expenses" = "المصروفات";
-"book.collection.printFiles" = "ملفات الطباعة";
+"book.collection.printFiles" = "المكتبة";
 "book.collection.products" = "المنتجات";
 "book.collection.auditLog" = "سجل التدقيق";
 "book.collection.giftCards" = "بطاقات الهدايا";
@@ -569,7 +608,6 @@
 /* Live printer tracking */
 "machines.live" = "مباشر";
 "machines.live.ago" = "قبل %d ث";
-"machines.left_until" = "متبقٍ %1$@ · ينتهي %2$@";
 "order.detail.print_progress" = "تقدّم الطباعة";
 "order.detail.no_estimate" = "لا تقدير بعد — الآلة لم تُبلّغ عنه.";
 "machines.not_published" = "لم ينشر الماك حالة طابعاته على سحابة خيط بعد.";
@@ -582,7 +620,7 @@
 /* Print alerts */
 "settings.notify.print_done" = "انتهاء الطباعة";
 "settings.live_activities" = "الطباعة على شاشة القفل";
-"settings.count_install.hint" = "مرة في اليوم، يُرسل منصّة التطبيق (iOS) وإصداره وقناة إصداره فقط، وهل هذا أول يوم له في هذا الأسبوع أو الشهر أو على الإطلاق. لا معرّف، ولا شيء عن مطبعتك.";
+"settings.count_install.hint" = "مرة في اليوم، يُرسل منصّة التطبيق (iOS) وإصداره وقناة إصداره فقط، وهل هذا أول يوم له في هذا الأسبوع أو الشهر أو على الإطلاق. لا معرّف، ولا شيء عن ورشتك.";
 "settings.count_install" = "احتساب هذا التثبيت (دون هوية)";
 "settings.count_install.owner_only" = "يمكن للمالك وحده تشغيل هذا.";
 "settings.privacy" = "الخصوصية";
@@ -637,7 +675,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "تسجيل دفعة";
-"pay.amount_paid" = "المبلغ المدفوع";
 "pay.method" = "طريقة الدفع";
 "pay.method.cash" = "نقدي";
 "pay.method.mada" = "مدى";
@@ -651,24 +688,24 @@
 "pay.status.partial" = "مدفوع جزئيًا";
 "pay.status.unpaid" = "غير مدفوع";
 "pay.owed" = "متبقٍّ %@";
-"pay.billed" = "المطلوب";
+"pay.billed" = "الإجمالي";
 "pay.total_hint" = "كل ما دُفع على هذا الطلب حتى الآن، لا دفعة اليوم فقط.";
-"pay.received_now" = "المستلم الآن";
-"pay.received_hint" = "المبلغ الذي تستلمه الآن، ويُضاف إلى ما دُفع سابقًا على هذا الطلب.";
-"pay.over_balance" = "المبلغ أكبر من المستحق. الرصيد المتبقي %@.";
+"pay.over_balance" = "المبلغ أكبر من المستحق. المستحق %@.";
 "pay.positive_only" = "أدخل المبلغ المستلم. الاسترداد يسجّله المالك.";
 "pay.not_payable" = "هذا الطلب ملغى أو صدر له إشعار دائن، فلا يُسجَّل عليه دفع.";
 "route.pending_differs" = "ربما حُفظت محاولتك الأخيرة على الماك. أرسلها كما هي أو تحقّق أولًا.";
 "route.in_flight" = "ما زال الحفظ جاريًا على الماك. حاول بعد لحظات.";
 "route.mac_update" = "حدّث خيط على الماك لتتمكّن من ذلك من هاتف المدير.";
 "route.saved_not_shown" = "حُفظ على الماك. اسحب للتحديث لتراه هنا.";
+"route.order_gone" = "هذا الطلب لم يعد موجودًا على الماك.";
+"route.reply_unchecked" = "لم يصل رد واضح من الماك، فلا يعرف هذا الهاتف هل حُفظ التغيير. اسحب للتحديث لتتحقق؛ المحاولة مجددًا ترسل الطلب نفسه، ولن ينفّذه الماك مرتين.";
 "pay.pending_note" = "ربما حُفظت دفعة بقيمة %@ على الماك. تحقّق أولًا.";
 "pay.check" = "تحقّق";
 "pay.resend_same" = "أعد إرسال الدفعة نفسها";
 "pay.not_landed" = "لا يُظهرها الماك بعد: المدفوع على هذا الطلب %@. يمكنك إعادة إرسال الدفعة نفسها.";
 "pay.check_unreachable" = "تعذّر الوصول إلى الماك. إن أعدت الإرسال وكانت قد حُفظت، فستُسجَّل مرتين.";
 "pay.discard_saved" = "حُفظت — تجاهلها";
-"pay.already_saved" = "حُفظت على الماك ✓";
+"pay.already_saved" = "حُفظت على الماك";
 "route.discard" = "حُفظت — تجاهل محاولتي الأخيرة";
 "route.pending_note" = "ربما حُفظت محاولتك الأخيرة على الماك. أرسلها كما هي تمامًا، أو تجاهلها إن رأيتها هناك.";
 "pay.save" = "حفظ الدفعة";
@@ -788,6 +825,7 @@
 "calc.cost" = "التكلفة عليك";
 "calc.keeps" = "ما يبقى لك";
 "calc.overhead" = "المصاريف العامة (التكاليف الثابتة)";
+"calc.overhead_unknown" = "تعذّر حساب المصاريف العامة للورشة، فلا سعر الآن. السعر من دونها سيكون أقل من اللازم. حاول مرة أخرى.";
 "calc.per_piece" = "أين تذهب تكلفة القطعة الواحدة";
 "calc.add_colour" = "أضف خيطًا / لونًا";
 "calc.remove_colour" = "إزالة هذا اللون";
@@ -926,7 +964,7 @@
 "invoice.refused.missing" = "هذا الطلب غير موجود في نسخة الجوال من الدفتر. اسحب الدفتر من جديد على شبكة الورشة.";
 "invoice.refused.quote" = "هذا ما زال عرض سعر، وتصدر فاتورته بعد موافقة العميل.";
 "invoice.refused.cancelled" = "الطلب الملغى ليس له فاتورة.";
-"invoice.refused.not_numbered" = "تحتاج هذه الفاتورة إلى رقمها أولًا. افتحها مرة على الماك أو الكمبيوتر ليعطيها رقمًا، ثم تظهر هنا.";
+"invoice.refused.not_numbered" = "تأخذ هذه الفاتورة رقمها من كمبيوتر الورشة عندما يصله هذا الطلب. شاركها أو اطبعها بعد ذلك.";
 "invoice.refused.failed" = "تعذّر إنشاء الفاتورة. حاول مرة أخرى، أو افتحها على الماك أو الكمبيوتر.";
 
 "api.request_failed" = "فشل الطلب (HTTP %lld)";
@@ -950,12 +988,13 @@
 "quote.decline" = "رفض";
 "quote.decline_q" = "رفض عرض السعر هذا؟";
 "quote.decline_body" = "يخرج من عروض الأسعار ويبقى في السجل طلبًا ملغى.";
+"quote.decline.needs_manager" = "رفض عرض السعر يحتاج إلى هاتف مدير. لم يتغيّر شيء.";
 "licence.not_for_sale" = "غير مرخّص للبيع";
 "licence.nc_line" = "%1$@: ترخيصه لا يسمح ببيع المطبوعات.";
 "licence.expired_line" = "%1$@: انتهى الترخيص المشترى في %2$@.";
 "PUSH_OVERDUE" = "هناك طلبات متأخرة";
 "PUSH_LOW_STOCK" = "الخيوط على وشك النفاد";
-"PUSH_DUE_TODAY" = "هناك طلبات مستحقة اليوم";
+"PUSH_DUE_TODAY" = "هناك طلبات للتسليم اليوم";
 "PUSH_QUOTE_DECISION" = "ردّ عميل على عرض سعر";
 "PUSH_QUOTE_APPROVED" = "وافق عميل على عرض سعر";
 "PUSH_QUOTE_DECLINED" = "رفض عميل عرض سعر";
@@ -1006,7 +1045,7 @@
 "eod.grams" = "%@ غ";
 "eod.hours" = "الساعات المسجلة";
 "eod.finished_list" = "اكتمل اليوم";
-"eod.due_list" = "مستحق اليوم ولم يكتمل";
+"eod.due_list" = "للتسليم اليوم ولم يكتمل";
 "eod.nothing" = "لم يكتمل أي طلب اليوم.";
 /* Edit order */
 "edit.title" = "تعديل";
@@ -1065,6 +1104,7 @@
 "customer.new_order" = "طلب جديد لهذا العميل";
 /* Rush, machine job */
 "orders.rush" = "عاجل";
+"orders.no_match" = "لا نتائج لـ «%@»";
 "machines.job" = "الطلب: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1195,6 +1235,8 @@
 "energy.sub" = "قاسها المقبس الذكي للطابعة";
 "energy.cost" = "الكهرباء";
 "unit.kwh" = "كيلوواط ساعة";
+"unit.ml" = "مل";
+"unit.sheet" = "لوح";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -1383,6 +1425,55 @@
 "job.next.send_to_qc" = "أرسل للفحص";
 "job.next.mark_ready" = "جاهز";
 "job.next.hand_over" = "سلِّم";
+"job.cancel" = "إلغاء الطلب";
+"job.cancel_q" = "إلغاء هذا الطلب؟";
+"job.cancel_body" = "يخرج من قائمة الانتظار ويبقى في السجل طلبًا ملغى. تبقى الدفعات عليه: لإعادة مال، سجّل استردادًا. ضريبة القيمة المضافة لطلب له فاتورة تخرج من فترتها.";
+"job.cancel_keep" = "إبقاء الطلب";
+"job.cancel_on_mac" = "ألغِه على الماك";
+"job.cancel_on_mac.why" = "لا يمكن لهذا الهاتف إلغاء طلب. ألغِه على الماك.";
+"job.cancel.busy" = "ما زال تغيير آخر قيد الحفظ. جرّب إلغاء الطلب بعد لحظة.";
+"job.cancel.not_granted" = "لم يعد بإمكان هذا الهاتف إلغاء الطلبات: سحب المالك هذا الإذن. ألغِه على الماك.";
+"job.cancel.not_cancellable" = "هذا الطلب مُبطل أو عليه إشعار دائن، فلا يمكن إلغاؤه.";
+"job.cancel_qc.why" = "الطلب في فحص الجودة لا يُلغى: سجّل على الماك هل أُتلف أو أُعيدت طباعته أو أُعيد.";
+"qcfail.title" = "تسجيل فشل الفحص";
+"qcfail.what_went_wrong" = "ما الذي حدث؟";
+"qcfail.severity" = "الخطورة";
+"qcfail.major" = "جسيم";
+"qcfail.minor" = "طفيف";
+"qcfail.reason" = "سبب الفشل";
+"qcfail.wasted" = "الخيط المهدور (غ)";
+"qcfail.weight_typed" = "لم يُقس هذا الطبع، فاكتب ما استهلكه. يُخصم الخيط من المخزون.";
+"qcfail.inspector" = "المفتِّش";
+"qcfail.inspector_none" = "—";
+"qcfail.inspector_required" = "اختر المفتِّش";
+"qcfail.severity_required" = "اختر الخطورة";
+"qcfail.settings_changed" = "تغيّرت إعدادات فحص الجودة في الورشة أثناء فتح هذه النافذة. لم يُسجَّل شيء؛ افتحها من جديد.";
+"qcfail.true_cost" = "التكلفة الفعلية";
+"qcfail.filament" = "الخيط";
+"qcfail.machine" = "وقت الآلة";
+"qcfail.power" = "الكهرباء";
+"qcfail.true_note" = "للاطلاع فقط. وقت الآلة والكهرباء محسوبان مسبقًا ضمن مصروفاتك، لذا لا تحسب الأرباح والخسائر إلا الخيط.";
+"qcfail.after_hint" = "أنشئ إعادة طباعة مرتبطة، أو أتلف هذا الطلب. الخيط المهدور مُسجَّل بالفعل كهدر — إعادة الطباعة طلب جديد.";
+"qcfail.who_pays" = "من يتحمّل تكلفة إعادة الطباعة؟";
+"qcfail.cost_shop" = "الورشة (بدون رسوم — عيب لدينا)";
+"qcfail.cost_billable" = "العميل (قابل للفوترة — تغيير المواصفات/الملف)";
+"qcfail.reprint" = "إعادة طباعة";
+"qcfail.scrap" = "إتلاف";
+"qcfail.not_in_qc" = "لم يعد هذا الطلب في انتظار الفحص، فلا يمكن تسجيل فشل عليه. لم يتغيّر شيء.";
+"qcfail.scrapped" = "أُتلف هذا الطلب بعد فحص لم ينجح، فلا يمكن تسجيل فشل آخر عليه. لم يتغيّر شيء.";
+"qcfail.already_failed" = "فشل هذا الطلب في هذا الفحص مسجّل من قبل، فلا يمكن تسجيل فشل آخر عليه. لم يتغيّر شيء.";
+"qcfail.on_mac" = "سجّل فشل الفحص على الماك";
+"qcfail.on_mac.why" = "لا يستطيع هذا الهاتف تعديل الدفتر. سجّل الفشل على الماك.";
+"qcfail.reprint_on_computer" = "يُسجَّل هذا على الكمبيوتر الذي يحفظ الدفتر. إعادة الطباعة طلب جديد بسعره، فأنشئها هناك.";
+"qcfail.too_heavy" = "هذا أكثر من الخيط الذي يمكن أن يستهلكه هذا الطبع. أدخل %@ غ على الأكثر.";
+"qcfail.inspector_gone" = "لم يعد هذا المفتِّش ضمن الفريق. اختر شخصًا آخر.";
+"job.handover_q" = "كيف استلمه %@؟";
+"job.handover_q.nobody" = "كيف استلمه العميل؟";
+"job.handover_body" = "«تم التسليم» يجعله مُسلَّمًا اليوم. «الشحن» يسجّل شركة الشحن ورقم التتبع.";
+"job.handover.handed" = "تم التسليم";
+"job.handover.ship" = "الشحن…";
+"job.handover.not_now" = "ليس الآن";
+"job.handover.refused" = "لا يُسلَّم إلا طلب مكتمل.";
 "job.next.resume" = "استئناف";
 "job.next.done" = "منتهٍ ومدفوع";
 "job.next.none" = "لا شيء للقيام به";
@@ -1394,10 +1485,10 @@
 "job.section.parts" = "القطع";
 "job.section.money" = "المال";
 "job.section.activity" = "النشاط";
-"job.money.price" = "السعر";
+"job.money.price" = "الإجمالي";
 "job.money.paid" = "المدفوع";
-"job.money.owing" = "المتبقي";
-"job.money.owing_overdue" = "المتبقي · متأخر";
+"job.money.owing" = "مستحق";
+"job.money.owing_overdue" = "مستحق · متأخر";
 "job.parts.on_machine" = "على %@";
 "job.money.quote_sent" = "أُرسل";
 /* Settings in groups (S2) */
@@ -1413,8 +1504,60 @@
 "settings.phones_wifi" = "الهواتف وWi-Fi";
 "settings.cloud.sub" = "المزامنة وصفحات العملاء";
 "settings.help" = "المساعدة";
+"beta.row" = "الإبلاغ عن مشكلة أو فكرة…";
+"beta.row.sub" = "شكرًا لمساعدتك في النسخة التجريبية";
+"beta.title" = "الإبلاغ عن مشكلة أو فكرة";
+"beta.send" = "إرسال";
+"beta.app" = "التطبيق";
+"beta.app.value" = "خيط للآيفون · %@ · %@";
+"beta.kind" = "النوع";
+"beta.kind.bug" = "مشكلة";
+"beta.kind.idea" = "فكرة";
+"beta.kind.wording" = "صياغة";
+"beta.what" = "ماذا حدث؟";
+"beta.what.prompt" = "ما الذي فعلته، وما الذي توقعته، وما الذي حدث بدلًا منه.";
+"beta.shot.add" = "إضافة لقطة شاشة";
+"beta.shot.sub" = "اختياري. تُرسل الصورة التي تختارها فقط.";
+"beta.shot.head" = "لقطة الشاشة";
+"beta.shot.remove" = "إزالة";
+"beta.shot.check" = "تأكد من خلوّها من بيانات العملاء الخاصة: الأسماء وأرقام الهواتف والعناوين والأسعار التي عرضتها.";
+"beta.shot.another" = "اختيار أخرى";
+"beta.helpers.name" = "الاسم في قائمة المساعدين";
+"beta.helpers.note" = "نسأل عنه مرة واحدة في أول بلاغ. حروف وأرقام ومسافات، من 2 إلى 24.";
+"beta.github" = "اسم المستخدم في GitHub";
+"beta.optional" = "اختياري";
+"beta.github.show" = "إظهاره في قائمة المساعدين";
+"beta.you" = "%@ · في قائمة المساعدين";
+"beta.proof.head" = "ربط اسمك في GitHub";
+"beta.proof.body" = "انشر هذا في GitHub لربط اسمك، في أي مشكلة أو تعليق في KhaytApp/Khayt:";
+"beta.copy" = "نسخ";
+"beta.proof.wait" = "بانتظار النشر. تُحتسب بلاغاتك في كل الأحوال.";
+"beta.page_link" = "كيف نشكر المساعدين في النسخة التجريبية";
+"beta.thanks" = "شكرًا لك";
+"beta.thanks.body" = "وصلنا بلاغك. نقرأ كل بلاغ.";
+"beta.closes.open" = "مفتوح حتى تخرج سحابة خيط من النسخة التجريبية";
+"beta.closes.on" = "مفتوح حتى %@";
+"beta.open_page" = "فتح صفحة الويب";
+"beta.unverified.title" = "أكّد بريدك الإلكتروني أولًا";
+"beta.unverified.body" = "أرسلت لك سحابة خيط رابطًا عند التسجيل. أو أرسل هذا البلاغ من صفحة الويب بدلًا من ذلك.";
+"beta.unverified.resend" = "إرسال الرابط مرة أخرى";
+"beta.unverified.sent" = "تم الإرسال. تحقق من بريدك الإلكتروني.";
+"beta.copied.title" = "نسخنا بلاغك";
+"beta.copied.body" = "البلاغ داخل التطبيق غير متاح الآن. نصّك في الحافظة: الصقه في الصفحة التي ستُفتح.";
+"beta.err.web" = "أرسل هذا البلاغ من صفحة الويب.";
+"beta.err.text" = "اكتب 10 أحرف على الأقل (4000 على الأكثر).";
+"beta.err.handle" = "استخدم من 2 إلى 24 حرفًا أو رقمًا أو مسافة لاسمك في القائمة.";
+"beta.err.github" = "هذا ليس اسم مستخدم في GitHub: حروف وأرقام وشرطات، حتى 39.";
+"beta.err.invalid" = "تعذّر على سحابة خيط قراءة البلاغ. راجعه وأرسله مرة أخرى.";
+"beta.err.handle_taken" = "هذا الاسم لمساعد آخر. اختر اسمًا غيره.";
+"beta.err.github_taken" = "ربط مساعد آخر اسم GitHub هذا.";
+"beta.err.shot_large" = "لقطة الشاشة كبيرة جدًا. اختر واحدة أصغر.";
+"beta.err.shot_type" = "اختر صورة JPEG أو PNG.";
+"beta.err.rate" = "بلاغات كثيرة الآن. حاول مرة أخرى بعد %d دقيقة.";
+"beta.err.error" = "تعذّر على سحابة خيط استلام البلاغ. لم يضع شيء مما كتبته: حاول مرة أخرى بعد قليل.";
 "settings.diag.sub" = "ما يحمله هذا الهاتف، وآخر المزامنات";
 "settings.diag.syncs" = "آخر المزامنات";
+"settings.community" = "انضم إلى مجتمع خيط";
 "state.paired" = "مقترن";
 "state.away" = "بعيد";
 "state.unproven" = "لم يُثبت";
@@ -1461,7 +1604,7 @@
 "tile.machines" = "على الآلات";
 "tile.machines.value" = "%1$d من %2$d";
 "tile.machines.sub" = "تطبع الآن";
-"needs.due_week" = "مستحق هذا الأسبوع";
+"needs.due_week" = "للتسليم هذا الأسبوع";
 "needs.this_year" = "%@ هذه السنة";
 "needs.owed" = "%@ مستحق";
 "needs.count" = "%d أمر يحتاجك.";
@@ -1594,14 +1737,13 @@
 "floor.today.next.none" = "لا شيء في الانتظار.";
 "floor.today.no_money.operator" = "لا مبالغ في هذه الشاشة: هاتف المشغّل لا يتلقى أسعارًا.";
 "floor.today.no_money.viewer" = "لا مبالغ في هذه الشاشة: هاتف المشاهد لا يتلقى أسعارًا.";
-"floor.today.done_at" = "ينتهي %@";
 "floor.today.due" = "موعده %@";
 "floor.job.banner.operator" = "مشغّل: يمكنك تقديم هذا الطلب وإضافة ملاحظات أو صور. السعر والعميل يبقيان على الماك.";
 "floor.job.banner.viewer" = "مشاهد: يمكنك رؤية هذا الطلب دون تغيير شيء. السعر والعميل يبقيان على الماك.";
 "floor.printers.banner.viewer" = "هاتف مشاهد: ترى كل ما في الورشة ولا تغيّر شيئًا.";
 "floor.printers.no_controls" = "لا أزرار إيقاف مؤقت أو إيقاف أو كاميرا: المشاهد لا يملك صلاحية التحكم بالطابعات.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "خيط مضبوط على عدم الاتصال بالإنترنت. هذا الإجراء يحتاج إلى %@.";
+"outbound.blocked.offline" = "خيط مضبوط على عدم إجراء أي اتصال بالإنترنت. هذا الإجراء يحتاج إلى %@.";
 "outbound.blocked.settings-unknown" = "خيط قيد التشغيل. حاول مرة أخرى بعد لحظة.";
 "outbound.purpose.cloud" = "سحابة خيط";
 "outbound.purpose.lookups" = "عمليات البحث";
@@ -1639,7 +1781,7 @@
 "intake.remind.alert.hidden" = "طلب عميل ينتظر ردّك.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "استخدام الإنترنت";
-"internet.switch" = "عدم الاتصال بالإنترنت";
+"internet.switch" = "عدم إجراء أي اتصال بالإنترنت";
 "internet.state.allowed" = "مسموح";
 "internet.state.kept" = "مُبقى";
 "internet.state.blocked" = "محظور";
@@ -1680,6 +1822,44 @@
 "printer.why.read_only" = "الماك يعرض الورشة التجريبية، ولا يمكن تغييرها.";
 "printer.why.not_saved" = "تعذّر على الماك حفظه الآن. حاول مجددًا.";
 "printer.why.role" = "دور هذا الهاتف لا يسمح بذلك. اسأل المالك.";
+"send.title" = "إرسال إلى الطابعة";
+"send.printer" = "الطابعة";
+"send.file" = "الملف";
+"send.no_printers" = "لا توجد آلة متصلة بطابعة. أضف الاتصال من إعدادات الآلة على الماك.";
+"send.no_files" = "لا يوجد ملف مُقطّع بجانب نماذج هذا الطلب. قطّعه على الماك ثم أرسله.";
+"send.loading" = "جارٍ سؤال الماك…";
+"send.start" = "ابدأ الطباعة عند وصول الملف";
+"send.start.off_note" = "مطفأ: ينتظر الملف على الطابعة. ابدأه من هناك، أو شغّل هذا.";
+"send.only" = "إرسال";
+"send.and_print" = "إرسال وطباعة";
+"send.ask.title" = "بدء الطباعة على %@؟";
+"send.ask.body" = "يجب أن تكون الطاولة فارغة. تبدأ الطابعة فور وصول الملف.";
+"send.ask.start" = "ابدأ الطباعة";
+"send.file.model" = "نموذج: قطّعه على الماك أولًا";
+"send.file.sliced" = "قُطّع %@";
+"send.file.left_out" = "لم يُعرض: %@ غيرها. افتح خيط على شبكة الورشة لترى كل الملفات.";
+"send.checks.warn" = "نبّه الماك إلى هذا الملف على هذه الطابعة. راجعه قبل الإرسال.";
+"send.checks.ok" = "✓ لا مشكلات مع هذه الطابعة";
+"send.sending" = "جارٍ الإرسال إلى %@…";
+"send.done.sent" = "أُرسل إلى %@. ابدأ الطباعة من الطابعة عند الاستعداد.";
+"send.done.printing" = "أُرسل إلى %@ وبدأت الطباعة.";
+"send.why.not_idle" = "الطابعة ليست خاملة، فلا يمكن بدء الطباعة من الهاتف. يمكن إرسال الملف مع ذلك.";
+"send.why.bed_not_clear" = "انتهت طباعة على هذه الطابعة بعد آخر إفراغ للطاولة. أكّد أن الطاولة فارغة أولًا.";
+"send.why.bed_unknown" = "لم يؤكد أحد أن طاولة هذه الطابعة فارغة. أكّد ذلك أولًا.";
+"send.why.blocked" = "لن يرسل الماك هذا الملف إلى هذه الطابعة. افتح الطلب على الماك لمعرفة السبب.";
+"send.why.not_sliced" = "هذا نموذج وليس ملفًا مُقطّعًا. قطّعه على الماك أولًا.";
+"send.why.wrong_kind" = "لا تستطيع هذه الطابعة تشغيل ملف ‎.%@‎.";
+"send.why.unsupported" = "إرسال ملف إلى هذا النوع من الطابعات غير مدعوم بعد.";
+"send.why.no_file" = "لم يعد هذا الملف بجانب الطلب على الماك. اختره مرة أخرى.";
+"send.why.no_job" = "لا يوجد هذا الطلب على الماك.";
+"send.why.changed" = "أُرسل هذا الطلب من قبل باختيارات أخرى. أغلق هذا وحاول مرة أخرى.";
+"send.why.failed" = "لم يصل الملف إلى الطابعة. لم يبدأ شيء.";
+"send.why.interrupted" = "أُغلق الماك أثناء الإرسال. تحقّق من الطابعة قبل الإرسال مرة أخرى.";
+"send.why.unknown_send" = "لم يعد الماك يعرف هذا الإرسال.";
+"send.why.stale" = "وصل أمر البدء إلى الماك متأخرًا، فلم يُرسل شيء.";
+"send.why.unreadable" = "تعذّرت قراءة رد الماك. لا يُعرف أن شيئًا أُرسل.";
+"send.why.no_computer" = "افتح خيط على شبكة الورشة مرة واحدة ليتعرّف على الماك، ثم أرسل من هنا.";
+"send.try_again" = "حاول مرة أخرى";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "الجوالات المقترنة";
@@ -1753,7 +1933,7 @@
 "tray.why.changed" = "تغيّرت البطاقة في هذا الرأس، فلم يُربط شيء. هذا ما فيه الآن.";
 "tray.why.no_answer" = "لم يُجب الماك. هذا ما يعرضه الآن؛ تحقّق قبل المحاولة مجددًا.";
 "tray.why.no-spool" = "تلك البكرة لم تعد على الرف.";
-"tray.why.tag-unusable" = "البطاقة لا تذكر نوع الفتيل، فلا يمكن إنشاء بكرة منها.";
+"tray.why.tag-unusable" = "البطاقة لا تذكر نوع الخيط، فلا يمكن إنشاء بكرة منها.";
 "tray.why.printer-unreachable" = "تعذّر على الماك الوصول إلى الطابعة.";
 "tray.why.read-only" = "الماك يعرض الورشة التجريبية، ولا يمكن تغييرها.";
 "tray.why.not-saved" = "تعذّر على الماك حفظه الآن. حاول مجددًا.";
@@ -1809,6 +1989,19 @@
 "move.unconfirmed.unknown" = "لم يردّ الماك في الوقت المحدد. ربما حُفظ النقل؛ اسحب للتحديث للتأكد.";
 "move.already_on_mac" = "كان الماك قد نقل هذا الطلب من قبل، فلم يُخصم شيء آخر من المخزون.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "معرض الأعمال";
+"portfolio.partial" = "يحمل هذا الهاتف أحدث الطلبات المنجزة. صور الأعمال الأقدم على الماك.";
+"portfolio.empty.title" = "لا صور بعد";
+"portfolio.empty.body" = "أضف صورة من صفحة طلب منجز، أو دع الطابعة تلتقط صورة عند انتهاء الطباعة.";
+"portfolio.no_match" = "لا صور لطلبات تطابق «%@».";
+"portfolio.search" = "ابحث في الطلبات والعملاء";
+"portfolio.search.jobs" = "ابحث في الطلبات";
+"portfolio.source.printer" = "التقطتها الطابعة عند انتهاء الطباعة";
+"portfolio.source.shop" = "أُضيفت في الورشة";
+"portfolio.source.phone" = "التُقطت بهاتف";
+"portfolio.open_job" = "فتح الطلب";
+"portfolio.finished" = "أُنجز %@";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "إشعار دائن…";
 "reversal.credit.title" = "إشعار دائن";
@@ -1821,7 +2014,6 @@
 "reversal.credit.room" = "يمكن إصدار إشعار دائن بما يصل إلى %@.";
 "reversal.credit.generate" = "إنشاء إشعار دائن";
 "reversal.credit.nothing_left" = "لم يبقَ شيء لإشعار دائن على هذا الطلب.";
-"reversal.credit.changed" = "تغيّر هذا الطلب على الماك منذ فتحته: يمكن الآن إصدار إشعار دائن بمبلغ %@ فقط. لم يُصدر شيء. راجع المبلغ وحاول مرة أخرى.";
 "reversal.credit.voided_meanwhile" = "أُلغيت هذه الفاتورة على الماك، فلا يمكن إصدار إشعار دائن لها. لم يُصدر شيء.";
 "reversal.credit.no_invoice_meanwhile" = "لم تعد لهذا الطلب فاتورة على الماك (أُلغيت أو أُعيدت إلى عرض سعر)، فلا يمكن إصدار إشعار دائن لها. لم يُصدر شيء.";
 "reversal.void.menu" = "إلغاء الفاتورة…";
@@ -1961,6 +2153,68 @@
 "import.send" = "إرسال";
 "import.waiting.unconfirmed" = "بانتظار أن يتحقق هذا الـ iPhone من الماك. لا يُرسل شيء حتى ذلك الحين.";
 "cloud.waiting_for_mac.line" = "أُجريت على نسخة أقدم من التي في سحابة خيط. يتحقق منها الماك عندما يصل إليه هذا الـ iPhone.";
+"cloud.team.title" = "الفريق";
+"cloud.team.sub" = "الأعضاء والدعوات والأجهزة";
+"cloud.team.cameras" = "يمكنه مشاهدة الكاميرات";
+"cloud.team.cameras_always" = "يمكنه مشاهدة الكاميرات دائمًا";
+"cloud.team.you" = "%@ (أنت)";
+"cloud.team.not_verified" = "لم يُتحقَّق منه";
+"cloud.team.note" = "يمكن للمشاهد متابعة كاميرا طابعة واحدة في كل مرة من خارج الورشة. إيقاف المفتاح يوقف الكاميرا لديه فورًا.";
+"cloud.team.owner_only" = "المالك وحده يمكنه تغيير من يشاهد الكاميرات.";
+"cloud.team.gone" = "لم يعد هذا الشخص ضمن الفريق.";
+"cloud.team.failed" = "لم تحفظ سحابة خيط ذلك. حاول مرة أخرى.";
+"cloud.team.is_owner" = "المالك يمكنه مشاهدة الكاميرات دائمًا.";
+"cloud.team.offline" = "تعذّر الوصول إلى سحابة خيط. تحقّق من الاتصال وحاول مرة أخرى.";
+"cloud.team.server" = "حدثت مشكلة في سحابة خيط. حاول مرة أخرى بعد قليل.";
+"cloud.team.remove" = "إزالة";
+"cloud.team.remove_title" = "إزالة هذا العضو؟";
+"cloud.team.remove_body" = "يفقد %@ الوصول الآن، ويُسجَّل خروج كل جهاز دخل بذلك الحساب.";
+"cloud.team.invite_title" = "دعوة";
+"cloud.team.email" = "البريد الإلكتروني";
+"cloud.team.invite" = "دعوة";
+"cloud.team.invite_hint" = "يصلهم رمز بالبريد صالح 7 أيام. يستطيع المشاهد قراءة بيانات الورشة دون تغييرها — استخدمه لخادم المتجر.";
+"cloud.team.invited" = "تمت دعوة %@. الرمز في طريقه بالبريد.";
+"cloud.team.invited_no_mail" = "تمت دعوة %@، لكن سحابة خيط لم تتمكن من إرسال البريد. اطلب منهم التسجيل بهذا العنوان.";
+"cloud.team.devices_title" = "الأجهزة المسجّل دخولها";
+"cloud.team.devices_explain" = "كل مفتاح يصل إلى هذه الورشة في سحابة خيط، ومتى استُخدم آخر مرة. سجّل خروج أي مفتاح لا تعرفه.";
+"cloud.team.devices_shop_key" = "مفتاح الورشة نفسه";
+"cloud.team.devices_since" = "منذ %@";
+"cloud.team.devices_last_used" = "آخر استخدام %@";
+"cloud.team.devices_never_used" = "لم يُستخدم";
+"cloud.team.devices_this_iphone" = "هذا الآيفون";
+"cloud.team.sign_out" = "تسجيل الخروج";
+"cloud.team.sign_out_title" = "تسجيل خروج هذا الجهاز؟";
+"cloud.team.sign_out_body" = "يتوقف مفتاحه عن العمل فوراً. ولاستخدام سحابة خيط مجدداً عليه تسجيل الدخول.";
+"cloud.team.leave" = "مغادرة هذه الورشة";
+"cloud.team.leave_title" = "مغادرة هذه الورشة؟";
+"cloud.team.leave_body" = "تفقد الوصول الآن، ويُسجَّل خروج هذا الآيفون من الورشة في سحابة خيط. يستطيع المالك دعوتك مجدداً.";
+"cloud.team.leave_action" = "مغادرة";
+"cloud.team.reason.role" = "لا يفعل ذلك إلا مالك الورشة أو مدير.";
+"cloud.team.reason.owner_only" = "لا يستطيع إلا مالك الورشة إزالة مدير، أو جعل أحدٍ مديرًا، أو إلغاء ذلك.";
+"cloud.team.reason.manager_device" = "لا يسجّل خروج جهاز مدير إلا مالك الورشة.";
+"cloud.team.reason.owner_device" = "لا يسجّل خروج أجهزة المالك إلا مالك الورشة.";
+"cloud.team.reason.owner" = "لا يمكن إزالة مالك الورشة ولا تغيير دوره، ولا يمكنه مغادرة الورشة.";
+"cloud.team.reason.self" = "هذا أنت. للمغادرة استخدم «مغادرة هذه الورشة»، ولتسجيل خروج هذا الآيفون استخدم سحابة خيط.";
+"cloud.team.reason.email" = "لا يبدو هذا عنوان بريد إلكتروني.";
+"cloud.team.reason.not_member" = "لم يعد ضمن فريق هذه الورشة.";
+"cloud.team.reason.shop_key" = "لا يمكن تسجيل خروج مفتاح الورشة نفسه من هنا.";
+"cloud.team.reason.no_device" = "سُجّل خروج هذا الجهاز من قبل.";
+"cloud.team.reason.invite_shop" = "أرسلت هذه الورشة دعوات كثيرة حالياً. حاول لاحقاً.";
+"cloud.team.reason.invite_recipient" = "تلقّى %@ دعوات كثيرة حالياً. حاول لاحقاً.";
+"cloud.team.reason.invite_elsewhere" = "لدى %@ دعوة قائمة من ورشة أخرى على سحابة خيط. اطلب منهم قبولها أو رفضها أولًا؛ تنتهي بعد 7 أيام.";
+"cloud.team.reason.wrong_password" = "كلمة المرور هذه غير صحيحة.";
+"cloud.team.reason.too_many" = "محاولات كثيرة. انتظر بضع دقائق ثم حاول مجدداً.";
+"cloud.team.role_menu" = "الدور";
+"cloud.team.role_viewer_title" = "جعل %@ مشاهدًا؟";
+"cloud.team.role_viewer_body" = "يستطيع المشاهد قراءة بيانات الورشة دون تغييرها، ولن يتمكن بعد الآن من مشاهدة الكاميرات.";
+"cloud.team.role_viewer_action" = "اجعله مشاهدًا";
+"cloud.team.role_manager_title" = "جعل %@ مديرًا؟";
+"cloud.team.role_manager_body" = "يستطيع المدير دعوة المشغّلين والمشاهدين وإزالتهم، وتغيير أدوارهم، وتسجيل خروج أجهزتهم.";
+"cloud.team.role_manager_action" = "اجعله مديرًا";
+"cloud.team.owner_told" = "يصل إلى مالك الورشة بريد كلما أزلت أحدًا أو سجّلت خروج جهاز أو غيّرت دورًا.";
+"cloud.team.reason.bad_role" = "لا يمكن منح هذا الدور هنا. للورشة مالك واحد دائمًا.";
+"cloud.team.reason.changed" = "غيّر شخص آخر دور هذا العضو للتو. هذا هو الفريق كما هو الآن.";
+"cloud.team.reason.role_change" = "غيّرت هذه الورشة الأدوار مرات كثيرة الآن. حاول لاحقًا.";
 "expense.refused.bad_date" = "هذا التاريخ ليس يومًا حقيقيًا. اختر تاريخ الإيصال. لم يُحفظ شيء.";
 "exp.date.label" = "تاريخ الإيصال";
 "exp.date.not_real" = "هذا التاريخ ليس يومًا حقيقيًا. اختر تاريخ الإيصال.";
@@ -1982,6 +2236,7 @@
 "pair.sample.unsent_unknown" = "تعذّر على هذا الـ iPhone عدّ تعديلاته غير المرسلة. سجّل الخروج أولاً من الإعدادات لفتح الورشة التجريبية.";
 "sync.unreadable_reply" = "تعذّرت قراءة رد الماك، لذا لا يُحتسب شيء كمُرسَل. تبقى التعديلات على هذا الـ iPhone وتُرسل مرة أخرى.";
 "diag.outcome.skipped_other_shop" = "تُخطّي: ماك ورشة أخرى";
+"diag.camera_awake" = "آخر طلب لإبقاء الكاميرا تعمل";
 "sameshop.action" = "الورشة نفسها؟";
 "sameshop.title" = "هل هذه الورشة نفسها؟";
 "sameshop.message" = "تعديلات هذا الـ iPhone تخص %1$@. الماك الذي اقترنت به، «%2$@»، يحفظ %3$@.";
@@ -2037,15 +2292,246 @@
 "pay.price_now" = "السعر الآن";
 "pay.already_paid" = "المدفوع";
 "pay.price_below_gone" = "تغيّر الطلب منذ أن سُئلت. راجع الأرقام واحفظ مرة أخرى.";
-"pay.refund_exactly" = "الفرق بالضبط. يبقى مستحقًا للعميل حتى يُسجَّل هذا.";
-"pay.refund_not_now" = "ليس الآن: أبقِه مستحقًا للعميل";
+"pay.refund_exactly" = "الفرق بالضبط. يبقى في رصيد العميل حتى يُسجَّل هذا.";
+"pay.refund_not_now" = "ليس الآن: أبقِه كرصيد للعميل";
 "pay.above_price" = "مدفوع فوق السعر";
-"pay.above_price_sub" = "خُفّض السعر بعد الدفع. لا شيء مستحق للعميل بعد.";
-"pay.owed_back" = "مستحق للعميل";
+"pay.above_price_sub" = "خُفّض السعر بعد الدفع. لم يُحفظ شيء منه في رصيد العميل بعد.";
+"pay.owed_back" = "رصيد العميل";
 "pay.owed_back_sub" = "محفوظ للعميل، لإرجاعه أو نقله إلى طلب آخر.";
 "pay.record_refund" = "تسجيل الاسترداد…";
-"pay.refund_refused" = "لا يمكن تسجيل هذا الاسترداد: إنه أكثر مما يحفظه هذا الطلب للعميل.";
+"pay.refund_refused" = "لا يمكن تسجيل هذا الاسترداد: إنه أكثر مما يحفظه هذا الطلب في رصيد العميل.";
 "pav.refund_amount" = "المبلغ المُسترد";
 "pav.refund_date" = "تاريخ الاسترداد";
 "pav.refund_method" = "طريقة الاسترداد";
 "pav.refund_save" = "تسجيل الاسترداد";
+
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "خطة الدفع";
+"ppd.due" = "تستحق {date}";
+"ppd.amount" = "المبلغ";
+"ppd.due_date" = "تاريخ الاستحقاق";
+"ppd.method" = "طريقة الدفع";
+"ppd.date" = "تاريخ الدفع";
+"ppd.paid_recorded" = "دُفعت {date} · {method}";
+"ppd.paid_legacy" = "عُلّمت مدفوعة {date} (لا دفعة مسجّلة)";
+"ppd.not_paid" = "لم تُدفع بعد";
+"ppd.record" = "تسجيل دفعة";
+"ppd.record_title" = "تسجيل {amount}";
+"ppd.record_hint" = "تُسجَّل الدفعة على الطلب كما في «تسجيل دفعة»، ويُعلَّم هذا الصف مدفوعًا.";
+"ppd.empty" = "لا دفعات مخطط لها بعد.";
+"ppd.adds_up" = "الدفعات غير المدفوعة مجموعها {open}؛ والمستحق {owed}.";
+"ppd.monthly" = "ثلاث دفعات شهرية";
+"ppd.add" = "إضافة دفعة";
+"ppd.left" = "المتبقي للتحصيل";
+"ppd.reopened" = "كانت مغطاة، لكن المال وراءها صُحّح، فعادت مستحقة";
+"ppd.covered" = "مدفوعة بمال مسجّل على الطلب";
+"ppd.cover" = "مغطاة بدفعة مسجّلة";
+"ppd.outside" = "سُجّل {amount} خارج الخطة؛ ويسدد أقدم الدفعات أولًا.";
+"inst.replace_q" = "استبدال الأقساط الحالية؟";
+"inst.note" = "ملاحظة";
+"plan.menu" = "خطة الدفع…";
+"plan.owed_line" = "{job} · المستحق {owed}";
+"plan.payments" = "الدفعات";
+"plan.too_much" = "أكثر من المستحق";
+"plan.trim" = "قلّصها إلى المستحق";
+"plan.edit" = "تعديل";
+"plan.locked" = "مدفوعة ومقفلة";
+"plan.line" = "دُفعت {paid} من {total} · التالية {amount} في {date}";
+"plan.line_done" = "دُفعت {paid} من {total}";
+"ppd.no_base_q" = "أُنشئت هذه الخطة قبل أن يحفظ خيط نقطة بدايتها. هل تضبطها على {amount} (المدفوع ناقص الدفعات المدفوعة) وتتابع؟";
+"ppd.no_base_ok" = "اضبط وتابع";
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "لا يغيّر رابط الدفع إلا المالك أو المدير.";
+"paylink.remove_q" = "إزالة رابط الدفع؟";
+"paylink.remove_msg" = "لن يرى العملاء أزرار الدفع على صفحتهم بعد الآن.";
+"paylink.failed" = "لم تقبل سحابة خيط التغيير. حاول مرة أخرى.";
+"paylink.signed_out" = "رابط الدفع محفوظ على سحابة خيط. سجّل الدخول لرؤيته أو ضبطه.";
+"paylink.sub" = "أزرار الدفع على صفحة عميلك";
+"paylink.title" = "رابط الدفع";
+"paylink.url" = "الرابط";
+"paylink.label" = "التسمية (اختياري)";
+"paylink.note" = "الصق رابط https من مزوّد الدفع لديك. يُستبدل {amount} في الرابط بالمبلغ المستحق. تعرض صفحة العميل بجانبه «ادفع العربون» أو «ادفع المتبقي» أو «ادفع».";
+"paylink.saved" = "تم الحفظ.";
+"paylink.removed" = "تمت الإزالة.";
+"paylink.remove" = "إزالة";
+"paylink.save" = "حفظ";
+
+/* A change over the Mac's 1 MB body cap (security review, Dec 9). */
+"sync.too_big" = "أحد التغييرات أكبر من أن يُرسل إلى الماك دفعة واحدة (أكثر من 1 ميغابايت). يبقى على هذا الهاتف؛ صغّره أو أجرِه على الماك.";
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "نفّذ هذا على الماك: دفعت بطاقة هدية جزءًا منه.";
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "كاميرا %@";
+"camera.live.hint" = "تفتحها بحجم أكبر، مباشرة";
+"camera.away.live.mac" = "مباشر من الماك · %@ · اضغط لعرض أكبر";
+"camera.away.live.computer" = "مباشر من الكمبيوتر · %@ · اضغط لعرض أكبر";
+"camera.away.stale.mac" = "آخر لقطة من الماك · %@ · لا تتحدّث";
+"camera.away.stale.computer" = "آخر لقطة من الكمبيوتر · %@ · لا تتحدّث";
+"camera.away.not_sending.mac" = "الماك لا يرسل الكاميرا الآن. افتح خيط على الماك، أو انظر مجدداً عبر شبكة الورشة.";
+"camera.away.not_sending.computer" = "الكمبيوتر لا يرسل الكاميرا الآن. افتح خيط على الكمبيوتر، أو انظر مجدداً عبر شبكة الورشة.";
+"camera.away.asking" = "نسأل مجدداً كل 30 ثانية";
+"camera.away.not_for_you" = "لم يفعّل صاحب الورشة الكاميرات لك خارج الورشة.";
+"camera.away.busy" = "كاميرات الورشة مشغولة الآن. حاول مجدداً بعد قليل.";
+"camera.away.try_again" = "حاول مجدداً";
+"camera.away.on_wifi" = "على شبكة الورشة تظهر الكاميرا كالمعتاد.";
+"camera.away.unreachable" = "لم تستجب سحابة خيط، فلا يمكن عرض الكاميرا خارج الورشة الآن.";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "تنتهي ⁨%@⁩";
+"ends_at.tomorrow" = "غدًا ⁨%@⁩";
+"machines.time_left" = "متبقٍ %@";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "دُفع {amount} زيادةً على الفاتورة بعد تغيير السعر على جهاز آخر ({date}). وهو محفوظ في رصيد العميل حالياً.";
+"above.ask_again" = "دُفع {amount} زيادةً على الفاتورة مرة أخرى بعد تغيير السعر على جهاز آخر ({date})، وقد سُوّي التغيير نفسه من قبل. ردّه للعميل، أو احفظه كرصيد للعميل.";
+"above.refund" = "أرجِع {amount}…";
+"above.keep" = "أبقِه كرصيد للعميل";
+"above.not_kept" = "تعذّر حفظ المبلغ في رصيد العميل الآن، فيبقى على الطلب. حاول مرة أخرى، أو صحّح الدفعة من نافذة الدفع.";
+"above.plan_held" = "تسجّل خطة الدفع لهذا الطلب {amount} أكثر من فاتورته الجديدة ({date}). هل تُبقي الفرق في رصيد العميل؟";
+"above.plan_keep" = "أبقِ {amount} كرصيد للعميل";
+"above.plan_not_now" = "ليس الآن";
+"above.plan_base" = "بدأت هذه الخطة بمبلغ مدفوع أكبر من الفاتورة الجديدة، فلا تستطيع أقساطها استيعاب الفرق. يبقى السؤال على الطلب.";
+"above.plan_recorded" = "خطة الدفع لهذا الطلب تسجّل مدفوعًا أكثر من ذلك. صحّح دفعات الخطة أولًا.";
+"above.changed" = "تغيّر هذا منذ عرضه: غيّر جهاز آخر السعر أو الدفعة. لم يُسجَّل شيء، ويظهر الآن كما هو.";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "هذه الدفعة";
+"pay.above_bill_by" = "زيادةً على الفاتورة بمبلغ %@";
+"pay.paid_in_full" = "دفع المبلغ كاملًا";
+"pay.correct_total" = "تصحيح إجمالي المدفوع";
+"pay.total_paid_so_far" = "إجمالي المدفوع حتى الآن";
+"pay.back_to_this_payment" = "تسجيل دفعة جديدة بدلًا من ذلك";
+"pay.over_owed_now" = "هذا أكثر من المستحق (%@).";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "اختر ماك آخر";
+"pair.copy_failed.title" = "تعذر نسخ دفتر الورشة";
+"pair.copy_failed.body" = "تم الاقتران، لكن دفتر الورشة لم يصل إلى هذا الهاتف. من دونه لا يعرض الهاتف شيئًا بعيدًا عن الماك.";
+"pair.copy_failed.retry" = "حاول مرة أخرى";
+"pair.copy_failed.continue" = "المتابعة من دونه";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "سينتقل %1$@ إلى %2$@";
+"move.undo" = "تراجع";
+"move.back_ask" = "إرجاع %1$@ إلى %2$@؟";
+"move.jump_ask" = "نقل %1$@ إلى %2$@؟";
+"move.confirm_back" = "إرجاع";
+"move.confirm" = "نقل";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "إشعار بالمبلغ كاملًا";
+"cn.up_to" = "بحد أقصى %@";
+"cn.over_room" = "هذا أكثر من المتبقي للإشعار (%@).";
+"cn.room_changed" = "تغيّر هذا الطلب منذ فتحته: المتبقي لإشعار دائن الآن %@. لم يُصدر شيء. راجع المبلغ وحاول مرة أخرى.";
+"cn.no_amount" = "أدخل مبلغ الإشعار، أو اختر إشعارًا بالمبلغ كاملًا.";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "الإجمالي (شامل)";
+"job.money.days_overdue" = "متأخر %@ يومًا";
+"job.money.remind" = "إرسال تذكير";
+"job.money.paid_so_far" = "المدفوع حتى الآن";
+"job.money.owed_after" = "المتبقي بعد هذه الدفعة";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "%d تجاوزت تاريخ الاستحقاق";
+"today.next_up" = "التالي";
+"today.all_jobs" = "كل الطلبات";
+"today.on_the_floor" = "في الورشة";
+/* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
+"sync.title" = "مزامنة";
+
+/* C4 C: the job's long-press menu, copying its S- reference. */
+"job.copy_reference" = "نسخ المرجع";
+
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "بانتظار الإرسال · %d";
+"waiting.at" = "بانتظار الإرسال · %@";
+"waiting.undo" = "تراجع";
+"waiting.open" = "فتح";
+"waiting.sending" = "جارٍ الإرسال…";
+"waiting.later_first" = "تراجع عن تغيير %@ أولًا";
+"waiting.money" = "يُعكس المال من صفحته";
+"waiting.changed" = "لا يمكن التراجع: تغيّر منذ ذلك";
+"waiting.sent" = "أُرسل بالفعل";
+"waiting.keeps" = "مرقّم: ألغِه بدلًا من ذلك";
+"waiting.earlier.title" = "تغييرات سابقة · %d";
+"waiting.earlier.detail" = "قبل هذا الإصدار · تُرسل كما هي";
+"waiting.confirm.title" = "التراجع عن هذا التغيير؟";
+"waiting.confirm.undo" = "تراجع عن التغيير";
+"waiting.confirm.keep" = "أبقِه";
+"waiting.confirm.message" = "يعود كما كان عند %@. لم يصل إلى الماك، فلا يتغيّر شيء آخر.";
+"waiting.undo.busy" = "هناك إرسال جارٍ. حاول بعد لحظة.";
+"waiting.undo.changed" = "تغيّر منذ ذلك، فلا يمكن التراجع عنه هنا.";
+"waiting.undo.sent" = "أُرسل بالفعل. لم يتغيّر شيء.";
+"waiting.kind.stage" = "المرحلة";
+"waiting.kind.job" = "الطلب";
+"waiting.kind.new_job" = "طلب جديد";
+"waiting.kind.quote" = "عرض سعر";
+"waiting.kind.ship" = "الشحن";
+"waiting.kind.payment" = "دفعة";
+"waiting.kind.refund" = "استرداد";
+"waiting.kind.void" = "إلغاء";
+"waiting.kind.credit_note" = "إشعار دائن";
+"waiting.kind.expense" = "مصروف";
+"waiting.kind.spool" = "بكرة";
+"waiting.kind.waste" = "هدر";
+"waiting.kind.qc" = "فشل الفحص";
+"waiting.kind.machine" = "الآلة";
+"waiting.kind.care" = "الصيانة";
+"waiting.kind.supplier" = "المورّد";
+"waiting.kind.customer" = "ملاحظة العميل";
+"waiting.kind.waiting_list" = "قائمة الانتظار";
+"waiting.kind.plan" = "خطة الدفع";
+"waiting.kind.change" = "تغيير";
+"waiting.kind.purchase_order" = "أمر شراء";
+"waiting.unchecked" = "لم يُتحقَّق منه: افتح الطلب";
+"waiting.undo.kept" = "المال، أو طلب تحتفظ به الورشة، يُغيَّر في صفحته. لم يتغيّر شيء.";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "لم يردّ الماك. لم يُحفظ شيء.";
+"error.mac_no_answer_maybe" = "لم يردّ الماك في الوقت المناسب. تحقّق هل حُفظ قبل أن تحاول مرة أخرى.";
+"error.cloud_no_answer" = "لم تردّ سحابة خيط. لم يُحفظ شيء.";
+"error.cloud_no_answer_maybe" = "لم تردّ سحابة خيط في الوقت المناسب. تحقّق هل حُفظ قبل أن تحاول مرة أخرى.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "تجاهل التغييرات؟";
+"common.discard" = "تجاهل التغييرات";
+"common.keep_editing" = "متابعة التعديل";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "تكرار الطلب";
+"dup.title" = "تكرار الطلب";
+"dup.title.quote" = "تكرار عرض السعر";
+"dup.project" = "المشروع";
+"dup.footer.job" = "يُسعَّر من جديد بقواعد الورشة على الماك. تُنسخ القطع والإضافات والملاحظات، ولا تُنسخ الدفعات والتواريخ.";
+"dup.footer.quote" = "نسخة عرض السعر عرضُ سعر جديد، يُسعَّر من جديد بقواعد الورشة على الماك.";
+"dup.set_due" = "تحديد تاريخ تسليم";
+"dup.due" = "التسليم";
+"dup.machine" = "الآلة";
+"dup.machine.none" = "ليس بعد";
+"dup.save" = "تكرار";
+"dup.saving" = "جارٍ التكرار…";
+"dup.made.title" = "تمّت النسخة";
+"dup.made.total" = "الإجمالي";
+"dup.made.note" = "سعّرها الماك. صارت في الطلبات الآن.";
+"dup.made.quote_note" = "سعّرها الماك. صارت في عروض الأسعار الآن.";
+"dup.open_copy" = "فتح النسخة";
+"dup.bad_project" = "أعطِ النسخة اسمًا لا يتجاوز 200 حرف.";
+"dup.bad_due" = "تاريخ التسليم هذا ليس يومًا صحيحًا.";
+"dup.quote_has_no_due" = "عرض السعر ليس له تاريخ تسليم.";
+"dup.needs_role" = "دور هذا الهاتف لا يسمح بهذه النسخة.";
+"dup.needs_key" = "اربط هذا الهاتف بالرقم لتكرار الطلبات.";
+"dup.gone" = "هذا الطلب لم يعد في الدفتر.";
+"dup.voided" = "أُلغي هذا الطلب، فلا يمكن نسخه.";
+"dup.no_parts" = "لا قطع في هذا الطلب لنسخها.";
+"dup.no_machine" = "هذه الآلة لم تعد في الورشة.";
+"dup.bad_field" = "رفض الماك النسخة. حدّث خيط على هذا الهاتف.";
+"dup.no_route" = "الماك لا يكرّر الطلبات بعد. حدّث خيط على الماك.";
+"dup.refused" = "رفض الماك النسخة.";
+"dup.unknown" = "لا جواب واضح من الماك. ربما صُنعت النسخة: التكرار مرة أخرى يرسل الطلب نفسه، ولن يصنعها الماك مرتين.";
+"dup.key_reused" = "رفض الماك طلبًا مكررًا. لم يُنسخ شيء؛ حاول مرة أخرى.";
+"dup.footer.job.here" = "يُسعَّر من جديد بقواعد الورشة على هذا الجوال. تُنسخ القطع والإضافات والملاحظات، ولا تُنسخ الدفعات والتواريخ.";
+"dup.footer.quote.here" = "نسخة عرض السعر عرض سعر جديد، يُسعَّر من جديد بقواعد الورشة على هذا الجوال.";
+"dup.made.note.here" = "سُعِّرت على هذا الجوال. صارت في الطلبات الآن، وتصل إلى الماك مع تعديلاتك الأخرى.";
+"dup.made.quote_note.here" = "سُعِّرت على هذا الجوال. صارت في عروض الأسعار الآن، وتصل إلى الماك مع تعديلاتك الأخرى.";

@@ -163,7 +163,7 @@ struct CloudLibrarySettings: View {
     private var vaultCard: some View {
         HStack(alignment: .top, spacing: Space.md) {
             Image(systemName: "lock.shield.fill")
-                .font(.system(size: 22))
+                .font(TypeScale.glyph(22))
                 .foregroundStyle(Khayt.done)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: Space.sm) {
@@ -175,14 +175,14 @@ struct CloudLibrarySettings: View {
                     // Chosen, and this Mac cannot open it: nothing is copied
                     // anywhere until the cloud is unlocked here.
                     Label(shop.words.callIt("mac.vault_locked"), systemImage: "lock")
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if let u = vaultUsage {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         usageBar(u.fraction)
                         Text(shop.words.callIt("mac.gdrive_usage_of", ["used": .string(Self.isolated(u.used)),
                                                                        "limit": .string(Self.isolated(u.limit))]))
-                            .font(.caption).foregroundStyle(Role.text2)
+                            .font(TypeScale.caption()).foregroundStyle(Role.text2)
                     }
                 }
                 if lockedByBook { BookLockedNote(shop: shop) }
@@ -207,7 +207,7 @@ struct CloudLibrarySettings: View {
     private var vaultOffer: some View {
         HStack(alignment: .top, spacing: Space.md) {
             Image(systemName: "lock.shield")
-                .font(.system(size: 22, weight: .regular))
+                .font(TypeScale.glyph(22, weight: .regular))
                 .foregroundStyle(Khayt.brand)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: Space.sm) {
@@ -216,7 +216,7 @@ struct CloudLibrarySettings: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if remote != .none {
                     Text(shop.words.callIt("mac.vault_switch_note"))
-                        .font(.caption).foregroundStyle(Role.text2)
+                        .font(TypeScale.caption()).foregroundStyle(Role.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button(shop.words.callIt("mac.vault_use")) {
@@ -259,7 +259,7 @@ struct CloudLibrarySettings: View {
                         // A build with no Google client of its own: the shop's
                         // is the only way, and it lives under Advanced.
                         Text(shop.words.callIt("mac.gdrive_need_client"))
-                            .font(.caption).foregroundStyle(Khayt.attention)
+                            .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -271,7 +271,7 @@ struct CloudLibrarySettings: View {
 
     private var driveMark: some View {
         Image(systemName: "externaldrive.badge.icloud")
-            .font(.system(size: 22, weight: .regular))
+            .font(TypeScale.glyph(22, weight: .regular))
             .foregroundStyle(Khayt.brand)
             .frame(width: 30)
     }
@@ -280,7 +280,7 @@ struct CloudLibrarySettings: View {
     private var statusCard: some View {
         HStack(alignment: .top, spacing: Space.md) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 22))
+                .font(TypeScale.glyph(22))
                 .foregroundStyle(Khayt.done)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: Space.sm) {
@@ -302,11 +302,11 @@ struct CloudLibrarySettings: View {
                             shop.words.callIt("mac.gdrive_usage_of", ["used": .string(Self.isolated(st.used)),
                                                                       "limit": .string(Self.isolated($0))])
                         } ?? shop.words.callIt("mac.gdrive_usage", ["used": .string(Self.isolated(st.used))]))
-                            .font(.caption).foregroundStyle(Role.text2)
+                            .font(TypeScale.caption()).foregroundStyle(Role.text2)
                     }
                 } else {
                     Text(shop.words.callIt("mac.gdrive_checking"))
-                        .font(.caption).foregroundStyle(Role.text2)
+                        .font(TypeScale.caption()).foregroundStyle(Role.text2)
                 }
                 Label {
                     Text(shop.words.callIt("mac.gdrive_card_folder",
@@ -348,7 +348,7 @@ struct CloudLibrarySettings: View {
             // A mark, not a spinner: the wait is on the shop, in another app,
             // and may be minutes — a spinner says Khayt is the one working.
             Image(systemName: "hourglass")
-                .font(.system(size: 20))
+                .font(TypeScale.glyph(20))
                 .foregroundStyle(Khayt.brand)
                 .symbolEffect(.pulse, options: .repeating)
                 .frame(width: 30)
@@ -420,7 +420,7 @@ struct CloudLibrarySettings: View {
                     // The shop's own client, and only then what it needs.
                     if usesOwnClient {
                         Text(shop.words.callIt("mac.gdrive_own_client_why"))
-                            .font(.caption).foregroundStyle(Role.text2)
+                            .font(TypeScale.caption()).foregroundStyle(Role.text2)
                             .fixedSize(horizontal: false, vertical: true)
                         LabeledContent(shop.words.callIt("mac.gdrive_client_id")) {
                             TextField("", text: $draft.driveClientId,
@@ -431,12 +431,12 @@ struct CloudLibrarySettings: View {
                             SecureField("", text: $draft.driveSecret).textFieldStyle(.roundedBorder).frame(width: 240)
                         }
                         Text(shop.words.callIt("mac.gdrive_production"))
-                            .font(.caption).foregroundStyle(Role.text2)
+                            .font(TypeScale.caption()).foregroundStyle(Role.text2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     Text(shop.words.callIt("mac.gdrive_folder_fixed"))
-                        .font(.caption).foregroundStyle(Role.text2)
+                        .font(TypeScale.caption()).foregroundStyle(Role.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -450,7 +450,7 @@ struct CloudLibrarySettings: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Text(shop.words.callIt("mac.cloudlib_bucket_title")).font(TypeScale.title())
             Text(shop.words.callIt("mac.cloudlib_bucket_why"))
-                .font(.caption).foregroundStyle(Role.text2)
+                .font(TypeScale.caption()).foregroundStyle(Role.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         LabeledContent(shop.words.callIt("mac.cloudlib_provider")) {
@@ -461,7 +461,7 @@ struct CloudLibrarySettings: View {
         if let p = chosen {
             if let cost = p.cost, !cost.isEmpty {
                 Text(verbatim: [cost, p.egress ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             ForEach(p.vars, id: \.key) { v in
                 LabeledContent(v.label) {
@@ -510,7 +510,7 @@ struct CloudLibrarySettings: View {
             Toggle(shop.words.callIt("mac.cloudlib_opt_copy"),
                    isOn: Binding(get: { options.backsUp }, set: { apply(\.backsUp, $0) }))
             Text(shop.words.callIt("mac.cloudlib_opt_copy_why"))
-                .font(.caption).foregroundStyle(Role.text2)
+                .font(TypeScale.caption()).foregroundStyle(Role.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .disabled(locked)
@@ -528,7 +528,7 @@ struct CloudLibrarySettings: View {
                 .disabled(!options.tierOn)
             }
             Text(shop.words.callIt("mac.cloudlib_opt_move_why"))
-                .font(.caption).foregroundStyle(Role.text2)
+                .font(TypeScale.caption()).foregroundStyle(Role.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .disabled(locked)
@@ -573,13 +573,13 @@ struct CloudLibrarySettings: View {
             Text(shop.words.callIt("mac.cloudlib_could_move", ["n": .number(Double(summary.count)),
                                                               "size": .string(summary.size),
                                                               "cloud": .number(Double(summary.inCloud))]))
-                .font(.caption).foregroundStyle(Role.text2)
+                .font(TypeScale.caption()).foregroundStyle(Role.text2)
         }
         if let p = shop.cloudProgress {
             ProgressView(value: Double(p.done), total: Double(max(p.total, 1))) {
                 Text(shop.words.callIt("mac.cloudlib_progress", ["name": .string(p.name), "done": .number(Double(p.done)),
                                                                "total": .number(Double(p.total))]))
-                    .font(.caption).lineLimit(1).truncationMode(.middle)
+                    .font(TypeScale.caption()).lineLimit(1).truncationMode(.middle)
             }
         }
     }
@@ -608,7 +608,7 @@ struct CloudLibrarySettings: View {
             ProgressView().controlSize(.small)
         }
         if let note = shop.cloudLibraryNote, !waiting {
-            Label(note, systemImage: "checkmark.circle").font(.caption).foregroundStyle(Khayt.done)
+            Label(note, systemImage: "checkmark.circle").font(TypeScale.caption()).foregroundStyle(Khayt.done)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let problem = shop.cloudLibraryProblem {
@@ -616,7 +616,7 @@ struct CloudLibrarySettings: View {
             // ours to size: one with a long URL and no spaces once pushed the
             // whole pane past the Settings window's edge.
             Label(problem, systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(Khayt.attention)
+                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                 .lineLimit(6).truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
@@ -726,7 +726,7 @@ struct CloudMissingBlock: View {
                 Text(verbatim: CloudLibrary.firstNames(shop.cloudMissing.map(\.name)) {
                     shop.words.callIt("mac.cloudlib_and_more", ["n": .number(Double($0))])
                 })
-                .font(.caption).foregroundStyle(Role.text2)
+                .font(TypeScale.caption()).foregroundStyle(Role.text2)
                 .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     if shop.cloudMissing.contains(where: \.inTrash) {

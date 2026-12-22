@@ -1,0 +1,455 @@
+{
+ "about": "lib/printer-needs.js printerNeeds({machines, cache, polled, completions, orders}) and the Mac's KhaytEngine+PrinterNeeds.swift printerNeeds: what each printer needs from a person, as /api/machines/live and the cloud snapshot hand it to a phone. A deleted or voided job is no print on the bed. Synthetic.",
+ "cases": [
+  {
+   "why": "a voided job finished after the last real one is not a print on the bed: only the real one waits (#2687)",
+   "input": {
+    "machines": [
+     {
+      "id": "k",
+      "name": "k",
+      "printerApi": {
+       "type": "moonraker"
+      }
+     }
+    ],
+    "cache": {
+     "k": {
+      "state": "standby"
+     }
+    },
+    "orders": [
+     {
+      "id": "A1",
+      "machineId": "k",
+      "completedAt": "2026-12-01T08:00:00.000Z"
+     },
+     {
+      "id": "A2",
+      "machineId": "k",
+      "completedAt": "2026-12-01T09:00:00.000Z",
+      "voidedAt": "2026-12-01T09:05:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "k": {
+     "problems": [],
+     "waiting": [
+      {
+       "reason": "print-to-take-off",
+       "since": 1796112000000
+      }
+     ]
+    }
+   }
+  },
+  {
+   "why": "a deleted job finished after the last real one is not a print on the bed either",
+   "input": {
+    "machines": [
+     {
+      "id": "k",
+      "name": "k",
+      "printerApi": {
+       "type": "moonraker"
+      }
+     }
+    ],
+    "cache": {
+     "k": {
+      "state": "standby"
+     }
+    },
+    "orders": [
+     {
+      "id": "A1",
+      "machineId": "k",
+      "completedAt": "2026-12-01T08:00:00.000Z"
+     },
+     {
+      "id": "A2",
+      "machineId": "k",
+      "completedAt": "2026-12-01T09:00:00.000Z",
+      "deleted": true
+     }
+    ]
+   },
+   "expect": {
+    "k": {
+     "problems": [],
+     "waiting": [
+      {
+       "reason": "print-to-take-off",
+       "since": 1796112000000
+      }
+     ]
+    }
+   }
+  },
+  {
+   "why": "only voided and deleted jobs on the machine: nothing waits",
+   "input": {
+    "machines": [
+     {
+      "id": "k",
+      "name": "k",
+      "printerApi": {
+       "type": "moonraker"
+      }
+     }
+    ],
+    "cache": {
+     "k": {
+      "state": "standby"
+     }
+    },
+    "orders": [
+     {
+      "id": "A1",
+      "machineId": "k",
+      "completedAt": "2026-12-01T08:00:00.000Z",
+      "voidedAt": "2026-12-01T08:30:00.000Z"
+     },
+     {
+      "id": "A2",
+      "machineId": "k",
+      "completedAt": "2026-12-01T09:00:00.000Z",
+      "deleted": true
+     }
+    ]
+   },
+   "expect": {
+    "k": {
+     "problems": [],
+     "waiting": []
+    }
+   }
+  },
+  {
+   "why": "the latest real finish counts, whatever order the book lists them in",
+   "input": {
+    "machines": [
+     {
+      "id": "k",
+      "name": "k",
+      "printerApi": {
+       "type": "moonraker"
+      }
+     }
+    ],
+    "cache": {
+     "k": {
+      "state": "standby"
+     }
+    },
+    "orders": [
+     {
+      "id": "A2",
+      "machineId": "k",
+      "completedAt": "2026-12-01T09:00:00.000Z"
+     },
+     {
+      "id": "A1",
+      "machineId": "k",
+      "completedAt": "2026-12-01T08:00:00.000Z"
+     },
+     {
+      "id": "B1",
+      "machineId": "other",
+      "completedAt": "2026-12-01T10:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "k": {
+     "problems": [],
+     "waiting": [
+      {
+       "reason": "print-to-take-off",
+       "since": 1796115600000
+      }
+     ]
+    }
+   }
+  },
+  {
+   "why": "a bed cleared after the last real finish: nothing waits",
+   "input": {
+    "machines": [
+     {
+      "id": "k",
+      "name": "k",
+      "printerApi": {
+       "type": "moonraker"
+      },
+      "bedClearedAt": "2026-12-01T09:30:00.000Z"
+     }
+    ],
+    "cache": {
+     "k": {
+      "state": "standby"
+     }
+    },
+    "orders": [
+     {
+      "id": "A1",
+      "machineId": "k",
+      "completedAt": "2026-12-01T09:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "k": {
+     "problems": [],
+     "waiting": []
+    }
+   }
+  },
+  {
+   "why": "a job with no machine or no finish time is no print on any bed",
+   "input": {
+    "machines": [
+     {
+      "id": "k",
+      "name": "k",
+      "printerApi": {
+       "type": "moonraker"
+      }
+     }
+    ],
+    "cache": {
+     "k": {
+      "state": "standby"
+     }
+    },
+    "orders": [
+     {
+      "id": "A1",
+      "completedAt": "2026-12-01T09:00:00.000Z"
+     },
+     {
+      "id": "A2",
+      "machineId": "k"
+     },
+     null
+    ]
+   },
+   "expect": {
+    "k": {
+     "problems": [],
+     "waiting": []
+    }
+   }
+  },
+  {
+   "why": "a printer that answers: problems from its state word, and the printer asking for someone waits",
+   "input": {
+    "machines": [
+     {
+      "id": "p",
+      "name": "p",
+      "printerApi": {
+       "type": "prusalink"
+      }
+     }
+    ],
+    "cache": {
+     "p": {
+      "state": "ATTENTION",
+      "message": "Check the sheet"
+     }
+    }
+   },
+   "expect": {
+    "p": {
+     "problems": [
+      {
+       "code": "printer-attention",
+       "severity": "common",
+       "action": "check-printer",
+       "source": "prusalink",
+       "message": "Check the sheet"
+      }
+     ],
+     "waiting": [
+      {
+       "reason": "printer-attention",
+       "since": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "why": "what a poll worked out is passed on as it came, and a runout waits for a person",
+   "input": {
+    "machines": [
+     {
+      "id": "u1",
+      "name": "u1",
+      "printerApi": {
+       "type": "moonraker"
+      }
+     }
+    ],
+    "cache": {
+     "u1": {
+      "state": "paused"
+     }
+    },
+    "polled": {
+     "u1": [
+      {
+       "code": "filament-runout",
+       "severity": "serious",
+       "action": "load-filament",
+       "source": "moonraker",
+       "head": 1
+      }
+     ]
+    }
+   },
+   "expect": {
+    "u1": {
+     "problems": [
+      {
+       "code": "filament-runout",
+       "severity": "serious",
+       "action": "load-filament",
+       "source": "moonraker",
+       "head": 1
+      }
+     ],
+     "waiting": [
+      {
+       "reason": "filament-runout",
+       "since": null,
+       "head": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "why": "not answering: no live problems, but a stored finish still waits",
+   "input": {
+    "machines": [
+     {
+      "id": "q",
+      "name": "q",
+      "printerApi": {
+       "type": "moonraker"
+      }
+     }
+    ],
+    "cache": {
+     "q": {
+      "state": "offline",
+      "error": "no answer"
+     }
+    },
+    "completions": {
+     "q": {
+      "completions": [
+       {
+        "at": 1795114800000,
+        "result": "finished"
+       }
+      ]
+     }
+    }
+   },
+   "expect": {
+    "q": {
+     "problems": [],
+     "waiting": [
+      {
+       "reason": "print-to-take-off",
+       "since": 1795114800000
+      }
+     ]
+    }
+   }
+  },
+  {
+   "why": "a Bambu: problems only from its poll, never from its state word",
+   "input": {
+    "machines": [
+     {
+      "id": "b",
+      "name": "b",
+      "printerApi": {
+       "type": "bambu"
+      }
+     }
+    ],
+    "cache": {
+     "b": {
+      "state": "FAILED"
+     }
+    }
+   },
+   "expect": {
+    "b": {
+     "problems": [],
+     "waiting": []
+    }
+   }
+  },
+  {
+   "why": "a machine that clears its own bed never waits for one",
+   "input": {
+    "machines": [
+     {
+      "id": "a",
+      "name": "a",
+      "printerApi": {
+       "type": "moonraker"
+      },
+      "clearsOwnBed": true
+     }
+    ],
+    "cache": {
+     "a": {
+      "state": "standby"
+     }
+    },
+    "completions": {
+     "a": [
+      {
+       "at": 1795114800000,
+       "result": "finished"
+      }
+     ]
+    }
+   },
+   "expect": {
+    "a": {
+     "problems": [],
+     "waiting": []
+    }
+   }
+  },
+  {
+   "why": "only machines with a printer API have needs",
+   "input": {
+    "machines": [
+     {
+      "id": "none",
+      "name": "none",
+      "printerApi": {
+       "type": "none"
+      }
+     },
+     {
+      "id": "shelf"
+     },
+     null
+    ],
+    "cache": {}
+   },
+   "expect": {}
+  }
+ ]
+}

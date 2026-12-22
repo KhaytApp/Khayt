@@ -28,9 +28,9 @@ struct ScanSheet: View {
     var body: some View {
         SheetFrame(width: Self.width) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("mac.scan_title")).font(.headline)
+                Text(shop.words.callIt("mac.scan_title")).font(TypeScale.title())
                 Text(shop.words.callIt("mac.scan_hint"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -42,7 +42,7 @@ struct ScanSheet: View {
 
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } footer: {

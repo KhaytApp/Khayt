@@ -75,7 +75,7 @@ struct FixedCostsSettings: View {
         Section(shop.words.callIt("mac.fixed_section")) {
             if lines.isEmpty {
                 Text(shop.words.callIt("mac.fixed_none"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -120,7 +120,7 @@ struct FixedCostsSettings: View {
                 if !lines.isEmpty {
                     Text(shop.words.callIt("mac.fixed_total") + " "
                          + Money.text(total, shop.currency))
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                 }
             }
 
@@ -147,7 +147,7 @@ struct FixedCostsSettings: View {
         Section(shop.words.callIt("set.overhead_title")) {
             Toggle(shop.words.callIt("set.overhead_on"), isOn: $overhead.enabled)
             Text(shop.words.callIt("set.overhead_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text(shop.words.callIt("set.overhead_hours"))
@@ -164,17 +164,17 @@ struct FixedCostsSettings: View {
                     .multilineTextAlignment(.trailing)
             }
             Text(shop.words.callIt("set.overhead_hours_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             // Where the figure comes from, worked out from the book as it was
             // last opened — saving re-opens it, so this follows a save.
             Text(Self.explanation(shop.overhead, words: shop.words, currency: shop.currency))
-                .font(.callout.weight(.medium)).monospacedDigit()
+                .font(TypeScale.body(weight: .medium)).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
             if let left = shop.overhead?.left, !left.isEmpty {
                 Text(shop.words.callIt("set.overhead_left",
                                        ["names": .string(left.map(\.name).joined(separator: ", "))]))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {

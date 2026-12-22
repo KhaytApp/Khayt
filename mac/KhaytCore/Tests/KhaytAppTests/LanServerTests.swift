@@ -20,6 +20,8 @@ struct LanServerTests {
 
     /// A server on loopback, an ephemeral port, the sample book, a fixed clock.
     @MainActor final class PrinterCalls { var calls: [String] = [] }
+    /// The stubbed "Duplicate job" hook's answers, first to last.
+    @MainActor final class DupAnswers { var next: [(Int, String)] = [] }
     /// What "the printer's history" says on the bench (page 29, frame 6): the
     /// prints in `lib/printed-outside.js prints` shape, the machines asked,
     /// and a printer that does not answer.
@@ -50,8 +52,19 @@ struct LanServerTests {
         let photoCalls = PrinterCalls()
         /// What `/api/printer/{id}/bed-clear` handed the stubbed hook, in order.
         let bedCalls = PrinterCalls()
+        /// What the Send-to-printer routes handed their stubbed hooks
+        /// ("files M1 S-1", "send M1 <body>", "status <sendId>"), in order.
+        let sendCalls = PrinterCalls()
+        /// What `/api/machines/{id}/camera/awake` handed the stubbed hook, in order.
+        let awakeCalls = PrinterCalls()
+        /// What `/api/orders/{id}/qc-fail` handed the stubbed hook ("<id> <body>"), in order.
+        let qcFailCalls = PrinterCalls()
         let outside = OutsideReads()
         let lapseCalls = PrinterCalls()
+        /// What reached the "Duplicate job" hook ("<id> <body>"), and the
+        /// answers it gives in turn (then 201 for every later call).
+        let dupCalls = PrinterCalls()
+        let dupAnswers = DupAnswers()
         let trayCalls = PrinterCalls()
         /// What `/api/network/switch` handed the stubbed hook: the device's name and the body, in order.
         let switchCalls = PrinterCalls()
@@ -190,7 +203,7 @@ struct LanServerTests {
                     calls.n += 1
                     // The app's own check, called as `Shop.foldFromPhone` calls it
                     // (StalePhoneWriteTests drives the real foldFromPhone too).
-                    try Shop.refuseIfStale(payload, root: book.value)
+                    try Shop.refuseIfRefusedOrStale(payload, root: book.value)
                     let folded = try await engine.foldDeltas(base: book.value, deltas: [payload])
                     book.value = folded.store
                     return folded
@@ -214,10 +227,38 @@ struct LanServerTests {
                 if outside.fails { throw URLError(.cannotConnectToHost) }
                 return outside.prints
             }
+            let awakeCalls = self.awakeCalls
+            host.cameraAwake = { id in
+                awakeCalls.calls.append(id)
+                return (200, #"{"ok":true,"until":"2026-12-19T10:01:30Z"}"#)
+            }
+            let qcFailCalls = self.qcFailCalls
+            host.qcFail = { id, body in
+                qcFailCalls.calls.append(id + " " + String(decoding: body, as: UTF8.self))
+                // A body asking for "requeue" stands in for a refusal: never kept.
+                if String(decoding: body, as: UTF8.self).contains("requeue") {
+                    return (409, #"{"error":"This job cannot be failed.","code":"outcome_changed","params":{"ending":"scrap"}}"#)
+                }
+                return (200, #"{"ok":true,"ending":"scrap","order":{"id":"\#(id)","status":"qc","scrapped":true},"waste":null,"deducted":0}"#)
+            }
             let bedCalls = self.bedCalls
             host.bedClear = { id in
                 bedCalls.calls.append(id)
                 return (200, #"{"ok":true,"bedClearedAt":"2026-11-22T10:00:00.000Z"}"#)
+            }
+            let sendCalls = self.sendCalls
+            host.printerFiles = { id, job in
+                sendCalls.calls.append("files \(id) \(job ?? "-")")
+                return (200, #"{"ok":true,"files":[],"printer":{"state":"IDLE","mayStart":true,"why":null}}"#)
+            }
+            host.printerSend = { id, body, _ in
+                let text = body.flatMap { try? String(decoding: JSONEncoder().encode($0), as: UTF8.self) } ?? "nil"
+                sendCalls.calls.append("send \(id) \(text)")
+                return (202, #"{"ok":true,"sendId":"x","state":"sending"}"#)
+            }
+            host.printerSendStatus = { sendId, _ in
+                sendCalls.calls.append("status \(sendId)")
+                return (200, #"{"ok":true,"sendId":"x","state":"sent"}"#)
             }
             let lapseCalls = self.lapseCalls
             host.timelapse = { id in
@@ -227,6 +268,12 @@ struct LanServerTests {
             host.keepTimelapse = { id in
                 lapseCalls.calls.append("keep \(id)")
                 return (201, #"{"ok":true,"state":"kept","bytes":34000000,"filename":"J1-timelapse-x.mp4"}"#)
+            }
+            let dupCalls = self.dupCalls, dupAnswers = self.dupAnswers
+            host.duplicate = { id, body, viaToken in
+                dupCalls.calls.append("\(id) " + String(decoding: body, as: UTF8.self) + (viaToken ? " token" : ""))
+                if !dupAnswers.next.isEmpty { return dupAnswers.next.removeFirst() }
+                return (201, #"{"ok":true,"order":{"id":"0007-a1b2","status":"pending","price":64.33},"duplicateOf":"\#(id)"}"#)
             }
             let trayCalls = self.trayCalls
             host.trays = { id in
@@ -356,7 +403,14 @@ struct LanServerTests {
         /// Any method, any body — the REST routes take PATCH and DELETE.
         /// `timeout`: how long this one request may take, in place of the
         /// session's 900 s. For a test whose failure is a HANG, so it fails
-        /// in seconds instead of holding a CI shard for a quarter of an hour.
+        /// in minutes instead of holding a CI shard for a quarter of an hour.
+        ///
+        /// NEVER for an ordinary request, and never under 300 s
+        /// (`LanRequestPatienceTests`). The wait is for this server's turn on
+        /// the main actor, not for the server: `timeout: 30` copied onto
+        /// ordinary requests failed merge groups with -1001 on a working server
+        /// (LanOwnerViewsTests, run 49158159567, Dec 13), the same fault the
+        /// session's 900 below was raised three times to cure.
         func send(_ method: String, _ path: String, body: Data? = nil,
                   headers: [String: String] = [:], timeout: TimeInterval? = nil) async throws -> Reply {
             var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)\(path)")!)
@@ -703,7 +757,8 @@ struct LanServerTests {
             .deletingLastPathComponent()
             .appending(path: "Sources/KhaytApp/LanServer.swift"))
         let route = try #require(src.range(of: #"case ("/api/store", true):"#))
-        let body = String(src[route.lowerBound...].prefix(1800))
+        // 2400: the route also reads the seal flag (#3151) before the book is cut.
+        let body = String(src[route.lowerBound...].prefix(2400))
         #expect(body.contains("await PinWork.run({ Self.storeBody("), "the book is cut on the main actor again")
         #expect(!body.contains("BookScope.take("), "the cut is back inline in the route")
     }

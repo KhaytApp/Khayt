@@ -12,7 +12,6 @@
   const MAX = 8;
   const low = (s) => String(s || '').trim().toLowerCase();
   const tr = (k, p) => (typeof t === 'function' ? t(k, p) : k);
-  const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s));
   const QS = () => global.KhaytQuoteSheet;
   const CN = () => global.KhaytColourName;
 
@@ -71,15 +70,15 @@
     return n + ' · ' + tr('qfm.priced_from', { price: '\u2066' + money + '\u2069' });
   }
 
-  function html() {
+  function markup() {
     const groups = materials();
     if (!draft) draft = saved();
     const chosenCount = Array.from(draft.values()).filter((s) => s.size).length;
     const full = chosenCount >= MAX;
     if (!groups.length) {
-      return `<div class="qfm-head"><h3 class="settings-card-title">${esc(tr('qfm.title'))}</h3></div>
-        <p class="settings-hint">${esc(tr('qfm.empty'))}</p>
-        <button type="button" class="btn small" data-qfm="inventory">${esc(tr('qfm.open_inventory'))}</button>`;
+      return html`<div class="qfm-head"><h3 class="settings-card-title">${tr('qfm.title')}</h3></div>
+        <p class="settings-hint">${tr('qfm.empty')}</p>
+        <button type="button" class="btn small" data-qfm="inventory">${tr('qfm.open_inventory')}</button>`;
     }
     const rows = groups.map((g) => {
       const key = low(g.material);
@@ -87,28 +86,28 @@
       const on = !!(chosen && chosen.size);
       const chips = g.colours.map((c) => {
         const sel = on && chosen.has(low(c.name));
-        return `<button type="button" class="qfm-chip${sel ? ' is-on' : ''}" data-qfm="colour" data-m="${esc(key)}" data-c="${esc(c.name)}"
-          aria-pressed="${sel ? 'true' : 'false'}"${c.inStock ? '' : ' disabled title="' + esc(tr('qfm.out_of_stock')) + '"'}>
-          <span class="qfm-swatch" style="background:${esc(c.hex || '#BBBBBB')}"></span>${esc(c.name)}</button>`;
-      }).join('');
-      return `<div class="qfm-row${on ? '' : ' is-off'}">
-        <label class="qfm-check"><input type="checkbox" data-qfm="material" data-m="${esc(key)}"${on ? ' checked' : ''}${!on && full ? ' disabled' : ''}>
-          <span class="qfm-name">${esc(g.material)}</span></label>
-        <span class="qfm-sub">${esc(basisLine(g, chosen))}</span>
+        return html`<button type="button" class="qfm-chip${sel ? ' is-on' : ''}" data-qfm="colour" data-m="${key}" data-c="${c.name}"
+          aria-pressed="${sel ? 'true' : 'false'}"${c.inStock ? '' : html` disabled title="${tr('qfm.out_of_stock')}"`}>
+          <span class="qfm-swatch" style="background:${c.hex || '#BBBBBB'}"></span>${c.name}</button>`;
+      });
+      return html`<div class="qfm-row${on ? '' : ' is-off'}">
+        <label class="qfm-check"><input type="checkbox" data-qfm="material" data-m="${key}"${on ? ' checked' : ''}${!on && full ? ' disabled' : ''}>
+          <span class="qfm-name">${g.material}</span></label>
+        <span class="qfm-sub">${basisLine(g, chosen)}</span>
         <div class="qfm-chips">${chips}</div></div>`;
-    }).join('');
-    return `<div class="qfm-head"><h3 class="settings-card-title">${esc(tr('qfm.title'))}</h3>
-        <span class="qfm-count">${esc(tr('qfm.count', { n: chosenCount, max: MAX }))}</span></div>
-      <p class="settings-hint">${esc(tr('qfm.hint'))}</p>
+    });
+    return html`<div class="qfm-head"><h3 class="settings-card-title">${tr('qfm.title')}</h3>
+        <span class="qfm-count">${tr('qfm.count', { n: chosenCount, max: MAX })}</span></div>
+      <p class="settings-hint">${tr('qfm.hint')}</p>
       ${rows}
-      <p class="settings-hint">${esc(tr('qfm.other_note'))}</p>
-      <button type="button" class="btn primary small" data-qfm="save">${esc(tr('qfe.save'))}</button>`;
+      <p class="settings-hint">${tr('qfm.other_note')}</p>
+      <button type="button" class="btn primary small" data-qfm="save">${tr('qfe.save')}</button>`;
   }
 
   function render() {
     const host = document.getElementById('quoteFormMaterialsSection');
     if (!host) return;
-    host.innerHTML = html();
+    host.innerHTML = html`${markup()}`;
   }
 
   /** The draft as the setting it saves: materials with at least one colour, at most eight, in Inventory's names. */
@@ -171,5 +170,5 @@
   });
 
   global.renderQuoteFormMaterials = render;
-  global.KhaytQuoteFormMaterials = { materials, toSetting: () => { if (!draft) draft = saved(); return toSetting(); }, html: () => html(), _draft: () => draft, _reset: () => { draft = null; } };
+  global.KhaytQuoteFormMaterials = { materials, toSetting: () => { if (!draft) draft = saved(); return toSetting(); }, html: () => String(markup()), _draft: () => draft, _reset: () => { draft = null; } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

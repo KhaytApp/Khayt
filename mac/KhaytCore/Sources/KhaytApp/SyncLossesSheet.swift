@@ -14,9 +14,9 @@ struct SyncLossesSheet: View {
         // moved to reach buttons below the screen.
         SheetFrame(width: 560) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(shop.words.callIt("mac.losses_head")).font(.headline)
+                Text(shop.words.callIt("mac.losses_head")).font(TypeScale.title())
                 Text(shop.words.callIt("mac.losses_body"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -27,7 +27,7 @@ struct SyncLossesSheet: View {
             }
             if let problem = shop.moveProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         } footer: {
             HStack {
@@ -42,16 +42,16 @@ struct SyncLossesSheet: View {
     private func row(_ loss: SyncLoss) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(loss.title).font(.body).lineLimit(1)
+                Text(loss.title).font(TypeScale.body()).lineLimit(1)
                 Text(shop.words.callIt(Self.kindKey(loss.collection)) + " · " + describe(loss.kind))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if loss.kind == .notImported {
                 EmptyView()
             } else if shop.syncLossesPutBack.contains(loss.id) {
                 Label(shop.words.callIt("mac.losses_put_back_done"), systemImage: "checkmark.circle")
-                    .font(.caption).foregroundStyle(Khayt.done)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.done)
             } else {
                 Button(shop.words.callIt("mac.losses_put_back")) {
                     Task { await shop.putBackSyncLoss(loss) }

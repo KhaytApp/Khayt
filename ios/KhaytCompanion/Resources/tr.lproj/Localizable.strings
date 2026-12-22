@@ -1,6 +1,6 @@
 /* Tabs */
-"tab.home" = "Ana Sayfa";
-"tab.orders" = "Siparişler";
+"tab.home" = "Bugün";
+"tab.orders" = "İşler";
 "tab.inventory" = "Envanter";
 "tab.machines" = "Yazıcılar";
 "tab.clients" = "Müşteriler";
@@ -9,20 +9,20 @@
 /* Connection */
 "connection.checking" = "Denetleniyor…";
 "connection.connected" = "Bağlı";
-"connection.unreachable" = "Masaüstüne ulaşılamıyor";
+"connection.unreachable" = "Bilgisayarınıza ulaşılamıyor";
 "connection.moved" = "Mac’iniz yeni bir adresten yanıt verdi";
 "connection.moved.line" = "Yalnızca bu dükkânınızın Mac’iyse %@ adresine geçin. Yeniden eşleyene kadar ona hiçbir şey gönderilmez.";
 "connection.moved.use" = "Geç";
 "connection.moved.not_now" = "Şimdi Değil";
-"connection.unauthorized" = "LAN PIN’i yanlış";
-"connection.banner.unreachable" = "Ağınızdaki Khayt’a ulaşılamıyor. Wi‑Fi’yi ve masaüstü LAN API’sini kontrol edin.";
-"connection.banner.pin" = "LAN PIN’i reddedildi. Ayarlar’da PIN’i masaüstündekiyle eşleşecek şekilde güncelleyin.";
+"connection.unauthorized" = "Yanlış PIN";
+"connection.banner.unreachable" = "Bilgisayarınızdaki Khayt'a ulaşılamıyor. Telefonun aynı Wi‑Fi ağında olduğunu ve Khayt'ın orada açık olduğunu kontrol edin.";
+"connection.banner.pin" = "Bilgisayarınız bu telefonun PIN'ini reddetti. Telefonu Ayarlar'dan yeniden eşleyin.";
 "sync.mac_refused" = "Mac bunlardan %d tanesini almadı. Bu iPhone’da kalır ve yeniden gönderilir.";
 "sync.mac_newer" = "Önce Mac’te değiştirildi, bu yüzden bu iPhone’daki değişiklikler korunmadı (%d). Şimdi Mac’teki sürüm gösteriliyor.";
 "sync.mac_newer.named" = "Önce Mac’te değiştirildiği için bu telefonun şu kayıtlardaki değişiklikleri korunmadı: %@. Şimdi Mac’teki sürüm gösteriliyor; hâlâ gerekiyorsa yeniden yapın.";
 "sync.deleted_on_mac" = "%@ (Mac’te silindi)";
 "sync.mac_stale_cap" = "Bu telefon gönderirken Mac bu kayıtları değiştirmeye devam etti, bu yüzden şimdilik denemeyi bıraktı. Diğer değişiklikleriniz bu telefonda duruyor ve yeniden gönderilecek.";
-"connection.error.reach_status" = "%@ adresine ulaşılamıyor. Aynı Wi‑Fi’de misiniz? Masaüstünde Ayarlar → LAN API: etkin olsun, tüm arayüzlerde dinlesin; IP’yi ve bağlantı noktasını not edin.";
+"connection.error.reach_status" = "%@ adresine ulaşılamıyor. Telefonun bilgisayarla aynı Wi‑Fi ağında olduğunu, Khayt'ın orada açık olup telefonlara izin verdiğini ve adresle bağlantı noktasının doğru olduğunu kontrol edin.";
 "settings.host_required" = "Bilgisayarınızın IP adresini girin.";
 "settings.host_invalid" = "Geçersiz adres. Örneğin 192.168.1.42 biçimini kullanın (http:// ile tam URL olmasın).";
 "home.pipeline" = "Üretim Hattı";
@@ -48,11 +48,11 @@
 
 /* Settings */
 "settings.connection" = "Bağlantı";
-"settings.connection.footer" = "Khayt Ayarlar → LAN API’deki PIN ile aynı. Masaüstü v2.2.1 veya üzeri gerekir.";
+"settings.connection.footer" = "Khayt'ın çalıştığı bilgisayardaki PIN'in aynısı. Orada Khayt 2.2.1 veya üstü gerekir.";
 "settings.shop_name" = "Dükkân adı";
 "settings.host" = "Mac veya PC adresi";
 "settings.port" = "Bağlantı noktası: %d";
-"settings.pin" = "Sahip LAN PIN’i";
+"settings.pin" = "Sahip PIN'i";
 "settings.retest" = "Eşlemeyi yeniden sına";
 "settings.unpair" = "Oturumu kapat";
 "settings.unpair.footer" = "Dükkânın defterini, PIN’i ve bağlayıcı anahtarlarını bu telefondan siler. Bu telefonun Khayt Cloud oturumu da kapatılır.";
@@ -61,7 +61,7 @@
 "settings.notifications" = "Bildirimler";
 "settings.notify.queue" = "Sıra değişiklikleri";
 "settings.notify.connection" = "Bağlantı kesildi";
-"settings.notify.overdue" = "Geciken siparişler";
+"settings.notify.overdue" = "Geciken işler";
 "settings.notify.low_stock" = "Filament azaldı";
 
 /* Status */
@@ -82,9 +82,9 @@
 "notify.queue.title" = "Sıra güncellendi";
 "notify.queue.body" = "Sırada %d iş var (%d yazdırılıyor)";
 "notify.offline.title" = "Khayt bağlantısı kesildi";
-"notify.offline.body" = "Masaüstüne LAN üzerinden ulaşılamıyor";
-"notify.overdue.title" = "Geciken siparişler";
-"notify.overdue.body" = "%d siparişin teslim tarihi geçti";
+"notify.offline.body" = "Bu Wi‑Fi ağında bilgisayarınıza ulaşılamıyor";
+"notify.overdue.title" = "Geciken işler";
+"notify.overdue.body" = "%d işin teslim tarihi geçti";
 "notify.low_stock.title" = "Filament azaldı";
 "notify.low_stock.body" = "%d makara 200 g’ın altında";
 
@@ -160,6 +160,8 @@
 "waste.reason" = "Ne oldu?";
 "waste.save" = "Kaydet";
 "waste.deduct" = "Makaradan düş";
+"waste.unconfirmed" = "Mac zamanında yanıt vermedi. Başarısız baskı orada kaydedilmiş olabilir; Kaydet’e yeniden dokunun: iki kez kaydedilmez.";
+"waste.first_logged" = "İlk deneme Mac’e ulaştı: bu başarısız baskı orada kayıtlı. Başka bir şey gönderilmedi; gerekirse Mac’te değiştirin.";
 "waste.deduct.footer" = "Boşa giden gramı eşleşen makaradan düşer. Zaten düzelttiyseniz kapatın.";
 "waste.ft.bed_adhesion" = "Tabla Yapışması";
 "waste.ft.nozzle_jam" = "Nozül Tıkanması";
@@ -195,15 +197,15 @@
 /* Redesign: order and spool rows (design/iOS UI/khayt-i18n.jsx) */
 "orders.late" = "GECİKMİŞ";
 "orders.queue_clear" = "Sıra boş";
-"orders.pick" = "Bir sipariş seçin";
+"orders.pick" = "Bir iş seçin";
 "orders.pick.sub" = "Sayfası listenin yanında açılır.";
 "clients.pick" = "Bir müşteri seçin";
 "clients.pick.sub" = "Sayfası listenin yanında açılır.";
 "inventory.pick" = "Bir makara seçin";
 "inventory.pick.sub" = "Sayfası rafın yanında açılır.";
-"orders.queue_clear.sub" = "Her şey tamam — aktif sipariş yok";
-"orders.no_completed" = "Tamamlanan sipariş yok";
-"orders.no_completed.sub" = "Tamamlanan siparişler burada görünür";
+"orders.queue_clear.sub" = "Her şey tamam — aktif iş yok";
+"orders.no_completed" = "Tamamlanan iş yok";
+"orders.no_completed.sub" = "Tamamlanan işler burada görünür";
 "inventory.none" = "Henüz makara yok";
 "inventory.none.sub" = "Başlamak için ilk makaranızı ekleyin";
 "inventory.no_results" = "Sonuç yok";
@@ -214,10 +216,10 @@
 "pair.manual" = "Adresi kendim gireyim";
 "pair.browse.failed" = "Khayt bu ağda dükkân arayamıyor.";
 "pair.browse.permission" = "Yerel ağ istemini reddettiyseniz Ayarlar → Khayt → Yerel Ağ bölümünden izin verin.";
-"pair.browse.looking" = "Aranıyor… Mac’te Khayt’ın açık ve LAN API’sinin etkin olduğundan emin olun.";
+"pair.browse.looking" = "Aranıyor… Khayt'ın Mac'te açık olduğundan ve telefonlara izin verdiğinden emin olun.";
 "pair.browse.none" = "Henüz bir şey bulunamadı.";
 "pair.shop.offline" = "Bu dükkânla çevrimdışı çalışabilir";
-"pair.manual.host" = "Masaüstü IP’si";
+"pair.manual.host" = "Bilgisayarın adresi";
 "pair.verify.ok" = "Bağlandı — sıradaki iş: %d. PIN kabul edildi.";
 
 /* Shared words */
@@ -236,16 +238,16 @@
 "field.brand" = "Marka";
 
 /* New order */
-"order.new.title" = "Yeni sipariş";
+"order.new.title" = "Yeni iş";
 "order.new.title_quote" = "Yeni teklif";
 "order.new.type" = "Tür";
-"order.new.order" = "Sipariş";
+"order.new.order" = "İş";
 "order.new.quote" = "Teklif";
 "order.new.details" = "Ayrıntılar";
 "order.new.project" = "Proje";
 "order.new.client" = "Müşteri";
 "order.new.client.saved" = "Kayıtlı müşteri";
-"order.new.client.pick" = "Bu siparişi kayıtlı müşteriye bağlar.";
+"order.new.client.pick" = "Bu işi kayıtlı müşteriye bağlar.";
 "order.new.material" = "Malzeme";
 "order.new.price" = "Fiyat";
 "order.new.price_in" = "Fiyat (%@)";
@@ -258,8 +260,8 @@
 "order.new.add" = "Sıraya ekle";
 
 /* Order detail */
-"order.detail.title" = "Sipariş";
-"order.detail.id" = "Sipariş No";
+"order.detail.title" = "İş";
+"order.detail.id" = "İş No";
 "order.detail.assigned" = "Atanan";
 
 /* Spool detail */
@@ -274,9 +276,9 @@
 "spool.detail.remove_q" = "Makara kaldırılsın mı?";
 
 /* Queue, intake, clients, machines */
-"queue.title" = "Üretim sırası";
+"queue.title" = "İşler";
 "queue.empty" = "Sıra boş";
-"queue.empty.sub" = "Aktif sipariş yok.";
+"queue.empty.sub" = "Aktif iş yok.";
 "intake.title" = "Talepler";
 "intake.empty" = "Gelen kutusu boş";
 "intake.empty.sub" = "Talep formunuzdan, WhatsApp’tan ve diğer kaynaklardan gelen yeni iş talepleri burada görünür.";
@@ -286,11 +288,11 @@
 "intake.email" = "E-posta";
 "clients.search" = "Ad, telefon, e-posta";
 "clients.none" = "Müşteri yok";
-"clients.none.sub" = "Müşterileri Khayt masaüstünde ekleyin.";
+"clients.none.sub" = "Müşterileri bilgisayarınızdaki Khayt'ta ekleyin.";
 "clients.no_match" = "Eşleşme yok";
 "clients.no_match.sub" = "“%@” ile eşleşen müşteri yok.";
 "machines.none" = "Makine yok";
-"machines.none.sub" = "Yazıcıları Khayt masaüstünde ekleyin.";
+"machines.none.sub" = "Yazıcıları bilgisayarınızdaki Khayt'ta ekleyin.";
 "machines.no_live" = "Canlı bağlantı yok";
 
 "spool.detail.remove" = "Makarayı kaldır";
@@ -372,9 +374,9 @@
 "spool.tag.bed" = "Tabla";
 
 /* Errors */
-"error.not_configured" = "Ayarlar’da Khayt masaüstü uygulamanıza bağlanın.";
+"error.not_configured" = "Ayarlar'dan bilgisayarınızdaki Khayt'a bağlanın.";
 "error.invalid_url" = "Geçersiz sunucu adresi.";
-"error.unauthorized" = "LAN PIN’i yanlış. Masaüstünde Ayarlar → LAN API’yi kontrol edin.";
+"error.unauthorized" = "Yanlış PIN. Khayt'ın çalıştığı bilgisayardaki PIN'i kontrol edin.";
 "error.no_such_machine" = "Bu yazıcı dükkânın listesinde yok.";
 "error.decline_needs_mac" = "Talebi reddetmek için Mac gerekir.";
 "error.material_required" = "Malzeme adı gerekli.";
@@ -385,7 +387,7 @@
 "error.amount_required" = "Tutar gerekli.";
 "error.partial_add" = "%2$d makaradan %1$d tanesi eklendi, sonra: %3$@";
 "error.unexpected_spool" = "Makara eklenirken beklenmeyen yanıt alındı";
-"error.invalid_order_id" = "Geçersiz sipariş numarası.";
+"error.invalid_order_id" = "Geçersiz iş numarası.";
 "settings.notifications.allow" = "Bildirimlere izin ver";
 "unit.g" = "g";
 "unit.h" = "sa";
@@ -424,7 +426,7 @@
 
 /* Order detail sheet (khayt-orders.jsx) */
 "order.detail.move_to" = "%@ aşamasına taşı";
-"order.detail.complete" = "Sipariş tamamlandı";
+"order.detail.complete" = "İş tamamlandı";
 "order.detail.due_date" = "Termin";
 "order.detail.printer" = "Yazıcı";
 "order.detail.printing_on" = "Yazdırıldığı yazıcı";
@@ -441,6 +443,7 @@
 
 /* Connection strip (design v2) */
 "connection.as_of" = "Defterden çalışılıyor · %@ itibarıyla";
+"connection.answer_as_of" = "Bilgisayarınızın son yanıtı · %@ itibarıyla";
 "connection.live_only" = "Mac’ten canlı · bu telefonda hiçbir şey saklanmıyor";
 "connection.refresh" = "Yenile";
 
@@ -461,7 +464,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Geçmiş";
-"orders.window.count" = "%1$@ / %2$@ sipariş";
+"orders.window.count" = "%1$@ / %2$@ iş";
 "orders.window.body" = "Bitmemiş olanların tümü ve bitenlerin en yeni %@ tanesi. Daha eski geçmiş Mac’te kalır.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Adet";
@@ -474,7 +477,7 @@
 "pair.shop.needs_mac" = "Mac’in erişilebilir olması gerekir";
 "pair.manual.why" = "Kendini duyurmayan bir Mac veya bunu engelleyen bir ağ için.";
 "pair.manual.title" = "Mac’in adresi";
-"pair.manual.body" = "Khayt her ikisini de masaüstünde Ayarlar → LAN API altında gösterir.";
+"pair.manual.body" = "Khayt ikisini de bilgisayarda, telefon ayarlarında gösterir.";
 "pair.manual.port" = "Bağlantı noktası";
 "pair.signed_out" = "Mac bu telefonun oturumunu kapattı. Yeniden eşleyin: Mac’te “Telefon Eşleştir”e tıklayın ve numarayı kontrol edin.";
 "pair.pin.title" = "Sahip PIN’i";
@@ -493,9 +496,9 @@
 "pair.pull.title" = "Dükkânın defteri kopyalanıyor";
 "pair.pull.body" = "Hepsi değil, çalışma seti — geçmiş Mac’te kalır.";
 "pair.pull.settings" = "Ayarlar";
-"pair.pull.open_orders" = "Açık siparişler";
+"pair.pull.open_orders" = "Açık işler";
 "pair.pull.newest_finished" = "En yeni biten";
-"pair.pull.foot" = "Giderler, baskı dosyaları, ürünler, denetim günlüğü ve defterin geri kalanı gönderilmedi. Telefon bunlara sahip olmadığını bilir.";
+"pair.pull.foot" = "Giderler, kitaplık, ürünler, denetim günlüğü ve defterin geri kalanı gönderilmedi. Telefon bunlara sahip olmadığını bilir.";
 
 /* Inventory, as design/ios-v2 draws it */
 "spool.detail.g_remaining" = "g kaldı";
@@ -503,6 +506,42 @@
 "inventory.search.v2" = "Marka, malzeme, renk ara…";
 "inventory.whole.count" = "%@ makara";
 "inventory.whole.body" = "Telefon, dükkândaki tüm makaraları tutar.";
+"po.amount" = "Tutar";
+"po.ap_matched" = "Borç eşleşti";
+"po.ap_mismatch" = "Tutar uyuşmazlığı";
+"po.ap_record" = "Tedarikçi faturasını kaydet";
+"po.batch_done" = "%@ satın alma siparişi oluşturuldu.";
+"po.batch_gen" = "Düşük stok için satın alma siparişleri oluştur";
+"po.close_po" = "SAS'ı Kapat";
+"po.created_toast" = "Satın alma siparişi oluşturuldu";
+"po.draft_an_order" = "Satın alma siparişi taslağı oluştur";
+"po.est_delivery" = "Tahmini teslimat";
+"po.gone" = "Bu satın alma siparişi artık atölyenin kayıtlarında değil, bu yüzden hiçbir şey değiştirilmedi.";
+"po.item_gone" = "Bu siparişin kalemi artık stokta kayıtlı değil, bu yüzden hiçbir şey teslim alınmadı. Yeniden ekleyin veya siparişi elle kapatın.";
+"po.lot" = "Parti / Lot";
+"po.lot_hint" = "Makaranın kendisinden farklı bir parti yeni makara olarak kaydedilir; böylece bir geri çağırma onu bulabilir.";
+"po.no_amount" = "Önce ne kadar geldiğini girin.";
+"po.no_price" = "Bu siparişin fiyatı yok, bu yüzden teslim almak harcama kaydetmez.";
+"po.none_needed" = "Tüm ürünler yeniden sipariş noktasının üzerinde.";
+"po.notes" = "Notlar";
+"po.on_order" = "siparişte";
+"po.ordered_at" = "Sipariş edildi";
+"po.qty" = "Adet";
+"po.qty_received" = "Teslim alınan miktar";
+"po.receive" = "Teslim alındı olarak işaretle";
+"po.receive_filed" = "Bugün zaten verdiğiniz bir KDV beyannamesinin (%@) içinde, bu yüzden bu teslimatın maliyeti bugün gider olarak kaydedilemez. Hiçbir şey teslim alınmadı; dönemin verilmesini geri alın veya dönem bitince tekrar deneyin.";
+"po.receive_more" = "Daha fazla teslim al";
+"po.received_so_far" = "Şimdiye kadar teslim alınan";
+"po.received_toast" = "Satın alma siparişi teslim alındı olarak işaretlendi";
+"po.status.draft" = "Taslak";
+"po.sup_inv_amount" = "Faturalanan tutar";
+"po.sup_inv_date" = "Fatura tarihi";
+"po.sup_inv_num" = "Tedarikçi fatura no";
+"po.title" = "Satın Alma Siparişleri";
+"po.unsafe_id" = "Bu satın alma siparişinin kimliği bilgisayara gönderilemiyor, bu yüzden hiçbir şey teslim alınmadı. Bilgisayarda teslim alındı olarak işaretleyin.";
+"po.weight_received" = "Teslim alınan ağırlık (g)";
+"po.wifi.draft" = "Satın alma siparişi taslağı için dükkânın Wi-Fi ağına bağlanın.";
+"po.wifi.receive" = "Mal kabulü için dükkânın Wi-Fi ağına bağlanın.";
 "common.clear" = "Temizle";
 /* Add spool: colour */
 "spool.form.colour" = "Renk";
@@ -531,9 +570,9 @@
 
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ açık";
-"clients.orders" = "sipariş";
+"clients.orders" = "iş";
 "clients.window.count" = "%@ müşteri";
-"clients.window.body" = "Tüm müşteriler telefona gelir. Sipariş toplamları gelmez — bunlar telefonda olmayan geçmişi gerektirir.";
+"clients.window.body" = "Tüm müşteriler telefona gelir. İş toplamları gelmez — bunlar telefonda olmayan geçmişi gerektirir.";
 "clients.call" = "Ara";
 "clients.whatsapp" = "WhatsApp";
 "clients.email" = "E-posta";
@@ -547,7 +586,7 @@
 "settings.from_book" = "Defterden çalışılıyor";
 "settings.not_sent" = "Gönderilmedi: %@.";
 "book.collection.expenses" = "giderler";
-"book.collection.printFiles" = "baskı dosyaları";
+"book.collection.printFiles" = "kitaplık";
 "book.collection.products" = "ürünler";
 "book.collection.auditLog" = "denetim günlüğü";
 "book.collection.giftCards" = "hediye kartları";
@@ -569,7 +608,6 @@
 /* Live printer tracking */
 "machines.live" = "CANLI";
 "machines.live.ago" = "%d sn önce";
-"machines.left_until" = "%1$@ kaldı · %2$@ itibarıyla biter";
 "order.detail.print_progress" = "Baskı ilerlemesi";
 "order.detail.no_estimate" = "Henüz tahmin yok — makine bildirmedi.";
 "machines.not_published" = "Mac yazıcılarını henüz Khayt Cloud’da yayımlamadı.";
@@ -628,7 +666,7 @@
 
 /* Sample shop */
 "pair.sample" = "Örnek bir dükkânla keşfedin";
-"pair.sample.footer" = "Yalnızca bu telefonda duran uydurma bir dükkân — siparişler, makaralar, yazıcılar. Hiçbiri telefondan çıkmaz; istediğiniz zaman Mac’inizle eşleyebilirsiniz.";
+"pair.sample.footer" = "Yalnızca bu telefonda duran uydurma bir dükkân — işler, makaralar, yazıcılar. Hiçbiri telefondan çıkmaz; istediğiniz zaman Mac’inizle eşleyebilirsiniz.";
 "sample.banner" = "Örnek dükkân";
 "sample.banner.line" = "Buradakilerin hiçbiri gerçek değil ve hiçbiri telefondan çıkmaz.";
 "sample.pair" = "Mac’imle eşle";
@@ -637,7 +675,6 @@
 
 /* Recording a payment (shared words with the desktop: pay.*) */
 "pay.modal_title" = "Ödeme kaydet";
-"pay.amount_paid" = "Ödenen tutar";
 "pay.method" = "Yöntem";
 "pay.method.cash" = "Nakit";
 "pay.method.mada" = "Mada";
@@ -651,24 +688,24 @@
 "pay.status.partial" = "Kısmen ödendi";
 "pay.status.unpaid" = "Ödenmedi";
 "pay.owed" = "%@ alacak";
-"pay.billed" = "Faturalanan";
+"pay.billed" = "Toplam";
 "pay.total_hint" = "Bu iş için şimdiye kadar ödenen her şey, yalnızca bugünün parası değil.";
-"pay.received_now" = "Şimdi alınan";
-"pay.received_hint" = "Şu an aldığınız para. Bu işte daha önce ödenene eklenir.";
-"pay.over_balance" = "Bu, borçtan fazla. Kalan bakiye %@.";
+"pay.over_balance" = "Bu, alacaktan fazla. Alacak: %@.";
 "pay.positive_only" = "Alınan parayı girin. İadeyi işletme sahibi kaydeder.";
 "pay.not_payable" = "Bu iş iptal edildi veya alacaklandırıldı, ödeme alınamaz.";
 "route.pending_differs" = "Son denemeniz Mac'te zaten kaydedilmiş olabilir. Aynısını yeniden gönderin ya da önce kontrol edin.";
 "route.in_flight" = "Mac'te hâlâ kaydediliyor. Birazdan yeniden deneyin.";
 "route.mac_update" = "Bunu bir yöneticinin telefonundan yapmak için Mac'teki Khayt'ı güncelleyin.";
 "route.saved_not_shown" = "Mac'e kaydedildi. Burada görmek için çekip yenileyin.";
+"route.order_gone" = "Bu sipariş artık Mac’te yok.";
+"route.reply_unchecked" = "Mac’ten net bir yanıt gelmedi, bu yüzden bu telefon kaydedilip kaydedilmediğini bilemiyor. Kontrol için aşağı çekip yenileyin; yeniden denemek aynı isteği gönderir ve Mac bunu iki kez yapmaz.";
 "pay.pending_note" = "%@ tutarında bir ödeme Mac'te zaten kaydedilmiş olabilir. Önce kontrol edin.";
 "pay.check" = "Kontrol et";
 "pay.resend_same" = "Aynı ödemeyi yeniden gönder";
 "pay.not_landed" = "Mac bunu henüz göstermiyor: bu iş için %@ ödendi. Aynı ödemeyi yeniden gönderebilirsiniz.";
 "pay.check_unreachable" = "Mac'e ulaşılamadı. Yeniden gönderirseniz ve zaten kaydedilmişse iki kez kaydedilir.";
 "pay.discard_saved" = "Kaydedildi — yok say";
-"pay.already_saved" = "Mac'te zaten kayıtlı ✓";
+"pay.already_saved" = "Mac'te zaten kayıtlı";
 "route.discard" = "Kaydedildi — son denememi yok say";
 "route.pending_note" = "Son denemeniz Mac'te zaten kaydedilmiş olabilir. Tam olarak aynısını yeniden gönderin ya da orada görüyorsanız yok sayın.";
 "pay.save" = "Ödemeyi kaydet";
@@ -758,15 +795,15 @@
 /* Order photos on the customer's tracking page (khayt-cloud #111) */
 "photos.title" = "Müşteri sayfasındaki fotoğraflar";
 "photos.none" = "Henüz fotoğraf yok. Bitmiş parçayı ekleyin, müşteri takip sayfasında görsün.";
-"photos.note" = "Siparişin bağlantısına sahip herkes bu fotoğrafları görebilir. Konum verileri saklanmadan önce kaldırılır.";
-"photos.needs_cloud" = "Bu siparişin takip sayfasına fotoğraf eklemek için Ayarlar’da Khayt Cloud’da oturum açın.";
-"photos.one" = "Sipariş fotoğrafı";
+"photos.note" = "İşin bağlantısına sahip herkes bu fotoğrafları görebilir. Konum verileri saklanmadan önce kaldırılır.";
+"photos.needs_cloud" = "Bu işin takip sayfasına fotoğraf eklemek için Ayarlar’da Khayt Cloud’da oturum açın.";
+"photos.one" = "İş fotoğrafı";
 "photos.remove" = "Fotoğrafı kaldır";
 "photos.remove.title" = "Bu fotoğraf kaldırılsın mı?";
 "photos.remove.message" = "Müşterinin takip sayfasından kalkar.";
-"photos.err.full" = "Bu siparişte zaten %lld fotoğraf var. Başka eklemek için birini kaldırın.";
+"photos.err.full" = "Bu işte zaten %lld fotoğraf var. Başka eklemek için birini kaldırın.";
 "photos.err.too_large" = "Bu fotoğraf küçültülse bile göndermek için çok büyük.";
-"photos.err.not_published" = "Bu siparişin henüz takip sayfası yok. Önce Mac’ten yayımlayın.";
+"photos.err.not_published" = "Bu işin henüz takip sayfası yok. Önce Mac’ten yayımlayın.";
 "photos.err.viewer" = "Khayt Cloud oturumunuz bu dükkânı yalnızca görüntüleyebilir, değiştiremez.";
 "photos.err.not_an_image" = "Bu dosya Khayt’ın kullanabileceği bir fotoğraf değil. JPEG veya PNG seçin.";
 "photos.err.http" = "Khayt Cloud fotoğrafı kabul etmedi (hata %lld). Yeniden deneyin.";
@@ -788,6 +825,7 @@
 "calc.cost" = "Size maliyeti";
 "calc.keeps" = "Kalan kâr";
 "calc.overhead" = "Genel gider (sabit maliyetler)";
+"calc.overhead_unknown" = "Atölyenin genel giderleri hesaplanamadı, bu yüzden henüz fiyat yok. Onlarsız fiyat fazla düşük olurdu. Tekrar dene.";
 "calc.per_piece" = "Bir parçanın maliyeti nereye gidiyor";
 "calc.add_colour" = "Filament / renk ekle";
 "calc.remove_colour" = "Bu rengi kaldır";
@@ -926,7 +964,7 @@
 "invoice.refused.missing" = "Bu iş telefondaki defter kopyasında yok. Dükkânın Wi-Fi’sinde defteri yeniden çekin.";
 "invoice.refused.quote" = "Bu hâlâ bir teklif. Müşteri kabul edince fatura oluşur.";
 "invoice.refused.cancelled" = "İptal edilen işin faturası olmaz.";
-"invoice.refused.not_numbered" = "Bu faturanın önce numarası olmalı. Numara veren Mac veya PC’de bir kez açın, sonra burada görünür.";
+"invoice.refused.not_numbered" = "Bu fatura, dükkânın bilgisayarı bu işi aldığında numarasını alır. Sonra paylaşın veya yazdırın.";
 "invoice.refused.failed" = "Fatura oluşturulamadı. Yeniden deneyin veya Mac ya da PC’de açın.";
 
 "api.request_failed" = "İstek başarısız (HTTP %lld)";
@@ -950,6 +988,7 @@
 "quote.decline" = "Reddet";
 "quote.decline_q" = "Bu teklif reddedilsin mi?";
 "quote.decline_body" = "Tekliflerden çıkar ve iptal edilmiş olarak Geçmiş’te kalır.";
+"quote.decline.needs_manager" = "Teklifi reddetmek için yönetici telefonu gerekir. Hiçbir şey değiştirilmedi.";
 "licence.not_for_sale" = "Satış lisansı yok";
 "licence.nc_line" = "%1$@: lisansı baskıların satılmasına izin vermiyor.";
 "licence.expired_line" = "%1$@: satın alınan lisans %2$@ tarihinde sona erdi.";
@@ -1062,9 +1101,10 @@
 "customer.messages" = "Mesajlar";
 "customer.messages.none" = "Henüz kayıtlı mesaj yok.";
 "customer.needs_book" = "Bu müşterinin sayfası için dükkânın defterinin bu telefonda olması gerekir.";
-"customer.new_order" = "Bu müşteri için yeni sipariş";
+"customer.new_order" = "Bu müşteri için yeni iş";
 /* Rush, machine job */
 "orders.rush" = "Acele";
+"orders.no_match" = "“%@” için sonuç yok";
 "machines.job" = "İş: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1195,6 +1235,8 @@
 "energy.sub" = "Yazıcının akıllı prizi ölçtü";
 "energy.cost" = "Elektrik";
 "unit.kwh" = "kWh";
+"unit.ml" = "ml";
+"unit.sheet" = "levha";
 
 /* A voided or fully credited invoice, stamped (Invoice.swift InvoiceStamp) */
 
@@ -1383,6 +1425,55 @@
 "job.next.send_to_qc" = "Kalite kontrole gönder";
 "job.next.mark_ready" = "Hazır olarak işaretle";
 "job.next.hand_over" = "Teslim et";
+"job.cancel" = "Siparişi iptal et";
+"job.cancel_q" = "Bu sipariş iptal edilsin mi?";
+"job.cancel_body" = "Kuyruktan çıkar ve geçmişte iptal edilmiş olarak kalır. Ödemeler üzerinde kalır: para iade etmek için bir iade kaydedin. Faturalı bir siparişin KDV'si döneminden çıkar.";
+"job.cancel_keep" = "Siparişi tut";
+"job.cancel_on_mac" = "Mac'te iptal et";
+"job.cancel_on_mac.why" = "Bu telefon bir siparişi iptal edemez. Mac'te iptal edin.";
+"job.cancel.busy" = "Başka bir değişiklik hâlâ kaydediliyor. Biraz sonra siparişi yeniden iptal etmeyi deneyin.";
+"job.cancel.not_granted" = "Bu telefon artık sipariş iptal edemez: sahibi bu izni geri aldı. Mac’te iptal edin.";
+"job.cancel.not_cancellable" = "Bu sipariş geçersiz kılındı veya alacak dekontu kesildi, iptal edilemez.";
+"job.cancel_qc.why" = "Kalite kontroldeki bir sipariş iptal edilmez: Mac’te hurdaya mı çıktığını, yeniden mi basıldığını ya da geri mi gönderildiğini kaydedin.";
+"qcfail.title" = "KK'dan kaldı";
+"qcfail.what_went_wrong" = "Ne ters gitti?";
+"qcfail.severity" = "Önem";
+"qcfail.major" = "Ciddi";
+"qcfail.minor" = "Küçük";
+"qcfail.reason" = "Başarısızlık nedeni";
+"qcfail.wasted" = "Boşa giden filament (g)";
+"qcfail.weight_typed" = "Bu baskıyı hiçbir şey ölçmedi; harcanan miktarı yazın. Filament stoktan düşülür.";
+"qcfail.inspector" = "Denetçi";
+"qcfail.inspector_none" = "—";
+"qcfail.inspector_required" = "Bir denetçi seçin";
+"qcfail.severity_required" = "Bir önem derecesi seçin";
+"qcfail.settings_changed" = "Bu açıkken atölyenin KK ayarları değişti. Hiçbir şey kaydedilmedi; yeniden açın.";
+"qcfail.true_cost" = "Gerçek maliyet";
+"qcfail.filament" = "Filament";
+"qcfail.machine" = "Makine süresi";
+"qcfail.power" = "Elektrik";
+"qcfail.true_note" = "Bilginiz için. Makinenin süresi ve elektrik zaten giderlerinizde, bu yüzden kâr ve zarar yalnızca filamenti sayar.";
+"qcfail.after_hint" = "Bağlantılı bir yeniden baskı oluşturun veya bu işi hurdaya ayırın. Harcanan filament zaten fire olarak kaydedildi — yeniden baskı yeni bir iştir.";
+"qcfail.who_pays" = "Yeniden baskının ücretini kim öder?";
+"qcfail.cost_shop" = "Atölye (ücretsiz — bizim hatamız)";
+"qcfail.cost_billable" = "Müşteri (faturalandırılabilir — şartname/dosya değişikliği)";
+"qcfail.reprint" = "Yeniden bas";
+"qcfail.scrap" = "Hurdaya ayır";
+"qcfail.not_in_qc" = "Bu iş artık muayene beklemiyor, bu yüzden hata kaydedilemez. Hiçbir şey değişmedi.";
+"qcfail.scrapped" = "Bu iş başarısız bir muayeneden sonra zaten hurdaya ayrıldı, bu yüzden başka bir hata kaydedilemez. Hiçbir şey değişmedi.";
+"qcfail.already_failed" = "Bu işin bu muayenedeki hatası zaten kaydedildi, bu yüzden başka bir hata eklenemez. Hiçbir şey değişmedi.";
+"qcfail.on_mac" = "Kalite kontrol hatasını Mac’te kaydedin";
+"qcfail.on_mac.why" = "Bu telefon defteri değiştiremez. Hatayı Mac’te kaydedin.";
+"qcfail.reprint_on_computer" = "Bu, defteri tutan bilgisayarda kaydedilir. Yeniden baskı kendi fiyatı olan yeni bir iştir, onu orada oluşturun.";
+"qcfail.too_heavy" = "Bu, bu baskının kullanabileceğinden fazla filament. En fazla %@ g girin.";
+"qcfail.inspector_gone" = "Bu denetçi artık ekipte değil. Başka birini seçin.";
+"job.handover_q" = "%@ nasıl teslim aldı?";
+"job.handover_q.nobody" = "Müşteri nasıl teslim aldı?";
+"job.handover_body" = "Teslim edildi, bugün teslim edildi olarak işaretler. Gönder, kargo firmasını ve takip numarasını kaydeder.";
+"job.handover.handed" = "Teslim edildi";
+"job.handover.ship" = "Gönder…";
+"job.handover.not_now" = "Şimdi değil";
+"job.handover.refused" = "Yalnızca tamamlanmış bir sipariş teslim edilebilir.";
 "job.next.resume" = "Devam ettir";
 "job.next.done" = "Bitti ve ödendi";
 "job.next.none" = "Yapılacak bir şey yok";
@@ -1394,10 +1485,10 @@
 "job.section.parts" = "Parçalar";
 "job.section.money" = "Para";
 "job.section.activity" = "Etkinlik";
-"job.money.price" = "Fiyat";
+"job.money.price" = "Toplam";
 "job.money.paid" = "Ödenen";
-"job.money.owing" = "Kalan";
-"job.money.owing_overdue" = "Kalan · gecikmiş";
+"job.money.owing" = "Alacak";
+"job.money.owing_overdue" = "Alacak · gecikmiş";
 "job.parts.on_machine" = "%@ üzerinde";
 "job.money.quote_sent" = "Gönderildi";
 /* Settings in groups (S2) */
@@ -1413,8 +1504,60 @@
 "settings.phones_wifi" = "Telefonlar ve Wi-Fi";
 "settings.cloud.sub" = "Eşitleme ve müşteri sayfaları";
 "settings.help" = "Yardım";
+"beta.row" = "Sorun veya fikir bildir…";
+"beta.row.sub" = "Beta’ya yardım ettiğin için teşekkürler";
+"beta.title" = "Sorun veya fikir bildir";
+"beta.send" = "Gönder";
+"beta.app" = "Uygulama";
+"beta.app.value" = "iPhone için Khayt · %@ · %@";
+"beta.kind" = "Tür";
+"beta.kind.bug" = "Sorun";
+"beta.kind.idea" = "Fikir";
+"beta.kind.wording" = "İfade";
+"beta.what" = "Ne oldu?";
+"beta.what.prompt" = "Ne yaptın, ne bekledin, bunun yerine ne oldu.";
+"beta.shot.add" = "Ekran görüntüsü ekle";
+"beta.shot.sub" = "İsteğe bağlı. Yalnızca seçtiğin görsel gönderilir.";
+"beta.shot.head" = "Ekran görüntüsü";
+"beta.shot.remove" = "Kaldır";
+"beta.shot.check" = "Özel müşteri bilgisi içermediğinden emin ol: adlar, telefon numaraları, adresler, verdiğin fiyatlar.";
+"beta.shot.another" = "Başka seç";
+"beta.helpers.name" = "Yardımcılar listesindeki ad";
+"beta.helpers.note" = "İlk bildiriminde bir kez sorulur. Harf, rakam ve boşluk, 2 ile 24 arası.";
+"beta.github" = "GitHub kullanıcı adı";
+"beta.optional" = "İsteğe bağlı";
+"beta.github.show" = "Yardımcılar listesinde göster";
+"beta.you" = "%@ · yardımcılar listesinde";
+"beta.proof.head" = "GitHub adını bağla";
+"beta.proof.body" = "Bağlamak için bunu GitHub’da, KhaytApp/Khayt’taki herhangi bir issue veya yorumda paylaş:";
+"beta.copy" = "Kopyala";
+"beta.proof.wait" = "Paylaşım bekleniyor. Bildirimlerin her durumda sayılır.";
+"beta.page_link" = "Beta teşekkürü nasıl işler";
+"beta.thanks" = "Teşekkürler";
+"beta.thanks.body" = "Bildirimin bize ulaştı. Hepsini okuyoruz.";
+"beta.closes.open" = "Khayt Cloud betadan çıkana kadar açık";
+"beta.closes.on" = "%@ tarihine kadar açık";
+"beta.open_page" = "Web sayfasını aç";
+"beta.unverified.title" = "Önce e-postanı doğrula";
+"beta.unverified.body" = "Khayt Cloud kayıt olduğunda sana bir bağlantı gönderdi. Ya da bu bildirimi web sayfasından gönder.";
+"beta.unverified.resend" = "Bağlantıyı yeniden gönder";
+"beta.unverified.sent" = "Gönderildi. E-postanı kontrol et.";
+"beta.copied.title" = "Bildirimin kopyalandı";
+"beta.copied.body" = "Uygulama içi bildirim şu an açık değil. Metnin panoda: açılan sayfaya yapıştır.";
+"beta.err.web" = "Bu bildirimi web sayfasından gönder.";
+"beta.err.text" = "En az 10 karakter yaz (en fazla 4.000).";
+"beta.err.handle" = "Listedeki adın için 2 ile 24 arası harf, rakam veya boşluk kullan.";
+"beta.err.github" = "Bu bir GitHub kullanıcı adı değil: harf, rakam ve kısa çizgi, en fazla 39.";
+"beta.err.invalid" = "Khayt Cloud bildirimi okuyamadı. Kontrol edip yeniden gönder.";
+"beta.err.handle_taken" = "Bu ad başka bir yardımcıya ait. Başka bir ad seç.";
+"beta.err.github_taken" = "Bu GitHub adını başka bir yardımcı bağladı.";
+"beta.err.shot_large" = "Ekran görüntüsü çok büyük. Daha küçük birini seç.";
+"beta.err.shot_type" = "JPEG veya PNG bir görsel seç.";
+"beta.err.rate" = "Şu an çok fazla bildirim var. %d dk sonra yeniden dene.";
+"beta.err.error" = "Khayt Cloud bildirimi alamadı. Yazdıkların kaybolmadı: birazdan yeniden dene.";
 "settings.diag.sub" = "Bu telefonda olanlar, son eşitlemeler";
 "settings.diag.syncs" = "Son eşitlemeler";
+"settings.community" = "Khayt topluluğuna katıl";
 "state.paired" = "Eşleşti";
 "state.away" = "Erişilemiyor";
 "state.unproven" = "Doğrulanmadı";
@@ -1477,7 +1620,7 @@
 "job.next.fail_check" = "KK’den geçmedi";
 "job.blocked.production_paused" = "Üretim duraklatıldı — yeni baskılara başlamadan önce sürdürün.";
 "job.blocked.wip" = "“%2$@” için WIP limitine (%1$@) ulaşıldı — taşıma engellendi";
-"job.blocked.assembly_not_assembled" = "Tüm parçalar KK’den geçti — siparişi tamamlamak için montajı monte edildi olarak işaretleyin.";
+"job.blocked.assembly_not_assembled" = "Tüm parçalar KK’den geçti — işi tamamlamak için montajı monte edildi olarak işaretleyin.";
 "job.blocked.assembly_parts" = "Beklenen parça(lar): %@";
 "job.blocked.other" = "Buradan yapılamaz";
 "job.pill.paid" = "Ödendi";
@@ -1594,7 +1737,6 @@
 "floor.today.next.none" = "Bekleyen bir şey yok.";
 "floor.today.no_money.operator" = "Bu ekranda tutar yok: operatör telefonu fiyat almaz.";
 "floor.today.no_money.viewer" = "Bu ekranda tutar yok: izleyici telefonu fiyat almaz.";
-"floor.today.done_at" = "bitiş %@";
 "floor.today.due" = "teslim %@";
 "floor.job.banner.operator" = "Operatör: bu işi ilerletebilir, not veya fotoğraf ekleyebilirsiniz. Fiyat ve müşteri Mac’te kalır.";
 "floor.job.banner.viewer" = "İzleyici: bu işi görürsünüz, hiçbir şey değiştirmezsiniz. Fiyat ve müşteri Mac’te kalır.";
@@ -1680,6 +1822,44 @@
 "printer.why.read_only" = "Mac örnek atölyeyi gösteriyor; değiştirilemez.";
 "printer.why.not_saved" = "Mac şu anda kaydedemedi. Yeniden deneyin.";
 "printer.why.role" = "Bu telefonun rolü buna izin vermiyor. Sahibine sorun.";
+"send.title" = "Yazıcıya gönder";
+"send.printer" = "Yazıcı";
+"send.file" = "Dosya";
+"send.no_printers" = "Hiçbir makinenin yazıcı bağlantısı yok. Mac’te makinenin ayarlarından ekleyin.";
+"send.no_files" = "Bu işin modellerinin yanında dilimlenmiş dosya yok. Mac’te dilimleyin, sonra gönderin.";
+"send.loading" = "Mac’e soruluyor…";
+"send.start" = "Ulaşınca yazdırmayı başlat";
+"send.start.off_note" = "Kapalı: dosya yazıcıda bekler. Oradan başlatın ya da bunu açın.";
+"send.only" = "Gönder";
+"send.and_print" = "Gönder ve yazdır";
+"send.ask.title" = "%@ üzerinde yazdırma başlatılsın mı?";
+"send.ask.body" = "Tabla boş olmalı. Dosya ulaşır ulaşmaz yazıcı başlar.";
+"send.ask.start" = "Yazdırmayı başlat";
+"send.file.model" = "Bir model: önce Mac’te dilimleyin";
+"send.file.sliced" = "Dilimlendi %@";
+"send.file.left_out" = "Gösterilmeyen: %@ tane daha. Tüm dosyaları görmek için Khayt'ı atölyenin Wi-Fi ağında açın.";
+"send.checks.warn" = "Mac bu dosyayı bu yazıcı için işaretledi. Göndermeden önce kontrol edin.";
+"send.checks.ok" = "✓ Bu yazıcı için sorun bulunmadı";
+"send.sending" = "%@ yazıcısına gönderiliyor…";
+"send.done.sent" = "%@ yazıcısına gönderildi. Hazır olunca yazıcıdan başlatın.";
+"send.done.printing" = "%@ yazıcısına gönderildi ve yazdırılıyor.";
+"send.why.not_idle" = "Yazıcı boşta değil, bu yüzden telefondan başlatılamaz. Dosya yine de gönderilebilir.";
+"send.why.bed_not_clear" = "Bu yazıcıda tabla en son boşaltıldıktan sonra bir baskı bitti. Önce tablanın boş olduğunu bildirin.";
+"send.why.bed_unknown" = "Bu yazıcının tablasının boş olduğunu kimse bildirmedi. Önce bildirin.";
+"send.why.blocked" = "Mac bu dosyayı bu yazıcıya göndermeyecek. Nedenini görmek için işi Mac’te açın.";
+"send.why.not_sliced" = "Bu bir model, dilimlenmiş dosya değil. Önce Mac’te dilimleyin.";
+"send.why.wrong_kind" = "Bu yazıcı .%@ dosyası çalıştıramaz.";
+"send.why.unsupported" = "Bu tür yazıcıya dosya göndermek henüz desteklenmiyor.";
+"send.why.no_file" = "Bu dosya artık Mac’te bu işin yanında değil. Yeniden seçin.";
+"send.why.no_job" = "Mac’te bu iş yok.";
+"send.why.changed" = "Bu gönderim başka seçimlerle zaten yapıldı. Bunu kapatıp yeniden deneyin.";
+"send.why.failed" = "Dosya yazıcıya ulaşmadı. Hiçbir şey başlatılmadı.";
+"send.why.interrupted" = "Gönderim sırasında Mac kapandı. Yeniden göndermeden önce yazıcıyı kontrol edin.";
+"send.why.unknown_send" = "Mac artık bu gönderimi bilmiyor.";
+"send.why.stale" = "Başlatma Mac’e çok geç ulaştı, bu yüzden hiçbir şey gönderilmedi.";
+"send.why.unreadable" = "Mac’in yanıtı okunamadı. Bir şeyin gönderildiği bilinmiyor.";
+"send.why.no_computer" = "Mac'i bulması için Khayt'ı bir kez atölyenin Wi-Fi ağında açın, sonra buradan gönderin.";
+"send.try_again" = "Yeniden dene";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Eşleştirilmiş telefonlar";
@@ -1799,9 +1979,9 @@
 "outside.not_served" = "Mac’iniz veya bilgisayarınız henüz iPhone için bir yazıcının geçmişini okuyamıyor. Oradaki Khayt’ı güncelleyin ya da Mac’te “Khayt dışında yazdırıldı” özelliğini kullanın.";
 "outside.unreachable" = "Mac’e ulaşılamadı. Hiçbir şey değişmedi; bunun için atölyenin Wi-Fi ağı gerekir.";
 "outside.why.no_machine" = "Bu yazıcı artık atölyede değil.";
-"outside.why.no_job" = "Bu sipariş artık atölyenin defterinde değil.";
+"outside.why.no_job" = "Bu iş artık atölyenin defterinde değil.";
 "outside.why.no_history" = "Bu yazıcı Khayt'ın okuyabileceği bir geçmiş tutmuyor. Klipper yazıcılar (Moonraker) tutar.";
-"outside.why.not_for_job" = "Bir teklife ya da iptal edilmiş, kargolanmış veya teslim edilmiş bir siparişe baskı bağlanamaz.";
+"outside.why.not_for_job" = "Bir teklife ya da iptal edilmiş, kargolanmış veya teslim edilmiş bir işe baskı bağlanamaz.";
 "outside.why.not_in_history" = "Bu baskı artık yazıcının son geçmişinde değil.";
 "outside.why.other" = "Mac bunu şu anda yapamadı. Hiçbir şey değişmedi.";
 /* A stage move the Mac did not answer, after re-reading the job */
@@ -1809,6 +1989,19 @@
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
 "move.already_on_mac" = "Mac bu işi zaten taşımıştı, bu yüzden stoktan başka bir şey düşülmedi.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfolyo";
+"portfolio.partial" = "Bu telefonda en yeni tamamlanan işler var. Daha eski işlerin fotoğrafları Mac'te.";
+"portfolio.empty.title" = "Henüz fotoğraf yok";
+"portfolio.empty.body" = "Tamamlanan bir işin sayfasından ekleyin ya da yazıcının baskı sonunda çekmesine izin verin.";
+"portfolio.no_match" = "“%@” ile eşleşen işlerin fotoğrafı yok.";
+"portfolio.search" = "İşlerde ve müşterilerde ara";
+"portfolio.search.jobs" = "İşlerde ara";
+"portfolio.source.printer" = "Baskı sonunda yazıcı çekti";
+"portfolio.source.shop" = "Atölyede eklendi";
+"portfolio.source.phone" = "Bir telefonla çekildi";
+"portfolio.open_job" = "İşi aç";
+"portfolio.finished" = "%@ tamamlandı";
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "Alacak dekontu…";
 "reversal.credit.title" = "Alacak dekontu";
@@ -1821,18 +2014,17 @@
 "reversal.credit.room" = "En fazla %@ daha alacak kaydedilebilir.";
 "reversal.credit.generate" = "Alacak dekontu oluştur";
 "reversal.credit.nothing_left" = "Bu işte alacak kaydedilecek bir şey kalmadı.";
-"reversal.credit.changed" = "Bu iş, siz açtığınızdan beri Mac’te değişti: şimdi en fazla %@ alacak dekontu kesilebilir. Hiçbir şey düzenlenmedi. Tutarı kontrol edip yeniden deneyin.";
 "reversal.credit.voided_meanwhile" = "Bu fatura Mac’te iptal edildi, bu yüzden alacak dekontu kesilemez. Hiçbir şey düzenlenmedi.";
 "reversal.credit.no_invoice_meanwhile" = "Bu işin Mac’te artık faturası yok (iptal edildi ya da yeniden teklife döndü), bu yüzden alacak dekontu kesilemez. Hiçbir şey düzenlenmedi.";
 "reversal.void.menu" = "Faturayı iptal et…";
 "reversal.void.menu.sub" = "%@ faturasını kalıcı olarak geri alır";
 "reversal.void.title" = "Faturayı iptal et";
-"reversal.void.confirm" = "%@ numaralı siparişin faturası iptal edilsin mi? Bu işlem geri alınamaz.";
+"reversal.void.confirm" = "%@ numaralı işin faturası iptal edilsin mi? Bu işlem geri alınamaz.";
 "reversal.void.reason" = "Neden (isteğe bağlı)";
 "reversal.void.reason.placeholder" = "ör. müşteri iptal etti, mükerrer fatura…";
-"reversal.void.waste" = "İptal edilen siparişten malzeme";
+"reversal.void.waste" = "İptal edilen işten malzeme";
 "reversal.void.waste.amount" = "%1$@ g %2$@ fire kaydına geçer";
-"reversal.void.waste_note" = "İptal edilen siparişten malzeme";
+"reversal.void.waste_note" = "İptal edilen işten malzeme";
 "reversal.void.note" = "Fatura defterde iptal olarak kalır ve atölyenin gelirinden çıkar.";
 "reversal.void.button" = "Faturayı iptal et";
 "reversal.void.already" = "Bu fatura zaten iptal edilmiş.";
@@ -1961,6 +2153,68 @@
 "import.send" = "Gönder";
 "import.waiting.unconfirmed" = "Bu iPhone Mac’i doğrulamayı bekliyor. O zamana kadar hiçbir şey gönderilmez.";
 "cloud.waiting_for_mac.line" = "Khayt Cloud’dakinden daha eski bir kopya üzerinde yapıldılar. Bu iPhone Mac’e ulaştığında Mac bunları kontrol eder.";
+"cloud.team.title" = "Ekip";
+"cloud.team.sub" = "Üyeler, davetler ve cihazlar";
+"cloud.team.cameras" = "Kameraları izleyebilir";
+"cloud.team.cameras_always" = "Kameraları her zaman izleyebilir";
+"cloud.team.you" = "%@ (siz)";
+"cloud.team.not_verified" = "doğrulanmadı";
+"cloud.team.note" = "İzleyici, atölye dışındayken aynı anda bir yazıcının kamerasını izleyebilir. Kapatırsanız kamerası hemen durur.";
+"cloud.team.owner_only" = "Kameraları kimin izleyebileceğini yalnızca sahip değiştirebilir.";
+"cloud.team.gone" = "Bu kişi artık ekipte değil.";
+"cloud.team.failed" = "Khayt Cloud bunu kaydetmedi. Tekrar deneyin.";
+"cloud.team.is_owner" = "Sahip kameraları her zaman izleyebilir.";
+"cloud.team.offline" = "Khayt Cloud'a ulaşılamadı. Bağlantıyı kontrol edip tekrar deneyin.";
+"cloud.team.server" = "Khayt Cloud'da bir sorun oluştu. Birazdan tekrar deneyin.";
+"cloud.team.remove" = "Kaldır";
+"cloud.team.remove_title" = "Bu üye kaldırılsın mı?";
+"cloud.team.remove_body" = "%@ şimdi erişimini kaybeder ve o hesapla oturum açmış her cihazın oturumu kapatılır.";
+"cloud.team.invite_title" = "Davet Et";
+"cloud.team.email" = "E-posta adresi";
+"cloud.team.invite" = "Davet Et";
+"cloud.team.invite_hint" = "E-postayla 7 gün geçerli bir kod alırlar. Görüntüleyici dükkânı okuyabilir ama değiştiremez — bir mağazanın sunucusu için birini kullanın.";
+"cloud.team.invited" = "%@ davet edildi. Kod e-postayla yolda.";
+"cloud.team.invited_no_mail" = "%@ davet edildi, ancak Khayt Cloud e-postayı gönderemedi. Onlardan bu adresle kaydolmalarını isteyin.";
+"cloud.team.devices_title" = "Oturum açık cihazlar";
+"cloud.team.devices_explain" = "Khayt Cloud’da bu dükkâna erişebilen her anahtar ve en son ne zaman kullanıldığı. Tanımadığınız olanların oturumunu kapatın.";
+"cloud.team.devices_shop_key" = "Dükkânın kendi anahtarı";
+"cloud.team.devices_since" = "%@ tarihinden beri";
+"cloud.team.devices_last_used" = "son kullanım: %@";
+"cloud.team.devices_never_used" = "hiç kullanılmadı";
+"cloud.team.devices_this_iphone" = "Bu iPhone";
+"cloud.team.sign_out" = "Oturumu Kapat";
+"cloud.team.sign_out_title" = "Bu cihazın oturumu kapatılsın mı?";
+"cloud.team.sign_out_body" = "Anahtarı hemen çalışmaz hâle gelir. Khayt Cloud’u yeniden kullanmak için oturum açması gerekir.";
+"cloud.team.leave" = "Bu dükkândan ayrıl";
+"cloud.team.leave_title" = "Bu dükkândan ayrılınsın mı?";
+"cloud.team.leave_body" = "Erişiminizi şimdi kaybedersiniz ve bu iPhone’un Khayt Cloud’daki dükkân oturumu kapatılır. Sahip sizi yeniden davet edebilir.";
+"cloud.team.leave_action" = "Ayrıl";
+"cloud.team.reason.role" = "Bunu yalnızca dükkânın sahibi veya bir yönetici yapabilir.";
+"cloud.team.reason.owner_only" = "Bir yöneticiyi kaldırmak, birini yönetici yapmak veya yöneticilikten almak yalnızca dükkânın sahibine aittir.";
+"cloud.team.reason.manager_device" = "Bir yöneticinin cihazının oturumunu yalnızca dükkânın sahibi kapatabilir.";
+"cloud.team.reason.owner_device" = "Sahibin cihazlarının oturumunu yalnızca dükkânın sahibi kapatabilir.";
+"cloud.team.reason.owner" = "Dükkânın sahibi kaldırılamaz, başka bir role alınamaz ve dükkândan ayrılamaz.";
+"cloud.team.reason.self" = "Bu sizsiniz. Ayrılmak için Bu dükkândan ayrıl’ı, bu iPhone’un oturumunu kapatmak için Khayt Cloud’u kullanın.";
+"cloud.team.reason.email" = "Bu bir e-posta adresine benzemiyor.";
+"cloud.team.reason.not_member" = "Bu kişi artık bu dükkânın ekibinde değil.";
+"cloud.team.reason.shop_key" = "Dükkânın kendi anahtarının oturumu buradan kapatılamaz.";
+"cloud.team.reason.no_device" = "O cihazın oturumu zaten kapalı.";
+"cloud.team.reason.invite_shop" = "Bu dükkân şimdilik çok fazla davet gönderdi. Daha sonra yeniden deneyin.";
+"cloud.team.reason.invite_recipient" = "%@ şimdilik çok fazla davet aldı. Daha sonra yeniden deneyin.";
+"cloud.team.reason.invite_elsewhere" = "%@ adresinin Khayt Cloud’da başka bir mağazadan bekleyen bir daveti var. Önce kabul etmesini ya da reddetmesini isteyin; 7 gün sonra geçersiz olur.";
+"cloud.team.reason.wrong_password" = "Bu parola doğru değil.";
+"cloud.team.reason.too_many" = "Çok fazla deneme. Birkaç dakika bekleyip yeniden deneyin.";
+"cloud.team.role_menu" = "Rol";
+"cloud.team.role_viewer_title" = "%@ izleyici yapılsın mı?";
+"cloud.team.role_viewer_body" = "İzleyici dükkânı okuyabilir ama değiştiremez ve artık kameraları izleyemez.";
+"cloud.team.role_viewer_action" = "İzleyici yap";
+"cloud.team.role_manager_title" = "%@ yönetici yapılsın mı?";
+"cloud.team.role_manager_body" = "Yönetici operatörleri ve izleyicileri davet edip kaldırabilir, rollerini değiştirebilir ve cihazlarının oturumunu kapatabilir.";
+"cloud.team.role_manager_action" = "Yönetici yap";
+"cloud.team.owner_told" = "Birini kaldırdığınızda, bir cihazın oturumunu kapattığınızda veya bir rolü değiştirdiğinizde dükkânın sahibine e-posta gider.";
+"cloud.team.reason.bad_role" = "Bu rol burada verilemez. Bir dükkânın her zaman tek bir sahibi vardır.";
+"cloud.team.reason.changed" = "Başka biri bu üyenin rolünü az önce değiştirdi. Ekip şu anki hâliyle gösteriliyor.";
+"cloud.team.reason.role_change" = "Bu dükkânda roller şimdilik çok fazla değiştirildi. Daha sonra yeniden deneyin.";
 "expense.refused.bad_date" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
 "exp.date.label" = "Fiş tarihi";
 "exp.date.not_real" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin.";
@@ -1982,6 +2236,7 @@
 "pair.sample.unsent_unknown" = "Bu iPhone gönderilmemiş değişikliklerini sayamadı. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.";
 "sync.unreadable_reply" = "Mac’in yanıtı okunamadı; bu yüzden hiçbir şey gönderilmiş sayılmıyor. Değişiklikler bu iPhone’da kalır ve yeniden gönderilir.";
 "diag.outcome.skipped_other_shop" = "Atlandı: başka bir atölyenin Mac’i";
+"diag.camera_awake" = "Son kamera uyanık tutma";
 "sameshop.action" = "Aynı atölye mi?";
 "sameshop.title" = "Bu aynı atölye mi?";
 "sameshop.message" = "Bu iPhone’daki değişiklikler %1$@ içindir. Eşleştirdiğiniz Mac “%2$@”, %3$@ atölyesini tutuyor.";
@@ -2037,15 +2292,246 @@
 "pay.price_now" = "Şimdiki fiyat";
 "pay.already_paid" = "Ödenen";
 "pay.price_below_gone" = "Bu iş sorulduğundan beri değişti. Tutarları kontrol edip yeniden kaydedin.";
-"pay.refund_exactly" = "Tam olarak fark. Bu kaydedilene kadar iade borcu olarak kalır.";
-"pay.refund_not_now" = "Şimdi değil: iade borcu olarak tut";
+"pay.refund_exactly" = "Tam olarak fark. Bu kaydedilene kadar müşteri bakiyesi olarak kalır.";
+"pay.refund_not_now" = "Şimdi değil: müşteri bakiyesi olarak tut";
 "pay.above_price" = "Fiyatın üzerinde ödendi";
-"pay.above_price_sub" = "Fiyat ödemeden sonra düşürüldü. Henüz iade borcu yok.";
-"pay.owed_back" = "İade edilecek";
+"pay.above_price_sub" = "Fiyat ödemeden sonra düşürüldü. Henüz müşteri bakiyesi yok.";
+"pay.owed_back" = "Müşteri bakiyesi";
 "pay.owed_back_sub" = "Müşteri için tutuluyor; iade edilebilir ya da başka bir işe aktarılabilir.";
 "pay.record_refund" = "İadeyi kaydet…";
-"pay.refund_refused" = "Bu iade kaydedilemez: bu işin iade borcundan fazla.";
+"pay.refund_refused" = "Bu iade kaydedilemez: bu işin müşteri bakiyesinden fazla.";
 "pav.refund_amount" = "İade edilen tutar";
 "pav.refund_date" = "İade tarihi";
 "pav.refund_method" = "İade yöntemi";
 "pav.refund_save" = "İadeyi kaydet";
+
+/* Payment plan on the S1 rule (iPhone parity phase 2b). ppd.* and inst.* are the desktop dialog's own words (shared locales). */
+"ppd.title" = "Ödeme planı";
+"ppd.due" = "vade {date}";
+"ppd.amount" = "Tutar";
+"ppd.due_date" = "Vade tarihi";
+"ppd.method" = "Ödeme yöntemi";
+"ppd.date" = "Ödeme tarihi";
+"ppd.paid_recorded" = "Ödendi {date} · {method}";
+"ppd.paid_legacy" = "Ödendi olarak işaretlendi {date} (ödeme kaydı yok)";
+"ppd.not_paid" = "Henüz ödenmedi";
+"ppd.record" = "Ödemeyi kaydet";
+"ppd.record_title" = "{amount} kaydet";
+"ppd.record_hint" = "Ödemeyi, Ödemeyi kaydet gibi işe kaydeder ve bu satırı ödendi yapar.";
+"ppd.empty" = "Henüz planlanmış ödeme yok.";
+"ppd.adds_up" = "Ödenmemiş ödemeler {open} ediyor; borç {owed}.";
+"ppd.monthly" = "Üç aylık ödeme";
+"ppd.add" = "Ödeme ekle";
+"ppd.left" = "Tahsil edilecek";
+"ppd.reopened" = "Karşılanmıştı ama arkasındaki para düzeltildi, yeniden borç";
+"ppd.covered" = "İşe kayıtlı parayla ödendi";
+"ppd.cover" = "Kayıtlı bir ödemeyle karşılandı";
+"ppd.outside" = "Plan dışında {amount} kaydedildi; önce en eski ödemeleri karşılar.";
+"inst.replace_q" = "Mevcut taksitler değiştirilsin mi?";
+"inst.note" = "Not";
+"plan.menu" = "Ödeme planı…";
+"plan.owed_line" = "{job} · {owed} borç";
+"plan.payments" = "Ödemeler";
+"plan.too_much" = "Fazla";
+"plan.trim" = "Borca göre kısalt";
+"plan.edit" = "Düzenle";
+"plan.locked" = "Ödendi, kilitli";
+"plan.line" = "{total} ödemeden {paid} ödendi · sonraki {amount}, {date}";
+"plan.line_done" = "{total} ödemeden {paid} ödendi";
+"ppd.no_base_q" = "Bu plan, Khayt başlangıç noktasını tutmadan önce yapıldı. {amount} olarak ayarlanıp (ödenen eksi ödenmiş taksitler) devam edilsin mi?";
+"ppd.no_base_ok" = "Ayarla ve devam et";
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Ödeme bağlantısını yalnızca sahip veya bir yönetici değiştirebilir.";
+"paylink.remove_q" = "Ödeme bağlantısı kaldırılsın mı?";
+"paylink.remove_msg" = "Müşteriler sayfalarında artık Öde düğmelerini görmez.";
+"paylink.failed" = "Khayt Cloud değişikliği kabul etmedi. Tekrar deneyin.";
+"paylink.signed_out" = "Ödeme bağlantısı Khayt Cloud'da durur. Görmek veya ayarlamak için oturum açın.";
+"paylink.sub" = "Müşterinizin sayfasındaki Öde düğmeleri";
+"paylink.title" = "Ödeme bağlantısı";
+"paylink.url" = "Bağlantı";
+"paylink.label" = "Etiket (isteğe bağlı)";
+"paylink.note" = "Ödeme sağlayıcınızın https bağlantısını yapıştırın. Bağlantıdaki {amount}, ödenecek tutarla doldurulur. Müşteri sayfasında Kapora öde, Bakiyeyi öde veya Öde düğmesi görünür.";
+"paylink.saved" = "Kaydedildi.";
+"paylink.removed" = "Kaldırıldı.";
+"paylink.remove" = "Kaldır";
+"paylink.save" = "Kaydet";
+
+/* A change over the Mac's 1 MB body cap (security review, Dec 9). */
+"sync.too_big" = "Bir değişiklik Mac'e tek seferde gönderilemeyecek kadar büyük (1 MB üstü). Bu telefonda kalır; küçültün ya da Mac'te yapın.";
+/* Void / credit note on a gift-card job: on the Mac until the host restores the card (Dev Hub, Dec 9). */
+"reversal.gift_card_on_mac" = "Bunu Mac'te yapın: bir hediye kartı bir kısmını ödedi.";
+/* The printer camera, larger and live (Figma 413:3 · C). */
+"camera.live.label" = "%@ kamerası";
+"camera.live.hint" = "Daha büyük, canlı açar";
+"camera.away.live.mac" = "Mac’inizden canlı · %@ · büyütmek için dokunun";
+"camera.away.live.computer" = "Bilgisayarınızdan canlı · %@ · büyütmek için dokunun";
+"camera.away.stale.mac" = "Mac’inizden son kare · %@ · güncellenmiyor";
+"camera.away.stale.computer" = "Bilgisayarınızdan son kare · %@ · güncellenmiyor";
+"camera.away.not_sending.mac" = "Mac’iniz şu anda kamerayı göndermiyor. Mac’te Khayt’ı açın ya da dükkânın Wi-Fi’sinde yeniden bakın.";
+"camera.away.not_sending.computer" = "Bilgisayarınız şu anda kamerayı göndermiyor. Bilgisayarda Khayt’ı açın ya da dükkânın Wi-Fi’sinde yeniden bakın.";
+"camera.away.asking" = "Her 30 saniyede bir yeniden soruluyor";
+"camera.away.not_for_you" = "Dükkân sahibi, dükkân dışında kameraları sizin için açmadı.";
+"camera.away.busy" = "Dükkânın kameraları şu anda meşgul. Biraz sonra yeniden deneyin.";
+"camera.away.try_again" = "Yeniden dene";
+"camera.away.on_wifi" = "Dükkânın Wi-Fi’sinde kamera her zamanki gibi görünür.";
+"camera.away.unreachable" = "Khayt Cloud yanıt vermedi; kamera şu anda dükkân dışında gösterilemiyor.";
+
+/* The finish clock beside a printing machine's time left (Mac #3260, KhaytCore EndsAt). */
+"ends_at.when" = "Bitiş %@";
+"ends_at.tomorrow" = "yarın %@";
+"machines.time_left" = "%@ kaldı";
+
+/* A price cut from another device left the job paid above its bill (#120), and a payment plan's (item 105).
+   The desktop's jp.above_* / pay.plan_recorded words, held equal by AboveBillQuestionTests. {amount} {date} kept. */
+"above.ask" = "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde ödeme yapıldı ({date}). Şimdilik müşteri bakiyesi olarak tutuluyor.";
+"above.ask_again" = "Başka bir cihazdaki fiyat değişikliğinden sonra faturanın {amount} üzerinde yine ödeme var ({date}); aynı değişiklik daha önce bir kez kapatıldı. İade edin ya da müşteri bakiyesi olarak tutun.";
+"above.refund" = "{amount} iade et…";
+"above.keep" = "Müşteri bakiyesi olarak tut";
+"above.not_kept" = "Henüz müşteri bakiyesi olarak tutulamadı, bu yüzden işte kalıyor. Yeniden deneyin ya da ödemeyi ödeme ekranında düzeltin.";
+"above.plan_held" = "Bu işin ödeme planı yeni faturasından {amount} fazla kaydediyor ({date}). Farkı müşteri bakiyesi olarak tutalım mı?";
+"above.plan_keep" = "{amount} müşteri bakiyesi olarak tut";
+"above.plan_not_now" = "Şimdi değil";
+"above.plan_base" = "Bu plan, yeni faturadan fazla ödenmiş tutarla başladı; bu yüzden taksitleri farkı karşılayamaz. Soru işte kalır.";
+"above.plan_recorded" = "Bu işin ödeme planı bundan fazlasını ödendi olarak kaydediyor. Önce planın ödemelerini düzeltin.";
+"above.changed" = "Bu, gösterildiğinden beri değişti: başka bir cihaz fiyatı veya ödemeyi değiştirdi. Hiçbir şey kaydedilmedi; şimdi güncel hâliyle gösteriliyor.";
+
+/* This payment: the Record payment box takes today's money (Dec 13, every app) */
+"pay.this_payment" = "Bu ödeme";
+"pay.above_bill_by" = "Faturayı %@ aşıyor";
+"pay.paid_in_full" = "Tamamı ödendi";
+"pay.correct_total" = "Ödenen toplamı düzelt";
+"pay.total_paid_so_far" = "Şimdiye kadar ödenen toplam";
+"pay.back_to_this_payment" = "Bunun yerine yeni ödeme kaydet";
+"pay.over_owed_now" = "Bu, borçtan fazla (%@).";
+
+/* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
+"pair.not.choose_mac" = "Başka bir Mac seç";
+"pair.copy_failed.title" = "Defter kopyalanamadı";
+"pair.copy_failed.body" = "Eşlendi, ancak atölyenin defteri bu telefona ulaşmadı. Defter olmadan telefon Mac'ten uzaktayken hiçbir şey göstermez.";
+"pair.copy_failed.retry" = "Tekrar dene";
+"pair.copy_failed.continue" = "Defter olmadan devam et";
+
+/* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
+"move.undo_toast" = "%1$@, %2$@ aşamasına geçiyor";
+"move.undo" = "Geri al";
+"move.back_ask" = "%1$@ geri %2$@ aşamasına alınsın mı?";
+"move.jump_ask" = "%1$@, %2$@ aşamasına taşınsın mı?";
+"move.confirm_back" = "Geri al";
+"move.confirm" = "Taşı";
+
+/* Credit note: an amount is required; Credit in full by name (#3292, UI review Dec 13 item 7). Same words as the desktop's cn.*. */
+"cn.credit_full" = "Tamamını alacak kaydet";
+"cn.up_to" = "En fazla %@";
+"cn.over_room" = "Alacak kaydedilebilecek tutardan (%@) fazla.";
+"cn.room_changed" = "Bu iş, siz açtığınızdan beri değişti: alacak kaydedilecek kalan tutar artık %@. Hiçbir şey düzenlenmedi. Tutarı kontrol edip yeniden deneyin.";
+"cn.no_amount" = "Alacak tutarını girin ya da Tamamını alacak kaydet’i seçin.";
+
+/* C1 money block (Figma 454:3): the desktop's words */
+"job.money.total_incl" = "Toplam (dahil)";
+"job.money.days_overdue" = "%@g gecikti";
+"job.money.remind" = "Hatırlatma gönder";
+"job.money.paid_so_far" = "Şimdiye kadar ödenen";
+"job.money.owed_after" = "Bundan sonra kalan";
+
+/* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
+"today.past_payment" = "Ödeme tarihi geçmiş %d iş";
+"today.next_up" = "Sıradaki";
+"today.all_jobs" = "Tüm işler";
+"today.on_the_floor" = "Atölyede";
+/* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
+"sync.title" = "Eşitle";
+
+/* C4 C: the job's long-press menu, copying its S- reference. */
+"job.copy_reference" = "Referansı kopyala";
+
+/* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
+"waiting.section" = "Bekliyor · %d";
+"waiting.at" = "bekliyor · %@";
+"waiting.undo" = "Geri al";
+"waiting.open" = "Aç";
+"waiting.sending" = "Gönderiliyor…";
+"waiting.later_first" = "önce %@ değişikliğini geri al";
+"waiting.money" = "para kendi sayfasından iade edilir";
+"waiting.changed" = "geri alınamaz: sonradan değişti";
+"waiting.sent" = "zaten gönderildi";
+"waiting.keeps" = "numaralı: bunun yerine iptal et";
+"waiting.earlier.title" = "Önceki değişiklikler · %d";
+"waiting.earlier.detail" = "bu sürümden önce · oldukları gibi gönderilir";
+"waiting.confirm.title" = "Bu değişiklik geri alınsın mı?";
+"waiting.confirm.undo" = "Değişikliği geri al";
+"waiting.confirm.keep" = "Kalsın";
+"waiting.confirm.message" = "%@ saatindeki haline döner. Mac'e ulaşmadı, başka bir şey değişmez.";
+"waiting.undo.busy" = "Bir gönderim sürüyor. Biraz sonra yeniden dene.";
+"waiting.undo.changed" = "Sonradan değişti, burada geri alınamaz.";
+"waiting.undo.sent" = "Zaten gönderildi. Hiçbir şey değişmedi.";
+"waiting.kind.stage" = "Aşama";
+"waiting.kind.job" = "İş";
+"waiting.kind.new_job" = "Yeni iş";
+"waiting.kind.quote" = "Teklif";
+"waiting.kind.ship" = "Gönderim";
+"waiting.kind.payment" = "Ödeme";
+"waiting.kind.refund" = "İade";
+"waiting.kind.void" = "İptal";
+"waiting.kind.credit_note" = "Alacak dekontu";
+"waiting.kind.expense" = "Gider";
+"waiting.kind.spool" = "Makara";
+"waiting.kind.waste" = "Fire";
+"waiting.kind.qc" = "Kalite kontrol hatası";
+"waiting.kind.machine" = "Makine";
+"waiting.kind.care" = "Bakım";
+"waiting.kind.supplier" = "Tedarikçi";
+"waiting.kind.customer" = "Müşteri notu";
+"waiting.kind.waiting_list" = "Bekleme listesi";
+"waiting.kind.plan" = "Ödeme planı";
+"waiting.kind.change" = "Değişiklik";
+"waiting.kind.purchase_order" = "Satın alma siparişi";
+"waiting.unchecked" = "denetlenmedi: işi aç";
+"waiting.undo.kept" = "Para veya atölyenin tuttuğu bir iş kendi sayfasında değiştirilir. Hiçbir şey değişmedi.";
+
+/* A request that got no answer (UI review Dec 13, J7; ErrorWords). */
+"error.mac_no_answer" = "Mac yanıt vermedi. Hiçbir şey kaydedilmedi.";
+"error.mac_no_answer_maybe" = "Mac zamanında yanıt vermedi. Yeniden denemeden önce kaydedilip kaydedilmediğine bak.";
+"error.cloud_no_answer" = "Khayt Cloud yanıt vermedi. Hiçbir şey kaydedilmedi.";
+"error.cloud_no_answer_maybe" = "Khayt Cloud zamanında yanıt vermedi. Yeniden denemeden önce kaydedilip kaydedilmediğine bak.";
+
+/* A sheet with typed changes, closed by Cancel or a swipe (UI review Dec 13, O3). */
+"common.discard_changes" = "Değişiklikler silinsin mi?";
+"common.discard" = "Değişiklikleri Sil";
+"common.keep_editing" = "Düzenlemeye Devam Et";
+
+/* Duplicate job from the phone: built by the host (duplicate-job-lan.md, Figma 455:372). */
+"dup.menu" = "İşi çoğalt";
+"dup.title" = "İşi çoğalt";
+"dup.title.quote" = "Teklifi çoğalt";
+"dup.project" = "Proje";
+"dup.footer.job" = "Mac'teki atölye kurallarıyla yeniden fiyatlanır. Parçalar, ekler ve notlar gelir; ödemeler ve tarihler gelmez.";
+"dup.footer.quote" = "Bir teklifin kopyası yeni bir tekliftir ve Mac'teki atölye kurallarıyla yeniden fiyatlanır.";
+"dup.set_due" = "Teslim tarihi belirle";
+"dup.due" = "Teslim";
+"dup.machine" = "Makine";
+"dup.machine.none" = "Henüz değil";
+"dup.save" = "Çoğalt";
+"dup.saving" = "Çoğaltılıyor…";
+"dup.made.title" = "Kopya oluşturuldu";
+"dup.made.total" = "Toplam";
+"dup.made.note" = "Mac fiyatladı. Artık İşler'de.";
+"dup.made.quote_note" = "Mac fiyatladı. Artık Teklifler'de.";
+"dup.open_copy" = "Kopyayı aç";
+"dup.bad_project" = "Kopyaya en fazla 200 karakterlik bir ad ver.";
+"dup.bad_due" = "Bu teslim tarihi geçerli bir gün değil.";
+"dup.quote_has_no_due" = "Teklifin teslim tarihi olmaz.";
+"dup.needs_role" = "Bu telefonun rolü bu kopyaya izin vermiyor.";
+"dup.needs_key" = "İşleri çoğaltmak için bu telefonu numarayla eşle.";
+"dup.gone" = "Bu iş artık defterde değil.";
+"dup.voided" = "Bu iş iptal edildi, kopyalanamaz.";
+"dup.no_parts" = "Bu işte kopyalanacak parça yok.";
+"dup.no_machine" = "Bu makine artık atölyede değil.";
+"dup.bad_field" = "Mac kopyayı reddetti. Bu telefondaki Khayt'ı güncelle.";
+"dup.no_route" = "Mac henüz işleri çoğaltmıyor. Mac'teki Khayt'ı güncelle.";
+"dup.refused" = "Mac kopyayı reddetti.";
+"dup.unknown" = "Mac'ten net yanıt yok. Kopya oluşmuş olabilir: yeniden çoğaltmak aynı isteği gönderir ve Mac onu iki kez oluşturmaz.";
+"dup.key_reused" = "Mac tekrarlanan bir isteği reddetti. Hiçbir şey kopyalanmadı; yeniden dene.";
+"dup.footer.job.here" = "Atölyenin kurallarıyla bu telefonda yeniden fiyatlandırılır. Parçalar, ekler ve notlar kopyalanır; ödemeler ve tarihler kopyalanmaz.";
+"dup.footer.quote.here" = "Bir teklifin kopyası yeni bir tekliftir; atölyenin kurallarıyla bu telefonda yeniden fiyatlandırılır.";
+"dup.made.note.here" = "Bu telefonda fiyatlandırıldı. Artık İşler'de; diğer değişikliklerinle birlikte Mac'e gider.";
+"dup.made.quote_note.here" = "Bu telefonda fiyatlandırıldı. Artık Teklifler'de; diğer değişikliklerinle birlikte Mac'e gider.";

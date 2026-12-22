@@ -1,0 +1,249 @@
+{
+  "about": "lib/webcam.js fitBox(frame {w,h}|null, rotate, max {w,h}) → {w, h, quarter, imgW, imgH}. The box takes the frame's own aspect (swapped for a quarter turn; 16:9 with no frame), as wide as the cap allows and shorter when the height cap would be passed; imgW×imgH is the picture before its rotation. Written by scripts/write-camera-fit-vectors.js.",
+  "vectors": [
+    {
+      "name": "tile, before the first frame: 16:9",
+      "frame": null,
+      "rotate": 0,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 160,
+        "h": 90,
+        "quarter": false,
+        "imgW": 160,
+        "imgH": 90
+      }
+    },
+    {
+      "name": "tile, a 16:9 camera (the U1): the frame's own shape, no bars",
+      "frame": {
+        "w": 1280,
+        "h": 720
+      },
+      "rotate": 0,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 160,
+        "h": 90,
+        "quarter": false,
+        "imgW": 160,
+        "imgH": 90
+      }
+    },
+    {
+      "name": "tile, a 4:3 camera",
+      "frame": {
+        "w": 640,
+        "h": 480
+      },
+      "rotate": 0,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 160,
+        "h": 120,
+        "quarter": false,
+        "imgW": 160,
+        "imgH": 120
+      }
+    },
+    {
+      "name": "tile, a 16:9 camera turned 90: 9:16, capped by the height",
+      "frame": {
+        "w": 1280,
+        "h": 720
+      },
+      "rotate": 90,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 90,
+        "h": 160,
+        "quarter": true,
+        "imgW": 160,
+        "imgH": 90
+      }
+    },
+    {
+      "name": "tile, turned 270 is a quarter too",
+      "frame": {
+        "w": 1280,
+        "h": 720
+      },
+      "rotate": 270,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 90,
+        "h": 160,
+        "quarter": true,
+        "imgW": 160,
+        "imgH": 90
+      }
+    },
+    {
+      "name": "tile, turned -90 is 270 (mod 360)",
+      "frame": {
+        "w": 1280,
+        "h": 720
+      },
+      "rotate": -90,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 90,
+        "h": 160,
+        "quarter": true,
+        "imgW": 160,
+        "imgH": 90
+      }
+    },
+    {
+      "name": "tile, turned 180 keeps the shape",
+      "frame": {
+        "w": 1280,
+        "h": 720
+      },
+      "rotate": 180,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 160,
+        "h": 90,
+        "quarter": false,
+        "imgW": 160,
+        "imgH": 90
+      }
+    },
+    {
+      "name": "tile, turned 450 is 90 (mod 360)",
+      "frame": {
+        "w": 1280,
+        "h": 720
+      },
+      "rotate": 450,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 90,
+        "h": 160,
+        "quarter": true,
+        "imgW": 160,
+        "imgH": 90
+      }
+    },
+    {
+      "name": "tile, a bad frame size reads as no frame yet (16:9)",
+      "frame": {
+        "w": 0,
+        "h": 720
+      },
+      "rotate": 0,
+      "max": {
+        "w": 160,
+        "h": 160
+      },
+      "out": {
+        "w": 160,
+        "h": 90,
+        "quarter": false,
+        "imgW": 160,
+        "imgH": 90
+      }
+    },
+    {
+      "name": "live view, a 16:9 camera: 720 wide",
+      "frame": {
+        "w": 1920,
+        "h": 1080
+      },
+      "rotate": 0,
+      "max": {
+        "w": 720,
+        "h": 480
+      },
+      "out": {
+        "w": 720,
+        "h": 405,
+        "quarter": false,
+        "imgW": 720,
+        "imgH": 405
+      }
+    },
+    {
+      "name": "live view, a 4:3 camera: capped by 480 high",
+      "frame": {
+        "w": 640,
+        "h": 480
+      },
+      "rotate": 0,
+      "max": {
+        "w": 720,
+        "h": 480
+      },
+      "out": {
+        "w": 640,
+        "h": 480,
+        "quarter": false,
+        "imgW": 640,
+        "imgH": 480
+      }
+    },
+    {
+      "name": "live view, a 16:9 camera turned 90: a 9:16 box, 480 high",
+      "frame": {
+        "w": 1920,
+        "h": 1080
+      },
+      "rotate": 90,
+      "max": {
+        "w": 720,
+        "h": 480
+      },
+      "out": {
+        "w": 270,
+        "h": 480,
+        "quarter": true,
+        "imgW": 480,
+        "imgH": 270
+      }
+    },
+    {
+      "name": "live view, a small window caps it smaller",
+      "frame": {
+        "w": 1920,
+        "h": 1080
+      },
+      "rotate": 0,
+      "max": {
+        "w": 400,
+        "h": 300
+      },
+      "out": {
+        "w": 400,
+        "h": 225,
+        "quarter": false,
+        "imgW": 400,
+        "imgH": 225
+      }
+    }
+  ]
+}

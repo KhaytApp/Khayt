@@ -179,11 +179,11 @@ struct ImportKeySection: View {
     var body: some View {
         Section(shop.words.callIt("mac.ik_title")) {
             Text(shop.words.callIt("mac.ik_explain"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .firstTextBaseline) {
-                Text(stateLine).font(.callout)
+                Text(stateLine).font(TypeScale.body())
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
                 if let status, !busy {
@@ -200,7 +200,7 @@ struct ImportKeySection: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(shop.words.callIt("mac.ik_overlap_until",
                                            ["time": .string(shop.words.say(until, .dateTime.hour().minute()))]))
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button(shop.words.callIt("mac.ik_end_overlap"), role: .destructive) { confirming = .endOverlap }
                 }
@@ -210,7 +210,7 @@ struct ImportKeySection: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text(verbatim: fresh.key)
-                            .font(.system(.callout, design: .monospaced))
+                            .font(TypeScale.figure(.body, weight: .regular))
                             .textSelection(.enabled)
                             .lineLimit(1).truncationMode(.middle)
                         Spacer()
@@ -220,9 +220,9 @@ struct ImportKeySection: View {
                         }
                     }
                     Text(shop.words.callIt("mac.ik_shown_once"))
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                        .font(TypeScale.body()).fixedSize(horizontal: false, vertical: true)
                     Text(shop.words.callIt("mac.ik_other_links"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(8)
@@ -231,7 +231,7 @@ struct ImportKeySection: View {
 
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

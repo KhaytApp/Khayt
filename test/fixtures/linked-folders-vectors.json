@@ -1,0 +1,2001 @@
+{
+  "_about": "settings.printLibrary.linked, shared by the Mac and the desktop (parity item 7). Mac: mac/KhaytCore/Sources/KhaytCore/LinkedFolderList.swift. An entry is a plain string (the Mac's, the old shape) or {path, computer, label}. 'platform' is whose rules apply: mac, win or linux. The computer id lives outside the book. sameModel (Turki's rule (b), Dec 15): a NAS linked on two computers is one set of models. Each side is {platform, link, path, hash}, link being the entry it was found under; same when the path under each link is equal (case folded unless both sides are Linux) and the hash is equal; no hash is never the same. notVault's why (Turki, Dec 15) is the sentence the shop reads: inside (the library's own folder, or one in it), holds (a folder around it), or null; inside wins when both hold. linkRefusal (#3394, shared with the Mac Dec 16): why a folder may not be linked: inside the library, system (a system or private folder, the app's own data, or a folder around one), around the library, or null; forms is the folder and its real path, and every guard list comes with its real paths added (exact excepted). systemFolders: what each platform guards (contains/excludes, not the whole list). openableName: what a link may hand to a slicer or the system, by name.",
+  "under": [
+    {
+      "name": "under 1 (mac)",
+      "platform": "mac",
+      "path": "/a/b",
+      "folder": "/a/b",
+      "under": true
+    },
+    {
+      "name": "under 2 (mac)",
+      "platform": "mac",
+      "path": "/a/b/c.stl",
+      "folder": "/a/b",
+      "under": true
+    },
+    {
+      "name": "under 3 (mac)",
+      "platform": "mac",
+      "path": "/a/b/c.stl",
+      "folder": "/a/b/",
+      "under": true
+    },
+    {
+      "name": "under 4 (mac)",
+      "platform": "mac",
+      "path": "/a/bc/x.stl",
+      "folder": "/a/b",
+      "under": false
+    },
+    {
+      "name": "under 5 (mac)",
+      "platform": "mac",
+      "path": "/a/b/../c/x.stl",
+      "folder": "/a/c",
+      "under": true
+    },
+    {
+      "name": "under 6 (mac)",
+      "platform": "mac",
+      "path": "/a/b/../c/x.stl",
+      "folder": "/a/b",
+      "under": false
+    },
+    {
+      "name": "under 7 (mac)",
+      "platform": "mac",
+      "path": " /a/b/x.stl ",
+      "folder": "/a/b",
+      "under": true
+    },
+    {
+      "name": "under 8 (mac)",
+      "platform": "mac",
+      "path": "/A/B/x.stl",
+      "folder": "/a/b",
+      "under": false
+    },
+    {
+      "name": "under 9 (mac)",
+      "platform": "mac",
+      "path": "/a",
+      "folder": "/a/b",
+      "under": false
+    },
+    {
+      "name": "under 10 (linux)",
+      "platform": "linux",
+      "path": "/home/me/prints/x.stl",
+      "folder": "/home/me/prints",
+      "under": true
+    },
+    {
+      "name": "under 11 (linux)",
+      "platform": "linux",
+      "path": "/home/me/printsX/x.stl",
+      "folder": "/home/me/prints",
+      "under": false
+    },
+    {
+      "name": "under 12 (win)",
+      "platform": "win",
+      "path": "C:\\a\\b",
+      "folder": "C:\\a\\b",
+      "under": true
+    },
+    {
+      "name": "under 13 (win)",
+      "platform": "win",
+      "path": "C:\\a\\b\\x.stl",
+      "folder": "C:\\a\\b",
+      "under": true
+    },
+    {
+      "name": "under 14 (win)",
+      "platform": "win",
+      "path": "C:\\a\\bc\\x.stl",
+      "folder": "C:\\a\\b",
+      "under": false
+    },
+    {
+      "name": "under 15 (win)",
+      "platform": "win",
+      "path": "c:\\A\\B\\x.stl",
+      "folder": "C:\\a\\b",
+      "under": true
+    },
+    {
+      "name": "under 16 (win)",
+      "platform": "win",
+      "path": "C:/a/b/x.stl",
+      "folder": "C:\\a\\b\\",
+      "under": true
+    },
+    {
+      "name": "under 17 (win)",
+      "platform": "win",
+      "path": "\\\\nas\\s\\x",
+      "folder": "\\\\NAS\\s",
+      "under": true
+    },
+    {
+      "name": "under 18 (win)",
+      "platform": "win",
+      "path": "\\\\nas\\share2\\x",
+      "folder": "\\\\NAS\\share",
+      "under": false
+    },
+    {
+      "name": "under 19 (win)",
+      "platform": "win",
+      "path": "D:\\x.stl",
+      "folder": "C:\\",
+      "under": false
+    },
+    {
+      "name": "under 20 (win)",
+      "platform": "win",
+      "path": "C:\\x.stl",
+      "folder": "C:\\",
+      "under": true
+    }
+  ],
+  "linkedHere": [
+    {
+      "name": "linkedHere 1 (mac)",
+      "platform": "mac",
+      "path": "/Volumes/NAS/Prints/dragon.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 2 (mac)",
+      "platform": "mac",
+      "path": "/Volumes/NAS/Other/dragon.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 3 (mac)",
+      "platform": "mac",
+      "path": "C:\\Prints\\dragon.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 4 (mac)",
+      "platform": "mac",
+      "path": "\\\\NAS\\s\\x.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 5 (mac)",
+      "platform": "mac",
+      "path": "",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 6 (mac)",
+      "platform": "mac",
+      "path": null,
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 7 (mac)",
+      "platform": "mac",
+      "path": "Prints/x.stl",
+      "linked": [
+        "Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 8 (mac)",
+      "platform": "mac",
+      "path": "/x.stl",
+      "linked": [
+        ""
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 9 (linux)",
+      "platform": "linux",
+      "path": "/home/me/prints/x.stl",
+      "linked": [
+        "/home/me/prints"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 10 (win)",
+      "platform": "win",
+      "path": "C:\\Prints\\dragon.stl",
+      "linked": [
+        "C:\\Prints"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 11 (win)",
+      "platform": "win",
+      "path": "c:\\prints\\dragon.stl",
+      "linked": [
+        "C:\\Prints"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 12 (win)",
+      "platform": "win",
+      "path": "\\\\NAS\\s\\x.stl",
+      "linked": [
+        "\\\\nas\\s"
+      ],
+      "here": true
+    },
+    {
+      "name": "linkedHere 13 (win)",
+      "platform": "win",
+      "path": "/Volumes/NAS/Prints/dragon.stl",
+      "linked": [
+        "/Volumes/NAS/Prints"
+      ],
+      "here": false
+    },
+    {
+      "name": "linkedHere 14 (win)",
+      "platform": "win",
+      "path": "D:\\Prints\\x.stl",
+      "linked": [
+        "C:\\Prints"
+      ],
+      "here": false
+    }
+  ],
+  "notVault": [
+    {
+      "name": "notVault 1 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me/Khayt Library",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": true,
+      "why": "inside"
+    },
+    {
+      "name": "notVault 2 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me/Khayt Library/Items",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": true,
+      "why": "inside"
+    },
+    {
+      "name": "notVault 3 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": true,
+      "why": "holds"
+    },
+    {
+      "name": "notVault 4 (mac)",
+      "platform": "mac",
+      "folder": "/Volumes/NAS/Prints",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": false,
+      "why": null
+    },
+    {
+      "name": "notVault 5 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me/Khayt Library 2",
+      "roots": [
+        "/Users/me/Khayt Library"
+      ],
+      "refused": false,
+      "why": null
+    },
+    {
+      "name": "notVault 6 (mac)",
+      "platform": "mac",
+      "folder": "/Volumes/NAS/Prints",
+      "roots": [],
+      "refused": false,
+      "why": null
+    },
+    {
+      "name": "notVault 7 (win)",
+      "platform": "win",
+      "folder": "c:\\users\\me\\khayt library",
+      "roots": [
+        "C:\\Users\\me\\Khayt Library"
+      ],
+      "refused": true,
+      "why": "inside"
+    },
+    {
+      "name": "notVault 8 (win)",
+      "platform": "win",
+      "folder": "\\\\NAS\\Prints",
+      "roots": [
+        "C:\\Users\\me\\Khayt Library"
+      ],
+      "refused": false,
+      "why": null
+    },
+    {
+      "name": "notVault 9 (win)",
+      "platform": "win",
+      "folder": "C:\\Users\\me",
+      "roots": [
+        "C:\\Users\\me\\Khayt Library"
+      ],
+      "refused": true,
+      "why": "holds"
+    },
+    {
+      "name": "notVault 10 (mac)",
+      "platform": "mac",
+      "folder": "/Users/me/Khayt Library",
+      "roots": [
+        "/Users/me",
+        "/Users/me/Khayt Library"
+      ],
+      "refused": true,
+      "why": "inside"
+    }
+  ],
+  "own": [
+    {
+      "name": "own 1 (mac)",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        },
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "path": "/Users/sara/Models",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        7,
+        "",
+        null,
+        {
+          "path": "/Volumes/Old"
+        }
+      ],
+      "paths": [
+        "/Volumes/Old",
+        "/Volumes/NAS/Prints"
+      ]
+    },
+    {
+      "name": "own 2 (win)",
+      "platform": "win",
+      "computer": "pc-9f8e7d6c5b4a3f2e",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        },
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "path": "/Users/sara/Models",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        7,
+        "",
+        null,
+        {
+          "path": "/Volumes/Old"
+        }
+      ],
+      "paths": [
+        "C:\\Prints"
+      ]
+    },
+    {
+      "name": "own 3 (linux)",
+      "platform": "linux",
+      "computer": "pc-1111222233334444",
+      "rows": [
+        "/home/me/prints",
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        }
+      ],
+      "paths": []
+    },
+    {
+      "name": "own 4 (mac)",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "rows": [
+        {
+          "path": "",
+          "computer": "mac-0a1b2c3d4e5f6a7b"
+        },
+        {
+          "path": "/a",
+          "computer": ""
+        },
+        {
+          "path": 5,
+          "computer": "mac-0a1b2c3d4e5f6a7b"
+        }
+      ],
+      "paths": []
+    },
+    {
+      "name": "own 5 (mac)",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "rows": [],
+      "paths": []
+    }
+  ],
+  "write": [
+    {
+      "name": "a Mac link keeps the desktop's entry and an unknown shape where they were",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        "/Volumes/Old"
+      ],
+      "paths": [
+        "/Volumes/Old",
+        "/Volumes/NAS/Prints"
+      ],
+      "out": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ]
+    },
+    {
+      "name": "a Mac unlink drops only its own entry",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        },
+        {
+          "path": "/Users/sara/Models",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        }
+      ],
+      "paths": [
+        "/Volumes/Old"
+      ],
+      "out": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "folder": "/x",
+          "v": 9
+        },
+        "/Volumes/Old",
+        {
+          "path": "/Users/sara/Models",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        }
+      ]
+    },
+    {
+      "name": "unlinking an old plain string",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        }
+      ],
+      "paths": [],
+      "out": [
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        }
+      ]
+    },
+    {
+      "name": "the desktop links: the Mac's strings and objects stay",
+      "platform": "win",
+      "computer": "pc-9f8e7d6c5b4a3f2e",
+      "label": "Workshop PC",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ],
+      "paths": [
+        "C:\\Prints"
+      ],
+      "out": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        },
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        }
+      ]
+    },
+    {
+      "name": "the desktop unlinks its own",
+      "platform": "win",
+      "computer": "pc-9f8e7d6c5b4a3f2e",
+      "label": "Workshop PC",
+      "rows": [
+        "/Volumes/Old",
+        {
+          "path": "C:\\Prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ],
+      "paths": [],
+      "out": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ]
+    },
+    {
+      "name": "a duplicate of my own entry is written once",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        "/Volumes/Old",
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ],
+      "paths": [
+        "/Volumes/Old",
+        "/Volumes/NAS/Prints"
+      ],
+      "out": [
+        "/Volumes/Old",
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b",
+          "label": "Studio Mac"
+        }
+      ]
+    },
+    {
+      "name": "no label: the entry has none",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "",
+      "rows": [],
+      "paths": [
+        "/Volumes/NAS/Prints"
+      ],
+      "out": [
+        {
+          "path": "/Volumes/NAS/Prints",
+          "computer": "mac-0a1b2c3d4e5f6a7b"
+        }
+      ]
+    },
+    {
+      "name": "junk is kept: an empty string, null, a number",
+      "platform": "mac",
+      "computer": "mac-0a1b2c3d4e5f6a7b",
+      "label": "Studio Mac",
+      "rows": [
+        "",
+        null,
+        7,
+        {
+          "path": "/Volumes/Old"
+        }
+      ],
+      "paths": [],
+      "out": [
+        "",
+        null,
+        7,
+        {
+          "path": "/Volumes/Old"
+        }
+      ]
+    }
+  ],
+  "sameModel": [
+    {
+      "name": "the Mac's NAS mount and a PC's share: one file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "the Mac's NAS mount and a PC's mapped drive: one file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "a PC's share and another PC's mapped drive: one file",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "same place, different hash: an edited file, both shown",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809"
+      },
+      "same": false
+    },
+    {
+      "name": "same hash, different place: a copy kept on purpose, both shown",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\copies\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "two links on one computer, same place under each, same hash: one file",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "C:\\Models",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "C:\\Models\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "no hash on one side: never the same, both shown",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": ""
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "no hash on either side: never the same",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": null
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": null
+      },
+      "same": false
+    },
+    {
+      "name": "the Mac's plain string and a Mac's {path, computer, label}",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": {
+          "path": "/Users/sara/NAS",
+          "computer": "mac-ffffeeeeddddcccc",
+          "label": "Sara's MacBook"
+        },
+        "path": "/Users/sara/NAS/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "case differs, one side Windows: folded, one file",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\A\\B.3MF",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "case differs, Mac and Linux: the Mac folds, one file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/B.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "linux",
+        "link": {
+          "path": "/mnt/nas/prints",
+          "computer": "pc-aaaabbbbccccdddd",
+          "label": "Linux box"
+        },
+        "path": "/mnt/nas/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "case differs, Linux and Linux: two files",
+      "a": {
+        "platform": "linux",
+        "link": {
+          "path": "/mnt/nas/prints",
+          "computer": "pc-aaaabbbbccccdddd",
+          "label": "Linux box"
+        },
+        "path": "/mnt/nas/prints/a/B.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "linux",
+        "link": {
+          "path": "/srv/prints",
+          "computer": "pc-eeeeffff00001111",
+          "label": "Server"
+        },
+        "path": "/srv/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "same case, Linux and Linux: one file",
+      "a": {
+        "platform": "linux",
+        "link": {
+          "path": "/mnt/nas/prints",
+          "computer": "pc-aaaabbbbccccdddd",
+          "label": "Linux box"
+        },
+        "path": "/mnt/nas/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "linux",
+        "link": {
+          "path": "/srv/prints",
+          "computer": "pc-eeeeffff00001111",
+          "label": "Server"
+        },
+        "path": "/srv/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "forward slashes on Windows read as separators",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "a trailing separator on the link changes nothing",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints\\",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints/",
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "a whole drive linked: the path under the drive",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "mac",
+        "link": "/Volumes/NAS",
+        "path": "/Volumes/NAS/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": ".. in a Mac path is resolved first",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/x/../a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "a path outside its link is never the same",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Users/me/Downloads/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "a whole part, not a prefix: /prints2 is not under /prints",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints2/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints2\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "the link itself is not a file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "a link that names no folder is never the same",
+      "a": {
+        "platform": "mac",
+        "link": {
+          "folder": "/Volumes/NAS/prints",
+          "v": 9
+        },
+        "path": "/Volumes/NAS/prints/a/b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "a PC path read by the Mac's rules is not absolute there: never the same",
+      "a": {
+        "platform": "mac",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": false
+    },
+    {
+      "name": "the same file seen twice by one computer: the same",
+      "a": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "Z:\\prints\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "Z:\\prints",
+          "computer": "pc-1122334455667788",
+          "label": "Office PC"
+        },
+        "path": "z:\\PRINTS\\a\\b.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    },
+    {
+      "name": "an accent the Mac writes as two letters and a PC as one: one file",
+      "a": {
+        "platform": "mac",
+        "link": "/Volumes/NAS/prints",
+        "path": "/Volumes/NAS/prints/café.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "b": {
+        "platform": "win",
+        "link": {
+          "path": "\\\\NAS\\prints",
+          "computer": "pc-9f8e7d6c5b4a3f2e",
+          "label": "Workshop PC"
+        },
+        "path": "\\\\NAS\\prints\\café.3mf",
+        "hash": "sha256:9f2c4e1a7b3d5f6e8a0c2b4d6f8e1a3c5b7d9f0e2a4c6b8d0f1e3a5c7b9d2f4e"
+      },
+      "same": true
+    }
+  ],
+  "linkRefusal": [
+    {
+      "name": "linkRefusal 1: a NAS folder is linkable",
+      "platform": "mac",
+      "forms": [
+        "/Volumes/NAS/Prints"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 2: the library itself is inside",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Khayt Library"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "inside"
+    },
+    {
+      "name": "linkRefusal 3: a folder in the library is inside",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Khayt Library/Items"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "inside"
+    },
+    {
+      "name": "linkRefusal 4: the root is system (exact)",
+      "platform": "mac",
+      "forms": [
+        "/"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 5: a folder on the root disk is not refused by exact alone",
+      "platform": "mac",
+      "forms": [
+        "/Shared Prints"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 6: a system folder is system",
+      "platform": "mac",
+      "forms": [
+        "/System/Library"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 7: a folder inside ~/.ssh is system",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/.ssh/keys"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 8: ~/Library holds the app's data folder: system",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Library"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 9: Documents itself may be linked",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Documents"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 10: a folder in Documents may be linked",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Documents/Prints"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 11: the home is system, not around the library, though it holds both",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 12: a folder that holds the library and nothing guarded is around",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Work"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Work/Khayt Library"
+        ]
+      },
+      "why": "around"
+    },
+    {
+      "name": "linkRefusal 13: inside the library wins over system (the library under ~/Documents)",
+      "platform": "mac",
+      "forms": [
+        "/Users/ana/Documents/Lib/Items"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Documents/Lib"
+        ]
+      },
+      "why": "inside"
+    },
+    {
+      "name": "linkRefusal 14: the real path is asked too: a link to ~/.aws",
+      "platform": "mac",
+      "forms": [
+        "/Volumes/NAS/innocent",
+        "/Users/ana/.aws"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 15: the real path is asked too: a link into the library",
+      "platform": "mac",
+      "forms": [
+        "/Volumes/NAS/x",
+        "/Users/ana/Khayt Library/Items"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/usr",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/Library/Application Support/Khayt"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "inside"
+    },
+    {
+      "name": "linkRefusal 16: an empty form or guard entry is ignored",
+      "platform": "mac",
+      "forms": [
+        "",
+        "/Volumes/NAS/Prints"
+      ],
+      "guard": {
+        "library": [
+          ""
+        ],
+        "exact": [
+          ""
+        ],
+        "tree": [
+          ""
+        ],
+        "around": [
+          ""
+        ]
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 17: Windows: case and separators do not hide AppData",
+      "platform": "win",
+      "forms": [
+        "c:/users/ana/appdata/roaming"
+      ],
+      "guard": {
+        "library": [],
+        "exact": [
+          "C:\\"
+        ],
+        "tree": [
+          "C:\\Users\\ana\\AppData"
+        ],
+        "around": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 18: Windows: a whole system drive is system, another drive is not",
+      "platform": "win",
+      "forms": [
+        "D:\\"
+      ],
+      "guard": {
+        "library": [],
+        "exact": [
+          "C:\\"
+        ],
+        "tree": [],
+        "around": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal 19: Windows: the system drive itself",
+      "platform": "win",
+      "forms": [
+        "c:\\"
+      ],
+      "guard": {
+        "library": [],
+        "exact": [
+          "C:\\"
+        ],
+        "tree": [],
+        "around": []
+      },
+      "why": "system"
+    },
+    {
+      "name": "linkRefusal 20: Linux: case counts",
+      "platform": "linux",
+      "forms": [
+        "/home/ana/.SSH"
+      ],
+      "guard": {
+        "library": [],
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/home/ana/.ssh"
+        ],
+        "around": []
+      },
+      "why": null
+    },
+    {
+      "name": "linkRefusal: /tmp/models, by either of its forms, is a system folder (#3416 review)",
+      "platform": "mac",
+      "forms": [
+        "/tmp/models",
+        "/private/tmp/models"
+      ],
+      "guard": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/var",
+          "/tmp",
+          "/Applications",
+          "/Users/ana/Library"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ],
+        "library": [
+          "/Users/ana/Khayt Library"
+        ]
+      },
+      "why": "system"
+    }
+  ],
+  "systemFolders": [
+    {
+      "name": "systemFolders 1 (mac)",
+      "platform": "mac",
+      "home": "/Users/ana",
+      "env": {},
+      "contains": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/System",
+          "/Library",
+          "/private",
+          "/Applications",
+          "/Users/ana/Library",
+          "/Users/ana/.ssh",
+          "/Users/ana/.aws",
+          "/Users/ana/.config"
+        ],
+        "around": [
+          "/Users/ana/Documents",
+          "/Users/ana/Desktop"
+        ]
+      },
+      "excludes": {
+        "tree": [
+          "/Volumes",
+          "/Users/ana/Documents"
+        ]
+      }
+    },
+    {
+      "name": "systemFolders 2 (win)",
+      "platform": "win",
+      "home": "C:\\Users\\ana",
+      "env": {
+        "SystemDrive": "D:",
+        "windir": "D:\\Windows"
+      },
+      "contains": {
+        "exact": [
+          "D:\\"
+        ],
+        "tree": [
+          "D:\\Windows",
+          "D:\\Program Files",
+          "C:\\Users\\ana\\AppData",
+          "C:\\Users\\ana\\.ssh"
+        ],
+        "around": [
+          "C:\\Users\\ana\\Documents",
+          "C:\\Users\\ana\\Desktop"
+        ]
+      },
+      "excludes": {}
+    },
+    {
+      "name": "systemFolders 3 (win, the system says nothing)",
+      "platform": "win",
+      "home": "",
+      "env": {},
+      "contains": {
+        "exact": [
+          "C:\\"
+        ]
+      },
+      "excludes": {}
+    },
+    {
+      "name": "systemFolders 4 (linux)",
+      "platform": "linux",
+      "home": "/home/ana",
+      "env": {},
+      "contains": {
+        "exact": [
+          "/"
+        ],
+        "tree": [
+          "/etc",
+          "/proc",
+          "/home/ana/.config",
+          "/home/ana/.ssh"
+        ]
+      },
+      "excludes": {
+        "tree": [
+          "/mnt",
+          "/media"
+        ]
+      }
+    },
+    {
+      "name": "systemFolders: /tmp is the Mac's (as /private/tmp is), not a folder to link (#3416 review)",
+      "platform": "mac",
+      "home": "/Users/ana",
+      "env": {},
+      "contains": {
+        "tree": [
+          "/tmp",
+          "/private",
+          "/var"
+        ]
+      },
+      "excludes": {
+        "tree": [
+          "/Volumes"
+        ]
+      }
+    }
+  ],
+  "openableName": [
+    {
+      "name": "openableName 1",
+      "platform": "mac",
+      "path": "/Volumes/NAS/Prints/Benchy.3mf",
+      "ok": true
+    },
+    {
+      "name": "openableName 2",
+      "platform": "mac",
+      "path": "/Volumes/NAS/Prints/part.STL",
+      "ok": true
+    },
+    {
+      "name": "openableName 3",
+      "platform": "mac",
+      "path": "/x/y.obj",
+      "ok": true
+    },
+    {
+      "name": "openableName 4",
+      "platform": "mac",
+      "path": "/x/y.gcode",
+      "ok": true
+    },
+    {
+      "name": "openableName 5",
+      "platform": "mac",
+      "path": "/x/y.gco",
+      "ok": true
+    },
+    {
+      "name": "openableName 6",
+      "platform": "mac",
+      "path": "/x/y.png",
+      "ok": false
+    },
+    {
+      "name": "openableName 7",
+      "platform": "mac",
+      "path": "/x/run.command",
+      "ok": false
+    },
+    {
+      "name": "openableName 8",
+      "platform": "mac",
+      "path": "/x/Tool.app",
+      "ok": false
+    },
+    {
+      "name": "openableName 9",
+      "platform": "mac",
+      "path": "C:\\Prints\\a.exe",
+      "ok": false
+    },
+    {
+      "name": "openableName 10",
+      "platform": "mac",
+      "path": "C:\\Prints\\a.lnk",
+      "ok": false
+    },
+    {
+      "name": "openableName 11",
+      "platform": "mac",
+      "path": "/x/a.stl.command",
+      "ok": false
+    },
+    {
+      "name": "openableName 12",
+      "platform": "mac",
+      "path": "/x/noext",
+      "ok": false
+    },
+    {
+      "name": "openableName 13",
+      "platform": "mac",
+      "path": "",
+      "ok": false
+    }
+  ]
+}

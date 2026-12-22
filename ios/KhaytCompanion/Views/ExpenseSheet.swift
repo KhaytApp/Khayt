@@ -115,11 +115,7 @@ struct ExpenseSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("exp.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.close")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges([amount, category, note, receipt, vatAmount, pickedDay] as [AnyHashable], cancel: "common.close")
             .sheet(isPresented: $showCamera) { LabelCameraPicker(image: $receipt) }
             .sheet(isPresented: $choosingDay) {
                 ReceiptDayChooser(start: pickedDay) { pickedDay = $0 }
@@ -193,15 +189,15 @@ struct ExpenseSheet: View {
                     .foregroundStyle(KhaytDesign.brand)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
-                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
             }
             .buttonStyle(.plain)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(missing ? KhaytDesign.late.opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: 14))
+        .background(missing ? KhaytDesign.late.opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
         .card()
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(missing ? KhaytDesign.late : .clear, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(missing ? KhaytDesign.late : .clear, lineWidth: 1.5))
         .accessibilityElement(children: .combine)
     }
 
@@ -243,8 +239,8 @@ struct ExpenseSheet: View {
                         .font(.khayt(15.5, .semibold, relativeTo: .body))
                         .foregroundStyle(KhaytDesign.brand)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1))
+                        .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 V2Note(text: receiptSays ?? L10n.tr("exp.qr.why"),
@@ -305,7 +301,7 @@ struct ExpenseSheet: View {
         do {
             try await api.addSupplier(name: seller.name, vatNumber: seller.vatNumber)
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             return
         }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -362,8 +358,8 @@ struct ExpenseSheet: View {
                     .font(.khayt(15.5, .semibold, relativeTo: .body))
                     .foregroundStyle(KhaytDesign.brand)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.brand, lineWidth: 1))
+                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                    .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.brand, lineWidth: 1))
             }
             .buttonStyle(.plain)
         } else {
@@ -407,7 +403,7 @@ struct ExpenseSheet: View {
             try await api.addExpense(payload, form: form)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
         }
     }
 

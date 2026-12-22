@@ -521,7 +521,7 @@ import KhaytCore
                        "21b-job-sheet-printing-on", size: CGSize(width: 760, height: 900))
         }
         try render(QcFailSheet(shop: shop, subject: subject),
-                   "22-qc-fail-words", size: CGSize(width: QcFailSheet.width, height: 228))
+                   "22-qc-fail-words", size: CGSize(width: QcFailSheet.width, height: 268))
         // The paper rather than the whole sheet: `ImageRenderer` draws nothing
         // inside the ScrollView the sheet wraps it in, so photographing the
         // sheet here gave a title and three buttons over an empty page. The

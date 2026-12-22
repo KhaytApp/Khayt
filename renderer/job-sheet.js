@@ -335,7 +335,7 @@
       };
     }
     /** The job itself: newOrder allocates its number from the shop's counters. */
-    function newJob(asQuote) {
+    function newJob(asQuote, allocated) {
       const N = NEW();
       return N.newOrder(inputOf(asQuote), {
         settings,
@@ -343,6 +343,8 @@
         clients: list('clients'),
         now: new Date(),
         tokens: { tracking: bytes(N.TOKEN_BYTES), quoteApproval: bytes(N.TOKEN_BYTES), id: bytes(4) },
+        // The numbers main's one allocator gave (#3166 review); null: newOrder allocates as before.
+        allocated: allocated || null,
       });
     }
     const ctxOf = (extra) => Object.assign({
@@ -443,6 +445,30 @@
         <div class="js-part-acts"><button type="button" class="linkish" data-js-loyal="${pct}">${escapeHtml(t('js.loyalty_apply', { pct: String(pct) }))}</button></div></div>` : '';
     }
 
+    /**
+     * Why Take job / Save as quote wait on a new job: no part yet. A part typed into the add row but not
+     * added is the usual case, so the hint names it and the button that adds it. Drawn from refresh, and on
+     * every keystroke in the add row (which does not re-cost the job, so does not refresh).
+     */
+    function drawReady() {
+      let hint = modal.querySelector('.js-ready');
+      if (!hint) {
+        hint = document.createElement('p');
+        hint.className = 'js-hint js-ready';
+        hint.id = 'jsReadyHint';
+        hint.setAttribute('role', 'status');
+        modal.insertBefore(hint, modal.querySelector('.modal-footer'));
+      }
+      const typedName = q('pName') ? q('pName').value.trim() : '';
+      const typed = !!typedName || (q('pGrams') && num(q('pGrams').value) > 0) || (q('pHours') && num(q('pHours').value) > 0);
+      hint.textContent = !st.waiting ? '' : typed ? t('js.need_part_typed', { name: typedName || t('calc.part.name_ph') }) : t('js.need_part');
+      hint.hidden = !st.waiting;
+      for (const b of [modal.querySelector('[data-act="save"]'), q('asQuote')]) {
+        if (!b) continue;
+        if (st.waiting) b.setAttribute('aria-describedby', 'jsReadyHint'); else b.removeAttribute('aria-describedby');
+      }
+    }
+
     function refresh() {
       const { verdict, trial } = dryRun();
       drawCapacity();
@@ -459,6 +485,10 @@
       const quiet = verdict.ok || (isNew && verdict.reason === 'no_parts');
       line.textContent = quiet ? '' : reasonText(verdict);
       line.hidden = quiet;
+      // ...but it says what it waits for (UI review Dec 13): Take job and Save as quote sat greyed out with no
+      // reason on a new, empty job. A calm hint, not the red refusal above.
+      st.waiting = !verdict.ok && isNew && verdict.reason === 'no_parts';
+      drawReady();
       modal.querySelector('[data-act="save"]').disabled = !verdict.ok;
       if (q('asQuote')) q('asQuote').disabled = !verdict.ok;
       modal.querySelector('[data-js="total"]').textContent = priceText(billed(verdict.ok ? trial : order));
@@ -595,9 +625,21 @@
     }
 
     /** Take the job (or save it as a quote): newOrder, then the desktop's one way of recording a new job. */
-    function create(asQuote) {
+    // ONE AT A TIME (#3178 review 5): create awaits its number before it builds the job, so a double
+    // click (Save as quote, or Save) would make two. A press while one is being made does nothing.
+    let creating = false;
+    async function create(asQuote) {
+      if (creating) return false;
+      creating = true;
+      try { return await createOnce(asQuote); } finally { creating = false; }
+    }
+    async function createOnce(asQuote) {
       if (!NEW().canTake(inputOf(asQuote)).ok) { refresh(); return false; }
-      const entry = newJob(asQuote);
+      let allocated = null;
+      try { allocated = typeof allocateForNewJob === 'function' ? await allocateForNewJob(asQuote) : null; } catch (e) {
+        console.warn('[numbers]', e && e.message); toast(t('num.alloc_failed'), 'error', 9000); refresh(); return false;
+      }
+      const entry = newJob(asQuote, allocated);
       // The Details and Not business, written by the shared rule (applyDetails)
       // on the new job before it is recorded: nothing written by the sheet.
       const details = detailsOf({});
@@ -625,7 +667,7 @@
           asQuote.textContent = t('js.save_quote');
           modal.querySelector('[data-act="save"]').before(asQuote);
           asQuote.addEventListener('click', () => {
-            if (create(true)) modal.querySelector('.modal-footer [data-act="cancel"]').click();
+            create(true).then((ok) => { if (ok) modal.querySelector('.modal-footer [data-act="cancel"]').click(); });
           });
         }
         drawParts();
@@ -648,7 +690,7 @@
             st.linesTouched = true;
           }
         };
-        modal.addEventListener('input', (e) => { syncLine(e.target); if (!e.target.closest('[data-js="addRow"]')) refresh(); });
+        modal.addEventListener('input', (e) => { syncLine(e.target); if (!e.target.closest('[data-js="addRow"]')) refresh(); else drawReady(); });
         modal.addEventListener('change', (e) => {
           if (e.target.dataset && e.target.dataset.js === 'printingOn') { q('printingOnLine').innerHTML = printingOnLine(e.target.value); return; }
           if (!e.target.closest('[data-js="addRow"]')) refresh();
@@ -759,7 +801,8 @@
   function openNewJobSheet(opts) { openJobSheet(null, opts); }
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('#btnNewJobSheet')) openNewJobSheet();
+    // The jobs toolbar's button, and the top bar's on every screen (Today, C3).
+    if (e.target.closest('#btnNewJobSheet, #btnTopNewJob')) openNewJobSheet();
   });
 
   Object.assign(global, { openJobSheet, openNewJobSheet });

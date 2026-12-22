@@ -31,7 +31,7 @@ struct TrendsChart: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("an.cost_trends"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -48,7 +48,7 @@ struct TrendsChart: View {
                     currency: shop.currency, language: words.language)
             } else {
                 Text(words.callIt("an.no_data"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -85,7 +85,7 @@ struct TrendsChart: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(now.label)
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(pointingAt == nil ? AnyShapeStyle(.secondary)
                                                            : AnyShapeStyle(.primary))
                         .lineLimit(1)
@@ -94,7 +94,7 @@ struct TrendsChart: View {
                     // this app shows for nothing, so the figure is never a
                     // number belonging to a different question.
                     Text(now.value ?? "—")
-                        .font(.callout.weight(.medium)).monospacedDigit()
+                        .font(TypeScale.body(weight: .medium)).monospacedDigit()
                         .foregroundStyle(now.value == nil ? AnyShapeStyle(.quaternary)
                                                           : AnyShapeStyle(.primary))
                         .contentTransition(.numericText())
@@ -119,7 +119,7 @@ struct TrendsChart: View {
                                 Rectangle().fill(Khayt.hairline).frame(height: 1)
                             }
                             Text(MonthLabel.short(month.key))
-                                .font(.caption2).monospacedDigit()
+                                .font(TypeScale.caption()).monospacedDigit()
                                 .foregroundStyle(here ? AnyShapeStyle(.primary)
                                                       : AnyShapeStyle(.secondary))
                                 .padding(.top, 4)

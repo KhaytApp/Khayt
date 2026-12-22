@@ -8,7 +8,11 @@
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <!-- features css: renderer/css/*.css, alphabetical (renderer/css/README.md) -->
+  <link rel="stylesheet" href="css/board-cards.css" />
+  <link rel="stylesheet" href="css/camera-live.css" />
   <link rel="stylesheet" href="css/connect-help.css" />
+  <link rel="stylesheet" href="css/ends-at.css" />
+  <link rel="stylesheet" href="css/group-pictures.css" />
   <link rel="stylesheet" href="css/library-duplicates.css" />
   <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
@@ -712,8 +716,8 @@
             </div>
           </div>
           <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;" data-i18n="inv.browse_catalog">🔍 Browse Catalog</button>
-            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;" data-i18n="inv.scan_label">📷 Scan Label</button>
+            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span> <span data-i18n="inv.browse_catalog">Browse Catalog</span></button>
+            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="camera" data-icon-size="16"></span> <span data-i18n="inv.scan_label">Scan Label</span></button>
           </div>
 
           <div class="inline-pair">
@@ -1901,10 +1905,14 @@
 <script src="../lib/book-summary.js"></script>
 <script src="../lib/store-secret-paths.js"></script>
 <script src="format.js"></script>
+<script src="../lib/html-tag.js"></script>
 <script src="util.js"></script>
 <script src="../lib/sync.js"></script>
+<script src="../lib/stock-ledger.js"></script>
 <script src="../lib/cloud-inbox.js"></script>
+<script src="../lib/cloud-shop-deletion.js"></script>
 <script src="cloud-sync.js"></script>
+<script src="cloud-shop-data.js"></script>
 <!-- Before app-state.js on purpose: app-state reads the default working
      week while it evaluates, so loading this after it left the constant
      undefined and the app failed to boot. -->
@@ -2104,6 +2112,8 @@
 <script src="../lib/order-new.js"></script>
 <script src="../lib/price-agreements.js"></script>
 <script src="../lib/print-date.js"></script>
+<!-- "Ends 2:04 PM" beside a printer's time left: the rule (the Mac's EndsAt reads the same vectors). -->
+<script src="../lib/ends-at.js"></script>
 <script src="../lib/invoice-document.js"></script>
 <script src="build.js"></script>
 <script src="../lib/inventory-list.js"></script>
@@ -2168,6 +2178,13 @@
 <script src="../lib/zip-read.js"></script>
 <script src="../lib/mf-mesh.js"></script>
 <script src="../lib/thumbnail-extract.js"></script>
+<script src="../lib/linked-folders.js"></script>
+<script src="../lib/print-sort.js"></script>
+<script src="../lib/loose-sort.js"></script>
+<script src="../lib/linked-regroup.js"></script>
+<script src="../lib/group-cover.js"></script>
+<script src="../lib/print-photos.js"></script>
+<script src="linked-folders-ui.js"></script>
 <script src="../lib/print-fact-lines.js"></script>
 <script src="printfiles.js"></script>
 <script src="filament-swatches.js"></script>
@@ -2203,6 +2220,8 @@
 <script src="../lib/privacy.js"></script>
 <script src="../lib/webstore-order.js"></script>
 <script src="../lib/store-order-job.js"></script>
+<!-- The finish clock's words and the system 12/24-hour cycle: kanban.js and dashboard.js. -->
+<script src="ends-at-view.js"></script>
 <script src="kanban.js"></script>
 <script src="../lib/quote-form-intake.js"></script>
 <!-- Bed Ready's real queue transitions. Must come after bedready-shim.js (which
@@ -2227,6 +2246,8 @@
 <script src="app-exports.js"></script>
 <!-- "Phone can't connect?" under Settings › Paired phones, which Bed Ready shows too (connect-help.js). -->
 <script src="connect-help.js"></script>
+<!-- settings.js openTeamModal reads it; Bed Ready shows no Team list, so it stays unused here. -->
+<script src="../lib/member-cameras.js"></script>
 <script src="settings.js"></script>
 <script src="../lib/location-pl.js"></script>
 <script src="../lib/site-filter.js"></script>

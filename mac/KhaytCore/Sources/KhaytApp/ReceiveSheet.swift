@@ -39,8 +39,8 @@ struct ReceiveSheet: View {
     var body: some View {
         SheetFrame(width: 420) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(shop.words.callIt("po.receive")).font(.headline)
-                Text(order.itemName).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(shop.words.callIt("po.receive")).font(TypeScale.title())
+                Text(order.itemName).font(TypeScale.body()).foregroundStyle(.secondary).lineLimit(1)
             }
 
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -88,7 +88,7 @@ struct ReceiveSheet: View {
                     GridRow {
                         Color.clear.frame(width: 0, height: 0)
                         Text(shop.words.callIt("mac.lot_receive_hint"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -132,7 +132,7 @@ struct ReceiveSheet: View {
                                                               : "po.ap_matched"),
                       systemImage: verdict == "mismatch"
                           ? "exclamationmark.triangle" : "checkmark.circle")
-                    .font(.caption)
+                    .font(TypeScale.caption())
                     .foregroundStyle(verdict == "mismatch" ? Khayt.attention : Role.text2)
             }
 
@@ -142,16 +142,16 @@ struct ReceiveSheet: View {
             if let rate = order.unitPrice, rate > 0 {
                 Text(shop.words.callIt("exp.amount") + " "
                      + Money.text((amount * rate * 100).rounded() / 100, shop.currency))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .font(TypeScale.body()).foregroundStyle(.secondary).monospacedDigit()
             } else {
                 Text(shop.words.callIt("mac.receipt_books_nothing"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         } footer: {
             HStack {

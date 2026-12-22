@@ -36,14 +36,14 @@ struct PrintedOutsideSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("mac.outside_title")).font(.headline)
+            Text(shop.words.callIt("mac.outside_title")).font(TypeScale.title())
             Text(shop.words.callIt("mac.outside_for", ["job": .string(subject.project)]))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if printers.isEmpty {
                 Text(shop.words.callIt("mac.outside_no_printer"))
-                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 HStack(spacing: 10) {
@@ -58,7 +58,7 @@ struct PrintedOutsideSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Toggle(shop.words.callIt("mac.outside_keep_lapse"), isOn: $keepLapse).toggleStyle(.checkbox)
                         Text(shop.words.callIt("mac.outside_keep_lapse_hint", ["machine": .string(machine.name)]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -66,7 +66,7 @@ struct PrintedOutsideSheet: View {
                     Toggle(shop.words.callIt("mac.outside_mark_finished"), isOn: $markFinished).toggleStyle(.checkbox)
                 }
                 Text(shop.words.callIt("mac.outside_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -100,16 +100,16 @@ struct PrintedOutsideSheet: View {
     @ViewBuilder private var printList: some View {
         if let machine {
             Text(shop.words.callIt("mac.outside_on", ["machine": .string(machine.name)]).uppercased())
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .font(TypeScale.caption(weight: .semibold)).foregroundStyle(.secondary)
         }
         if let problem {
             Label(problem, systemImage: "exclamationmark.triangle")
-                .font(.callout).foregroundStyle(Khayt.attention)
+                .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                 .fixedSize(horizontal: false, vertical: true)
         } else if let prints {
             if prints.isEmpty, let machine {
                 Text(shop.words.callIt("mac.outside_empty", ["machine": .string(machine.name)]))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 // At most `outsideHistoryLimit` rows, and capped besides: a
                 // sheet cannot be moved, so it must never outgrow the screen.
@@ -122,7 +122,7 @@ struct PrintedOutsideSheet: View {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(shop.words.callIt("mac.outside_reading", ["machine": .string(machine.name)]))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -135,12 +135,12 @@ struct PrintedOutsideSheet: View {
                     .foregroundStyle(on ? Color.accentColor : .secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: p.filename).lineLimit(1).truncationMode(.middle)
-                    Text(Self.line(p, shop.words)).font(.caption).foregroundStyle(.secondary)
+                    Text(Self.line(p, shop.words)).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 if let lapse = p.lapse {
                     Text(shop.words.callIt("mac.outside_lapse", ["size": .string(TimelapseLine.size(lapse.bytes, shop.words))]))
-                        .font(.caption).foregroundStyle(Khayt.done)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.done)
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 8)

@@ -41,10 +41,10 @@ struct NetworkSwitchSignIn: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle")
-                    .font(.system(size: 13)).foregroundStyle(Khayt.attention).accessibilityHidden(true)
+                    .font(TypeScale.glyph(13)).foregroundStyle(Khayt.attention).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(words.callIt("mac.net_h_title")).font(.system(size: 13, weight: .medium))
-                    Text(Self.detail(by: by, at: at, words: words)).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(words.callIt("mac.net_h_title")).font(TypeScale.body(weight: .medium))
+                    Text(Self.detail(by: by, at: at, words: words)).font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)

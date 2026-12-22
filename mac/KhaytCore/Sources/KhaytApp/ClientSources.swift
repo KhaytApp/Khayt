@@ -28,7 +28,7 @@ struct ClientSourcesCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("an.source_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -42,7 +42,7 @@ struct ClientSourcesCard: View {
                 // no reason to know that.
                 if report.rows.count == 1, report.rows[0].source == "other" {
                     Text(words.callIt("mac.cs_unrecorded"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     let peak = max(report.rows.map(\.count).max() ?? 1, 1)
@@ -54,7 +54,7 @@ struct ClientSourcesCard: View {
                 }
             } else {
                 Text(words.callIt("an.source_empty"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             }
         }
     }
@@ -67,7 +67,7 @@ struct ClientSourcesCard: View {
         var body: some View {
             HStack(spacing: 8) {
                 Text(shop.words.callIt("cl.source_" + row.source))
-                    .font(.callout).lineLimit(1)
+                    .font(TypeScale.body()).lineLimit(1)
                     .frame(width: 92, alignment: .leading)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
@@ -85,12 +85,12 @@ struct ClientSourcesCard: View {
                 }
                 .frame(height: 14)
                 Text("\(row.count)")
-                    .font(.callout.weight(.medium)).monospacedDigit()
+                    .font(TypeScale.body(weight: .medium)).monospacedDigit()
                     .frame(width: 32, alignment: .trailing)
                 // The money, which is the other answer and often a different
                 // order from the bars above it.
                 Text(Money.short(row.revenue, shop.currency))
-                    .font(.callout).monospacedDigit()
+                    .font(TypeScale.body()).monospacedDigit()
                     .foregroundStyle(.secondary)
                     .frame(width: 72, alignment: .trailing)
             }

@@ -8,11 +8,26 @@
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <!-- features css: renderer/css/*.css, alphabetical (renderer/css/README.md) -->
+  <link rel="stylesheet" href="css/beta-thanks.css" />
+  <link rel="stylesheet" href="css/board-cards.css" />
+  <link rel="stylesheet" href="css/camera-live.css" />
   <link rel="stylesheet" href="css/connect-help.css" />
+  <link rel="stylesheet" href="css/credit-notes.css" />
+  <link rel="stylesheet" href="css/design-scale.css" />
+  <link rel="stylesheet" href="css/ends-at.css" />
+  <link rel="stylesheet" href="css/group-pictures.css" />
   <link rel="stylesheet" href="css/inventory-list.css" />
+  <link rel="stylesheet" href="css/invoice-adopt.css" />
+  <link rel="stylesheet" href="css/job-money.css" />
+  <link rel="stylesheet" href="css/jobs-views.css" />
   <link rel="stylesheet" href="css/library-duplicates.css" />
+  <link rel="stylesheet" href="css/linked-folders.css" />
+  <link rel="stylesheet" href="css/member-cameras.css" />
   <link rel="stylesheet" href="css/overpaid.css" />
+  <link rel="stylesheet" href="css/phone-grant.css" />
   <link rel="stylesheet" href="css/quote-form-materials.css" />
+  <link rel="stylesheet" href="css/today.css" />
+  <link rel="stylesheet" href="css/usb-printers.css" />
   <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
 <link rel="stylesheet" href="invoice.css">
@@ -68,14 +83,14 @@
           <div class="eyebrow khayt-navhead nav-group-label" data-i18n="nav.group.overview">Overview</div>
           <button type="button" class="tab-btn khayt-navitem active" data-tab="dashboard-tab" role="tab" id="tabbtn-dashboard-tab" aria-selected="true" aria-controls="dashboard-tab" tabindex="0">
             <span class="nav-icon" aria-hidden="true">◉</span>
-            <span class="nav-label grow" data-i18n="tab.dashboard">Dashboard</span>
+            <span class="nav-label grow" data-i18n="tab.dashboard">Today</span>
           </button>
         </div>
         <div class="khayt-navsec nav-group">
           <div class="eyebrow khayt-navhead nav-group-label" data-i18n="nav.group.production">Production</div>
           <button type="button" class="tab-btn khayt-navitem" data-tab="queue-tab" role="tab" id="tabbtn-queue-tab" aria-selected="false" aria-controls="queue-tab" tabindex="-1">
             <span class="nav-icon" aria-hidden="true">▤</span>
-            <span class="nav-label grow" data-i18n="tab.queue">Production Queue</span>
+            <span class="nav-label grow" data-i18n="tab.queue">Jobs</span>
             <span class="khayt-live" aria-hidden="true"></span>
           </button>
           <button type="button" class="tab-btn khayt-navitem" data-tab="calculator-tab" role="tab" id="tabbtn-calculator-tab" aria-selected="false" aria-controls="calculator-tab" tabindex="-1">
@@ -120,7 +135,7 @@
           <div class="eyebrow khayt-navhead nav-group-label" data-i18n="nav.group.sales">Sales</div>
           <button type="button" class="tab-btn khayt-navitem biz-only" data-tab="logs-tab" role="tab" id="tabbtn-logs-tab" aria-selected="false" aria-controls="logs-tab" tabindex="-1">
             <span class="nav-icon" aria-hidden="true">☰</span>
-            <span class="nav-label grow" data-i18n="tab.logs">Orders Log</span>
+            <span class="nav-label grow" data-i18n="tab.logs">Jobs Log</span>
           </button>
           <button type="button" class="tab-btn khayt-navitem biz-only" data-tab="clients-tab" role="tab" id="tabbtn-clients-tab" aria-selected="false" aria-controls="clients-tab" tabindex="-1">
             <span class="nav-icon" aria-hidden="true">◈</span>
@@ -155,7 +170,7 @@
           <span class="nav-label" data-i18n="tab.settings">Settings</span>
         </button>
         <button type="button" class="btn-sidebar-collapse btn ghost sm" id="btnSidebarCollapse" style="width:100%;margin-top:6px" aria-label="Collapse sidebar" aria-controls="appSidebar" aria-expanded="true">
-          <span aria-hidden="true">‹</span> <span class="collapse-label" data-i18n="nav.collapse">Collapse</span>
+          <span aria-hidden="true" class="sb-chev" data-khayt-icon="chevron" data-icon-size="16"></span> <span class="collapse-label" data-i18n="nav.collapse">Collapse</span>
         </button>
       </div>
     </aside>
@@ -180,21 +195,22 @@
           <b id="consolePathCode">DSH</b>
         </div>
         <div class="khayt-toptitle topbar-heading">
-          <h2 class="topbar-title" id="topbarPageTitle" data-i18n="tab.dashboard">Dashboard</h2>
+          <h2 class="topbar-title" id="topbarPageTitle" data-i18n="tab.dashboard">Today</h2>
           <span class="dim mono" id="topbarPageSubtitle" style="font-size:12px"></span>
         </div>
         <div class="khayt-search" role="search">
-          <span class="dim" aria-hidden="true">⌕</span>
+          <span class="dim" aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span>
           <input type="text" id="topbarSearchMirror" readonly tabindex="-1" placeholder="Search…" data-i18n-placeholder="search.placeholder" style="cursor:pointer" />
           <kbd class="kh-shortcut" data-mac="⌘K" dir="ltr">Ctrl K</kbd>
         </div>
         <span class="grow topbar-spacer"></span>
         <div class="row gap8 topbar-actions wrap">
+          <button type="button" class="btn primary sm" id="btnTopNewJob" data-i18n="js.new_job">New job</button>
           <button type="button" class="btn ghost icon sm" id="themeToggle" title="Toggle theme" aria-label="Toggle theme" data-i18n-title="ui.toggle_theme" data-i18n-aria="ui.toggle_theme">◐</button>
           <button type="button" class="btn ghost sm" id="btnHelp" data-i18n="help.btn" data-i18n-title="help.btn_label" data-i18n-aria="help.btn_label" title="Help" aria-label="Help">?</button>
-          <button type="button" class="btn ghost sm" id="btnGlobalSearch" aria-label="Global search" data-i18n-aria="ui.global_search" title="Global search">🔍 <span class="muted kh-shortcut" data-mac="⌘K" dir="ltr" style="font-size:10px">Ctrl K</span></button>
+          <button type="button" class="btn ghost sm" id="btnGlobalSearch" aria-label="Global search" data-i18n-aria="ui.global_search" title="Global search"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="18"></span> <span class="muted kh-shortcut" data-mac="⌘K" dir="ltr" style="font-size:10px">Ctrl K</span></button>
           <div class="khayt-bell tb-notif-wrap" style="position:relative">
-            <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notifPanel">🔔</button>
+            <button type="button" class="btn ghost icon sm" id="btnNotifBell" title="Notifications" data-i18n-title="notif.title" aria-label="Notifications" data-i18n-aria="notif.title" aria-expanded="false" aria-controls="notifPanel"><span aria-hidden="true" data-khayt-icon="bell" data-icon-size="18"></span></button>
             <span class="khayt-bdot" id="notifBadge" style="display:none"></span>
             <div id="notifPanel" style="display:none;position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:340px;max-height:480px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-pop);z-index:8000"></div>
           </div>
@@ -202,7 +218,7 @@
           <select class="input" id="locationFilter" hidden aria-label="Location filter" data-i18n-aria="ui.filter_location" data-i18n-title="ui.filter_location" style="width:auto;height:34px;min-width:100px" title="Filter by location">
             <option value="">All locations</option>
           </select>
-          <button type="button" class="btn ghost sm" id="btnNavSwitchOp" title="Switch operator" style="display:none">👤 <span id="operatorNavBadge"></span></button>
+          <button type="button" class="btn ghost sm" id="btnNavSwitchOp" title="Switch operator" style="display:none"><span aria-hidden="true" data-khayt-icon="user" data-icon-size="18"></span> <span id="operatorNavBadge"></span></button>
           <select class="input" id="langSelect" aria-label="Language" data-i18n-aria="a11y.language" style="width:auto;height:34px;min-width:72px">
             <option value="en">EN</option>
             <option value="ar">ع</option>
@@ -218,14 +234,14 @@
       </header>
 
       <div class="ledger-pagehead" id="ledgerPageHead" aria-hidden="true">
-        <h1 class="ledger-page-title" id="ledgerPageTitle" data-i18n="tab.dashboard">Dashboard</h1>
+        <h1 class="ledger-page-title" id="ledgerPageTitle" data-i18n="tab.dashboard">Today</h1>
         <span class="ledger-pagesub" id="ledgerPageSubtitle"></span>
         <span class="grow"></span>
         <span class="ledger-stamp" id="ledgerLocationStamp"></span>
       </div>
 
       <div class="console-pagehead" id="consolePageHead" aria-hidden="true">
-        <h1 class="console-page-title" id="consolePageTitle" data-i18n="tab.dashboard">Dashboard</h1>
+        <h1 class="console-page-title" id="consolePageTitle" data-i18n="tab.dashboard">Today</h1>
         <span class="console-pagesub" id="consolePageSubtitle"></span>
         <span class="grow"></span>
         <span class="console-stamp" id="consoleLocationStamp"></span>
@@ -253,7 +269,7 @@
 
         <div class="card material">
           <div class="row between wrap gap12" style="margin-bottom:14px;align-items:center">
-          <h3 class="card-head" style="margin:0"><span class="swatch"></span><span data-i18n="calc.part.title">1. Part & Material</span></h3>
+          <h3 class="card-head" style="margin:0"><span class="swatch"></span><span data-i18n="calc.part.title">1. Part & material</span></h3>
           <div class="seg" id="calcTechSeg" role="group" aria-label="Print technology">
             <button type="button" class="on" data-calc-tech="fdm" data-i18n="queue.filter_fdm">FDM</button>
             <button type="button" data-calc-tech="resin" data-i18n="queue.filter_resin">Resin</button>
@@ -313,8 +329,8 @@
             <span data-i18n="intake.drop_hint">Drop an STL, OBJ, 3MF or G-code here — or click to choose</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-            <button type="button" class="btn ghost small" id="btnEstimateStl" data-i18n="stl.estimate_btn">📐 Estimate from 3D model</button>
-            <button type="button" class="btn ghost small" id="btnSliceQuote" data-i18n="slicer.slice_btn">🧩 Slice for exact quote</button>
+            <button type="button" class="btn ghost small" id="btnEstimateStl" data-i18n="stl.estimate_btn">Estimate from 3D model</button>
+            <button type="button" class="btn ghost small" id="btnSliceQuote" data-i18n="slicer.slice_btn">Slice for exact quote</button>
           </div>
           <input type="file" id="stlFileInput" accept=".stl,.obj,.3mf,.gcode,.gco,model/stl,application/sla" style="display:none;">
           <div id="stlEstimateNote" style="display:none;font-size:12px;color:var(--text-muted);margin-top:6px;padding:8px 10px;background:var(--bg-elev);border-radius:var(--radius);"></div>
@@ -355,7 +371,7 @@
 
 
           <details style="margin-top:12px;">
-            <summary style="cursor:pointer; font-size:12px; color:var(--text-muted); user-select:none;" data-i18n="calc.print_settings">⚙️ Print settings (optional)</summary>
+            <summary style="cursor:pointer; font-size:12px; color:var(--text-muted); user-select:none;" data-i18n="calc.print_settings">Print settings (optional)</summary>
             <div class="inline-pair" style="margin-top:8px;">
               <div>
                 <label for="layerHeight"><span data-i18n="calc.layer_height">Layer height</span> (mm)</label>
@@ -372,7 +388,7 @@
             <div style="display:flex;gap:6px;align-items:center;">
               <input type="text" id="partFileRef" data-i18n-placeholder="calc.file_ref_ph" placeholder="e.g. bracket_v3.stl" style="flex:1;">
               <button type="button" id="btnParseFile" class="btn small ghost" data-i18n="calc.parse_file" data-i18n-title="calc.parse_file_title" title="Parse print time and filament weight from G-code / 3MF">Parse from file</button>
-              <button type="button" id="btnAiQuote" class="btn small ghost" data-i18n="calc.ai_quote" title="Estimate from a plain-language description (AI fills the form; you review)">🤖 AI quote</button>
+              <button type="button" id="btnAiQuote" class="btn small ghost" data-i18n="calc.ai_quote" title="Estimate from a plain-language description (AI fills the form; you review)">AI quote</button>
             </div>
           </details>
 
@@ -385,7 +401,7 @@
         </div>
 
         <div class="card machine">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.machine.title">2. Machine & Power</span></h3>
+          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.machine.title">2. Machine & power</span></h3>
 
           <div class="preset-row">
             <div style="flex:1;">
@@ -455,7 +471,7 @@
                     <input type="number" id="resinBaseExposure" min="0.1" step="0.1" placeholder="40">
                   </div>
                   <div style="display:flex;align-items:flex-end;">
-                    <button class="btn ghost small" id="btnComputeResinTime" style="margin-bottom:0;" data-i18n="calc.resin.compute">⚡ Compute time &amp; volume</button>
+                    <button class="btn ghost small" id="btnComputeResinTime" style="margin-bottom:0;" data-i18n="calc.resin.compute">Compute time &amp; volume</button>
                   </div>
                 </div>
               </div>
@@ -468,7 +484,7 @@
             <div>
               <label style="display:flex;align-items:center;gap:6px;justify-content:space-between;" for="elecRate">
                 <span><span data-i18n="calc.machine.elec">Electricity</span> (<span data-i18n="common.currency">SAR</span> <span data-i18n="calc.machine.per_kwh">/ kWh</span>)</span>
-                <button type="button" id="btnElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;" data-i18n-title="calc.elec_auto_hint" title="Fill from your location's typical electricity rate">📍 <span data-i18n="calc.elec_auto">Auto</span></button>
+                <button type="button" id="btnElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;" data-i18n-title="calc.elec_auto_hint" title="Fill from your location's typical electricity rate"><span data-i18n="calc.elec_auto">Auto</span></button>
               </label>
               <input type="number" id="elecRate" value="0.18" step="0.01" min="0">
             </div>
@@ -476,7 +492,7 @@
         </div>
 
         <div class="card labor">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.labor.title">3. Labor & Overhead</span></h3>
+          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.labor.title">3. Labor & overhead</span></h3>
 
           <label for="prepTime"><span data-i18n="calc.labor.prep">Slicer / prep time</span> (<span data-i18n="common.hours">hrs</span>)</label>
           <input type="number" id="prepTime" value="0.25" step="0.1" min="0">
@@ -495,7 +511,7 @@
         </div>
 
         <div class="card summary">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.quote.title">4. Build Cart & Quote</span></h3>
+          <h3 class="card-head"><span class="swatch"></span><span data-i18n="calc.quote.title">4. Build cart & quote</span></h3>
 
           <!-- Quote templates -->
           <div class="preset-row" style="margin-bottom: 12px;">
@@ -531,7 +547,7 @@
             <div>
               <label style="display:flex;align-items:center;gap:8px;" for="margin">
                 <span><span data-i18n="calc.quote.margin">Target markup</span> (<span data-i18n="common.percent">%</span>)</span>
-                <button type="button" class="btn ghost small" id="btnAiPrice" title="Suggest a margin from your pricing history" style="margin:0;padding:2px 8px;">✨ <span data-i18n="ai.price_btn">Suggest</span></button>
+                <button type="button" class="btn ghost small" id="btnAiPrice" title="Suggest a margin from your pricing history" style="margin:0;padding:2px 8px;"><span data-i18n="ai.price_btn">Suggest</span></button>
               </label>
               <input type="number" id="margin" value="30" min="0" data-tip="tip.margin">
             </div>
@@ -597,7 +613,7 @@
           <div class="biz-only" style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px;">
             <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0; font-weight:normal;">
               <input type="checkbox" id="calcRushFee" style="width:auto; margin:0;">
-              <span data-i18n="calc.rush_fee_label">⚡ Rush / priority order</span>
+              <span data-i18n="calc.rush_fee_label">Rush / priority order</span>
             </label>
             <span id="rushFeeChip" style="display:none; font-size:11.5px; padding:2px 8px; border-radius:10px; background:rgba(249,115,22,0.15); color:var(--accent); font-weight:600;"></span>
           </div>
@@ -639,7 +655,7 @@
           </div>
           <div class="save-btn-row">
             <button class="btn success" id="btnSaveQuote" data-i18n="calc.quote.save" data-i18n-title="calc.save_quote_title" title="Creates a numbered order and sends it to the production queue" style="flex:1;">Create order &amp; send to queue</button>
-            <button class="btn ghost biz-only" id="btnSaveAsQuote" data-i18n="calc.quote.save_as_quote" title="Save as a quotation for client approval first">📄 Save as Quote</button>
+            <button class="btn ghost biz-only" id="btnSaveAsQuote" data-i18n="calc.quote.save_as_quote" title="Save as a quotation for client approval first">Save as Quote</button>
           </div>
         </div>
       </div>
@@ -651,11 +667,11 @@
         <h3 class="card-head" style="margin: 0; flex: 1;"><span class="swatch"></span><span data-i18n="cat.title">Product Catalog</span></h3>
         <input type="search" id="catalogSearch" aria-label="Search products" data-i18n-aria="a11y.search_products" class="toolbar-search" data-i18n-placeholder="cat.search_ph">
         <button id="btnImportProductsCsv" class="btn small ghost" data-i18n="csv.import_products_btn">Import CSV</button>
-        <button class="btn small ghost" id="btnBundles" data-i18n="bundle.btn">🎁 Bundles</button>
+        <button class="btn small ghost" id="btnBundles" data-i18n="bundle.btn">Bundles</button>
         <!-- Publishing belongs where the catalogue is, not four levels into
              Settings → Advanced → Automation → Khayt Cloud. Hidden until cloud
              is connected, so it is never a button that does nothing. -->
-        <button class="btn small ghost hidden" id="btnCatalogPublish" data-i18n="cat.publish" title="Publish this catalogue to your online storefront and product feeds">☁ Publish</button>
+        <button class="btn small ghost hidden" id="btnCatalogPublish" data-i18n="cat.publish" title="Publish this catalogue to your online storefront and product feeds">Publish</button>
         <button class="btn primary" id="btnAddProduct" data-i18n="cat.add">+ Add Product</button>
       </div>
       <!-- One row of chips per axis, drawn by renderCatalog() and absent
@@ -685,7 +701,7 @@
       </details>
 
       <div class="khayt-queue-toolbar row between wrap gap12" style="margin-bottom:16px;">
-        <h3 class="card-head sec-title" style="margin:0; flex:1; min-width:120px;"><span class="swatch"></span><span data-i18n="queue.title">Active Production Queue</span></h3>
+        <h3 class="card-head sec-title" style="margin:0; flex:1; min-width:120px;"><span class="swatch"></span><span data-i18n="tab.queue">Jobs</span></h3>
         <!-- Every control here used to carry its own size vocabulary —
              `btn-sm btn ghost small` stacks two size classes, and the menu below
              held three different combinations of them. One class each now, and
@@ -693,12 +709,14 @@
              be buttons in a row. -->
         <div class="khayt-queue-toolbar-actions">
           <input type="search" id="kanSearch" aria-label="Search the board" data-i18n-aria="a11y.search_board" class="toolbar-search" data-i18n-placeholder="kan.search_ph" placeholder="Filter by client, project…" style="max-width:200px;">
-          <!-- List and Board are two ways of looking at ONE queue, so they are
-               one control. As two loose buttons, "Board view" read as a command
-               and gave no hint that a list view was what you were already in. -->
-          <div class="seg" role="group" data-i18n-aria="queue.view_group" aria-label="Queue view">
-            <button type="button" id="btnQueueViewList" aria-pressed="true"><span data-khayt-icon="list"></span> <span data-i18n="queue.list_view">List</span></button>
-            <button type="button" id="btnQueueView" aria-pressed="false"><span data-khayt-icon="board"></span> <span data-i18n="queue.board_view">Board</span></button>
+          <!-- Board, List and Table are three ways of looking at the same jobs, so
+               they are one control (Figma 302:151, A: words, no icons). Board and
+               List draw this tab; Table is the jobs table (#logs-tab), which carries
+               the same control with Table pressed. Business shops only, as before. -->
+          <div class="seg jobs-views" role="group" data-i18n-aria="queue.view_group" aria-label="Queue view">
+            <button type="button" id="btnQueueView" aria-pressed="false"><span data-i18n="queue.board_view">Board</span></button>
+            <button type="button" id="btnQueueViewList" aria-pressed="true"><span data-i18n="queue.list_view">List</span></button>
+            <button type="button" id="btnQueueViewTable" class="biz-only" aria-pressed="false"><span data-i18n="queue.table_view">Table</span></button>
           </div>
           <button id="btnKanbanSort" class="btn ghost small" data-i18n-title="queue.sort_btn" title="Sort cards by urgency"><span data-khayt-icon="sort"></span> <span data-i18n="queue.sort_btn">Sort</span></button>
           <!-- Quiet at rest, loud when production is actually paused: a button
@@ -736,6 +754,7 @@
           <span data-i18n="queue.quotes_awaiting">Awaiting Approval</span>
           <span class="count" id="count-quote">0</span>
         </div>
+        <div class="kanban-col-meta" id="meta-quote"></div>
         <div id="list-quote"></div>
       </div>
 
@@ -761,7 +780,7 @@
 
       <div class="kanban">
         <div class="kanban-col" data-status="pending">
-          <h3><span class="dot"></span><span data-i18n="queue.pending">Pending</span><span class="count" id="count-pending">0</span><button type="button" id="btnAutoAssign" class="btn small ghost" style="margin-inline-start:auto;font-size:11px;" data-i18n-title="sched.auto_assign" title="Auto-assign to machines">🪄 <span data-i18n="sched.assign">Assign</span></button></h3>
+          <h3><span class="dot"></span><span data-i18n="queue.pending">Pending</span><span class="count" id="count-pending">0</span><button type="button" id="btnAutoAssign" class="btn small ghost" style="margin-inline-start:auto;font-size:11px;" data-i18n-title="sched.auto_assign" title="Auto-assign to machines"><span class="pf-ico" aria-hidden="true" data-khayt-icon="wand" data-icon-size="13"></span><span data-i18n="sched.assign">Assign</span></button></h3>
           <div class="kanban-col-meta" id="meta-pending"></div>
           <div id="list-pending"></div>
         </div>
@@ -826,14 +845,19 @@
           </select>
           <button class="btn small" id="btnBatchAssignMachine" data-i18n="batch.assign_machine">Assign</button>
           <select id="batchKitSelect" class="toolbar-select" style="max-width:160px;"></select>
-          <button class="btn small" id="btnBatchKit" data-i18n="kit.add_to">🧩 Add to kit…</button>
+          <button class="btn small" id="btnBatchKit" data-i18n="kit.add_to">Add to kit…</button>
           <button class="btn small ghost" id="btnBatchNonBusiness" data-i18n="unpriced.mark">Not business</button>
-          <button class="btn small ghost" id="btnBatchArchive" data-i18n="batch.archive">📦 Archive</button>
+          <button class="btn small ghost" id="btnBatchArchive" data-i18n="batch.archive">Archive</button>
           <button class="btn ghost small" id="btnBatchClear" data-i18n="batch.clear_sel">Clear</button>
         </div>
         <div id="kitStrip" style="display:none;margin-bottom:12px;"></div>
         <div class="toolbar" style="margin-bottom: 14px;">
-          <h3 class="card-head" style="margin: 0;"><span class="swatch"></span><span data-i18n="log.title">Orders Database</span></h3>
+          <h3 class="card-head" style="margin: 0;"><span class="swatch"></span><span data-i18n="tab.queue">Jobs</span></h3>
+          <div class="seg jobs-views" role="group" data-i18n-aria="queue.view_group" aria-label="Queue view">
+            <button type="button" id="btnLogsViewBoard" aria-pressed="false"><span data-i18n="queue.board_view">Board</span></button>
+            <button type="button" id="btnLogsViewList" aria-pressed="false"><span data-i18n="queue.list_view">List</span></button>
+            <button type="button" id="btnLogsViewTable" aria-pressed="true"><span data-i18n="queue.table_view">Table</span></button>
+          </div>
           <button type="button" class="btn primary small" id="btnNewJobSheet" data-i18n="js.new_job">New job</button>
           <span style="flex:1;"></span>
           <input type="search" id="logSearch" aria-label="Search orders" data-i18n-aria="a11y.search_orders" class="toolbar-search" data-i18n-placeholder="log.search_ph">
@@ -852,6 +876,8 @@
             <option value="unpaid" data-i18n="pay.unpaid">Unpaid</option>
             <option value="partial" data-i18n="pay.partial">Partial</option>
             <option value="paid" data-i18n="pay.paid">Paid</option>
+            <option value="owes" data-i18n="log.owes">Owes</option>
+            <option value="past_payment" data-i18n="log.past_payment_date">Past payment date</option>
             <option value="after_void" data-i18n="log.paid_after_void">Paid after void</option>
           </select>
           <select id="logRangeFilter" class="toolbar-select">
@@ -880,9 +906,9 @@
             <input type="checkbox" id="showArchivedToggle" style="width:auto;margin:0;cursor:pointer;">
             <span data-i18n="log.show_archived">Show archived</span>
           </label>
-          <button class="btn small ghost" id="btnSaveFilterPreset" title="Save current filter as a preset" data-i18n-title="flt.save_preset_hint" data-i18n="flt.save_preset">💾 Save filter</button>
+          <button class="btn small ghost" id="btnSaveFilterPreset" title="Save current filter as a preset" data-i18n-title="flt.save_preset_hint" data-i18n="flt.save_preset">Save filter</button>
           <button class="btn small" id="btnExportCsv" data-i18n="log.export_csv">Export CSV</button>
-          <button class="btn small ghost pro-only" id="btnExportAccounting" title="Export accounting journal (CSV)" data-i18n-title="an.accounting_title">📒 <span data-i18n="an.accounting_btn">Accounting</span></button>
+          <button class="btn small ghost pro-only" id="btnExportAccounting" title="Export accounting journal (CSV)" data-i18n-title="an.accounting_title"><span data-i18n="an.accounting_btn">Accounting</span></button>
           <button class="btn danger small" id="btnClearLogs" data-i18n="log.clear">Clear all records</button>
         </div>
         <!-- Round 12: Saved filter presets bar -->
@@ -914,10 +940,10 @@
            Money summary, drawn into #analyticsSimpleWrap; the toolbar's
            exports and range are Professional's. -->
       <div class="toolbar" data-simple-pro="money" style="margin-bottom: 16px;">
-        <h3 class="card-head" style="margin: 0; flex: 1;"><span class="swatch"></span><span data-i18n="an.title">Business Overview</span></h3>
+        <h3 class="card-head" style="margin: 0; flex: 1;"><span class="swatch"></span><span data-i18n="an.title">Business overview</span></h3>
         <button class="btn small" id="btnTaxExport" data-i18n="an.tax_export">Monthly Tax Summary</button>
         <button class="btn small" id="btnAccountingExport" data-i18n="an.accounting_export">Accounting CSV</button>
-        <button id="btnExportAnalytics" class="btn small ghost" title="Export report as PDF" data-i18n-title="an.export_report_title" data-i18n="an.export_report">📊 Export Report</button>
+        <button id="btnExportAnalytics" class="btn small ghost" title="Export report as PDF" data-i18n-title="an.export_report_title" data-i18n="an.export_report">Export Report</button>
         <select id="analyticsRange" class="toolbar-select">
           <option value="all" data-i18n="an.range.all">All time</option>
           <option value="month" data-i18n="an.range.month">This month</option>
@@ -972,7 +998,7 @@
       </div>
 
       <div class="card" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.revenue_chart">Monthly Revenue (last 12 months)</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.revenue_chart">Monthly revenue (last 12 months)</span></h3>
         <div id="revenueChartWrap" class="chart-wrap"></div>
       </div>
 
@@ -1003,7 +1029,7 @@
       </div>
 
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.accuracy_title">Estimate Accuracy</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.accuracy_title">Estimate accuracy</span></h3>
         <div id="accuracySection"></div>
         <div id="quoteFunnelChart" style="margin-top:8px;"></div>
         <div id="monthlyTrendChart" style="margin-top:8px;"></div>
@@ -1025,27 +1051,27 @@
       <div id="clientSourceChart"></div>
 
       <div class="card" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.mat_usage_title">Monthly Material Usage</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.mat_usage_title">Monthly material usage</span></h3>
         <div id="materialUsageChart" style="margin-top:8px;"></div>
       </div>
 
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.filament_perf">Filament Performance</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.filament_perf">Filament performance</span></h3>
         <div id="filamentPerfSection"></div>
       </div>
 
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.printer_util">Printer Utilization</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.printer_util">Printer utilization</span></h3>
         <div id="printerUtilSection"></div>
       </div>
 
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.pnl_title">Profit &amp; Loss by Quarter</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.pnl_title">Profit &amp; loss by quarter</span></h3>
         <div id="pnlSection"></div>
       </div>
 
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.product_profit_title">Profitability by Product</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.product_profit_title">Profitability by product</span></h3>
         <div id="productProfitSection"></div>
       </div>
 
@@ -1062,13 +1088,13 @@
       </div>
 
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.sla_title">On-Time Delivery Rate</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.sla_title">On-time delivery rate</span></h3>
         <div id="slaSection"></div>
       </div>
 
       <!-- QC / reprint / RMA quality metrics -->
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="qc.analytics_title">Quality Control</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="qc.analytics_title">Quality control</span></h3>
         <div id="qcSection"></div>
       </div>
 
@@ -1089,7 +1115,7 @@
 
       <!-- Feature 5: Throughput heatmap -->
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.heatmap_title">Completion Heatmap</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.heatmap_title">Completion heatmap</span></h3>
         <div id="throughputHeatmapSection"></div>
       </div>
 
@@ -1108,14 +1134,14 @@
       <!-- Round 12: Aged Receivables Report -->
       <div class="card" style="margin-top: 16px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-          <h3 class="card-head" style="margin:0;"><span class="swatch"></span><span data-i18n="an.aged_receivables">Aged Receivables</span></h3>
+          <h3 class="card-head" style="margin:0;"><span class="swatch"></span><span data-i18n="an.aged_receivables">Aged receivables</span></h3>
         </div>
         <div id="agedReceivablesSection"></div>
       </div>
 
       <!-- Round 12: Customer Survey Analytics -->
       <div class="card pro-only" style="margin-top: 16px;">
-        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.nps_title">Customer Satisfaction (NPS)</span></h3>
+        <h3 class="card-head"><span class="swatch"></span><span data-i18n="an.nps_title">Customer satisfaction (NPS)</span></h3>
         <div id="surveyAnalyticsSection"></div>
       </div>
 
@@ -1128,7 +1154,7 @@
       <!-- GAZT VAT Return -->
       <div id="vatReturnContainer" class="mt-6" style="margin-top:16px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <h3 class="card-head" style="margin:0;" data-i18n="vatReturn">VAT Return</h3>
+          <h3 class="card-head" style="margin:0;" data-i18n="vatReturn">VAT return</h3>
           <div style="display:flex;gap:8px;align-items:center;">
             <!-- Filled by renderVatFiling: this year, then each period in the
                  shop's filing frequency (quarters or months). -->
@@ -1147,11 +1173,11 @@
       <!-- Analytics CSV export bar -->
       <div id="analyticsExportBar" class="card" style="margin-top: 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 16px;">
         <span style="font-size:13px; color:var(--text-muted); flex:1;" data-i18n="an.export_hint">Export data as CSV</span>
-        <button class="btn small ghost" id="btnExecSummary">📊 <span data-i18n="exec.btn">Executive summary</span></button>
-        <button class="btn small ghost" id="btnReportBuilder">📑 <span data-i18n="rb.btn">Report builder</span></button>
-        <button class="btn small ghost" id="btnAnPnlCsv">📊 <span data-i18n="pnl.export_btn">P&L summary</span></button>
-        <button class="btn small ghost" id="btnAnOrdersCsv">📥 <span data-i18n="an.export_orders">Orders CSV</span></button>
-        <button class="btn small ghost" id="btnAnExpensesCsv">📥 <span data-i18n="an.export_expenses">Expenses CSV</span></button>
+        <button class="btn small ghost" id="btnExecSummary"><span aria-hidden="true" data-khayt-icon="chart" data-icon-size="16"></span> <span data-i18n="exec.btn">Executive summary</span></button>
+        <button class="btn small ghost" id="btnReportBuilder"><span aria-hidden="true" data-khayt-icon="doc" data-icon-size="16"></span> <span data-i18n="rb.btn">Report builder</span></button>
+        <button class="btn small ghost" id="btnAnPnlCsv"><span aria-hidden="true" data-khayt-icon="chart" data-icon-size="16"></span> <span data-i18n="pnl.export_btn">P&L summary</span></button>
+        <button class="btn small ghost" id="btnAnOrdersCsv"><span aria-hidden="true" data-khayt-icon="download" data-icon-size="16"></span> <span data-i18n="an.export_orders">Orders CSV</span></button>
+        <button class="btn small ghost" id="btnAnExpensesCsv"><span aria-hidden="true" data-khayt-icon="download" data-icon-size="16"></span> <span data-i18n="an.export_expenses">Expenses CSV</span></button>
       </div>
       </div>
     </section>
@@ -1167,14 +1193,14 @@
       <div id="materialCostCard"></div>
       <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
         <label class="btn ghost small pro-only" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;" data-i18n-title="reorder.auto_hint" title="Automatically create draft purchase orders when stock hits its reorder point"><input type="checkbox" id="chkAutoDraftPo" style="width:auto;margin:0;"> <span data-i18n="reorder.auto_toggle">Auto-draft POs</span></label>
-        <button class="btn ghost small" id="btnExportInventoryCsv" title="Export inventory to CSV">📥 <span data-i18n="common.export_csv">CSV</span></button>
-        <button class="btn ghost small" id="btnSpoolLabels" title="Print QR labels for spools">🏷 <span data-i18n="lbl.print_spools">Labels</span></button>
+        <button class="btn ghost small" id="btnExportInventoryCsv" title="Export inventory to CSV"><span aria-hidden="true" data-khayt-icon="download" data-icon-size="16"></span> <span data-i18n="common.export_csv">CSV</span></button>
+        <button class="btn ghost small" id="btnSpoolLabels" title="Print QR labels for spools"><span aria-hidden="true" data-khayt-icon="tag" data-icon-size="16"></span> <span data-i18n="lbl.print_spools">Labels</span></button>
         <button id="btnImportSpoolsCsv" class="btn small ghost" data-i18n="csv.import_spools_btn">Import CSV</button>
         <button id="btnImportSpoolman" type="button" class="btn small ghost" data-i18n="inv.spoolman_import">Import from Spoolman</button>
       </div>
       <div class="grid inv-grid">
         <div class="card warn">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="inv.add_title">Add Filament Spool</span></h3>
+          <h3 class="card-head"><span class="swatch"></span><span data-i18n="inv.add_title">Add filament spool</span></h3>
 
           <div class="inline-pair" style="align-items:end;">
             <div>
@@ -1192,8 +1218,8 @@
             </div>
           </div>
           <div style="display:flex; gap:8px; margin-top:8px;">
-            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;" data-i18n="inv.browse_catalog">🔍 Browse Catalog</button>
-            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;" data-i18n="inv.scan_label">📷 Scan Label</button>
+            <button class="btn ghost small" id="btnBrowseCatalog" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="search" data-icon-size="16"></span> <span data-i18n="inv.browse_catalog">Browse Catalog</span></button>
+            <button class="btn ghost small" id="btnScanLabel" style="flex:1; border-style:dashed;"><span aria-hidden="true" data-khayt-icon="camera" data-icon-size="16"></span> <span data-i18n="inv.scan_label">Scan Label</span></button>
           </div>
 
           <div class="inline-pair">
@@ -1230,7 +1256,7 @@
 
         <div class="card">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-            <h3 class="card-head" style="margin:0;flex:1;"><span class="swatch"></span><span data-i18n="inv.stock">Stock List</span></h3>
+            <h3 class="card-head" style="margin:0;flex:1;"><span class="swatch"></span><span data-i18n="inv.stock">Stock list</span></h3>
             <button type="button" class="btn small ghost" id="btnLotRecall" data-i18n="inv.lot_recall_open">Lot recall</button>
             <input type="search" id="invSearch" aria-label="Search inventory" data-i18n-aria="a11y.search_inventory" class="toolbar-search" style="max-width:280px;" data-i18n-placeholder="inv.search_ph">
             <span id="invSearchCount" class="inv-search-count" aria-live="polite"></span>
@@ -1260,7 +1286,7 @@
       <!-- Consumables section -->
       <div class="card" style="margin-top:16px;">
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-          <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="cons.title">Other Consumables</span></h3>
+          <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="cons.title">Other consumables</span></h3>
           <select id="consCategoryFilter" class="toolbar-select" style="max-width:170px;" aria-label="Filter by category"></select>
           <button class="btn small primary" id="btnAddConsumable" data-i18n="cons.add">+ Add Consumable</button>
         </div>
@@ -1283,7 +1309,7 @@
       <!-- Supplier / vendor database -->
       <div class="card pro-only" style="margin-top:16px;">
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-          <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="sup.title">Suppliers / Vendors</span></h3>
+          <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="sup.title">Suppliers / vendors</span></h3>
           <input type="search" id="supplierSearch" aria-label="Search suppliers" data-i18n-aria="a11y.search_suppliers" class="search-input" data-i18n-placeholder="sup.search_ph" placeholder="Search suppliers…" style="max-width:200px;">
           <button class="btn small primary" id="btnAddSupplier" data-i18n="sup.add">+ Add Supplier</button>
         </div>
@@ -1379,7 +1405,7 @@
       <!-- Recurring expenses that have come round (renderer/expenses.js renderRecurringStrip). -->
       <div id="recurringStrip" data-simple-pro="expenses"></div>
       <div class="toolbar" data-simple-pro="expenses" style="margin-bottom:16px;">
-        <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="exp.title">Expense Tracker</span></h3>
+        <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="exp.title">Expense tracker</span></h3>
         <button class="btn small" id="btnExportExpCsv" data-i18n="exp.export_csv">Export CSV</button>
         <select id="expRangeFilter" class="toolbar-select">
           <option value="all"        data-i18n="an.range.all">All time</option>
@@ -1399,7 +1425,7 @@
       <div class="grid" data-simple-pro="expenses">
         <!-- Add expense form -->
         <div class="card">
-          <h3 class="card-head"><span class="swatch"></span><span data-i18n="exp.add_title">Add Expense</span></h3>
+          <h3 class="card-head"><span class="swatch"></span><span data-i18n="exp.add_title">Add expense</span></h3>
           <label data-i18n="exp.date" for="expDate">Date</label>
           <input type="date" id="expDate" max="">
           <label data-i18n="exp.category" style="margin-top:12px;" for="expCategory">Category</label>
@@ -1438,7 +1464,7 @@
           <input type="text" id="expOrderRef" list="expOrderList" placeholder="Order ID (optional)" data-i18n-placeholder="exp.order_ref_ph">
           <datalist id="expOrderList"></datalist>
           <div style="margin-top:12px; display:flex; align-items:center; gap:8px;">
-            <button class="btn small ghost" id="btnExpReceipt" type="button">📎 <span data-i18n="exp.attach_receipt">Attach receipt</span></button>
+            <button class="btn small ghost" id="btnExpReceipt" type="button"><span class="pf-ico" aria-hidden="true" data-khayt-icon="clip" data-icon-size="14"></span><span data-i18n="exp.attach_receipt">Attach receipt</span></button>
             <span id="expReceiptName" style="font-size:12px; color:var(--text-muted);"></span>
           </div>
           <button class="btn small ghost" id="btnExpFromReceipt" type="button" style="margin-top:8px;" data-i18n="exp.receipt_add">Add from receipt</button>
@@ -1484,7 +1510,7 @@
 
     <section id="waste-tab" class="tab-content khayt-tab-page" role="tabpanel" aria-labelledby="tabbtn-waste-tab" aria-hidden="true" tabindex="-1">
       <div class="toolbar" style="margin-bottom:8px;">
-        <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="waste.title">Failed Prints &amp; Waste Log</span></h3>
+        <h3 class="card-head" style="margin:0; flex:1;"><span class="swatch"></span><span data-i18n="waste.title">Failed prints &amp; waste log</span></h3>
         <button class="btn primary" id="btnLogWaste" data-i18n="waste.add">Log Failed Print</button>
       </div>
       <div class="toolbar" style="margin-bottom:16px; flex-wrap:wrap; gap:8px;">
@@ -1878,7 +1904,7 @@
           <div class="settings-section-head" data-i18n="set.running_costs">Running costs</div>
           <label for="set_elecRate" style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
             <span><span data-i18n="set.elec_rate">Electricity price</span> (<span data-i18n="common.currency">SAR</span> <span data-i18n="calc.machine.per_kwh">/ kWh</span>)</span>
-            <button type="button" id="btnSetElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;">📍 <span data-i18n="calc.elec_auto">Auto</span></button>
+            <button type="button" id="btnSetElecAuto" class="btn small ghost" style="font-size:11px;padding:2px 7px;"><span data-i18n="calc.elec_auto">Auto</span></button>
           </label>
           <input type="number" id="set_elecRate" min="0" step="0.001" placeholder="0.18">
           <p style="font-size:11.5px; color:var(--text-muted); margin:4px 0 0;" data-i18n="set.elec_rate_hint">What a kWh costs your shop. Quotes, failed prints and power reports use it unless a printer preset sets its own. Leave it empty for Khayt's default.</p>
@@ -2308,6 +2334,13 @@
         <div class="settings-section-head" data-i18n="set.printers_devices">Connected Printers</div>
         <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;" data-i18n="mach.section_hint"></p>
         <div id="machinesList"></div>
+        <label class="usb-preview-switch" style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; margin:12px 0 0;">
+          <input type="checkbox" id="set_usbPrinters" style="width:auto; margin:3px 0 0;">
+          <span>
+            <span data-i18n="usb.setting">USB printers (preview, read-only)</span>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:4px;" data-i18n="usb.setting_hint">Read a Marlin printer plugged into this computer: temperatures, the head and card progress. Off until it has been tried on a real cable.</div>
+          </span>
+        </label>
         <button class="btn primary" id="btnAddMachine" style="margin-top:10px;" data-i18n="mach.add">+ Add Printer</button>
         <button class="btn" id="btnPartsToBuy" data-simple-pro="machineUpkeep" style="margin-top:10px;" data-i18n="maint.pb_title">Parts to buy</button>
         </div>
@@ -2362,6 +2395,9 @@
         <p class="settings-panel-hint" style="margin:0 0 12px;" data-i18n="sm.lib_hint">Where your models are kept.</p>
         <div id="plibPlaces"></div>
         </div>
+
+        <!-- Folders indexed where they are (parity item 7; Figma 316:151): renderer/linked-folders-ui.js -->
+        <div class="card settings-card lf-card" id="plibLinkedCard" style="display:none;"></div>
 
         <div class="card settings-card">
         <div data-simple-pro="libraryStorage">
@@ -2650,7 +2686,7 @@
         <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;" data-i18n="lan.settings_intro">Advanced: REST API, printer webhooks, kiosk queue, and optional internet tunnel.</p>
         <div id="lanApiSection"></div>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button id="btnExportIcal" class="btn btn-sm btn-secondary" data-i18n="exportIcal">📅 Export iCal Feed</button>
+          <button id="btnExportIcal" class="btn btn-sm btn-secondary" data-i18n="exportIcal">Export iCal Feed</button>
           <span style="font-size:11px;color:var(--text-muted);" data-i18n="icalDescription">Subscribe to upcoming order due dates in your calendar app</span>
         </div>
         </div>
@@ -2712,12 +2748,12 @@
         </div>
 
         <div style="margin-top:18px; padding:14px 16px; background:rgba(43,182,115,0.06); border:1px solid rgba(43,182,115,0.2); border-radius:var(--radius);">
-          <div style="font-size:13px; font-weight:600; margin-bottom:10px;">💾 Data Storage</div>
+          <div style="font-size:13px; font-weight:600; margin-bottom:10px;">Data Storage</div>
           <div id="storageUsageDisplay" style="font-size:13px;"></div>
         </div>
 
         <div style="margin-top:18px; padding:14px 16px; background:rgba(100,200,100,0.06); border:1px solid rgba(100,200,100,0.2); border-radius:var(--radius);">
-          <div style="font-size:13px; font-weight:600; margin-bottom:6px;">💬 <span data-i18n="feedback.settings_title">Feedback &amp; Bug Reports</span></div>
+          <div style="font-size:13px; font-weight:600; margin-bottom:6px;"><span data-i18n="feedback.settings_title">Feedback &amp; Bug Reports</span></div>
           <p style="font-size:12px; color:var(--text-muted); margin:0 0 10px;" data-i18n="feedback.settings_desc">Help us improve Khayt by reporting bugs, suggesting features, or sharing your experience.</p>
           <button id="btnFeedbackSettings" class="btn small primary" data-i18n="feedback.title">Send Feedback</button>
         </div>
@@ -2913,7 +2949,7 @@
 <div id="globalSearchOverlay" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px); align-items:flex-start; justify-content:center; padding-top:15vh;">
   <div style="background:var(--bg-elev,#1e293b); border:1px solid var(--border,rgba(255,255,255,0.12)); border-radius:14px; width:min(640px,92vw); max-height:60vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,0.5); overflow:hidden;">
     <div style="display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">
-      <span style="font-size:16px; color:var(--text-muted);">🔍</span>
+      <span aria-hidden="true" style="color:var(--text-muted);" data-khayt-icon="search" data-icon-size="16"></span>
       <input id="globalSearchInput" type="text" data-i18n-placeholder="search.placeholder" placeholder="Search…" autocomplete="off" spellcheck="false"
         style="flex:1; background:transparent; border:none; outline:none; font-size:15px; color:var(--text); caret-color:var(--primary);">
       <kbd style="font-size:11px; color:var(--text-muted); border:1px solid var(--border); border-radius:4px; padding:1px 5px;">Esc</kbd>
@@ -2939,11 +2975,15 @@
 <script src="../lib/book-summary.js"></script>
 <script src="../lib/store-secret-paths.js"></script>
 <script src="format.js"></script>
+<script src="../lib/html-tag.js"></script>
 <script src="util.js"></script>
 <script src="online.js"></script>
 <script src="../lib/sync.js"></script>
+<script src="../lib/stock-ledger.js"></script>
 <script src="../lib/cloud-inbox.js"></script>
+<script src="../lib/cloud-shop-deletion.js"></script>
 <script src="cloud-sync.js"></script>
+<script src="cloud-shop-data.js"></script>
 <!-- Before app-state.js on purpose: app-state reads the default working
      week while it evaluates, so loading this after it left the constant
      undefined and the app failed to boot. -->
@@ -3150,6 +3190,7 @@
 <script src="../lib/order-next-step.js"></script>
 <script src="../lib/csv-import.js"></script>
 <script src="../lib/qc-failure.js"></script>
+<script src="../lib/beta-thanks.js"></script>
 <script src="../lib/date-range.js"></script>
 <script src="../lib/expense-book.js"></script>
 <script src="../lib/simple-screens.js"></script>
@@ -3247,11 +3288,18 @@
 <script src="../lib/zatca-qr.js"></script>
 <script src="../lib/zatca-submit.js"></script>
 <script src="../lib/print-date.js"></script>
+<!-- "Ends 2:04 PM" beside a printer's time left: the rule (the Mac's EndsAt reads the same vectors). -->
+<script src="../lib/ends-at.js"></script>
 <script src="../lib/invoice-document.js"></script>
 <script src="build.js"></script>
 <script src="../lib/inventory-list.js"></script>
 <script src="inventory.js"></script>
 <script src="inventory-list-ui.js"></script>
+<!-- USB printers (item 103, a preview): read-only Marlin over Web Serial; machines.js draws them. -->
+<script src="../lib/marlin-read.js"></script>
+<script src="../lib/marlin-session.js"></script>
+<script src="marlin-usb.js"></script>
+<script src="marlin-usb-ui.js"></script>
 <script src="machines.js"></script>
 <script src="address-editor.js"></script>
 <script src="clients.js"></script>
@@ -3293,6 +3341,13 @@
 <script src="../lib/zip-read.js"></script>
 <script src="../lib/mf-mesh.js"></script>
 <script src="../lib/thumbnail-extract.js"></script>
+<script src="../lib/linked-folders.js"></script>
+<script src="../lib/print-sort.js"></script>
+<script src="../lib/loose-sort.js"></script>
+<script src="../lib/linked-regroup.js"></script>
+<script src="../lib/group-cover.js"></script>
+<script src="../lib/print-photos.js"></script>
+<script src="linked-folders-ui.js"></script>
 <script src="../lib/print-fact-lines.js"></script>
 <script src="printfiles.js"></script>
 <script src="colorstudio.js"></script>
@@ -3307,6 +3362,8 @@
 <script src="notifications.js"></script>
 <script src="../lib/intake-queue.js"></script>
 <script src="waiting-list.js"></script>
+<!-- The finish clock's words and the system 12/24-hour cycle: kanban.js and dashboard.js. -->
+<script src="ends-at-view.js"></script>
 <script src="kanban.js"></script>
 <script src="queue-list.js"></script>
 <script src="../lib/invoice-reversal.js"></script>
@@ -3315,7 +3372,10 @@
 <script src="logs.js"></script>
 <script src="connect-help.js"></script>
 <script src="phone-pairing.js"></script>
+<!-- Team › "Can watch cameras": the rule openTeamModal reads (lib/member-cameras.js). -->
+<script src="../lib/member-cameras.js"></script>
 <script src="settings.js"></script>
+<script src="beta-thanks-sheet.js"></script>
 <script src="ops-locations.js"></script>
 <script src="integrations.js"></script>
 <script src="../lib/carriers.js"></script>

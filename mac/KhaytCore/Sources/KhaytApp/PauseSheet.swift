@@ -17,16 +17,16 @@ struct PauseSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(shop.words.callIt("prod.pause")).font(.headline)
+            Text(shop.words.callIt("prod.pause")).font(TypeScale.title())
             Text(shop.words.callIt("prod.paused_block"))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(TypeScale.body()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField(shop.words.callIt("prod.pause_reason"), text: $reason)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { pause() }
             if let problem = shop.writeProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             HStack {
                 Spacer()

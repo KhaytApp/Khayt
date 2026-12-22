@@ -70,11 +70,33 @@ struct CompanionBook {
 
     /// Every change to the book itself goes through here: past the sign-out
     /// gate (`ShopGate`), and only into a book that is still there.
-    private func storeUpdate(recordingDeletes: Bool = true,
+    ///
+    /// `journal`: the person's edit this write is, kept in `EditJournal` from
+    /// the book exactly as written (after the stamping and the tombstones), so
+    /// it can be listed while it waits to send, and undone (B2).
+    private func storeUpdate(recordingDeletes: Bool = true, journal: BookEdit? = nil,
                              _ mutate: (inout [String: JSONValue]) throws -> Void) throws {
+        var entry: EditJournal.Entry?
+        let keep = journal.flatMap { EditJournal.journals($0) ? $0 : nil }
         try ShopGate.write(requiring: url) {
-            try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
-                                   recordingDeletes: recordingDeletes, mutate: mutate)
+            guard let edit = keep else {
+                try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
+                                       recordingDeletes: recordingDeletes, mutate: mutate)
+                return
+            }
+            try StoreWriter.updateNoting(storeURL: url, owns: { true }, whoHasIt: { nil },
+                                         recordingDeletes: recordingDeletes,
+                                         written: { before, after in
+                                             entry = EditJournal.entry(for: edit, before: before, after: after,
+                                                                       seq: EditJournal.nextSeq(self))
+                                         },
+                                         mutate: mutate)
+            // After the book, and still inside the gate (release review,
+            // Dec 18): a send that measures the book now also sees the entry,
+            // so it is marked attempted and never offered for Undo once sent.
+            // A kill between still leaves an edit with no entry, which is
+            // listed with the earlier changes and never undone.
+            if let entry { EditJournal.append(entry, to: self) }
         }
     }
 
@@ -104,9 +126,15 @@ struct CompanionBook {
         case baselineUnreadable
         /// The base-rev notes are there but cannot be read (sync audit P2-3).
         case baseRevsUnreadable
+        /// The journal of waiting edits could not be marked before a send
+        /// (#3376): nothing is sent until it can be.
+        case journalUnwritable
 
         var description: String {
             switch self {
+            case .journalUnwritable:
+                return "This phone could not note which changes are going out, so nothing is sent "
+                     + "until it can. Your changes are still here."
             case .noContainer:
                 return "This build cannot reach its shared container, so there is nowhere to keep "
                      + "the shop's book. Check the App Group on both targets."
@@ -405,6 +433,9 @@ struct CompanionBook {
         try ShopGate.write(requiring: url) { try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
         // A book taken whole has no edits of this phone's in it.
         try writeBaseRevs([:])
+        // Nor any waiting edit to undo (B2): an entry kept from the book before
+        // would be listed against this one's records, and undone into it.
+        try? FileManager.default.removeItem(at: EditJournal.url(self))
         writeAlertIndex(store)
     }
 
@@ -428,14 +459,16 @@ struct CompanionBook {
         NotificationCenter.default.post(name: .khaytBookChanged, object: directory)
     }
 
-    /// Change the book in place, atomically.
+    /// Change the book in place, atomically: one person's edit (or a shop rule
+    /// applying itself), said by `edit` — see `BookEdit`. The sync paths do not
+    /// come through here; they `swap`.
     ///
     /// `owns` is `true` and `whoHasIt` is never consulted — see the note at the
     /// top about why that is honest on a phone rather than a stub.
-    func update(_ mutate: (inout [String: JSONValue]) throws -> Void) throws {
+    func edit(_ edit: BookEdit, _ mutate: (inout [String: JSONValue]) throws -> Void) throws {
         try refuseIfReadOnly()
         var after: [String: JSONValue]?
-        try storeUpdate { root in try mutate(&root); after = root }
+        try storeUpdate(journal: edit) { root in try mutate(&root); after = root }
         if let after { writeAlertIndex(after) }
     }
 
@@ -470,6 +503,98 @@ struct CompanionBook {
         return current
     }
 
+    /// The same swap, for a PERSON'S edit that has to be one: computed off the
+    /// book (a void put back over the copy it wrote, a carried credit note
+    /// numbered), then written only over the copy it read. Said by `edit`, as
+    /// every edit is — see `BookEdit`. The sync paths use the swap above.
+    func swap(from expected: [String: JSONValue], to next: [String: JSONValue], as edit: BookEdit) throws -> Bool {
+        #if DEBUG
+        if Self.swapLosesForTesting?(next) == true { return false }
+        #endif
+        var current = true
+        try storeUpdate(recordingDeletes: false, journal: edit) { root in
+            guard root == expected else { current = false; return }
+            root = next
+        }
+        if current { writeAlertIndex(next) }
+        return current
+    }
+
+    // ── Edits waiting to send, one by one (B2) ───────────────────────────
+
+    /// The waiting edits as the Sync sheet lists them. Entries no longer
+    /// waiting (sent, or put back by a pull) are dropped from the journal here.
+    func waitingEdits(keeps: (JSONValue) -> String? = { _ in nil }) -> EditJournal.Listing {
+        guard let local = try? read() else { return EditJournal.Listing() }
+        let listing = EditJournal.listing(EditJournal.read(self), local: local, baseline: heldBaseline(),
+                                          held: heldForOwner(), keeps: keeps)
+        EditJournal.remove(listing.gone, from: self)
+        return listing
+    }
+
+    /// The baseline, or nil when there is none or it cannot be read: then
+    /// nothing is undone (fail closed, #3376 2b).
+    private func heldBaseline() -> [String: JSONValue]? {
+        if case .held(let store) = readBaseline() { return store }
+        return nil
+    }
+
+    /// Keys handed to the owner (item 12): the Mac has them. Unreadable: the
+    /// whole journal counts as held (no Undo).
+    private func heldForOwner() -> Set<String> {
+        guard let held = try? ImportHold.read(self) else {
+            return EditJournal.read(self).reduce(into: Set<String>()) { $0.formUnion($1.keys) }
+        }
+        return ImportHold.heldKeys(held)
+    }
+
+    /// Drop the entries no longer waiting: after a send landed, after a pull.
+    func pruneJournal() {
+        guard FileManager.default.fileExists(atPath: EditJournal.url(self).path), let local = try? read() else { return }
+        EditJournal.remove(EditJournal.listing(EditJournal.read(self), local: local, baseline: heldBaseline(),
+                                               keeps: { _ in nil }).gone, from: self)
+    }
+
+    enum UndoRefused: Error, Equatable { case changed, sent, money, keeps }
+
+    /// Put one waiting edit back: every record it touched exactly as it was,
+    /// in one write. Checked again INSIDE the write: every record still as the
+    /// edit wrote it, none of it sent. Not an edit itself — nothing is stamped
+    /// and nothing tombstoned (a record it made leaves without a trace, as the
+    /// Mac never had it), so the records end as the baseline has them and no
+    /// longer wait. The caller holds the book's traffic (`KhaytAPIClient
+    /// .undoWaitingEdit`): no send measures the book while this writes.
+    ///
+    /// Everything is judged here again, not taken from the screen (#3376 4):
+    /// money, a send that carried it, keys held for the owner, the baseline
+    /// still what the edit started from, and, for a job it created, the
+    /// delete rule's verdict on that job as it is (`keeps`, asked before; nil:
+    /// it may go; any words, an engine that could not answer included: kept).
+    func undo(_ entry: EditJournal.Entry, keeps: (JSONValue) -> String?) throws {
+        try refuseIfReadOnly()
+        var after: [String: JSONValue]?
+        try storeUpdate(recordingDeletes: false) { root in
+            let journal = EditJournal.read(self)
+            // The journal's own copy: a send may have marked it since the screen read it.
+            // Gone from it: delivered (pruned after a send) or undone already.
+            guard let current = journal.first(where: { $0.id == entry.id }) else { throw UndoRefused.sent }
+            guard !current.isMoney else { throw UndoRefused.money }
+            guard current.attempted != true else { throw UndoRefused.sent }
+            guard EditJournal.untouched(current, in: root) else { throw UndoRefused.changed }
+            guard current.keys.isDisjoint(with: heldForOwner()),
+                  EditJournal.startedFrom(current, among: journal, baseline: heldBaseline()) else { throw UndoRefused.sent }
+            let here = EditJournal.records(root)
+            for key in current.created {
+                guard let job = here[key]?.value else { throw UndoRefused.changed }
+                if keeps(job) != nil { throw UndoRefused.keeps }
+            }
+            root = EditJournal.restoring(current, in: root)
+            after = root
+        }
+        EditJournal.remove([entry.id], from: self)
+        if let after { writeAlertIndex(after) }
+    }
+
     #if DEBUG
     nonisolated(unsafe) static var swapLosesForTesting: (([String: JSONValue]) -> Bool)?
     #endif
@@ -495,12 +620,12 @@ struct CompanionBook {
     /// outranked a real edit made on the Mac, and put the old record back
     /// everywhere. So an unchanged record is neither stamped nor written. Done
     /// here rather than in `StoreWriter.updateRecord`, which the Mac shares.
-    func updateRecord(collection: String, id: String,
+    func updateRecord(_ edit: BookEdit, collection: String, id: String,
                       change: (inout [String: JSONValue]) -> Void) throws {
         try refuseIfReadOnly()
         struct Unchanged: Error {}
         do {
-            try storeUpdate { root in
+            try storeUpdate(journal: edit) { root in
                 guard case .array(var rows)? = root[collection],
                       let index = rows.firstIndex(where: {
                           if case .object(let o) = $0, case .string(let rowId)? = o["id"] { return rowId == id }
@@ -528,13 +653,13 @@ struct CompanionBook {
     ///
     /// An id already in the collection is refused rather than duplicated: two
     /// records with one id is a book the sync rules cannot reason about.
-    func appendRecord(collection: String, record: [String: JSONValue]) throws {
-        try appendRecords(collection: collection, records: [record])
+    func appendRecord(_ edit: BookEdit, collection: String, record: [String: JSONValue]) throws {
+        try appendRecords(edit, collection: collection, records: [record])
     }
 
     /// Several at once, in ONE write: either every record lands or none does.
     /// Ten boxes booked in are not left as six when the fourth write fails.
-    func appendRecords(collection: String, records: [[String: JSONValue]]) throws {
+    func appendRecords(_ edit: BookEdit, collection: String, records: [[String: JSONValue]]) throws {
         try refuseIfReadOnly()
         var ids = Set<String>()
         for record in records {
@@ -543,7 +668,7 @@ struct CompanionBook {
             }
             guard ids.insert(id).inserted else { throw BookWriter.Refusal.idTaken }
         }
-        try storeUpdate { root in
+        try storeUpdate(journal: edit) { root in
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
             let taken = rows.contains {
@@ -567,11 +692,11 @@ struct CompanionBook {
     /// record is made: a rule that depends on the settings (an expense in a
     /// filed VAT period) sees the same book the insert lands in, so a settings
     /// sync cannot slip in between the check and the write.
-    func insertRecord(collection: String, atFront: Bool,
+    func insertRecord(_ edit: BookEdit, collection: String, atFront: Bool,
                       check: (([String: JSONValue]) throws -> Void)? = nil,
                       make: ([JSONValue]) throws -> [String: JSONValue]) throws {
         try refuseIfReadOnly()
-        try storeUpdate { root in
+        try storeUpdate(journal: edit) { root in
             try check?(root)
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
@@ -665,6 +790,8 @@ struct CompanionBook {
         let frozen = ImportHold.frozen(try read(), held: held)
         try writeBaseRevs(try baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
         if held.contains(where: \.isReleased) { try ImportHold.write(held.filter { !$0.isReleased }, to: self) }
+        // Sent edits leave the journal now, not only when the sheet opens.
+        pruneJournal()
     }
 
     /// Forget the shop entirely. Unpairing must not leave a client list behind.
@@ -690,6 +817,10 @@ struct CompanionBook {
             // Edits handed to the owner (item 12): Sign out and Unpair are
             // confirmed with them counted (`SettingsView`), so they go too.
             try? FileManager.default.removeItem(at: ImportHold.url(self))
+            // Jobs a cloud pull's settle left for later (#3278 re-check).
+            try? FileManager.default.removeItem(at: SettleRetry.url(self))
+            // The edits waiting to send, with copies of what each replaced (B2).
+            try? FileManager.default.removeItem(at: EditJournal.url(self))
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
             // The notification extension's index (job id → stage, up to 2,000

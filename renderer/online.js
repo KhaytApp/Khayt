@@ -64,7 +64,7 @@
     if (base) {
       const intakeUrl = intakeUrlFromBase(base);
       urlEl.innerHTML =
-        `<a href="#" class="online-intake-link" data-url="${escapeHtml(intakeUrl)}" style="color:var(--primary);word-break:break-all;font-weight:600;font-size:13px;">${escapeHtml(intakeUrl)}</a>`;
+        html`<a href="#" class="online-intake-link" data-url="${intakeUrl}" style="color:var(--primary);word-break:break-all;font-weight:600;font-size:13px;">${intakeUrl}</a>`;
       urlEl.querySelectorAll('.online-intake-link').forEach((a) => {
         a.addEventListener('click', (e) => {
           e.preventDefault();
@@ -87,7 +87,7 @@
 
     const base = await getLanBaseUrl();
     if (!base) {
-      el.innerHTML = `<p style="font-size:12px;color:var(--text-muted);margin:0;">${escapeHtml(t('online.hub_need_server') || 'Start the server to generate customer links.')}</p>`;
+      el.innerHTML = html`<p style="font-size:12px;color:var(--text-muted);margin:0;">${t('online.hub_need_server') || 'Start the server to generate customer links.'}</p>`;
       return;
     }
 
@@ -104,36 +104,31 @@
 
     const linkRow = (label, url, orderId, kind) => {
       if (!url) return '';
-      return `<div class="online-hub-row" style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border-soft);flex-wrap:wrap;">
+      return html`<div class="online-hub-row" style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border-soft);flex-wrap:wrap;">
         <div class="col grow" style="min-width:140px;gap:2px;">
-          <span style="font-size:12px;font-weight:600;">${escapeHtml(label)}</span>
-          <span style="font-size:11px;color:var(--text-muted);word-break:break-all;">${escapeHtml(url)}</span>
+          <span style="font-size:12px;font-weight:600;">${label}</span>
+          <span style="font-size:11px;color:var(--text-muted);word-break:break-all;">${url}</span>
         </div>
-        <button type="button" class="btn small ghost" data-online-copy="${escapeHtml(url)}">${escapeHtml(t('common.copy') || 'Copy')}</button>
-        ${orderId ? `<button type="button" class="btn small subtle" data-online-open-order="${escapeHtml(orderId)}" data-online-kind="${kind}">${escapeHtml(t('common.view') || 'View')}</button>` : ''}
+        <button type="button" class="btn small ghost" data-online-copy="${url}">${t('common.copy') || 'Copy'}</button>
+        ${orderId ? html`<button type="button" class="btn small subtle" data-online-open-order="${orderId}" data-online-kind="${kind}">${t('common.view') || 'View'}</button>` : ''}
       </div>`;
     };
 
-    let html = `<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;" data-i18n="online.hub_intro">Share these links with customers on your shop network (same Wi‑Fi).</div>`;
-
-    html += `<div style="margin-bottom:12px;">
+    // One template: SafeHtml joined with + or += is a plain string again (#128).
+    const markup = html`<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;" data-i18n="online.hub_intro">Share these links with customers on your shop network (same Wi‑Fi).</div><div style="margin-bottom:12px;">
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin-bottom:4px;" data-i18n="onlineIntakeForm">Online Intake Form</div>
       <div data-online-intake-url style="font-size:13px;margin-bottom:6px;"></div>
       <div data-online-intake-pin style="font-size:11px;color:var(--text-muted);margin-bottom:6px;"></div>
       <button type="button" class="btn small primary" id="btnHubCopyIntake" data-i18n="copyIntakeUrl">Copy URL</button>
-    </div>`;
-
-    html += `<div style="margin-bottom:10px;">
+    </div><div style="margin-bottom:10px;">
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin-bottom:4px;" data-i18n="online.hub_quotes">Open quotes (approve online)</div>
-      ${quotes.length ? quotes.map((o) => linkRow(o.project || jobRef(o), buildLanQuoteApprovalUrl(base, o), o.id, 'quote')).join('') : `<p style="font-size:12px;color:var(--text-muted);margin:0;">${escapeHtml(t('online.hub_no_quotes') || 'No open quotes yet.')}</p>`}
-    </div>`;
-
-    html += `<div>
+      ${quotes.length ? quotes.map((o) => linkRow(o.project || jobRef(o), buildLanQuoteApprovalUrl(base, o), o.id, 'quote')) : html`<p style="font-size:12px;color:var(--text-muted);margin:0;">${t('online.hub_no_quotes') || 'No open quotes yet.'}</p>`}
+    </div><div>
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin-bottom:4px;" data-i18n="online.hub_tracking">Active orders (live tracking)</div>
-      ${trackable.length ? trackable.map((o) => linkRow(o.project || jobRef(o), buildLanOrderTrackingUrl(base, o), o.id, 'track')).join('') : `<p style="font-size:12px;color:var(--text-muted);margin:0;">${escapeHtml(t('online.hub_no_active') || 'No active orders to track.')}</p>`}
+      ${trackable.length ? trackable.map((o) => linkRow(o.project || jobRef(o), buildLanOrderTrackingUrl(base, o), o.id, 'track')) : html`<p style="font-size:12px;color:var(--text-muted);margin:0;">${t('online.hub_no_active') || 'No active orders to track.'}</p>`}
     </div>`;
 
-    el.innerHTML = html;
+    el.innerHTML = html`${markup}`;
     i18n.applyToDom(el);
 
     refreshOnlineIntakeUrlDisplay(el);
@@ -159,7 +154,7 @@
     const lanOn = !!settings.lanApi?.enabled;
     const serverStatusId = 'onlineServerStatus';
 
-    el.innerHTML = `
+    el.innerHTML = html`
       <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-bottom:12px;">
         <input type="checkbox" id="online_enabled" style="width:auto;margin:3px 0 0;" ${on ? 'checked' : ''}>
         <span>
@@ -244,11 +239,11 @@
       return;
     }
     el.style.display = 'block';
-    el.innerHTML = `
+    el.innerHTML = html`
       <div class="card" style="padding:12px 14px;margin-bottom:10px;border:1px solid var(--border);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <div>
-            <div style="font-weight:600;font-size:13px;">🌐 ${escapeHtml(t('onlineIntakeForm') || 'Online Intake Form')}</div>
+            <div style="font-weight:600;font-size:13px;">🌐 ${t('onlineIntakeForm') || 'Online Intake Form'}</div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:2px;" data-i18n="online.waiting_hint">Share this link; new requests land here.</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">

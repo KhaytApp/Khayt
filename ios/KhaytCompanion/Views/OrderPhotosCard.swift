@@ -95,7 +95,7 @@ struct OrderPhotosCard: View {
                 }
                 if let refusedTap {
                     // Frame B: the tap was refused before anything was sent.
-                    RefusalNote(text: refusedTap.localizedDescription,
+                    RefusalNote(text: ErrorWords.say(refusedTap),
                                 detail: refusedTap.reason == "settings-unknown" ? nil : L10n.tr("photos.blocked.nothing_sent"),
                                 starting: refusedTap.reason == "settings-unknown")
                 } else if let problem {
@@ -143,12 +143,9 @@ struct OrderPhotosCard: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(photos) { photo in
-                    AsyncImage(url: api.photoURL(photo)) { phase in
-                        if let image = phase.image { image.resizable().scaledToFill() }
-                        else { KhaytDesign.ground }
-                    }
+                    ShopPhotoImage(url: api.photoURL(photo))
                     .frame(width: 84, height: 84)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     .contextMenu {
                         if canRemove {
                             Button(L10n.tr("photos.remove"), systemImage: "trash", role: .destructive) { removing = photo }
@@ -190,7 +187,7 @@ struct OrderPhotosCard: View {
             problem = nil
             return
         } catch {
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             refusedTap = nil
         }
         loaded = true
@@ -216,7 +213,7 @@ struct OrderPhotosCard: View {
             CompanionHaptics.warning()
         } catch {
             refusedTap = nil
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -249,7 +246,7 @@ struct OrderPhotosCard: View {
             problem = nil
         } catch {
             refusedTap = nil
-            problem = error.localizedDescription
+            problem = ErrorWords.say(error)
         }
     }
 }
@@ -283,13 +280,52 @@ struct RefusalNote: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
         .overlay {
             if !starting {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous)
                     .strokeBorder(KhaytDesign.attention.opacity(0.7), lineWidth: 1)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A job photo from the cloud, loaded on the shop's own session (`ShopHTTP`:
+/// no cookie store, no HTTP cache). `AsyncImage` loaded through
+/// `URLSession.shared`, so a cookie or a cached picture could land in the
+/// shared stores, even after Sign out from a load still under way (Dec 10
+/// review). Decoded once into state, never in `body`. A load that finishes
+/// after Sign out (`ShopGate.generation`), after signing out of Khayt Cloud
+/// alone (`cloudGeneration`: the photo is the cloud's), or after the view
+/// went is dropped.
+struct ShopPhotoImage: View {
+    let url: URL?
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else { KhaytDesign.ground }
+        }
+        .task(id: url) { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: .khaytSignedOut)) { _ in image = nil }
+    }
+
+    private func load() async {
+        image = nil
+        guard let url else { return }
+        let generation = ShopGate.generation, cloud = ShopGate.cloudGeneration
+        guard let (data, response) = try? await ShopHTTP.session.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              !Task.isCancelled, Self.stillCurrent(generation, cloud) else { return }
+        let decoded = await Task.detached(priority: .utility) { UIImage(data: data)?.preparingForDisplay() }.value
+        guard !Task.isCancelled, Self.stillCurrent(generation, cloud) else { return }
+        image = decoded
+    }
+
+    /// Whether a photo started under these counts may still be shown: no Sign
+    /// out, and no signing out of Khayt Cloud, since it started.
+    nonisolated static func stillCurrent(_ generation: Int, _ cloud: Int) -> Bool {
+        ShopGate.isCurrent(generation) && ShopGate.cloudIsCurrent(cloud)
     }
 }

@@ -14,7 +14,7 @@ test('token quote moves: every vector', () => {
     const out = LR.orderPatch(cur, 'J1', { status: v.to }, { nowMs: Date.UTC(2026, 11, 8, 12), viaToken: v.viaToken });
     assert.equal(out.status, v.status, v.name);
     if (v.status === 403) {
-      assert.deepEqual(out.body, { error: 'insufficient_scope', required: 'quotes:write' }, v.name);
+      assert.deepEqual(out.body, { error: 'insufficient_scope', required: v.required }, v.name);
       assert.equal(JSON.stringify(cur), before, `${v.name}: a refused move changed the book`);
     }
   }

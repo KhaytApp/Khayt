@@ -267,13 +267,37 @@ struct PrintOverdue: View {
 /// The time left, counted down by the system to the minute. The Lock Screen
 /// stops ticking seconds while it sleeps and draws a seconds timer as
 /// "1:11:--", so this one never asks for seconds.
+///
+/// The headline is short (UI review Dec 13, L1): the minute timer spells its
+/// units out ("1 hour, 11 minutes", "1 Stunde und 11 Minuten"), which crowded
+/// "Ends 12:32 PM" in English and was cut in German. With an hour or more
+/// left it is the system's relative style, which abbreviates ("1 hr, 11 min",
+/// "1 Std., 11 Min.", "1 س 11 د") and shows no seconds while it shows hours;
+/// under an hour the minute timer is short already ("11 minutes"). Both
+/// count down by themselves between readings: a fixed "1h 11m" would stand
+/// still with the app closed. VoiceOver keeps the long form.
 struct PrintTimeLeft: View {
     let end: Date
+    var now = Date()
     var body: some View {
-        Text(.currentDate, format: .timer(countingDownIn: Date()..<end, showsHours: true,
-                                          maxFieldCount: 2, maxPrecision: .seconds(60)))
-            .modifier(WesternDigits())
+        Group {
+            if PrintTimeLeft.short(end: end, now: now) {
+                Text(end, style: .relative)
+            } else {
+                long
+            }
+        }
+        .accessibilityLabel(long)
+        .modifier(WesternDigits())
     }
+
+    private var long: Text {
+        Text(.currentDate, format: .timer(countingDownIn: now..<max(now, end), showsHours: true,
+                                          maxFieldCount: 2, maxPrecision: .seconds(60)))
+    }
+
+    /// The short, relative form: an hour or more left.
+    static func short(end: Date, now: Date) -> Bool { end.timeIntervalSince(now) >= 3600 }
 }
 
 /// Western digits in Arabic too, as everywhere in Khayt. The system draws
@@ -285,15 +309,20 @@ struct WesternDigits: ViewModifier {
     }
 }
 
-/// When it ends, as a clock time — only while that is still ahead.
+/// When it ends, as a clock time — only while that is still ahead. The Mac's
+/// finish clock (#3260): "Ends 2:04 PM", "Ends tomorrow 1:10 AM", in the
+/// phone's 12/24-hour setting. No "~" here: a card goes stale only once its
+/// estimated finish has passed, and then this says nothing.
 struct PrintEnds: View {
     let state: PrintActivityAttributes.ContentState
     var bundle: Bundle = .main
 
     var body: some View {
         if state.phase == .printing, let end = state.endsAt, end > Date() {
-            Text("Ends \(Text(end, style: .time))", bundle: bundle)
-                .modifier(WesternDigits())
+            Text(verbatim: EndsAtWords.say(
+                at: end, day: EndsAtWords.day(at: end, now: Date()), approx: false,
+                locale: Locale(identifier: bundle.preferredLocalizations.first ?? "en"),
+                words: { bundle.localizedString(forKey: $0, value: nil, table: nil) }))
         }
     }
 }

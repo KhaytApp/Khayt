@@ -43,6 +43,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// it was accepted, not on the quote's `date`. What its due date counts
     /// from; "" when the job holds no day at all.
     let invoiceDay: String
+    /// The day its invoice PRINTS — `PaymentTerms.paperDate`: a phone job numbered late
+    /// shows the day it was numbered (`issueDate`); its due date still counts from
+    /// `invoiceDay` in this release (Dev Hub for Turki, Dec 21).
+    let paperDay: String
     let status: String
     let project: String
     let client: String
@@ -88,6 +92,9 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// never part of `paidAmount`.
     var overpaidIn: Double = 0
     var overpaidRefunded: Double = 0
+    /// The part of `overpaidIn` the Record payment sheet kept itself (`manual:` keys, #3097): only that
+    /// is taken back by lowering the sheet's figure (`PaymentSheetPreflight`).
+    var overpaidMine: Double = 0
     /// The overpaid receipts as the desktop's line says them
     /// (`overpaidReceipts`, one per key): how many, the latest day, and —
     /// with one — how it was paid (nil: online, the portal).
@@ -126,6 +133,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// How the last payment arrived. Optional because an unpaid job has no
     /// answer, and "cash" is a claim rather than a default.
     let paymentMethod: String?
+    /// The day the job was last paid, as the shared payment rules stamp it
+    /// (`order.paidAt`). Read for the money block's "Paid Dec 12 · Cash";
+    /// nil on a job paid before the stamp existed, which then says nothing.
+    var paidAt: String? = nil
     let printTime: Double
     let priority: Bool
     /// 'normal' | 'high' | 'urgent'. Optional because an older record carries
@@ -206,6 +217,12 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// (`lib/reprint.js`). Nil and empty on almost every job.
     let reprintOf: String?
     let reprintedInto: [String]
+    /// The job's failure at THIS inspection is already recorded
+    /// (`QcFailureBook.failedThisRound`): it leaves QC by a plain move, and
+    /// the sheet is not opened to book the failure a second time. Read only
+    /// for a job in QC marked failed, so the board's load reads no history
+    /// for any other job.
+    let failedQcThisRound: Bool
 
     struct StoreLine: Decodable, Hashable, Sendable {
         let name: String
@@ -262,7 +279,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, jobNumber, date, timestamp, quoteAcceptedAt, clientApprovedAt, status, project, client, currency, price, paidAmount, costBasis, componentsCost, labourCost, packagingCost
-        case paymentStatus, paymentMethod, printTime, priority, priorityLevel, notes
+        case paymentStatus, paymentMethod, paidAt, printTime, priority, priorityLevel, notes
         case machineId, operatorId, clientId, clientErasedAt, productId, completedAt, deliveredAt, shippedAt, dueDate, parts
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
@@ -270,9 +287,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case voidedAt, creditedAt, paidAfterVoid
         case overpaid, portalPayments, bnplLinks
         case instalments, instalmentBase
-        case invoiceNumber, invoiceNum
+        case invoiceNumber, invoiceNum, issueDate
         case materialDrawn
         case storeLines, reprintOf, reprintedInto
+        case qcStatus, qcFailedAt, statusHistory
     }
 
     /// THREE FIELDS A NEW JOB HAS NOT GOT YET.
@@ -361,6 +379,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             if let v = try? c.decodeIfPresent(JSONValue.self, forKey: key) { dated[key.rawValue] = v }
         }
         invoiceDay = PaymentTerms.invoiceDate(dated)
+        for key in [CodingKeys.issueDate, .invoiceNumber, .invoiceNum] {
+            if let v = try? c.decodeIfPresent(JSONValue.self, forKey: key) { dated[key.rawValue] = v }
+        }
+        paperDay = PaymentTerms.paperDate(dated)
         status = try c.decodeIfPresent(String.self, forKey: .status) ?? ""
         project = try c.decodeIfPresent(String.self, forKey: .project) ?? ""
         client = try c.decodeIfPresent(String.self, forKey: .client) ?? ""
@@ -408,6 +430,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
                                                        case .number(let n)?: return String(n)
                                                        default: return "" } }()
                 if !key.isEmpty, !seen.insert(key).inserted { continue }
+                if key.hasPrefix("manual:") { overpaidMine += amount }
                 if case .string(let at)? = r["at"], !at.isEmpty { days.append(at) }
                 if case .string(let m)? = r["method"], !m.isEmpty { methods.append(m) } else { methods.append(nil) }
             }
@@ -443,6 +466,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         packagingCost = packaging.map { $0.isFinite ? max(0, $0) : 0 } ?? 0
         paymentStatus = try c.decodeIfPresent(String.self, forKey: .paymentStatus) ?? ""
         paymentMethod = try c.decodeIfPresent(String.self, forKey: .paymentMethod)
+        paidAt = (try? c.decodeIfPresent(String.self, forKey: .paidAt)) ?? nil
         printTime = try c.decodeIfPresent(Double.self, forKey: .printTime) ?? 0
         priority = Self.truthy(c, .priority)
         priorityLevel = try c.decodeIfPresent(String.self, forKey: .priorityLevel)
@@ -469,7 +493,13 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         dueDate = try c.decodeIfPresent(String.self, forKey: .dueDate)
         parts = try c.decodeIfPresent([Part].self, forKey: .parts) ?? []
         instalments = try c.decodeIfPresent([PlanRow].self, forKey: .instalments) ?? []
-        instalmentBase = try c.decodeIfPresent(Double.self, forKey: .instalmentBase)
+        // A NUMBER or nothing, not the lenient reading (#3245): lib's plan floor stands only on
+        // `typeof instalmentBase === 'number'`, so "300" is no base there, and must not be 300 here.
+        if case .number(let b)? = try? c.decodeIfPresent(JSONValue.self, forKey: .instalmentBase) {
+            instalmentBase = b
+        } else {
+            instalmentBase = nil
+        }
         invoiceNumber = Self.lenientText(c, .invoiceNumber) ?? Self.lenientText(c, .invoiceNum)
         // Lenient: a record this app only DISPLAYS must never make a job unreadable.
         materialDrawn = (try? c.decodeIfPresent(MaterialDrawn.self, forKey: .materialDrawn)) ?? nil
@@ -478,6 +508,14 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         storeLines = ((try? c.decodeIfPresent([StoreLine].self, forKey: .storeLines)) ?? nil) ?? []
         reprintOf = Self.lenientText(c, .reprintOf)
         reprintedInto = ((try? c.decodeIfPresent([String].self, forKey: .reprintedInto)) ?? nil) ?? []
+        if status == "qc", Self.lenientText(c, .qcStatus) == "fail" {
+            var qc: [String: JSONValue] = ["qcStatus": .string("fail")]
+            if let at = Self.lenientText(c, .qcFailedAt) { qc["qcFailedAt"] = .string(at) }
+            if let h = try? c.decodeIfPresent(JSONValue.self, forKey: .statusHistory) { qc["statusHistory"] = h }
+            failedQcThisRound = QcFailureBook.failedThisRound(qc)
+        } else {
+            failedQcThisRound = false
+        }
     }
 
     /// One payment of a plan, as Khayt writes it.
@@ -497,8 +535,21 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         let note: String
         let paid: Bool
         let paidAt: String?
+        /// Paid by its own recorded payment (`recorded === true`), not merely covered by money already
+        /// held (`covered`): such rows raise the plan's floor (lib recordPayment `plan_recorded`, #3206).
+        var recorded: Bool = false
+        var covered: Bool = false
+        /// What a paid row holds (`taken`, #3236): short of `amount` when the row was collected
+        /// short (a carry, a credit note). Nil on a row from before it, which holds its amount.
+        var taken: Double? = nil
+        /// lib `rowTakenOf` (#3245): `taken`, never more than the row's own figure; else the figure. A
+        /// figure at or below nothing holds nothing. Every sum of what the rows received reads this.
+        var held: Double {
+            let figure = amount.isFinite && amount > 0 ? amount : 0
+            return taken.map { min($0, figure) } ?? figure
+        }
 
-        private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt }
+        private enum CodingKeys: String, CodingKey { case id, amount, dueDate, note, paid, paidAt, recorded, covered, taken }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -508,6 +559,19 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
             paid = try c.decodeIfPresent(Bool.self, forKey: .paid) ?? false
             paidAt = try c.decodeIfPresent(String.self, forKey: .paidAt)
+            // `=== true` / `!== true`, as lib reads them: a non-boolean is neither.
+            recorded = (try? c.decodeIfPresent(Bool.self, forKey: .recorded)) == true
+            covered = (try? c.decodeIfPresent(Bool.self, forKey: .covered)) == true
+            // lib hasTaken (#3245): a finite number at or above 0, or a plain decimal string an older
+            // book may hold ("400"). Anything else (true, "0x10", "1e3", -1) is no stamp.
+            switch try? c.decodeIfPresent(JSONValue.self, forKey: .taken) {
+            case .number(let n)? where n.isFinite && n >= 0:
+                taken = n
+            case .string(let t)? where t.wholeMatch(of: /\s*\d+(?:\.\d+)?\s*/) != nil:
+                taken = JSSemantics.number(.string(t))
+            default:
+                break
+            }
         }
 
         init(id: String, amount: Double, dueDate: String, note: String = "",

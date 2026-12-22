@@ -92,17 +92,17 @@ struct TelegramSettings: View {
                     .frame(width: 240)
             }
             Text(shop.words.callIt("tg.chat_id_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if storedToken && draft.token.isEmpty {
                 Toggle(shop.words.callIt("mac.tg_forget"), isOn: $draft.clearToken)
-                    .font(.caption)
+                    .font(TypeScale.caption())
             }
 
             if addressed && !draft.chatId.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("mac.tg_when"))
-                        .font(.callout.weight(.medium))
+                        .font(TypeScale.body(weight: .medium))
                     Toggle(shop.words.callIt("mac.tg_on_complete"), isOn: $draft.onComplete)
                     Toggle(shop.words.callIt("mac.tg_on_hold"), isOn: $draft.onHold)
                     Toggle(shop.words.callIt("mac.tg_on_low_stock"), isOn: $draft.onLowStock)
@@ -120,7 +120,7 @@ struct TelegramSettings: View {
                     .disabled(testing || draft != original
                               || !storedToken || draft.chatId.isEmpty)
                 if let result {
-                    Text(result).font(.callout)
+                    Text(result).font(TypeScale.body())
                         .foregroundStyle(result.hasPrefix("✓") ? Khayt.done : Khayt.attention)
                         .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }

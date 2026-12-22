@@ -52,9 +52,9 @@ struct ConnectedAppsScreen: View {
         VStack(alignment: .leading, spacing: 20) {
             header
             AcceptSlicersCard(shop: shop)
-            // Not before v1.1 (`LanConnectorPairing.pricesFeature`): plugin
-            // v0.1.0 shows no prices, so the switch would have nothing behind it.
-            // And not in the website's 16:10 cut (switch and slicers only).
+            // Shipped in v1.1 (Orca #7); `LanConnectorPairing.pricesFeature`
+            // is the line it shipped behind. Not in the website's 16:10 cut
+            // (switch and slicers only).
             if LanConnectorPairing.pricesFeature, !switchAndSlicersOnly { prices }
             slicers
             if !switchAndSlicersOnly {
@@ -69,7 +69,7 @@ struct ConnectedAppsScreen: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(shop.words.callIt("mac.apps_title")).font(.title2.weight(.semibold))
+            Text(shop.words.callIt("mac.apps_title")).font(TypeScale.title(weight: .semibold))
             Text(shop.words.callIt("mac.apps_screen_sub"))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -82,9 +82,9 @@ struct ConnectedAppsScreen: View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: Binding(get: { shop.connectorPricesOn }, set: { shop.setConnectorPrices($0) })) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(shop.words.callIt("mac.apps_prices")).font(.body.weight(.medium))
+                    Text(shop.words.callIt("mac.apps_prices")).font(TypeScale.body(weight: .medium))
                     Text(shop.words.callIt(shop.connectorPricesOn ? "mac.apps_prices_on" : "mac.apps_prices_off"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -92,7 +92,7 @@ struct ConnectedAppsScreen: View {
             .toggleStyle(.switch)
             .disabled(!shop.mayChangeConnectorPrices)
             if !shop.mayChangeConnectorPrices {
-                Text(shop.words.callIt("mac.apps_prices_owner")).font(.caption).foregroundStyle(.secondary)
+                Text(shop.words.callIt("mac.apps_prices_owner")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
@@ -104,7 +104,7 @@ struct ConnectedAppsScreen: View {
     /// the device learns. Shown only while the switch is on.
     private func grantPicker(_ app: LanDevices.Listed) -> some View {
         HStack(spacing: 6) {
-            Text(shop.words.callIt("mac.apps_grant_label")).font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt("mac.apps_grant_label")).font(TypeScale.caption()).foregroundStyle(.secondary)
             Menu {
                 ForEach(Self.grants, id: \.self) { grant in
                     Button {
@@ -151,16 +151,16 @@ struct ConnectedAppsScreen: View {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: ConnectedApps.name(app.name, shop.words))
-                            .font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                            .font(TypeScale.body(weight: .medium)).lineLimit(1).truncationMode(.middle)
                         Text(shop.words.callIt("mac.phones_seen", ["date": .string(
                             shop.words.say(app.lastSeenAt, .dateTime.day().month(.abbreviated).year()))]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         Text(Shop.connectorDoes(grant: app.priceGrant, pricesOn: shop.connectorPricesOn, words: shop.words))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         let waiting = Self.filesFrom(app.id, shop: shop)
                         if waiting > 0 {
                             Text(shop.words.counting(waiting, "mac.apps_files_from"))
-                                .font(.caption).foregroundStyle(Khayt.brand)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.brand)
                         }
                     }
                     Spacer(minLength: 0)
@@ -184,11 +184,11 @@ struct ConnectedAppsScreen: View {
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 if let problem = shop.slicerInboxProblem {
-                    Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                    Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let said = shop.slicerInboxSaid {
-                    Label(said, systemImage: "checkmark.circle").font(.caption).foregroundStyle(Khayt.done)
+                    Label(said, systemImage: "checkmark.circle").font(TypeScale.caption()).foregroundStyle(Khayt.done)
                 }
                 if shop.slicerUploads.isEmpty {
                     Text(shop.words.callIt("mac.su_none")).foregroundStyle(.secondary)
@@ -208,7 +208,7 @@ struct ConnectedAppsScreen: View {
                     id: \.offset) { i, key in
                 Divider()
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(verbatim: String(i + 1)).font(.body.monospaced()).foregroundStyle(.secondary)
+                    Text(verbatim: String(i + 1)).font(TypeScale.body().monospaced()).foregroundStyle(.secondary)
                     Text(shop.words.callIt(key)).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 9)
@@ -255,8 +255,8 @@ struct ConnectedAppsScreen: View {
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(title).font(.headline)
-                    if let note { Text(note).font(.callout).foregroundStyle(.secondary) }
+                    Text(title).font(TypeScale.title())
+                    if let note { Text(note).font(TypeScale.body()).foregroundStyle(.secondary) }
                 }
                 .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
                 content
@@ -289,14 +289,14 @@ struct AcceptSlicersCard: View {
                 // block (`DrawnSwitch`, InternetUse.swift): a photograph gets
                 // the drawn one.
                 HStack {
-                    Text(shop.words.callIt("ca.accept_title")).font(.body.weight(.medium))
+                    Text(shop.words.callIt("ca.accept_title")).font(TypeScale.body(weight: .medium))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     DrawnSwitch(isOn: shop.slicersAccepting)
                 }
             } else {
                 Toggle(isOn: Binding(get: { shop.slicersAccepting },
                                      set: { on in Task { await shop.setAcceptSlicers(on); key = on ? await SlicerKey.currentOffMain() : nil } })) {
-                    Text(shop.words.callIt("ca.accept_title")).font(.body.weight(.medium))
+                    Text(shop.words.callIt("ca.accept_title")).font(TypeScale.body(weight: .medium))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .toggleStyle(.switch)
@@ -304,11 +304,11 @@ struct AcceptSlicersCard: View {
                 .accessibilityIdentifier("accept-slicers")
             }
             Text(shop.words.callIt("ca.accept_sub"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if !shop.slicersAccepting {
                 Text(shop.words.callIt("ca.accept_off_note"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 // The Bonjour name first (it survives a new IP), the IP under
@@ -316,26 +316,26 @@ struct AcceptSlicersCard: View {
                 let addresses = shop.slicerAddresses
                 if let best = addresses.first {
                     row(shop.words.callIt("ca.address_label")) {
-                        Text(verbatim: best).font(.body.monospaced()).textSelection(.enabled)
+                        Text(verbatim: best).font(TypeScale.body().monospaced()).textSelection(.enabled)
                             .environment(\.layoutDirection, .leftToRight)
                             .accessibilityIdentifier("slicer-address")
                         Button(shop.words.callIt("mac.su_copy")) { Self.copy(best) }
                     }
                     if addresses.count > 1 {
                         row(shop.words.callIt("mac.su_address_or")) {
-                            Text(verbatim: addresses[1]).font(.callout.monospaced()).foregroundStyle(.secondary)
+                            Text(verbatim: addresses[1]).font(TypeScale.body().monospaced()).foregroundStyle(.secondary)
                                 .textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
                             Button(shop.words.callIt("mac.su_copy")) { Self.copy(addresses[1]) }
                         }
                     }
                 } else {
                     Label(shop.words.callIt("mac.su_needs_lan"), systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if mayChange, let key {
                     row(shop.words.callIt("ca.octo_key_label")) {
-                        Text(verbatim: shown ? key : Self.masked(key)).font(.body.monospaced())
+                        Text(verbatim: shown ? key : Self.masked(key)).font(TypeScale.body().monospaced())
                             .textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
                             .accessibilityIdentifier("slicer-key")
                         Button(shop.words.callIt(shown ? "ca.key_hide" : "ca.key_show")) { shown.toggle() }
@@ -345,14 +345,14 @@ struct AcceptSlicersCard: View {
                         .buttonStyle(.link)
                 }
                 Text(shop.words.callIt("ca.accept_on_line"))
-                    .font(.caption).foregroundStyle(Khayt.done)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.done)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let note = shop.settingsNote, shop.slicersAccepting {
-                Text(note).font(.caption).foregroundStyle(.secondary)
+                Text(note).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             if let problem = shop.settingsProblem {
-                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+                Text(problem).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)

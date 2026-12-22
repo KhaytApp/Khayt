@@ -102,12 +102,12 @@ final class DesignV2FoundationTests: XCTestCase {
         let before = L10n.currentLanguage
         defer { L10n.setLanguage(before) }
         L10n.setLanguage(.en)
-        XCTAssertEqual(Font.khaytMono(12), .custom("JetBrainsMono-Medium", size: 12, relativeTo: .caption))
+        XCTAssertEqual(Font.khaytMono(12), .custom("JetBrainsMono-Medium", size: 11.5, relativeTo: .caption))
         L10n.setLanguage(.ar)
-        XCTAssertEqual(Font.khaytMono(12), .custom(KhaytType.arabicName(.medium), size: 12, relativeTo: .caption))
-        XCTAssertEqual(Font.khayt(14), .custom("IBMPlexSansArabic-Regular", size: 14, relativeTo: .body))
-        XCTAssertEqual(Font.khaytDisplay(30), .custom("IBMPlexSansArabic-Bold", size: 30, relativeTo: .title))
-        XCTAssertNotEqual(Font.khaytMono(12), .custom("JetBrainsMono-Medium", size: 12, relativeTo: .caption))
+        XCTAssertEqual(Font.khaytMono(12), .custom(KhaytType.arabicName(.medium), size: 11.5, relativeTo: .caption))
+        XCTAssertEqual(Font.khayt(14), .custom("IBMPlexSansArabic-Regular", size: 15, relativeTo: .body))
+        XCTAssertEqual(Font.khaytDisplay(30), .custom("IBMPlexSansArabic-Bold", size: 28, relativeTo: .title))
+        XCTAssertNotEqual(Font.khaytMono(12), .custom("JetBrainsMono-Medium", size: 11.5, relativeTo: .caption))
     }
 
     /// In Arabic every face is IBM Plex Sans Arabic (Turki, Nov 11: one Arabic
@@ -139,5 +139,35 @@ final class DesignV2FoundationTests: XCTestCase {
         XCTAssertTrue(src.contains("case .printing: attention"))
         XCTAssertTrue(src.contains("phase == .printing ? thread : tone(phase)"))
         XCTAssertEqual(src.components(separatedBy: "PrintActivityLook.bar(state.phase)").count - 1, 2, "both bars use bar(_:)")
+    }
+}
+
+/// C2 (Figma 455:2): six text styles on Dynamic Type, two radii.
+final class C2TypeScaleTests: XCTestCase {
+    func testEveryOlderSizeLandsOnTheSix() {
+        let used: [CGFloat] = [9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 14.5, 15, 15.5, 16, 16.5,
+                               17, 18, 19, 20, 21, 22, 24, 26, 28, 30]
+        for size in used { XCTAssertTrue(KhaytScale.sizes.contains(KhaytScale.snap(size)), "\(size)") }
+        XCTAssertEqual(KhaytScale.snap(16), 17, "a job's title moves to the headline")
+        XCTAssertEqual(KhaytScale.snap(12), 13)
+        XCTAssertEqual(KhaytScale.snap(14), 15)
+        XCTAssertEqual(KhaytScale.snap(44), 44, "a hero figure keeps its size")
+        for size: CGFloat in [10.5, 11, 12, 12.5, 13, 14, 15] {
+            XCTAssertTrue(KhaytScale.sizes.contains(KhaytScale.snapMono(size)), "\(size)")
+        }
+    }
+
+    func testTheRolesAreTheFramesStyles() {
+        XCTAssertEqual(KhaytTextRole.allCases.map(\.size), [28, 22, 17, 15, 13, 11.5])
+        XCTAssertEqual(KhaytTextRole.headline.textStyle, .headline)
+        XCTAssertEqual(KhaytTextRole.eyebrow.textStyle, .caption2)
+        XCTAssertEqual(KhaytTextRole.allCases.map(\.size).sorted(), KhaytScale.sizes)
+    }
+
+    func testTwoRadii() {
+        XCTAssertEqual(KhaytDesign.radiusControl, 12)
+        XCTAssertEqual(KhaytDesign.radiusCard, 18)
+        XCTAssertEqual(Set([KhaytDesign.radiusSM, KhaytDesign.radiusMD, KhaytDesign.radiusLG, KhaytDesign.radiusXL]),
+                       [12, 18])
     }
 }

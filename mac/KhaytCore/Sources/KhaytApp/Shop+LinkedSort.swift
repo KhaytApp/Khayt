@@ -606,10 +606,10 @@ struct LinkedSortSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(shop.words.callIt("mac.sort_title")).font(.title2.weight(.semibold))
+            Text(shop.words.callIt("mac.sort_title")).font(TypeScale.title(weight: .semibold))
             Text(shop.words.callIt("mac.sort_summary", ["prints": .number(Double(preview.rows.count)),
                                                         "collections": .number(Double(preview.collections))]))
-                .font(.headline)
+                .font(TypeScale.title())
             VStack(alignment: .leading, spacing: 3) {
                 Text(shop.words.callIt("mac.sort_moved", ["n": .number(Double(preview.moved))]))
                 if preview.loose.total > 0 {
@@ -628,13 +628,13 @@ struct LinkedSortSheet: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .font(.callout)
+            .font(TypeScale.body())
             if let line = preview.assistant?.line(shop.words) {
-                Label(line, systemImage: "sparkles").font(.caption).foregroundStyle(.secondary)
+                Label(line, systemImage: "sparkles").font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if preview.assistantOff {
                 Label(shop.words.callIt("mac.sort_ai_off"), systemImage: "sparkles")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -650,29 +650,29 @@ struct LinkedSortSheet: View {
                 Text(verbatim: row.name).lineLimit(1)
                 if let from = row.from {
                     Text(shop.words.callIt("mac.sort_from", ["name": .string(from)]))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer()
             Text(shop.words.callIt("mac.sort_models", ["n": .number(Double(row.models))]))
-                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .font(TypeScale.caption()).foregroundStyle(.secondary).monospacedDigit()
         }
         .padding(.vertical, 6)
     }
 
     private var picturesHeader: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(shop.words.callIt("mac.sort_pictures_check")).font(.headline)
+            Text(shop.words.callIt("mac.sort_pictures_check")).font(TypeScale.title())
             Text(shop.words.callIt("mac.sort_pictures_check_help"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if preview.pictureAsk?.unsupported == true {
                 Label(shop.words.callIt("mac.sort_pictures_ai_off"), systemImage: "sparkles")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             } else if let n = preview.pictureAsk?.checked, n > 0 {
                 Label(shop.words.callIt("mac.sort_pictures_checked", ["n": .number(Double(n))]),
                       systemImage: "sparkles")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
         }
     }
@@ -722,13 +722,13 @@ struct PictureCheckRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: row.name).lineLimit(1).strikethrough(notThis)
                 Text(verbatim: row.image.lastPathComponent)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 if inCloud {
                     HStack(spacing: 6) {
                         Label(shop.words.callIt("mac.sort_picture_cloud"), systemImage: "icloud")
-                            .font(.caption2).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                         Button(shop.words.callIt("mac.sort_picture_show")) { bringDown() }
-                            .buttonStyle(.link).controlSize(.small).font(.caption2)
+                            .buttonStyle(.link).controlSize(.small).font(TypeScale.caption())
                             .disabled(bringing)
                     }
                 }

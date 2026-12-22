@@ -110,7 +110,7 @@ struct NewSheet: View {
                 .frame(width: 38, height: 38)
                 // One tint for every tile: the live/collect/attention tints
                 // borrowed status colours and said nothing.
-                .background(KhaytDesign.accentSoft, in: RoundedRectangle(cornerRadius: 10))
+                .background(KhaytDesign.accentSoft, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
             Spacer(minLength: 10)
             Text(tile.title)
                 .font(.khayt(16, .semibold, relativeTo: .headline))

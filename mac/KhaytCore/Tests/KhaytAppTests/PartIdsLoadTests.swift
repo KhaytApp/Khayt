@@ -50,9 +50,9 @@ extension LibraryEditPerfTests {
     @MainActor
     func ownedBookIsWritten() async throws {
         let engine = try KhaytEngine()
-        let support = try PerfBook.install(Self.partIdsBook())
+        let support = try await PerfBook.install(Self.partIdsBook())
         defer {
-            StoreReader.Build.supportFolderForTests = nil
+            PerfBook.uninstall()
             try? FileManager.default.removeItem(at: support.deletingLastPathComponent())
         }
         let book = Self.partIdsBook()
@@ -115,9 +115,9 @@ extension LibraryEditPerfTests {
     @MainActor
     func notOwnedIsNeverWritten() async throws {
         let engine = try KhaytEngine()
-        let support = try PerfBook.install(Self.partIdsBook())
+        let support = try await PerfBook.install(Self.partIdsBook())
         defer {
-            StoreReader.Build.supportFolderForTests = nil
+            PerfBook.uninstall()
             try? FileManager.default.removeItem(at: support.deletingLastPathComponent())
         }
         // Another machine's lock, fresh: this Mac must read and never write.

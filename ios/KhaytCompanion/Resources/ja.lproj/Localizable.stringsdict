@@ -13,7 +13,7 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>other</key>
-			<string>%d件の注文が遅延しています</string>
+			<string>%d件のジョブが遅延しています</string>
 		</dict>
 	</dict>
 	<key>pulse.low_stock</key>
@@ -406,6 +406,20 @@
 			<string>d</string>
 			<key>other</key>
 			<string>このiPhoneにある%d件の変更がMacへの送信待ちです。</string>
+		</dict>
+	</dict>
+	<key>sync.refused</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>Macが受け付けなかった変更が%d件あります。</string>
 		</dict>
 	</dict>
 </dict>

@@ -9,6 +9,9 @@ struct WidgetPrint: Codable, Identifiable {
     var name: String
     var progress: Int       // 0–100
     var eta: String?        // formatted "2h 14m"
+    /// When it ends (now + time left): the widget draws the Mac's finish clock
+    /// from it (#3260). Mirrors the widget's own `WidgetPrint`.
+    var endsAt: Date? = nil
 }
 
 /// Data shared with the Khayt home screen widget (App Group).

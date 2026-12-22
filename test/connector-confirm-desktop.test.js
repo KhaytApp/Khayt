@@ -42,6 +42,8 @@ function page({ confirmed = false, send } = {}) {
     flushSave: async () => {},
     customerOfOrder: () => ({ id: 'C1', name: 'Test Customer' }),
     jobRef: (o) => o.id,
+    // The html`` tag, as the window has it (lib/html-tag.js; #128).
+    html: require('../lib/html-tag.js').html,
     $: (sel) => dom.window.document.querySelector(sel),
     appendStackedModal: (html) => { const d = dom.window.document.createElement('div'); d.className = 'overlay'; d.innerHTML = html; dom.window.document.body.appendChild(d); return d; },
   });
@@ -83,7 +85,7 @@ test('held past 48 h it shows as failed, in words, with Retry — never dropped,
   assert.equal(items.length, 1);
   assert.equal(items[0].failed.message, 'not_confirmed');
   assert.deepEqual(p.calls.timers, [], 'no more rechecks');
-  const html = p.ctx.pluginFailedHtml();
+  const html = String(p.ctx.pluginFailedHtml());
   assert.match(html, /plg\.not_confirmed_failed/, 'the failed list says why in the shop\'s language');
   assert.doesNotMatch(html, />not_confirmed</, 'never the bare code');
   assert.match(html, /data-act="retry"/);

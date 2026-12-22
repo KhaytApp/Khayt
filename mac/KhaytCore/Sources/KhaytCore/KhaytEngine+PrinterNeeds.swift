@@ -50,7 +50,8 @@ extension KhaytEngine {
               var PP = globalThis.KhaytPrinterProblems, W = globalThis.KhaytWaitingAtMachine, out = {};
               var lastDone = {};
               (orders || []).forEach(function (o) {
-                if (!o || !o.machineId || !o.completedAt) return;
+                // A deleted or voided job is not a print on the bed (lib/printer-needs.js; printer-needs-vectors.json).
+                if (!o || !o.machineId || !o.completedAt || o.deleted || o.voidedAt) return;
                 var at = Date.parse(String(o.completedAt));
                 if (isFinite(at) && !(lastDone[o.machineId] >= at)) lastDone[o.machineId] = at;
               });

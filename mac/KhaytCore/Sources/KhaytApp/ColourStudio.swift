@@ -49,7 +49,7 @@ struct ColourStudio: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 Text(shop.words.callIt("cmix.subtitle"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
                 if coloured.isEmpty {
                     EmptyHere(title: shop.words.callIt("cmix.no_filaments"), mark: .colour)
                         .frame(maxWidth: .infinity)
@@ -93,10 +93,10 @@ struct ColourStudio: View {
                 // What ΔE means, in Khayt's own words rather than in a comment
                 // only the source can see.
                 Text(shop.words.callIt("cmix.matcher.hint"))
-                    .font(.caption).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 if matches.isEmpty {
                     Text(shop.words.callIt("cmix.no_filaments"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(matches) { m in
@@ -124,7 +124,7 @@ struct ColourStudio: View {
                     // dashboard's, in the second place that writes a shelf
                     // quantity without asking what it is counted in.
                     Text(Quantity.say(weight, shop.inventoryUnits[m.id], shop.words))
-                        .font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                 }
             }
             Spacer(minLength: 8)
@@ -134,7 +134,7 @@ struct ColourStudio: View {
             // rather than as "good/bad", because where the line falls depends
             // on the part.
             Text("ΔE " + Money.figure(m.deltaE))
-                .font(.callout).monospacedDigit()
+                .font(TypeScale.body()).monospacedDigit()
                 .foregroundStyle(m.deltaE < 3 ? AnyShapeStyle(Khayt.done)
                                               : AnyShapeStyle(.secondary))
         }
@@ -164,7 +164,7 @@ struct ColourStudio: View {
                         .monospacedDigit().fixedSize()
                 }
                 Text(shop.words.callIt("cmix.blend.hint"))
-                    .font(.caption).foregroundStyle(Khayt.faint)
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 if !ramp.isEmpty {
                     HStack(spacing: 0) {
                         ForEach(Array(ramp.enumerated()), id: \.offset) { _, hex in
@@ -177,7 +177,7 @@ struct ColourStudio: View {
                     HStack(spacing: 8) {
                         ForEach(Array(ramp.enumerated()), id: \.offset) { _, hex in
                             Text(hex.uppercased())
-                                .font(.system(size: 10)).monospaced()
+                                .font(TypeScale.label(weight: .regular)).monospaced()
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity)
                         }

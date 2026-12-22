@@ -48,6 +48,15 @@ struct KhaytCompanionApp: App {
     private let activeCount: ActiveCountSender
 
     init() {
+        // First, before anything touches the cookie store: a phone signed out of everything keeps no
+        // shop cookie on disk, whatever moment a past run was killed at (Dev Hub, Dec 10).
+        ShopTraces.forgetLeftCookies(signedOut: ShopTraces.signedOutOfEverything)
+        // Next, before anything touches the shared HTTP cache or `URLSession.shared` (the guard above
+        // reads cookie files only): memory only, the store an older build kept on disk deleted
+        // unopened (Dec 15).
+        ShopTraces.keepHTTPCacheInMemory()
+        // A Sign out that could not delete everything: tried again first.
+        ShopTraces.retryOwedRemovals()
         let s = ConnectionSettings()
         let apiClient = KhaytAPIClient(settings: s)
         // Before anything can call out: the shop's internet switch, from the
@@ -104,7 +113,7 @@ struct KhaytCompanionApp: App {
     /// `waste`, `expense`, `addspool`, `intake`, `settings`, `new`, `order:<id>` and
     /// `library` (or `library:<model id>`, opened on that model), and
     /// `order:<id>` opens a finished job too, from the recent jobs;
-    /// Inventory takes `spool:<id>` and `shopping`; Orders takes `neworder`
+    /// Inventory takes `spool:<id>`, `shopping` and `receive:<order id>`; Orders takes `neworder`
     /// and `pick:<id>`; Machines takes `care:<machine id>` and `parts`.
     enum ScreenshotOpen {
         private static var used = false
@@ -121,9 +130,41 @@ struct KhaytCompanionApp: App {
     /// command line (`simctl launch`) without a tap. Debug builds only.
     /// `-KhaytReadOnly YES` (with the sample shop) shows a viewer's read-only
     /// sign-in, and `-KhaytPairAgain YES` the "Pair this phone again" strip.
+    private static func seedWaitingEdits(_ book: CompanionBook) {
+        guard case .array(let rows)? = try? book.read()["printLog"] else { return }
+        let ids: [String] = rows.compactMap {
+            guard case .object(let o) = $0, case .string(let id)? = o["id"], o["status"] != .string("quote") else { return nil }
+            return id
+        }
+        guard ids.count >= 3 else { return }
+        try? book.updateRecord(BookEdit(.logWaste), collection: "printLog", id: ids[2]) { $0["wasteG"] = .number(42) }
+        try? book.updateRecord(BookEdit(.payment, ids[1]), collection: "printLog", id: ids[1]) { $0["paidAmount"] = .number(120) }
+        try? book.updateRecord(BookEdit(.moveJob, ids[0]), collection: "printLog", id: ids[0]) { $0["status"] = .string("qc") }
+        try? book.updateRecord(BookEdit(.editJob, ids[0]), collection: "printLog", id: ids[0]) { $0["dueDate"] = .string("2026-12-31") }
+        try? book.updateRecord(BookEdit(.moveJob, ids[1]), collection: "printLog", id: ids[1]) { $0["status"] = .string("post") }
+    }
+
     private static func openForScreenshots(_ api: KhaytAPIClient, settings: ConnectionSettings) {
         let defaults = UserDefaults.standard
         if defaults.bool(forKey: "KhaytSampleShop") { try? api.openSampleShop() }
+        // `-KhaytSendShot idle|busy|bed` (with the sample shop): Send to printer
+        // answered by a stub (frame 563:3); `-KhaytOpen order:<id>` then
+        // `-KhaytSendStep open|start|ask|sent|printing|refused`.
+        if let scene = defaults.string(forKey: "KhaytSendShot") {
+            KhaytAPIClient.debugSendRoad = SampleSendRoad(scene: scene)
+            KhaytAPIClient.debugSendPrinters = SampleSendRoad.printers
+        }
+        // `-KhaytGrants cancel-job,decline-quote,mark-delivered` (with the
+        // sample shop): a manager's phone without the book, the Mac listing
+        // these in `can` (J11 B2 screenshots).
+        if let grants = defaults.string(forKey: "KhaytGrants") {
+            KhaytAPIClient.debugGrants = Set(grants.split(separator: ",").map { String($0) }.filter { !$0.isEmpty })
+        }
+        KhaytAPIClient.debugDuplicateShot = defaults.string(forKey: "KhaytDuplicateShot")
+        if let mode = defaults.string(forKey: "KhaytQcFailShot") {
+            KhaytAPIClient.debugQcFailShot = mode
+            api.seedQcFailShot(mode)
+        }
         // Both take the sample shop off (its own banner would cover theirs)
         // and give it an address, so the phone still has a shop to show.
         if defaults.bool(forKey: "KhaytReadOnly") {
@@ -177,6 +218,11 @@ struct KhaytCompanionApp: App {
             KhaytAPIClient.debugPendingShot = away
             Task { await api.refreshPendingCount() }
         }
+        // `-KhaytWaitingShot YES` (with the sample shop and `-KhaytAwayShot`):
+        // real edits waiting to send, journalled, for the Sync sheet's list (B2,
+        // frame 491:3): two on one job (the older waits for the newer), a
+        // payment (money, no Undo), a waste entry.
+        if defaults.bool(forKey: "KhaytWaitingShot"), let book = api.book { seedWaitingEdits(book) }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor
         // screens of a phone paired by number with that role (frames 255:*).
         if let role = defaults.string(forKey: "KhaytRole"), DeviceRole.ladder.contains(role) {

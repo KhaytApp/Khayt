@@ -234,15 +234,20 @@ extension Shop {
     /// drop the key (here, and the copy kept in the Keychain), and write
     /// `settings.cloud.enabled = false`. The book and the cloud copy both stay,
     /// and the address and email are kept so signing in again is two fields.
-    func signOutOfCloud() async {
+    ///
+    /// `notice` is what the shop is told after: "Signed out" by default, or why
+    /// (leaving the shop's team, `TeamSettings`).
+    func signOutOfCloud(notice: String? = nil) async {
         guard permitted("cloud", "edit") else { return }
+        // What this Mac remembered about the shop's deletion goes with the sign-in.
+        forgetDeletionMemo()
         forgetCloudKey()
         if let shopId = cloudShopId { WhatsAppReports.forget(shopId) }
         guard let build = source.build else { return }
         do {
             try await StoreWriter.updateOffMain(build) { root in Self.markSignedOut(&root) }
             await load(source)
-            moveNotices = [words.callIt("mac.cloud_signed_out")]
+            moveNotices = [notice ?? words.callIt("mac.cloud_signed_out")]
         } catch {
             cloudProblem = self.said(error)
         }
@@ -380,76 +385,8 @@ extension Shop {
             // with a decryption error that says nothing about why.
             let dek = try SyncCrypto.unwrapDek(secret: passphrase, wrapped: wrapped,
                                                kdf: SyncCrypto.Kdf.from(keyset["kdf"]))
-            let sealed = try await Secrets.seal(session.token, for: build)
-
-            try await StoreWriter.updateOffMain(build) { root in
-                var settings = Self.settings(root)
-                // `lastServerRev: 0` on purpose, exactly as the other app writes
-                // it: this machine has seen nothing from the server yet, and a
-                // carried-over rev would let a push claim a base it never read.
-                settings["cloud"] = .object([
-                    "enabled": .bool(true),
-                    "url": .string(url),
-                    "email": .string(email),
-                    "shopId": .string(session.shopId),
-                    "token": .string(sealed),
-                    "keyset": .object(keyset),
-                    "lastServerRev": .number(0),
-                    "verified": .bool(session.verified),
-                    "role": .string(session.role),
-                ])
-                root["settings"] = .object(settings)
-                // A refusal may have been the sign-in that just ran out: every
-                // page the cloud refused is owed one fresh try (republishAfterSignIn).
-                for r in Self.rows(root, "printLog") {
-                    guard case .object(let o) = r, let id = Self.recordId(r),
-                          let fields = PortalRepublish.afterSignIn(o) else { continue }
-                    StoreWriter.changeRecord(&root, collection: "printLog", id: id) { fields.apply(to: &$0) }
-                }
-            }
-
-            cloudDek = dek
-            cloudLockedByShop = false
-            // A new token: a refused sign-in is over, and sync starts again.
-            let wasRefused = cloudNeedsSignIn
-            cloudNeedsSignIn = false
-            // Kept on this Mac, so the next launch does not ask again.
-            await keepCloudKey(dek, keyset: keyset, shopId: session.shopId)
-            if case .locked = syncStatus { syncStatus = .idle }
-            if case .needsSignIn = syncStatus { syncStatus = .idle }
-            // What was kept while the sign-in was refused goes up now.
-            if wasRefused { bookChanged() }
-            Telemetry.feature(.cloudSignedIn, in: self)
-            await load(source)
-            // ── A KEY ONLY THIS BOOK HOLDS GOES TO THE CLOUD ──────────────
-            //
-            // The server sent none, and the book's has just been proven with
-            // the passphrase. A server with no keyset cannot hand the key to
-            // the NEXT device — a phone stops at "no keyset" and never syncs —
-            // so it is published now, only if the cloud truly has none
-            // (`KeysetPublisher`), and then the book is sent: a keyset with
-            // nothing behind it is a shop that restores to empty.
-            var published = false
-            if !fromServer, session.role != "viewer" {
-                do {
-                    let connection = CloudReader.Connection(url: url, shopId: session.shopId, storedToken: sealed)
-                    let web = CloudReader.session
-                    published = try await KeysetPublisher.publishIfAbsent(
-                        connection, token: session.token, keyset: keyset) { try await web.data(for: $0) } == .published
-                } catch {
-                    cloudProblem = words.callIt("mac.cloud_key_not_published") + " "
-                        // Every error is CustomStringConvertible, so the old cast
-                        // always took `description`: NSError's debug dump for a
-                        // failed request. `ErrorText.plain` keeps a Khayt error's
-                        // own description and gives Foundation's its sentence.
-                        + ErrorText.plain(error)
-                }
-                if published { await sendToCloud() }
-            }
-            // An "off" that was waiting for exactly this (frame H) goes now,
-            // not at the next quarter-hour check: the person has just done
-            // what the banner asked, and the other computers are still offline.
-            if networkSwitchUnsentOff != nil { Task { await self.checkNetworkSwitch() } }
+            let published = try await completeCloudSignIn(build: build, url: url, email: email, session: session,
+                                                          keyset: keyset, dek: dek, fromServer: fromServer)
             moveNotices = fromServer || published
                 ? [words.callIt("mac.cloud_signed_in")] + (published ? [words.callIt("mac.cloud_key_published")] : [])
                 : [words.callIt("mac.cloud_signed_in"), words.callIt("mac.cloud_key_local")]
@@ -466,6 +403,365 @@ extension Shop {
             cloudProblem = words.callIt("mac.cloud_signin_failed") + " "
                 + ((error as? LocalizedError)?.errorDescription ?? self.said(error))
         }
+    }
+
+    // MARK: - A forgotten sync passphrase: the recovery key (Figma 402:151)
+
+    /// Why a recovery was refused: the desktop's codes (main.js `hub:cloud-recover`)
+    /// plus the sheet's own `mismatch`. Each is said with the desktop's words.
+    enum RecoverRefusal: String, Error, Equatable, CaseIterable {
+        case wrongKey = "wrong_key", tooShort = "too_short", noRecovery = "no_recovery"
+        case ownerOnly = "owner_only", changed, notSaved = "not_saved", mismatch
+        /// The shop is switched off the internet: said as the switch says it, not as a network error.
+        case offline
+
+        var wordKey: String {
+            switch self {
+            case .wrongKey: "cloud.recover_wrong"
+            case .tooShort: "cloud.recover_short"
+            case .noRecovery: "cloud.recover_none"
+            case .ownerOnly: "cloud.recover_owner_only"
+            case .changed: "cloud.recover_changed"
+            case .notSaved: "cloud.recover_not_saved"
+            case .mismatch: "cloud.recover_mismatch"
+            case .offline: "cloud.recover_not_saved"  // recoverCloud says the switch's own sentence
+            }
+        }
+    }
+
+    /// What the sheet refuses before anything is sent: an empty key, a new
+    /// passphrase under six characters, two passphrases that differ (the
+    /// desktop's order, renderer/settings.js).
+    nonisolated static func recoverTyped(key: String, passphrase: String, again: String) -> RecoverRefusal? {
+        if key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .wrongKey }
+        if passphrase.utf16.count < SyncRecovery.passphraseMin { return .tooShort }
+        if passphrase != again { return .mismatch }
+        return nil
+    }
+
+    /// The new keyset, the data key it opens, and whether the keyset was the
+    /// server's (false: the book's, put up because the cloud had none).
+    typealias Recovered = (keyset: [String: JSONValue], dek: Data, fromServer: Bool)
+
+    /// The server's keyset, re-wrapped and put back: `GET /keyset` (with its
+    /// version), `SyncRecovery.recover`, `PUT /keyset` with If-Match. A 412
+    /// (changed since it was read: another computer added a slot) is read
+    /// again and re-wrapped ONCE, then said as `changed`; never a loop.
+    ///
+    /// Re-wrapped from the SERVER's keyset, not the book's (another computer
+    /// may have added a slot), and the book's only when the server has none.
+    /// Then the cloud is read once more just before the PUT: a keyset another
+    /// device published meanwhile is never overwritten (the cloud's PUT has no
+    /// condition for "still none"), and is taken as a 412 would be.
+    ///
+    /// Nothing is written here but the one PUT; the book is untouched.
+    static func recoverKeyset(_ connection: CloudReader.Connection, token: String,
+                              bookKeyset: [String: JSONValue]?, recoveryKey: String,
+                              newPassphrase: String,
+                              fetch: (URLRequest) async throws -> (Data, URLResponse)) async
+        -> Result<Recovered, RecoverRefusal> {
+        for attempt in 0..<2 {
+            let read: (keyset: [String: JSONValue]?, version: String?)
+            switch await readKeyset(connection, token: token, fetch: fetch) {
+            case .failure(let refused): return .failure(refused)
+            case .success(let r): read = r
+            }
+            var next: (keyset: [String: JSONValue], dek: Data)
+            switch await recoverOffMain(keyset: read.keyset ?? bookKeyset ?? [:], recoveryKey: recoveryKey,
+                                        newPassphrase: newPassphrase) {
+            case .failure(let refused): return .failure(refused)
+            case .success(let r): next = r
+            }
+            // khayt-cloud sends a version (an ETag, #258) and honours If-Match,
+            // so this is for a server that does not (an older or self-hosted
+            // one): with no version to send, the keyset is read once more right
+            // before the write: one that changed meanwhile (a slot another
+            // device added, or a keyset where there was none) is taken as a
+            // 412 would be, never overwritten.
+            if read.version == nil {
+                switch await readKeyset(connection, token: token, fetch: fetch) {
+                case .failure(let refused):
+                    next.dek.resetBytes(in: 0..<next.dek.count); return .failure(refused)
+                case .success(let now) where now.keyset != read.keyset:
+                    next.dek.resetBytes(in: 0..<next.dek.count)
+                    if attempt == 0 { continue }
+                    return .failure(.changed)
+                case .success: break
+                }
+            }
+            do {
+                var put = try CloudReader.request(connection, token: token, method: "PUT", tail: "/keyset")
+                put.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                if let version = read.version { put.setValue("\"\(version)\"", forHTTPHeaderField: "If-Match") }
+                put.httpBody = try JSONEncoder().encode(JSONValue.object(["keyset": .object(next.keyset)]))
+                let (_, response) = try await fetch(put)
+                switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+                case 200: return .success((next.keyset, next.dek, read.keyset != nil))
+                case 412 where attempt == 0:
+                    next.dek.resetBytes(in: 0..<next.dek.count); continue
+                case 412: next.dek.resetBytes(in: 0..<next.dek.count); return .failure(.changed)
+                case 403: next.dek.resetBytes(in: 0..<next.dek.count); return .failure(.ownerOnly)
+                default: next.dek.resetBytes(in: 0..<next.dek.count); return .failure(.notSaved)
+                }
+            } catch {
+                next.dek.resetBytes(in: 0..<next.dek.count)
+                return .failure(error is OutboundBlocked ? .offline : .notSaved)
+            }
+        }
+        return .failure(.changed)
+    }
+
+    /// `GET /keyset`: the server's keyset (nil when it has none) and its version.
+    /// A `keyset` that is there but not an object is no recovery slot at all
+    /// (the desktop takes any truthy value and refuses it), never the book's.
+    static func readKeyset(_ connection: CloudReader.Connection, token: String,
+                           fetch: (URLRequest) async throws -> (Data, URLResponse)) async
+        -> Result<(keyset: [String: JSONValue]?, version: String?), RecoverRefusal> {
+        do {
+            let ask = try CloudReader.request(connection, token: token, method: "GET", tail: "/keyset")
+            let (data, response) = try await fetch(ask)
+            let http = response as? HTTPURLResponse
+            switch http?.statusCode ?? 0 {
+            case 200:
+                guard case .object(let body)? = try? JSONDecoder().decode(JSONValue.self, from: data) else {
+                    return .failure(.notSaved)
+                }
+                let version = SyncRecovery.version(etag: http?.value(forHTTPHeaderField: "ETag"), body: body)
+                switch body["keyset"] {
+                case .object(let k)?: return .success((k, version))
+                case nil, .null?, .bool(false)?, .number(0)?, .string("")?: return .success((nil, version))
+                default: return .failure(.noRecovery)
+                }
+            case 204: return .success((nil, nil))
+            case 403: return .failure(.ownerOnly)
+            default: return .failure(.notSaved)
+            }
+        } catch {
+            return .failure(error is OutboundBlocked ? .offline : .notSaved)
+        }
+    }
+
+    /// `POST /v1/logout` (khayt-cloud #271): the request that ends the
+    /// session a refused recovery opened. `{ shopId }` and the fresh token.
+    /// The gate is asked here, as for every signed request.
+    nonisolated static func revokeRequest(_ connection: CloudReader.Connection, token: String) throws -> URLRequest {
+        var base = connection.url
+        while base.hasSuffix("/") { base.removeLast() }
+        guard let url = URL(string: base + "/v1/logout"), url.scheme == "https" else {
+            throw CloudReader.Failure.badAddress(connection.url)
+        }
+        try OutboundGate.shared.require(.cloud)
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(JSONValue.object(["shopId": .string(connection.shopId)]))
+        return request
+    }
+
+    /// Ends the session, once and quietly: what was refused is already said,
+    /// and a session the cloud could not end still expires on its own. The
+    /// token goes nowhere else and is not kept.
+    static func revokeSession(_ connection: CloudReader.Connection, token: String,
+                              fetch: (URLRequest) async throws -> (Data, URLResponse)) async {
+        guard let request = try? revokeRequest(connection, token: token) else { return }
+        _ = try? await fetch(request)
+    }
+
+    /// `revokeSession` without holding up the refusal on the sheet.
+    static func endRefusedSession(_ connection: CloudReader.Connection, token: String) {
+        let web = CloudReader.session
+        Task(priority: .utility) {
+            await revokeSession(connection, token: token) { try await web.data(for: $0) }
+        }
+    }
+
+    /// `SyncRecovery.recover` off the main actor: it runs scrypt twice, and a
+    /// server may set its cost up to `Kdf`'s ceiling, so the sheet would freeze.
+    nonisolated static func recoverOffMain(keyset: [String: JSONValue], recoveryKey: String,
+                                           newPassphrase: String) async
+        -> Result<(keyset: [String: JSONValue], dek: Data), RecoverRefusal> {
+        await Task.detached(priority: .userInitiated) {
+            do {
+                return .success(try SyncRecovery.recover(keyset: keyset, recoveryKey: recoveryKey,
+                                                         newPassphrase: newPassphrase))
+            } catch SyncRecovery.Failure.tooShort {
+                return .failure(.tooShort)
+            } catch SyncRecovery.Failure.noRecovery {
+                return .failure(.noRecovery)
+            } catch {
+                return .failure(.wrongKey)
+            }
+        }.value
+    }
+
+    /// Sign in with the recovery key and a new sync passphrase (Figma 402:151,
+    /// the desktop's `hub:cloud-recover`). The account signs in; the recovery
+    /// key opens the data key; the new passphrase wraps it; the cloud takes
+    /// the new keyset FIRST; and only then is this Mac signed in, exactly as
+    /// `signInToCloud` would be. Any refusal changes nothing on this Mac.
+    ///
+    /// The key and the passphrases are used and not kept, logged or counted:
+    /// they are never put in `cloudProblem`, `moveNotices` or telemetry.
+    ///
+    /// A refusal after the login ends the session it opened (`revokeSession`,
+    /// POST /v1/logout, khayt-cloud #271): its token was never stored, and is
+    /// not left live on the server either.
+    ///
+    /// → true only when this Mac is signed in with the new passphrase: the
+    /// sheet closes on that, never on `cloudProblem` being empty.
+    @discardableResult
+    func recoverCloud(url: String, email: String, password: String, recoveryKey: String,
+                      newPassphrase: String, again: String) async -> Bool {
+        guard permitted("cloud", "edit") else { return false }
+        // A second Return while the first is still at the cloud: one recovery, not two.
+        guard !cloudBusy else { return false }
+        cloudProblem = nil
+        if let refused = Self.recoverTyped(key: recoveryKey, passphrase: newPassphrase, again: again) {
+            cloudProblem = words.callIt(refused.wordKey); return false
+        }
+        cloudBusy = true
+        defer { cloudBusy = false }
+        guard let build = source.build, let engine else {
+            cloudProblem = words.callIt("mac.move_sample"); return false
+        }
+        let session: CloudSignIn.Session
+        do {
+            session = try await CloudSignIn.logIn(url: url, email: email, password: password, engine: engine)
+        } catch let blocked as OutboundBlocked {
+            cloudProblem = outboundSentence(blocked); return false
+        } catch let failure as CloudSignIn.Failure {
+            cloudProblem = failure.errorDescription ?? String(describing: failure); return false
+        } catch {
+            cloudProblem = words.callIt("mac.cloud_signin_failed") + " " + ErrorText.plain(error); return false
+        }
+        var book: [String: JSONValue]?
+        if case .object(let k)? = cloudKeyset() { book = k }
+        // No stored token is needed to build the two requests: the fresh one signs them.
+        let connection = CloudReader.Connection(url: url, shopId: session.shopId, storedToken: "")
+        let web = CloudReader.session
+        switch await Self.recoverKeyset(connection, token: session.token, bookKeyset: book, recoveryKey: recoveryKey,
+                                        newPassphrase: newPassphrase, fetch: { try await web.data(for: $0) }) {
+        case .failure(.offline):
+            // Offline: nothing can reach the cloud, so there is no session to end from here.
+            // Asked again for the switch's own reason (off here, opted out, still starting).
+            do {
+                try OutboundGate.shared.require(.cloud)
+                cloudProblem = words.callIt(RecoverRefusal.notSaved.wordKey)
+            } catch let blocked as OutboundBlocked {
+                cloudProblem = outboundSentence(blocked)
+            } catch {
+                cloudProblem = words.callIt(RecoverRefusal.notSaved.wordKey)
+            }
+            return false
+        case .failure(let refused):
+            cloudProblem = words.callIt(refused.wordKey)
+            Self.endRefusedSession(connection, token: session.token)
+            return false
+        case .success(let next):
+            do {
+                // The cloud has this keyset now, so there is nothing to publish.
+                _ = try await completeCloudSignIn(build: build, url: url, email: email, session: session,
+                                                  keyset: next.keyset, dek: next.dek, fromServer: true)
+                moveNotices = [words.callIt("cloud.recover_done")]
+                // The book's keyset went up because the cloud had none: the
+                // book goes with it, or the cloud holds a key to nothing.
+                // A send that fails says so in the main window; the recovery is done.
+                if !next.fromServer { await sendToCloud() }
+                return true
+            } catch {
+                // The cloud took the new passphrase, but this Mac could not save
+                // its sign-in: signing in with the NEW passphrase finishes it.
+                cloudProblem = words.callIt("mac.cloud_recover_saved_not_here")
+                return false
+            }
+        }
+    }
+
+    /// What a sign-in does once the data key is open: the token sealed, the
+    /// book's `settings.cloud` written, the key kept on this Mac, the book
+    /// read again, and the book's keyset published when the cloud has none.
+    /// Shared by the passphrase (`signInToCloud`) and the recovery key
+    /// (`recoverCloud`), so the two write the same thing. Called only after
+    /// everything that can refuse has passed: NOTHING before it is saved.
+    /// → whether the book's keyset was published here.
+    private func completeCloudSignIn(build: StoreReader.Build, url: String, email: String,
+                                     session: CloudSignIn.Session, keyset: [String: JSONValue],
+                                     dek: Data, fromServer: Bool) async throws -> Bool {
+        // Both callers ask permitted("cloud", "edit") before anything else.
+        // lock: callers — signInToCloud, recoverCloud
+        let sealed = try await Secrets.seal(session.token, for: build)
+
+        try await StoreWriter.updateOffMain(build) { root in
+            var settings = Self.settings(root)
+            // `lastServerRev: 0` on purpose, exactly as the other app writes
+            // it: this machine has seen nothing from the server yet, and a
+            // carried-over rev would let a push claim a base it never read.
+            settings["cloud"] = .object([
+                "enabled": .bool(true),
+                "url": .string(url),
+                "email": .string(email),
+                "shopId": .string(session.shopId),
+                "token": .string(sealed),
+                "keyset": .object(keyset),
+                "lastServerRev": .number(0),
+                "verified": .bool(session.verified),
+                "role": .string(session.role),
+            ])
+            root["settings"] = .object(settings)
+            // A refusal may have been the sign-in that just ran out: every
+            // page the cloud refused is owed one fresh try (republishAfterSignIn).
+            for r in Self.rows(root, "printLog") {
+                guard case .object(let o) = r, let id = Self.recordId(r),
+                      let fields = PortalRepublish.afterSignIn(o) else { continue }
+                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { fields.apply(to: &$0) }
+            }
+        }
+
+        cloudDek = dek
+        cloudLockedByShop = false
+        // A new token: a refused sign-in is over, and sync starts again.
+        let wasRefused = cloudNeedsSignIn
+        cloudNeedsSignIn = false
+        // Kept on this Mac, so the next launch does not ask again.
+        await keepCloudKey(dek, keyset: keyset, shopId: session.shopId)
+        if case .locked = syncStatus { syncStatus = .idle }
+        if case .needsSignIn = syncStatus { syncStatus = .idle }
+        // What was kept while the sign-in was refused goes up now.
+        if wasRefused { bookChanged() }
+        Telemetry.feature(.cloudSignedIn, in: self)
+        await load(source)
+        // ── A KEY ONLY THIS BOOK HOLDS GOES TO THE CLOUD ──────────────
+        //
+        // The server sent none, and the book's has just been proven with
+        // the passphrase. A server with no keyset cannot hand the key to
+        // the NEXT device — a phone stops at "no keyset" and never syncs —
+        // so it is published now, only if the cloud truly has none
+        // (`KeysetPublisher`), and then the book is sent: a keyset with
+        // nothing behind it is a shop that restores to empty.
+        var published = false
+        if !fromServer, session.role != "viewer" {
+            do {
+                let connection = CloudReader.Connection(url: url, shopId: session.shopId, storedToken: sealed)
+                let web = CloudReader.session
+                published = try await KeysetPublisher.publishIfAbsent(
+                    connection, token: session.token, keyset: keyset) { try await web.data(for: $0) } == .published
+            } catch {
+                cloudProblem = words.callIt("mac.cloud_key_not_published") + " "
+                    // Every error is CustomStringConvertible, so the old cast
+                    // always took `description`: NSError's debug dump for a
+                    // failed request. `ErrorText.plain` keeps a Khayt error's
+                    // own description and gives Foundation's its sentence.
+                    + ErrorText.plain(error)
+            }
+            if published { await sendToCloud() }
+        }
+        // An "off" that was waiting for exactly this (frame H) goes now,
+        // not at the next quarter-hour check: the person has just done
+        // what the banner asked, and the other computers are still offline.
+        if networkSwitchUnsentOff != nil { Task { await self.checkNetworkSwitch() } }
+        return published
     }
 
     /// Ask the cloud to email a reset code.
@@ -570,7 +866,8 @@ extension Shop {
             // comparison built from those would report thirty-one as missing.
             let mine = await Shop.readBookOffMain(build.storeURL)
             let collections = (try? await engine.storeCollections()) ?? []
-            cloudCheck = CloudCompare.compare(here: mine, there: folded.store,
+            let cloudBook = await LedgerDoor.quarantined(folded.store).book
+            cloudCheck = CloudCompare.compare(here: mine, there: cloudBook,
                                               collections: collections, cloudRev: reply.rev,
                                               chain: folded.chain, applied: folded.applied)
             // Asked here rather than on the send, so a shop is told about a
@@ -578,9 +875,10 @@ extension Shop {
             // will not carry it.
             cloudSettingsStay = (try? await engine.changesToSend(local: mine, server: folded.store))?
                 .settingsDiffer ?? false
+            noteCloudReadAccepted()
         } catch let failure as CloudReader.Failure {
-            if case .unauthorised = failure { cloudNeedsSignIn = true }
-            cloudProblem = words.cloudFailure(failure)
+            if case .unauthorised = failure { await noteCloudRefused() }
+            else { cloudProblem = words.cloudFailure(failure) }
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
         } catch let locked as Secrets.Failure {
@@ -638,6 +936,14 @@ extension Shop {
         guard let build = source.build, let dek = cloudDek, let engine = await engineForSync() else {
             cloudProblem = words.callIt("mac.move_sample"); return
         }
+        // ── A SHOP WAITING TO BE DELETED IS READ-ONLY (cloud #268) ────────
+        //
+        // Every write answers 423 while it waits. Asking anyway, every tick, put
+        // "Khayt Cloud answered 423" on screen every few seconds. Paused here
+        // instead, by the shared rule: nothing is sent, the edits stay in the
+        // book, and the deletion is re-asked every 30 minutes so a cancel
+        // elsewhere resumes the sync.
+        if await cloudPushesPaused() { return }
         do {
             let connection = try CloudReader.connection(settingsDict)
             let token = try await Secrets.open(connection.storedToken, for: build)
@@ -678,11 +984,13 @@ extension Shop {
 
             let collections = (try? await engine.storeCollections()) ?? []
             guard !outbox.isEmpty else {
+                noteCloudReadAccepted()
+                let cloudBook = await LedgerDoor.quarantined(folded.store).book
                 await cloudAgrees(build: build, shopId: connection.shopId, engine: engine,
-                                  book: mine, cloud: folded.store, restored: restorePending)
+                                  book: mine, cloud: cloudBook, restored: restorePending)
                 // Nothing to do is not a failure. Show the fresh comparison so
                 // the screen stops offering a button that would do nothing.
-                cloudCheck = CloudCompare.compare(here: mine, there: folded.store,
+                cloudCheck = CloudCompare.compare(here: mine, there: cloudBook,
                                                   collections: collections, cloudRev: reply.rev,
                                                   chain: folded.chain, applied: folded.applied)
                 return
@@ -749,23 +1057,31 @@ extension Shop {
             // memory is dropped and the next pull is cold.
             if let sent = cloudSent, sent.wholeStore {
                 forgetCloud()
-            } else if let sent = cloudSent {
+            }
+            // Compared as the pull compares (#3237 review LOW): the cloud's book through the door, so
+            // a skipped row reads the same after a send as after a pull. The memory keeps it whole.
+            let afterBook = await LedgerDoor.quarantined(after.store).book
+            if let sent = cloudSent, !sent.wholeStore {
                 rememberCloud(shopId: connection.shopId, rev: sent.rev, store: after.store)
                 await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
-                                        book: mine, cloud: after.store)
+                                        book: mine, cloud: afterBook)
             }
             // Carried up: the restored book is the cloud's now, and from here
             // the ordinary rule applies to it again.
             if restorePending, cloudSent != nil { RestoreGuard.clear(for: build.storeURL) }
-            cloudCheck = CloudCompare.compare(here: mine, there: after.store,
+            if cloudSent != nil { noteCloudAccepted() }
+            cloudCheck = CloudCompare.compare(here: mine, there: afterBook,
                                               collections: collections,
                                               cloudRev: cloudSent?.rev ?? reply.rev,
                                               chain: folded.chain + 1,
                                               applied: folded.applied + after.applied)
         } catch let failure as CloudWriter.Failure {
-            if failure == .unauthorised {
-                cloudNeedsSignIn = true
-                cloudProblem = words.callIt("mac.cloud_sign_in_again")
+            if case .shopDeleting(let deleteAfter) = failure {
+                await noteShopDeleting(deleteAfter: deleteAfter)
+            } else if failure == .unauthorised {
+                // Sign in again, unless the shop's remembered deletion date has passed and the
+                // deletion check is refused too (CloudShopDeletionRule).
+                await noteCloudRefused()
             } else {
                 cloudProblem = failure.description
             }
@@ -773,8 +1089,8 @@ extension Shop {
             // rather than leave a table that no longer describes anything.
             if case .moved = failure { cloudCheck = nil }
         } catch let failure as CloudReader.Failure {
-            if case .unauthorised = failure { cloudNeedsSignIn = true }
-            cloudProblem = words.cloudFailure(failure)
+            if case .unauthorised = failure { await noteCloudRefused() }
+            else { cloudProblem = words.cloudFailure(failure) }
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
         } catch let locked as Secrets.Failure {
@@ -849,10 +1165,19 @@ extension Shop {
             // shared rule is told what this Mac last agreed on, so an edit
             // made here and overwritten is reported rather than lost quietly.
             var marker = liveRestoreMarker(build)
+            // THE DOOR (Mac audit M3): the cloud's ledger rows judged in quarantine before they are
+            // merged: an invalid or oversized row is left out and named, the round never refused.
+            let pulledDoor = await LedgerDoor.quarantined(folded.store)
             await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
             let keepAt = SyncLosses.fileURL(for: build.storeURL)
             var report: KhaytEngine.Merged?
             var losses: [SyncLoss] = []
+            // A job reversed elsewhere gives its gift-card money back here, in the merge's write (#3243);
+            // the first pull for this shop also passes over the whole book's unsettled jobs, once.
+            let giftSweep = !giftSweepDone(settingsDict)
+            let shopToday = Self.localDay()
+            var giftSaid: [GiftCardHostRestore.Said] = []
+            var giftBook: [String: JSONValue] = [:]
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
@@ -870,13 +1195,25 @@ extension Shop {
                     marker = held
                 }
                 let before = root
-                let merged = try await engine.mergeFromCloud(local: root, server: folded.store)
+                let merged = try await engine.mergeFromCloud(local: root, server: pulledDoor.book)
                 let taken = SyncLosses.compute(before: before, after: merged.store, conflicts: merged.conflicts)
                 losses = overridden + taken
                 try SyncLosses.keep(losses, at: keepAt)
-                root = merged.store
+                var store = merged.store
+                // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): the merge kept every number the
+                // book held (write-once); a phone's job naming THIS Mac is numbered here, on arrival,
+                // and each kept or given number is stamped so it goes on up to the cloud.
+                // Only the jobs THIS merge applied (`touched`), owed to this Mac, as the desktop's
+                // afterMerge: a job this Mac held waiting while away may have been numbered meanwhile
+                // by a computer standing in for it (Dev Hub for Turki, Dec 21). Dated by this moment.
+                try await Self.numberAfterMerge(&store, merged: merged, engine: engine)
+                giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
+                                                           now: Date(), today: shopToday)
+                root = store
+                giftBook = store
                 report = merged
             }
+            if giftSweep { markGiftSweepDone(settingsDict) }
             if let marker { try? RestoreGuard.save(marker, for: build.storeURL) }
             // A viewer can never push, so it can never carry the restore up:
             // held once, and then the ordinary rule.
@@ -884,23 +1221,27 @@ extension Shop {
                 restoreHoldNote = words.callIt("mac.restore_hold_read_only")
             }
             cloudPulled = report
+            noteCloudReadAccepted()
             announceSyncLosses(losses, file: keepAt)
+            noteLedgerSkipped(pulledDoor.refused, idRefused: report?.idRefused, shop: connection.shopId)
             await load(source)
+            sayGiftHostRestores(giftSaid, book: giftBook)
+            announceVoidedNumbers(report?.settledNumberIds ?? [])
 
             // Say what is true now rather than what was true before: compare
             // the book as it stands against the store that was just folded in.
             let mine = await Shop.readBookOffMain(build.storeURL)
             let collections = (try? await engine.storeCollections()) ?? []
             await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
-                                    book: mine, cloud: folded.store)
-            cloudCheck = CloudCompare.compare(here: mine, there: folded.store,
+                                    book: mine, cloud: pulledDoor.book)
+            cloudCheck = CloudCompare.compare(here: mine, there: pulledDoor.book,
                                               collections: collections, cloudRev: reply.rev,
                                               chain: folded.chain, applied: folded.applied)
         } catch let refusal as StoreWriter.Refusal {
             cloudProblem = refusal.description
         } catch let failure as CloudReader.Failure {
-            if case .unauthorised = failure { cloudNeedsSignIn = true }
-            cloudProblem = words.cloudFailure(failure)
+            if case .unauthorised = failure { await noteCloudRefused() }
+            else { cloudProblem = words.cloudFailure(failure) }
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
         } catch let locked as Secrets.Failure {
@@ -936,11 +1277,16 @@ extension Shop {
         // baseline is installed first, a copy of everything taken is written
         // to `sync-conflicts/` before the book is replaced, and the window
         // says so. (A pending restore was already made to win by `sendToCloud`.)
+        // THE DOOR (Mac audit M3), as on the pull: quarantine, never a refusal.
+        let door = await LedgerDoor.quarantined(server)
         await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
         let keepAt = SyncLosses.fileURL(for: build.storeURL)
         var merged: KhaytEngine.Merged?
         var losses: [SyncLoss] = []
         var book: [String: JSONValue] = [:]
+        let giftSweep = !giftSweepDone(settingsDict)
+        let shopToday = Self.localDay()
+        var giftSaid: [GiftCardHostRestore.Said] = []
         // lock: system — cloud sync, after a merge the person (or auto-sync) started; the push sends what is already in the book.
         try await StoreWriter.update(
             storeURL: build.storeURL,
@@ -949,18 +1295,28 @@ extension Shop {
             recordingDeletes: false
         ) { root in
             let before = root
-            let out = try await engine.mergeFromCloud(local: root, server: server)
+            let out = try await engine.mergeFromCloud(local: root, server: door.book)
             losses = try Self.keepLosses(before: before, merged: out, at: keepAt)
-            root = out.store
+            // The gift-card money for a job reversed elsewhere goes back here too (#3243), and is sent.
+            var store = out.store
+            // Phone jobs naming this Mac numbered on arrival, as on a pull (`numberArrivals`).
+            try await Self.numberAfterMerge(&store, merged: out, engine: engine)
+            giftSaid = Self.restoreGiftCardsAfterMerge(before: before, merged: &store, sweep: giftSweep,
+                                                       now: Date(), today: shopToday)
+            root = store
             merged = out
-            book = out.store
+            book = store
         }
+        if giftSweep { markGiftSweepDone(settingsDict) }
         guard let report = merged else {
             throw CloudWriter.Failure.malformed("the merge produced nothing to send")
         }
         cloudPulled = report
         announceSyncLosses(losses, file: keepAt)
+        noteLedgerSkipped(door.refused, idRefused: report.idRefused, shop: connection.shopId)
         await load(source)
+        sayGiftHostRestores(giftSaid, book: book)
+        announceVoidedNumbers(report.settledNumberIds)
 
         // MASKED, and this is the last thing before it is sealed. The desktop's
         // renderer is handed a store whose secrets are already masks; this app
@@ -1133,6 +1489,17 @@ extension Shop {
             syncTask?.cancel()
             syncStatus = .needsSignIn
             noteSync("refused: sign in again; not retrying")
+            return
+        }
+        // WAITING TO BE DELETED (a 423): not a failure, and no backoff. Asked
+        // again at the 30-minute re-check, or at its date if that comes first
+        // (CloudShopDeletionRule.resumeIn); the edits stay in the book.
+        let resume = CloudShopDeletionRule.resumeIn(cloudDeletionMemo, now: Date())
+        if resume > 0, let problem = cloudProblem {
+            syncStatus = .failing(problem)
+            noteSync("paused: shop waiting to be deleted")
+            syncFailures = 0
+            scheduleSync(after: .seconds(Int(min(resume, CloudShopDeletionRule.recheck).rounded(.up)) + 1))
             return
         }
         if let problem = cloudProblem {

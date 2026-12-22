@@ -141,19 +141,42 @@ enum BoundedProcess {
         /// while a read it raced has the bytes in hand and not yet kept.
         private let reading = NSLock()
 
+        /// Set by `finish`, under `reading`: from then on only `finish` reads the pipe.
+        private var finished = false
+
         func attach(_ h: FileHandle) {
             handle = h
+            // NEVER A BLOCKING READ (Dec 10): `finish` holds `reading` for its whole drain, so a
+            // handler must not be able to sit in a read that waits for more. `availableData` can
+            // block on a pipe that woke with nothing (a spurious wake), so the descriptor is
+            // non-blocking and the handler reads with read(2) until the pipe is empty for now.
+            let fd = h.fileDescriptor
+            let flags = fcntl(fd, F_GETFL)
+            if flags >= 0 { _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK) }
             h.readabilityHandler = { [self] h in
                 reading.lock(); defer { reading.unlock() }
-                let chunk = h.availableData
-                BoundedProcess.afterChunkForTests?()
-                if chunk.isEmpty {
-                    h.readabilityHandler = nil
-                    lock.lock(); sawEnd = true; lock.unlock()
-                    ended.signal()
+                // A handler that was already on its way when `finish` cleared it must not take bytes
+                // out of the pipe after `finish` drained it: they would be read and never kept.
+                if finished { return }
+                var buffer = [UInt8](repeating: 0, count: 64 << 10)
+                while true {
+                    let n = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+                    if n > 0 {
+                        BoundedProcess.afterChunkForTests?()
+                        keepChunk(Data(buffer[0..<n]))
+                        continue
+                    }
+                    if n == 0 {
+                        // End of file: every writer has let go.
+                        h.readabilityHandler = nil
+                        lock.lock(); sawEnd = true; lock.unlock()
+                        ended.signal()
+                    } else if errno == EINTR {
+                        continue
+                    }
+                    // EAGAIN: nothing more for now; the next wake reads it.
                     return
                 }
-                keepChunk(chunk)
             }
         }
 
@@ -182,10 +205,22 @@ enum BoundedProcess {
         /// there — and only then is the rest drained without blocking. No
         /// time-based give-up, and a grandchild still holding the pipe still
         /// cannot hold this up.
+        ///
+        /// ── AND NO READ STARTS AFTER IT (Dec 10, merge-group run 48442229976) ──
+        ///
+        /// Waiting for the read under way was not enough: a handler invocation
+        /// already scheduled when the handler was cleared could START after that
+        /// wait, take the last words out of the pipe while the drain below found
+        /// it empty, and keep them only after `data` was read — stderr EMPTY
+        /// again, under load, with no grace. So the drain runs holding `reading`
+        /// and marks the sink `finished`: a handler that runs later reads nothing,
+        /// and every byte goes through exactly one reader. The program has exited,
+        /// so all it wrote is already in the pipe for the drain to take.
         func finish() {
             guard let h = handle else { return }
             h.readabilityHandler = nil
-            reading.lock(); reading.unlock()
+            reading.lock(); defer { reading.unlock() }
+            finished = true
             lock.lock(); let done = sawEnd; lock.unlock()
             if !done {
                 let fd = h.fileDescriptor

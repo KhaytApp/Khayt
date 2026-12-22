@@ -55,6 +55,7 @@ extension Snapshot {
         display.tileSize = .medium
         let project = work.appending(path: "two-plates.3mf")
         try? twoPlateProject(at: project)
+        linkForScene(shop, work)
         let rows = stage3bRows(shop.libraryRows, project: project)
         shop.pretendLibrary(rows)
         shop.libraryRows = rows
@@ -141,6 +142,23 @@ extension Snapshot {
         shop.clearLibraryFilter()
         await shop.load(.sample)
         await settle()
+    }
+
+    /// The scene's folder linked and confirmed on this Mac, IN MEMORY only:
+    /// the book's list and this Mac's trust, as picking it would leave them
+    /// (#3394 hardening), so the two-plate project opens through the same
+    /// gate as a shop's linked model. The folder is a temp one under
+    /// /private/var, so the system list here is "/" alone. Nothing is written.
+    static func linkForScene(_ shop: Shop, _ dir: URL) {
+        let path = dir.standardizedFileURL.path
+        var settings = shop.settingsDict
+        var library: [String: JSONValue] = [:]
+        if case .object(let l)? = settings["printLibrary"] { library = l }
+        library["linked"] = .array([.string(path)])
+        settings["printLibrary"] = .object(library)
+        shop.settingsValue = .object(settings)
+        shop.linkedSystemFolders = .init(exact: ["/"], tree: [], around: [])
+        shop.linkedTrustCache = (Shop.linkedTrustInMemory, LinkedTrust(version: 1, folders: [path], adopted: true))
     }
 
     /// The sample's rows with Kings 1–3 stacked (1 on top), Kings 4 and 5

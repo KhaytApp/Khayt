@@ -275,7 +275,7 @@ async function testHueForge(window) {
 // Convert at save (Nov 2 2026): a quote for a client who pays in another
 // currency says under the total what it will be saved as, and is saved in it.
 async function testClientCurrencyQuote(window) {
-  const r = await window.evaluate(() => {
+  const r = await window.evaluate(async () => {
     const out = {};
     settings.mode = 'professional'; applyMode();
     settings.currency = 'SAR';
@@ -293,7 +293,8 @@ async function testClientCurrencyQuote(window) {
     out.lineText = line ? line.textContent : '';
     out.sarTotal = lastQuote ? lastQuote.total : null;
     const before = printLog.length;
-    logPrint(true);
+    // Saving waits for main to give the quote its number (#3178: one allocator), so it is awaited.
+    await logPrint(true);
     const job = printLog[0];
     out.saved = printLog.length === before + 1;
     out.currency = job && job.currency;

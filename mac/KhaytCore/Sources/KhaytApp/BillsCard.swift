@@ -28,10 +28,10 @@ struct BillsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CapsLabel(shop.words.callIt("po.ap_record"), tint: Role.text3, size: 9)
+                CapsLabel(shop.words.callIt("po.ap_record"), tint: Role.text3)
                 Spacer()
                 Text(shop.words.counting(bills.count, "mac.orders_word"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
                 ForEach(bills) { order in
@@ -50,7 +50,7 @@ struct BillsCard: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(order.itemName).lineLimit(1)
-                    Text(said).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(said).font(TypeScale.caption()).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 if order.hasBill {

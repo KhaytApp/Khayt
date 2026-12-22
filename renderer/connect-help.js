@@ -21,7 +21,8 @@ const NO_PHONE_MS = 60 * 1000;
 const SEEN_KEY = 'khayt.firewallNoticeSeen.v1';
 
 const tr = (k, p) => (typeof global.t === 'function' ? global.t(k, p) : k);
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// The html`` tag escapes every value (lib/html-tag.js loads first in both windows; required under Node).
+const html = (global.KhaytHtml || require('../lib/html-tag.js')).html;
 
 /** 'win32', 'darwin', 'linux'… as the preload says it, else read off the document's class. */
 function platform() {
@@ -64,15 +65,15 @@ function overlayFor(id) {
 function firewallNotice() {
   return new Promise((resolve) => {
     const ov = overlayFor('firewallNoticeOverlay');
-    const steps = ['fwn.step1', 'fwn.step2', 'fwn.step3'].map((k, i) => `<li><span class="cc-n" dir="ltr">${i + 1}</span><span>${esc(tr(k))}</span></li>`).join('');
-    ov.innerHTML = `<div class="modal modal-form cc-dialog" role="dialog" aria-modal="true" aria-labelledby="fwnTitle" style="max-width:560px;">
-      <div class="modal-header"><h3 id="fwnTitle">${esc(tr('fwn.title'))}</h3></div>
+    const steps = ['fwn.step1', 'fwn.step2', 'fwn.step3'].map((k, i) => html`<li><span class="cc-n" dir="ltr">${i + 1}</span><span>${tr(k)}</span></li>`);
+    ov.innerHTML = html`<div class="modal modal-form cc-dialog" role="dialog" aria-modal="true" aria-labelledby="fwnTitle" style="max-width:560px;">
+      <div class="modal-header"><h3 id="fwnTitle">${tr('fwn.title')}</h3></div>
       <div class="modal-body">
-        <p class="cc-p">${esc(tr('fwn.body'))}</p>
+        <p class="cc-p">${tr('fwn.body')}</p>
         <ol class="cc-steps">${steps}</ol>
-        <p class="cc-muted">${esc(tr('fwn.cancel_note', { path: [tr('nav.settings'), tr('lan.phones_title'), tr('cc.link')].join(' › ') }))}</p>
+        <p class="cc-muted">${tr('fwn.cancel_note', { path: [tr('nav.settings'), tr('lan.phones_title'), tr('cc.link')].join(' › ') })}</p>
       </div>
-      <div class="modal-footer"><span style="flex:1"></span><button type="button" class="btn primary" data-cc-act="continue">${esc(tr('fwn.continue'))}</button></div>
+      <div class="modal-footer"><span style="flex:1"></span><button type="button" class="btn primary" data-cc-act="continue">${tr('fwn.continue')}</button></div>
     </div>`;
     const done = () => { ov.remove(); resolve(); };
     ov.querySelector('[data-cc-act="continue"]').addEventListener('click', done);
@@ -93,27 +94,27 @@ function noneYetHtml(openedAt, everAsked, kind, now) {
   if (everAsked || !openedAt) return '';
   if ((now == null ? Date.now() : now) - openedAt < NO_PHONE_MS) return '';
   const slicer = kind === 'slicer';
-  return `<div class="cc-none-yet" role="status">
-      <b>${esc(tr(slicer ? 'ca.pair_none_yet' : 'pp.none_yet'))}</b>
-      <span>${esc(tr(slicer ? 'ca.pair_none_yet_sub' : 'pp.none_yet_sub'))}</span>
-      <button type="button" class="cc-link" data-connect-help="${slicer ? 'slicer' : 'phone'}">${esc(tr(slicer ? 'cc.link_slicer' : 'cc.link'))} <span class="dir-glyph-inline" aria-hidden="true">→</span></button>
+  return html`<div class="cc-none-yet" role="status">
+      <b>${tr(slicer ? 'ca.pair_none_yet' : 'pp.none_yet')}</b>
+      <span>${tr(slicer ? 'ca.pair_none_yet_sub' : 'pp.none_yet_sub')}</span>
+      <button type="button" class="cc-link" data-connect-help="${slicer ? 'slicer' : 'phone'}">${tr(slicer ? 'cc.link_slicer' : 'cc.link')} <span class="dir-glyph-inline" aria-hidden="true">→</span></button>
     </div>`;
 }
 
 /** The link, as Settings and Connected apps draw it. */
 function linkHtml(kind) {
   const slicer = kind === 'slicer';
-  return `<button type="button" class="cc-link" data-connect-help="${slicer ? 'slicer' : 'phone'}">${esc(tr(slicer ? 'cc.link_slicer' : 'cc.link'))}</button>`;
+  return html`<button type="button" class="cc-link" data-connect-help="${slicer ? 'slicer' : 'phone'}">${tr(slicer ? 'cc.link_slicer' : 'cc.link')}</button>`;
 }
 
 /** C's firewall step for the computer it is on. */
 function firewallStepHtml(plat) {
   if (plat === 'win32') {
-    return `<p>${esc(tr('cc.fw_win'))}</p>
-      <div><button type="button" class="btn small" data-cc-act="firewall">${esc(tr('cc.fw_btn'))}</button></div>`;
+    return html`<p>${tr('cc.fw_win')}</p>
+      <div><button type="button" class="btn small" data-cc-act="firewall">${tr('cc.fw_btn')}</button></div>`;
   }
-  if (plat === 'darwin') return `<p>${esc(tr('cc.fw_mac'))}</p>`;
-  return `<p>${esc(tr('cc.fw_other'))}</p>`;
+  if (plat === 'darwin') return html`<p>${tr('cc.fw_mac')}</p>`;
+  return html`<p>${tr('cc.fw_other')}</p>`;
 }
 
 /** C · the steps. `kind`: 'phone' (default) or 'slicer'. `address`: host:port, when known. */
@@ -121,17 +122,17 @@ function helpHtml(kind, address, plat) {
   const slicer = kind === 'slicer';
   const addr = address ? `⁦${address}⁩` : '';
   const intro = addr ? tr(slicer ? 'cc.intro_slicer' : 'cc.intro', { address: addr }) : tr('cc.intro_plain');
-  const cause = (n, head, body) => `<section class="cc-cause"><h4><span class="cc-n" dir="ltr">${n}</span> ${esc(tr(head))}</h4>${body}</section>`;
-  return `<div class="modal modal-form cc-dialog" role="dialog" aria-modal="true" aria-labelledby="ccTitle" style="max-width:620px;">
-    <div class="modal-header"><h3 id="ccTitle">${esc(tr(slicer ? 'cc.title_slicer' : 'cc.title'))}</h3></div>
+  const cause = (n, head, body) => html`<section class="cc-cause"><h4><span class="cc-n" dir="ltr">${n}</span> ${tr(head)}</h4>${body}</section>`;
+  return html`<div class="modal modal-form cc-dialog" role="dialog" aria-modal="true" aria-labelledby="ccTitle" style="max-width:620px;">
+    <div class="modal-header"><h3 id="ccTitle">${tr(slicer ? 'cc.title_slicer' : 'cc.title')}</h3></div>
     <div class="modal-body">
-      <p class="cc-p">${esc(intro)}</p>
+      <p class="cc-p">${intro}</p>
       ${cause(1, 'cc.fw_head', firewallStepHtml(plat))}
-      ${cause(2, slicer ? 'cc.wifi_head_slicer' : 'cc.wifi_head', `<p>${esc(tr(slicer ? 'cc.wifi_body_slicer' : 'cc.wifi_body'))}</p>`)}
-      ${cause(3, 'cc.vpn_head', `<p>${esc(tr(slicer ? 'cc.vpn_body_slicer' : 'cc.vpn_body'))}</p>`)}
-      <p class="cc-muted">${esc(tr('cc.footer'))}</p>
+      ${cause(2, slicer ? 'cc.wifi_head_slicer' : 'cc.wifi_head', html`<p>${tr(slicer ? 'cc.wifi_body_slicer' : 'cc.wifi_body')}</p>`)}
+      ${cause(3, 'cc.vpn_head', html`<p>${tr(slicer ? 'cc.vpn_body_slicer' : 'cc.vpn_body')}</p>`)}
+      <p class="cc-muted">${tr('cc.footer')}</p>
     </div>
-    <div class="modal-footer"><span style="flex:1"></span><button type="button" class="btn primary" data-cc-act="close">${esc(tr('common.close'))}</button></div>
+    <div class="modal-footer"><span style="flex:1"></span><button type="button" class="btn primary" data-cc-act="close">${tr('common.close')}</button></div>
   </div>`;
 }
 
@@ -142,7 +143,7 @@ async function openHelp(kind) {
     address = u && u.ok ? String(u.url || '').replace(/^https?:\/\//, '').replace(/\/+$/, '') : '';
   } catch (_) { address = ''; }
   const ov = overlayFor('connectHelpOverlay');
-  ov.innerHTML = helpHtml(kind, address, platform());
+  ov.innerHTML = html`${helpHtml(kind, address, platform())}`;
   const close = () => ov.remove();
   ov.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cc-act]');

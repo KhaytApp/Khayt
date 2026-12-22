@@ -23,7 +23,7 @@ struct ClientValueTable: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("an.client_ltv"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
 
@@ -34,7 +34,7 @@ struct ClientValueTable: View {
                 let share = report.totals.topShare
                 Text(words.callIt("mac.cv_share",
                                   ["pct": .number((share * 100).rounded())]))
-                    .font(.callout)
+                    .font(TypeScale.body())
                     .foregroundStyle(share >= 0.4 ? Khayt.attention : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -56,13 +56,13 @@ struct ClientValueTable: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(row.name).font(.callout).lineLimit(1)
+                            Text(row.name).font(TypeScale.body()).lineLimit(1)
                             Line(shop: shop, row: row)
                         }
                         Spacer(minLength: 8)
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(Money.text(row.value, shop.currency))
-                                .font(.callout.weight(.medium)).monospacedDigit()
+                                .font(TypeScale.body(weight: .medium)).monospacedDigit()
                             // The bar is the comparison. A column of figures
                             // makes a reader measure the gap between the first
                             // and the fourth; a bar has already done it.
@@ -74,7 +74,7 @@ struct ClientValueTable: View {
                                 .growsToItsReading(row.value / widest, from: .trailing)
                         }
                         Text("\(row.jobs)")
-                            .font(.caption).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             .foregroundStyle(.secondary)
                             .frame(width: 26, alignment: .trailing)
                             .help(words.callIt("an.op_jobs"))
@@ -101,7 +101,7 @@ struct ClientValueTable: View {
                              + " " + words.callIt("mac.cv_in_flight"))
             }
             return Text(parts.joined(separator: " · "))
-                .font(.caption)
+                .font(TypeScale.caption())
                 // Amber only for the ones a shop should do something about.
                 .foregroundStyle(row.quiet ? Khayt.attention : .secondary)
                 .lineLimit(1)

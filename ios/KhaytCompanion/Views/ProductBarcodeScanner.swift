@@ -36,11 +36,7 @@ struct ProductBarcodeScanner: View {
             }
             .navigationTitle(L10n.tr("barcode.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.tr("common.cancel")) { dismiss() }
-                }
-            }
+            .guardsUnsavedChanges(typed, cancel: "common.cancel")
         }
     }
 

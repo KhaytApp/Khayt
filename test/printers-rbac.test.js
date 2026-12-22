@@ -423,7 +423,8 @@ test('every field writer (updateStoreOnDisk / persistLanStoreUpdate) that touche
     'lib/lan-server.js': ['ApiTokens.markUsed',                       // an API token's lastUsedAt
       'LanOwed.',                                                     // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
       'EB.addRefusal',                                                // READS settings only (filed VAT returns) to refuse a phone expense; writes expenses
-      'PinPhoneGrace.stamp'],                                         // settings.lanApi.pinPhonesUntil, ONCE, never later (item 67)
+      'PinPhoneGrace.stamp',                                          // settings.lanApi.pinPhonesUntil, ONCE, never later (item 67)
+      'phoneDeltas.reviewedIds'],                                     // READS settings.plugins only (POST /api/store/deltas); settings is never phone-writable
     'lib/main/quote-link-keys-ipc.js': ['settings.quoteLinkKey'],
     'lib/main/quote-pay-link-sign.js': ['settings.quotePayLink'],
   };

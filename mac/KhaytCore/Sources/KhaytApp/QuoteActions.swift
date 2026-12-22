@@ -12,7 +12,7 @@ struct JobPaperButtons: View {
         ForEach(KhaytEngine.ShopPaper.allCases, id: \.self) { kind in
             Button(shop.words.callIt(Shop.paperTitleKey(kind))) { shop.showPaper(kind, for: job.id) }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
         }
     }
 }
@@ -57,23 +57,23 @@ struct QuoteActions: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .font(.callout)
+        .font(TypeScale.body())
         Button(shop.words.callIt("ord.revise_quote") + "\u{2026}") {
             Task { await shop.reviseQuote(job.id) }
         }
         .buttonStyle(.link)
-        .font(.callout)
+        .font(TypeScale.body())
         .disabled(!shop.canMoveJobs)
         if shop.hasQuoteRevisions(job.id) {
             Button(QuoteActions.historyTitle(shop, job.id)) { shop.showQuoteRevisions(job.id) }
                 .buttonStyle(.link)
-                .font(.callout)
+                .font(TypeScale.body())
         }
         Button(shop.words.callIt("quote.reject") + "\u{2026}", role: .destructive) {
             shop.rejectQuote(job.id)
         }
         .buttonStyle(.link)
-        .font(.callout)
+        .font(TypeScale.body())
         .disabled(!shop.canMoveJobs || !shop.lockAllows("orders", "delete"))
     }
 

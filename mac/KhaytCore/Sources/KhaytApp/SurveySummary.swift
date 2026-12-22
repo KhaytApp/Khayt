@@ -21,7 +21,7 @@ struct SurveySummaryCard: View {
         let words = shop.words
         VStack(alignment: .leading, spacing: 10) {
             Text(words.callIt("an.nps_title"))
-                .font(.system(size: 10, weight: .semibold))
+                .font(TypeScale.label(weight: .semibold))
                 .textCase(.uppercase).tracking(Words.spaced(0.6))
                 .foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 22) {
@@ -35,7 +35,7 @@ struct SurveySummaryCard: View {
                 ForEach(summary.spread) { bar in
                     HStack(spacing: 8) {
                         Text(verbatim: words.numeral(bar.stars) + "★")
-                            .font(.caption).monospacedDigit()
+                            .font(TypeScale.caption()).monospacedDigit()
                             .frame(width: 26, alignment: .trailing)
                         GeometryReader { box in
                             ZStack(alignment: .leading) {
@@ -47,16 +47,16 @@ struct SurveySummaryCard: View {
                         }
                         .frame(height: 8)
                         Text(verbatim: words.numeral(bar.pct) + "%")
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
                             .frame(width: 40, alignment: .trailing)
                         Text(verbatim: "(" + words.numeral(bar.count) + ")")
-                            .font(.caption).monospacedDigit().foregroundStyle(Khayt.faint)
+                            .font(TypeScale.caption()).monospacedDigit().foregroundStyle(Khayt.faint)
                             .frame(width: 36, alignment: .leading)
                     }
                 }
             }
             Text(words.callIt("mac.sv_nps_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -64,9 +64,9 @@ struct SurveySummaryCard: View {
     private func figure(_ value: String, _ key: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: value)
-                .font(.title2.weight(.semibold)).monospacedDigit()
+                .font(TypeScale.title(weight: .semibold)).monospacedDigit()
                 .foregroundStyle(tint)
-            Text(shop.words.callIt(key)).font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt(key)).font(TypeScale.caption()).foregroundStyle(.secondary)
         }
     }
 

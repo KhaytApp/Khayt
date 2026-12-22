@@ -7,8 +7,8 @@
  *     activity — all worded from lib/order-next-step.js.
  *   - Start printing moves the job (through the app's own status rule) and the
  *     page redraws with the next step after it.
- *   - A quote: Send quote is primary, Take job is beside it, and Paid and
- *     Owing read "—".
+ *   - A quote: Send quote is primary, Take job is beside it, and its money
+ *     reads Quote total with no Paid or Owing rows (C1, Figma 294:151).
  *   - Back closes the page; the old job editor is untouched.
  *
  * Run: npm run test:e2e:jobpage
@@ -130,7 +130,10 @@ try {
   ok(/Take job/.test(await text('#jobPage .jp-steps')), 'Take job is beside it');
   const qMoney = await text('#jobPage .jp-grid .jp-card:nth-child(2)');
   await shot('job-page-quote');
-  ok(/Paid\s*—/.test(qMoney) && /Owing\s*—/.test(qMoney), 'Paid and Owing read "—" on a quote');
+  // C1 (Figma 294:151, the quote state): the headline IS the quote total, and a quote has no Paid or
+  // Owing rows at all — nothing is owed until it becomes a job, which the note says.
+  ok(/Quote total/.test(qMoney) && !/\bPaid\b/.test(qMoney) && !/\bOwing\b/.test(qMoney)
+    && /Nothing is owed on a quote/.test(qMoney), `a quote: Quote total, no Paid or Owing rows, and the note (${qMoney.replace(/\s+/g, ' ').slice(0, 160)})`);
 
   // A job taken in USD at 3.75: its parts' 75 SAR of cost reads 20 USD.
   await window.click('#jobPage [data-jp="back"]');

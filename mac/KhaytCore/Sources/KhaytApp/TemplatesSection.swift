@@ -16,14 +16,14 @@ struct TemplatesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(shop.words.callIt("wa.settings_section")).font(.headline)
+            Text(shop.words.callIt("wa.settings_section")).font(TypeScale.title())
             Text(shop.words.callIt("wa.settings_hint"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(TypeScale.caption()).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if shop.messageTemplates.isEmpty {
                 Text(shop.words.callIt("wa.no_templates_hint"))
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(TypeScale.body()).foregroundStyle(.secondary)
             } else {
                 ForEach(shop.messageTemplates) { template in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -34,9 +34,9 @@ struct TemplatesSection: View {
                                 Text(shop.whatsAppMilestoneName(template.milestone)
                                      + (template.lang.isEmpty ? ""
                                         : " · " + shop.words.callIt("mac.wa_lang_" + template.lang)))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(TypeScale.caption()).foregroundStyle(.secondary)
                             }
-                            Text(template.body).font(.caption).foregroundStyle(.secondary)
+                            Text(template.body).font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .lineLimit(1).truncationMode(.tail)
                         }
                         Spacer()

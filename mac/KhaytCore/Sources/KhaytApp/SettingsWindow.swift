@@ -253,9 +253,9 @@ struct SaveBar: View {
         HStack {
             if let problem = shop.settingsProblem {
                 Label(problem, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Khayt.attention).font(.callout).lineLimit(2)
+                    .foregroundStyle(Khayt.attention).font(TypeScale.body()).lineLimit(2)
             } else if let note = shop.settingsNote, !dirty {
-                Text(note).foregroundStyle(.secondary).font(.callout)
+                Text(note).foregroundStyle(.secondary).font(TypeScale.body())
             }
             Spacer()
             Button(shop.words.callIt("mac.revert"), action: revert).disabled(!dirty)
@@ -486,7 +486,7 @@ struct ShopPane: View {
                         Spacer()
                     }
                     Text(shop.words.callIt("mac.logo_accepts"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // Asked before Remove: no undo, and the file it came from may
@@ -514,7 +514,7 @@ struct ShopPane: View {
                     HStack(spacing: 8) {
                         ForEach(Draft.days, id: \.self) { day in
                             VStack(spacing: 2) {
-                                Text(shop.words.callIt("day." + day)).font(.caption).foregroundStyle(.secondary)
+                                Text(shop.words.callIt("day." + day)).font(TypeScale.caption()).foregroundStyle(.secondary)
                                 // `.labelsHidden()`, or the empty label still
                                 // claims a Form's label column and shoves the
                                 // field to the right of it — which is why every
@@ -543,7 +543,7 @@ struct ShopPane: View {
                         LatinField(text: $draft.pickupMapUrl, placeholder: "https://", monospaced: false)
                     }
                     Text(shop.words.callIt("mac.pickup_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } header: { Text(shop.words.callIt("mac.pickup_title")) }
 
@@ -712,12 +712,12 @@ struct PricingPane: View {
                         }.labelsHidden()
                         .disabled(!draft.enableVat)
                     }
-                    Text(shop.words.callIt("pnl.vat_filing_hint")).font(.callout).foregroundStyle(.secondary)
+                    Text(shop.words.callIt("pnl.vat_filing_hint")).font(TypeScale.body()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     // The arithmetic on a round number, because inclusive and
                     // exclusive both look plausible and differ by the tax on
                     // every order.
-                    Text(example).font(.callout).foregroundStyle(.secondary)
+                    Text(example).font(TypeScale.body()).foregroundStyle(.secondary)
                     // ZATCA Phase 2 e-invoicing is a Professional feature, and the
                     // other app hides it from a Simple shop.
                     if shop.has("zatca") {
@@ -748,7 +748,7 @@ struct PricingPane: View {
                                            // in Settings is: "Khayt's 0.18" said nothing
                                            // about what 0.18 was.
                                            ["rate": .string(defaultElecRate.map { Money.text($0, shop.currency) } ?? "")]))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -784,7 +784,7 @@ struct PricingPane: View {
                                 .monospacedDigit()
                         }
                         Text(shop.words.callIt("mac.points_explains"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                 }
                 // The tiers the programme climbs, with their own Save — the
@@ -880,7 +880,7 @@ struct TeamPane: View {
                 Section { LockSection(shop: shop) }
                 Section {
                     Text(shop.words.callIt("sm.gated_title", ["feature": .string(shop.words.callIt("mac.nav_team"))]))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(TypeScale.body()).foregroundStyle(.secondary)
                     Button(shop.words.callIt("sm.gated_switch")) {
                         Task { await shop.chooseMode("professional") }
                     }
@@ -998,7 +998,7 @@ struct InvoicesPane: View {
                         }.labelsHidden()
                     }
                     if zatcaOn {
-                        Text(shop.words.callIt("set.inv_bilingual_zatca")).font(.callout).foregroundStyle(.secondary)
+                        Text(shop.words.callIt("set.inv_bilingual_zatca")).font(TypeScale.body()).foregroundStyle(.secondary)
                     } else if draft.invoiceBilingual != "single" {
                         row(shop.words.callIt("set.inv_second_lang")) {
                             Picker("", selection: $draft.invoiceSecondLang) {
@@ -1032,7 +1032,7 @@ struct InvoicesPane: View {
                     ForEach(shop.contentFields(["invTerms"]), id: \.key) { field in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(field.label).foregroundStyle(.secondary)
-                            TextEditor(text: binding(field.key)).frame(height: 60).font(.body)
+                            TextEditor(text: binding(field.key)).frame(height: 60).font(TypeScale.body())
                                 .multilineTextAlignment(field.textAlignment(appIsRTL: appIsRTL))
                         }
                     }
@@ -1061,7 +1061,7 @@ struct InvoicesPane: View {
                     }
                 }
                 Section(shop.words.callIt("set.payment_instructions")) {
-                    TextEditor(text: $draft.paymentInstructions).frame(height: 70).font(.body)
+                    TextEditor(text: $draft.paymentInstructions).frame(height: 70).font(TypeScale.body())
                 }
                 // The shop's payment link and pay-later providers, from Online.
                 // Each saves itself, as it did there.
@@ -1321,7 +1321,7 @@ struct GeneralPane: View {
                 Section(shop.words.callIt("set.appearance")) {
                     Toggle(shop.words.callIt("set.classic_shell"), isOn: $classicShell)
                     Text(shop.words.callIt("set.classic_shell_why"))
-                        .font(.caption)
+                        .font(TypeScale.caption())
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1354,7 +1354,7 @@ struct GeneralPane: View {
                             WidgetFeed.shared.update(shop: shop)
                         }))
                     Text(shop.words.callIt("mac.mac_digits_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     UpdateToggles(shop: shop)
                     Toggle(shop.words.callIt("mac.menu_bar"), isOn: $menuBar)
@@ -1384,7 +1384,7 @@ struct GeneralPane: View {
                     Toggle(shop.words.callIt(PrintNoticeKind.failed.toggleKey), isOn: $notifyFailed)
                     Toggle(shop.words.callIt(PrintNoticeKind.paused.toggleKey), isOn: $notifyPaused)
                     Text(shop.words.callIt("mac.mbp_notify_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     // SWITCHING THIS OFF HAS TO UNDO IT.
                     //
@@ -1398,7 +1398,7 @@ struct GeneralPane: View {
                             else { Spotlight.shared.forget() }
                         }
                     Text(shop.words.callIt("mac.spotlight_note"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 // ── HOW MUCH OF THE APP THE SHOP WANTS ────────────────────
                 //
@@ -1410,7 +1410,7 @@ struct GeneralPane: View {
                 // other app's pills write it straight onto the settings too.
                 Section(shop.words.callIt("set.experience")) {
                     Text(shop.words.callIt("set.mode_subtitle"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Picker("", selection: Binding(
                         get: { shop.mode },
@@ -1423,7 +1423,7 @@ struct GeneralPane: View {
                     .labelsHidden()
                     .disabled(!shop.canWrite)
                     Text(shop.words.callIt("set.mode_changed_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     // What Simple actually takes away, said out loud. The other
                     // app draws a whole tier comparison here; this names the
@@ -1431,7 +1431,7 @@ struct GeneralPane: View {
                     // person switching is about to notice.
                     if shop.mode == "simple" {
                         Text(shop.words.callIt("mac.simple_hides"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -1523,7 +1523,7 @@ struct PreferencesPane: View {
                             .multilineTextAlignment(.trailing).frame(width: 90)
                     }
                     Text(shop.words.callIt("mac.est_wall_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     row(shop.words.callIt("mac.est_waste")) {
                         TextField("", value: $draft.wastePct, format: .number.locale(Money.digits).precision(.fractionLength(0)))
@@ -1532,7 +1532,7 @@ struct PreferencesPane: View {
                     // Said here rather than left to be wondered about: the
                     // missing field is missing on purpose.
                     Text(shop.words.callIt("mac.est_rate_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Section(shop.words.callIt("mac.library")) {
@@ -1547,7 +1547,7 @@ struct PreferencesPane: View {
                     // this on without being told that finds out during its next
                     // four-hundred-file import.
                     Text(shop.words.callIt("set.risk_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 LibraryLocationSettings(shop: shop)
@@ -1604,6 +1604,8 @@ struct AssistantPane: View {
     @State private var chosen: KhaytEngine.AiProvider?
     @State private var addressProblem: String?
     @State private var hasStoredKey = false
+    /// What the shop's key has spent this month (`AiSpendSection`), asked by the Form.
+    @State private var aiSpend: KhaytEngine.AiSpend?
 
     private var providerLabel: String {
         chosen?.label ?? providers.first { $0.id == draft.provider }?.label ?? draft.provider
@@ -1615,7 +1617,7 @@ struct AssistantPane: View {
                 Section {
                     Toggle(shop.words.callIt("set.ai_master"), isOn: $draft.enabled)
                     Text(shop.words.callIt("set.ai_hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -1645,7 +1647,7 @@ struct AssistantPane: View {
                                     .disabled(!draft.enabled)
                                 if f.sendsCustomerData {
                                     Text(shop.words.callIt("set.ai_pii_badge"))
-                                        .font(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
+                                        .font(TypeScale.caption()).padding(.horizontal, 5).padding(.vertical, 1)
                                         .background(Khayt.attention.opacity(0.16), in: Capsule())
                                         .foregroundStyle(Khayt.attention)
                                 }
@@ -1653,18 +1655,18 @@ struct AssistantPane: View {
                             Text(shop.words.callIt("set.ai_sends_to",
                                                    ["provider": .string(providerLabel)])
                                  + " " + shop.words.callIt(f.sendsKey))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                             if f.needsConsent {
                                 Text(shop.words.callIt("set.ai_reconsent"))
-                                    .font(.caption).foregroundStyle(Khayt.attention)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             // On the features this app cannot perform yet, and
                             // only those. See `Shop.aiFeaturesOnThisMac`.
                             if !Shop.aiRunsHere(f.id) {
                                 Text(shop.words.callIt("mac.ai_elsewhere"))
-                                    .font(.caption).foregroundStyle(Khayt.note)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.note)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -1672,7 +1674,7 @@ struct AssistantPane: View {
                 }
 
                 // What the shop's key has spent this month, per feature.
-                AiSpendSection(shop: shop)
+                AiSpendSection(shop: shop, spend: aiSpend)
 
                 Section(shop.words.callIt("set.ai_provider")) {
                     row(shop.words.callIt("set.ai_provider")) {
@@ -1696,7 +1698,7 @@ struct AssistantPane: View {
                         }
                         if let addressProblem {
                             Text(addressProblem)
-                                .font(.caption).foregroundStyle(Khayt.attention)
+                                .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -1708,7 +1710,7 @@ struct AssistantPane: View {
                     }
                     if hasStoredKey && draft.key.isEmpty {
                         Toggle(shop.words.callIt("mac.ai_forget_key"), isOn: $draft.clearKey)
-                            .font(.caption)
+                            .font(TypeScale.caption())
                     }
                     row(shop.words.callIt("set.ai_model")) {
                         TextField("", text: $draft.model,
@@ -1731,7 +1733,7 @@ struct AssistantPane: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(shop.words.callIt("mac.mcp_share_names"))
                             Text(shop.words.callIt("mac.mcp_share_names_hint"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -1742,9 +1744,9 @@ struct AssistantPane: View {
                     if let mcp = Shop.mcpExecutable {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(shop.words.callIt("mac.mcp_where"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(TypeScale.caption()).foregroundStyle(.secondary)
                             Text(verbatim: mcp.path)
-                                .font(.caption.monospaced()).textSelection(.enabled)
+                                .font(TypeScale.caption().monospaced()).textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                             Button(shop.words.callIt("mac.mcp_copy_setup")) {
                                 NSPasteboard.general.clearContents()
@@ -1756,6 +1758,13 @@ struct AssistantPane: View {
                 }
             }
             .formStyle(.grouped)
+            // Loaded HERE, on a view that is always drawn, and handed down: a .task on the child's
+            // `Group { if … }` never ran while the `if` was false, which it always was before the load,
+            // so the section never appeared (TaskOnEmptyViewTests; measured in TaskAnchorTests).
+            .task(id: shop.settingsValue) {
+                guard let engine = shop.engine else { return }
+                aiSpend = try? await engine.aiSpend(settings: shop.settingsDict, now: Date())
+            }
             SaveBar(shop: shop, dirty: draft != original && addressProblem == nil,
                     save: { Task { await save() } },
                     revert: { draft = original; addressProblem = nil })
@@ -2070,7 +2079,7 @@ struct SlicersPane: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(slicer.name)
                                 Text(slicer.path)
-                                    .font(.caption).foregroundStyle(Khayt.faint)
+                                    .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                                     .lineLimit(1).truncationMode(.head)
                                     .help(slicer.path)
                             }
@@ -2098,10 +2107,10 @@ struct SlicersPane: View {
                     if let found {
                         Text(found == 0 ? shop.words.callIt("mac.slicers_none_found")
                              : shop.words.callIt("mac.slicers_found", ["n": .number(Double(found))]))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     Text(shop.words.callIt("mac.slicer_why"))
-                        .font(.caption).foregroundStyle(Khayt.faint)
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

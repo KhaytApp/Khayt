@@ -1,0 +1,401 @@
+{
+ "about": "What a phone's copy made from an OLDER baseRev replaced, kept beside the book (lib/lan-store-deltas.js staleReplacements; the Mac's SyncLosses.staleReplacements): a delta with a numeric baseRev, whose record here was at a higher numeric rev, and which the fold changed. `already`: keys (\"collection:id\") a merge conflict kept. expect: [{kind, collection, recordId, record, replacedBy}].",
+ "cases": [
+  {
+   "name": "the phone edited from rev 7; the book was at rev 8 and the phone's copy replaced it: kept",
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "paid": 100
+     }
+    ]
+   },
+   "after": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 9,
+      "status": "cancelled"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printLog",
+      "record": {
+       "id": "J1",
+       "rev": 9,
+       "status": "cancelled"
+      },
+      "baseRev": 7
+     }
+    ]
+   },
+   "expect": [
+    {
+     "kind": "replaced",
+     "collection": "printLog",
+     "recordId": "J1",
+     "record": {
+      "id": "J1",
+      "rev": 8,
+      "paid": 100
+     },
+     "replacedBy": {
+      "id": "J1",
+      "rev": 9,
+      "status": "cancelled"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the phone edited from the rev the book holds: nothing kept",
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8
+     }
+    ]
+   },
+   "after": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 9,
+      "status": "done"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printLog",
+      "record": {
+       "id": "J1",
+       "rev": 9,
+       "status": "done"
+      },
+      "baseRev": 8
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "no baseRev (an older phone): nothing kept here",
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8
+     }
+    ]
+   },
+   "after": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printLog",
+      "record": {
+       "id": "J1",
+       "rev": 9
+      }
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "a baseRev that is not a number: nothing kept here",
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8
+     }
+    ]
+   },
+   "after": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printLog",
+      "record": {
+       "id": "J1",
+       "rev": 9
+      },
+      "baseRev": "7"
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "the book's copy outranked the phone's and stayed: nothing was replaced",
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8
+     }
+    ]
+   },
+   "after": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printLog",
+      "record": {
+       "id": "J1",
+       "rev": 5
+      },
+      "baseRev": 4
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "a record new to the book: nothing to keep",
+   "before": {
+    "clients": []
+   },
+   "after": {
+    "clients": [
+     {
+      "id": "C9",
+      "rev": 1
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "clients",
+      "record": {
+       "id": "C9",
+       "rev": 1
+      },
+      "baseRev": 0
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "already kept (a tie the merge named): not kept twice",
+   "before": {
+    "clients": [
+     {
+      "id": "C1",
+      "rev": 3
+     }
+    ]
+   },
+   "after": {
+    "clients": [
+     {
+      "id": "C1",
+      "rev": 4,
+      "name": "x"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "clients",
+      "record": {
+       "id": "C1",
+       "rev": 4,
+       "name": "x"
+      },
+      "baseRev": 2
+     }
+    ]
+   },
+   "already": [
+    "clients:C1"
+   ],
+   "expect": []
+  },
+  {
+   "name": "the same record twice in one batch: kept once",
+   "before": {
+    "clients": [
+     {
+      "id": "C1",
+      "rev": 3
+     }
+    ]
+   },
+   "after": {
+    "clients": [
+     {
+      "id": "C1",
+      "rev": 5
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "clients",
+      "record": {
+       "id": "C1",
+       "rev": 4
+      },
+      "baseRev": 2
+     },
+     {
+      "collection": "clients",
+      "record": {
+       "id": "C1",
+       "rev": 5
+      },
+      "baseRev": 2
+     }
+    ]
+   },
+   "expect": [
+    {
+     "kind": "replaced",
+     "collection": "clients",
+     "recordId": "C1",
+     "record": {
+      "id": "C1",
+      "rev": 3
+     },
+     "replacedBy": {
+      "id": "C1",
+      "rev": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "a book rev that is not a number is no higher rev: nothing kept",
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": "8"
+     }
+    ]
+   },
+   "after": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printLog",
+      "record": {
+       "id": "J1",
+       "rev": 9
+      },
+      "baseRev": 7
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "two collections, one replaced over a newer copy and one not",
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "rev": 2
+     }
+    ]
+   },
+   "after": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 9
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "rev": 3
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printLog",
+      "record": {
+       "id": "J1",
+       "rev": 9
+      },
+      "baseRev": 6
+     },
+     {
+      "collection": "clients",
+      "record": {
+       "id": "C1",
+       "rev": 3
+      },
+      "baseRev": 2
+     }
+    ]
+   },
+   "expect": [
+    {
+     "kind": "replaced",
+     "collection": "printLog",
+     "recordId": "J1",
+     "record": {
+      "id": "J1",
+      "rev": 8
+     },
+     "replacedBy": {
+      "id": "J1",
+      "rev": 9
+     }
+    }
+   ]
+  }
+ ]
+}

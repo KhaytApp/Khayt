@@ -2,8 +2,12 @@ import SwiftUI
 import KhaytCore
 
 /// A credit note: how much, and why (signed frame 270:3 · B). The amount opens
-/// on what is left uncredited and can be no more; it is in the job's own
-/// currency. The Mac's `CreditNoteSheet`, on the phone.
+/// EMPTY, "Up to" what is left uncredited, and can be no more; crediting all
+/// of it is its own button, sent by name (`full`), as on the desktop (#3292,
+/// UI review Dec 13 item 7). It is in the job's own currency, typed and shown
+/// at its places (a KWD job's fils, JPY's whole yen: `state.places`, after
+/// #3513), and says so to the rule (`seenPlaces`), as the desktop does. The
+/// Mac's `CreditNoteSheet`, on the phone.
 struct CreditNoteSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
@@ -20,6 +24,8 @@ struct CreditNoteSheet: View {
     /// the room the next tap is judged against is the one on screen.
     @State private var state: InvoiceReversalState
     @State private var amount = ""
+    /// Credit in full was tapped and the box still holds what it filled in.
+    @State private var full = false
     @State private var reason = ""
     @State private var isSaving = false
     @State private var error: String?
@@ -35,14 +41,37 @@ struct CreditNoteSheet: View {
     }
 
     private var typed: Double? { SpoolDraft.price(amount) }
-    private var valid: Bool { (typed ?? 0) > 0 && (typed ?? 0) <= state.room + 0.005 }
+    private var valid: Bool { Self.mayIssue(typed: typed, room: state.room, full: full, places: state.places) }
+    private var roomText: String { Self.boxText(state.room, places: state.places) }
+    private func money(_ amount: Double) -> String { Money.text(amount, currency, places: state.places) }
+
+    /// What Credit in full puts in the box: what is left, at the job's places
+    /// (1.234 for a KWD job, never 1.23).
+    nonisolated static func boxText(_ room: Double, places: Int) -> String {
+        String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), room)
+    }
+
+    /// Save is on for Credit in full, or a typed amount from one unit at the
+    /// job's places (a cent; a KWD job's fils) up to what is left. The rule
+    /// rounds at those places: under half a unit is no amount.
+    nonisolated static func mayIssue(typed: Double?, room: Double, full: Bool, places: Int = 2) -> Bool {
+        let unit = InvoiceReversalState.unit(places)
+        if full { return room >= unit - 1e-9 }
+        guard let typed else { return false }
+        return typed >= unit * 0.5 - 1e-9 && !overRoom(typed: typed, room: room, places: places)
+    }
+
+    /// Above what is left (by half a unit or more): said in red, and Save stays off.
+    nonisolated static func overRoom(typed: Double?, room: Double, places: Int = 2) -> Bool {
+        (typed ?? 0) >= room + 0.5 * InvoiceReversalState.unit(places) - 1e-9
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(L10n.format("reversal.credit.ref", order.reference, order.displayTitle,
-                                     Money.text(state.price, currency)))
+                                     money(state.price)))
                         .font(.khayt(13.5, relativeTo: .subheadline))
                         .foregroundStyle(KhaytDesign.note)
                         .fixedSize(horizontal: false, vertical: true)
@@ -50,12 +79,13 @@ struct CreditNoteSheet: View {
                         V2Note(text: L10n.tr("reversal.credit.voided_meanwhile"))
                     } else if !state.hasInvoice {
                         V2Note(text: L10n.tr("reversal.credit.no_invoice_meanwhile"))
-                    } else if state.room < 0.01 {
+                    } else if state.room < state.unit - 1e-9 {
                         V2Note(text: L10n.tr("reversal.credit.nothing_left"))
                     } else {
                         V2FieldCard {
                             V2Field(label: L10n.format("reversal.credit.amount", currency ?? "")) {
-                                TextField(L10n.tr("reversal.credit.amount.plain"), text: $amount, prompt: Text(verbatim: "0.00"))
+                                TextField(L10n.tr("reversal.credit.amount.plain"), text: $amount,
+                                          prompt: Text(L10n.format("cn.up_to", money(state.room))))
                                     .keyboardType(.decimalPad)
                                     .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                             }
@@ -66,13 +96,23 @@ struct CreditNoteSheet: View {
                                     .font(.khayt(16, relativeTo: .body))
                             }
                         }
-                        V2Note(text: L10n.format("reversal.credit.room", Money.text(state.room, currency)),
-                               tone: (typed ?? 0) > state.room + 0.005 ? KhaytDesign.late : KhaytDesign.note)
+                        if Self.overRoom(typed: typed, room: state.room, places: state.places) {
+                            V2Note(text: L10n.format("cn.over_room", money(state.room)), tone: KhaytDesign.late)
+                                .accessibilityIdentifier("credit.over_room")
+                        } else {
+                            V2Note(text: L10n.format("reversal.credit.room", money(state.room)))
+                        }
                         if let error { V2Note(text: error, tone: KhaytDesign.late) }
                         V2PrimaryButton(title: L10n.tr("reversal.credit.generate"), busy: isSaving, disabled: !valid) {
                             Task { await save() }
                         }
+                        .accessibilityIdentifier("credit.generate")
                         .padding(.top, 4)
+                        V2SecondaryButton(title: L10n.tr("cn.credit_full"), disabled: isSaving || full) {
+                            amount = roomText
+                            full = true
+                        }
+                        .accessibilityIdentifier("credit.full")
                     }
                 }
                 .padding(16)
@@ -82,24 +122,31 @@ struct CreditNoteSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("reversal.credit.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
+            .guardsUnsavedChanges([amount, full, reason] as [AnyHashable], cancel: "common.close")
+            #if DEBUG
+            // `-KhaytCreditTyped <amount>|full` with `-KhaytReversal credit`: item 7's states, for screenshots.
+            .task {
+                guard let ask = UserDefaults.standard.string(forKey: "KhaytCreditTyped") else { return }
+                amount = ask == "full" ? roomText : ask
+                full = ask == "full"
             }
-            .onAppear {
-                amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), state.room)
-            }
+            #endif
+            // Typing after Credit in full makes it a typed amount again.
+            .onChange(of: amount) { _, now in if full && now != roomText { full = false } }
         }
     }
 
     private func save() async {
-        guard !isSaving, let typed, valid else { return }
+        guard !isSaving, valid else { return }
+        let sent = full ? state.room : (typed ?? 0)
         isSaving = true
         error = nil
         defer { isSaving = false }
         do {
-            let id = try await api.issueCreditNote(orderId: order.id, amount: min(max(0.01, typed), state.room),
+            let id = try await api.issueCreditNote(orderId: order.id, amount: min(sent, state.room),
                                                    reason: reason.trimmingCharacters(in: .whitespacesAndNewlines),
-                                                   seenRoom: state.room, currency: currency)
+                                                   seenRoom: state.room, seenPlaces: state.places,
+                                                   full: full, currency: currency)
             CompanionHaptics.success()
             dismiss()
             await onIssued(id)
@@ -108,14 +155,14 @@ struct CreditNoteSheet: View {
             // room that already holds it. Closed, and said on the job.
             CompanionHaptics.warning()
             dismiss()
-            await onStuck(stuck.localizedDescription)
+            await onStuck(ErrorWords.say(stuck))
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
             // The job as the book holds it now. A different room clears the
             // amount: the next note is typed against what is really left.
             if let now = await api.reversalState(orderId: order.id), now != state {
-                if abs(now.room - state.room) > 0.005 { amount = "" }
+                if abs(now.room - state.room) >= 0.5 * now.unit - 1e-9 || now.places != state.places { amount = ""; full = false }
                 state = now
             }
         }
@@ -181,9 +228,7 @@ struct VoidInvoiceSheet: View {
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr("reversal.void.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
-            }
+            .guardsUnsavedChanges([reason, logWaste] as [AnyHashable], cancel: "common.close")
             .task(id: order.id) { material = await api.voidMaterial(orderId: order.id) }
         }
     }
@@ -200,7 +245,7 @@ struct VoidInvoiceSheet: View {
             dismiss()
             await onVoided()
         } catch {
-            self.error = error.localizedDescription
+            self.error = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }

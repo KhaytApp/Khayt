@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 import KhaytCore
 @testable import KhaytCompanion
 
@@ -42,7 +43,8 @@ final class ManagerWritesTests: XCTestCase {
     private func client(role: String) -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
-        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode)
+        // Saved once: a second client in the same test must not save what the first one set.
+        if saved == nil { saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode) }
         s.host = RoleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
         s.pairedByCode = true; s.deviceRole = role
         return KhaytAPIClient(settings: s, protocols: [RoleMac.self], book: book)
@@ -103,6 +105,13 @@ final class ManagerWritesTests: XCTestCase {
                                                  values: ["x": .string("y")])
             }),
             ("edit sheet", { _ = try await api.editOrder(orderId: "J-1", fields: ["price": .number(9)]) }),
+            // A void and a credit note are the owner's (security review, Dec 9, LOW 5).
+            ("void invoice", { try await api.voidInvoice(orderId: "J-1", reason: "x", logWaste: false) }),
+            ("credit note", { try await api.issueCreditNote(orderId: "J-1", amount: 10, reason: "x", seenRoom: 10) }),
+            // A payment plan's writes are the owner's, as Record payment is (#3192 review).
+            ("plan save", { try await api.savePlan(orderId: "J-1", rows: [PlanRow(id: "P1", amount: 10, dueDate: "2027-01-01")]) }),
+            ("plan cover", { try await api.coverPlanRow(orderId: "J-1", rows: [], rowId: "P1") }),
+            ("plan record", { try await api.recordPlanRow(orderId: "J-1", rows: [], rowId: "P1", method: "cash", paidAt: "2026-12-09") }),
         ]
         for (name, edit) in edits {
             do {
@@ -122,7 +131,7 @@ final class ManagerWritesTests: XCTestCase {
     /// and the edit is kept, not dropped.
     func testAManagersStrandedEditIsRefusedInTheRolesWords() async throws {
         let api = client(role: "manager")
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
         await api.deliverPending()
         XCTAssertTrue(RoleMac.asked.contains("POST /api/store/deltas"))
         XCTAssertEqual(api.macRefused, L10n.tr("role.needs_owner_phone"))
@@ -139,7 +148,7 @@ final class ManagerWritesTests: XCTestCase {
     /// A signed 403 on the delta route is said, not retried silently.
     func testADeltaRefusedForTheRoleIsSaid() async throws {
         let api = client(role: "owner")
-        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
         await api.deliverPending()
         XCTAssertTrue(RoleMac.asked.contains("POST /api/store/deltas"), "the edit was sent")
         XCTAssertNotNil(api.macRefused, "the refusal reaches the screen")
@@ -188,9 +197,11 @@ extension ManagerWritesTests {
     func testAManagersPaymentIsTheMoneyReceived() async throws {
         let api = client(role: "manager")
         RoleMac.answers["POST /api/orders/J-1/payment"] = (200, #"{"ok":true,"paymentId":"pay_1"}"#)
-        try await api.recordPaymentReceived(orderId: "J-1", amount: 20.004, method: "card")
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 20.0044, method: "card")
         let paid = RoleMac.sent.last { $0.name == "POST /api/orders/J-1/payment" }
-        XCTAssertEqual(paid?.body, ["amount": .number(20), "method": .string("card")])
+        // Thousandths, not cents (#3509, lan-payment-places-vectors): the Mac
+        // keeps it to the job currency's places.
+        XCTAssertEqual(paid?.body, ["amount": .number(20.004), "method": .string("card")])
         XCTAssertNil(paid?.body["totalPaid"])
         XCTAssertTrue(RoleMac.asked.contains("GET /api/store"), "the Mac's copy was not pulled after")
         // #2975 read (LOW): the pull after did not come back (this stub has no
@@ -200,6 +211,18 @@ extension ManagerWritesTests {
         do {
             try await api.recordPaymentReceived(orderId: "J-1", amount: 0, method: "cash")
             XCTFail("nothing received was sent")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("pay.positive_only"))
+        }
+        XCTAssertFalse(RoleMac.sent.contains { $0.name == "POST /api/orders/J-1/payment" })
+        // A fils is money: the KWD vector's whole 10.345 goes as 10.345.
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 10.345, method: "cash", currency: "KWD")
+        XCTAssertEqual(RoleMac.sent.last { $0.name == "POST /api/orders/J-1/payment" }?.body["amount"], .number(10.345))
+        // Under half a fils is nothing received.
+        RoleMac.sent = []
+        do {
+            try await api.recordPaymentReceived(orderId: "J-1", amount: 0.0004, method: "cash")
+            XCTFail("under half a fils was sent")
         } catch {
             XCTAssertEqual(error.localizedDescription, L10n.tr("pay.positive_only"))
         }
@@ -470,6 +493,9 @@ extension ManagerWritesTests {
         let api = client(role: "manager")
         let path = "POST /api/orders/J-1/payment"
         RoleMac.answers[path] = (200, #"{"ok":true}"#)
+        // The first send's answer waits for the second send: the two overlap
+        // every time, so the test cannot pass or fail on load (Dev Hub, Dec 14).
+        RoleMac.holdUntil[path] = 2
         async let first: Void = api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
         async let second: Void = api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
         _ = try await (first, second)
@@ -513,11 +539,51 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var asked: [String] = []
     /// A route's answer, by "METHOD /path": (status, body).
     nonisolated(unsafe) static var answers: [String: (Int, String)] = [:]
+    /// A route's answer worked out from what the request carried (before `answers`).
+    nonisolated(unsafe) static var respond: [String: ([String: JSONValue]) -> (Int, String)] = [:]
     /// What each request carried, in order: its name, JSON body, Idempotency-Key.
     nonisolated(unsafe) static var sent: [(name: String, body: [String: JSONValue], key: String?)] = []
     /// The next request gets no answer at all (a lost reply).
     nonisolated(unsafe) static var dropNext = false
-    static func reset() { asked = []; answers = [:]; sent = []; dropNext = false }
+    /// The device key this Mac signs its answers to a SIGNED request with
+    /// (`x-khayt-reply-mac`, as `LanServer.signedForPhone`); nil signs nothing.
+    nonisolated(unsafe) static var signKey: Data?
+    /// Routes ("METHOD /path") whose answers go unsigned anyway (forged on the way).
+    nonisolated(unsafe) static var unsigned: Set<String> = []
+    /// Routes whose answers carry a reply MAC under the WRONG key (forged, not just stripped).
+    nonisolated(unsafe) static var wrongMac: Set<String> = []
+    /// Routes answered once with the Mac's signed `device-clock` 401 before their real answer.
+    nonisolated(unsafe) static var clockFirst: Set<String> = []
+    /// The nonce each request was signed with, in order.
+    nonisolated(unsafe) static var nonces: [(name: String, nonce: String)] = []
+    /// Routes whose answers are held until this many requests to them have
+    /// arrived: two sends that must overlap DO overlap, whatever the load.
+    /// After 5 s the held ones are answered anyway, so a send that never
+    /// comes fails the test instead of hanging it.
+    nonisolated(unsafe) static var holdUntil: [String: Int] = [:]
+    private static let heldLock = NSLock()
+    nonisolated(unsafe) private static var held: [String: [() -> Void]] = [:]
+    static func reset() {
+        asked = []; answers = [:]; respond = [:]; sent = []; dropNext = false; signKey = nil; unsigned = []
+        wrongMac = []; clockFirst = []; nonces = []; holdUntil = [:]
+        heldLock.withLock { held = [:] }
+    }
+
+    /// Answers now, or holds the answer until `holdUntil[name]` requests have come.
+    private static func answer(_ name: String, _ send: @escaping () -> Void) {
+        guard let need = holdUntil[name] else { return send() }
+        let ready: [() -> Void]? = heldLock.withLock {
+            held[name, default: []].append(send)
+            guard held[name]!.count >= need else { return nil }
+            defer { held[name] = nil }
+            return held[name]
+        }
+        if let ready { ready.forEach { $0() }; return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
+            let late = heldLock.withLock { defer { held[name] = nil }; return held[name] ?? [] }
+            late.forEach { $0() }
+        }
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -540,8 +606,14 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
             return
         }
+        if let nonce = request.value(forHTTPHeaderField: "x-khayt-nonce") { Self.nonces.append(("\(method) \(path)", nonce)) }
         var status = 404, body = #"{"error":"Not found"}"#
-        if let answer = Self.answers["\(method) \(path)"] { (status, body) = answer }
+        if Self.clockFirst.remove("\(method) \(path)") != nil {
+            status = 401
+            body = #"{"error":"clock","reason":"device-clock","now":\#(Int(Date().timeIntervalSince1970))}"#
+        }
+        else if let answer = Self.respond["\(method) \(path)"] { (status, body) = answer(fields) }
+        else if let answer = Self.answers["\(method) \(path)"] { (status, body) = answer }
         else { switch (method, path) {
         case ("POST", "/api/store/deltas"):
             // As the Mac answers a phone without book:write (every manager;
@@ -551,10 +623,22 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
         case ("PATCH", "/api/orders/J-1"): status = 200; body = #"{"ok":true}"#
         default: break
         } }
+        var headerFields = ["Content-Type": "application/json"]
+        if let key = Self.signKey, !Self.unsigned.contains("\(method) \(path)"),
+           request.value(forHTTPHeaderField: "x-khayt-device") != nil,
+           let nonce = request.value(forHTTPHeaderField: "x-khayt-nonce") {
+            headerFields["x-khayt-reply-mac"] = Data(HMAC<SHA256>.authenticationCode(
+                for: DeviceKey.replyText(nonce: nonce, status: status, body: Data(body.utf8)),
+                using: SymmetricKey(data: Self.wrongMac.contains("\(method) \(path)")
+                                    ? Data(repeating: 9, count: 32) : key))).base64EncodedString()
+        }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+                                       headerFields: headerFields)!
+        let client = client, payloadOut = Data(body.utf8)
+        Self.answer("\(method) \(path)") { [self] in
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: payloadOut)
+            client?.urlProtocolDidFinishLoading(self)
+        }
     }
 }

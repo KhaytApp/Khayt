@@ -101,10 +101,17 @@ enum KhaytDesign {
     static let navBg = ground
     static let sheetBg = surfaceV2
 
-    static let radiusSM: CGFloat = 10
-    static let radiusMD: CGFloat = 12
-    static let radiusLG: CGFloat = 16
-    static let radiusXL: CGFloat = 22
+    /// C2 (Figma 455:2): TWO radii, where the screens had ten (7 to 20).
+    /// 12 for controls: buttons, chips, fields, and tiles inside a card.
+    static let radiusControl: CGFloat = 12
+    /// 18 for cards, sheets and grouped lists (`khaytCardChrome`, `KhaytCard`).
+    static let radiusCard: CGFloat = 18
+
+    // The older names, on the two.
+    static let radiusSM: CGFloat = radiusControl
+    static let radiusMD: CGFloat = radiusControl
+    static let radiusLG: CGFloat = radiusCard
+    static let radiusXL: CGFloat = radiusCard
 
     static let pad: CGFloat = 16
 

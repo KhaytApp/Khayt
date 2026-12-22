@@ -19,6 +19,21 @@ struct ConnectionBanner: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var settings: ConnectionSettings
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// In the Sync sheet: the strips themselves. On a screen (false) they are
+    /// summed up in ONE chip that opens that sheet (C4 B, Figma 455:249).
+    private let inSheet: Bool
+    /// The sheet's way to run an action once it has closed: pairing again or
+    /// by number is presented by the tab view, which cannot while it is up.
+    private let handoff: ((@escaping () -> Void) -> Void)?
+
+    init(inSheet: Bool = false, handoff: ((@escaping () -> Void) -> Void)? = nil) {
+        self.inSheet = inSheet
+        self.handoff = handoff
+    }
+
+    private func afterSheet(_ action: @escaping () -> Void) {
+        if let handoff { handoff(action) } else { action() }
+    }
 
     var body: some View {
         if settings.isSampleShop {
@@ -51,7 +66,7 @@ struct ConnectionBanner: View {
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5)
-                        .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                        .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -60,6 +75,8 @@ struct ConnectionBanner: View {
             }
             .padding(.horizontal, KhaytDesign.pad)
             .background(KhaytDesign.attention.opacity(0.12))
+        } else if !inSheet {
+            SyncChip()
         } else if let moved = health.macMoved {
             moveStrip(moved)
         } else if settings.needsPairAgain {
@@ -161,12 +178,12 @@ struct ConnectionBanner: View {
                 // Presented by the tab view, not here: this strip goes as soon
                 // as the phone has its key, mid-pairing, and a sheet hung on it
                 // would go with it before Approved and the copy (review item 5).
-                Button(L10n.tr("pair.by_number.button")) { health.pairingByNumber = true }
+                Button(L10n.tr("pair.by_number.button")) { afterSheet { health.pairingByNumber = true } }
                     .font(.khayt(12, .semibold, relativeTo: .caption))
                     .foregroundStyle(KhaytDesign.onBrand)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
-                    .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 8))
+                    .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     .tapTarget()
                 if !required {
                     Button(L10n.tr("pair.by_number.later")) { settings.dismissPairByNumberOffer() }
@@ -206,14 +223,14 @@ struct ConnectionBanner: View {
             Spacer(minLength: 0)
             // Presented by the tab view: pairing again by number clears
             // `needsPairAgain` before Approved, and this strip with it.
-            Button(L10n.tr("pair.again.button")) { health.pairingAgain = true }
+            Button(L10n.tr("pair.again.button")) { afterSheet { health.pairingAgain = true } }
                 .font(.khayt(12, .semibold, relativeTo: .caption))
                 // onBrand: white on the light fill, dark ink on the dark one,
                 // where white on #E0A73C read at about 2:1 (F9).
                 .foregroundStyle(KhaytDesign.onBrand)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: 8))
+                .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .tapTarget()
         }
         .padding(.horizontal, KhaytDesign.pad)
@@ -241,7 +258,7 @@ struct ConnectionBanner: View {
                 .foregroundStyle(KhaytDesign.brand)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .tapTarget()
         }
         .padding(.horizontal, KhaytDesign.pad)
@@ -258,7 +275,7 @@ struct ConnectionBanner: View {
         VStack(alignment: .leading, spacing: 6) {
             notKeptStrip(text) { api.notSavedOnMac = nil }
             if !api.notSavedDetails.isEmpty {
-                Button(L10n.tr("expense.not_saved.copy")) { UIPasteboard.general.string = api.notSavedDetails }
+                Button(L10n.tr("expense.not_saved.copy")) { LocalPasteboard.copy(api.notSavedDetails) }
                     .font(.khayt(12, .semibold, relativeTo: .caption))
                     .foregroundStyle(KhaytDesign.brand)
                     .padding(.horizontal, KhaytDesign.pad)
@@ -290,7 +307,7 @@ struct ConnectionBanner: View {
                 .foregroundStyle(KhaytDesign.brand)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .tapTarget()
         }
         .padding(.horizontal, KhaytDesign.pad)
@@ -327,7 +344,7 @@ struct ConnectionBanner: View {
                     .foregroundStyle(KhaytDesign.onBrand)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
-                    .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: 8))
+                    .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     .tapTarget()
             }
         }
@@ -337,9 +354,23 @@ struct ConnectionBanner: View {
         .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
     }
 
-    private var asOf: String {
-        let when = api.bookAsOf.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)) } ?? "—"
-        return L10n.format("connection.as_of", when)
+    private var asOf: String { L10n.format("connection.as_of", Self.asOfWhen(api.bookAsOf)) }
+
+    /// When the book was copied: the time alone today, the date with it on
+    /// any other day (UI review Dec 13: "as of 11:11 AM" on a copy from last
+    /// week read as today's).
+    nonisolated static func asOfWhen(_ date: Date?, now: Date = Date(), calendar: Calendar = L10n.calendar,
+                                     locale: Locale = L10n.locale) -> String {
+        guard let date else { return "—" }
+        // In the calendar it was given (Gregorian): a style left to itself
+        // writes the phone's own ("Jmd. II 26, 1448 AH").
+        var style = Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar).locale(locale)
+        style.timeZone = calendar.timeZone
+        if !calendar.isDate(date, inSameDayAs: now) {
+            style = Date.FormatStyle(date: .abbreviated, time: .shortened, calendar: calendar).locale(locale)
+            style.timeZone = calendar.timeZone
+        }
+        return date.formatted(style)
     }
 
     private func strip(tint: Color, loud: Bool, title: String, line: String?, action: Bool) -> some View {
@@ -364,7 +395,7 @@ struct ConnectionBanner: View {
                 .foregroundStyle(loud ? KhaytDesign.onBrand : KhaytDesign.brand)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
-                .background(loud ? tint : KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                .background(loud ? tint : KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                 .tapTarget()
             }
         }

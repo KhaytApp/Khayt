@@ -93,7 +93,7 @@ struct IntakeView: View {
             CompanionHaptics.success()
             await load()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -104,7 +104,7 @@ struct IntakeView: View {
             items = try await api.fetchWaitingList()
         } catch {
             items = []
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
         }
     }
 
@@ -123,7 +123,7 @@ struct IntakeView: View {
             CompanionHaptics.success()
             await load()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -137,7 +137,7 @@ struct IntakeView: View {
             CompanionHaptics.success()
             await load()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = ErrorWords.say(error)
             CompanionHaptics.warning()
         }
     }
@@ -212,7 +212,7 @@ private struct IntakeCard: View {
                         .font(.khayt(14.5, .semibold, relativeTo: .subheadline))
                         .foregroundStyle(KhaytDesign.onBrand)
                         .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 11))
+                        .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
                     }
                     .buttonStyle(.plain)
                 }
@@ -222,7 +222,7 @@ private struct IntakeCard: View {
                         .foregroundStyle(KhaytDesign.note)
                         .frame(maxWidth: canTake && !ax ? nil : .infinity, minHeight: 46)
                         .frame(minWidth: 100)
-                        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -234,8 +234,7 @@ private struct IntakeCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KhaytDesign.surface)
         .overlay(alignment: .leading) { Rectangle().fill(KhaytDesign.pending).frame(width: 3) }
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+        .khaytCardChrome(clips: true)
         .contextMenu {
             Button(action: onRemind) { Label(L10n.tr("intake.remind"), systemImage: "bell") }
             if let dial = item.dialNumber, let url = URL(string: "tel:\(dial)") {
