@@ -203,6 +203,37 @@
     return missing;
   }
 
+  /**
+   * Whether the prime tower in a finished slice PRINTS outside the bed the G-code itself names. No
+   * slicer refuses that: only the window keeps the tower on the bed, and a project converted from a
+   * bigger printer kept its place. `gcode`: a Buffer, or text. Unknown bed or no tower: false.
+   * Vectors: test/fixtures/prime-tower-vectors.json.
+   */
+  function towerOffBed(gcode) {
+    const isText = typeof gcode === 'string';
+    const text = (a, b) => (isText ? gcode.slice(a, b) : gcode.subarray(a, b).toString('latin1'));
+    const lineAt = (i) => { const e = gcode.indexOf('\n', i); return text(i, e < 0 ? gcode.length : e); };
+    const at = gcode.indexOf('; printable_area = ');
+    if (at < 0) return false;
+    const pts = lineAt(at).slice(19).split(',').map((s) => s.trim().split('x').map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite));
+    if (pts.length < 3) return false;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), slack = 0.5;
+    const box = [Math.min(...xs) - slack, Math.max(...xs) + slack, Math.min(...ys) - slack, Math.max(...ys) + slack];
+    for (const [mark, any] of [[';TYPE:Prime tower', ';TYPE:'], ['; FEATURE: Prime tower', '; FEATURE: ']]) {
+      for (let i = gcode.indexOf(mark); i >= 0;) {
+        const next = gcode.indexOf(any, i + mark.length);
+        for (const m of text(i, next < 0 ? gcode.length : next).matchAll(/^G[123] ([^;\n]*)/gm)) {
+          const v = {};
+          for (const w of m[1].matchAll(/([XYE])(-?\d*\.?\d+)/g)) v[w[1]] = Number(w[2]);
+          if (!(v.E > 0)) continue;   // a wipe or a travel to a dock beside the bed prints nothing
+          if (v.X < box[0] || v.X > box[1] || v.Y < box[2] || v.Y > box[3]) return true;
+        }
+        i = next < 0 ? -1 : gcode.indexOf(mark, next);
+      }
+    }
+    return false;
+  }
+
   /** The member that turns a plain 3MF into a project, given projectSettingsJson's text. */
   function configMember(settingsJson) {
     if (typeof settingsJson !== 'string' || !settingsJson.trim().startsWith('{')) throw new Error('configMember: settings JSON required');
@@ -314,7 +345,7 @@
     return { text: stripped.length ? out : raw, stripped };
   }
 
-  const api = { plan, startCodeProblem, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  const api = { plan, startCodeProblem, towerOffBed, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

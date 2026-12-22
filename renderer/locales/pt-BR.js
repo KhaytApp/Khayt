@@ -5055,6 +5055,7 @@
   "slicer.no_model": "Esse arquivo de modelo não está lá.",
   "slicer.no_start_code": "Este projeto não tem o código inicial da impressora, por isso o Khayt não pode fatiá-lo com segurança. Abra-o no seu fatiador, escolha a sua impressora e fatie por lá.",
   "slicer.foreign_start_code": "Este projeto ainda tem G-code escrito para outra impressora, por isso o Khayt não o fatia. Abra-o no seu fatiador, escolha a sua impressora e fatie por lá.",
+  "slicer.tower_off_bed": "A torre de purga seria impressa fora da mesa da impressora, por isso o Khayt não guardou este fatiamento. Abra o projeto no seu fatiador, mova a torre para a mesa e fatie por lá.",
   "slicer.too_long": "{name} demorou demais.",
   "slicer.packed_profiles": "As configurações desta impressora estão nos perfis compactados do fatiador (OrcaSlicer 2.5), que o Khayt ainda não consegue ler. Fatie este arquivo no próprio fatiador ou escolha sua impressora no Snapmaker Orca.",
   "slicer.head_unknown": "{printer} não informou o que há nos cabeçotes, então o Khayt não vai adivinhar com qual imprimir. Verifique se está ligada e conectada e envie de novo.",

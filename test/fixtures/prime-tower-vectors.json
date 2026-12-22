@@ -1,0 +1,353 @@
+{
+ "about": "lib/mf-convert.js fitPrimeTower(obj, sourceArea): the prime tower back onto a smaller bed. lib/slicer-project.js towerOffBed(gcode): a finished slice whose prime tower prints outside its own bed. Written by scripts/write-prime-tower-vectors.js; do not edit by hand.",
+ "fit": [
+  {
+   "name": "an H2D to a U1, three plates: only those over the edge move",
+   "sourceArea": [
+    "0x0",
+    "330x0",
+    "330x320",
+    "0x320"
+   ],
+   "input": {
+    "filament_colour": [
+     "#000",
+     "#FFF"
+    ],
+    "prime_tower_width": "60",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.2",
+    "printable_area": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "wipe_tower_x": [
+     "207.233",
+     "165",
+     "215.189"
+    ],
+    "wipe_tower_y": [
+     "201",
+     "180",
+     "204"
+    ]
+   },
+   "moved": true,
+   "x": [
+    "204.5",
+    "165",
+    "204.5"
+   ],
+   "y": [
+    "201",
+    "180",
+    "204"
+   ]
+  },
+  {
+   "name": "the ribs count",
+   "sourceArea": [
+    "0x0",
+    "330x0",
+    "330x320",
+    "0x320"
+   ],
+   "input": {
+    "filament_colour": [
+     "#000",
+     "#FFF"
+    ],
+    "prime_tower_width": "60",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.2",
+    "printable_area": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "prime_tower_rib_wall": "1",
+    "wipe_tower_x": [
+     "200"
+    ],
+    "wipe_tower_y": [
+     "100"
+    ]
+   },
+   "moved": true,
+   "x": [
+    "196.5"
+   ],
+   "y": [
+    "100"
+   ]
+  },
+  {
+   "name": "a rectangle wall has none, whatever the old key says",
+   "sourceArea": [
+    "0x0",
+    "330x0",
+    "330x320",
+    "0x320"
+   ],
+   "input": {
+    "filament_colour": [
+     "#000",
+     "#FFF"
+    ],
+    "prime_tower_width": "60",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.2",
+    "printable_area": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "prime_tower_rib_wall": "1",
+    "wipe_tower_wall_type": "rectangle",
+    "wipe_tower_x": [
+     "200"
+    ],
+    "wipe_tower_y": [
+     "100"
+    ]
+   },
+   "moved": false,
+   "x": [
+    "200"
+   ],
+   "y": [
+    "100"
+   ]
+  },
+  {
+   "name": "an A1 to an A1 mini, both ways",
+   "sourceArea": [
+    "0x0",
+    "256x0",
+    "256x256",
+    "0x256"
+   ],
+   "input": {
+    "filament_colour": [
+     "#000",
+     "#FFF"
+    ],
+    "prime_tower_width": "35",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.2",
+    "printable_area": [
+     "0x0",
+     "180x0",
+     "180x180",
+     "0x180"
+    ],
+    "wipe_tower_x": "200",
+    "wipe_tower_y": "220"
+   },
+   "moved": true,
+   "x": "139",
+   "y": "139"
+  },
+  {
+   "name": "a bigger bed: nothing moves",
+   "sourceArea": [
+    "0x0",
+    "256x0",
+    "256x256",
+    "0x256"
+   ],
+   "input": {
+    "filament_colour": [
+     "#000",
+     "#FFF"
+    ],
+    "prime_tower_width": "60",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.2",
+    "printable_area": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "wipe_tower_x": [
+     "250"
+    ],
+    "wipe_tower_y": [
+     "250"
+    ]
+   },
+   "moved": false,
+   "x": [
+    "250"
+   ],
+   "y": [
+    "250"
+   ]
+  },
+  {
+   "name": "the same bed: the shop’s own place stays",
+   "sourceArea": [
+    "0x0",
+    "256x0",
+    "256x256",
+    "0x256"
+   ],
+   "input": {
+    "filament_colour": [
+     "#000",
+     "#FFF"
+    ],
+    "prime_tower_width": "60",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.2",
+    "printable_area": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "wipe_tower_x": [
+     "250"
+    ],
+    "wipe_tower_y": [
+     "250"
+    ]
+   },
+   "moved": false,
+   "x": [
+    "250"
+   ],
+   "y": [
+    "250"
+   ]
+  },
+  {
+   "name": "many colours in thin layers need a deep tower",
+   "sourceArea": [
+    "0x0",
+    "330x0",
+    "330x320",
+    "0x320"
+   ],
+   "input": {
+    "filament_colour": [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e",
+     "f"
+    ],
+    "prime_tower_width": "35",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.08",
+    "printable_area": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "wipe_tower_x": [
+     "20"
+    ],
+    "wipe_tower_y": [
+     "200"
+    ]
+   },
+   "moved": true,
+   "x": [
+    "20"
+   ],
+   "y": [
+    "169.643"
+   ]
+  },
+  {
+   "name": "no source bed: left alone",
+   "sourceArea": null,
+   "input": {
+    "filament_colour": [
+     "#000",
+     "#FFF"
+    ],
+    "prime_tower_width": "60",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.2",
+    "printable_area": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "wipe_tower_x": [
+     "250"
+    ],
+    "wipe_tower_y": [
+     "250"
+    ]
+   },
+   "moved": false,
+   "x": [
+    "250"
+   ],
+   "y": [
+    "250"
+   ]
+  }
+ ],
+ "off": [
+  {
+   "name": "on the bed",
+   "gcode": "; printable_area = 0.5x1,270.5x1,270.5x271,0.5x271\n;TYPE:Prime tower\nG1 X200 Y200 E1\nG1 X262 E1\n",
+   "off": false
+  },
+  {
+   "name": "over the edge",
+   "gcode": "; printable_area = 0.5x1,270.5x1,270.5x271,0.5x271\n;TYPE:Prime tower\nG1 X215 Y200 E1\nG1 X278.4 E1\n",
+   "off": true
+  },
+  {
+   "name": "Bambu Studio’s spelling",
+   "gcode": "; FEATURE: Prime tower\nG1 X10 Y265 E.5\n; printable_area = 0x0,256x0,256x256,0x256\n",
+   "off": true
+  },
+  {
+   "name": "a travel beside the bed prints nothing",
+   "gcode": "; printable_area = 0.5x1,270.5x1,270.5x271,0.5x271\n;TYPE:Prime tower\nG1 X290 Y200 F9000\nG1 X291 E-1\n",
+   "off": false
+  },
+  {
+   "name": "only the tower is asked about",
+   "gcode": "; printable_area = 0.5x1,270.5x1,270.5x271,0.5x271\n;TYPE:Custom\nG1 X290 Y200 E5\n",
+   "off": false
+  },
+  {
+   "name": "the second tower block",
+   "gcode": "; printable_area = 0.5x1,270.5x1,270.5x271,0.5x271\n;TYPE:Prime tower\nG1 X200 Y200 E1\n;TYPE:Outer wall\nG1 X100 E1\n;TYPE:Prime tower\nG1 X200 Y272 E1\n",
+   "off": true
+  },
+  {
+   "name": "half a millimetre is rounding",
+   "gcode": "; printable_area = 0.5x1,270.5x1,270.5x271,0.5x271\n;TYPE:Prime tower\nG1 X270.9 Y200 E1\n",
+   "off": false
+  },
+  {
+   "name": "no bed named",
+   "gcode": ";TYPE:Prime tower\nG1 X999 Y200 E1\n",
+   "off": false
+  }
+ ]
+}

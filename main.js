@@ -1839,10 +1839,17 @@ function jobPrinterOf(machine) {
 }
 
 /** What is wrong with the start code of the project the slicer is about to get (lib/slicer-project.js startCodeProblem). */
-function projectStartCode(p) {
-  if (!/\.3mf$/i.test(p)) return null;
+function projectStartCode(p, slicerPath, args) {
+  const family = slicerFamily(slicerPath);
+  if (!/\.3mf$/i.test(p) || (family !== 'orca' && family !== 'prusa')) return null;
   const buf = fs.readFileSync(p);
-  const config = require('./lib/main/orca-project.js').readProjectConfig(buf, require('./lib/zip-read').listEntries(buf));
+  const listed = require('./lib/zip-read').listEntries(buf);
+  const config = require('./lib/main/orca-project.js').readProjectConfig(buf, listed);
+  // PrusaSlicer passes over a Bambu or Orca project's settings and slices the shape with its bare
+  // defaults: "G28" for a start, whatever the printer. Only with settings the shop loads itself.
+  if (family === 'prusa') {
+    return config && !listed.some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name)) && !/--load\b/.test(String(args || '')) ? 'missing' : null;
+  }
   return require('./lib/slicer-project.js').startCodeProblem(config);
 }
 
@@ -1893,7 +1900,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
     return { ok: false, error: target.error };
   }
   // Whatever route asked for this slice: never with no start code, or another printer's.
-  const start = slicerFamily(slicerPath) === 'orca' ? projectStartCode(target.path) : null;
+  const start = projectStartCode(target.path, slicerPath, args);
   if (start) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return start === 'foreign'
@@ -1932,6 +1939,10 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
     return { ok: false, error: 'No G-code produced. ' + (timedOut ? `${path.basename(String(slicerPath))} took too long.` : sliceFailureReason(result)) + why, said };
   }
   const buf = fs.readFileSync(gpath);
+  if (require('./lib/slicer-project.js').towerOffBed(buf)) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return { ok: false, error: 'The prime tower would print outside the printer\'s bed, so Khayt didn\'t keep this slice. Open the project in your slicer, move the tower onto the bed and slice it there.', said: [{ key: 'slicer.tower_off_bed' }] };
+  }
   const head = buf.subarray(0, 65536).toString('utf8');
   const tail = buf.subarray(Math.max(0, buf.length - 65536)).toString('utf8');
   // The shop's density lets a profile-less slice still be weighed: PrusaSlicer
