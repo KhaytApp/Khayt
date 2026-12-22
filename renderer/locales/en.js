@@ -5048,6 +5048,8 @@
   "slicer.not_allowed": "That program is not allowed as a slicer: {name}",
   "slicer.not_set_up": "No slicer is set up.",
   "slicer.no_model": "That model file is not there.",
+  "slicer.no_start_code": "This project has no start code for its printer, so Khayt can’t slice it safely. Open it in your slicer, choose your printer and slice it there.",
+  "slicer.foreign_start_code": "This project still has G-code written for another printer, so Khayt won’t slice it. Open it in your slicer, choose your printer and slice it there.",
   "slicer.too_long": "{name} took too long.",
   "slicer.packed_profiles": "This printer's settings are in the slicer's packed profiles (OrcaSlicer 2.5), which Khayt cannot read yet. Slice this file in the slicer itself, or choose your printer in Snapmaker Orca.",
   "slicer.head_unknown": "{printer} did not say what its heads hold, so Khayt will not guess which head to print from. Check it is on and connected, then send again.",

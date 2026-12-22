@@ -5047,6 +5047,8 @@
   "slicer.not_allowed": "Ce programme n’est pas autorisé comme trancheur : {name}",
   "slicer.not_set_up": "Aucun trancheur n’est configuré.",
   "slicer.no_model": "Ce fichier de modèle est introuvable.",
+  "slicer.no_start_code": "Ce projet n’a pas le code de démarrage de son imprimante ; Khayt ne peut donc pas le trancher en toute sécurité. Ouvrez-le dans votre slicer, choisissez votre imprimante et tranchez-le là.",
+  "slicer.foreign_start_code": "Ce projet contient encore du G-code écrit pour une autre imprimante ; Khayt ne le tranche donc pas. Ouvrez-le dans votre slicer, choisissez votre imprimante et tranchez-le là.",
   "slicer.too_long": "{name} a mis trop de temps.",
   "slicer.packed_profiles": "Les réglages de cette imprimante sont dans les profils compressés du trancheur (OrcaSlicer 2.5), que Khayt ne sait pas encore lire. Tranchez ce fichier dans le trancheur lui-même, ou choisissez votre imprimante dans Snapmaker Orca.",
   "slicer.head_unknown": "{printer} n'a pas indiqué ce que contiennent ses têtes ; Khayt ne devinera pas avec laquelle imprimer. Vérifiez qu'elle est allumée et connectée, puis renvoyez.",

@@ -9,7 +9,7 @@ const path = require('path');
 const M = require('../lib/mf-convert');
 const P = require('../lib/printer-profiles');
 const orcaDb = require('../lib/orca-db');
-const { problems } = require('../scripts/check-u1-slice');
+const { problems, strangers } = require('../scripts/check-converted-slice');
 const { out, A1 } = require('../scripts/write-foreign-gcode-vectors');
 const VEC = require('./fixtures/foreign-gcode-vectors.json');
 
@@ -48,8 +48,7 @@ test('every target, from every kind of source: none of the source printer\'s G-c
       assert.ok(r.ok, `${model} to ${target.id}: ${r.error}`);
       const c = cfgOf(r);
       assert.deepEqual(printerMark(c), [], `${model} to ${target.id}`);
-      const keeps = target.flavour === 'bambu' && /^Bambu/.test(model);
-      assert.equal(JSON.stringify(c.filament_start_gcode).includes(MARK), keeps, `${model} to ${target.id}: filament code`);
+      assert.equal(JSON.stringify(c.filament_start_gcode).includes(MARK), false, `${model} to ${target.id}: filament code`);
       assert.equal(c.filament_start_gcode.length, 2);
     }
   };
@@ -93,4 +92,28 @@ test('the slice check sees an A1\'s time-lapse code in a U1\'s G-code, and passe
   const bad = problems(`${layer}M971 S11\nG1 X-48.2 F3000 ; ${A1.printer_model}\nG39 S1\n`, area);
   assert.deepEqual(bad.bambu, { M971: 1, G39: 1 });
   assert.deepEqual(bad.outside, { 'X-48.2': 1 });
+  // Code the check passes over must be the printer's own text, never somebody else's behind its marker.
+  assert.deepEqual(strangers({ change_filament_gcode: '; Change Tool\nG1 X-48.2', machine_end_gcode: 'END\\nM84', time_lapse_gcode: '' }, { change_filament_gcode: '; Change Tool\nT1', machine_end_gcode: 'END\nM84' }), ['change_filament_gcode']);
+});
+
+test('Khayt never slices a project without its printer\'s start code, or with another\'s', () => {
+  const { startCodeProblem } = require('../lib/slicer-project');
+  for (const c of require('./fixtures/start-code-vectors.json').cases) assert.equal(startCodeProblem(c.config), c.problem, c.name);
+  orcaDb.useRoots([]);
+  const real = source('Bambu Lab A1', { machine_start_gcode: ';===== machine: A1 =====\nG28', time_lapse_gcode: 'M622 J1\nG1 X-48.2' });
+  const to = (id) => startCodeProblem(cfgOf(M.convertMembers(members(real), { targetId: id })));
+  for (const t of TARGETS) assert.equal(to(t.id), t.id === 'snapmaker-u1' || t.printerModel === 'Bambu Lab A1' ? null : 'missing', t.id);
+  withPresets(() => assert.equal(to('snapmaker-u1'), null));
+  const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+  const run = main.slice(main.indexOf('async function runSlice('));
+  assert.ok(run.indexOf('projectStartCode(target.path)') > run.indexOf('target = sliceTarget('), 'asked of what the slicer gets');
+  assert.ok(run.indexOf('projectStartCode(target.path)') < run.indexOf('child = spawn('), 'before the slicer runs');
+});
+
+test('an automatic prime tower brim, which Snapmaker Orca refuses, becomes a number', () => {
+  orcaDb.useRoots([]);
+  const brim = (v) => cfgOf(M.convertMembers(members(source('Bambu Lab H2D', { prime_tower_brim_width: v })), { targetId: 'snapmaker-u1' })).prime_tower_brim_width;
+  assert.equal(brim('-1'), '3');
+  assert.equal(brim('0'), '0');
+  assert.equal(brim('7'), '7');
 });

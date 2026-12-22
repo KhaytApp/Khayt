@@ -12,7 +12,8 @@ const U1 = { printer_model: 'Snapmaker U1', machine_start_gcode: 'PRINT_START', 
 const shop = { id: 'shop', name: 'Shop', flavour: 'orca', printerModel: 'Shop 4T' };
 const CASES = [
   ['A1 to the U1: nothing of the A1 stays, the filaments are blank', A1, 'snapmaker-u1'],
-  ['A1 to another Bambu: the filaments keep theirs', A1, 'bambu-p1s'],
+  ['A1 to another Bambu: the filaments are blank there too', A1, 'bambu-p1s'],
+  ['own filament code, declared: gone and said, between two Bambus too', { printer_model: 'Bambu Lab A1', filament_start_gcode: ['M106 P3 S9'], different_settings_to_system: ['', 'filament_start_gcode;nozzle_temperature', ''] }, 'bambu-p1s'],
   ['a key nobody has heard of goes too', { printer_model: 'Bambu Lab X9', air_swirl_gcode: 'M9999', layer_height: '0.2' }, 'snapmaker-u1'],
   ['the same printer: nothing changes', A1, 'bambu-a1'],
   ['a U1 file for the U1 keeps the shop\u2019s own code', { ...U1, different_settings_to_system: ['', '', 'time_lapse_gcode'] }, 'snapmaker-u1'],

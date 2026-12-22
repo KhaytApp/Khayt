@@ -5047,6 +5047,8 @@
   "slicer.not_allowed": "Dieses Programm ist als Slicer nicht erlaubt: {name}",
   "slicer.not_set_up": "Es ist kein Slicer eingerichtet.",
   "slicer.no_model": "Diese Modelldatei ist nicht vorhanden.",
+  "slicer.no_start_code": "Diesem Projekt fehlt der Start-Code für seinen Drucker, deshalb kann Khayt es nicht sicher slicen. Öffnen Sie es im Slicer, wählen Sie Ihren Drucker und slicen Sie es dort.",
+  "slicer.foreign_start_code": "Dieses Projekt enthält noch G-Code für einen anderen Drucker, deshalb slict Khayt es nicht. Öffnen Sie es im Slicer, wählen Sie Ihren Drucker und slicen Sie es dort.",
   "slicer.too_long": "{name} hat zu lange gebraucht.",
   "slicer.packed_profiles": "Die Einstellungen dieses Druckers liegen in den gepackten Profilen des Slicers (OrcaSlicer 2.5), die Khayt noch nicht lesen kann. Slicen Sie diese Datei im Slicer selbst oder wählen Sie Ihren Drucker in Snapmaker Orca.",
   "slicer.head_unknown": "{printer} hat nicht gemeldet, was in den Köpfen ist, daher rät Khayt nicht, mit welchem Kopf gedruckt wird. Prüfen Sie, ob er eingeschaltet und verbunden ist, und senden Sie dann erneut.",

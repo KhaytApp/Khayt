@@ -162,6 +162,47 @@
     return w.xml();
   }
 
+  // ── WHOSE START CODE IS IT ─────────────────────────────────────────────────────────────────
+  /** A Bambu's name as its own G-code writes it: ";===== machine: P1S-0.4 =====", ";==== H2D 2026…". */
+  const BAMBU_HEADER = /^;\s*=+\s*(?:machine:\s*)?(A1 mini|A1|A2L|P1P|P1S|P2S|P3C|X1C|X1E|X1|X2D|H2DP|H2D|H2S|H2C|H3C)(?![A-Za-z0-9])/gim;
+  /** Commands only Bambu firmware takes, with the arguments only Bambu writes (Raise3D has an M1002). */
+  const BAMBU_COMMAND = /^\s*(?:M1002\s+(?:gcode_claim_action|judge_flag|set_flag|set_gcode_claim_speed_level)|M971\s+S\d|M622\s+J\d|M620\s+S)/m;
+  /** Macros only the Snapmaker U1 has. */
+  const U1_COMMAND = /^\s*(?:SM_PRINT_\w+|DEFECT_DETECTION_START|ROUGHLY_CLEAN_NOZZLE\w*)\b/m;
+  /** Names one Bambu's stock code carries for another that shares it. */
+  const SHARED = { 'P1P': ['P1S'], 'X1 CARBON': ['X1', 'X1C'], 'X1': ['X1C'], 'X1E': ['X1', 'X1C'], 'H2D PRO': ['H2DP', 'H2D'] };
+
+  /**
+   * Why Khayt must not slice a project by command line, by the G-code it holds: null (nothing
+   * wrong), 'missing' or 'foreign'.
+   *  - missing: it names its printer but has no start code. The converter takes the old printer's
+   *    G-code out (lib/mf-convert.js dropForeignGcode) and could find no other to put in. In the
+   *    slicer's window it gets the printer's own; the command line writes a bare "G28" and leaves
+   *    the filament changes out.
+   *  - foreign: its printer G-code is another printer's: a file converted by an older Khayt, or
+   *    by another tool. An A1's time-lapse code in a U1 file drives to X-48 on every layer.
+   * Told by CONTENT, never by the names in the settings, which a converter writes. Only what is
+   * certainly another printer's counts: a shop's own start code for its own printer is never
+   * refused, and a start code that is there but empty is the shop's choice.
+   * Vectors: test/fixtures/start-code-vectors.json.
+   */
+  function startCodeProblem(projectConfig) {
+    const c = projectConfig && typeof projectConfig === 'object' && !Array.isArray(projectConfig) ? projectConfig : null;
+    if (!c) return null;
+    const model = String(c.printer_model || '').trim();
+    const missing = c.machine_start_gcode == null && (!!model || String(c.printer_settings_id || '').trim() !== '') ? 'missing' : null;
+    if (!model) return missing; // a preset's name alone may be the shop's own word
+    const code = Object.keys(c).filter((k) => /_gcode$/i.test(k) && !/^filament_/i.test(k) && c[k] != null)
+      .map((k) => [].concat(c[k]).join('\n').replace(/\\n/g, '\n')).join('\n');
+    const own = /^Bambu Lab\s+(.*?)(?:\s+0\.\d+ nozzle)?$/i.exec(model);
+    if (own) {
+      const name = own[1].toUpperCase(), fits = [name].concat(SHARED[name] || []);
+      for (const m of code.matchAll(BAMBU_HEADER)) if (!fits.includes(m[1].toUpperCase())) return 'foreign';
+    } else if (code.search(BAMBU_HEADER) >= 0 || BAMBU_COMMAND.test(code)) return 'foreign';
+    if (!/^Snapmaker\b/i.test(model) && U1_COMMAND.test(code)) return 'foreign';
+    return missing;
+  }
+
   /** The member that turns a plain 3MF into a project, given projectSettingsJson's text. */
   function configMember(settingsJson) {
     if (typeof settingsJson !== 'string' || !settingsJson.trim().startsWith('{')) throw new Error('configMember: settings JSON required');
@@ -273,7 +314,7 @@
     return { text: stripped.length ? out : raw, stripped };
   }
 
-  const api = { plan, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  const api = { plan, startCodeProblem, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

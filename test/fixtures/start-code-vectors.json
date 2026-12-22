@@ -1,0 +1,190 @@
+{
+ "about": "lib/slicer-project.js startCodeProblem: whether Khayt may slice a project by command line. missing: it names its printer but not that printer's start code. foreign: its printer G-code is certainly another printer's, told by content. null: nothing wrong.",
+ "cases": [
+  {
+   "name": "converted between two Bambus: no start code",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "printer_settings_id": "Bambu Lab P1S 0.4 nozzle"
+   },
+   "problem": "missing"
+  },
+  {
+   "name": "only the preset's name",
+   "config": {
+    "printer_settings_id": "Creality K2 0.4 nozzle"
+   },
+   "problem": "missing"
+  },
+  {
+   "name": "a preset's own name and an A1's code: may be the shop's A1",
+   "config": {
+    "printer_settings_id": "Workshop",
+    "machine_start_gcode": ";===== machine: A1 =====================\nG28\n"
+   },
+   "problem": null
+  },
+  {
+   "name": "a slicer's own project",
+   "config": {
+    "printer_model": "Bambu Lab A1",
+    "machine_start_gcode": ";===== machine: A1 =====================\nG28\n"
+   },
+   "problem": null
+  },
+  {
+   "name": "the nozzle size in the header",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "machine_start_gcode": ";===== machine: P1S-0.4 =====================\nG28\n"
+   },
+   "problem": null
+  },
+  {
+   "name": "a P1P shares the P1S's code",
+   "config": {
+    "printer_model": "Bambu Lab P1P",
+    "machine_start_gcode": ";===== machine: P1S =====================\nG28\n"
+   },
+   "problem": null
+  },
+  {
+   "name": "an X1 Carbon carries the X1's",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "machine_start_gcode": ";===== machine: X1-0.4 =====================\nG28\n"
+   },
+   "problem": null
+  },
+  {
+   "name": "an X1E too",
+   "config": {
+    "printer_model": "Bambu Lab X1E",
+    "machine_start_gcode": ";===== machine: X1 =====================\nG28\n"
+   },
+   "problem": null
+  },
+  {
+   "name": "an A1 mini is not an A1",
+   "config": {
+    "printer_model": "Bambu Lab A1 mini",
+    "machine_start_gcode": ";===== machine: A1 =====================\nG28\n"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "an A1 is not an A1 mini",
+   "config": {
+    "printer_model": "Bambu Lab A1",
+    "machine_start_gcode": ";===== machine: A1 mini =====================\nG28\n"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "converted by an older Khayt: A1 code in a P1S project",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "machine_start_gcode": ";===== machine: A1 =====================\nG28\n"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "A1 code in a U1 project",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": ";===== machine: A1 =====================\nG28\n"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "the U1's own start, an H2C's time-lapse",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "time_lapse_gcode": ";===== machine: H2C timelapse =====\nM622 J1"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "a header with no machine word",
+   "config": {
+    "printer_model": "Creality K1 Max",
+    "machine_start_gcode": "START_PRINT",
+    "time_lapse_gcode": ";======== P2S timelapes gcode ==========\n"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "no header, but Bambu's commands",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "M1002 set_flag extrude_cali_flag=1\nG28"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "lines written as \\n",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "; start\\nM1002 judge_flag x\\nG28"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "the U1's start code in a Creality",
+   "config": {
+    "printer_model": "Creality K1 Max",
+    "machine_start_gcode": "PRINT_START\nSM_PRINT_PREEXTRUDE_FILAMENT INDEX=0"
+   },
+   "problem": "foreign"
+  },
+  {
+   "name": "a shop's own start code for its own printer",
+   "config": {
+    "printer_model": "Bambu Lab P1S",
+    "machine_start_gcode": "; our quick start\nG28\nM109 S220"
+   },
+   "problem": null
+  },
+  {
+   "name": "another maker's M1002 means something else",
+   "config": {
+    "printer_model": "Pro3",
+    "machine_start_gcode": "G28",
+    "machine_end_gcode": "M1002"
+   },
+   "problem": null
+  },
+  {
+   "name": "a filament's own code is not the printer's",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": "PRINT_START",
+    "filament_start_gcode": [
+     "M620 S0A"
+    ]
+   },
+   "problem": null
+  },
+  {
+   "name": "empty on purpose",
+   "config": {
+    "printer_model": "Snapmaker U1",
+    "machine_start_gcode": ""
+   },
+   "problem": null
+  },
+  {
+   "name": "no printer named: the slicer's presets are used",
+   "config": {
+    "layer_height": "0.2"
+   },
+   "problem": null
+  },
+  {
+   "name": "no settings",
+   "config": null,
+   "problem": null
+  }
+ ]
+}

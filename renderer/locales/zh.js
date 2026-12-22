@@ -5047,6 +5047,8 @@
   "slicer.not_allowed": "不允许将此程序用作切片软件：{name}",
   "slicer.not_set_up": "尚未设置切片软件。",
   "slicer.no_model": "找不到该模型文件。",
+  "slicer.no_start_code": "此项目缺少其打印机的起始代码，因此 Khayt 无法安全切片。请在切片软件中打开，选择您的打印机，然后在那里切片。",
+  "slicer.foreign_start_code": "此项目仍带有为另一台打印机编写的 G-code，因此 Khayt 不会切片。请在切片软件中打开，选择您的打印机，然后在那里切片。",
   "slicer.too_long": "{name} 耗时过长。",
   "slicer.packed_profiles": "此打印机的设置位于切片软件的打包配置文件中（OrcaSlicer 2.5），Khayt 目前还无法读取。请在切片软件中直接切片此文件，或在 Snapmaker Orca 中选择您的打印机。",
   "slicer.head_unknown": "{printer} 没有报告各打印头装了什么，Khayt 不会猜测用哪个头打印。请确认它已开机并连接，然后重新发送。",
