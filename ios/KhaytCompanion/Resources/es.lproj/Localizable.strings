@@ -531,6 +531,7 @@
 "po.receive" = "Marcar recibido";
 "po.receive_filed" = "Hoy está dentro de una declaración de IVA que ya presentaste (%@), así que el coste de esta entrega no puede registrarse hoy como gasto. No se ha recibido nada; anula la presentación del periodo o inténtalo de nuevo cuando termine.";
 "po.receive_more" = "Recibir más";
+"po.receive_not_saved" = "Entrega no guardada: %@. Sus registros cambiaron antes en el ordenador del taller. Revisa la orden y, si esta entrega no aparece, vuelve a recibirla.";
 "po.received_so_far" = "Recibido hasta ahora";
 "po.received_toast" = "OC marcada como recibida";
 "po.status.draft" = "Borrador";

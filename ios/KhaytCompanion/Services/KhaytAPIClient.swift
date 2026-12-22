@@ -1233,6 +1233,9 @@ final class KhaytAPIClient: ObservableObject {
             }
             do {
                 noteNotKept(try await reader.adopt(store, scope: envelope.scope))
+                // The fold may have taken the Mac's copy of part of a delivery.
+                // Busy: asked again before anything is sent.
+                _ = try? takeBackSplitReceives(in: book)
             } catch is BookReader.OtherShopEdits {
                 // Another shop's Mac, and this phone still holds the last
                 // shop's edits: nothing folded, nothing sent to it, said
@@ -1314,6 +1317,8 @@ final class KhaytAPIClient: ObservableObject {
     /// each one alone: kept here, never set aside (nothing unsigned drops a
     /// change), and out of the rest of this send so they cannot hold it up.
     private var tooBigHeld: Set<String> = []
+    /// Orders whose delivery was taken back, for the sheet that is receiving one.
+    var receivesTakenBack: Set<String> = []
 
     /// The stock ledger's collections, which the Mac's ledger door judges (M3).
     nonisolated static let ledgerCollections: Set<String> = ["stockMoves", "stockSuperseded"]
@@ -1377,6 +1382,9 @@ final class KhaytAPIClient: ObservableObject {
             otherShopEdits = false
         }
         if otherShopEdits { throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits")) }
+        // Before every batch, a round that sends again included: never part
+        // of a delivery.
+        if try takeBackSplitReceives(in: book) { await refreshPendingCount() }
         if !settings.maySendToThisMac {
             // A floor phone cannot pull to show whose book this Mac keeps: its
             // edits wait for the Mac they came from, said, not silently.
@@ -1414,7 +1422,9 @@ final class KhaytAPIClient: ObservableObject {
         // sent next, batch after batch, until the outbox is empty. A strict
         // send (a void, a credit note) is one change and never split.
         if body.count > Self.deltaBodyLimit, !strict, batch < Self.batchesCap {
-            let overflow = Self.overflowKeys(outbox, baseRevs: baseRevs, limit: Self.deltaBodyLimit)
+            let over = Self.overflowKeys(outbox, baseRevs: baseRevs, limit: Self.deltaBodyLimit)
+            let overflow = over.isEmpty ? over
+                : PurchaseOrderBook.waitingWhole(over, of: Self.outboxKeys(outbox), journal: EditJournal.read(book))
             if !overflow.isEmpty {
                 guard let sent = try await sendPendingChanges(staleRound: staleRound, holder: holder, strict: strict,
                                                               withholding: withholding.union(overflow),
@@ -1533,7 +1543,12 @@ final class KhaytAPIClient: ObservableObject {
         if http.statusCode == 413, !strict {
             let keys = Self.outboxKeys(outbox)
             if keys.count > 1, batch < Self.batchesCap {
-                let later = Set(keys[(keys.count / 2)...])
+                let later = PurchaseOrderBook.waitingWhole(Set(keys[(keys.count / 2)...]), of: keys, journal: EditJournal.read(book))
+                // One delivery, too big as it is: kept here whole, and said.
+                guard !later.isEmpty else {
+                    tooBigHeld.formUnion(keys)
+                    return 0
+                }
                 guard let sent = try await sendPendingChanges(staleRound: staleRound, holder: holder, strict: strict,
                                                               withholding: withholding.union(later),
                                                               batch: batch + 1) else { return nil }
@@ -1821,6 +1836,36 @@ final class KhaytAPIClient: ObservableObject {
         notSaved += lines
         // Said here, as not saved: never counted again as "changed on the Mac first".
         saidNotKept?.formUnion(keys)
+    }
+
+    /// Deliveries that no longer stand whole come back whole, and are said on
+    /// the "Not saved" strip (`PurchaseOrderBook.takingBackSplitReceives`).
+    /// True when any did.
+    @discardableResult
+    private func takeBackSplitReceives(in book: CompanionBook) throws -> Bool {
+        for _ in 1...3 {
+            let journal = EditJournal.read(book)
+            guard journal.contains(where: { $0.kind == BookEdit.Kind.receiveGoods.rawValue }),
+                  let baseline = book.baseline() else { return false }
+            let local = try book.read()
+            let (next, taken) = PurchaseOrderBook.takingBackSplitReceives(
+                local: local, baseline: baseline, journal: journal, held: ImportHold.heldKeys(try ImportHold.read(book)))
+            if taken.isEmpty { return false }
+            guard try next == local || book.swap(from: local, to: next) else { continue }
+            notSaved += taken.map {
+                NotSaved(line: L10n.format("po.receive_not_saved", ImportOnce.stripBidi($0.name)), record: $0.record,
+                         shop: settings.macIdentityKey)
+            }
+            receivesTakenBack.formUnion(taken.map(\.orderId))
+            EditJournal.remove(Set(taken.map(\.entry)), from: book)
+            let keys = taken.reduce(into: Set<String>()) { $0.formUnion($1.keys) }
+            let revs = try book.baseRevs()
+            try book.writeBaseRevs(revs.filter { !keys.contains($0.key) })
+            // Said here: not also counted as "changed on the Mac first" later.
+            saidNotKept?.formUnion(keys)
+            return true
+        }
+        throw CompanionBook.Failure.busy
     }
 
     /// The body of `POST /api/store/deltas`: the outbox with its bases, and
@@ -2447,6 +2492,8 @@ final class KhaytAPIClient: ObservableObject {
             cloud = next
             // A whole pull can be this phone's first book.
             refreshHoldsBook()
+            // As after the Mac's own pull: the round may have folded part of a delivery.
+            if let book = self.book { _ = try? takeBackSplitReceives(in: book) }
             if case .refused(let why) = pushed {
                 // Nothing was adopted or sent: not a sync, and said as such.
                 cloudProblem = Self.refusalText(why)

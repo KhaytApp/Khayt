@@ -52,6 +52,10 @@ extension KhaytAPIClient {
         return made
     }
 
+    /// The Mac would not take this delivery as it stood, so all of it came
+    /// back off this phone (the "Not saved" strip keeps it).
+    struct ReceiveTakenBack: Error { let line: String }
+
     /// Book goods in against an order. Refused whole before any write.
     @discardableResult
     func receiveGoods(orderId: String, quantity: Double, notes: String, lot: String,
@@ -60,11 +64,15 @@ extension KhaytAPIClient {
         // The label the expense carries is the shop's word for a receipt, in
         // the language the Mac writes it in (`po.receive`).
         let label = L10n.tr("po.receive")
+        receivesTakenBack.remove(orderId)
         try await writePurchaseOrders(BookEdit(.receiveGoods, orderId)) { root, engine in
             done = try await PurchaseOrderBook.receive(&root, orderId: orderId, quantity: quantity, notes: notes,
                                                        lot: lot, bill: bill, engine: engine,
                                                        today: BookWriter.localDay(now),
                                                        ids: .minted(now: now), expenseLabel: label)
+        }
+        if receivesTakenBack.remove(orderId) != nil {
+            throw ReceiveTakenBack(line: notSaved.last?.line ?? L10n.format("po.receive_not_saved", orderId))
         }
         return done
     }

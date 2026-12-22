@@ -531,6 +531,7 @@
 "po.receive" = "Teslim alındı olarak işaretle";
 "po.receive_filed" = "Bugün zaten verdiğiniz bir KDV beyannamesinin (%@) içinde, bu yüzden bu teslimatın maliyeti bugün gider olarak kaydedilemez. Hiçbir şey teslim alınmadı; dönemin verilmesini geri alın veya dönem bitince tekrar deneyin.";
 "po.receive_more" = "Daha fazla teslim al";
+"po.receive_not_saved" = "Teslimat kaydedilmedi: %@. Kayıtları önce atölyenin bilgisayarında değişti. Siparişi kontrol edin; bu teslimat orada yoksa yeniden teslim alın.";
 "po.received_so_far" = "Şimdiye kadar teslim alınan";
 "po.received_toast" = "Satın alma siparişi teslim alındı olarak işaretlendi";
 "po.status.draft" = "Taslak";

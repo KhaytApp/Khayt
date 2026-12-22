@@ -1,0 +1,1 @@
+- iPhone: Mark received is saved whole or not at all. If the order, the spool or the expense had changed on the shop's computer first, part of a delivery could be saved without the rest, or its cost could be counted twice. Now all of it comes back, and the phone says so by name so you can check the order and receive it again.

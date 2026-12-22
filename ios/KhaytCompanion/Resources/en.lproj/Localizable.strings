@@ -531,6 +531,7 @@
 "po.receive" = "Mark received";
 "po.receive_filed" = "Today is inside a VAT return you've already filed (%@), so this delivery's cost can't be booked as an expense today. Nothing was received; un-file the period or try again once it has ended.";
 "po.receive_more" = "Receive more";
+"po.receive_not_saved" = "Delivery not saved: %@. Its records changed on the shop's computer first. Check the order, and if this delivery isn't on it, receive it again.";
 "po.received_so_far" = "Received so far";
 "po.received_toast" = "Purchase order marked as received";
 "po.status.draft" = "Draft";

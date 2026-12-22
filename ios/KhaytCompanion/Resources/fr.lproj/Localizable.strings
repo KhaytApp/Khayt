@@ -531,6 +531,7 @@
 "po.receive" = "Marquer reçu";
 "po.receive_filed" = "Aujourd'hui fait partie d'une déclaration de TVA déjà déposée (%@) : le coût de cette livraison ne peut pas être enregistré comme dépense aujourd'hui. Rien n'a été réceptionné ; annulez le dépôt de la période ou réessayez une fois celle-ci terminée.";
 "po.receive_more" = "Recevoir plus";
+"po.receive_not_saved" = "Livraison non enregistrée : %@. Ses données ont d’abord changé sur l’ordinateur de l’atelier. Vérifiez le bon de commande et, si cette livraison n’y figure pas, réceptionnez-la à nouveau.";
 "po.received_so_far" = "Reçu jusqu'à présent";
 "po.received_toast" = "BC marqué comme reçu";
 "po.status.draft" = "Brouillon";

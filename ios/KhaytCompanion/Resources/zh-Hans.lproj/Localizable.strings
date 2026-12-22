@@ -531,6 +531,7 @@
 "po.receive" = "标记为已收货";
 "po.receive_filed" = "今天属于你已提交的增值税申报期（%@），这次收货的成本今天无法记为支出。未收货；请撤销该期间的提交，或在期间结束后再试。";
 "po.receive_more" = "继续收货";
+"po.receive_not_saved" = "收货未保存：%@。相关记录先在工坊的电脑上被更改。请查看采购订单，如果其中没有这次收货，请重新收货。";
 "po.received_so_far" = "已收货总量";
 "po.received_toast" = "采购订单已标记为已收货";
 "po.status.draft" = "草稿";

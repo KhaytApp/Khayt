@@ -305,6 +305,127 @@ enum PurchaseOrderBook {
         return record.invoiceDiscrepancy ? "mismatch" : "matched"
     }
 
+    // MARK: - A delivery is one edit
+
+    /// What a receive wrote, record by record (not settings, not tombstones).
+    private nonisolated static func written(_ entry: EditJournal.Entry) -> Set<String> {
+        entry.keys.filter { !$0.hasPrefix("@") && !$0.hasPrefix("tombstones/") }
+    }
+
+    /// A delivery taken back: the order it was for, and what the person needs
+    /// to enter it again (the expense, else the order as this phone had it).
+    struct TakenBack: Equatable, Sendable {
+        let entry: String
+        let orderId: String
+        let name: String
+        let record: JSONValue?
+        let keys: Set<String>
+    }
+
+    /// `local` without the deliveries that no longer stand whole.
+    ///
+    /// A receive writes the order, the spool (or a new lot's) and the expense,
+    /// and the sync folds record by record: one of them can take the Mac's
+    /// copy (a 409 `stale`, `po_unchecked`, a pull whose copy is newer) while
+    /// the others still wait. Sent like that, the order reads received and
+    /// its cost is booked with no grams; or one delivery, received on the Mac
+    /// too, is paid for twice. So a receive waits whole or comes back whole
+    /// (review of Dec 22, H2).
+    ///
+    /// Split: some of its records still wait and some do not. Not split: one
+    /// that LANDED (its new record, or its order as it wrote it, is upstream),
+    /// whatever was edited since, and one with a record held for the owner.
+    ///
+    /// Every record goes back to upstream's copy, a later edit on top of it
+    /// too: that edit was made on grams that are not there. An order upstream
+    /// has never seen (drafted here) goes back to how it was before the
+    /// receive, not away. Later receives on any of the same records come back
+    /// with it, newest first.
+    nonisolated static func takingBackSplitReceives(
+        local: [String: JSONValue], baseline: [String: JSONValue], journal: [EditJournal.Entry], held: Set<String>
+    ) -> (book: [String: JSONValue], taken: [TakenBack]) {
+        var book = local, taken: [TakenBack] = []
+        var live = journal.filter { $0.kind == BookEdit.Kind.receiveGoods.rawValue }.sorted { $0.seq < $1.seq }
+        while let split = live.first(where: {
+            isSplit($0, local: book, baseline: baseline, journal: journal, held: held)
+        }) {
+            var reach = written(split), back = [split]
+            for entry in live where entry.seq > split.seq && !reach.isDisjoint(with: written(entry)) {
+                reach.formUnion(written(entry)); back.append(entry)
+            }
+            for entry in back.reversed() {
+                let keys = written(entry)
+                taken.append(takenBack(entry, from: book))
+                var source = baseline
+                for key in keys where ImportHold.row(baseline, key) == nil {
+                    guard case .object(let was)? = entry.before[key]?.value else { continue }
+                    let collection = String(key[..<(key.firstIndex(of: "/") ?? key.endIndex)])
+                    source[collection] = .array(rows(source, collection) + [.object(was)])
+                }
+                book = ImportHold.overlay(book, from: source, keys: keys)
+            }
+            let gone = Set(back.map(\.id))
+            live.removeAll { gone.contains($0.id) }
+        }
+        return (book, taken)
+    }
+
+    private nonisolated static func isSplit(_ entry: EditJournal.Entry, local: [String: JSONValue], baseline: [String: JSONValue],
+                                            journal: [EditJournal.Entry], held: Set<String>) -> Bool {
+        let keys = written(entry)
+        guard keys.isDisjoint(with: held) else { return false }
+        var waits = false, settled = false
+        for key in keys {
+            let mine = ImportHold.row(local, key), theirs = ImportHold.row(baseline, key)
+            if entry.before[key]?.value == nil {
+                if theirs != nil { return false }   // landed: upstream has the record this receive made
+                // Made here and deleted here since: the person's own doing.
+                if mine == nil, journal.contains(where: { later in
+                    guard later.seq > entry.seq, let wrote = later.after[key] else { return false }
+                    return wrote == nil
+                }) { continue }
+            } else if key.hasPrefix("purchaseOrders/"), let theirs, let wrote = entry.after[key] ?? nil,
+                      EditJournal.fingerprint(.object(theirs)) == wrote {
+                return false                        // landed: upstream has the order as this receive wrote it
+            }
+            if mine != nil, mine != theirs { waits = true } else { settled = true }
+        }
+        return waits && settled
+    }
+
+    private nonisolated static func takenBack(_ entry: EditJournal.Entry, from book: [String: JSONValue]) -> TakenBack {
+        let keys = written(entry)
+        func held(_ collection: String) -> JSONValue? {
+            keys.filter { $0.hasPrefix(collection + "/") }.sorted().compactMap { ImportHold.row(book, $0) }.first.map(JSONValue.object)
+        }
+        let orderKey = keys.first { $0.hasPrefix("purchaseOrders/") }
+        let order = held("purchaseOrders") ?? orderKey.flatMap { entry.before[$0]?.value }
+        let id = orderKey.map { String($0.dropFirst("purchaseOrders/".count)) } ?? entry.subject ?? ""
+        return TakenBack(entry: entry.id, orderId: id, name: order.flatMap(PhonePurchaseOrder.init(row:))?.itemName ?? id,
+                         record: held("expenses") ?? order, keys: keys)
+    }
+
+    /// What waits for a later batch, so that no delivery is cut in two: with
+    /// any of its records waiting, all of them wait. When that leaves nothing
+    /// to send, the first change goes with its delivery and the rest waits.
+    /// Empty: `keys` is one delivery, and cannot be cut.
+    nonisolated static func waitingWhole(_ waiting: Set<String>, of keys: [String], journal: [EditJournal.Entry]) -> Set<String> {
+        let all = Set(keys)
+        let deliveries = journal.filter { $0.kind == BookEdit.Kind.receiveGoods.rawValue }
+            .map { written($0).intersection(all) }.filter { $0.count > 1 }
+        func grown(_ start: Set<String>) -> Set<String> {
+            var out = start, grew = true
+            while grew {
+                grew = false
+                for d in deliveries where !d.isDisjoint(with: out) && !d.isSubset(of: out) { out.formUnion(d); grew = true }
+            }
+            return out
+        }
+        let whole = grown(waiting)
+        guard whole.isSuperset(of: all), let first = keys.first else { return whole }
+        return all.subtracting(grown([first]))
+    }
+
     // MARK: - On the shop's Wi-Fi only
 
     /// The edits the cloud chain never carries (Dev Hub, Dec 20: every PO

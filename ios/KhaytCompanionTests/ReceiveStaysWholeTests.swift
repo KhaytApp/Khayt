@@ -283,3 +283,106 @@ final class ReceiveStaysWholeTests: XCTestCase {
         XCTAssertNotNil(row(try book.read(), "expenses/EXP-1"))
     }
 }
+
+/// The rule itself, on small books (`PurchaseOrderBook.takingBackSplitReceives`).
+final class SplitReceiveRuleTests: XCTestCase {
+    private typealias Store = [String: JSONValue]
+
+    private func rec(_ id: String, rev: Double, _ more: Store = [:]) -> JSONValue {
+        .object(more.merging(["id": .string(id), "rev": .number(rev)]) { a, _ in a })
+    }
+    /// An order and a spool, as upstream has them.
+    private var upstream: Store {
+        ["purchaseOrders": .array([rec("PO-1", rev: 1, ["itemName": .string("PLA Black")])]),
+         "inventory": .array([rec("INV-1", rev: 4, ["weight": .number(400)]), rec("INV-2", rev: 1)]),
+         "expenses": .array([])]
+    }
+    private func put(_ store: Store, _ collection: String, _ row: JSONValue) -> Store {
+        guard case .array(var rows)? = store[collection], case .object(let r) = row else { return store }
+        if let i = rows.firstIndex(where: { if case .object(let o) = $0 { o["id"] == r["id"] } else { false } }) { rows[i] = row } else { rows.append(row) }
+        var out = store
+        out[collection] = .array(rows)
+        return out
+    }
+    private func without(_ store: Store, _ collection: String, _ id: String) -> Store {
+        guard case .array(let rows)? = store[collection] else { return store }
+        var out = store
+        out[collection] = .array(rows.filter { if case .object(let o) = $0 { o["id"] != .string(id) } else { true } })
+        return out
+    }
+    /// A delivery of `grams` into `spool`, and its journal entry.
+    private func receive(_ store: Store, _ seq: Int, spool: String = "INV-1", order: String = "PO-1",
+                         rev: Double) throws -> (Store, EditJournal.Entry) {
+        var after = put(store, "purchaseOrders", rec(order, rev: rev, ["itemName": .string("PLA Black"), "receivedSoFar": .number(Double(seq) * 100)]))
+        after = put(after, "inventory", rec(spool, rev: 10 + Double(seq), ["weight": .number(400 + Double(seq) * 100)]))
+        after = put(after, "expenses", rec("EXP-\(seq)", rev: 1, ["amount": .number(48)]))
+        return (after, try XCTUnwrap(EditJournal.entry(for: BookEdit(.receiveGoods, order), before: store, after: after, seq: seq)))
+    }
+    private func split(_ local: Store, _ baseline: Store, _ journal: [EditJournal.Entry], held: Set<String> = []) -> (book: Store, orders: [String]) {
+        let out = PurchaseOrderBook.takingBackSplitReceives(local: local, baseline: baseline, journal: journal, held: held)
+        return (out.book, out.taken.map(\.name))
+    }
+
+    func testWholeOrLandedOrHeldIsLeftAlone() throws {
+        let (local, entry) = try receive(upstream, 1, rev: 2)
+        XCTAssertEqual(split(local, upstream, [entry]).orders, [], "all of it still waits")
+        XCTAssertEqual(split(local, local, [entry]).orders, [], "all of it landed")
+        // Landed, the order changed upstream since, and the spool weighed here.
+        let theirs = put(local, "purchaseOrders", rec("PO-1", rev: 9))
+        let weighed = put(theirs, "inventory", rec("INV-1", rev: 12, ["weight": .number(777)]))
+        XCTAssertEqual(split(weighed, theirs, [entry]).orders, [])
+        // Part of it with the owner to decide: not this rule's.
+        let mac = put(upstream, "inventory", rec("INV-1", rev: 30))
+        let folded = put(local, "inventory", rec("INV-1", rev: 30))
+        XCTAssertEqual(split(folded, mac, [entry], held: ["expenses/EXP-1"]).orders, [])
+        XCTAssertEqual(split(folded, mac, [entry]).orders, ["PLA Black"])
+        // The person deleted the expense: the rest is still theirs to send.
+        let deleted = without(local, "expenses", "EXP-1")
+        let gone = try XCTUnwrap(EditJournal.entry(for: BookEdit(.closeOrder), before: local, after: deleted, seq: 2))
+        XCTAssertEqual(split(deleted, upstream, [entry, gone]).orders, [])
+        XCTAssertEqual(split(deleted, upstream, [entry]).orders, ["PLA Black"], "gone, and not by the person")
+    }
+
+    func testTwoDeliveriesOnOneOrderComeBackTogether() throws {
+        let (one, first) = try receive(upstream, 1, rev: 2)
+        let (two, second) = try receive(one, 2, spool: "INV-2", rev: 3)
+        // Either spool taken by the Mac: the order cannot hold half of them.
+        for spool in ["INV-1", "INV-2"] {
+            let mac = put(upstream, "inventory", rec(spool, rev: 30))
+            let out = split(put(two, "inventory", rec(spool, rev: 30)), mac, [first, second])
+            XCTAssertEqual(out.orders.count, 2)
+            XCTAssertEqual(out.book, mac)
+        }
+        // The first landed: only the second comes back, onto what landed.
+        let mac = put(one, "inventory", rec("INV-2", rev: 30))
+        let out = split(put(two, "inventory", rec("INV-2", rev: 30)), mac, [first, second])
+        XCTAssertEqual(out.orders.count, 1)
+        XCTAssertEqual(out.book, mac)
+    }
+
+    func testAnOrderDraftedHereGoesBackToADraftNotAway() throws {
+        let drafted = put(upstream, "purchaseOrders", rec("PO-9", rev: 1, ["itemName": .string("PETG")]))
+        let (one, first) = try receive(drafted, 1, order: "PO-9", rev: 2)
+        let (two, second) = try receive(one, 2, spool: "INV-2", order: "PO-9", rev: 3)
+        let mac = put(upstream, "inventory", rec("INV-1", rev: 30))
+        let out = split(put(two, "inventory", rec("INV-1", rev: 30)), mac, [first, second])
+        XCTAssertEqual(out.orders.count, 2)
+        XCTAssertEqual(out.book, put(mac, "purchaseOrders", rec("PO-9", rev: 1, ["itemName": .string("PETG")])))
+    }
+
+    func testABatchIsNeverCutThroughADelivery() throws {
+        let (one, first) = try receive(upstream, 1, rev: 2)
+        let (_, second) = try receive(one, 2, spool: "INV-2", rev: 3)
+        let a = ["purchaseOrders/PO-1", "inventory/INV-1", "expenses/EXP-1"], b = ["inventory/INV-2", "expenses/EXP-2"]
+        func waiting(_ w: [String], of keys: [String]) -> Set<String> {
+            PurchaseOrderBook.waitingWhole(Set(w), of: keys, journal: [first, second])
+        }
+        XCTAssertEqual(waiting(["clients/C-2"], of: a + b + ["clients/C-1", "clients/C-2"]), ["clients/C-2"])
+        XCTAssertEqual(waiting(["expenses/EXP-1"], of: ["clients/C-1"] + a), Set(a))
+        // Joined by the order: both deliveries wait.
+        XCTAssertEqual(waiting(["expenses/EXP-2"], of: ["clients/C-1"] + a + b), Set(a + b))
+        // Nothing left to send: the first change's delivery goes, the rest waits.
+        XCTAssertEqual(waiting(["clients/C-1", "expenses/EXP-1"], of: a + ["clients/C-1"]), ["clients/C-1"])
+        XCTAssertEqual(waiting(["expenses/EXP-1"], of: a), [], "one delivery cannot be cut")
+    }
+}

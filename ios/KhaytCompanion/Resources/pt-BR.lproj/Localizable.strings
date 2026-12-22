@@ -531,6 +531,7 @@
 "po.receive" = "Marcar como recebido";
 "po.receive_filed" = "Hoje está dentro de uma declaração de IVA que você já entregou (%@), então o custo desta entrega não pode ser lançado como despesa hoje. Nada foi recebido; desfaça a entrega do período ou tente de novo quando ele terminar.";
 "po.receive_more" = "Receber mais";
+"po.receive_not_saved" = "Recebimento não salvo: %@. Os registros mudaram primeiro no computador da oficina. Confira o pedido e, se este recebimento não estiver nele, registre-o de novo.";
 "po.received_so_far" = "Recebido até agora";
 "po.received_toast" = "Pedido de compra marcado como recebido";
 "po.status.draft" = "Rascunho";

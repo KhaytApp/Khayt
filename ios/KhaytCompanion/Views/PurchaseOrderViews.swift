@@ -245,6 +245,12 @@ struct ReceiveGoodsSheet: View {
             try await api.receiveGoods(orderId: order.id, quantity: amount, notes: notes, lot: lot, bill: bill)
             onDone(L10n.tr("po.received_toast"))
             dismiss()
+        } catch let back as KhaytAPIClient.ReceiveTakenBack {
+            // Closed, not left filled in: the order may hold this delivery
+            // already (received on the computer too), and one more tap on
+            // the same figures would receive it twice.
+            onDone(back.line)
+            dismiss()
         } catch {
             problem = ErrorWords.say(error)
         }
