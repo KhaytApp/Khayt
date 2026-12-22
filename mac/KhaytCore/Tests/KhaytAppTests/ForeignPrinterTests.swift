@@ -475,11 +475,7 @@ struct ForeignPrinterTests {
             shop.phoneSends = PhoneSendLog(memoryOnly: true)
             // A public address: the upload refuses it before any network.
             let row = #"{"id":"PM1","name":"Big one","printerModelName":"Snapmaker U1","printerApi":{"type":"moonraker","host":"8.8.8.8"}}"#
-            shop.machines = [try MjpegStreamTests.machine(row)]
-            shop.machineRows = [try JSONValue.decode(JSONValue.self, from: Data(row.utf8))]
-            // The printer is only in memory. A part without an id is given one in the
-            // background, and the reload that ends with took the printer away mid-test (CI, Dec 22).
-            #expect(!KhaytEngine.hasPartsWithoutIds(shop.orderRows))
+            try await LanPhonePrinterSendTests.inBook(shop, printer: row)
             let library = try #require(shop.libraryRoots?.roots.first)
             let folder = URL(fileURLWithPath: library).appending(path: LibraryLocation.itemDirName("pf000000000000"))
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -498,6 +494,9 @@ struct ForeignPrinterTests {
                 #expect(said["findings"] == .array([.object(["code": .string("not-checked"), "severity": .string("info")])]), "\(name)")
                 #expect(shop.printerProblem["PM1"] == nil && shop.sendingTo["PM1"] == nil, "\(name): it went on to the printer")
             }
+            // Any background work may reload the book here: this printer is in it, and stays.
+            await shop.load(shop.source)
+            #expect(shop.machines.map(\.id) == ["PM1"])
             let id = try #require(shop.phoneSendFiles(for: job).first { $0.url.lastPathComponent == "mute.gcode" }?.id)
             let sendId = UUID().uuidString
             let sent = await shop.phonePrinterSend("PM1", body: LanPhonePrinterSendTests.body(start: .bool(false), file: id, sendId: sendId),
