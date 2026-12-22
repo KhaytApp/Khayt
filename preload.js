@@ -1,5 +1,5 @@
 // Preload — bridges a tiny, safe API to the renderer.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 /**
  * EVERY lan-* event main sends the window (#3078 review: five were held and nine still dropped an
@@ -212,6 +212,14 @@ const hubAPI = {
   gdriveConnect:      ()                  => ipcRenderer.invoke('hub:gdrive-connect'),
   gdriveStatus:       ()                  => ipcRenderer.invoke('hub:gdrive-status'),
   printLibPickMulti:  ()                  => ipcRenderer.invoke('hub:printlib-pick-multi'),
+  // Where a dropped or picked File is on this computer, or '' (dragged out of a web page). Electron 32
+  // removed File.path. The converter may then read it, as if it had been picked.
+  droppedFilePath:    async (file)        => {
+    let p = '';
+    try { p = webUtils.getPathForFile(file) || ''; } catch (_) { p = ''; }
+    if (p) await ipcRenderer.invoke('hub:dropped-file', p);
+    return p;
+  },
   printLibCopyPath:   (id, srcPath)       => ipcRenderer.invoke('hub:printlib-copy-path', { id, srcPath }),
   printLibUnpackZip:  (srcPath)           => ipcRenderer.invoke('hub:printlib-unpack-zip', { srcPath }),
   printLibUnpackCleanup: (dir)            => ipcRenderer.invoke('hub:printlib-unpack-cleanup', dir),

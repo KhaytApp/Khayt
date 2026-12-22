@@ -779,6 +779,26 @@ import KhaytCore
         }, "30d-foreign-printer", size: CGSize(width: 880, height: 760))
     }
 
+    /// What a conversion warned about: one file, then seven warnings with five
+    /// drawn and "Show All (7)".
+    @Test("the converter's warnings, a few and more than fit")
+    func conversionWarnings() throws {
+        let few = Shop(), many = Shop()
+        few.convertWarnings = [
+            ConversionWarning(text: "Nozzle temperature set to 300 °C, the hottest the Snapmaker U1 runs (filament 1: 320 °C). Check the filament can print at it.",
+                              files: ["bracket-u1.3mf", "hinge-u1.3mf"]),
+            ConversionWarning(text: "The converted file could not be re-validated — open it in your slicer to check before printing.",
+                              files: ["hinge-u1.3mf"])]
+        many.convertWarnings = (1...7).map {
+            ConversionWarning(text: "Source uses 5 colours but Snapmaker U1 supports 4. Extra colours will need manual mapping in your slicer.",
+                              files: ["statue-plate\($0).3mf"])
+        }
+        try render(VStack(spacing: 12) {
+            ConversionWarningsBanner(shop: few)
+            ConversionWarningsBanner(shop: many)
+        }.frame(width: 820), "30c-conversion-warnings", size: CGSize(width: 820, height: 340))
+    }
+
     /// The state a search leaves behind, on the two screens that reach it
     /// differently — a shelf, where the word is the only filter, and the jobs
     /// table, where the sidebar's stage is narrowing too.

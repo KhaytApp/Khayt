@@ -467,7 +467,7 @@ test('L3: switching off reads who holds the place first, so a place a frame took
   assert.equal(r.count('DELETE uploader'), 1);
 });
 
-test('L4: sizes from the header; a still over 8000 px a side is never decoded or sent', async () => {
+test('L4: sizes from the header; a still over 4096 px a side is never decoded or sent', async () => {
   const U2 = require('../lib/main/cloud-camera-uploader.js');
   assert.deepEqual(U2.imageSize(jpegOf(1920, 1080)), { w: 1920, h: 1080 });
   const png = Buffer.alloc(33);
@@ -497,7 +497,7 @@ test('L4: sizes from the header; a still over 8000 px a side is never decoded or
   assert.equal(U2.imageSize(jpegOf(0, 1080)), null, 'zero wide is no picture');
   assert.equal(U2.imageSize(jpegOf(1920, 0)), null, 'zero high is no picture');
 
-  const huge = rig({ stillBuf: jpegOf(9000, 100) });
+  const huge = rig({ stillBuf: jpegOf(4097, 100) });
   await huge.u.start();
   await huge.advance(100);
   huge.watch('m1');

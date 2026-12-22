@@ -4364,6 +4364,8 @@
  "mac.cv_split_folder": "Escolha uma pasta para os arquivos das placas.",
  "mac.cv_split_done": "{ok} de {n} placas salvas em {folder}.",
  "mac.cv_split_failed": "Placa {n}: {why}",
+ "mac.cv_check_first": "Confira antes de imprimir:",
+ "mac.cv_check_all": "Mostrar tudo ({n})",
  "mac.cv_keep_tower": "Manter a torre de purga (remover a altura de camada variável)",
  "mac.cv_keep_tower_note": "O Snapmaker Orca não fatia altura de camada variável com torre de purga. Desligado, a torre é desativada. Ligado, a torre fica e a altura de camada variável é removida; as faixas de altura mantêm suas trocas de filamento.",
  "mac.cp_apply": "Aplicar plano de manutenção…",

@@ -3355,11 +3355,12 @@
     host.addEventListener('dragover', over);
     host.addEventListener('dragenter', over);
     host.addEventListener('dragleave', (e) => { e.preventDefault(); e.stopPropagation(); hi(false); });
-    host.addEventListener('drop', (e) => {
+    host.addEventListener('drop', async (e) => {
       e.preventDefault(); e.stopPropagation(); hi(false);
       const files = (e.dataTransfer && e.dataTransfer.files) ? Array.prototype.slice.call(e.dataTransfer.files) : [];
-      const paths = files.map((f) => f.path).filter(Boolean);
+      const paths = (await Promise.all(files.map((f) => api().droppedFilePath(f)))).filter(Boolean);
       if (paths.length) addDroppedFiles(paths);
+      else toast(t('plib.drop_no_path'), 'error');
     });
   }
 
