@@ -366,21 +366,22 @@ function bandSwapEligible(sourceFlavour, p, usedColours, bands) {
 // (Dec 22). Settings now stay only when they are the chosen printer's own.
 //
 // For each printer_model: the PRINTER_MODEL_ words of its printer_notes, then the names its start
-// G-code may check for (M862.3 P). From Prusa's own profile bundle and real projects.
+// G-code may check for (M862.3 P). From Prusa's own profile bundle (PrusaResearch 2.5.10) and real projects.
 const PRUSA_OWN = {
-  MK2S: 'MK2', MK2SMM: 'MK2', 'MK2.5': 'MK2', 'MK2.5MMU2': 'MK2', 'MK2.5S': 'MK2', 'MK2.5SMMU2S': 'MK2',
+  MK2S: 'MK2', MK2SMM: 'MK2', 'MK2.5': 'MK2', 'MK2.5MMU2': 'MK2.5', 'MK2.5S': 'MK2', 'MK2.5SMMU2S': 'MK2.5',
   MK3: 'MK3', MK3S: 'MK3', MK3MMU2: 'MK3', MK3SMMU2S: 'MK3', MK3SMMU3: 'MK3',
-  'MK3.5': 'MK3', 'MK3.5MMU3': 'MK3|MK3.5', 'MK3.9': 'MK4IS', 'MK3.9MMU3': 'MK4IS|MK3.9',
+  'MK3.5': 'MK3.5|MK3.5', 'MK3.5MMU3': 'MK3.5MMU|MK3.5', 'MK3.9': 'MK4IS', 'MK3.9MMU3': 'MK4IS|MK3.9',
   'MK3.9S': 'MK4S', 'MK3.9SMMU3': 'MK4S MK4SMMU3|MK3.9S',
   MK4: 'MK4', MK4IS: 'MK4IS|MK4', MK4ISMMU3: 'MK4IS MK4MMU3|MK4', MK4S: 'MK4S', MK4SMMU3: 'MK4S MK4SMMU3|MK4S',
   MINI: 'MINI', MINIIS: 'MINIIS|MINI',
   XL: 'XL|XL', XL2: 'XL|XL', XL5: 'XL|XL', XLIS: 'XLIS|XL', XL2IS: 'XLIS|XL', XL5IS: 'XLIS|XL',
+  XLP1T: 'XLP|XLP', XLP2T: 'XLP|XLP', XLP5T: 'XLP|XLP',
   COREONE: 'COREONE|COREONE', COREONEMMU3: 'COREONE|COREONE', COREONEOAK: 'COREONE|COREONEOAK',
   COREONEL: 'COREONE|COREONEL', COREONELMMU3: 'COREONE|COREONEL',
   COREONE_INDX4T: 'COREONE_INDX|COREONEINDX', COREONE_INDX8T: 'COREONE_INDX|COREONEINDX',
 };
 /** Printers told apart only by how many tools they have. */
-const PRUSA_TOOLS = { XL2: 2, XL5: 5, XL2IS: 2, XL5IS: 5, COREONE_INDX4T: 4, COREONE_INDX8T: 8 };
+const PRUSA_TOOLS = { XL: 1, XL2: 2, XL5: 5, XLIS: 1, XL2IS: 2, XL5IS: 5, XLP1T: 1, XLP2T: 2, XLP5T: 5, COREONE_INDX4T: 4, COREONE_INDX8T: 8 };
 
 /**
  * Whose settings are these, for `target`? 'own', 'other' (a different printer, or none named), or
@@ -396,6 +397,8 @@ function prusaSettingsOf(facts, target) {
   if (said && said !== notes.split(' ').sort().join(' ')) return 'mixed';
   // A model name the start G-code checks for: this one's, whether spelled out or as Prusa's id.
   if (facts.check && facts.check !== check && facts.check !== model) return 'mixed';
+  // Neither says whose start G-code it is: a copy renamed before could be anybody's.
+  if (!said && !facts.check) return 'mixed';
   if (PRUSA_TOOLS[model] && facts.tools && facts.tools !== PRUSA_TOOLS[model]) return 'mixed';
   if (/^Original Prusa |^Prusa /.test(facts.preset || '') && /MMU/.test(facts.preset) !== /MM/.test(model)) return 'mixed';
   return 'own';

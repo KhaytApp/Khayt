@@ -243,6 +243,39 @@
       ]
     },
     {
+      "name": "nothing says whose start code it is",
+      "facts": {
+        "model": "MK4S",
+        "preset": "My printer",
+        "notes": [],
+        "check": null,
+        "tools": 1,
+        "hasStart": true,
+        "hasParts": true
+      },
+      "targetId": "prusa-mk4s",
+      "of": "mixed",
+      "notices": [
+        {
+          "code": "prusa_reconvert",
+          "vars": {},
+          "text": "The settings in this file are incomplete or belong to another printer, probably because it was converted before. If you still have the original file, convert that one instead."
+        },
+        {
+          "code": "prusa_pick_first",
+          "vars": {
+            "t": "Prusa MK4S"
+          },
+          "text": "This file’s printer, filament and print settings belong to another printer, so they are left out. In PrusaSlicer, first choose Prusa MK4S and your filament, then open the file as a project. The shape, painting and tool numbers are kept."
+        },
+        {
+          "code": "prusa_layout",
+          "vars": {},
+          "text": "Check the layout in PrusaSlicer before slicing: move the purge tower clear of the model, and use Arrange if parts are off the bed. Parts sunk into the bed are lifted onto it. If PrusaSlicer asks about objects at multiple heights, answer No."
+        }
+      ]
+    },
+    {
       "name": "no start code",
       "facts": {
         "model": "MK4S",

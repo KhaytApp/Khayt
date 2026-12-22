@@ -592,11 +592,11 @@
   /** What a finished conversion has to say: its notices in the maker's language, then its other warnings. */
   function sayConverted(rep) {
     const notices = (rep && rep.notices) || [];
-    const say = (text, ms) => toast((_bdr ? '' : '⚠ ') + text, 'warning', ms);
-    for (const n of notices) say(noticeText(n), 15000);
+    const say = (text, opts) => toast((_bdr ? '' : '⚠ ') + text, 'warning', 5200, opts);
+    if (notices.length) say(notices.map(noticeText).join('\n\n'), { sticky: true });
     // Each notice has its English in `warnings` too.
     const own = new Set(notices.map((n) => n.text));
-    for (const w of ((rep && rep.warnings) || [])) if (!own.has(w)) say(w, 5200);
+    for (const w of ((rep && rep.warnings) || [])) if (!own.has(w)) say(w);
   }
 
   /** A refusal from the engine, in the maker's language where we have it. */

@@ -64,7 +64,7 @@ test('a matched nozzle changes nothing', () => {
 
 test('a PrusaSlicer config is refitted too, keeping its `; ` prefix', () => {
   const cfg = [
-    '; printer_model = XL5IS', '; start_gcode = G28 ; home\\nG29', '; nozzle_diameter = 0.6,0.6,0.6,0.6,0.6', '; layer_height = 0.3', '; first_layer_height = 0.3',
+    '; printer_model = XL5IS', '; start_gcode = M862.3 P "XL"\\nG28', '; nozzle_diameter = 0.6,0.6,0.6,0.6,0.6', '; layer_height = 0.3', '; first_layer_height = 0.3',
     '; extrusion_width = 0.68', '; perimeter_extrusion_width = 0', '; infill_extrusion_width = 110%',
     '; filament_colour = #FF0000;#00FF00;#0000FF;#FFFF00;#FFFFFF', '',
   ].join('\n');
@@ -79,7 +79,7 @@ test('a PrusaSlicer config is refitted too, keeping its `; ` prefix', () => {
 });
 
 test('a PrusaSlicer refit scales the per-extruder layer-height limits too', () => {
-  const cfg = ['; printer_model = XL5IS', '; start_gcode = G28 ; home\\nG29', '; nozzle_diameter = 0.6,0.6,0.6,0.6,0.6', '; max_layer_height = 0.45,0,0.45,0.45,0.45',
+  const cfg = ['; printer_model = XL5IS', '; start_gcode = M862.3 P "XL"\\nG28', '; nozzle_diameter = 0.6,0.6,0.6,0.6,0.6', '; max_layer_height = 0.45,0,0.45,0.45,0.45',
     '; min_layer_height = 0.15,0.15,0.15,0.15,0.15', '; filament_colour = #FF0000;#00FF00;#0000FF;#FFFF00;#FFFFFF', ''].join('\n');
   const r = convert(writeZip([{ name: '3D/3dmodel.model', data: MODEL }, { name: 'Metadata/Slic3r_PE.config', data: cfg }, { name: 'Metadata/Slic3r_PE_model.config', data: '<config/>' }]),
     { targetId: 'prusa-xl-5t' });
