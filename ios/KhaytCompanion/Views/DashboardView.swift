@@ -6,7 +6,7 @@ import SwiftUI
 /// The greeting says how many kinds of thing need the owner, and the list under
 /// it has one row per kind with the action that deals with it (`NeedsYou`).
 /// Then the figures — Owed, On the machines, the month's money — and the open
-/// jobs due this week, each swiped forward to advance. A figure the phone
+/// jobs due this week, each opening its job. A figure the phone
 /// cannot work out is not drawn; the counts and the pipeline live in Orders.
 ///
 /// The header's **+** opens the redesign's New sheet (`NewSheet`): a new job,
@@ -37,10 +37,6 @@ struct DashboardView: View {
     /// Whether the first load has come back: until it has, the greeting says
     /// only hello, rather than "nothing needs you" about a book not yet read.
     @State private var loaded = false
-    @State private var updatingId: String?
-    /// A swiped move waits under its Undo toast (UI review J4/H10).
-    @StateObject private var moves = DeferredMove()
-    @State private var moveNotes: [String] = []
     /// Why the queue could not be read, when it could not: Home said "Queue
     /// clear" for a failed read (F3). Nil once a read succeeds.
     @State private var queueError: String?
@@ -103,8 +99,6 @@ struct DashboardView: View {
             .scrollIndicators(.hidden)
             .background(KhaytDesign.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .moveNotes($moveNotes)
-            .defersMoves(moves)
             .refreshable { await load() }
             .task { await load() }
             .watchesPrinters(when: queue.contains { $0.status == "printing" && $0.machineId != nil })
@@ -609,31 +603,6 @@ struct DashboardView: View {
         case .order(let o): openOrder = o
         case .spool(let s): scannedSpool = s
         case .refused(let why): labelProblem = why
-        }
-    }
-
-    /// A swipe: the move waits 5 s under Undo, then is written (`DeferredMove`).
-    private func advance(_ order: QueueOrder) async {
-        guard let next = OrderStatus(rawValue: order.status)?.nextInQueue else { return }
-        SwipeHint.swiped()
-        await moves.start(.init(orderId: order.id, reference: order.reference, to: next.rawValue)) {
-            await move(order, to: next)
-        }
-    }
-
-    private func move(_ order: QueueOrder, to next: OrderStatus) async {
-        updatingId = order.id
-        defer { updatingId = nil }
-        do {
-            moveNotes = try await api.updateOrderStatus(orderId: order.id, status: next.rawValue)
-            CompanionHaptics.success()
-            await load()
-        } catch {
-            // A failed move used to be a haptic and nothing else (F4).
-            moveNotes = [ErrorWords.say(error)]
-            CompanionHaptics.warning()
-            // No answer to the move: show the list as the Mac has it now.
-            if error is MoveUnconfirmed { await load() }
         }
     }
 }

@@ -56,7 +56,7 @@ final class LoadFailedStateTests: XCTestCase {
     }
 
     func testAFailedMoveIsSaidOnScreen() throws {
-        for name in ["DashboardView", "OrdersView"] {
+        for name in ["OrderDetailPage", "OrdersView"] {
             XCTAssertTrue(try source(name).contains("moveNotes = [ErrorWords.say(error)]"),
                           "\(name): a failed move must show its reason")
         }
