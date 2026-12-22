@@ -58,6 +58,10 @@ struct BatchConvertSheet: View {
                 Text(words.callIt("conv.batch_cross_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if target?.flavour == "prusa" {
+                Text(words.callIt("conv.prusa_batch_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(request.files) { file in
                     HStack(spacing: 6) {

@@ -79,6 +79,7 @@ struct ConvertSheet: View {
             } else if let preview, preview.ok {
                 summary(preview)
                 fit(preview)
+                notices(preview)
                 if preview.generic == true {
                     note(words.callIt("conv.normalize_note"))
                 } else if preview.cross == true {
@@ -181,6 +182,19 @@ struct ConvertSheet: View {
             } else {
                 Label(words.callIt("conv.fit_ok"), systemImage: "checkmark.circle")
                     .font(TypeScale.body()).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// What the conversion will ask the shop to check, said before it runs: the
+    /// same sentences the window keeps afterwards (`ConversionWarnings`).
+    @ViewBuilder private func notices(_ p: KhaytEngine.ConvertPreview) -> some View {
+        let said = Converter.warnings(.object(["notices": .array(p.notices ?? [])]), words: words)
+        if !said.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(words.callIt("mac.cv_check_first"), systemImage: "exclamationmark.triangle")
+                    .font(TypeScale.body()).foregroundStyle(Khayt.attention)
+                ForEach(said, id: \.self) { note($0) }
             }
         }
     }
