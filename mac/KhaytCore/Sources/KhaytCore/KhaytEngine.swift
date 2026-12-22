@@ -2311,6 +2311,8 @@ public actor KhaytEngine {
     public struct Conversion: Decodable, Sendable {
         public let ok: Bool
         public let error: String?
+        /// Which refusal, for the ones the app says in the shop's language.
+        public var code: String? = nil
         public let members: [ConvertedMember]?
         public let report: JSONValue?
     }
@@ -2349,7 +2351,7 @@ public actor KhaytEngine {
                 return { name: m.name, size: m.size, data: text };
               });
               const planned = KhaytMfConvert.convertMembers(members, opts);
-              if (!planned.ok) return { ok: false, error: planned.error };
+              if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
               return {
                 ok: true,
                 report: planned.report,
@@ -2390,7 +2392,7 @@ public actor KhaytEngine {
                     return { name: m.name, size: m.size, data: text };
                   });
                   const planned = KhaytPlateSplit.convertPlateMembers(members, plateIndex, opts);
-                  if (!planned.ok) return { ok: false, error: planned.error };
+                  if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
                   return {
                     ok: true,
                     report: planned.report,

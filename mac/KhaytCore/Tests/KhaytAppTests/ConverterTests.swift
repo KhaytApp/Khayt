@@ -163,6 +163,27 @@ struct ConverterTests {
 
     static func engine() throws -> KhaytEngine { try KhaytEngine() }
 
+    @Test("a file that does not say whose temperatures are whose is refused in the shop's language")
+    @MainActor func unclearFilaments() async throws {
+        let failure = Converter.Failure(code: "unclear_filaments", error: "English")
+        #expect(failure == .unclearFilaments("English"))
+        #expect(Converter.Failure(code: nil, error: "why") == .refused("why"))
+        #expect(Converter.Failure(code: "not-3mf", error: "why") == .refused("why"))
+        // Said in all nine languages, and nowhere as the key or as the English that a
+        // missing word falls back to.
+        let engine = try Self.engine()
+        var said: [String: String] = [:]
+        for language in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh"] {
+            let words = Words()
+            await words.load(language, engine: engine)
+            said[language] = failure.said(words)
+        }
+        for (language, sentence) in said {
+            #expect(!sentence.isEmpty && sentence != "conv.unclear_filaments", Comment(rawValue: language))
+            #expect(language == "en" || sentence != said["en"], Comment(rawValue: language))
+        }
+    }
+
     @Test("a 3MF converts, and comes back a readable 3MF")
     func roundTrip() async throws {
         let dir = Self.temp()

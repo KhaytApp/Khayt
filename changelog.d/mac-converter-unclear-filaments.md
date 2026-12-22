@@ -1,0 +1,1 @@
+- **Mac: a conversion Khayt can't do safely says why in your language.** When a project doesn't say which temperature belongs to which filament, nothing is written, and the reason no longer appears in English only.

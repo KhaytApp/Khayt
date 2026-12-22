@@ -1517,7 +1517,7 @@ extension Shop {
                 guard let url = result.url else {
                     problems.append(words.callIt("mac.cv_split_failed", [
                         "n": .string(Money.quantity(Double(result.index), decimals: 0)),
-                        "why": .string(result.error ?? "")]))
+                        "why": .string(result.failure?.said(words) ?? result.error ?? "")]))
                     continue
                 }
                 saved += 1
