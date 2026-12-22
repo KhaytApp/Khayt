@@ -48,6 +48,18 @@ test('an unknown model falls back to Opus rates and says so', () => {
   assert.deepEqual(U.priceFor('some-future-model'), U.DEFAULT_PRICING);
 });
 
+test('the Claude 5.5 and 5.6 prices are the published ones, cache reads at 0.05x', () => {
+  const v = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'ai-pricing-vectors.json'), 'utf8'));
+  for (const c of v.cases) {
+    assert.equal(U.isEstimatedModel(c.model), false, c.model);
+    assert.equal(U.priceFor(c.model).input, c.input, c.model);
+    assert.equal(U.priceFor(c.model).output, c.output, c.model);
+    assert.equal(+U.costOf(v.usage, c.model).toFixed(6), c.cost, c.model);
+  }
+  // A model nobody priced is estimated at the default model's price.
+  assert.deepEqual(U.priceFor('some-future-model'), U.PRICING['claude-opus-5-6']);
+});
+
 test('cheaper models cost less for identical usage', () => {
   const usage = { input_tokens: 1e6, output_tokens: 1e6 };
   const opus = U.costOf(usage, 'claude-opus-4-8');

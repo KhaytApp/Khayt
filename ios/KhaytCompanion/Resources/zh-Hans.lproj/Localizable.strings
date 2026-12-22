@@ -1857,6 +1857,8 @@
 "send.why.interrupted" = "发送过程中 Mac 已关闭。请先检查打印机，再重新发送。";
 "send.why.unknown_send" = "Mac 已不记得这次发送。";
 "send.why.stale" = "开始指令到达 Mac 太晚，因此没有发送任何内容。";
+"send.why.too_old" = "时间过去太久，无法重试。请查看打印机，如果没有在打印，请重新发送。";
+"send.why.too_old_file" = "时间过去太久，无法重试。重新发送之前，请先在打印机上查看文件是否已收到。";
 "send.why.unreadable" = "无法读取 Mac 的回复。不确定是否已发送。";
 "send.why.no_computer" = "请先在店里的 Wi-Fi 下打开一次 Khayt 以找到 Mac，然后再从这里发送。";
 "send.try_again" = "重试";
