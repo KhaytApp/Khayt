@@ -498,6 +498,54 @@
 			<string>%d cambios de este iPhone no se han entregado. Reemplazar el taller los borra.</string>
 		</dict>
 	</dict>
+	<key>cloud.ask.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 cambio hecho en este iPhone que aún no se ha enviado también irá a {shop}.</string>
+			<key>other</key>
+			<string>%d cambios hechos en este iPhone que aún no se han enviado también irán a {shop}.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.waiting_unnamed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 cambio hecho en este iPhone que aún no se ha enviado también irá a ese taller.</string>
+			<key>other</key>
+			<string>%d cambios hechos en este iPhone que aún no se han enviado también irán a ese taller.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.out_waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 cambio hecho en este iPhone sigue esperando a tu Mac.</string>
+			<key>other</key>
+			<string>%d cambios hechos en este iPhone siguen esperando a tu Mac.</string>
+		</dict>
+	</dict>
 	<key>expense.waiting_check</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

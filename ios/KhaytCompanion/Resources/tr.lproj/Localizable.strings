@@ -2240,6 +2240,9 @@
 "cloud.ask.pending" = "Henüz eşzamanlanmıyor. %@ sizin atölyeniz mi?";
 "cloud.ask.pending_unnamed" = "Henüz eşzamanlanmıyor. Khayt Cloud’daki atölye sizin mi?";
 "cloud.ask.compare" = "İki atölyeyi karşılaştır";
+"cloud.ask.other_book" = "Bunlar iki farklı defter, bu yüzden bu iPhone’da bekleyen değişiklikler diğerine gidemez. Önce Mac’inize ulaşmaları için bu iPhone’u atölyenin Wi-Fi ağına bağlayın. Sahibini bekleyenlerin orada yanıtlanması gerekir. Sonra burayı yeniden açın.";
+"cloud.ask.out_only" = "Hiçbir şey eklenmedi ve silinmedi.";
+"cloud.ask.out_waiting_some" = "Bu iPhone’da yapılan değişiklikler Mac’inizi beklemeye devam ediyor.";
 "expense.refused.bad_date" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
 "exp.date.label" = "Fiş tarihi";
 "exp.date.not_real" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin.";

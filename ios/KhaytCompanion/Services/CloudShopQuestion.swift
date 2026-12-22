@@ -43,8 +43,21 @@ struct CloudShopQuestion: Equatable, Sendable {
 
     var here: Side
     var cloud: Side
-    /// Changes made on this phone are waiting: Yes sends them there too.
-    var editsWait = false
+    var waiting = Waiting.nothing
+    /// The two are different books: changes waiting here cannot go into that one.
+    var otherBook = false
+
+    /// Changes made on this phone that have not reached a shop.
+    struct Waiting: Equatable, Sendable {
+        /// Yes sends these to the cloud's shop. Nil when they cannot be counted.
+        var unsent: Int?
+        /// With the owner on the Mac: they never go through Khayt Cloud.
+        var held: Int
+        static let nothing = Waiting(unsent: 0, held: 0)
+    }
+
+    /// Yes cannot be kept yet: the changes have to reach the Mac first.
+    var isBlocked: Bool { otherBook && waiting != .nothing }
 
     var sameName: Bool { here.name != nil && here.name == cloud.name }
 
@@ -86,8 +99,29 @@ struct CloudShopQuestion: Equatable, Sendable {
         }
     }
 
-    /// After "Not my shop".
-    var signedOutWords: String {
+    /// What happens to the changes waiting here, above the two answers.
+    var waitingWords: String? {
+        if isBlocked { return L10n.tr("cloud.ask.other_book") }
+        guard let n = waiting.unsent else { return L10n.tr("cloud.ask.edits_wait") }
+        guard n > 0 else { return nil }
+        guard let name = cloud.name else { return L10n.count("cloud.ask.waiting_unnamed", n) }
+        // The name goes in after the count: a plural rule takes the number alone.
+        return L10n.count("cloud.ask.waiting", n).replacingOccurrences(of: "{shop}", with: Self.isolated(name))
+    }
+
+    /// After "Not my shop". `macLinked`: a Mac is paired still.
+    func signedOutWords(macLinked: Bool) -> String {
+        guard macLinked else { return L10n.tr("cloud.ask.out_only") }
+        var kept: String?
+        if let unsent = waiting.unsent, unsent + waiting.held > 0 {
+            kept = L10n.count("cloud.ask.out_waiting", unsent + waiting.held)
+        } else if waiting.unsent == nil {
+            kept = L10n.tr("cloud.ask.out_waiting_some")
+        }
+        return [nothingChanged, kept].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private var nothingChanged: String {
         guard let theirs = cloud.name, let mine = here.name, !sameName else { return L10n.tr("cloud.ask.out_unnamed") }
         return L10n.format("cloud.ask.out", Self.isolated(theirs), Self.isolated(mine))
     }

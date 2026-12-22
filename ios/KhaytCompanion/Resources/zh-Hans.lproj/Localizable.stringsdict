@@ -436,6 +436,48 @@
 			<string>此 iPhone 上有 %d 项更改尚未送达。替换店铺会删除它们。</string>
 		</dict>
 	</dict>
+	<key>cloud.ask.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>此 iPhone 上尚未发送的 %d 项更改也会发送到 {shop}。</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.waiting_unnamed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>此 iPhone 上尚未发送的 %d 项更改也会发送到那个店铺。</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.out_waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>在此 iPhone 上所做的 %d 项更改会继续等待你的 Mac。</string>
+		</dict>
+	</dict>
 	<key>expense.waiting_check</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

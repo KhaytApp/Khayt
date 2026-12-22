@@ -498,6 +498,54 @@
 			<string>Bu iPhone’daki %d değişiklik teslim edilmedi. Atölyeyi değiştirmek bunları siler.</string>
 		</dict>
 	</dict>
+	<key>cloud.ask.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’da yapılıp henüz gönderilmemiş 1 değişiklik de şuraya gidecek: {shop}.</string>
+			<key>other</key>
+			<string>Bu iPhone’da yapılıp henüz gönderilmemiş %d değişiklik de şuraya gidecek: {shop}.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.waiting_unnamed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’da yapılıp henüz gönderilmemiş 1 değişiklik de o atölyeye gidecek.</string>
+			<key>other</key>
+			<string>Bu iPhone’da yapılıp henüz gönderilmemiş %d değişiklik de o atölyeye gidecek.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.out_waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’da yapılan 1 değişiklik Mac’inizi beklemeye devam ediyor.</string>
+			<key>other</key>
+			<string>Bu iPhone’da yapılan %d değişiklik Mac’inizi beklemeye devam ediyor.</string>
+		</dict>
+	</dict>
 	<key>expense.waiting_check</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

@@ -328,7 +328,7 @@ extension KhaytAPIClient {
     /// sealed `cmd-result` with the same id. Nil with no answer in time.
     func printerSendOverCloud(_ fields: [String: JSONValue], machineId: String?, seconds: Double,
                               now: Date = Date()) async -> Data? {
-        guard let session = cloud else { return nil }
+        guard let session = cloudShop else { return nil }
         let id = BookWriter.lanId("cmd", now: now)
         var payload = fields
         payload["id"] = .string(id)

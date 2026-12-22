@@ -2240,6 +2240,9 @@
 "cloud.ask.pending" = "まだ同期していません。%@はあなたのショップですか？";
 "cloud.ask.pending_unnamed" = "まだ同期していません。Khayt Cloudのショップはあなたのものですか？";
 "cloud.ask.compare" = "2つのショップを比べる";
+"cloud.ask.other_book" = "これらは別々の帳簿のため、このiPhoneで待機中の変更をもう一方に入れることはできません。まずこのiPhoneをショップのWi-Fiに接続し、変更をMacに届けてください。オーナーの確認を待っている変更は、Macで回答が必要です。その後、もう一度この画面を開いてください。";
+"cloud.ask.out_only" = "何も追加されず、何も削除されていません。";
+"cloud.ask.out_waiting_some" = "このiPhoneで行った変更は、引き続きMacを待っています。";
 "expense.refused.bad_date" = "この日付は実在しない日です。レシートの日付を選んでください。何も保存されていません。";
 "exp.date.label" = "レシートの日付";
 "exp.date.not_real" = "この日付は実在しない日です。レシートの日付を選んでください。";

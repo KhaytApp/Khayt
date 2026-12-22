@@ -110,7 +110,7 @@ extension KhaytAPIClient {
     /// Ask the Mac to pause, resume or stop the print on `machineId`.
     func printer(_ verb: PrinterVerb, machineId: String, macInReach: Bool, now: Date = Date()) async -> PrinterReply {
         if macInReach, let lan = await printerOverLAN(verb, machineId: machineId) { return lan }
-        if let session = cloud { return await printerOverCloud(verb, machineId: machineId, session: session, now: now) }
+        if let session = cloudShop { return await printerOverCloud(verb, machineId: machineId, session: session, now: now) }
         return .failed("unreachable")
     }
 

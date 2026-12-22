@@ -150,7 +150,7 @@ struct CloudSignInSheet: View {
     /// "Not my shop": signed out of Khayt Cloud, and nothing else changes.
     private func notMyShop(_ question: CloudShopQuestion) {
         api.signOutOfCloud()
-        signedOut = question.signedOutWords
+        signedOut = question.signedOutWords(macLinked: api.settings.isMacLinked)
         refusal = nil
         problem = nil
         password = ""

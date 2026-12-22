@@ -37,12 +37,19 @@ struct CloudShopQuestionView: View {
                         .font(.khayt(13.5, .semibold, relativeTo: .footnote))
                         .foregroundStyle(KhaytDesign.attention)
                 }
-                answer(question.yes, leads: question.lesser == nil, action: yes)
+                if let words = question.waitingWords {
+                    Text(words)
+                        .font(.khayt(13.5, .semibold, relativeTo: .footnote))
+                        .foregroundStyle(question.isBlocked ? KhaytDesign.attention : KhaytDesign.text)
+                }
+                answer(question.yes, leads: question.lesser == nil && !question.isBlocked, action: yes)
+                    .disabled(question.isBlocked)
+                    .opacity(question.isBlocked ? 0.45 : 1)
                 answer(L10n.tr("cloud.ask.not_mine"), leads: false, action: notMine)
                 if let problem {
                     Text(problem).font(.khayt(13, relativeTo: .footnote)).foregroundStyle(KhaytDesign.danger)
                 }
-                Text(L10n.tr("cloud.ask.foot") + (question.editsWait ? " " + L10n.tr("cloud.ask.edits_wait") : ""))
+                Text(L10n.tr("cloud.ask.foot"))
                     .font(.khayt(12, relativeTo: .caption))
                     .foregroundStyle(KhaytDesign.textDim)
             }

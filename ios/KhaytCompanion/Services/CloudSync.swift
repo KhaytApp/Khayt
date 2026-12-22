@@ -310,7 +310,8 @@ struct CloudSync {
                 return (s, .refused(.whichShop(.init(
                     here: .init(store: current, scope: book.scope()),
                     cloud: .init(store: taken.store, scope: taken.taken),
-                    editsWait: try await editsWait()))))
+                    waiting: try await changesWaiting(),
+                    otherBook: Self.isOtherBook(current, store)))))
             }
             // "Use this shop instead" REPLACES the book, never folds into it:
             // the old shop's unsent and held edits must not be pushed into
@@ -537,11 +538,13 @@ struct CloudSync {
     nonisolated static let secretMask = "__KHAYT_MASKED__"
 
     /// Whether this phone holds changes that never reached a shop.
-    private func editsWait() async throws -> Bool {
-        if try !ImportHold.heldKeys(ImportHold.read(book)).isEmpty { return true }
+    private func editsWait() async throws -> Bool { try await changesWaiting() != .nothing }
+
+    private func changesWaiting() async throws -> CloudShopQuestion.Waiting {
+        let held = try ImportHold.heldKeys(ImportHold.read(book)).count
         // Nothing to compare the book with: it may hold some (#3547 F3).
-        guard case .held = book.readBaseline() else { return true }
-        return try await BookReader(book: book).pendingChanges()?.isEmpty == false
+        guard case .held = book.readBaseline() else { return .init(unsent: nil, held: held) }
+        return .init(unsent: try await BookReader(book: book).pendingChanges()?.count ?? 0, held: held)
     }
 
     /// The two books SAY they are one shop: the phone's names this cloud shop,
@@ -550,6 +553,13 @@ struct CloudSync {
         if let linked = linkedShop(mine).shopId { return linked == cloudShop }
         guard let a = BookReader.bookId(mine), let b = BookReader.bookId(theirs) else { return false }
         return a == b
+    }
+
+    /// Both carry a book id and they differ. Changes made in the one are never
+    /// folded into the other (`BookReader.OtherShopEdits`).
+    nonisolated static func isOtherBook(_ mine: [String: JSONValue], _ theirs: [String: JSONValue]) -> Bool {
+        guard let a = BookReader.bookId(mine), let b = BookReader.bookId(theirs) else { return false }
+        return a != b
     }
 
     /// `.wrongShop` when the book names a shop and it is not `cloudShop`;

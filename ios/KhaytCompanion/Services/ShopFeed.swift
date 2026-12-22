@@ -113,7 +113,7 @@ final class ShopFeed: ObservableObject {
     /// The cloud's last day of events (`GET /events`), for alerts that came
     /// while this phone was not listening.
     func backfill(api: KhaytAPIClient) async {
-        guard let session = api.cloud else { return }
+        guard let session = api.cloudShop else { return }
         let since = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-24 * 3600))
         guard let events = try? await CloudSync.events(session, since: since) else { return }
         for e in events {

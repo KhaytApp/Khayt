@@ -746,6 +746,78 @@
 			<string>%d تعديل على هذا الـ iPhone لم تُسلَّم. استبدال الورشة يحذفها.</string>
 		</dict>
 	</dict>
+	<key>cloud.ask.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>%d تغيير أُجريت على هذا الـ iPhone ولم تُرسل بعد ستذهب إلى «{shop}» أيضًا.</string>
+			<key>one</key>
+			<string>تغيير واحد أُجري على هذا الـ iPhone ولم يُرسل بعد سيذهب إلى «{shop}» أيضًا.</string>
+			<key>two</key>
+			<string>تغييران أُجريا على هذا الـ iPhone ولم يُرسلا بعد سيذهبان إلى «{shop}» أيضًا.</string>
+			<key>few</key>
+			<string>%d تغييرات أُجريت على هذا الـ iPhone ولم تُرسل بعد ستذهب إلى «{shop}» أيضًا.</string>
+			<key>many</key>
+			<string>%d تغييرًا أُجريت على هذا الـ iPhone ولم تُرسل بعد ستذهب إلى «{shop}» أيضًا.</string>
+			<key>other</key>
+			<string>%d تغيير أُجريت على هذا الـ iPhone ولم تُرسل بعد ستذهب إلى «{shop}» أيضًا.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.waiting_unnamed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>%d تغيير أُجريت على هذا الـ iPhone ولم تُرسل بعد ستذهب إلى تلك الورشة أيضًا.</string>
+			<key>one</key>
+			<string>تغيير واحد أُجري على هذا الـ iPhone ولم يُرسل بعد سيذهب إلى تلك الورشة أيضًا.</string>
+			<key>two</key>
+			<string>تغييران أُجريا على هذا الـ iPhone ولم يُرسلا بعد سيذهبان إلى تلك الورشة أيضًا.</string>
+			<key>few</key>
+			<string>%d تغييرات أُجريت على هذا الـ iPhone ولم تُرسل بعد ستذهب إلى تلك الورشة أيضًا.</string>
+			<key>many</key>
+			<string>%d تغييرًا أُجريت على هذا الـ iPhone ولم تُرسل بعد ستذهب إلى تلك الورشة أيضًا.</string>
+			<key>other</key>
+			<string>%d تغيير أُجريت على هذا الـ iPhone ولم تُرسل بعد ستذهب إلى تلك الورشة أيضًا.</string>
+		</dict>
+	</dict>
+	<key>cloud.ask.out_waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>يبقى %d تغيير أُجريت على هذا الـ iPhone بانتظار الماك.</string>
+			<key>one</key>
+			<string>يبقى تغيير واحد أُجري على هذا الـ iPhone بانتظار الماك.</string>
+			<key>two</key>
+			<string>يبقى تغييران أُجريا على هذا الـ iPhone بانتظار الماك.</string>
+			<key>few</key>
+			<string>تبقى %d تغييرات أُجريت على هذا الـ iPhone بانتظار الماك.</string>
+			<key>many</key>
+			<string>يبقى %d تغييرًا أُجريت على هذا الـ iPhone بانتظار الماك.</string>
+			<key>other</key>
+			<string>يبقى %d تغيير أُجريت على هذا الـ iPhone بانتظار الماك.</string>
+		</dict>
+	</dict>
 	<key>expense.waiting_check</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
