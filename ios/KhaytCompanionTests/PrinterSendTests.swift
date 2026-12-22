@@ -162,7 +162,7 @@ final class PrinterSendTests: XCTestCase {
         let forgot = Road(status: .init(ok: false, reason: "unknown-send"), send: .init(ok: true, sendId: body.sendId, state: "sending"))
         let dayAgo = ContinuousClock.now.advanced(by: .seconds(-25 * 3600))
         let said = await PrinterSend.state(of: body, askedAt: dayAgo, on: "M-1", road: forgot)
-        XCTAssertEqual(said.reason, "unknown-send")
+        XCTAssertEqual(said.reason, PrinterSend.tooOld, "not that the Mac forgot it: it was asked on another road")
         XCTAssertFalse(said.isSending, "the questions end")
         let sent = await forgot.sent
         XCTAssertTrue(sent.isEmpty, "a start nobody tapped")
@@ -172,6 +172,90 @@ final class PrinterSendTests: XCTestCase {
             XCTAssertTrue(PrinterSend.isSameSend(send, now.advanced(by: .seconds(1 - limit)), now: now), "start: \(send.start)")
             XCTAssertFalse(PrinterSend.isSameSend(send, now.advanced(by: .seconds(-limit)), now: now), "start: \(send.start)")
         }
+    }
+
+    /// The phone slept during the Wi-Fi try: on waking, nothing goes through
+    /// Khayt Cloud (review of #3538, F1).
+    func testASendThatSleptBetweenTheRoadsNeverLeaves() async {
+        let tapped = ContinuousClock.now
+        for start in [true, false] {
+            let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: start)
+            for asleep in [90, 3 * 3600, 25 * 3600] {
+                var clock = tapped, relayed = 0
+                let said = await PrinterSend.overTheRoads(body, askedAt: tapped, clock: { clock }, lan: {
+                    clock = tapped.advanced(by: .seconds(asleep))
+                    return nil
+                }, cloud: { _ in relayed += 1; return .init(ok: true, sendId: body.sendId, state: "sending") })
+                XCTAssertEqual(relayed, 0, "start: \(start), asleep \(asleep) s")
+                XCTAssertEqual(said.reason, PrinterSend.tooOld)
+            }
+        }
+        // Asleep before the Wi-Fi try: not that either.
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
+        var tries = 0
+        let late = await PrinterSend.overTheRoads(body, askedAt: tapped, clock: { tapped.advanced(by: .seconds(600)) },
+                                                  lan: { tries += 1; return nil }, cloud: { _ in tries += 1; return .failed("x") })
+        XCTAssertEqual(tries, 0)
+        XCTAssertEqual(late.reason, PrinterSend.tooOld)
+    }
+
+    /// An ordinary change of roads still sends, stamped with the tap's time.
+    func testAFailedWiFiTryGoesThroughTheCloudStampedWithTheTap() async {
+        let tapped = ContinuousClock.now
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
+        var clock = tapped
+        var ages: [Duration] = []
+        let said = await PrinterSend.overTheRoads(body, askedAt: tapped, clock: { clock }, lan: {
+            clock = tapped.advanced(by: .seconds(15))
+            return nil
+        }, cloud: { ages.append($0); return .init(ok: true, sendId: body.sendId, state: "sending") })
+        XCTAssertTrue(said.isSending)
+        XCTAssertEqual(ages, [.seconds(15)])
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(PrinterSend.said(.seconds(15), before: now), now.addingTimeInterval(-15))
+        // The Wi-Fi's answer is the answer: nothing is relayed.
+        let lan = await PrinterSend.overTheRoads(body, askedAt: tapped, clock: { tapped }, lan: { .init(ok: true, state: "sent") },
+                                                 cloud: { _ in XCTFail("relayed as well"); return .failed("x") })
+        XCTAssertEqual(lan.state, "sent")
+    }
+
+    /// Try again (review of #3538, F2): past the limit it only asks.
+    func testTryAgainSendsWhileItMayAndAfterwardsOnlyAsks() async {
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
+        let old = ContinuousClock.now.advanced(by: .seconds(-600))
+        let fresh = Road(status: .failed("unknown-send"), send: .init(ok: true, sendId: body.sendId, state: "sending"))
+        let went = await PrinterSend.again(body, askedAt: .now, on: "M-1", road: fresh)
+        XCTAssertTrue(went.isSending)
+        let once = await fresh.sent
+        XCTAssertEqual(once.map(\.1), [body])
+        // The Mac took it the first time, and says so.
+        let took = Road(status: .init(ok: true, sendId: body.sendId, state: "printing"), send: .init(ok: true, state: "sending"))
+        let told = await PrinterSend.again(body, askedAt: old, on: "M-1", road: took)
+        XCTAssertEqual(told.state, "printing")
+        // No word from it: too long ago, which is all the phone knows.
+        for reason in ["unknown-send", "no-answer"] {
+            let quiet = Road(status: .failed(reason), send: .init(ok: true, state: "sending"))
+            let said = await PrinterSend.again(body, askedAt: old, on: "M-1", road: quiet)
+            XCTAssertEqual(said.reason, PrinterSend.tooOld)
+            let sent = await quiet.sent
+            XCTAssertTrue(sent.isEmpty, "a start nobody tapped")
+        }
+        let sent = await took.sent
+        XCTAssertTrue(sent.isEmpty, "a start nobody tapped")
+        XCTAssertEqual(PrinterSend.sentence(.failed(PrinterSend.tooOld), printer: "X1C-01"), L10n.tr("send.why.too_old"))
+        XCTAssertNotEqual(L10n.tr("send.why.too_old"), "send.why.too_old")
+    }
+
+    /// The sheet's own wiring: these lines can go with every test above green.
+    func testTheSheetEndsItsQuestionsAndRepeatsOnlyThroughTheLimit() throws {
+        let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Views/SendToPrinterSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet.contains(".onDisappear { watch.close() }"))
+        XCTAssertTrue(sheet.contains(".onAppear { watch.open() }"))
+        XCTAssertTrue(sheet.contains("again ? await PrinterSend.again(body, askedAt: asked"))
+        XCTAssertTrue(sheet.contains("PrinterSend.state(of: body, askedAt: asked"))
+        XCTAssertEqual(sheet.components(separatedBy: "road.send(").count - 1, 1, "one place sends, with the tap's time")
+        XCTAssertTrue(sheet.contains("road.send(machineId: printer, body: body, askedAt: asked)"))
     }
 
     func testTheStartSwitchSaysWhyItIsOff() {
@@ -266,7 +350,7 @@ private actor Road: PrinterSendRoad {
     var sent: [(String, PrinterSend.Body)] = []
     init(status: PrinterSend.Answer, send: PrinterSend.Answer) { statusAnswer = status; sendAnswer = send }
     func files(machineId: String, jobId: String) async -> PrinterSend.FilesAnswer { .failed("x") }
-    func send(machineId: String, body: PrinterSend.Body) async -> PrinterSend.Answer { sent.append((machineId, body)); return sendAnswer }
+    func send(machineId: String, body: PrinterSend.Body, askedAt: ContinuousClock.Instant) async -> PrinterSend.Answer { sent.append((machineId, body)); return sendAnswer }
     func status(sendId: String) async -> PrinterSend.Answer { statusAnswer }
 }
 

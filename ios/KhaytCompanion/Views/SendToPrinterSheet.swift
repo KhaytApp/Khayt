@@ -235,12 +235,7 @@ struct SendToPrinterSheet: View {
         guard let fileId else { return }
         let body: PrinterSend.Body
         if again {
-            // Too old to be the same send any more: Send (and its ask) is the way.
-            guard let held = pending, PrinterSend.isSameSend(held, askedAt) else {
-                pending = nil
-                result = .failed("unknown-send")
-                return
-            }
+            guard let held = pending else { return }
             body = held
         } else {
             body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: jobId, file: fileId, start: wanted)
@@ -252,8 +247,11 @@ struct SendToPrinterSheet: View {
         defer { sending = false }
         let printer = machineId
         // The send itself is never cut short by closing the sheet: it was asked for.
-        let got = await road.send(machineId: printer, body: body)
+        let got = again ? await PrinterSend.again(body, askedAt: asked, on: printer, road: road)
+            : await road.send(machineId: printer, body: body, askedAt: asked)
         result = got
+        // Too old to be the same send any more: Send (and its ask) is the way.
+        if got.reason == PrinterSend.tooOld { pending = nil }
         guard got.isSending else { return }
         // The upload runs on the Mac: ask how it went for as long as the
         // sheet is open (an upload can take minutes).

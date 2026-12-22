@@ -1857,6 +1857,7 @@
 "send.why.interrupted" = "Gönderim sırasında Mac kapandı. Yeniden göndermeden önce yazıcıyı kontrol edin.";
 "send.why.unknown_send" = "Mac artık bu gönderimi bilmiyor.";
 "send.why.stale" = "Başlatma Mac’e çok geç ulaştı, bu yüzden hiçbir şey gönderilmedi.";
+"send.why.too_old" = "Yeniden denemek için çok zaman geçti. Yazıcıya bakın, yazdırmıyorsa yeniden gönderin.";
 "send.why.unreadable" = "Mac’in yanıtı okunamadı. Bir şeyin gönderildiği bilinmiyor.";
 "send.why.no_computer" = "Mac'i bulması için Khayt'ı bir kez atölyenin Wi-Fi ağında açın, sonra buradan gönderin.";
 "send.try_again" = "Yeniden dene";
