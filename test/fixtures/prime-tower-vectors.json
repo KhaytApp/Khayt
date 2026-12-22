@@ -1,5 +1,5 @@
 {
- "about": "lib/mf-convert.js fitPrimeTower(obj, sourceArea): the prime tower back onto a smaller bed. lib/slicer-project.js towerOffBed(gcode): a finished slice whose prime tower prints outside its own bed. Written by scripts/write-prime-tower-vectors.js; do not edit by hand.",
+ "about": "lib/mf-convert.js fitPrimeTower(obj, sourceArea, bambu): the prime tower back onto a smaller bed. lib/slicer-project.js towerOffBed(gcode): a finished slice whose prime tower prints outside its own bed. Written by scripts/write-prime-tower-vectors.js; do not edit by hand.",
  "fit": [
   {
    "name": "an H2D to a U1, three plates: only those over the edge move",
@@ -9,6 +9,7 @@
     "330x320",
     "0x320"
    ],
+   "bambu": false,
    "input": {
     "filament_colour": [
      "#000",
@@ -48,13 +49,14 @@
    ]
   },
   {
-   "name": "the ribs count",
+   "name": "the ribs count on a Bambu",
    "sourceArea": [
     "0x0",
     "330x0",
     "330x320",
     "0x320"
    ],
+   "bambu": true,
    "input": {
     "filament_colour": [
      "#000",
@@ -87,6 +89,46 @@
    ]
   },
   {
+   "name": "the old rib key means nothing to the Orca family",
+   "sourceArea": [
+    "0x0",
+    "330x0",
+    "330x320",
+    "0x320"
+   ],
+   "bambu": false,
+   "input": {
+    "filament_colour": [
+     "#000",
+     "#FFF"
+    ],
+    "prime_tower_width": "60",
+    "prime_tower_brim_width": "5",
+    "prime_volume": "45",
+    "layer_height": "0.2",
+    "printable_area": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "prime_tower_rib_wall": "1",
+    "wipe_tower_x": [
+     "200"
+    ],
+    "wipe_tower_y": [
+     "209"
+    ]
+   },
+   "moved": false,
+   "x": [
+    "200"
+   ],
+   "y": [
+    "209"
+   ]
+  },
+  {
    "name": "a rectangle wall has none, whatever the old key says",
    "sourceArea": [
     "0x0",
@@ -94,6 +136,7 @@
     "330x320",
     "0x320"
    ],
+   "bambu": false,
    "input": {
     "filament_colour": [
      "#000",
@@ -134,6 +177,7 @@
     "256x256",
     "0x256"
    ],
+   "bambu": false,
    "input": {
     "filament_colour": [
      "#000",
@@ -154,7 +198,7 @@
    },
    "moved": true,
    "x": "139",
-   "y": "139"
+   "y": "159.357"
   },
   {
    "name": "a bigger bed: nothing moves",
@@ -164,6 +208,7 @@
     "256x256",
     "0x256"
    ],
+   "bambu": false,
    "input": {
     "filament_colour": [
      "#000",
@@ -202,6 +247,7 @@
     "256x256",
     "0x256"
    ],
+   "bambu": false,
    "input": {
     "filament_colour": [
      "#000",
@@ -240,6 +286,7 @@
     "330x320",
     "0x320"
    ],
+   "bambu": false,
    "input": {
     "filament_colour": [
      "a",
@@ -271,12 +318,13 @@
     "20"
    ],
    "y": [
-    "169.643"
+    "124.464"
    ]
   },
   {
    "name": "no source bed: left alone",
    "sourceArea": null,
+   "bambu": false,
    "input": {
     "filament_colour": [
      "#000",

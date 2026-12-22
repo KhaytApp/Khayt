@@ -1717,6 +1717,8 @@
   }
 
   // ── G-CODE OF ANOTHER PRINTER ────────────────────────────────────────────────────────────────
+  // One is a switch, not code: emit_machine_limits_to_gcode. It goes with the rest so that it takes
+  // the new printer's value, or the slicer's own (on) when no profile says; it is never blank.
   const GCODE_KEY = /_gcode$/i;
   /**
    * NO G-CODE OF THE SOURCE'S PRINTER GOES TO ANOTHER ONE. Start, end, tool change, layer change,
@@ -1751,6 +1753,74 @@
       res.changed = true;
     }
     return res;
+  }
+
+  /**
+   * The same for everything else in the file that is another printer's, for a project going to
+   * another model:
+   *  - its finished slice (Metadata/plate_1.gcode, its md5 and the list naming them): left in, it
+   *    could be sent as if it were the new printer's;
+   *  - its own preset embedded in the project (Metadata/machine_settings_1.config). The maker's
+   *    filament and process presets stay, without the G-code: blank on a filament, where one that
+   *    inherits would otherwise bring its parent's back;
+   *  - G-code typed in at a height (custom_gcode_per_layer.xml, type 4) and a pause's own text.
+   *    The pauses and colour changes themselves stay.
+   * `own`: a filament preset of theirs, built on another, held code. `heights`: where typed code was.
+   * @returns {{members: Array, own: boolean, heights: string[]}}
+   */
+  function dropForeignMembers(members, proj, target) {
+    const res = { members, own: false, heights: [] };
+    if (!otherPrinter(proj, target)) return res;
+    const goes = /(^|\/)Metadata\/(?:machine_settings_\d+\.config|plate_\d+\.gcode(?:\.md5)?)$/i;
+    res.members = members.filter((m) => !goes.test(m.name)).map((m) => {
+      if (m.data == null) return m;
+      if (/(^|\/)Metadata\/_rels\/model_settings\.config\.rels$/i.test(m.name)) {
+        const was = m.data.toString('utf8'), now = was.replace(/[ \t]*<Relationship\b[^>]*\.gcode"[^>]*\/>\r?\n?/g, '');
+        return now === was ? m : { name: m.name, data: now };
+      }
+      if (/custom_gcode_per_layer\.xml$/i.test(m.name)) {
+        const was = m.data.toString('utf8');
+        const now = was.replace(/<layer\b(?:"[^"]*"|[^">])*>/g, (tag) => {
+          const type = (/\btype="(\d+)"/.exec(tag) || [])[1];
+          if (type === '1') return tag.replace(/(\bgcode=")[^"]*"/, '$1"');
+          if (type !== '4') return tag;
+          const z = Number((/\btop_z="([\d.]+)"/.exec(tag) || [])[1]);
+          if (isFinite(z)) res.heights.push(String(Math.round(z * 100) / 100));
+          return '';
+        });
+        return now === was ? m : { name: m.name, data: now };
+      }
+      const kind = ((/(^|\/)Metadata\/(filament|process)_settings_\d+\.config$/i.exec(m.name) || [])[2] || '').toLowerCase();
+      const cfg = kind ? tryJson(m.data.toString('utf8')) : null;
+      if (!cfg || !Object.keys(cfg).some((k) => GCODE_KEY.test(k))) return m;
+      for (const k of Object.keys(cfg)) {
+        if (!GCODE_KEY.test(k)) continue;
+        if (kind !== 'filament' || !/^filament_/i.test(k)) { delete cfg[k]; continue; }
+        if (cfg.inherits && [].concat(cfg[k]).some((v) => String(v == null ? '' : v).trim())) res.own = true;
+        cfg[k] = Array.isArray(cfg[k]) ? cfg[k].map(() => '') : '';
+      }
+      return { name: m.name, data: JSON.stringify(cfg, null, 4) };
+    });
+    return res;
+  }
+
+  /**
+   * The old slice's figures out of a converted file: its time, weight, printer and grams would be
+   * read as the new printer's. The colours, types and objects stay. Last, as the conversion itself
+   * still counts with the grams.
+   */
+  function dropOldFigures(members) {
+    return members.map((m) => {
+      if (m.data == null) return m;
+      const slice = /(^|\/)Metadata\/slice_info\.config$/i.test(m.name);
+      if (!slice && !/(^|\/)Metadata\/model_settings\.config$/i.test(m.name)) return m;
+      const was = m.data.toString('utf8');
+      const now = slice
+        ? was.replace(/[ \t]*<metadata\b[^>]*\bkey="(?:prediction|weight|printer_model_id|nozzle_diameters|first_layer_time|outside)"[^>]*\/>\r?\n?/g, '')
+          .replace(/<filament\b[^>]*>/g, (tag) => tag.replace(/\s+used_(?:g|m|cm3)="[^"]*"/g, ''))
+        : was.replace(/(<metadata\b[^>]*\bkey="gcode_file"\s+value=")[^"]*"/g, '$1"');
+      return now === was ? m : { name: m.name, data: now };
+    });
   }
 
   /** An n×n matrix (or e stacked ones), flattened, reindexed on both axes. Null if not that shape. */
@@ -1945,20 +2015,23 @@
    * no slicer refuses one that hangs over the edge: an H2D project's tower at X 215, 60 mm wide,
    * printed to X 278 on a U1 whose bed ends at 270.5 (Dec 22 2026). Moved only as far as it takes.
    * One that then meets an object is refused by the slicer ("gcode path conflicts").
-   * The tower's depth is the slicer's to work out; at least as deep as wide is allowed for.
-   * `srcArea`: the source's own printable_area.
+   * No further: a tower moved for nothing can land on an object. The depth is the slicer's to work
+   * out, so it is estimated: as deep as wide with ribs, from the purge volume without.
+   * `srcArea`: the source's own printable_area. `bambu`: a Bambu target, whose towers have ribs
+   * by the old key; the Orca family reads only wipe_tower_wall_type, a rectangle when unset.
    */
-  function fitPrimeTower(obj, srcArea) {
+  function fitPrimeTower(obj, srcArea, bambu) {
     const src = bedFromPrintableArea(srcArea), dst = bedFromPrintableArea(obj.printable_area);
     if (!src || !dst) return false;
     const num = (v, d) => { const n = parseFloat([].concat(v)[0]); return isFinite(n) ? n : d; };
     const pts = obj.printable_area.map((s) => String(s).split('x').map(Number));
     const width = num(obj.prime_tower_width, 35);
-    const rib = obj.wipe_tower_wall_type != null ? String(obj.wipe_tower_wall_type) === 'rib' : String(obj.prime_tower_rib_wall) === '1';
+    const rib = obj.wipe_tower_wall_type != null ? String(obj.wipe_tower_wall_type) === 'rib' : !!bambu && String(obj.prime_tower_rib_wall) === '1';
     const edge = Math.max(0, num(obj.prime_tower_brim_width, 3)) + (rib ? Math.max(0, num(obj.wipe_tower_extra_rib_length, 8)) : 0) + 1;
     const colours = Array.isArray(obj.filament_colour) ? obj.filament_colour.length : 1;
     const layer = num(obj.layer_height, 0.2) || 0.2;
-    const depth = Math.max(width, ((colours - 1) * num(obj.prime_volume, 45)) / (width * layer));
+    const purge = (1.5 * (colours - 1) * num(obj.prime_volume, 45)) / (width * layer) + 5;
+    const depth = rib ? Math.max(width, purge) : purge;
     let moved = false;
     for (const [key, axis, size] of [['wipe_tower_x', 0, width], ['wipe_tower_y', 1, depth]]) {
       if (obj[key] == null || !(axis ? dst.y < src.y : dst.x < src.x)) continue;
@@ -3290,6 +3363,15 @@
     // What the maker is told of all this, by code (printer-profiles fileNotice); growForSpools
     // starts the conversion again with the file already put right, so it is carried in `opts`.
     const say = new Set(Array.isArray(opts.saidBefore) ? opts.saidBefore : []);
+    // Whatever the target, a PrusaSlicer one too: nothing of the old printer's that could run.
+    const from = mode === 'retarget' ? tryJson((memberText(members, /(^|\/)project_settings\.config$/i) || '')) : null;
+    const foreign = !!from && otherPrinter(from, target);
+    if (foreign) {
+      const rest = dropForeignMembers(members, from, target);
+      members = rest.members;
+      if (rest.own) say.add('own_gcode');
+      if (rest.heights.length) say.add('height_gcode:' + [...new Set(rest.heights)].join(', '));
+    }
     if (mode === 'retarget' && (target.flavour === 'orca' || target.flavour === 'bambu')) {
       const at = members.findIndex((m) => /project_settings\.config$/i.test(m.name) && m.data != null);
       const proj = at >= 0 ? tryJson(members[at].data.toString('utf8')) : null;
@@ -3573,7 +3655,7 @@
               }
             }
             // Last: the tower's width and brim are the target's by now.
-            if (reprofile && /project_settings\.config$/i.test(m.name) && fitPrimeTower(obj, srcArea)) report.fieldsChanged.push('wipe_tower_x');
+            if (reprofile && /project_settings\.config$/i.test(m.name) && fitPrimeTower(obj, srcArea, target.flavour === 'bambu')) report.fieldsChanged.push('wipe_tower_x');
             return { name: m.name, data: JSON.stringify(obj, null, 4) };
           }
           return m;
@@ -3780,7 +3862,7 @@
       }
     }
 
-    return { ok: true, members: out, report };
+    return { ok: true, members: foreign ? dropOldFigures(out) : out, report };
   }
 
   // ── BAMBU/ORCA → A PRUSASLICER PROJECT ───────────────────────────────────────────────────────
@@ -3957,7 +4039,7 @@
     });
   }
 
-  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, fitPrimeTower, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
+  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
