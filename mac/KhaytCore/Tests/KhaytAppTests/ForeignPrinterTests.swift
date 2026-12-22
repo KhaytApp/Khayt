@@ -356,6 +356,16 @@ struct ForeignPrinterTests {
         // Changed after it was sliced: its two records disagree, so nobody can tell.
         let mixed = await ForeignPrinter.facts(try pack("b.gcode.3mf", plate: "G28\n", info: n2s, config: mini))
         #expect(PrinterIdentity.verdict(file: mixed.printerNames, machine: ["Bambu Lab A1"]) == .unknown)
+        // Converted for the U1 after it was sliced: the A1's finished plate is still inside.
+        let u1 = #"{"printer_model":"Snapmaker U1"}"#, u1Row: JSONValue = .object(["printerModelName": .string("Snapmaker U1")])
+        for plate in [Self.a1, ";===== machine: A1 =========\nM1002 gcode_claim_action : 1\nG28\n"] {
+            let old = await ForeignPrinter.facts(try pack("old.gcode.3mf", plate: plate, info: nil, config: u1))
+            #expect(old.read && old.sliced == true)
+            for route in [SendRule.Route.phone, .ownSlice] {
+                let answer = SendRule.decide(route: route, file: old, machine: u1Row, found: [])
+                #expect(!answer.blocked.isEmpty && !answer.start, "\(route) \(plate.prefix(20))")
+            }
+        }
         // A name proves nothing, and neither does an empty plate.
         let named = await ForeignPrinter.facts(try pack("c.gcode.3mf", plate: "", info: nil, config: a1))
         #expect(named.read && named.sliced == false)

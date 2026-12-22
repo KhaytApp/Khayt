@@ -75,13 +75,31 @@ enum ForeignPrinter {
         }
     }
 
+    /// Both ends of a G-code file inside an archive, as `SendChecks.read` takes them from a
+    /// plain one. Nil when it cannot be read.
+    nonisolated static func ends(of entry: Zip.Entry, in url: URL) -> String? {
+        var head = Data(), tail = Data()
+        do {
+            try Zip.stream(entry, in: url) { chunk in
+                let rest = max(0, SendChecks.headBytes - head.count)
+                head.append(contentsOf: chunk.prefix(rest))
+                tail.append(contentsOf: chunk.dropFirst(rest))
+                if tail.count > SendChecks.tailBytes * 2 { tail = Data(tail.suffix(SendChecks.tailBytes)) }
+                return true
+            }
+        } catch { return nil }
+        let cut = tail.count > SendChecks.tailBytes
+        return String(decoding: head, as: UTF8.self) + (cut ? "\n" : "") + String(decoding: tail.suffix(SendChecks.tailBytes), as: UTF8.self)
+    }
+
     /// Bambu's slicer keeps the G-code it made as `Metadata/plate_1.gcode`, and which
     /// printer it was made for in `slice_info.config` (an id: "N2S" is an A1), beside the
     /// project's own settings. When they disagree nobody can tell.
     nonisolated static func projectFacts(_ url: URL) -> SendRule.File {
         let name = url.lastPathComponent
         guard let entries = try? Zip.entries(of: url) else { return .init(name: name, read: false) }
-        let sliced = entries.contains { $0.size > 0 && $0.name.wholeMatch(of: /(?i)\/?Metadata\/plate_\d+\.gcode/) != nil }
+        let plates = entries.filter { $0.size > 0 && $0.name.wholeMatch(of: /(?i)\/?Metadata\/plate_\d+\.gcode/) != nil }
+        let sliced = !plates.isEmpty
         var names = projectNames(url) ?? []
         if sliced, let info = SlicerRun.member(url, entries: entries, name: "Metadata/slice_info.config") {
             for m in info.matches(of: /key="printer_model_id"\s+value="([^"]+)"/) {
@@ -89,7 +107,18 @@ enum ForeignPrinter {
                 if !names.contains(id) { names.append(id) }
             }
         }
-        return .init(name: name, read: true, printerNames: names, sliced: sliced)
+        // The G-code itself is asked too: a project converted after it was sliced says the
+        // new printer and still holds the old one's finished plates.
+        var carries: String?
+        let project = names.first
+        for plate in plates {
+            guard let text = ends(of: plate, in: url) else { return .init(name: name, read: false) }
+            for own in PrinterIdentity.names(inGcode: text) where !names.contains(own) { names.append(own) }
+            if carries == nil, let model = project ?? PrinterIdentity.model(inGcode: text) {
+                carries = StartCode.owner(of: text, model: model)
+            }
+        }
+        return .init(name: name, read: true, printerNames: names, sliced: sliced, carries: carries)
     }
 
     @MainActor
