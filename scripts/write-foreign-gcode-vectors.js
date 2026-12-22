@@ -57,29 +57,46 @@ const declared = DECLARED.map(([name, input, id]) => {
   return { name, target: id, input, output: Object.fromEntries(KEYS.filter((k) => k in c).map((k) => [k, c[k]])), chooseAgain: r.report.notices.some((n) => n.code === 'filament_again') };
 });
 // Which conversions are refused: a Bambu with several nozzles, from any other model (code two_nozzles).
+// `want` is written by hand, not taken from the code.
 const X2D = { id: 'shop-x2d', name: 'Shop X2D', flavour: 'bambu', printerModel: 'Bambu Lab X2D' };
+const typed = (name, more) => ({ id: 'own', name, flavour: 'bambu', maxColors: 4, ...more });
+const NO = 'two_nozzles';
 const HELD = [
-  ['one nozzle to an H2D', P1S, 'bambu-h2d'],
-  ['a U1 file to an H2D', { ...P1S, printer_model: 'Snapmaker U1' }, 'bambu-h2d'],
-  ['an H2C file to an H2D', { ...P1S, printer_model: 'Bambu Lab H2C' }, 'bambu-h2d'],
-  ['an X2D the shop added itself', P1S, X2D],
-  ['an H2D Pro the shop added itself', P1S, { ...X2D, printerModel: 'Bambu Lab H2D Pro' }],
-  ['a Bambu whose profile says two nozzles, whatever its name', P1S, { ...X2D, printerModel: 'Bambu Lab Q9', nozzles: 2 }],
-  ['an H2D\u2019s own file stays as it is', { ...P1S, printer_model: 'Bambu Lab H2D' }, 'bambu-h2d'],
-  ['two nozzles to one', { ...P1S, printer_model: 'Bambu Lab H2D' }, 'bambu-p1s'],
-  ['an H2S has one nozzle', P1S, { ...X2D, printerModel: 'Bambu Lab H2S' }],
-  ['a U1\u2019s four heads are not held', P1S, 'snapmaker-u1'],
+  ['one nozzle to an H2D', P1S, 'bambu-h2d', NO],
+  ['a U1 file to an H2D', { ...P1S, printer_model: 'Snapmaker U1' }, 'bambu-h2d', NO],
+  ['an H2C file to an H2D', { ...P1S, printer_model: 'Bambu Lab H2C' }, 'bambu-h2d', NO],
+  ['an X2D the shop added itself', P1S, X2D, NO],
+  ['an H2D Pro the shop added itself', P1S, { ...X2D, printerModel: 'Bambu Lab H2D Pro' }, NO],
+  ['a Bambu whose profile says two nozzles, whatever its name', P1S, { ...X2D, name: 'Q9', printerModel: 'Bambu Lab Q9', nozzles: 2 }, NO],
+  ['no profile data, but a list of two nozzles', P1S, { ...X2D, name: 'Q9', printerModel: 'Bambu Lab Q9', nozzle_diameter: ['0.4', '0.4'] }, NO],
+  ['typed: H2D', P1S, typed('H2D'), NO],
+  ['typed: My H2D', P1S, typed('My H2D'), NO],
+  ['typed: bambu lab h2d', P1S, typed('bambu lab  h2d'), NO],
+  ['typed: the maker last', P1S, typed('H2D Pro (Bambu Lab) - left'), NO],
+  ['typed: BambuLab-X2D 0.4', P1S, typed('BambuLab-X2D 0.4 nozzle'), NO],
+  ['typed: in Arabic', P1S, typed('طابعة H2Dالكبيرة'), NO],
+  ['typed as an Orca printer', P1S, typed('My H2C', { flavour: 'orca' }), NO],
+  ['the recorded model decides, not the name: an H2D', P1S, typed('Big one next to U1', { printerModel: 'h2d' }), NO],
+  ['the recorded model decides, not the name: a U1', P1S, typed('Next to H2D', { flavour: 'orca', printerModel: 'Snapmaker U1' }), null],
+  ['the preset decides, not the name: a U1', P1S, typed('Next to H2D', { flavour: 'orca', printerSettingsId: 'Snapmaker U1 (0.4 nozzle)' }), null],
+  ['the first model named: a P1S beside an H2D', P1S, typed('P1S next to H2D', { printerModel: 'P1S next to H2D' }), null],
+  ['typed: H2S', P1S, typed('My H2S'), null],
+  ['typed: a name that only looks like it', P1S, typed('SH2D3'), null],
+  ['an Orca printer with four tools', P1S, typed('Toolchanger', { flavour: 'orca', nozzles: 4 }), null],
+  ['an H2D\u2019s own file stays as it is', { ...P1S, printer_model: 'Bambu Lab H2D' }, 'bambu-h2d', null],
+  ['two nozzles to one', { ...P1S, printer_model: 'Bambu Lab H2D' }, 'bambu-p1s', null],
+  ['an H2S has one nozzle', P1S, { ...X2D, name: 'Shop H2S', printerModel: 'Bambu Lab H2S' }, null],
+  ['a U1\u2019s four heads are not held', P1S, 'snapmaker-u1', null],
 ];
-const held = HELD.map(([name, input, t]) => {
-  const r = convertMembers([{ name: '3D/3dmodel.model', data: Buffer.from(MODEL) }, { name: 'Metadata/project_settings.config', data: Buffer.from(JSON.stringify(input)) }],
-    typeof t === 'string' ? { targetId: t } : { targetProfile: t });
-  return { name, from: input.printer_model, target: typeof t === 'string' ? t : t.printerModel, code: r.ok ? null : r.code };
-});
+const held = HELD.map(([name, input, t, want]) => ({ name, from: input.printer_model, target: typeof t === 'string' ? { id: t } : t, custom: typeof t !== 'string', code: want }));
+// Real: every Bambu model and its nozzle count, read from Bambu Studio 02.09's own machine presets (Dec 22 2026).
+const STOCK = {"Bambu Lab A1":1,"Bambu Lab A1 mini":1,"Bambu Lab A2L":1,"Bambu Lab H2C":2,"Bambu Lab H2D":2,"Bambu Lab H2D Pro":2,"Bambu Lab H2S":1,"Bambu Lab H3C":1,"Bambu Lab P1P":1,"Bambu Lab P1S":1,"Bambu Lab P2S":1,"Bambu Lab P3C":1,"Bambu Lab X1":1,"Bambu Lab X1 Carbon":1,"Bambu Lab X1E":1,"Bambu Lab X2D":2};
 const out = {
   about: 'lib/mf-convert.js dropForeignGcode and fitNozzles, before the target writes its own settings: no G-code of another printer stays in a converted file. Written by scripts/write-foreign-gcode-vectors.js; do not edit by hand.',
   cases,
   declared,
   held,
+  stockNozzles: STOCK,
 };
 if (require.main === module) fs.writeFileSync(path.join(__dirname, '../test/fixtures/foreign-gcode-vectors.json'), JSON.stringify(out, null, 1) + '\n');
 module.exports = { out, A1 };

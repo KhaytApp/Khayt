@@ -941,62 +941,312 @@
   {
    "name": "one nozzle to an H2D",
    "from": "Bambu Lab P1S",
-   "target": "bambu-h2d",
+   "target": {
+    "id": "bambu-h2d"
+   },
+   "custom": false,
    "code": "two_nozzles"
   },
   {
    "name": "a U1 file to an H2D",
    "from": "Snapmaker U1",
-   "target": "bambu-h2d",
+   "target": {
+    "id": "bambu-h2d"
+   },
+   "custom": false,
    "code": "two_nozzles"
   },
   {
    "name": "an H2C file to an H2D",
    "from": "Bambu Lab H2C",
-   "target": "bambu-h2d",
+   "target": {
+    "id": "bambu-h2d"
+   },
+   "custom": false,
    "code": "two_nozzles"
   },
   {
    "name": "an X2D the shop added itself",
    "from": "Bambu Lab P1S",
-   "target": "Bambu Lab X2D",
+   "target": {
+    "id": "shop-x2d",
+    "name": "Shop X2D",
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab X2D"
+   },
+   "custom": true,
    "code": "two_nozzles"
   },
   {
    "name": "an H2D Pro the shop added itself",
    "from": "Bambu Lab P1S",
-   "target": "Bambu Lab H2D Pro",
+   "target": {
+    "id": "shop-x2d",
+    "name": "Shop X2D",
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab H2D Pro"
+   },
+   "custom": true,
    "code": "two_nozzles"
   },
   {
    "name": "a Bambu whose profile says two nozzles, whatever its name",
    "from": "Bambu Lab P1S",
-   "target": "Bambu Lab Q9",
+   "target": {
+    "id": "shop-x2d",
+    "name": "Q9",
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab Q9",
+    "nozzles": 2
+   },
+   "custom": true,
    "code": "two_nozzles"
+  },
+  {
+   "name": "no profile data, but a list of two nozzles",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "shop-x2d",
+    "name": "Q9",
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab Q9",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ]
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "typed: H2D",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "H2D",
+    "flavour": "bambu",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "typed: My H2D",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "My H2D",
+    "flavour": "bambu",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "typed: bambu lab h2d",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "bambu lab  h2d",
+    "flavour": "bambu",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "typed: the maker last",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "H2D Pro (Bambu Lab) - left",
+    "flavour": "bambu",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "typed: BambuLab-X2D 0.4",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "BambuLab-X2D 0.4 nozzle",
+    "flavour": "bambu",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "typed: in Arabic",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "طابعة H2Dالكبيرة",
+    "flavour": "bambu",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "typed as an Orca printer",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "My H2C",
+    "flavour": "orca",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "the recorded model decides, not the name: an H2D",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "Big one next to U1",
+    "flavour": "bambu",
+    "maxColors": 4,
+    "printerModel": "h2d"
+   },
+   "custom": true,
+   "code": "two_nozzles"
+  },
+  {
+   "name": "the recorded model decides, not the name: a U1",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "Next to H2D",
+    "flavour": "orca",
+    "maxColors": 4,
+    "printerModel": "Snapmaker U1"
+   },
+   "custom": true,
+   "code": null
+  },
+  {
+   "name": "the preset decides, not the name: a U1",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "Next to H2D",
+    "flavour": "orca",
+    "maxColors": 4,
+    "printerSettingsId": "Snapmaker U1 (0.4 nozzle)"
+   },
+   "custom": true,
+   "code": null
+  },
+  {
+   "name": "the first model named: a P1S beside an H2D",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "P1S next to H2D",
+    "flavour": "bambu",
+    "maxColors": 4,
+    "printerModel": "P1S next to H2D"
+   },
+   "custom": true,
+   "code": null
+  },
+  {
+   "name": "typed: H2S",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "My H2S",
+    "flavour": "bambu",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": null
+  },
+  {
+   "name": "typed: a name that only looks like it",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "SH2D3",
+    "flavour": "bambu",
+    "maxColors": 4
+   },
+   "custom": true,
+   "code": null
+  },
+  {
+   "name": "an Orca printer with four tools",
+   "from": "Bambu Lab P1S",
+   "target": {
+    "id": "own",
+    "name": "Toolchanger",
+    "flavour": "orca",
+    "maxColors": 4,
+    "nozzles": 4
+   },
+   "custom": true,
+   "code": null
   },
   {
    "name": "an H2D’s own file stays as it is",
    "from": "Bambu Lab H2D",
-   "target": "bambu-h2d",
+   "target": {
+    "id": "bambu-h2d"
+   },
+   "custom": false,
    "code": null
   },
   {
    "name": "two nozzles to one",
    "from": "Bambu Lab H2D",
-   "target": "bambu-p1s",
+   "target": {
+    "id": "bambu-p1s"
+   },
+   "custom": false,
    "code": null
   },
   {
    "name": "an H2S has one nozzle",
    "from": "Bambu Lab P1S",
-   "target": "Bambu Lab H2S",
+   "target": {
+    "id": "shop-x2d",
+    "name": "Shop H2S",
+    "flavour": "bambu",
+    "printerModel": "Bambu Lab H2S"
+   },
+   "custom": true,
    "code": null
   },
   {
    "name": "a U1’s four heads are not held",
    "from": "Bambu Lab P1S",
-   "target": "snapmaker-u1",
+   "target": {
+    "id": "snapmaker-u1"
+   },
+   "custom": false,
    "code": null
   }
- ]
+ ],
+ "stockNozzles": {
+  "Bambu Lab A1": 1,
+  "Bambu Lab A1 mini": 1,
+  "Bambu Lab A2L": 1,
+  "Bambu Lab H2C": 2,
+  "Bambu Lab H2D": 2,
+  "Bambu Lab H2D Pro": 2,
+  "Bambu Lab H2S": 1,
+  "Bambu Lab H3C": 1,
+  "Bambu Lab P1P": 1,
+  "Bambu Lab P1S": 1,
+  "Bambu Lab P2S": 1,
+  "Bambu Lab P3C": 1,
+  "Bambu Lab X1": 1,
+  "Bambu Lab X1 Carbon": 1,
+  "Bambu Lab X1E": 1,
+  "Bambu Lab X2D": 2
+ }
 }

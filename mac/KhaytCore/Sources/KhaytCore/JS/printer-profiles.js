@@ -270,6 +270,45 @@ function configFamily(flavour) {
  * safe range so a malformed custom printer degrades gracefully (never corrupts geometry).
  * The `id` is supplied by the caller (renderer uid) so it stays stable across sessions.
  */
+/** How many nozzles a printer says it has: a count, or a list with one diameter per nozzle. 0: it doesn't say. */
+function nozzleCount(p) {
+  const n = Math.round(Number(p.nozzles));
+  if (n > 0) return n;
+  const list = [p.nozzle_diameter, p.nozzle].find((v) => Array.isArray(v) && v.length);
+  return list ? list.length : 0;
+}
+
+/**
+ * Which kind of printer a name says, however the shop wrote it: 'two' (a Bambu with two nozzles:
+ * "H2D", "My H2D", "bambulab h2d pro"), 'other' (another model, or another maker), or null (no
+ * printer we know). The model named first counts, so a P1S "next to H2D" is a P1S.
+ */
+const TWO_NOZZLES = /^(?:bambu(?:lab)?)?(?:h2d|h2dpro|h2c|x2d)$/;
+const OTHER_MAKER = /^(?:snapmaker|prusa|creality|anycubic|elegoo|sovol|qidi|voron|flashforge|artillery|ratrig|raise3d|ultimaker|anker|flsun)$/;
+const OTHER_MODEL = /^(?:bambu(?:lab)?)?(?:p1s|p1p|p2s|x1|x1c|x1e|a1|a2l|h2s|u1|j1s?|k1|k1c|k1max|k1se|k2|k2plus|mk[2-4].*|xl|coreone|ender.*|kobra.*|neptune.*|centauri.*|sv0\d.*)$/;
+function bambuKind(name) {
+  const words = String(name == null ? '' : name).slice(0, 200).toLowerCase()
+    .replace(/([a-z0-9])(?=[^\x00-\x7f])/g, '$1 ').replace(/([^\x00-\x7f])(?=[a-z0-9])/g, '$1 ')
+    .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  if (words.some((w) => OTHER_MAKER.test(w))) return 'other';
+  for (let i = 0; i < words.length; i++) {
+    // "H2 D" and "H2-D" too; "Core One" is one name.
+    for (const w of [words[i] + (words[i + 1] || ''), words[i]]) {
+      if (TWO_NOZZLES.test(w)) return 'two';
+      if (OTHER_MODEL.test(w)) return 'other';
+    }
+  }
+  return null;
+}
+/** The same for a target: its preset's name and its recorded model come before what the shop calls it. */
+function targetKind(p) {
+  for (const name of [p.orcaMachine, p.printerSettingsId, p.printerModel, p.name]) {
+    const kind = bambuKind(name);
+    if (kind) return kind;
+  }
+  return null;
+}
+
 function customProfile(spec) {
   if (!spec || typeof spec !== 'object') return null;
   const name = String(spec.name || '').trim().slice(0, 48);
@@ -285,7 +324,7 @@ function customProfile(spec) {
     flavour: FLAVOURS.includes(spec.flavour) ? spec.flavour : 'generic',
     maxColors: Math.min(16, Math.max(1, Math.round(numPos(spec.maxColors, 1)))),
     bed,
-    nozzle: numPos(spec.nozzle, 0.4),
+    nozzle: numPos([].concat(spec.nozzle)[0], 0.4),
     printerModel: String(spec.printerModel || spec.name || '').trim().slice(0, 64),
     gcodeFlavour: 'marlin',
     system: String(spec.system || 'custom').trim().slice(0, 32),
@@ -300,7 +339,7 @@ function customProfile(spec) {
     ...(Array.isArray(spec.printableArea) ? { printableArea: spec.printableArea.slice(0, 8).map((s) => String(s).slice(0, 24)) } : {}),
     ...(spec.printableHeight ? { printableHeight: String(spec.printableHeight).slice(0, 12) } : {}),
     ...(spec.fromOrca ? { fromOrca: true } : {}),
-    ...(Number(spec.nozzles) > 1 ? { nozzles: Math.min(16, Math.round(Number(spec.nozzles))) } : {}),
+    ...(nozzleCount(spec) > 1 ? { nozzles: Math.min(16, nozzleCount(spec)) } : {}),
   };
 }
 
@@ -445,7 +484,7 @@ const api = { PROFILES, prusaSettingsOf, prusaNotices, fileNotice, GENERIC, FLAV
    * Studio's window dropped every setting ("invalid config, load geometry data only"). On again only
    * when a real window opens such a file with the right printer.
    */
-  twoNozzlesReady: false };
+  twoNozzlesReady: false, nozzleCount, bambuKind, targetKind };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof globalThis !== 'undefined') globalThis.KhaytPrinterProfiles = api;
 
