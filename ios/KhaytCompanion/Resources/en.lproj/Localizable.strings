@@ -1392,7 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "This Khayt Cloud account is a different shop than your Mac's. Sign in as %@.";
 "cloud.wrong_shop" = "This Khayt Cloud account is a different shop than your Mac's. Sign in with the account your Mac uses.";
-"cloud.unsure_shop" = "This iPhone holds changes made with the Mac that signed it out, and can’t tell whether this is the same shop. They are not sent here. Pair with that Mac again to send them.";
+"cloud.unsure_shop" = "This iPhone holds changes made with a Mac it is no longer connected to, and can’t tell whether this is the same shop. They are not sent here. Pair with that Mac again to send them.";
 "cloud.empty_shop" = "Khayt Cloud has an empty copy of this shop. Your phone kept its own.";
 "cloud.adopt.action" = "Use this shop instead";
 "cloud.adopt.title" = "Use this Khayt Cloud shop?";
@@ -2422,6 +2422,8 @@
 "pair.left.warning" = "Its records and pictures are deleted from this iPhone.";
 "pair.left.warning_unknown" = "This phone couldn’t count the changes that were never sent. Any there are deleted too, and can’t be brought back.";
 "pair.left.confirm" = "Remove this shop";
+"pair.removed_named" = "%@ was removed from this iPhone. The shop’s computer signed it out.";
+"pair.removed" = "The shop was removed from this iPhone. The shop’s computer signed it out.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ moves to %2$@";

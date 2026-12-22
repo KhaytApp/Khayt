@@ -301,7 +301,9 @@ final class CloudShopGuardTests: XCTestCase {
         session(Self.otherShop).save()
 
         let paired = ConnectionSettings()
-        paired.host = "192.168.1.20"; paired.port = 3219
+        let pin = paired.pin, wasPaired = paired.isPaired
+        defer { paired.pin = pin; paired.isPaired = wasPaired }
+        paired.host = "192.168.1.20"; paired.port = 3219; paired.pin = "12345678"; paired.isPaired = true
         let withMac = KhaytAPIClient(settings: paired, withBook: false)
         XCTAssertTrue(paired.isConfigured)
         XCTAssertFalse(withMac.mayAdoptOtherShop)
@@ -309,10 +311,11 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertEqual(withMac.cloud?.adoptOtherShop, false)
         XCTAssertEqual(CloudSession.load()?.adoptOtherShop, false)
 
+        // The Mac signed it out: its address stays, and is no pairing (#3547 F1).
         let alone = ConnectionSettings()
-        alone.host = ""
+        alone.host = "192.168.1.20"; alone.pin = ""; alone.isPaired = false
         let noMac = KhaytAPIClient(settings: alone, withBook: false)
-        XCTAssertFalse(alone.isConfigured)
+        XCTAssertTrue(alone.isConfigured)
         XCTAssertTrue(noMac.mayAdoptOtherShop)
         XCTAssertTrue(noMac.useThisCloudShop())
         XCTAssertEqual(noMac.cloud?.adoptOtherShop, true)

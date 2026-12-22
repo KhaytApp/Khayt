@@ -131,6 +131,11 @@ struct PairingView: View {
             lead(L10n.tr("pair.find.body"))
             if let leftShop {
                 leftShopCard(leftShop).padding(.top, 14)
+            } else if let gone = settings.removedShop {
+                // Once: leaving this step, or pairing, is having read it.
+                V2Note(text: LeftShop.removedByItself(gone), tone: KhaytDesign.attention)
+                    .padding(.top, 14)
+                    .onDisappear { settings.removedShop = nil }
             } else if settings.signedOutByMac {
                 V2Note(text: L10n.tr("pair.signed_out"), tone: KhaytDesign.attention)
                     .padding(.top, 14)
@@ -1060,6 +1065,11 @@ struct LeftShop: Equatable {
     @MainActor
     static func count(_ api: KhaytAPIClient, signedOut: Bool) async -> LeftShop {
         LeftShop(name: api.heldShopName, unsent: await api.unsentBeforeSignOut(), signedOutByMac: signedOut)
+    }
+
+    /// The shop went by itself: its Mac signed this phone out and nothing waited.
+    static func removedByItself(_ name: String) -> String {
+        name.isEmpty ? L10n.tr("pair.removed") : L10n.format("pair.removed_named", name)
     }
 
     private func named(_ key: String) -> String {

@@ -795,6 +795,12 @@ struct CompanionBook {
     }
 
     /// Forget the shop entirely. Unpairing must not leave a client list behind.
+    /// The book as it was one write ago (`StoreWriter.atomicWrite`), when it was
+    /// another shop's.
+    func forgetRollback() {
+        try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
+    }
+
     func forget() {
         // Inside the gate: the generation moves on first, so a sync still in
         // flight cannot write any of this back (#3029 review, `ShopGate`).

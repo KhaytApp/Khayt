@@ -1392,7 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "このKhayt CloudアカウントはMacとは別のショップです。%@ でサインインしてください。";
 "cloud.wrong_shop" = "このKhayt CloudアカウントはMacとは別のショップです。Macが使っているアカウントでサインインしてください。";
-"cloud.unsure_shop" = "このiPhoneには、サインアウトさせたMacで行った変更が残っていますが、同じショップかどうか確認できません。変更はここには送信されません。送信するには、そのMacともう一度ペアリングしてください。";
+"cloud.unsure_shop" = "このiPhoneには、もう接続していないMacで行った変更が残っていますが、同じショップかどうか確認できません。変更はここには送信されません。送信するには、そのMacともう一度ペアリングしてください。";
 "cloud.empty_shop" = "Khayt Cloud上のこのショップのコピーは空です。iPhoneは自分のコピーを保持しました。";
 "cloud.adopt.action" = "代わりにこのショップを使う";
 "cloud.adopt.title" = "このKhayt Cloudのショップを使いますか？";
@@ -2422,6 +2422,8 @@
 "pair.left.warning" = "記録と画像がこのiPhoneから削除されます。";
 "pair.left.warning_unknown" = "送信されなかった変更の数を確認できませんでした。残っている場合はそれも削除され、元に戻せません。";
 "pair.left.confirm" = "このショップを削除";
+"pair.removed_named" = "「%@」はこのiPhoneから削除されました。お店のコンピュータがこのiPhoneをサインアウトさせました。";
+"pair.removed" = "ショップはこのiPhoneから削除されました。お店のコンピュータがこのiPhoneをサインアウトさせました。";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@を%2$@に移動します";

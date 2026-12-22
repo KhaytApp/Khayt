@@ -1392,7 +1392,7 @@
 /* A cloud pull refused: wrong shop or empty copy. */
 "cloud.wrong_shop.as" = "Esta cuenta de Khayt Cloud es de un taller distinto al de tu Mac. Inicia sesión como %@.";
 "cloud.wrong_shop" = "Esta cuenta de Khayt Cloud es de un taller distinto al de tu Mac. Inicia sesión con la cuenta que usa tu Mac.";
-"cloud.unsure_shop" = "Este iPhone tiene cambios hechos con el Mac que cerró su sesión y no puede saber si este es el mismo taller. No se envían aquí. Vuelve a vincularlo con ese Mac para enviarlos.";
+"cloud.unsure_shop" = "Este iPhone tiene cambios hechos con un Mac al que ya no está conectado y no puede saber si este es el mismo taller. No se envían aquí. Vuelve a vincularlo con ese Mac para enviarlos.";
 "cloud.empty_shop" = "Khayt Cloud tiene una copia vacía de este taller. Tu iPhone conservó la suya.";
 "cloud.adopt.action" = "Usar este taller en su lugar";
 "cloud.adopt.title" = "¿Usar este taller de Khayt Cloud?";
@@ -2422,6 +2422,8 @@
 "pair.left.warning" = "Sus registros e imágenes se borran de este iPhone.";
 "pair.left.warning_unknown" = "No se pudieron contar los cambios que nunca se enviaron. Si los hay, también se borran y no se pueden recuperar.";
 "pair.left.confirm" = "Quitar este taller";
+"pair.removed_named" = "%@ se quitó de este iPhone. El ordenador del taller cerró su sesión.";
+"pair.removed" = "El taller se quitó de este iPhone. El ordenador del taller cerró su sesión.";
 
 /* UI review Dec 13 (J4/H10): a stage move waits under Undo; backwards or a jump is asked. */
 "move.undo_toast" = "%1$@ pasa a %2$@";

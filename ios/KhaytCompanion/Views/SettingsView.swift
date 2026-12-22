@@ -953,7 +953,7 @@ struct SettingsCloudPage: View {
         .settingsPageTitle(L10n.tr("cloud.title"))
         .sheet(isPresented: $showCloudSignIn) { CloudSignInSheet() }
         .confirmationDialog(L10n.tr("cloud.leave.title"), isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud() }
+            Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud(saidItWipes: true) }
         } message: {
             Text(Self.leaveMessage(unsent: unsentAtLeave, held: api.heldAtSignOut))
         }

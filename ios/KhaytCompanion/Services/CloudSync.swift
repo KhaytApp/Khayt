@@ -518,6 +518,8 @@ struct CloudSync {
     /// Whether this phone holds changes that never reached a shop.
     private func editsWait() async throws -> Bool {
         if try !ImportHold.heldKeys(ImportHold.read(book)).isEmpty { return true }
+        // Nothing to compare the book with: it may hold some (#3547 F3).
+        guard case .held = book.readBaseline() else { return true }
         return try await BookReader(book: book).pendingChanges()?.isEmpty == false
     }
 

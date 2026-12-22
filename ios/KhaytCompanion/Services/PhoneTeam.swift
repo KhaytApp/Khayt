@@ -284,10 +284,10 @@ extension KhaytAPIClient {
     /// whose person had just left, with Settings out of reach (review of Dec
     /// 22, M6). The page has said what is unsent before asking. The password
     /// is passed straight to the request and kept nowhere.
-    func teamLeave(password: String) async throws {
+    func teamLeave(password: String, saidItWipes: Bool) async throws {
         guard let (connection, token) = teamConnection() else { throw PhoneTeam.Refused(code: .signedOut) }
         try await CloudTeam.leave(password: password, connection, token: token, fetch: teamFetch)
-        leaveCloud()
+        leaveCloud(saidItWipes: saidItWipes)
     }
 
     func setCameras(email: String, allowed: Bool) async -> MemberCameras.Answer {

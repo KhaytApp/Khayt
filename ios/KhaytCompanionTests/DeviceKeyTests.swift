@@ -735,6 +735,99 @@ final class DeviceKeyTests: XCTestCase {
         }
     }
 
+    /// A phone enrolled with the Mac, holding its book with one edit waiting, or none.
+    private func phoneHoldingAShop(edited: Bool) async throws -> (KhaytAPIClient, ConnectionSettings, CompanionBook) {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "revoked-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        try book.replace(with: ["settings": .object(["shopName": .string("Ward 3D")]),
+                                "clients": .array([.object(["id": .string("C-1"), "name": .string("Acme"), "rev": .number(1)])])], scope: nil)
+        let s = pairedSettings()
+        let bookMac = s.bookMacIdentity
+        addTeardownBlock { @MainActor in s.bookMacIdentity = bookMac; s.removedShop = nil }
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], book: book)
+        api.setCloudForTesting(nil)
+        _ = await api.enrolDevice(name: "Test iPhone")
+        s.bookMacIdentity = s.macIdentityKey
+        if edited {
+            try book.updateRecord(BookEdit(.customerNote, "C-1"), collection: "clients", id: "C-1") { $0["notes"] = .string("calls first") }
+        }
+        return (api, s, book)
+    }
+
+    private func theMacSignsItOut(_ api: KhaytAPIClient) async {
+        StubMac.revoked = true
+        StubMac.revokeSignature = .genuine
+        _ = try? await api.lanRequest(path: "/api/queue", method: "GET")
+    }
+
+    /// Signed out with a change waiting, then signed in to a cloud shop that
+    /// cannot show it is the same one. The Mac's address is still stored, which
+    /// kept the guard off (#3547 F1): the change went up to that shop.
+    func testASignedOutPhonesChangeIsNotSentToACloudShop() async throws {
+        let (api, s, book) = try await phoneHoldingAShop(edited: true)
+        await theMacSignsItOut(api)
+        XCTAssertFalse(s.host.isEmpty, "the address stays, as this test needs")
+        XCTAssertFalse(s.isMacLinked)
+
+        let key = Data(repeating: 7, count: 32), cloud = CloudSyncTests.FakeCloud(dek: key)
+        try cloud.setBase(["clients": .array([.object(["id": .string("C-9"), "name": .string("Other"), "rev": .number(1)])])], rev: 1)
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_other", token: "tok", dek: key, role: "owner", seenRev: nil))
+        defer { api.setCloudForTesting(nil) }
+        api.cloudFetchForTesting = { try cloud.answer($0) }
+        let outcome = await api.syncThroughCloud()
+        XCTAssertEqual(outcome, .refused(.wrongShop(macShop: "", email: nil)))
+        XCTAssertTrue(cloud.chain.isEmpty, "nothing sent to the other shop")
+        XCTAssertEqual(book.waitingEdits().rows.count, 1, "the change is still here")
+        XCTAssertTrue(api.mayAdoptOtherShop, "and the way on is offered")
+    }
+
+    /// With no baseline the outbox reads as empty: unknown, so nothing is wiped (#3547 F3).
+    func testAShopWhoseBaselineIsLostIsNotWiped() async throws {
+        for damage in ["gone", "damaged"] {
+            StubMac.revoked = false
+            let (api, s, book) = try await phoneHoldingAShop(edited: true)
+            if damage == "gone" { try FileManager.default.removeItem(at: book.baselineURL) }
+            else { try Data("{".utf8).write(to: book.baselineURL) }
+            let unsent = await api.unsentBeforeSignOut()
+            XCTAssertNil(unsent, "\(damage): unknown, not none")
+            await theMacSignsItOut(api)
+            XCTAssertTrue(s.signedOutByMac)
+            XCTAssertFalse(s.host.isEmpty, "\(damage): Sign out ran and took the shop")
+            XCTAssertNil(s.removedShop)
+            XCTAssertTrue(book.exists)
+        }
+    }
+
+    /// The question said the shop stays, and the Mac signed the phone out while
+    /// it was on screen: it stays, on the pairing screen (#3547 F4).
+    func testLeavingDoesWhatItsQuestionSaid() async throws {
+        let (api, s, book) = try await phoneHoldingAShop(edited: true)
+        let said = api.cloudSignOutLeavesShop
+        XCTAssertFalse(said, "paired with a Mac: the shop stays")
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: Data(repeating: 7, count: 32), role: "operator", seenRev: 1))
+        await theMacSignsItOut(api)
+        XCTAssertTrue(api.cloudSignOutLeavesShop, "leaving would delete it now")
+        api.leaveCloud(saidItWipes: said)
+        XCTAssertNil(api.cloud)
+        XCTAssertFalse(s.host.isEmpty, "Sign out ran and took the shop")
+        XCTAssertEqual(book.waitingEdits().rows.count, 1)
+        XCTAssertTrue(api.holdsLeftShop, "the pairing screen offers to remove it")
+    }
+
+    /// A shop that went by itself is said, by name (#3547 F6).
+    func testAShopThatWentByItselfIsSaid() async throws {
+        let (api, s, _) = try await phoneHoldingAShop(edited: false)
+        await theMacSignsItOut(api)
+        XCTAssertEqual(s.removedShop, "Ward 3D")
+        XCTAssertEqual(LeftShop.removedByItself("Ward 3D"), L10n.format("pair.removed_named", "Ward 3D"))
+        XCTAssertEqual(LeftShop.removedByItself(""), L10n.tr("pair.removed"))
+        api.unpair()
+        XCTAssertNil(s.removedShop, "forgotten with everything else")
+    }
+
     /// A Mac ten minutes off is believed when it SIGNS its clock (security
     /// review, Dec 9, LOW 3); unsigned, the phone moves at most five minutes.
     func testAMacWithAnotherClockIsBelievedOnceWhenItSignsIt() async throws {

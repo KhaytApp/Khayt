@@ -2426,14 +2426,14 @@ final class KhaytAPIClient: ObservableObject {
         guard var session = cloud, let book, let reader else { return nil }
         // "Use this shop instead" is for a phone with no Mac: a paired phone
         // takes the Mac's shop or none, whatever was stored.
-        if session.adoptOtherShop, settings.isConfigured { session.adoptOtherShop = false }
+        if session.adoptOtherShop, settings.isMacLinked { session.adoptOtherShop = false }
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
             sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
             sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
-            sync.macPaired = settings.isConfigured
-            sync.editsAreAMacs = !settings.isConfigured && (settings.signedOutByMac || !settings.bookMacIdentity.isEmpty)
+            sync.macPaired = settings.isMacLinked
+            sync.editsAreAMacs = !settings.isMacLinked && (settings.signedOutByMac || !settings.bookMacIdentity.isEmpty)
             sync.withheldForMac = { [weak self] keys in self?.waitingForTheMac = keys.count }
             // A price cut from another device is settled here as the Mac's LAN
             // server settles a phone's write (#120, item 105).
@@ -2657,6 +2657,9 @@ final class KhaytAPIClient: ObservableObject {
         // then kept the real shop, counting nothing unsent. Synchronous up to
         // `cloud = session` below, so the screen never passes through pairing.
         if settings.isSampleShop { unpair() }
+        // A PIN typed on the pairing screen and abandoned for the cloud would
+        // read as a paired Mac once this sign-in marks the phone paired.
+        if !settings.isPaired, !settings.pin.isEmpty { settings.pin = "" }
         // Signing in again — to another shop, or as someone else — withdraws
         // this phone from the old sign-in FIRST, while its credential still
         // works: otherwise the old shop kept alerting a phone that had moved
@@ -2694,7 +2697,7 @@ final class KhaytAPIClient: ObservableObject {
 
     /// May "Use this shop instead" be offered? Only with no Mac paired: a
     /// paired phone signs in with the Mac's account or unpairs.
-    var mayAdoptOtherShop: Bool { cloud != nil && !settings.isConfigured }
+    var mayAdoptOtherShop: Bool { cloud != nil && !settings.isMacLinked }
 
     /// "Use this shop instead", confirmed: the NEXT whole pull adopts the
     /// signed-in shop over the book, once. False, and nothing changed, when a
@@ -2792,6 +2795,11 @@ final class KhaytAPIClient: ObservableObject {
         dismissNotKept()
         forgetNotSaved()
         try? FileManager.default.removeItem(at: book.libraryURL)
+        // The write that put the new shop's book in place kept the last one as
+        // its rollback copy (#3547 F5).
+        book.forgetRollback()
+        SyncDiagnostics.forget()
+        UserDefaults.standard.removeObject(forKey: Self.picturesKeptAtKey)
         ShopTraces.forget()
         ConnectorTraces.forget()
         thumbs.removeAllObjects()
@@ -2823,16 +2831,20 @@ final class KhaytAPIClient: ObservableObject {
     /// does not unpair a phone, and an address left from an abandoned pairing
     /// or a Mac that signed this phone out is no link at all.
     var cloudSignOutLeavesShop: Bool {
-        // And only once pairing succeeded (`isPaired`): a PIN typed into the
-        // pairing field and abandoned is no link either.
-        let pairedWithAMac = settings.isPaired && (settings.device != nil || !settings.pin.isEmpty)
-        return !pairedWithAMac && !settings.isSampleShop
+        !settings.isMacLinked && !settings.isSampleShop
     }
 
     /// "Sign out of Khayt Cloud": the whole unpair when that leaves the shop,
-    /// the sign-in alone otherwise.
-    func leaveCloud() {
-        if cloudSignOutLeavesShop { unpair() } else { signOutOfCloud() }
+    /// the sign-in alone otherwise. `saidItWipes`: what the question just
+    /// answered said. The Mac can sign this phone out while it is on screen,
+    /// and then nothing is deleted that it did not say (#3547 F4): the phone,
+    /// linked to nothing now, goes to the pairing screen, which counts what is
+    /// left and offers to remove it.
+    func leaveCloud(saidItWipes: Bool) {
+        guard cloudSignOutLeavesShop else { return signOutOfCloud() }
+        if saidItWipes { return unpair() }
+        signOutOfCloud()
+        settings.isPaired = false
     }
 
     /// What Sign out would delete that has not reached the shop yet: this
@@ -2858,6 +2870,11 @@ final class KhaytAPIClient: ObservableObject {
         // editing still holds them (review of #3076, item 3).
         guard holdsBookOnDisk, let reader else { return routes + held.count }
         do {
+            // With no baseline to compare with, the outbox is empty whatever was
+            // edited here: unknown, not nothing (#3547 F3).
+            if let book, !(try await OffMain.run({ if case .held = book.readBaseline() { return true }; return false })) {
+                return nil
+            }
             let outbox = try await reader.pendingChanges()
             pendingCount = outbox?.count ?? 0
             // Each record once: one edited again after the handover is one change lost.
@@ -5282,8 +5299,11 @@ final class KhaytAPIClient: ObservableObject {
             settings.forgetMac(keepShop: cloud != nil, keepUnanswered: cloud == nil)
             return
         }
+        let name = heldShopName ?? "", held = holdsBookOnDisk
         unpair()
         settings.signedOutByMac = true
+        // It went without being asked about, so it is said (#3547 F6).
+        if held { settings.removedShop = name }
     }
 
     private enum Revocation { case revoked, notRevoked, noSignedAnswer }

@@ -185,6 +185,8 @@ final class SyncAuditTests: XCTestCase {
 
         _ = try await api.pullBook(into: book, replacingLastShop: true)
         XCTAssertEqual(try local()?["notes"], .string("B's own"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: book.url.appendingPathExtension("prev").path),
+                       "shop A's book stayed as the rollback copy (#3547 F5)")
         XCTAssertFalse(api.otherShopEdits)
         XCTAssertTrue(book.waitingEdits().rows.isEmpty)
         _ = try await api.sendPendingChanges()

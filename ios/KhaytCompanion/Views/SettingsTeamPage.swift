@@ -44,6 +44,8 @@ struct SettingsTeamPage: View {
     @State private var leavePassword = ""
     @State private var leavingNow = false
     @State private var unsentAtLeave: Int? = 0
+    /// Whether the alert says the shop goes from this phone: what is then done.
+    @State private var wipesAtLeave = false
 
     /// The cloud account's role, capped at this phone's own (`PhoneTeam.gateRole`):
     /// what the page lets this phone do.
@@ -96,6 +98,7 @@ struct SettingsTeamPage: View {
                     Task {
                         // What leaving deletes that has not reached the shop.
                         unsentAtLeave = await api.unsentBeforeSignOut()
+                        wipesAtLeave = api.cloudSignOutLeavesShop
                         askingLeave = true
                     }
                 } label: {
@@ -153,7 +156,7 @@ struct SettingsTeamPage: View {
             .disabled(leavePassword.isEmpty)
             Button(L10n.tr("common.cancel"), role: .cancel) { leavePassword = "" }
         } message: {
-            Text(Self.leaveMessage(wipes: api.cloudSignOutLeavesShop, unsent: unsentAtLeave, held: api.heldAtSignOut))
+            Text(Self.leaveMessage(wipes: wipesAtLeave, unsent: unsentAtLeave, held: api.heldAtSignOut))
         }
     }
 
@@ -297,7 +300,7 @@ struct SettingsTeamPage: View {
         leavingNow = true; defer { leavingNow = false }
         problem = nil; notice = nil
         do {
-            try await api.teamLeave(password: password)
+            try await api.teamLeave(password: password, saidItWipes: wipesAtLeave)
             CompanionHaptics.success()
             dismiss()
         } catch {
