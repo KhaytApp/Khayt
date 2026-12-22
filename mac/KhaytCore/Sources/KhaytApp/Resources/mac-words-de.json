@@ -2918,6 +2918,7 @@
  "mac.sf_sure": "Ich habe es geprüft: Diese Datei ist für {name}",
  "mac.sf_convert": "Konvertieren …",
  "mac.sf_start_off": "Der Start ist aus. Schalten Sie ihn nur ein, wenn Sie sicher sind, dass diese Datei für {name} ist.",
+ "mac.sf_settings_refused": "Ihr Slicer hat die Einstellungen dieses Projekts abgelehnt, daher wurde nichts gesendet. Öffnen Sie es im Slicer, prüfen Sie es und slicen Sie es dort.",
  "mac.sc_unnamed": "Khayt kann nicht erkennen, für welchen Drucker diese Datei geslict wurde",
  "mac.sc_material": "Werkzeug {n} hat {have} geladen; die Datei verlangt {want}",
  "mac.sc_colour": "Werkzeug {n} hat eine andere Farbe geladen ({have}); die Datei verlangt {want}",

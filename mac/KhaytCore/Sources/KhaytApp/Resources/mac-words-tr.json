@@ -2918,6 +2918,7 @@
  "mac.sf_sure": "Kontrol ettim: bu dosya {name} için",
  "mac.sf_convert": "Dönüştür…",
  "mac.sf_start_off": "Başlatma kapalı. Yalnızca bu dosyanın {name} için olduğundan eminseniz açın.",
+ "mac.sf_settings_refused": "Dilimleyiciniz bu projenin ayarlarını reddetti, bu yüzden hiçbir şey gönderilmedi. Dilimleyicinizde açın, kontrol edin ve orada dilimleyin.",
  "mac.sc_unnamed": "Khayt bu dosyanın hangi yazıcı için dilimlendiğini anlayamıyor",
  "mac.sc_material": "Araç {n} içinde {have} yüklü; dosya {want} istiyor",
  "mac.sc_colour": "Araç {n} içinde farklı bir renk yüklü ({have}); dosya {want} istiyor",

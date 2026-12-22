@@ -7131,6 +7131,8 @@ final class Words {
                  "ar": "تحويل…"],
         "mac.sf_start_off": ["en": "Start is off. Turn it on only if you're sure this file is for {name}.",
                  "ar": "البدء متوقف. لا تشغّله إلا إذا كنت متأكدًا أن هذا الملف لـ{name}."],
+        "mac.sf_settings_refused": ["en": "Your slicer refused this project's settings, so nothing was sent. Open it in your slicer, check it and slice it there.",
+                 "ar": "رفض برنامج التقطيع إعدادات هذا المشروع، فلم يُرسل شيء. افتحه في برنامج التقطيع، وتحقق منه، ثم قطّعه هناك."],
         "mac.sc_unnamed": ["en": "Khayt can't tell which printer this file was sliced for",
                  "ar": "لا يستطيع خيط معرفة الطابعة التي قُطّع لها هذا الملف"],
         "mac.sc_material": ["en": "Tool {n} has {have} loaded; the file asks for {want}", "ar": "الرأس {n} محمَّل بـ{have}، والملف يطلب {want}"],

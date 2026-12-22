@@ -295,8 +295,13 @@ extension Shop {
         // Not asked is not a pass: "busy", which the phone asks again.
         guard let asked = await sendAnswer(url, on: machine, engine: engine, route: .phone)?.answer else { return refuse(503, "busy") }
         if !asked.send { return refuse(422, "blocked", ["findings": .array(asked.blocked.map(Self.findingJSON))]) }
-        // Nothing shows that the file is for this printer: it may be sent, not started.
-        if body.start, !asked.start { return refuse(409, "start-refused", ["why": .string("not-checked")]) }
+        // Nothing shows that the file is for this printer: it may be sent, not started. Said
+        // as `blocked`, which every phone has words for: one that does not know a start's
+        // `why` says the printer isn't idle. The row is there for a file nobody read, too.
+        if body.start, !asked.start {
+            let row: JSONValue = .object(["code": .string("not-checked"), "severity": .string("info")])
+            return refuse(422, "blocked", ["findings": .array([row])])
+        }
         if body.start, let why = phoneStartGate(machine) {
             return refuse(409, "start-refused", ["why": .string(why)])
         }

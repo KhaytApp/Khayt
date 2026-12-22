@@ -65,7 +65,13 @@ enum ForeignPrinter {
             }
         }
         guard let text = await SendChecks.gcodeText(url) else { return .init(name: name, read: false) }
-        return .init(name: name, read: true, printerNames: PrinterIdentity.names(inGcode: text))
+        return await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let model = PrinterIdentity.model(inGcode: text)
+                done.resume(returning: .init(name: name, read: true, printerNames: PrinterIdentity.names(inGcode: text),
+                                             carries: model.flatMap { StartCode.owner(of: text, model: $0) }))
+            }
+        }
     }
 
     /// Bambu's slicer keeps the G-code it made as `Metadata/plate_1.gcode`, and which
@@ -88,19 +94,18 @@ enum ForeignPrinter {
     @MainActor
     static func verdict(_ names: [String], for machine: Machine, in shop: Shop) -> PrinterIdentity.Verdict {
         let row = shop.machineRows.first { Shop.asObject($0)?["id"] == .string(machine.id) }
-        return PrinterIdentity.verdict(file: names, machine: PrinterIdentity.models(ofMachine: row), name: machine.name)
+        return PrinterIdentity.verdict(file: names, machineRow: row)
     }
 
     /// Why this project may not be sliced for `machine`, in the shop's words; nil when it may.
     @MainActor
     static func refusal(project names: [String]?, for machine: Machine, sure: Bool, in shop: Shop) -> String? {
-        guard let names else { return nil }
-        let to: [String: JSONValue] = ["name": .string(machine.name)]
-        switch verdict(names, for: machine, in: shop) {
-        case .same: return nil
-        case .other:
-            return shop.words.callIt("mac.sf_convert_first", to.merging(["model": .string(names.first ?? "")]) { a, _ in a })
-        case .unknown: return sure ? nil : shop.words.callIt("mac.sf_unknown", to)
+        let row = shop.machineRows.first { Shop.asObject($0)?["id"] == .string(machine.id) }
+        // Sliced here only from the Mac's own sheet (`sliceAndSend`).
+        switch SendRule.beforeSlice(names, machine: row, route: .window, sure: sure) {
+        case .go: return nil
+        case .convertFirst(let model): return shop.words.callIt("mac.sf_convert_first", ["name": .string(machine.name), "model": .string(model)])
+        case .notChecked: return shop.words.callIt("mac.sf_unknown", ["name": .string(machine.name)])
         }
     }
 

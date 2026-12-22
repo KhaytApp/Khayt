@@ -4,32 +4,33 @@ import Foundation
 /// Khayt sliced it: a Bambu A1's project, sliced as it stands, is the A1's own
 /// start G-code and moves, and a U1 would run them (Dec 22 2026).
 ///
-/// The same printer is written many ways: "Bambu Lab A1 0.4 nozzle" (a preset),
-/// "Snapmaker U1 (0.4 nozzle)", "snapmaker-u1" (Khayt's catalogue), "COREONE" and
-/// "MK4ISMMU3" (PrusaSlicer's codes). Those must match, and "A1" and "A1 mini" must
-/// not. Three answers, because "not sure" is neither: only names this rule
-/// recognises can be said to differ. The same rule as `lib/send-checks.js samePrinter`:
-/// `test/fixtures/send-rule-vectors.json` holds both.
+/// The Swift side of `lib/send-checks.js samePrinter`, step for step: the same printer
+/// is written many ways ("Bambu Lab A1 0.4 nozzle", "snapmaker-u1", "MK4ISMMU3", "N2S",
+/// "Bambu Lab A1 - left"), and an A1 is not an A1 mini. Three answers, because "not
+/// sure" is neither: 'other' refuses a shop's file, so it is said only of two models
+/// that are both known, or of two makers. `test/fixtures/send-rule-vectors.json`.
 public enum PrinterIdentity {
     public enum Verdict: String, Sendable, Equatable { case same, other, unknown }
 
     struct Model: Equatable {
         var vendor: String?
         var core: String
-        var recognised: Bool
+        /// A model on the list.
+        var known: Bool
+        /// The maker was written, not worked out.
+        var said: Bool
     }
 
     /// `file`: the names the file gives for its printer (its model, its preset).
-    /// `machine`: what the shop recorded as the printer's MODEL. `name`: what the
-    /// shop calls it, which can only ever say "same": a renamed printer is still
-    /// the printer it was.
-    public static func verdict(file: [String], machine: [String], name: String = "") -> Verdict {
-        let file = file.filter { !blank($0) }
+    /// `machine`: what the shop recorded as the printer's MODEL. What it CALLS the
+    /// printer is not asked: one named "A1" with no model recorded may be an A1 mini.
+    public static func verdict(file: [String], machine: [String]) -> Verdict {
         // A machine recorded as "Generic FDM printer" has no model recorded.
-        let mine = machine.filter { parse($0) != nil }
-        if mine.isEmpty { return !file.isEmpty && file.allSatisfy { compare($0, name) == .same } ? .same : .unknown }
+        let mine = machine.filter { !blank($0) && parse($0) != nil }
+        // Two different models on one machine: nobody can tell which it is.
+        for (i, m) in mine.enumerated() where mine.dropFirst(i + 1).contains(where: { compare(m, $0) == .other }) { return .unknown }
         var same = false, differs = false
-        for f in file {
+        for f in file where !blank(f) {
             let answers = mine.map { compare(f, $0) }
             if answers.contains(.same) { same = true } else if answers.contains(.other) { differs = true }
         }
@@ -41,75 +42,112 @@ public enum PrinterIdentity {
 
     static func compare(_ a: String, _ b: String) -> Verdict {
         guard let x = parse(a), let y = parse(b) else { return .unknown }
-        if let v = x.vendor, let w = y.vendor, v != w { return .other }
+        if x.vendor != y.vendor {
+            if x.said, y.said { return .other }
+            // "X1" is Bambu's by custom, not by what was written: it may be a Tronxy X1.
+            return x.core != y.core && x.known && y.known ? .other : .unknown
+        }
         if x.core == y.core { return .same }
         // "Voron 2.4" and "Voron 2.4 350": one of them does not say its size.
         let (short, long) = x.core.count < y.core.count ? (x.core, y.core) : (y.core, x.core)
-        if long.hasPrefix(short), long.dropFirst(short.count).wholeMatch(of: /\d{3}/) != nil { return .unknown }
-        return x.recognised && y.recognised ? .other : .unknown
+        if long.hasPrefix(short), long.dropFirst(short.count).wholeMatch(of: /[0-9]{3}/) != nil { return .unknown }
+        return x.known && y.known ? .other : .unknown
     }
 
     static func parse(_ raw: String) -> Model? {
         // A name is a few words; a longer one is not a name.
         var s = String(raw.prefix(200)).lowercased().replacing("_", with: " ")
+        for (pattern, word) in speltOut { s = s.replacing(pattern, with: " \(word) ") }
         // "Prusa CORE One && CORE One+": the first names the printer.
         if let amp = s.firstIndex(of: "&") { s = String(s[..<amp]) }
         s = s.replacing(/\([^)]*\)/, with: " ")
         // The nozzle, and whatever a preset adds after it.
-        s = s.replacing(/(?:hf\s*|\b)\d+(?:\.\d+)?\s*(?:mm)?\s*nozzle.*$/.wordBoundaryKind(.simple), with: " ")
-        // "0.4 HF nozzle", "0.4 High-Speed nozzle".
-        s = s.replacing(/\b\d+\.\d+\s+[a-z\-]+\s+nozzle.*$/.wordBoundaryKind(.simple), with: " ")
-        // "Voron2 350", the slicer's id for a Voron 2.4 of 350 mm.
-        s = s.replacing(/^voron2 (?=\d)/, with: "voron 2.4 ").replacing(/^voron2 (?=[a-z])/, with: "voron ")
-        var words = s.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "+")) }.map(String.init)
-        guard !words.isEmpty, !words.contains(where: unnamed.contains) else { return nil }
-        var vendor: String?
-        words = words.filter { word in
-            if let v = vendors[word] { vendor = vendor ?? v; return false }
-            return word != "+" && !noise.contains(word)
+        s = s.replacing(/(?:hf\s*|\b)[0-9]+(?:\.[0-9]+)?\s*(?:mm)?\s*nozzle.*$/.wordBoundaryKind(.simple), with: " ")
+        // "0.4 HF nozzle", "0.4 High-Speed nozzle", "HS Nozzle".
+        s = s.replacing(/\b[0-9]+\.[0-9]+\s+[a-z\-]+\s+nozzle.*$/.wordBoundaryKind(.simple), with: " ")
+        s = s.replacing(/\bhs nozzle.*$/.wordBoundaryKind(.simple), with: " ")
+        // The shop's own count: "A1 #2".
+        s = s.replacing(/#\s*[0-9]+/, with: " ")
+        // "Voron2 350", the slicer's id for a Voron 2.4 of 350 mm; "2.4r2", its revision.
+        s = s.replacing(/^voron2 (?=[0-9])/, with: "voron 2.4 ").replacing(/^voron2 (?=[a-z])/, with: "voron ")
+        s = s.replacing(/\b([0-9]\.[0-9])r[0-9]\b/.wordBoundaryKind(.simple)) { $0.output.1 }
+        let all = s.unicodeScalars.split { !($0.isASCII && ($0.properties.isAlphabetic || digit($0) || $0 == "." || $0 == "+")) }
+            .filter { $0.contains { $0 != "." && $0 != "+" } }.map { String($0) }
+        guard !all.isEmpty, !all.contains(where: unnamed.contains) else { return nil }
+        let makers = Set(all.compactMap { vendors[$0] })
+        let words = all.filter { vendors[$0] == nil && !noise.contains($0) }
+        guard !words.isEmpty else { return nil }
+        // Two makers in one name: nobody can tell whose it is.
+        if makers.count > 1 { return Model(vendor: nil, core: words.joined(), known: false, said: false) }
+        let said = makers.count == 1
+        var vendor = makers.first
+        if !said {
+            let short = core(nil, words)
+            if short.prefixMatch(of: /(?:mk[0-9]|mini(?:is|mmu)|xl|coreone)/) != nil { vendor = "prusa" }
+            else if let maker = bare[short] { vendor = maker }
+            else if short != "mini" {
+                // Another model with one maker only ("KP3S"): enough to match, not to differ.
+                let whose = models.keys.filter { isModel($0, core($0, words)) }
+                if whose.count == 1 { return Model(vendor: whose[0], core: core(whose[0], words), known: false, said: said) }
+            }
         }
-        var core = words.joined().replacing(".", with: "")
-        let prusa = vendor == "prusa" || (vendor == nil && core.prefixMatch(of: /(?:mk\d|mini|xl|coreone)/) != nil)
-        if prusa {
-            // PrusaSlicer's codes: MK4ISMMU3, XL5IS, MINIIS; a "+" is the same printer.
-            // How many heads an XL or an INDX has is the head checks' question.
-            core = core.replacing("+", with: "").replacing(/mmu\d?s?$/, with: "").replacing(/is$/, with: "")
-                .replacing(/^i3/, with: "").replacing(/^xl(?:\dt?)?$/, with: "xl")
-                .replacing(/^coreoneindx\d?t?$/, with: "coreoneindx")
-            vendor = "prusa"
-        } else {
-            core = core.replacing("+", with: "plus")
-        }
-        if vendor == "voron" { core = core.replacing(/^v(?=\d)/, with: "") }
-        core = aliases[core] ?? core
-        guard !core.isEmpty else { return nil }
-        return Model(vendor: vendor, core: core, recognised: vendor != nil || known.contains(core))
+        let core = core(vendor, words)
+        if let vendor, isModel(vendor, core) { return Model(vendor: vendor, core: core, known: true, said: said) }
+        if let within = modelWithin(vendor, words) { return Model(vendor: within.vendor, core: within.core, known: true, said: said) }
+        return core.isEmpty ? nil : Model(vendor: vendor, core: core, known: false, said: said)
     }
 
-    /// A preset that says no printer ("Generic Klipper Printer", "MyKlipper").
-    static let unnamed: Set<String> = ["generic", "custom", "myklipper", "mymarlin", "myrrf", "mytoolchanger", "fdm", "resin"]
-    /// Words that do not make it another printer.
-    static let noise: Set<String> = ["lab", "original", "3d", "printer", "combo", "ams", "cfs", "canvas", "hf", "input", "shaper"]
-    static let vendors: [String: String] = {
-        var out: [String: String] = ["bambu": "bambu", "bambulab": "bambu", "bbl": "bambu", "sm": "snapmaker", "ankermake": "anker"]
-        for v in ["prusa", "creality", "anycubic", "elegoo", "sovol", "snapmaker", "qidi", "voron", "flsun", "ultimaker",
-                  "raise3d", "anker", "artillery", "tronxy", "flashforge", "biqu", "kingroon", "infimech",
-                  "ratrig", "vivedino", "twotrees", "geeetech", "sunlu", "wanhao", "lulzbot"] { out[v] = v }
-        return out
-    }()
-    /// Other names of one model: short forms, and the ids Bambu writes in a sliced project.
-    static let aliases: [String: String] = [
-        "x1c": "x1carbon", "plus4": "xplus4", "ad5m": "adventurer5m", "ad5mpro": "adventurer5mpro",
-        "blp001": "x1carbon", "blp002": "x1", "c11": "p1p", "c12": "p1s", "c13": "x1e", "n1": "a1mini", "n2s": "a1",
-        "n7": "p2s", "n6": "x2d", "n9": "a2l", "o1d": "h2d", "o1e": "h2dpro", "o1s": "h2s", "o1c2": "h2c",
-    ]
-    /// The models said without their maker ("U1", "A1 mini") that are still known.
-    static let known: Set<String> = [
-        "x1", "x1carbon", "x1e", "x2d", "p1s", "p1p", "p2s", "a1", "a1mini", "a2l", "h2d", "h2dpro", "h2s", "h2c",
-        "u1", "j1", "artisan", "k1", "k1max", "k1c", "k2plus", "ender3", "ender3v3", "ender3v3se", "ender3v3ke",
-        "sv06", "sv07", "sv08", "xplus4", "xmax3", "xplus3", "kobra2", "kobra3", "kobras1", "neptune4", "neptune4pro", "centauricarbon",
-        "adventurer5m", "adventurer5mpro",
-    ]
+    /// Some words of a name, joined and spelt one way.
+    private static func core(_ vendor: String?, _ words: some Collection<String>) -> String {
+        var core = words.joined().replacing(".", with: "")
+        if vendor == "prusa" {
+            // PrusaSlicer's codes: MK4ISMMU3, XL5IS, MINIIS; a "+" is the same printer.
+            // How many heads an XL or an INDX has is the head checks' question.
+            core = core.replacing("+", with: "").replacing(/mmu[0-9]?s?$/, with: "").replacing(/is$/, with: "")
+                .replacing(/^i3/, with: "").replacing(/^xl(?:[0-9]t?)?$/, with: "xl")
+                .replacing(/^coreoneindx[0-9]?t?$/, with: "coreoneindx")
+        } else { core = core.replacing("+", with: "plus") }
+        if vendor == "voron" { core = core.replacing(/^v(?=[0-9])/, with: "") }
+        if vendor == "flashforge" { core = core.replacing(/series$/, with: "") }
+        return aliases[core] ?? core
+    }
+
+    /// Is it a model on the list? A Voron's is its model and its size: "24350".
+    private static func isModel(_ vendor: String, _ core: String) -> Bool {
+        guard let set = models[vendor] else { return false }
+        return set.contains(core) || (vendor == "voron" && set.contains(core.replacing(/[0-9]{3}$/, with: "")))
+    }
+
+    /// The one known model inside a name with more words ("Bambu Lab A1 - left"), or nil:
+    /// none, two of them, or a word beside it that could make it another.
+    private static func modelWithin(_ vendor: String?, _ words: [String]) -> (vendor: String, core: String)? {
+        var runs: [(i: Int, j: Int, vendor: String, core: String)] = []
+        for i in words.indices {
+            for j in stride(from: words.count, to: i, by: -1) {
+                let said = words[i..<j]
+                guard let v = vendor ?? bare[core(nil, said)] else { continue }
+                let c = core(v, said)
+                if isModel(v, c) { runs.append((i, j, v, c)) }
+            }
+        }
+        guard var best = runs.first else { return nil }
+        // The longest wins, so an A1 mini is never read as an A1.
+        for r in runs where r.j - r.i > best.j - best.i { best = r }
+        if runs.contains(where: { ($0.i < best.i || $0.j > best.j) && $0.core != best.core }) { return nil }
+        // With no maker said, a word in front may be one: "Chuanying X1" is not Bambu's.
+        if vendor == nil, best.i > 0 { return nil }
+        let harmless = (words[..<best.i] + words[best.j...]).allSatisfy { w in
+            w.wholeMatch(of: /[01]?\.[0-9]+(?:mm)?/) != nil
+                || (w.count > 1 && !w.unicodeScalars.contains { digit($0) || $0 == "+" } && !variant.contains(w))
+        }
+        return harmless ? (best.vendor, best.core) : nil
+    }
+
+    private static func digit(_ c: Unicode.Scalar) -> Bool { ("0"..."9").contains(c) }
+    /// By scalar, as JavaScript reads them.
+    nonisolated(unsafe) private static let speltOut: [(Regex<AnyRegexOutput>, String)] = spelt.compactMap { row in
+        (try? Regex(row.pattern)).map { ($0.matchingSemantics(.unicodeScalar), row.word) }
+    }
 
     // MARK: - What a file says
 
@@ -129,6 +167,18 @@ public enum PrinterIdentity {
         var out: [String] = []
         for v in [model, preset, cura] { if let v { add(v, to: &out) } }
         return out
+    }
+
+    /// The printer MODEL a sliced file names, never its preset, which a shop may rename.
+    public static func model(inGcode text: String) -> String? {
+        var model: String?
+        text.enumerateLines { line, stop in
+            model = value(line, "printer_model")
+            stop = model != nil
+        }
+        var out: [String] = []
+        if let model { add(model, to: &out) }
+        return out.first
     }
 
     /// The printer names in a project's settings: Orca and Bambu Studio's JSON.
@@ -161,7 +211,7 @@ public enum PrinterIdentity {
     public static func models(ofMachine row: JSONValue?) -> [String] {
         guard case .object(let o)? = row else { return [] }
         return ["printerModelName", "printerModel", "model"].compactMap {
-            if case .string(let s)? = o[$0], !s.trimmingCharacters(in: .whitespaces).isEmpty { return s }
+            if case .string(let s)? = o[$0], !blank(s) { return s }
             return nil
         }
     }

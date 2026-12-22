@@ -1,4 +1,5 @@
 import Foundation
+import JavaScriptCore
 import Testing
 @testable import KhaytCore
 
@@ -20,22 +21,28 @@ struct SendRuleVectorTests {
     @Test("samePrinter: same, another, or nobody can tell")
     func samePrinter() throws {
         let rows = try Self.rows("samePrinter")
-        #expect(rows.count >= 60)
+        #expect(rows.count >= 100)
         for row in rows {
-            let file = Self.list(row["file"]), machine = Self.list(row["machine"]), name = Self.text(row["name"]) ?? ""
-            let got = PrinterIdentity.verdict(file: file, machine: machine, name: name)
-            #expect(got.rawValue == Self.text(row["verdict"]), "\(file) on \(machine) (\(name))")
+            let file = Self.list(row["file"]), machine = Self.list(row["machine"])
+            let got = PrinterIdentity.verdict(file: file, machine: machine)
+            #expect(got.rawValue == Self.text(row["verdict"]), "\(file) on \(machine)")
         }
     }
 
     @Test("beforeSlice: another printer's project is converted first")
     func beforeSlice() throws {
         let rows = try Self.rows("beforeSlice")
-        #expect(rows.count >= 5)
+        #expect(rows.count >= 20)
         for row in rows {
             let want = Self.object(row["want"]) ?? [:]
-            let got = SendRule.convertFirst(Self.list(row["names"]), machine: row["machine"])
-            #expect((got == nil) == (want["ok"] == .bool(true)) && got == Self.text(want["model"]), "\(row["why"] ?? .null)")
+            var names: [String]?
+            if case .array? = row["names"] { names = Self.list(row["names"]) }
+            let expected: SendRule.Before = want["ok"] == .bool(true) ? .go
+                : Self.text(want["code"]) == "convert-first" ? .convertFirst(Self.text(want["model"]) ?? "?")
+                : .notChecked(ask: want["ask"] == .bool(true))
+            let got = SendRule.beforeSlice(names, machine: row["machine"], route: SendRule.Route(rawValue: Self.text(row["route"]) ?? "") ?? .auto,
+                                           sure: row["sure"] == .bool(true))
+            #expect(got == expected, "\(Self.text(row["why"]) ?? "")")
         }
     }
 
@@ -43,7 +50,7 @@ struct SendRuleVectorTests {
     func rule() async throws {
         let engine = try KhaytEngine()
         let rows = try Self.rows("rule")
-        #expect(rows.count >= 33)
+        #expect(rows.count >= 39)
         for row in rows {
             let why = "\(Self.text(row["why"]) ?? "?")"
             guard let f = Self.object(row["file"]), let name = Self.text(f["name"]), let machine = row["machine"],
@@ -51,13 +58,15 @@ struct SendRuleVectorTests {
             var sliced: Bool?
             if case .bool(let b)? = f["sliced"] { sliced = b }
             let read = f["read"] == .bool(true)
-            let names = Self.list(f["printerNames"])
+            var names = Self.list(f["printerNames"])
+            // The shared rule's own fallback: the header's model.
+            if names.isEmpty, let model = Self.text(Self.object(f["header"])?["printerModel"]) { names = [model] }
             let file = SendRule.File(name: name, read: read, printerNames: names, sliced: sliced)
             // Nothing is said about contents nobody read, as `sendAnswer` asks it.
             let said = try await engine.sendChecksVector(file: read ? .object(f) : .object(["name": .string(name)]), machine: machine, loaded: nil)
             let found = try JSONDecoder().decode([KhaytEngine.SendFinding].self, from: JSONEncoder().encode(said))
             let got = SendRule.decide(route: SendRule.Route(rawValue: Self.text(row["route"]) ?? "") ?? .auto,
-                                      seen: row["seen"] == .bool(true), file: file,
+                                      seen: row["seen"] == .bool(true), sure: row["sure"] == .bool(true), file: file,
                                       verdict: PrinterIdentity.verdict(file: names, machineRow: machine), found: found)
             #expect(want["send"] == .bool(got.send) && want["start"] == .bool(got.start) && want["askStart"] == .bool(got.askStart), "\(why): \(got)")
             #expect(Self.short(got.findings) == Self.short(want["findings"]), "\(why)")
@@ -76,11 +85,31 @@ struct SendRuleVectorTests {
         let engine = try KhaytEngine()
         for row in try Self.rows("samePrinter") {
             let file = Self.list(row["file"]), machine = Self.list(row["machine"])
-            var o: [String: JSONValue] = ["name": row["name"] ?? .string("")]
+            var o: [String: JSONValue] = [:]
             if let m = machine.first { o["printerModelName"] = .string(m) }
             if machine.count > 1 { o["printerModel"] = .string(machine[1]) }
             let check = try await engine.sendCheck(fileName: "a.gcode", gcodeText: "G28\n", printerNames: file, machine: .object(o), loaded: nil)
             #expect(check.findings.contains { $0.code == "sliced-for-other" } == (PrinterIdentity.verdict(file: file, machineRow: .object(o)) == .other), "\(file) on \(machine)")
+        }
+    }
+
+    /// The lists are copies: every model, written several ways, through the shared file itself.
+    @Test("every known printer is read as lib/send-checks.js reads it")
+    func sameLists() throws {
+        let js = try #require(JSContext())
+        js.evaluateScript(try String(contentsOf: InvoiceNumberOwedVectorTests.repo.appending(path: "lib/send-checks.js"), encoding: .utf8))
+        let ask = try #require(js.evaluateScript("(function (a, b) { return KhaytSendChecks.samePrinter([a], [b]); })"))
+        var names = PrinterIdentity.models.flatMap { v, list in list.map { "\(v) \($0)" } }.sorted()
+        #expect(names.count > 200)
+        names += PrinterIdentity.bare.keys.sorted() + PrinterIdentity.aliases.keys.sorted()
+        names += PrinterIdentity.variant.sorted().map { "Bambu Lab A1 \($0)" } + PrinterIdentity.noise.sorted().map { "Bambu Lab A1 \($0)" }
+        names += PrinterIdentity.vendors.keys.sorted().map { "\($0) X1" } + PrinterIdentity.unnamed.sorted()
+        names += PrinterIdentity.spelt.flatMap { row in row.pattern.contains("[") ? [] : row.pattern.split(separator: "|").map { "Bambu Lab A1 \($0)" } }
+        names += ["Bambu Lab A1 ميني", "Bambu Lab A1 مينى", "Kobra بلس", "Bambu Lab A1 ٢", "A1 #2", "Voron 2.4r2 350", "Voron2 V24", "Chuanying X1", "Mini", ""]
+        for (i, a) in names.enumerated() {
+            for b in [a, a + " - left", names[(i + 1) % names.count], names[(i * 7 + 3) % names.count], "Bambu Lab A1", "Original Prusa MK4S"] {
+                #expect(ask.call(withArguments: [a, b])?.toString() == PrinterIdentity.verdict(file: [a], machine: [b]).rawValue, "\(a) on \(b)")
+            }
         }
     }
 

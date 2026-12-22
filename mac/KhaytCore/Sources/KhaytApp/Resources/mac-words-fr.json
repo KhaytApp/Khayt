@@ -2918,6 +2918,7 @@
  "mac.sf_sure": "J'ai vérifié : ce fichier est destiné à {name}",
  "mac.sf_convert": "Convertir…",
  "mac.sf_start_off": "Le démarrage est désactivé. Activez-le seulement si vous êtes sûr que ce fichier est destiné à {name}.",
+ "mac.sf_settings_refused": "Votre slicer a refusé les réglages de ce projet ; rien n'a donc été envoyé. Ouvrez-le dans votre slicer, vérifiez-le et tranchez-le là.",
  "mac.sc_unnamed": "Khayt ne peut pas savoir pour quelle imprimante ce fichier a été tranché",
  "mac.sc_material": "L'outil {n} a {have} chargé ; le fichier demande {want}",
  "mac.sc_colour": "L'outil {n} a une autre couleur chargée ({have}) ; le fichier demande {want}",

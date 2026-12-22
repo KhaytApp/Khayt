@@ -18,7 +18,7 @@ struct ForeignPrinterTests {
 
     struct Bench {
         let shop: Shop, dir: URL, ran: URL
-        var problem: String? { shop.printerProblem["PM1"] }
+        @MainActor var problem: String? { shop.printerProblem["PM1"] }
         var sliced: Bool { FileManager.default.fileExists(atPath: ran.path) }
     }
 
@@ -94,7 +94,7 @@ struct ForeignPrinterTests {
 
     @Test("this printer's own project, and a model with no settings, go on to the upload")
     func ownProject() async throws {
-        for config in [#"{"printer_model":"Snapmaker U1","printer_settings_id":"Snapmaker U1 (0.2 nozzle)"}"#, nil] {
+        for config in [#"{"printer_model":"Snapmaker U1","printer_settings_id":"Snapmaker U1 (0.2 nozzle)","machine_start_gcode":"PRINT_START"}"#, nil] {
             let b = try await Self.bench(Self.u1)
             defer { try? FileManager.default.removeItem(at: b.dir) }
             let url = try Self.project(b.dir, config)
@@ -105,6 +105,30 @@ struct ForeignPrinterTests {
                 #expect(said != Self.says(b, key) && said != Self.says(b, key, "Snapmaker U1"), Comment(rawValue: said))
             }
         }
+    }
+
+    @Test("a converted project with the old printer's start code, or none, never reaches the slicer")
+    func startCode() async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let cases = [(#"{"printer_model":"Snapmaker U1","machine_start_gcode":";===== machine: A1 =====\\nG28"}"#, "slicer.foreign_start_code"),
+                     (#"{"printer_model":"Snapmaker U1"}"#, "slicer.no_start_code")]
+        for (config, key) in cases {
+            let url = try Self.project(b.dir, config)
+            await b.shop.sliceAndSend(url, machineId: "PM1", startPrint: true, sure: true)
+            #expect(!b.sliced, Comment(rawValue: key))
+            #expect(b.problem?.hasSuffix(b.shop.words.callIt(key)) == true, Comment(rawValue: key))
+        }
+    }
+
+    @Test("a slicer that refuses the settings is said in words, not as a number or a list")
+    func refusedSettings() async throws {
+        let b = try await Self.bench(Self.u1)
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        let tool = b.dir.appending(path: "PrusaSlicer")
+        try Data("#!/bin/sh\necho 'wall_filament: 0 not in range [1,9]'\nexit 238\n".utf8).write(to: tool)
+        await b.shop.sliceAndSend(try Self.project(b.dir, nil), machineId: "PM1", startPrint: true)
+        #expect(b.problem == b.shop.words.callIt("slicer.fail") + " " + b.shop.words.callIt("mac.sf_settings_refused"))
     }
 
     // MARK: - 2. After a slice Khayt ran
@@ -164,7 +188,10 @@ struct ForeignPrinterTests {
         let file = b.dir.appending(path: "own.gcode")
         try Data(Self.mute.utf8).write(to: file)
         let started = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: true, byPhone: true)
-        #expect(started == .startRefused("not-checked"))
+        #expect(started == .blocked(Self.says(b, "mac.sf_unknown")), "nothing sent, and no reason an older phone misreads")
+        // Without a start it goes on to the upload, which refuses the public address.
+        let only = await b.shop.sendToPrinter(file, machineId: "PM1", startPrint: false, byPhone: true)
+        guard case .failed = only else { Issue.record("not tried: \(only)"); return }
         let answer = try #require(await b.shop.sendAnswer(file, on: machine, engine: engine, route: .phone)).answer
         #expect(answer.send && !answer.start && answer.findings?.map(\.code) == ["not-checked"])
         let held = try #require(await b.shop.sendAnswer(file, on: machine, engine: engine, route: .sheet)).answer
@@ -173,6 +200,8 @@ struct ForeignPrinterTests {
         try Data(Self.u1.utf8).write(to: nc)
         let unread = try #require(await b.shop.sendAnswer(nc, on: machine, engine: engine, route: .phone)).answer
         #expect(unread.findings == nil && unread.send && !unread.start)
+        let unreadHere = try #require(await b.shop.sendAnswer(nc, on: machine, engine: engine, route: .sheet)).answer
+        #expect(unreadHere.send && unreadHere.askStart && !unreadHere.start)
     }
 
     @Test("not asked is not a pass: a printer that is not in the book takes nothing from a phone or from Khayt's own slice")

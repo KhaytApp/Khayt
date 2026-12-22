@@ -2918,6 +2918,7 @@
  "mac.sf_sure": "Lo he comprobado: este archivo es para {name}",
  "mac.sf_convert": "Convertir…",
  "mac.sf_start_off": "El inicio está desactivado. Actívalo solo si estás seguro de que este archivo es para {name}.",
+ "mac.sf_settings_refused": "Tu laminador rechazó los ajustes de este proyecto, así que no se envió nada. Ábrelo en tu laminador, revísalo y lamínalo allí.",
  "mac.sc_unnamed": "Khayt no puede saber para qué impresora se laminó este archivo",
  "mac.sc_material": "La herramienta {n} tiene {have} cargado; el archivo pide {want}",
  "mac.sc_colour": "La herramienta {n} tiene otro color cargado ({have}); el archivo pide {want}",

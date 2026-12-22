@@ -506,7 +506,11 @@ extension Shop {
             return route == .sheet ? nil : .blocked(words.callIt("mac.sf_unknown", ["name": .string(machine.name)]))
         }
         if let worst = asked.answer.blocked.first { return .blocked(ForeignPrinter.said(worst, route: route, for: machine, in: self)) }
-        if route == .phone, start, !asked.answer.start { return .startRefused("not-checked") }
+        // Blocked, not a refused start: a phone reads a reason it does not know there as
+        // "the printer isn't idle" (Dev Hub, Dec 22).
+        if route == .phone, start, !asked.answer.start {
+            return .blocked(words.callIt("mac.sf_unknown", ["name": .string(machine.name)]))
+        }
         return nil
     }
 
@@ -523,13 +527,10 @@ extension Shop {
         guard let check = try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
                                                       wholeFile: read?.whole ?? false, printerNames: facts.printerNames,
                                                       machine: row, loaded: loaded) else { return nil }
-        // The shop's own word, where Khayt could not tell what it had just sliced.
         let verdict = ForeignPrinter.verdict(facts.printerNames, for: machine, in: self)
-        var answer = SendRule.decide(route: route.rule, file: facts, verdict: verdict, found: check.findings)
-        if case .ownSlice(sure: true) = route, facts.read, verdict == .unknown {
-            answer = SendRule.decide(route: .window, seen: true, file: facts, verdict: verdict, found: check.findings)
-        }
-        return (check, answer)
+        // `sure`: the shop's own word, where Khayt could not tell what it had just sliced.
+        return (check, SendRule.decide(route: route.rule, sure: route == .ownSlice(sure: true), file: facts,
+                                       verdict: verdict, found: check.findings))
     }
 
     /// Write onto a job that it went to `machineId` — `lib/print-runs.js`

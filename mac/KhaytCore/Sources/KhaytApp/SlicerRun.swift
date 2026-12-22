@@ -50,6 +50,10 @@ enum SlicerRun {
         case producedNothing(String)
         case tookTooLong(String)
         case failed(String)
+        /// The project has another printer's start code, or none (`StartCode`).
+        case startCode(StartCode.Problem)
+        /// The slicer refused the project's settings (an Orca fork's exit 238).
+        case refusedSettings
 
         var description: String {
             switch self {
@@ -59,6 +63,8 @@ enum SlicerRun {
             case .producedNothing(let why): "The slicer produced no G-code. \(why)"
             case .tookTooLong(let name): "\(name) took too long."
             case .failed(let why): why
+            case .startCode(let problem): "The project's start code is \(problem.rawValue)."
+            case .refusedSettings: "The slicer refused the project's settings."
             }
         }
 
@@ -72,6 +78,9 @@ enum SlicerRun {
             case .producedNothing(let why): words.callIt("slicer.no_gcode") + " " + why
             case .tookTooLong(let name): words.callIt("slicer.too_long", ["name": .string(name)])
             case .failed(let why): why
+            case .startCode(.missing): words.callIt("slicer.no_start_code")
+            case .startCode(.foreign): words.callIt("slicer.foreign_start_code")
+            case .refusedSettings: words.callIt("mac.sf_settings_refused")
             }
         }
     }
@@ -109,6 +118,11 @@ enum SlicerRun {
             throw Failure.noSlicer
         }
         guard FileManager.default.fileExists(atPath: model.path) else { throw Failure.missingModel }
+        // THE LAST LOOK, at the very file the slicer is given, whoever asks for the slice.
+        if model.pathExtension.lowercased() == "3mf",
+           let problem = StartCode.problem(projectConfig(model, entries: try? Zip.entries(of: model))) {
+            throw Failure.startCode(problem)
+        }
         try run(slicer.path, argv, timeout: timeout, name: slicer.name)
     }
 
@@ -371,6 +385,9 @@ enum SlicerRun {
             // signal.
             throw Failure.producedNothing("signal \(sig)")
         }
+        // Snapmaker Orca and its kin: a value outside the range they take ("not in range").
+        // The list they print is no sentence for a shop.
+        if outcome.status == 238 { throw Failure.refusedSettings }
         if outcome.status != 0 {
             let err = String(decoding: outcome.stderr.suffix(400), as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
