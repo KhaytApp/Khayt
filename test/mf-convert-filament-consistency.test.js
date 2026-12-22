@@ -94,7 +94,7 @@ function assertConsistent(c, srcColours, area = ['0x0', '256x0', '256x256', '0x2
     assert.equal(c.hot_plate_temp[j], String(50 + i), `slot ${j + 1}: plate`);
     assert.equal(c.fan_max_speed[j], String(80 + i), `slot ${j + 1}: fan`);
     assert.deepEqual(c.flush_volumes_vector.slice(2 * j, 2 * j + 2), [`u${i}`, `l${i}`]);
-    assert.equal(c.different_settings_to_system[j + 1], `diff${i}`);
+    assert.equal(c.different_settings_to_system[j + 1], `diff${i};filament_start_gcode;filament_end_gcode`);
   }
   for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) {
     assert.equal(c.flush_volumes_matrix[a * m + b], String(src[a] * 10 + src[b]), `flush ${a}→${b}`);

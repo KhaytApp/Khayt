@@ -305,6 +305,7 @@
     "printer_model": "Bambu Lab A1",
     "different_settings_to_system": [
      "",
+     "",
      ""
     ]
    },
@@ -409,6 +410,593 @@
    },
    "ownGcode": false,
    "highFlow": false
+  }
+ ],
+ "declared": [
+  {
+   "name": "P1S to the U1, whose own filament code is blank: nothing to say",
+   "target": "snapmaker-u1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "layer_height",
+     "",
+     "",
+     ""
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "layer_height",
+     "filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     ""
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": false
+  },
+  {
+   "name": "P1S to an A1: its own filament code is not known here, so the maker is asked to choose the filament again",
+   "target": "bambu-a1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "layer_height",
+     "",
+     "",
+     ""
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "layer_height",
+     "filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     ""
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "a Creality too",
+   "target": "creality-k1-max",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "layer_height",
+     "",
+     "",
+     ""
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "layer_height",
+     "filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     ""
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "no filament_colour: every filament still has its entry",
+   "target": "bambu-a1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "layer_height",
+     "",
+     "",
+     ""
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "layer_height",
+     "filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     ""
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "no filament_colour and no list of changes",
+   "target": "bambu-a1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "",
+     "filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     ""
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "no filament code in the file",
+   "target": "bambu-a1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "different_settings_to_system": [
+     "layer_height",
+     "",
+     "",
+     ""
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "layer_height",
+     "filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     ""
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "a short list that ends in the printer’s entry is filled up before it",
+   "target": "bambu-a1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "layer_height",
+     "printable_height;machine_start_gcode"
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "layer_height",
+     "filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     "printable_height"
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "a short list with one filament and the printer’s entry",
+   "target": "bambu-a1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "",
+     "nozzle_temperature",
+     "machine_start_gcode;printer_notes"
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "",
+     "nozzle_temperature;filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     "printer_notes"
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "a short list without a printer’s entry is filled up at the end",
+   "target": "bambu-a1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "layer_height",
+     "nozzle_temperature"
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "layer_height",
+     "nozzle_temperature;filament_start_gcode;filament_end_gcode",
+     "filament_start_gcode;filament_end_gcode",
+     ""
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "what the maker changed on a filament stays declared, each key once",
+   "target": "bambu-a1",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "",
+     "filament_start_gcode;nozzle_temperature",
+     "filament_flow_ratio",
+     "printable_height"
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "",
+     "nozzle_temperature;filament_start_gcode;filament_end_gcode",
+     "filament_flow_ratio;filament_start_gcode;filament_end_gcode",
+     "printable_height"
+    ],
+    "filament_start_gcode": [
+     "",
+     ""
+    ],
+    "filament_end_gcode": [
+     "",
+     ""
+    ]
+   },
+   "chooseAgain": true
+  },
+  {
+   "name": "the same printer: nothing changes",
+   "target": "bambu-p1s",
+   "input": {
+    "printer_model": "Bambu Lab P1S",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "mine"
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ],
+    "different_settings_to_system": [
+     "",
+     "filament_start_gcode",
+     "",
+     ""
+    ]
+   },
+   "output": {
+    "different_settings_to_system": [
+     "",
+     "filament_start_gcode",
+     "",
+     ""
+    ],
+    "filament_start_gcode": [
+     "M106 P3 S200",
+     "M142 P1 R35"
+    ],
+    "filament_end_gcode": [
+     "; end",
+     "; end"
+    ]
+   },
+   "chooseAgain": false
+  }
+ ],
+ "held": [
+  {
+   "name": "one nozzle to an H2D",
+   "from": "Bambu Lab P1S",
+   "target": "bambu-h2d",
+   "code": "two_nozzles"
+  },
+  {
+   "name": "a U1 file to an H2D",
+   "from": "Snapmaker U1",
+   "target": "bambu-h2d",
+   "code": "two_nozzles"
+  },
+  {
+   "name": "an H2C file to an H2D",
+   "from": "Bambu Lab H2C",
+   "target": "bambu-h2d",
+   "code": "two_nozzles"
+  },
+  {
+   "name": "an X2D the shop added itself",
+   "from": "Bambu Lab P1S",
+   "target": "Bambu Lab X2D",
+   "code": "two_nozzles"
+  },
+  {
+   "name": "an H2D Pro the shop added itself",
+   "from": "Bambu Lab P1S",
+   "target": "Bambu Lab H2D Pro",
+   "code": "two_nozzles"
+  },
+  {
+   "name": "a Bambu whose profile says two nozzles, whatever its name",
+   "from": "Bambu Lab P1S",
+   "target": "Bambu Lab Q9",
+   "code": "two_nozzles"
+  },
+  {
+   "name": "an H2D’s own file stays as it is",
+   "from": "Bambu Lab H2D",
+   "target": "bambu-h2d",
+   "code": null
+  },
+  {
+   "name": "two nozzles to one",
+   "from": "Bambu Lab H2D",
+   "target": "bambu-p1s",
+   "code": null
+  },
+  {
+   "name": "an H2S has one nozzle",
+   "from": "Bambu Lab P1S",
+   "target": "Bambu Lab H2S",
+   "code": null
+  },
+  {
+   "name": "a U1’s four heads are not held",
+   "from": "Bambu Lab P1S",
+   "target": "snapmaker-u1",
+   "code": null
   }
  ]
 }

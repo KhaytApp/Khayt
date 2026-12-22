@@ -74,7 +74,7 @@ test('the VLH guard keeps what the source already pinned', () => {
     { targetId: 'snapmaker-u1' });
   const dss = cfgOf(r).different_settings_to_system;
   assert.deepEqual(dss[0].split(';'), ['enable_prime_tower', 'wall_loops']);
-  assert.deepEqual(dss.slice(1), ['f1', 'f2', 'printer']);
+  assert.deepEqual(dss.slice(1), ['f1;filament_start_gcode;filament_end_gcode', 'f2;filament_start_gcode;filament_end_gcode', 'printer']);
 });
 
 test('no VLH, another printer, or keepPrimeTowerVlh: the tower stays', () => {

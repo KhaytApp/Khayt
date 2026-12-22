@@ -209,7 +209,7 @@ function assertConsistent(c) {
     assert.equal(c.nozzle_temperature[j], String(200 + i), `slot ${j + 1} temperature`);
     assert.equal(c.hot_plate_temp[j], String(50 + i), `slot ${j + 1} plate`);
     assert.deepEqual(c.flush_volumes_vector.slice(2 * j, 2 * j + 2), [`u${i}`, `l${i}`]);
-    assert.equal(c.different_settings_to_system[j + 1], `diff${i}`);
+    assert.equal(c.different_settings_to_system[j + 1].replace(/;filament_start_gcode;filament_end_gcode$/, ''), `diff${i}`);
   });
   for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) assert.equal(c.flush_volumes_matrix[a * m + b], String(src[a] * 10 + src[b]));
   assert.ok(Number(c.wall_filament) >= 1 && Number(c.wall_filament) <= m, 'filament numbers stay inside the palette');
