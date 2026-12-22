@@ -241,3 +241,17 @@ test('a file whose filaments are unclear is refused before anything in it is cha
   assert.equal(r.ok, false);
   assert.equal(r.code, 'unclear_filaments');
 });
+
+test('a Bambu with two nozzles is refused, however the shop wrote its name, and no other printer is', () => {
+  orcaDb.useRoots([]);
+  const from = (model) => members(Object.assign(source('Bambu Lab P1S'), { printer_model: model }));
+  for (const v of VEC.held) {
+    const r = M.convertMembers(from(v.from), v.custom ? { targetProfile: v.target } : { targetId: v.target.id });
+    assert.equal(r.ok ? null : r.code, v.code, v.name);
+  }
+  // Against Bambu Studio's own presets: the count is theirs, not ours.
+  for (const [model, nozzles] of Object.entries(VEC.stockNozzles)) {
+    const r = M.convertMembers(from('Snapmaker U1'), { targetProfile: { id: 'x', name: model, flavour: 'bambu', printerModel: model } });
+    assert.equal(r.ok ? null : r.code, nozzles > 1 ? 'two_nozzles' : null, model);
+  }
+});

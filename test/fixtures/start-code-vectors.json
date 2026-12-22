@@ -463,6 +463,69 @@
     "machine_start_gcode": "PRINT_START"
    },
    "problem": null
+  },
+  {
+   "name": "real: Bambu Studio 02.09's own preset 'Bambu Lab H2D 0.4 nozzle'",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_type": [
+     "Direct Drive",
+     "Direct Drive"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard,Direct Drive High Flow,Direct Drive E3D High Flow",
+     "Direct Drive Standard,Direct Drive High Flow,Direct Drive TPU High Flow,Direct Drive E3D High Flow"
+    ],
+    "printer_extruder_id": [
+     "1",
+     "1",
+     "1",
+     "2",
+     "2",
+     "2",
+     "2"
+    ],
+    "printer_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive E3D High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive TPU High Flow",
+     "Direct Drive E3D High Flow"
+    ],
+    "machine_start_gcode": "G0 Z20 F9000\nG92 E0; G1 E-10 F1200\nG28"
+   },
+   "problem": null
+  },
+  {
+   "name": "real: the converted file Bambu Studio 02.09's window refused (invalid config, load geometry data only)",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "printer_settings_id": "Bambu Lab H2D 0.4 nozzle",
+    "nozzle_diameter": [
+     "0.4",
+     "0.4"
+    ],
+    "extruder_type": [
+     "Direct Drive"
+    ],
+    "extruder_variant_list": [
+     "Direct Drive Standard"
+    ],
+    "printer_extruder_id": [
+     "1"
+    ],
+    "printer_extruder_variant": [
+     "Direct Drive Standard"
+    ]
+   },
+   "problem": "lists"
   }
  ],
  "finished": [
