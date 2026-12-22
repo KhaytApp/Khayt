@@ -1,0 +1,5 @@
+- AI features now default to Claude Opus 5.6. A shop that already chose a model keeps it.
+- AI features work on Claude Opus 5.5 and 5.6, which refuse a request that forces the answer tool; Khayt now asks for the tool instead.
+- When the AI answers in a shape Khayt can't use, Khayt says so plainly and asks once more by itself.
+- AI spend estimates know Claude Opus 5.5 and 5.6 and Sonnet 5.5 and 5.6, including their cheaper cache reads, and Sonnet 5's current $2/$10 price.
+- Claude Opus 5.6 isn't available to an Anthropic account set to keep no data. Khayt now says so and suggests another model, instead of showing the service's own error.
