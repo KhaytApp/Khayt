@@ -2247,6 +2247,7 @@
 "cloud.ask.other_book_unnamed" = "Cet atelier a ses propres données : les modifications en attente sur cet iPhone ne peuvent donc pas y aller. Connectez cet iPhone au Wi-Fi de l’atelier pour qu’elles arrivent d’abord sur votre Mac. Celles qui attendent le propriétaire doivent y recevoir une réponse. Rouvrez ensuite cette page.";
 "cloud.ask.out_only" = "Rien n’a été ajouté ni supprimé.";
 "cloud.ask.out_waiting_some" = "Les modifications faites sur cet iPhone attendent toujours votre Mac.";
+"cloud.ask.mac_gone" = "Si ce Mac n’existe plus, allez dans Réglages ▸ %1$@ ▸ %2$@, puis reconnectez-vous à Khayt Cloud. Cela supprime les modifications en attente sur cet iPhone.";
 "expense.refused.bad_date" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu. Rien n’a été enregistré.";
 "exp.date.label" = "Date du reçu";
 "exp.date.not_real" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu.";

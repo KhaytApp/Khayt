@@ -2247,6 +2247,7 @@
 "cloud.ask.other_book_unnamed" = "Diese Werkstatt führt eigene Daten, deshalb können die wartenden Änderungen auf diesem iPhone nicht dorthin. Verbinde dieses iPhone zuerst mit dem WLAN der Werkstatt, damit sie deinen Mac erreichen. Was auf den Inhaber wartet, muss dort beantwortet werden. Öffne dies danach erneut.";
 "cloud.ask.out_only" = "Es wurde nichts hinzugefügt und nichts gelöscht.";
 "cloud.ask.out_waiting_some" = "Änderungen auf diesem iPhone warten weiter auf deinen Mac.";
+"cloud.ask.mac_gone" = "Wenn es diesen Mac nicht mehr gibt, geh zu Einstellungen ▸ %1$@ ▸ %2$@ und melde dich dann erneut bei Khayt Cloud an. Dabei werden die wartenden Änderungen auf diesem iPhone gelöscht.";
 "expense.refused.bad_date" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs. Nichts wurde gespeichert.";
 "exp.date.label" = "Belegdatum";
 "exp.date.not_real" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs.";

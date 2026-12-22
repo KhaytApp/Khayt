@@ -2247,6 +2247,7 @@
 "cloud.ask.other_book_unnamed" = "That shop keeps its own records, so the changes waiting on this iPhone can’t go into it. Take this iPhone to the shop’s Wi-Fi so they reach your Mac first. The owner has to answer any that wait for them there. Then open this again.";
 "cloud.ask.out_only" = "Nothing was added, and nothing was deleted.";
 "cloud.ask.out_waiting_some" = "Changes made on this iPhone keep waiting for your Mac.";
+"cloud.ask.mac_gone" = "If that Mac is gone for good, go to Settings ▸ %1$@ ▸ %2$@, then sign in to Khayt Cloud again. That deletes the changes waiting on this iPhone.";
 "expense.refused.bad_date" = "This date isn’t a real day. Pick the receipt’s date. Nothing was saved.";
 "exp.date.label" = "Receipt date";
 "exp.date.not_real" = "This date isn’t a real day. Pick the receipt’s date.";

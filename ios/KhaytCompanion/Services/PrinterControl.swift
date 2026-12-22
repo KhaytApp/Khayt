@@ -116,7 +116,7 @@ enum PrinterRoads {
         case lost
     }
 
-    /// The Wi-Fi first, then Khayt Cloud.
+    /// The Wi-Fi first, then Khayt Cloud. A Stop with both open takes `stop`.
     ///
     /// With the cloud there to go to, the Mac is first asked whether it is
     /// there at all (`answersSoon`, 3 s): just after leaving the shop the
@@ -166,14 +166,70 @@ enum PrinterRoads {
         }
     }
 
+    /// A Stop with both ways open: on the Wi-Fi at the tap, through the cloud
+    /// as well once the Wi-Fi has had its `headStart` (3 s) or has failed. Both
+    /// stay out, and the first "done" or "nothing is printing" is the answer.
+    ///
+    /// Only a Stop: twice, it finds the printer already stopped. The Wi-Fi
+    /// request carries no time the Mac could judge, so it is cancelled the
+    /// moment the other way has the answer: landing later, it would stop
+    /// whatever was started since.
+    @MainActor
+    static func stop(age: @escaping @MainActor () -> Duration,
+                     headStart: @escaping @MainActor () async -> Void,
+                     lan: @escaping @MainActor () async -> Lan,
+                     cloud: @escaping @MainActor () async -> PrinterReply) async -> PrinterReply {
+        enum Event: Sendable { case wifi(Lan), headStartOver, relay(PrinterReply) }
+        let (events, feed) = AsyncStream.makeStream(of: Event.self)
+        let wifi = Task { @MainActor in _ = feed.yield(.wifi(await lan())) }
+        let timer = Task { @MainActor in await headStart(); _ = feed.yield(.headStartOver) }
+        var relay: Task<Void, Never>?
+        defer { wifi.cancel(); timer.cancel(); relay?.cancel(); feed.finish() }
+        var first: Lan?, second: PrinterReply?
+
+        func askTheCloud() {
+            guard relay == nil, second == nil else { return }
+            // The phone slept meanwhile: what prints by now is another print.
+            guard age() < freshFor else { second = .failed("no-answer"); return }
+            relay = Task { @MainActor in _ = feed.yield(.relay(await cloud())) }
+        }
+
+        for await event in events {
+            switch event {
+            case .wifi(let outcome):
+                first = outcome
+                // Before the cloud was asked, the Mac's own no is the answer too.
+                if case .answered(let reply) = outcome, isNews(reply) || relay == nil { return reply }
+                askTheCloud()
+            case .headStartOver:
+                askTheCloud()
+            case .relay(let reply):
+                if isNews(reply) { return reply }
+                second = reply
+            }
+            guard let first, let second else { continue }
+            switch first {
+            case .notDone: return second
+            case .lost: return afterOneThatMayBeDone(second)
+            // Two noes are a no, unless the relayed one may still be done.
+            case .answered(let no):
+                return ["unreachable", "no-answer"].contains(second.reason ?? "") ? .failed("no-answer") : no
+            }
+        }
+        return .failed("no-answer")
+    }
+
     /// Both computers ignore a relayed command older than this, too.
     static let freshFor: Duration = .seconds(120)
 
     /// The first one may have been done, so a no to the second does not say
     /// the printer was not stopped. "Nothing is printing" is still true.
     private static func afterOneThatMayBeDone(_ reply: PrinterReply) -> PrinterReply {
-        reply.ok || reply.reason == "no-job" ? reply : .failed("no-answer")
+        isNews(reply) ? reply : .failed("no-answer")
     }
+
+    /// True of the printer whichever command it answers: stopped, or nothing to stop.
+    private static func isNews(_ reply: PrinterReply) -> Bool { reply.ok || reply.reason == "no-job" }
 
     /// A request that failed: did the Mac hear it?
     static func failed(_ error: Error) -> Lan {
@@ -192,6 +248,12 @@ extension KhaytAPIClient {
     /// `now` is the tap's time, whatever is waited for before the command goes.
     func printer(_ verb: PrinterVerb, machineId: String, macInReach: Bool, now: Date = Date()) async -> PrinterReply {
         let session = cloudShop, tapped = ContinuousClock.now
+        if verb == .stop, macInReach, let session {
+            return await PrinterRoads.stop(age: { tapped.duration(to: .now) },
+                                           headStart: { try? await Task.sleep(for: .seconds(3)) },
+                                           lan: { await self.printerOverLAN(verb, machineId: machineId) },
+                                           cloud: { await self.printerOverCloud(verb, machineId: machineId, session: session, tapped: now) })
+        }
         return await PrinterRoads.run(verb, macInReach: macInReach, hasCloud: session != nil,
                                       age: { tapped.duration(to: .now) },
                                       answersSoon: { await macAnswersSoon() },

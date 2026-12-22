@@ -2247,6 +2247,7 @@
 "cloud.ask.other_book_unnamed" = "Ese taller lleva sus propios datos, así que los cambios que esperan en este iPhone no pueden ir allí. Conecta este iPhone a la red Wi-Fi del taller para que lleguen primero a tu Mac. Los que esperan al propietario tienen que responderse allí. Después vuelve a abrir esto.";
 "cloud.ask.out_only" = "No se añadió ni se eliminó nada.";
 "cloud.ask.out_waiting_some" = "Los cambios hechos en este iPhone siguen esperando a tu Mac.";
+"cloud.ask.mac_gone" = "Si ese Mac ya no existe, ve a Ajustes ▸ %1$@ ▸ %2$@ y vuelve a iniciar sesión en Khayt Cloud. Eso elimina los cambios que esperan en este iPhone.";
 "expense.refused.bad_date" = "Esta fecha no es un día real. Elige la fecha del recibo. No se guardó nada.";
 "exp.date.label" = "Fecha del recibo";
 "exp.date.not_real" = "Esta fecha no es un día real. Elige la fecha del recibo.";

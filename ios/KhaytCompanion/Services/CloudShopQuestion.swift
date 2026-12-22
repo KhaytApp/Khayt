@@ -115,6 +115,14 @@ struct CloudShopQuestion: Equatable, Sendable {
         return L10n.format("cloud.ask.other_book", Self.isolated(name))
     }
 
+    /// The way out when that Mac will never answer. Signing out of the shop is
+    /// what unpairs, and it deletes the book, the changes in it and the cloud
+    /// sign-in, so the next sign-in takes the shop with nothing to ask.
+    var macGoneWords: String? {
+        guard isBlocked else { return nil }
+        return L10n.format("cloud.ask.mac_gone", L10n.tr("settings.phones_wifi"), L10n.tr("settings.unpair"))
+    }
+
     /// After "Not my shop". `macLinked`: a Mac is paired still.
     func signedOutWords(macLinked: Bool) -> String {
         guard macLinked else { return L10n.tr("cloud.ask.out_only") }

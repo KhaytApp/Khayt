@@ -42,6 +42,11 @@ struct CloudShopQuestionView: View {
                         .font(.khayt(13.5, .semibold, relativeTo: .footnote))
                         .foregroundStyle(question.isBlocked ? KhaytDesign.attention : KhaytDesign.text)
                 }
+                if let words = question.macGoneWords {
+                    Text(words)
+                        .font(.khayt(13, relativeTo: .footnote))
+                        .foregroundStyle(KhaytDesign.text)
+                }
                 answer(question.yes, leads: question.lesser == nil && !question.isBlocked, action: yes)
                     .disabled(question.isBlocked)
                     .opacity(question.isBlocked ? 0.45 : 1)

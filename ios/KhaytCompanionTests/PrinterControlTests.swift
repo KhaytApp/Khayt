@@ -141,6 +141,116 @@ final class PrinterControlTests: XCTestCase {
         }
     }
 
+    /// A road held until the test lets it answer; cancelling it lets go too.
+    @MainActor private final class Road<Answer: Sendable> {
+        private(set) var asked = 0, cancelled = false
+        private var held: CheckedContinuation<Answer, Never>?
+        private var early: Answer?
+        private let whenCancelled: Answer
+        init(whenCancelled: Answer) { self.whenCancelled = whenCancelled }
+        func go() async -> Answer {
+            asked += 1
+            if let early { return early }
+            return await withTaskCancellationHandler {
+                await withCheckedContinuation { held = $0 }
+            } onCancel: {
+                Task { @MainActor in self.cancelled = true; self.answer(self.whenCancelled) }
+            }
+        }
+        func answer(_ a: Answer) {
+            if let held { self.held = nil; held.resume(returning: a) } else { early = a }
+        }
+    }
+
+    @MainActor private struct Stop {
+        let wifi = Road<PrinterRoads.Lan>(whenCancelled: .lost)
+        let relay = Road<PrinterReply>(whenCancelled: .failed("no-answer"))
+        let headStart = Road<Bool>(whenCancelled: true)
+        func tap(age: Duration = .seconds(1)) -> Task<PrinterReply, Never> {
+            Task { @MainActor in
+                await PrinterRoads.stop(age: { age }, headStart: { _ = await headStart.go() },
+                                        lan: { await wifi.go() }, cloud: { await relay.go() })
+            }
+        }
+    }
+
+    /// Lets the tasks on the main actor run until `done`.
+    @MainActor private func settle(_ what: String, _ done: () -> Bool) async {
+        for _ in 0..<2000 where !done() { await Task.yield() }
+        XCTAssertTrue(done(), what)
+    }
+
+    /// A slow Mac and a slow cloud: the Stop is out both ways, and whichever
+    /// says "done" first is the answer. It waited up to 45 s for the cloud.
+    @MainActor func testAStopIsOutBothWaysAndTheFirstDoneWins() async {
+        let stopped = PrinterReply(ok: true, state: "stopped")
+        for wifiWins in [true, false] {
+            for news in [stopped, .failed("no-job")] {
+                let s = Stop(), tap = s.tap()
+                await settle("the Wi-Fi at the tap") { s.wifi.asked == 1 && s.headStart.asked == 1 }
+                XCTAssertEqual(s.relay.asked, 0, "the Wi-Fi goes first")
+                s.headStart.answer(true)
+                await settle("then the cloud as well") { s.relay.asked == 1 }
+                XCTAssertFalse(s.wifi.cancelled, "the Wi-Fi stays out")
+                if wifiWins { s.wifi.answer(.answered(news)) } else { s.relay.answer(news) }
+                let reply = await tap.value
+                XCTAssertEqual(reply, news)
+                if !wifiWins { await settle("a Wi-Fi Stop landing later could stop the next print") { s.wifi.cancelled } }
+            }
+        }
+    }
+
+    @MainActor func testAStopTheMacAnswersAtOnceNeverReachesTheCloud() async {
+        for reply in [PrinterReply(ok: true, state: "stopped"), .failed("role-scope"), .failed("no-job")] {
+            let s = Stop(), tap = s.tap()
+            s.wifi.answer(.answered(reply))
+            let got = await tap.value
+            XCTAssertEqual(got, reply)
+            XCTAssertEqual(s.relay.asked, 0)
+        }
+    }
+
+    /// The Wi-Fi failed at once: the cloud does not wait for the 3 s.
+    @MainActor func testAStopTheWiFiCannotCarryGoesOnAtOnce() async {
+        for outcome in [PrinterRoads.Lan.notDone, .lost] {
+            let s = Stop(), tap = s.tap()
+            s.wifi.answer(outcome)
+            await settle("\(outcome)") { s.relay.asked == 1 }
+            s.relay.answer(.failed("busy"))
+            let got = await tap.value
+            XCTAssertEqual(got.reason, outcome == .lost ? "no-answer" : "busy")
+        }
+    }
+
+    /// One no does not end it while the other may still stop the printer.
+    @MainActor func testANoWaitsForTheOtherWay() async {
+        for (second, said) in [(PrinterReply(ok: true, state: "stopped"), nil), (.failed("busy"), "role-scope"),
+                               (.failed("no-answer"), "no-answer"), (.failed("unreachable"), "no-answer")] as [(PrinterReply, String?)] {
+            for wifiFirst in [true, false] where wifiFirst || !second.ok {
+                let s = Stop(), tap = s.tap()
+                await settle("out") { s.headStart.asked == 1 }
+                s.headStart.answer(true)
+                await settle("both") { s.relay.asked == 1 }
+                if wifiFirst { s.wifi.answer(.answered(.failed("role-scope"))); await Task.yield(); s.relay.answer(second) }
+                else { s.relay.answer(second); await Task.yield(); s.wifi.answer(.answered(.failed("role-scope"))) }
+                let got = await tap.value
+                XCTAssertEqual(got.ok, second.ok)
+                XCTAssertEqual(got.reason, said)
+            }
+        }
+    }
+
+    /// Slept through the 3 s: nothing is relayed for a print of hours ago.
+    @MainActor func testAStopSleptThroughIsNotRelayed() async {
+        let s = Stop(), tap = s.tap(age: .seconds(7200))
+        await settle("out") { s.headStart.asked == 1 }
+        s.headStart.answer(true)
+        s.wifi.answer(.lost)
+        let got = await tap.value
+        XCTAssertEqual(got, .failed("no-answer"))
+        XCTAssertEqual(s.relay.asked, 0)
+    }
+
     func testNoAnswerIsSaidAsSuch() async {
         let got = await PrinterReplies.shared.wait(for: "cmd-none", seconds: 0.1)
         XCTAssertEqual(got.reason, "no-answer")

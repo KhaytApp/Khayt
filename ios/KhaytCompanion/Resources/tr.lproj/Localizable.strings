@@ -2247,6 +2247,7 @@
 "cloud.ask.other_book_unnamed" = "O atölye kendi kayıtlarını tutuyor, bu yüzden bu iPhone’da bekleyen değişiklikler oraya gidemez. Önce Mac’inize ulaşmaları için bu iPhone’u atölyenin Wi-Fi ağına bağlayın. Sahibini bekleyenlerin orada yanıtlanması gerekir. Sonra burayı yeniden açın.";
 "cloud.ask.out_only" = "Hiçbir şey eklenmedi ve silinmedi.";
 "cloud.ask.out_waiting_some" = "Bu iPhone’da yapılan değişiklikler Mac’inizi beklemeye devam ediyor.";
+"cloud.ask.mac_gone" = "O Mac artık yoksa Ayarlar ▸ %1$@ ▸ %2$@ yolunu izleyin, sonra Khayt Cloud’da yeniden oturum açın. Bu, bu iPhone’da bekleyen değişiklikleri siler.";
 "expense.refused.bad_date" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
 "exp.date.label" = "Fiş tarihi";
 "exp.date.not_real" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin.";

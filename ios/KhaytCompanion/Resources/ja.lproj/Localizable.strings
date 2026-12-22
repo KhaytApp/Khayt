@@ -2247,6 +2247,7 @@
 "cloud.ask.other_book_unnamed" = "そのショップには独自の記録があるため、このiPhoneで待機中の変更を入れることはできません。まずこのiPhoneをショップのWi-Fiに接続し、変更をMacに届けてください。オーナーの確認を待っている変更は、Macで回答が必要です。その後、もう一度この画面を開いてください。";
 "cloud.ask.out_only" = "何も追加されず、何も削除されていません。";
 "cloud.ask.out_waiting_some" = "このiPhoneで行った変更は、引き続きMacを待っています。";
+"cloud.ask.mac_gone" = "そのMacがもうない場合は、設定 ▸ %1$@ ▸ %2$@ を選び、もう一度Khayt Cloudにサインインしてください。このiPhoneで待機中の変更は削除されます。";
 "expense.refused.bad_date" = "この日付は実在しない日です。レシートの日付を選んでください。何も保存されていません。";
 "exp.date.label" = "レシートの日付";
 "exp.date.not_real" = "この日付は実在しない日です。レシートの日付を選んでください。";

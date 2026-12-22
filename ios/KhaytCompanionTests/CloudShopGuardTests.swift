@@ -255,6 +255,11 @@ final class CloudShopGuardTests: XCTestCase {
         let named = CloudShopQuestion(here: .init(name: "Ward 3D", jobs: 1), cloud: .init(name: "Ward Prints", jobs: 1),
                                       waiting: .init(unsent: 1, held: 0), otherBook: true)
         XCTAssertEqual(named.waitingWords, L10n.format("cloud.ask.other_book", "\u{2068}Ward Prints\u{2069}"))
+        // The way out names the page and button as they are written there.
+        XCTAssertEqual(named.macGoneWords?.contains(L10n.tr("settings.phones_wifi") + " ▸ " + L10n.tr("settings.unpair")), true)
+        var free = named
+        free.waiting = .nothing
+        XCTAssertNil(free.macGoneWords)
         // Held for the owner blocks as well; nothing waiting does not.
         func q(_ w: CloudShopQuestion.Waiting) -> Bool {
             CloudShopQuestion(here: .init(name: "A", jobs: 1), cloud: .init(name: "B", jobs: 1), waiting: w, otherBook: true).isBlocked
@@ -401,7 +406,7 @@ final class CloudShopGuardTests: XCTestCase {
         let keys = ["title", "title_same", "title_unnamed", "lead", "same_name", "here", "there", "no_jobs", "last",
                     "fewer", "older", "yes", "yes_same", "yes_unnamed", "not_mine", "foot", "edits_wait", "out_title",
                     "out", "out_unnamed", "pending", "pending_unnamed", "compare",
-                    "other_book", "other_book_unnamed", "out_only", "out_waiting_some"].map { "cloud.ask." + $0 }
+                    "other_book", "other_book_unnamed", "out_only", "out_waiting_some", "mac_gone"].map { "cloud.ask." + $0 }
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             for key in keys + ["diag.refused.unanswered"] {
                 let words = L10n.tr(key, language: lang)
