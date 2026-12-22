@@ -39,14 +39,18 @@ final class ReceiveStaysWholeTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    private func client() -> KhaytAPIClient {
+    /// `takesOrders`: what an earlier pull from this Mac showed; nil, none yet.
+    private func client(takesOrders: Bool? = true) -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
-        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        if saved == nil { saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) }
         s.host = StaleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
         s.pairedByCode = false; s.deviceRole = nil
         let api = KhaytAPIClient(settings: s, protocols: [StaleMac.self], book: book)
         api.setCloudForTesting(nil)
+        if let takesOrders {
+            api.noteTakesOrders(takesOrders ? BookScope.take(from: [:]).taken : .init(collections: [:], omitted: [], takenAt: ""))
+        }
         return api
     }
 
@@ -343,7 +347,7 @@ final class ReceiveStaysWholeTests: XCTestCase {
         StaleMac.store = try JSONEncoder().encode(Pull(
             whole: false, scope: .init(collections: collections, omitted: [], takenAt: taken.taken.takenAt), store: store))
         StaleMac.up = true
-        let api = client()
+        let api = client(takesOrders: nil)
         XCTAssertNil(api.ordersBlocked(onWifi: true), "not asked yet: the tap asks")
         do {
             try await api.receiveGoods(orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init())
@@ -368,7 +372,7 @@ final class ReceiveStaysWholeTests: XCTestCase {
         try book.replace(with: try shop(), scope: nil)
         StaleMac.store = nil
         StaleMac.up = true
-        let api = client()
+        let api = client(takesOrders: nil)
         do {
             try await api.receiveGoods(orderId: "PO-1", quantity: 600, notes: "", lot: "", bill: .init())
             XCTFail("received")
@@ -377,6 +381,55 @@ final class ReceiveStaysWholeTests: XCTestCase {
         XCTAssertNotEqual(L10n.tr("po.old_computer"), L10n.tr("po.old_mac"))
         XCTAssertNil(row(try book.read(), "expenses/EXP-1"))
         XCTAssertEqual(StaleMac.posted, [])
+    }
+
+    /// No pull has said yet (the first send after this phone's update): the
+    /// delivery waits and the rest goes; once a pull says, it goes too.
+    func testADeliveryWaitsUntilThisMacIsKnownToTakeIt() async throws {
+        let shop = try shop()
+        try book.replace(with: shop, scope: nil)
+        try await receiveOnThePhone()
+        try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-22")])
+        let api = client(takesOrders: nil)
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(StaleMac.posted.count, 1)
+        XCTAssertTrue(StaleMac.posted.first?.contains("W-9") == true, "the rest did not go")
+        XCTAssertFalse(StaleMac.posted.first?.contains("PO-1") == true, "sent to a Mac not known to take it")
+        XCTAssertFalse(StaleMac.posted.first?.contains("EXP-1") == true)
+        XCTAssertNotNil(row(try book.read(), "expenses/EXP-1"))
+        var mac = shop
+        mac["wasteLog"] = try book.read()["wasteLog"]
+        try macHolds(mac)
+        _ = try await api.pullBook(into: book)
+        _ = try await api.sendPendingChanges()
+        XCTAssertTrue(StaleMac.posted.last?.contains("EXP-1") == true, "it never went")
+        XCTAssertTrue(StaleMac.posted.last?.contains("PO-1") == true)
+    }
+
+    /// A void or a credit note goes by itself: a delivery waiting beside it
+    /// stays here whole, whatever this Mac takes, and does not count against it.
+    func testAStrictSendLeavesAWaitingDeliveryHere() async throws {
+        for takes in [false, true, nil] {
+            StaleMac.reset()
+            UserDefaults.standard.removeObject(forKey: KhaytAPIClient.takesOrdersKey)
+            let fresh = dir.appending(path: "\(String(describing: takes))", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: fresh, withIntermediateDirectories: true)
+            book = CompanionBook(directory: fresh)
+            try book.replace(with: try shop(), scope: nil)
+            try await receiveOnThePhone()
+            try book.appendRecord(.test, collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-22")])
+            let api = client(takesOrders: takes)
+            StaleMac.replies = [(200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
+            let sent = try await api.sendPendingChanges(holder: nil, strict: true)
+            XCTAssertEqual(sent, 1, "\(String(describing: takes))")
+            XCTAssertEqual(StaleMac.posted.count, 1)
+            XCTAssertTrue(StaleMac.posted.first?.contains("W-9") == true)
+            for key in ["PO-1", "EXP-1"] {
+                XCTAssertFalse(StaleMac.posted.first?.contains(key) == true, "\(key) went with it, \(String(describing: takes))")
+            }
+            XCTAssertNotNil(row(try book.read(), "expenses/EXP-1"))
+            XCTAssertGreaterThan(api.pendingCount, 0, "the delivery is no longer waiting")
+        }
     }
 
     // MARK: - What landed is not taken back
@@ -540,6 +593,10 @@ final class SplitReceiveRuleTests: XCTestCase {
         let scale = try XCTUnwrap(EditJournal.entry(for: BookEdit(.moveJob), before: one, after: weighed, seq: 2))
         got = back(weighed, [first, scale])
         XCTAssertEqual(got.0, spool(upstream)); XCTAssertEqual(got.1, ["INV-1"])
+        // Only stamped again, by a pull that kept it: nobody edited it (R3).
+        let again = put(one, "inventory", rec("INV-1", rev: 31, ["weight": .number(500), "updatedAt": .string("2026-12-22T10:00:00.000Z")]))
+        got = back(again, [first])
+        XCTAssertEqual(got.0, spool(upstream)); XCTAssertEqual(got.1, [])
         // Until it is taken back, that spool does not go up Khayt Cloud alone (F3).
         let folded = put(weighed, "purchaseOrders", rec("PO-1", rev: 9))
         let gone = without(folded, "expenses", "EXP-1")

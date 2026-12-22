@@ -1407,8 +1407,10 @@ final class KhaytAPIClient: ObservableObject {
         // 413 refused alone (`tooBigHeld`), so it does not go again this send.
         var held = withholding.union(tooBigHeld)
         // A Mac before #3500 books a delivery's spool and expense and drops
-        // its order: a purchase-order edit waits until that Mac is updated.
-        if macTakesOrders == false, !strict, let baseline = book.baseline() {
+        // its order: a purchase-order edit waits until a pull has shown that
+        // this Mac takes them (#3545 R1). And never beside a strict send: a
+        // void or a credit note is one change, and goes by itself.
+        if strict || macTakesOrders != true, let baseline = book.baseline() {
             held.formUnion(PurchaseOrderBook.lanOnlyKeys(local: try book.read(), baseline: baseline,
                                                          journal: EditJournal.read(book)))
         }
