@@ -1868,11 +1868,15 @@
 "send.why.not_saved" = "El ordenador no pudo guardar este envío, así que no se envió nada. Comprueba que su disco no esté lleno e inténtalo de nuevo.";
 "send.why.log_damaged" = "La lista de envíos del ordenador está dañada, así que no se envió nada. Borra la lista en el ordenador (Windows y Linux: Ajustes, «Teléfonos vinculados») e inténtalo de nuevo.";
 "send.why.log_unreadable" = "El ordenador del taller no pudo leer su lista de envíos, así que no envió nada a la impresora. Inténtalo de nuevo en un momento.";
+"send.why.start_unknown" = "Khayt no pudo saber si la impresión comenzó. Mira la impresora.";
 "send.try_again" = "Reintentar";
 "send.bed.ask.title" = "¿Está vacía la cama de %@?";
 "send.bed.ask.body" = "Mira la impresora. Esto no inicia ninguna impresión. Le dice al ordenador del taller que la cama está libre.";
 "send.bed.away_changed" = "Algo se imprimió o cambió en esta impresora desde la última vez que se despejó la cama. Alguien junto a la impresora tiene que mirar la cama e indicar que está libre.";
 "send.bed.away_unknown" = "Nadie ha indicado que la cama de esta impresora esté despejada. Alguien junto a la impresora tiene que mirar la cama e indicar que está libre.";
+"send.bed.not_known" = "No llegó respuesta del ordenador del taller, así que no se sabe si lo registró. No se pidió nada a la impresora. Inténtalo de nuevo.";
+"send.bed.other_printer" = "Elegiste otra impresora, así que no se registró nada para %@.";
+"send.bed.left_wifi" = "No se registró nada: este iPhone no puede acceder al ordenador del taller. Conéctate al Wi-Fi del taller e inténtalo de nuevo.";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Teléfonos emparejados";

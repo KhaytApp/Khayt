@@ -1868,11 +1868,15 @@
 "send.why.not_saved" = "电脑无法保存这次发送，因此没有发送任何内容。请确认电脑磁盘未满，然后重试。";
 "send.why.log_damaged" = "电脑上的发送列表已损坏，因此没有发送任何内容。请在电脑上清除该列表（Windows 和 Linux：设置，“已配对的手机”），然后重试。";
 "send.why.log_unreadable" = "工坊电脑无法读取发送列表，因此没有向打印机发送任何内容。请稍后重试。";
+"send.why.start_unknown" = "Khayt 无法判断打印是否已开始。请查看打印机。";
 "send.try_again" = "重试";
 "send.bed.ask.title" = "%@ 的热床是空的吗？";
 "send.bed.ask.body" = "请查看打印机。这不会开始打印，只会告诉工坊电脑热床已清空。";
 "send.bed.away_changed" = "自上次清空打印床后，这台打印机又打印过或有变动。需要有人在打印机旁查看打印床，并确认已清空。";
 "send.bed.away_unknown" = "还没有人确认这台打印机的打印床已清空。需要有人在打印机旁查看打印床，并确认已清空。";
+"send.bed.not_known" = "没有收到工坊电脑的回应，因此不确定它是否已记录。没有向打印机发出任何指令。请重试。";
+"send.bed.other_printer" = "您选择了另一台打印机，因此没有为 %@ 记录任何内容。";
+"send.bed.left_wifi" = "没有记录任何内容：此 iPhone 无法连接工坊电脑。请连接工坊的 Wi-Fi 后重试。";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "已配对的手机";

@@ -1867,12 +1867,16 @@
 "send.why.no_computer" = "Öffne Khayt einmal im WLAN der Werkstatt, damit es den Mac findet, und sende dann von hier.";
 "send.why.not_saved" = "Der Computer konnte diese Sendung nicht speichern, daher wurde nichts gesendet. Prüfen Sie, ob seine Festplatte voll ist, und versuchen Sie es erneut.";
 "send.why.log_damaged" = "Die Liste der Sendungen auf dem Computer ist beschädigt, daher wurde nichts gesendet. Löschen Sie die Liste am Computer (Windows und Linux: Einstellungen, „Gekoppelte Telefone“) und versuchen Sie es erneut.";
-"send.why.log_unreadable" = "Der Computer der Werkstatt konnte seine Liste der Sendungen nicht lesen, daher wurde nichts an den Drucker gesendet. Versuchen Sie es gleich noch einmal.";
+"send.why.log_unreadable" = "Der Computer der Werkstatt konnte seine Liste der Sendungen nicht lesen, daher wurde nichts an den Drucker gesendet. Versuche es gleich noch einmal.";
+"send.why.start_unknown" = "Khayt konnte nicht feststellen, ob der Druck gestartet ist. Sieh nach dem Drucker.";
 "send.try_again" = "Erneut versuchen";
 "send.bed.ask.title" = "Ist das Bett von %@ leer?";
-"send.bed.ask.body" = "Sehen Sie nach dem Drucker. Das startet keinen Druck. Es meldet dem Computer der Werkstatt, dass das Bett frei ist.";
+"send.bed.ask.body" = "Sieh nach dem Drucker. Das startet keinen Druck. Es meldet dem Computer der Werkstatt, dass das Bett frei ist.";
 "send.bed.away_changed" = "Seit das Bett zuletzt freigemeldet wurde, wurde auf diesem Drucker etwas gedruckt oder geändert. Jemand am Drucker muss sich das Bett ansehen und es freimelden.";
 "send.bed.away_unknown" = "Niemand hat das Bett dieses Druckers freigemeldet. Jemand am Drucker muss sich das Bett ansehen und es freimelden.";
+"send.bed.not_known" = "Vom Computer der Werkstatt kam keine Antwort. Es ist daher nicht bekannt, ob er das vermerkt hat. Der Drucker hat keinen Auftrag bekommen. Versuche es erneut.";
+"send.bed.other_printer" = "Du hast einen anderen Drucker gewählt, daher wurde für %@ nichts vermerkt.";
+"send.bed.left_wifi" = "Es wurde nichts vermerkt: Dieses iPhone erreicht den Computer der Werkstatt nicht. Verbinde dich mit dem WLAN der Werkstatt und versuche es erneut.";
 
 /* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
 "owner.phones.title" = "Gekoppelte Telefone";

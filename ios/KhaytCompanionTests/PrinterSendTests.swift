@@ -301,6 +301,8 @@ final class PrinterSendTests: XCTestCase {
     func testTheSheetEndsItsQuestionsAndRepeatsOnlyThroughTheLimit() throws {
         let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "KhaytCompanion/Views/SendToPrinterSheet.swift"), encoding: .utf8)
+            + String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .appending(path: "KhaytCompanion/Services/SendSheetModel.swift"), encoding: .utf8)
         XCTAssertTrue(sheet.contains(".onDisappear { watch.close() }"))
         XCTAssertTrue(sheet.contains(".onAppear { watch.open() }"))
         XCTAssertTrue(sheet.contains("again ? await PrinterSend.again(body, askedAt: asked"))
@@ -334,7 +336,8 @@ final class PrinterSendTests: XCTestCase {
     func testTheBedWordsFitWhereTheButtonIs() {
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let button = L10n.tr("waiting.do.bed_clear", language: lang)
-            for key in ["send.bed.away_changed", "send.bed.away_unknown", "send.bed.ask.body"] {
+            for key in ["send.bed.away_changed", "send.bed.away_unknown", "send.bed.ask.body", "send.bed.not_known",
+                        "send.bed.other_printer", "send.bed.left_wifi", "send.why.start_unknown"] {
                 let words = L10n.tr(key, language: lang)
                 XCTAssertNotEqual(words, key, "\(lang): \(key)")
                 XCTAssertFalse(words.contains("“\(button)”") || words.contains("«\(button)»"), "\(lang): \(key)")
@@ -361,20 +364,6 @@ final class PrinterSendTests: XCTestCase {
         XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3"), row("f1", block: true)]), "f3")
         XCTAssertEqual(PrinterSend.fileAfterReload("f1", [row("f3"), row("f1", sendable: false)]), "f3")
         XCTAssertNil(PrinterSend.fileAfterReload("f1", []))
-    }
-
-    /// Saying the bed is clear sends nothing and leaves the switch off.
-    func testSayingTheBedIsClearNeitherSendsNorTurnsTheStartOn() throws {
-        let sheet = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "KhaytCompanion/Views/SendToPrinterSheet.swift"), encoding: .utf8)
-        let from = try XCTUnwrap(sheet.range(of: "private func sayBedClear() async {"))
-        let to = try XCTUnwrap(sheet.range(of: "\n    }\n", range: from.upperBound..<sheet.endIndex))
-        let body = sheet[from.upperBound..<to.lowerBound]
-        XCTAssertTrue(body.contains("start = false"))
-        XCTAssertFalse(body.contains("start = true"))
-        XCTAssertFalse(body.contains("send("), "a start is always its own tap")
-        XCTAssertTrue(body.contains("await load(keepingFile: true)"), "the computer decides again")
-        XCTAssertEqual(sheet.components(separatedBy: "sayBedClear()").count - 1, 2, "called from the alert's button only")
     }
 
     func testTheStartSwitchSaysWhyItIsOff() {

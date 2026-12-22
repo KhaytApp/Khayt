@@ -226,8 +226,9 @@ enum PrinterSend {
             case "sent": return "send.done.sent"
             case "sending": return "send.sending"
             // A send that ended badly, a refused start kept under its id
-            // included: the words of its reason.
-            case "failed": return refusalKey(a) ?? "send.why.failed"
+            // included: the words of its reason. A reason this table does not
+            // know says neither that it started nor that it did not.
+            case "failed": return refusalKey(a) ?? "send.why.start_unknown"
             default: return "send.why.unreadable"
             }
         }

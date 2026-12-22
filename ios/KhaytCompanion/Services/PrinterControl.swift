@@ -67,6 +67,15 @@ struct PrinterReply: Decodable, Equatable, Sendable {
         }
     }
 
+    /// Why "Bed is clear" or "Taken off" was not recorded. Nothing was asked of
+    /// the printer; with no answer, what is in doubt is the computer's note.
+    var bedClearSentence: String {
+        switch reason {
+        case "device-key-required", "not-found", "busy", "read-only", "not-saved", "role-scope", "not-offered": return sentence
+        default: return ok ? "" : L10n.tr("send.bed.not_known")
+        }
+    }
+
     static func failed(_ reason: String) -> PrinterReply { PrinterReply(ok: false, reason: reason) }
 }
 
