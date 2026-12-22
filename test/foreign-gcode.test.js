@@ -235,5 +235,3 @@ test('a file whose filaments are unclear is refused before anything in it is cha
   assert.equal(r.ok, false);
   assert.equal(r.code, 'unclear_filaments');
 });
-  assert.equal(M.convertMembers(members(only), { targetId: 'snapmaker-u1' }).code, 'unclear_filaments', 'judged on the G-code list too, before it is blanked');
-});
