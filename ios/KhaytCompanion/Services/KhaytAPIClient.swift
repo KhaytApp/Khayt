@@ -1242,7 +1242,7 @@ final class KhaytAPIClient: ObservableObject {
                 // or of a spool a finished job drew from.
                 // Busy: asked again before anything is sent.
                 let whole = try? await keepWhole(in: book, reader: reader)
-                noteNotKept(lost.subtracting(whole?.redone ?? []))
+                noteNotKept(lost.subtracting(whole?.said ?? []))
             } catch is BookReader.OtherShopEdits {
                 // Another shop's Mac, and this phone still holds the last
                 // shop's edits: nothing folded, nothing sent to it, said
@@ -1857,14 +1857,16 @@ final class KhaytAPIClient: ObservableObject {
 
     /// An edit in several records stays one edit, whatever upstream's copy
     /// took: a delivery comes back whole, a finished job's stock is drawn
-    /// again (`DeductAgain`). What could not be is said by name.
-    private func keepWhole(in book: CompanionBook, reader: BookReader) async throws -> (changed: Bool, redone: Set<String>) {
+    /// again (`DeductAgain`). What could not be is said by name. `said`: the
+    /// records that are settled or named here, so not to be counted as lost.
+    private func keepWhole(in book: CompanionBook, reader: BookReader) async throws -> (changed: Bool, said: Set<String>) {
         let back = try takeBackSplitReceives(in: book)
         let again = try await DeductAgain.run(in: book, engine: { try await reader.sharedEngine() })
         noteNotKept(again.check)
         // Made again: never counted as "changed on the Mac first" later.
         saidNotKept?.formUnion(again.redone)
-        return (back || !again.redone.isEmpty || !again.check.isEmpty, again.redone)
+        let said = again.redone.union(again.check.map(\.key))
+        return (back || !said.isEmpty, said)
     }
 
     /// Deliveries that no longer stand whole come back whole, and are said on
@@ -2104,8 +2106,8 @@ final class KhaytAPIClient: ObservableObject {
         if !staleOnly.isEmpty {
             let named = Dictionary(staleOnly.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
             dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
-            let redone = try await keepWhole(in: book, reader: reader).redone
-            dropped.removeAll { redone.contains($0.key) }
+            let said = try await keepWhole(in: book, reader: reader).said
+            dropped.removeAll { said.contains($0.key) }
             noteNotKept(dropped)
         }
         await refreshPendingCount()
@@ -2137,8 +2139,8 @@ final class KhaytAPIClient: ObservableObject {
         // of the pull may still be there, newer (#3013 review).
         let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
         var dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
-        let redone = try await keepWhole(in: book, reader: reader).redone
-        dropped.removeAll { redone.contains($0.key) }
+        let said = try await keepWhole(in: book, reader: reader).said
+        dropped.removeAll { said.contains($0.key) }
         noteNotKept(dropped)
         await refreshPendingCount()
         let sent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false)

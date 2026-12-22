@@ -295,7 +295,7 @@ struct CloudSync {
             // "Use this shop instead": the book is another shop's now. Edits
             // the old shop did not keep are not this shop's to report, and
             // the count so far goes with it (#2933 D3).
-            if override { switchedShop() } else if !lost.isEmpty { notKept(lost) }
+            if override { switchedShop() } else { try await say(lost) }
             // Every job came down: each is settled, as the desktop's first
             // pass over the whole book (a settled job is left as it is).
             await settleArrived(nil, now: now)
@@ -380,7 +380,7 @@ struct CloudSync {
             }
         }
         guard let folded else { throw CompanionBook.Failure.busy }
-        if !lost.isEmpty { notKept(lost) }
+        try await say(lost)
         await settleArrived(Self.arrivedJobs(forBook), now: now)
         s.seenRev = reply.rev
         SyncDiagnostics.record(.cloudDelta)
@@ -571,6 +571,21 @@ struct CloudSync {
         return out
     }
 
+    /// What a fold took from this phone's edits, said; but a spool a finished
+    /// job drew from is drawn from again on the copy that came (`DeductAgain`).
+    private func say(_ lost: Set<String>) async throws {
+        let engine = engine
+        let again: DeductAgain.Done
+        do { again = try await DeductAgain.run(in: book, engine: { engine }) } catch {
+            // Said all the same, and nothing goes up this round.
+            if !lost.isEmpty { notKept(lost) }
+            throw error
+        }
+        let left = lost.subtracting(again.redone).subtracting(again.check.map(\.key))
+        if !left.isEmpty { notKept(left) }
+        if !again.check.isEmpty { notKeptNamed(again.check) }
+    }
+
     func push(_ session: CloudSession, holdsAGrant: Bool) async throws -> (CloudSession, Pushed) {
         guard session.canWrite else { return (session, .readOnly) }
         var (s, pulled) = try await pull(session)
@@ -578,7 +593,8 @@ struct CloudSync {
         // the other shop's, or none.
         if case .refused(let why) = pulled { return (s, .refused(why)) }
         guard holdsAGrant else { return (s, .heldForOwner) }
-        for attempt in 0..<2 {
+        var movedOnce = false, redrew = false
+        for _ in 0..<3 {
             guard let baseline = book.baseline() else { return (s, .nothingToSend) }
             // Measured from a snapshot, and that snapshot is what `markSynced`
             // records as sent: an edit made during the send stays pending.
@@ -606,7 +622,11 @@ struct CloudSync {
             // Only the Mac's own route refuses it and says so: it waits for
             // the Mac (Fable review of #3053, #1).
             // Only those edits: the rest go (Fable re-review of #3053).
-            let stale = Self.staleEdits(revs, baseline: baseline)
+            var stale = Self.staleEdits(revs, baseline: baseline)
+            // A job waits for the Mac with the stock it drew, never without.
+            if macPaired, !stale.isEmpty {
+                stale = PurchaseOrderBook.grown(stale, in: BookReader.sentKeys(of: outbox), journal: EditJournal.read(book))
+            }
             var sending = measured, payload = outbox
             if !stale.isEmpty {
                 if !macPaired {
@@ -634,7 +654,12 @@ struct CloudSync {
                     var notes = try book.baseRevs()
                     for key in stale { notes[key] = nil }
                     try book.writeBaseRevs(notes)
-                    notKeptNamed(named)
+                    // The stock a finished job drew is drawn again on the cloud's copy, and they go together.
+                    let engine = engine
+                    let again = try await DeductAgain.run(in: book, engine: { engine })
+                    let settled = again.redone.union(again.check.map(\.key))
+                    notKeptNamed(named.filter { !settled.contains($0.key) } + again.check)
+                    if !again.redone.isEmpty, !redrew { redrew = true; continue }
                 }
                 // Measured at the baseline, as `sendable` does: not sent, and
                 // `markSynced` does not move past them.
@@ -660,7 +685,8 @@ struct CloudSync {
                 try book.markSynced(sending, keepingNotesOf: macPaired ? stale : [])
                 s.seenRev = sent.rev
                 return (s, .sent(count: sent.count, rev: sent.rev))
-            } catch CloudWriter.Failure.moved where attempt == 0 {
+            } catch CloudWriter.Failure.moved where !movedOnce {
+                movedOnce = true
                 (s, pulled) = try await pull(s)
                 if case .refused(let why) = pulled { return (s, .refused(why)) }
             } catch CloudWriter.Failure.chainFull, CloudWriter.Failure.notAccepted {

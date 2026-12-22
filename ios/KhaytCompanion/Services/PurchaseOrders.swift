@@ -364,7 +364,8 @@ enum PurchaseOrderBook {
             changed("inventory") { o in if case .string(let id)? = o["id"] { return stock.contains(id) }; return false }
             changed("consumables") { o in if case .string(let id)? = o["id"] { return stock.contains(id) }; return false }
         }
-        return keys
+        // And a job that drew from a delivery's spool: never without its stock.
+        return grown(keys, in: journal.reduce(into: keys) { $0.formUnion($1.keys) }, journal: journal)
     }
 
     // MARK: - Close
