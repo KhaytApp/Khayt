@@ -193,6 +193,7 @@
   "conv.plate_saved": "Plate {n} saved as its own 3MF.",
   "conv.plate_pick_title": "Pick a plate",
   "conv.plate_too_large": "This file is too large to convert in one piece. If it has several plates, pick one in the plate list to convert or save it on its own.",
+  "conv.unclear_filaments": "This file lists more temperatures than filaments and doesn’t say which belongs to which, so nothing was converted. Open it in the slicer it came from, save it again, and convert the new file.",
   "conv.filament": "Filament",
   "conv.other_eco": "Other ecosystems · saved as Generic 3MF",
   "conv.cross_note": "Different ecosystem — we save a clean Generic 3MF (geometry + colours kept). Open it in {t}’s slicer and pick {t}.",

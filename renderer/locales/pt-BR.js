@@ -193,6 +193,7 @@
   "conv.plate_saved": "Mesa {n} salva como um 3MF próprio.",
   "conv.plate_pick_title": "Escolha uma mesa",
   "conv.plate_too_large": "Este arquivo é grande demais para converter de uma vez. Se ele tiver várias mesas, escolha uma na lista de mesas para convertê-la ou salvá-la separadamente.",
+  "conv.unclear_filaments": "Este arquivo traz mais temperaturas do que filamentos e não diz qual pertence a qual, então nada foi convertido. Abra-o no fatiador de origem, salve de novo e converta o novo arquivo.",
   "conv.filament": "Filamento",
   "conv.other_eco": "Outros ecossistemas · salvo como 3MF Genérico",
   "conv.cross_note": "Ecossistema diferente — salvamos um 3MF Genérico limpo (geometria + cores preservadas). Abra no fatiador da {t} e escolha {t}.",
