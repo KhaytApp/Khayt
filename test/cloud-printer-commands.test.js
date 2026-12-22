@@ -47,7 +47,7 @@ for (const c of V.newPrint) {
     let e = PC.mergePollSuccess(null, c.before, T);
     assert.equal(e.newPrintAt, undefined, 'a first answer is never seen to begin');
     steps.forEach((s, i) => { e = PC.mergePollSuccess(e, s, T + Math.round((c.gapMs * (i + 1)) / steps.length)); });
-    assert.equal(e.newPrintAt === T + c.gapMs, c.expect);
+    assert.equal(e.newPrintAt === undefined ? null : T + c.gapMs - e.newPrintAt, c.beganAgo);
   });
 }
 
@@ -56,6 +56,10 @@ test('a new print this computer sent itself began by the end of its own send, no
   const idle = PC.mergePollSuccess(null, { state: 'standby' }, T);
   const e = PC.mergePollSuccess(idle, { state: 'printing', filename: 'a.gcode', progress: 0 }, T + 25000, { from: T + 1000, to: T + 5000 });
   assert.equal(e.newPrintAt, T + 5000);
+  // Its own send ended before the word that it was preparing, or after it: the earlier of the two.
+  const prep = PC.mergePollSuccess(idle, { state: 'preparing' }, T + 10000, { from: T + 1000, to: T + 5000 });
+  assert.equal(PC.mergePollSuccess(prep, { state: 'printing' }, T + 40000, { from: T + 1000, to: T + 5000 }).newPrintAt, T + 5000);
+  assert.equal(PC.mergePollSuccess(prep, { state: 'printing' }, T + 40000, { from: T + 20000, to: T + 21000 }).newPrintAt, T + 10000);
   const later = PC.mergePollSuccess(PC.mergePollFailure(e, 'no answer', T + 55000), { state: 'printing', filename: 'a.gcode', progress: 3 }, T + 85000);
   assert.equal(later.newPrintAt, T + 5000, 'kept while it goes on, across a missed poll');
 });
