@@ -393,7 +393,8 @@ final class CloudShopGuardTests: XCTestCase {
                 let words = L10n.tr(key, language: lang)
                 XCTAssertNotEqual(words, key)
                 XCTAssertEqual(words.contains("%"), L10n.tr(key, language: "en").contains("%"), "\(lang): \(key)")
-                if lang != "en" { XCTAssertNotEqual(words, L10n.tr(key, language: "en"), "\(lang): \(key)") }
+                // "In Khayt Cloud" is German too.
+                if lang != "en", (lang, key) != ("de", "cloud.ask.there") { XCTAssertNotEqual(words, L10n.tr(key, language: "en"), "\(lang): \(key)") }
             }
             for key in ["waiting", "waiting_unnamed", "out_waiting"].map({ "cloud.ask." + $0 }) {
                 XCTAssertNotEqual(L10n.tr(key, language: lang), key, "\(lang): \(key)")
