@@ -23,22 +23,31 @@ struct PrinterReply: Decodable, Equatable, Sendable {
     var state: String?
     var reason: String?
     var message: String?
+    /// Beside a "refused", why the computer refused it itself.
+    var why: String?
 
-    /// What to tell the person when it did not happen.
-    /// The same, for the command it answers. A Stop that did not stop must say
+    /// Too late over Khayt Cloud, so the computer did not pass it on. Sent as
+    /// "refused" with `why`, and a sentence in the computer's language that a
+    /// phone from before `why` can show; "stale" alone is read the same.
+    var tooLate: Bool { reason == "stale" || (reason == "refused" && why == "stale") }
+
+    /// What to tell the person, for the command it answers. A Stop that did not stop must say
     /// so first: the general words ("nothing was changed") read as good news.
     /// With no answer it may have stopped, so that is not denied.
     func sentence(for verb: PrinterVerb) -> String {
         guard verb == .stop, !ok else { return sentence }
+        if tooLate { return L10n.tr("printer.why.stop_late") }
         switch reason {
-        case "stale": return L10n.tr("printer.why.stop_late")
         case "no-answer", "unreachable": return L10n.tr("printer.why.stop_no_answer")
         default: return sentence
         }
     }
 
+    /// What to tell the person when it did not happen.
     var sentence: String {
         if ok { return "" }
+        // Before the computer's own message: this app's words, in this app's language.
+        if tooLate { return L10n.tr("printer.why.stale") }
         if reason == "refused", let message, !message.isEmpty { return L10n.format("printer.refused", message) }
         switch reason {
         case "device-key-required": return L10n.tr("printer.why.device")
@@ -49,8 +58,6 @@ struct PrinterReply: Decodable, Equatable, Sendable {
         case "busy": return L10n.tr("printer.why.busy")
         case "read-only": return L10n.tr("printer.why.read_only")
         case "not-saved": return L10n.tr("printer.why.not_saved")
-        // Through the cloud, too old, or the printer has changed since the tap.
-        case "stale": return L10n.tr("printer.why.stale")
         case "role-scope": return L10n.tr("printer.why.role")
         case "not-offered": return L10n.tr("printer.why.old_mac")
         case "no-answer": return L10n.tr("printer.why.no_answer")

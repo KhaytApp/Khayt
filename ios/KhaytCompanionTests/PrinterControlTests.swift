@@ -21,6 +21,13 @@ final class PrinterControlTests: XCTestCase {
     }
 
     func testAStopThatDidNotStopSaysSo() {
+        // As the computers send it: a phone from before `why` shows the message.
+        let relayed = try reply(#"{"ok":false,"reason":"refused","why":"stale","message":"Der Drucker wurde NICHT gestoppt."}"#)
+        XCTAssertEqual(relayed.sentence(for: .stop), L10n.tr("printer.why.stop_late"))
+        XCTAssertEqual(relayed.sentence(for: .resume), L10n.tr("printer.why.stale"))
+        // Any other refusal keeps the printer's own words.
+        let own = try reply(#"{"ok":false,"reason":"refused","why":"other","message":"Door open"}"#)
+        XCTAssertEqual(own.sentence(for: .stop), L10n.format("printer.refused", "Door open"))
         let late = PrinterReply.failed("stale")
         XCTAssertTrue(late.sentence(for: .stop).hasPrefix("The printer was NOT stopped."))
         XCTAssertEqual(late.sentence(for: .resume), L10n.tr("printer.why.stale"))
