@@ -423,7 +423,8 @@ extension Shop {
     /// `byPhone`: a phone's send, whose role was judged where it arrived (the
     /// LAN gate, the relay), so this Mac's staff lock is not asked again.
     func sendToPrinter(_ file: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
-                       startGate: (@MainActor () -> String?)? = nil, byPhone: Bool = false) async -> SendOutcome {
+                       startGate: (@MainActor () -> String?)? = nil, byPhone: Bool = false,
+                       route: ForeignPrinter.Route = .sheet) async -> SendOutcome {
         guard let engine else { return .notSent }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             // Put under service or retired while the sheet was open: said,
@@ -442,7 +443,7 @@ extension Shop {
         // against what the printer holds, whoever called, and one the shared
         // rule BLOCKS (wrong material, a far colour, an empty head, too big)
         // goes nowhere. `SendPathsAreCheckedTests` keeps it the only door.
-        if let refused = await blockingCheck(file, on: machine, engine: engine) {
+        if let refused = await blockingCheck(file, on: machine, engine: engine, route: byPhone ? .phone : route) {
             printerProblem[machine.id] = refused
             sendNote = refused
             return .blocked(refused)
@@ -496,8 +497,14 @@ extension Shop {
     /// what the printer reported on its last poll (run-out heads marked), else
     /// what the shop recorded on the machine. The same question the Send sheet
     /// asks before it lets the button go.
-    func blockingCheck(_ file: URL, on machine: Machine, engine: KhaytEngine) async -> String? {
-        guard let findings = await sendFindings(file, on: machine, engine: engine),
+    func blockingCheck(_ file: URL, on machine: Machine, engine: KhaytEngine,
+                       route: ForeignPrinter.Route = .sheet) async -> String? {
+        // A file Khayt sliced itself, for another printer or for one nobody can tell.
+        if case .ownSlice(let sure) = route,
+           let refused = ForeignPrinter.refusal(sliced: await ForeignPrinter.sliced(file), for: machine, sure: sure, in: self) {
+            return refused
+        }
+        guard let findings = await sendFindings(file, on: machine, engine: engine, strict: route == .phone),
               let worst = findings.first(where: \.blocks) else { return nil }
         let line = SendChecks.line(worst, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine),
                                    words: words)
@@ -507,13 +514,24 @@ extension Shop {
     /// The shared rule's findings for `file` on `machine` (`lib/send-checks.js`): what
     /// `blockingCheck` and the phone's files list (`Shop+PhonePrinterSend`) read. Nil
     /// when the machine is not in the book or the rule could not be asked.
-    func sendFindings(_ file: URL, on machine: Machine, engine: KhaytEngine) async -> [KhaytEngine.SendFinding]? {
+    ///
+    /// `strict`: a send nobody sees the sheet for (a phone's): a file sliced for
+    /// another printer holds it, instead of warning.
+    func sendFindings(_ file: URL, on machine: Machine, engine: KhaytEngine, strict: Bool = false) async -> [KhaytEngine.SendFinding]? {
+        await sendCheck(file, on: machine, engine: engine, strict: strict)?.findings
+    }
+
+    /// The same, whole: the Send sheet also shows the size it judged.
+    func sendCheck(_ file: URL, on machine: Machine, engine: KhaytEngine, strict: Bool = false) async -> KhaytEngine.SendCheck? {
         guard let row = machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else { return nil }
         let read = await SendChecks.gcode(file)
         let loaded = SendToPrinterSheet.loaded(live: printers.readings[machine.id]?.status?.loaded,
                                                record: Shop.asObject(row)?["loaded"])
-        return (try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
-                                            wholeFile: read?.whole ?? false, machine: row, loaded: loaded))?.findings
+        guard let check = try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
+                                                      wholeFile: read?.whole ?? false, machine: row, loaded: loaded) else { return nil }
+        let names = await ForeignPrinter.sliced(file)
+        return check.judged(ForeignPrinter.verdict(names, for: machine, in: self), model: names.first,
+                            machineBed: SendToPrinterSheet.bed(machine), strict: strict)
     }
 
     /// Write onto a job that it went to `machineId` — `lib/print-runs.js`

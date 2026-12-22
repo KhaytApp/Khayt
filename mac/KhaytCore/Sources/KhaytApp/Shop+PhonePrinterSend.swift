@@ -180,7 +180,7 @@ extension Shop {
         var out: [JSONValue] = []
         for row in rows {
             var found: [KhaytEngine.SendFinding]?
-            if row.sendable, let url = urls[row.id] { found = await sendFindings(url, on: machine, engine: engine) }
+            if row.sendable, let url = urls[row.id] { found = await sendFindings(url, on: machine, engine: engine, strict: true) }
             out.append(Self.fileRowJSON(row, findings: found))
         }
         let why = phoneStartGate(machine)
@@ -292,7 +292,7 @@ extension Shop {
             let code = fit.code ?? "unsupported"
             return refuse(422, code, code == "wrong_kind" ? ["kind": fit.kind.map(JSONValue.string) ?? .null] : [:])
         }
-        let found = await sendFindings(url, on: machine, engine: engine) ?? []
+        let found = await sendFindings(url, on: machine, engine: engine, strict: true) ?? []
         if found.contains(where: \.blocks) {
             return refuse(422, "blocked", ["findings": .array(found.filter(\.blocks).map(Self.findingJSON))])
         }

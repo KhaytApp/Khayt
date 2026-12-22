@@ -33,6 +33,18 @@ struct SendToPrinterSheet: View {
     @State private var findings: [KhaytEngine.SendFinding] = []
     /// The same answer whole: the size the bed rows were judged on.
     @State private var check = KhaytEngine.SendCheck()
+    /// What the findings are about. Until it is this file on this printer, the
+    /// button waits: a start pressed before the warning shows is a start unwarned.
+    @State private var checkedFor = ""
+    /// Start was turned off because the file is for another printer.
+    @State private var startHeld = false
+    /// The model's own printer, against this one (`ForeignPrinter`).
+    @State private var projectIs: PrinterIdentity.Verdict = .same
+    @State private var projectModel = ""
+    /// The file and printer the shop ticked "this file is for it" about, where Khayt
+    /// cannot tell. Not a yes or no: it never carries over to another file or printer.
+    @State private var sureOf = ""
+    private var sure: Bool { !asking.isEmpty && sureOf == asking }
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
     /// Only one the sheet offers: a retired or under-service printer the job
@@ -70,7 +82,12 @@ struct SendToPrinterSheet: View {
                     }
                 }
                 Toggle(shop.words.callIt("mac.send_start"), isOn: $start)
-                if slicesFirst, let slicer = shop.defaultSlicer {
+                if startHeld { StartHeldLine(words: shop.words) }
+                if slicesFirst, projectIs != .same, let machine {
+                    ForeignProjectRows(verdict: projectIs, model: projectModel, printer: machine.name, words: shop.words,
+                                       sure: Binding(get: { sure }, set: { sureOf = $0 ? asking : "" }),
+                                       convert: converting(machine))
+                } else if slicesFirst, let slicer = shop.defaultSlicer {
                     Label(shop.words.callIt("mac.send_will_slice", ["name": .string(slicer.name)]),
                           systemImage: "square.stack.3d.up")
                         .font(TypeScale.body()).foregroundStyle(.secondary)
@@ -101,6 +118,8 @@ struct SendToPrinterSheet: View {
                               || shop.slicingFor != nil
                               // A stop, not a warning: the button stays off.
                               || (!slicesFirst && SendChecks.holds(findings))
+                              || checkedFor != asking
+                              || (slicesFirst && (projectIs == .other || (projectIs == .unknown && !sure)))
                               || !shop.printerAllows("send"))
             }
         }
@@ -123,6 +142,18 @@ struct SendToPrinterSheet: View {
         }
         .onChange(of: machineId) { _, _ in Task { await refit() } }
         .onChange(of: file) { _, _ in Task { await refit() } }
+    }
+
+    /// The file and printer on screen now.
+    private var asking: String { file.map { Shop.unsureKey($0, machineId) } ?? "" }
+
+    /// What "Convert It…" does: this job's model, for this printer. Nil: no button.
+    private func converting(_ machine: Machine) -> (() -> Void)? {
+        guard let file, let own = shop.convertible(file, for: job, to: machine) else { return nil }
+        return {
+            shop.clearQuestion()
+            Task { @MainActor in shop.openConverter(own.file, targetId: own.target) }
+        }
     }
 
     private func reason(_ fit: KhaytEngine.UploadFit) -> String? {
@@ -169,18 +200,25 @@ struct SendToPrinterSheet: View {
     /// recorded as loaded, simply has fewer findings.
     private func recheck() async {
         guard let file, let machine, let engine = shop.engine,
-              let row = shop.machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else {
+              shop.machineRows.contains(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else {
             findings = []; check = .init(); return
         }
-        let asked = (file, machine.id)
-        let read = await SendChecks.gcode(file)
-        let loaded = Self.loaded(live: shop.printers.readings[machine.id]?.status?.loaded, record: Shop.asObject(row)?["loaded"])
-        let found = (try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
-                                                 wholeFile: read?.whole ?? false, machine: row, loaded: loaded)) ?? .init()
+        let asked = asking
+        let found = await shop.sendCheck(file, on: machine, engine: engine) ?? .init()
+        let project = await ForeignPrinter.project(file)
         // The answer to a question the sheet has stopped asking is dropped.
-        guard asked.0 == self.file, asked.1 == machineId else { return }
+        guard asked == asking else { return }
         check = found
         findings = found.findings
+        projectModel = project?.first ?? ""
+        projectIs = project.map { ForeignPrinter.verdict($0, for: machine, in: shop) } ?? .same
+        // Sliced before, and the sliced file did not say whose it was.
+        if projectIs == .same, shop.unsureSends.contains(asked) { projectIs = .unknown }
+        // Sliced for another printer: it starts only if the shop turns that on now.
+        let foreign = findings.contains { $0.code == "sliced-for-other" }
+        if foreign, !startHeld { startHeld = true; start = false }
+        if !foreign, startHeld { startHeld = false; start = true }
+        checkedFor = asked
     }
 
     /// Asked again whenever the printer or the file changes.
@@ -215,13 +253,50 @@ struct SendToPrinterSheet: View {
         guard let file, !machineId.isEmpty else { return }
         let id = machineId
         let go = start
+        let said = sure
         shop.clearQuestion()
         // The job goes with it, so the job records the machine that ran it.
         let jobId = subject.id
         if slicesFirst {
-            Task { await shop.sliceAndSend(file, machineId: id, startPrint: go, jobId: jobId) }
+            Task { await shop.sliceAndSend(file, machineId: id, startPrint: go, jobId: jobId, sure: said) }
         } else {
             Task { await shop.sendToPrinter(file, machineId: id, startPrint: go, jobId: jobId) }
+        }
+    }
+}
+
+/// Why Start went off: the file was sliced for another printer.
+struct StartHeldLine: View {
+    let words: Words
+    var body: some View {
+        Text(words.callIt("mac.sf_start_off"))
+            .font(TypeScale.caption()).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A project for another printer: it is not sliced, and converting is offered. One
+/// nobody can tell about needs the shop's own word.
+struct ForeignProjectRows: View {
+    let verdict: PrinterIdentity.Verdict
+    let model: String
+    let printer: String
+    let words: Words
+    @Binding var sure: Bool
+    let convert: (() -> Void)?
+
+    var body: some View {
+        let said: [String: JSONValue] = ["name": .string(printer), "model": .string(model)]
+        VStack(alignment: .leading, spacing: 8) {
+            Label(words.callIt(verdict == .other ? "mac.sf_convert_first" : "mac.sf_unknown", said),
+                  systemImage: "exclamationmark.triangle")
+                .font(TypeScale.body()).foregroundStyle(Khayt.attention)
+                .fixedSize(horizontal: false, vertical: true)
+            if verdict == .unknown {
+                Toggle(words.callIt("mac.sf_sure", said), isOn: $sure)
+            } else if let convert {
+                Button(words.callIt("mac.sf_convert"), action: convert)
+            }
         }
     }
 }

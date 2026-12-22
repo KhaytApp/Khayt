@@ -78,7 +78,8 @@ extension Shop {
         return nil
     }
 
-    func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil) async {
+    func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
+                      sure: Bool = false) async {
         guard let engine else { return }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             if let gone = machines.first(where: { $0.id == machineId }) {
@@ -94,6 +95,13 @@ extension Shop {
         guard fit?.ok == true, type != "bambu" else {
             sendNote = words.callIt(type == "bambu" ? "mac.send_unsupported" : "mac.send_wrong_kind",
                                     ["kind": .string("gcode")])
+            return
+        }
+        // Whose project is it? One made for another printer is never sliced for this one.
+        if let refused = ForeignPrinter.refusal(project: await ForeignPrinter.project(model), for: machine,
+                                                sure: sure, in: self) {
+            printerProblem[machine.id] = refused
+            sendNote = refused
             return
         }
         guard let slicer = defaultSlicer,
@@ -182,7 +190,12 @@ extension Shop {
             // plate picture (`SlicerPicture`): the printer's screen and
             // Moonraker show it. A file that cannot take one goes without.
             await SlicerPicture.add(to: gcode, from: input.model, engine: engine)
-            await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId)
+            // Whose printer did the slicer make it for? Asked here too, to remember a file
+            // nobody can tell about; `sendToPrinter` is the stop.
+            if !sure, ForeignPrinter.verdict(await ForeignPrinter.sliced(gcode), for: machine, in: self) == .unknown {
+                unsureSends.insert(Self.unsureKey(model, machine.id))
+            }
+            await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId, route: .ownSlice(sure: sure))
         }
     }
 
