@@ -106,6 +106,35 @@ struct PhonePrinterSendVectorTests {
         #expect(PhonePrinterSend.lastFinishedByMachine(orders) == ["M-1": 1797757200000])
     }
 
+    @Test("how long a send is remembered: 30 days with a start, 24 hours without")
+    func kept() {
+        let cases = Self.section("kept")
+        #expect(cases.count >= 9)
+        for c in cases {
+            let e = Self.obj(c["entry"])
+            var at: Double?
+            if case .number(let ms)? = e["at"] { at = ms / 1000 }
+            guard case .number(let now)? = c["now"], case .bool(let want)? = c["expect"] else {
+                Issue.record("a case without now or expect"); continue
+            }
+            let got = PhonePrinterSend.remembers(start: e["start"] == .bool(true), at: at, now: now / 1000)
+            #expect(got == want, Comment(rawValue: Self.str(c["why"]) ?? ""))
+        }
+    }
+
+    @Test("a send that could not be written down is answered as the desktop answers it")
+    func notSaved() {
+        let cases = Self.section("notSaved")
+        #expect(!cases.isEmpty)
+        for c in cases {
+            #expect(c["status"] == .number(Double(PhonePrinterSend.notSavedStatus)))
+            let mine: JSONValue = .object(["ok": .bool(false), "reason": .string(PhonePrinterSend.notSavedReason),
+                                           "message": .string(PhonePrinterSend.notSavedMessage)])
+            #expect(c["answer"] == mine)
+            #expect(PhonePrinterSend.replyKey(mine) == Self.str(c["expect"]))
+        }
+    }
+
     @Test func replyKey() {
         for v in Self.section("replies") {
             #expect(PhonePrinterSend.replyKey(v["answer"]) == Self.str(v["expect"]), Comment(rawValue: "\(String(describing: v["answer"]))"))

@@ -230,7 +230,10 @@ extension Shop {
         }
         // NOT WRITTEN DOWN, NOT SENT: after a restart this Mac would not know the send,
         // and the phone's retry would print it a second time.
-        guard kept else { return refuse(503, PhoneSendLog.notSaved) }
+        guard kept else {
+            return refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason,
+                          ["message": .string(PhonePrinterSend.notSavedMessage)])
+        }
         if body.start, let relayedAt, now.timeIntervalSince(relayedAt) > Self.relayedStartMaxAge {
             return refuse(409, "stale")
         }
@@ -307,17 +310,9 @@ extension Shop {
 /// cannot say that it failed, and a send that cannot be written down is refused.
 @MainActor
 final class PhoneSendLog {
-    /// A send of the file only.
-    nonisolated static let keepFile: TimeInterval = 24 * 3600
-    /// A send that starts a print: a phone that asks again weeks later must not
-    /// print the job a second time.
-    nonisolated static let keepStart: TimeInterval = 30 * 24 * 3600
-    nonisolated static func keeps(start: Bool) -> TimeInterval { start ? keepStart : keepFile }
     nonisolated static let fileName = "mac-phone-printer-sends.json"
     /// Where the log was kept until beta.48; read once, then removed.
     nonisolated static let legacyKey = "phone.printerSends"
-    /// Why a send was refused when it could not be written down.
-    nonisolated static let notSaved = "not-saved"
 
     struct Entry: Codable, Equatable {
         let machineId: String
@@ -359,8 +354,9 @@ final class PhoneSendLog {
     private let memoryOnly: Bool
     private let legacy: UserDefaults?
     private var file: URL?
-    /// The file is there and could not be read: what it holds is not known, so
-    /// nothing may be sent and nothing is written over it.
+    /// The file is there and cannot be read, or holds something that is not a log
+    /// (Dev Hub, Dec 22): taken for an empty one it would forget every start in it,
+    /// so nothing is sent or written over it. It is asked again on the next use.
     private(set) var unreadable = false
 
     /// `memoryOnly`: the tests that are not about the file.
@@ -403,14 +399,14 @@ final class PhoneSendLog {
 
     func entry(_ sendId: String, now: Date) -> Entry? {
         guard let e = entries[sendId] else { return nil }
-        return now.timeIntervalSince1970 - e.at < Self.keeps(start: e.start) ? e : nil
+        return PhonePrinterSend.remembers(start: e.start, at: e.at, now: now.timeIntervalSince1970) ? e : nil
     }
 
     /// Whether the entry is on disk. When it is not, it is not held either.
     @discardableResult
     func put(_ sendId: String, _ entry: Entry) -> Bool {
         let now = entry.at
-        entries = entries.filter { now - $0.value.at < Self.keeps(start: $0.value.start) }
+        entries = entries.filter { PhonePrinterSend.remembers(start: $0.value.start, at: $0.value.at, now: now) }
         entries[sendId] = entry
         guard save() else {
             entries.removeValue(forKey: sendId)
@@ -440,14 +436,21 @@ final class PhoneSendLog {
         save()
     }
 
-    /// Whole-file and atomic. False when it is not on disk.
+    /// Whole-file: written beside it, flushed, then put in its place, so a power cut
+    /// leaves one or the other whole. False when it is not on disk.
     @discardableResult
     private func save() -> Bool {
         // lock: system — this Mac's own record of what phones sent; not the book
         if memoryOnly { return true }
         guard let file, !unreadable, let data = try? JSONEncoder().encode(entries) else { return false }
-        do { try data.write(to: file, options: .atomic) } catch { return false }
-        return true
+        let next = file.appendingPathExtension("tmp")
+        do {
+            try data.write(to: next)
+            let handle = try FileHandle(forWritingTo: next)
+            defer { try? handle.close() }
+            try handle.synchronize()
+        } catch { return false }
+        return rename(next.path, file.path) == 0
     }
 }
 

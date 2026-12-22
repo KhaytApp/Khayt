@@ -286,18 +286,32 @@ struct LanPhonePrinterSendTests {
         #expect(gone.entries.isEmpty, "not kept, so not claimed")
         #expect(!PhoneSendLog(legacy: nil).put(Self.sendId, entry))
 
-        // A file that cannot be read: not written over, and nothing is sent.
-        let bad = dir.appending(path: "bad.json")
-        try Data("{ cut off".utf8).write(to: bad)
-        let log = Self.logOn(bad)
+        // A file that is there and cannot be opened: nothing is sent, nothing is
+        // written over it, and it is asked again on the next use.
+        let file = dir.appending(path: "sends.json")
+        #expect(Self.logOn(file).put(Self.sendId, entry))
+        let held = try Data(contentsOf: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        let log = Self.logOn(file)
         #expect(log.unreadable)
-        #expect(!log.put(Self.sendId, entry))
-        #expect(try Data(contentsOf: bad) == Data("{ cut off".utf8))
+        #expect(!log.put("another-send-id-0001", entry))
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        #expect(try Data(contentsOf: file) == held)
+        log.keep(in: file)
+        #expect(!log.unreadable)
+        #expect(log.entry(Self.sendId, now: now) != nil)
+
+        // Contents that are not a log: the same, never taken for an empty one.
+        try Data("{ cut off".utf8).write(to: file)
+        let damaged = Self.logOn(file)
+        #expect(damaged.unreadable)
+        #expect(!damaged.put(Self.sendId, entry))
+        #expect(try Data(contentsOf: file) == Data("{ cut off".utf8))
 
         // In the route: the refusal comes before the machine, the job and the checks.
         let src = try #require(try SendPathsAreCheckedTests.sources()
             .first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
-        let refusal = try #require(src.range(of: "guard kept else { return refuse(503, PhoneSendLog.notSaved) }"))
+        let refusal = try #require(src.range(of: "return refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason"))
         let machine = try #require(src.range(of: "switch phoneSendMachine(machineId) {\n        case .failure(let r): return refuse("))
         let send = try #require(src.range(of: "await self.sendToPrinter("))
         #expect(refusal.lowerBound < machine.lowerBound && machine.lowerBound < send.lowerBound)

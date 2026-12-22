@@ -38,6 +38,26 @@ public enum PhonePrinterSend {
     public static let bodyKeys = ["sendId", "jobId", "file", "start"]
     public static let states = ["sending", "sent", "printing", "failed"]
 
+    // MARK: - How long a send is remembered
+
+    /// How long a send of the file alone is remembered.
+    public static let keepFile: Double = 24 * 3600
+    /// How long a send with a start is: a phone that asks again weeks later must
+    /// not start the print a second time.
+    public static let keepStart: Double = 30 * 24 * 3600
+
+    /// Whether a send made at `at` is still remembered at `now` (seconds; the lib's
+    /// `remembers`). With no readable time a start is remembered, a file alone is not.
+    public static func remembers(start: Bool, at: Double?, now: Double) -> Bool {
+        guard let at, at.isFinite else { return start }
+        return now - at < (start ? keepStart : keepFile)
+    }
+
+    /// The answer when the send could not be written down (the lib's `NOT_SAVED`).
+    public static let notSavedStatus = 500
+    public static let notSavedReason = "send-failed"
+    public static let notSavedMessage = "This computer could not save its record of the send, so it sent nothing to the printer. Check that its disk is not full, then send again."
+
     // MARK: - The files list
 
     /// What kind of file a name is (`printer-upload kindOf`): bgcode, 3mf, gcode, or nil.
