@@ -506,7 +506,11 @@ struct ConvertSheet: View {
         }
         guard mine == generation else { return }
         preview = first
-        if !first.ok { problem = first.error ?? words.callIt("conv.analyze_failed"); return }
+        if !first.ok {
+            problem = first.code != nil ? Converter.Failure(code: first.code, error: first.error).said(words)
+                : first.error ?? words.callIt("conv.analyze_failed")
+            return
+        }
         slotMap = Array(0..<(first.filaments?.count ?? 0))
         if spoolMachine.isEmpty || !shop.machinesWithLoadedSpools.contains(where: { $0.id == spoolMachine }) {
             spoolMachine = shop.machinesWithLoadedSpools.first?.id ?? ""

@@ -165,11 +165,17 @@ enum Converter {
         /// The file does not say which temperature belongs to which filament, so nothing
         /// is written (`unclear_filaments`). The rule's English, for the log.
         case unclearFilaments(String)
+        /// A Bambu with two nozzles, whose settings can't be written yet (`two_nozzles`).
+        case twoNozzles(String)
 
         /// The rule's refusal: by its code when the app has words for it.
         init(code: String?, error: String?) {
             let why = error ?? "the converter refused it"
-            self = code == "unclear_filaments" ? .unclearFilaments(why) : .refused(why)
+            self = switch code {
+            case "unclear_filaments": .unclearFilaments(why)
+            case "two_nozzles": .twoNozzles(why)
+            default: .refused(why)
+            }
         }
         /// A colour plan was asked for on a mesh too large to bring in.
         case meshTooBig(String, bytes: Int)
@@ -180,7 +186,7 @@ enum Converter {
             switch self {
             case .notOurs: return "Another app has this book open."
             case .unreadable(let why): return "Could not read the 3MF: \(why)"
-            case .refused(let why), .unclearFilaments(let why): return why
+            case .refused(let why), .unclearFilaments(let why), .twoNozzles(let why): return why
             case .meshTooBig(let name, let bytes):
                 // The SIZE and the NAME, because "too large" on its own is a
                 // wall. A shop told which member and how big it is can see
@@ -204,6 +210,7 @@ enum Converter {
             case .unreadable(let why): return words.callIt("mac.conv_err_unreadable", ["why": .string(why)])
             case .refused(let why): return why
             case .unclearFilaments: return words.callIt("conv.unclear_filaments")
+            case .twoNozzles: return words.callIt("conv.two_nozzles")
             case .meshTooBig(let name, let bytes):
                 return words.callIt("mac.conv_err_mesh_too_big", [
                     "name": .string(name),

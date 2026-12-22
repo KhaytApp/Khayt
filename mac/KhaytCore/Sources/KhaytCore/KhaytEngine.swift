@@ -2502,6 +2502,8 @@ public actor KhaytEngine {
             public let instructions: [Swap]?
         }
         public let ok: Bool
+        /// The rule's refusal of this printer, by its code: the sheet says why before Convert is pressed.
+        public var code: String? = nil
         public let error: String?
         public let flavour: String?
         public let filaments: [Filament]?
@@ -2556,6 +2558,11 @@ public actor KhaytEngine {
                   const generic = target.id === P.GENERIC.id;
                   const cross = P.isCrossEcosystem(a.flavour, target);
                   const fsCapable = !generic && P.fullSpectrumCapable(a.flavour, target, used);
+                  if (target.flavour === 'bambu' && !cross && P.twoNozzlesReady !== true) {
+                    // Asked of the conversion itself, the only place that knows which printers are held.
+                    const tried = MF.convertMembers(members.map((x) => Object.assign({}, x)), opts);
+                    if (!tried.ok && tried.code === 'two_nozzles') return { ok: false, code: tried.code, error: tried.error };
+                  }
                   const box = bounds || a.bounds || null;
                   let fs = null, bands = null;
                   if (plans && fsCapable) {
