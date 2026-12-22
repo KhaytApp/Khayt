@@ -144,12 +144,14 @@
     const ops = (operators || []).filter(o => o && o.active !== false);
     const owners = ops.filter(o => o.roleKey === 'owner');
     if (owners.length) return owners.find(o => o.pinHash) || owners[0];
-    if (ops.some(o => o.roleKey)) return null;
-    // A book from before access levels: the admin title the lock gave, in any
-    // language, then a title holding "admin", then the only person there is.
+    // Someone from before access levels goes by title, as lib/rbac.js roleFromLegacy
+    // reads it. If nobody here has a level yet, the title the lock gave comes first,
+    // in any language, and the only person there is counts.
     const title = o => String(o.role || '').trim().toLowerCase();
-    return ops.find(o => ADMIN_TITLES.includes(title(o))) || ops.find(o => title(o).includes('admin'))
-      || (ops.length === 1 ? ops[0] : null);
+    const old = ops.filter(o => !o.roleKey);
+    const admin = old.find(o => title(o).includes('admin')) || null;
+    if (old.length < ops.length) return admin;
+    return old.find(o => ADMIN_TITLES.includes(title(o))) || admin || (old.length === 1 ? old[0] : null);
   }
 
   function buildRecoveryCodeFile(code) {

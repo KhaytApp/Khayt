@@ -82,6 +82,10 @@ test('whose PIN the window asks for: the owner by role, in an old book by title,
   assert.equal(get([old('me', 'Boss')]), 'me', 'the only person there is');
   assert.equal(get([old('t', 'Technician'), old('s', 'Sales')]), null);
   assert.equal(get([]), null);
+  const staff = { id: 'n', role: 'Technician', roleKey: 'operator', pinHash: 'N' };
+  assert.equal(get([staff, old('a', 'Admin')]), 'a', 'an old owner beside staff added since');
+  assert.equal(get([helper, old('t', 'Technician')]), null);
+  assert.equal(get([staff, old('a', 'مدير')]), null, 'there it can be a real manager, as main reads it');
   const titles = new Function(`${body}; return ADMIN_TITLES;`)();
   assert.deepEqual([...titles].sort(), require('../lib/main/printer-permission.js').ADMIN_TITLES.map((x) => x.toLowerCase()).sort());
 });
