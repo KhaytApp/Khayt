@@ -1,5 +1,5 @@
 {
- "about": "Send to printer from a phone (docs/LAN_API.md: GET /api/printer/{machineId}/files, POST /api/printer/{machineId}/send, GET /api/printer/sends/{sendId}, and the same through the Cloud relay). lib/phone-printer-send.js holds these in JS; the native Mac and the iPhone hold themselves to this file. files: fileRows(printerType, files): sliced first, newest first, then models, by name; a file id that is not the computer’s own handle (a path) is never listed. body: readBody(body): start is false unless JSON true; anything loose is bad-body. start: startGate(machine, live, opts): null = a phone may start a print (Dev Hub, Dec 20: idle AND the bed said clear after its last print, on either road); upload-only has no gate. replies: replyKey(answer): the phone’s Localizable.strings key. kept: remembers(entry, now): a send with start is remembered for 30 days, a file alone for 24 hours, so a phone asking the same send again after a day never starts a second print (Dev Hub, Dec 22); times are milliseconds. notSaved: the answer when the computer cannot save the send to its log: refused before anything reaches the printer, in words today's phones already show (send-failed with its message). startActivity: startGate again, with live.lastActivityAt (ms), when the printer last changed what it was doing: a bed said clear before that, or with no such time, is bed-not-clear (review of Dec 22, H1). Its own section so a port can take it up in its own change. lastLook: refusedAtLastLook, how a send ends whose start is refused right before the bytes go or the print starts: a code of ours in `why`, never as the printer's words. Synthetic.",
+ "about": "Send to printer from a phone (docs/LAN_API.md: GET /api/printer/{machineId}/files, POST /api/printer/{machineId}/send, GET /api/printer/sends/{sendId}, and the same through the Cloud relay). lib/phone-printer-send.js holds these in JS; the native Mac and the iPhone hold themselves to this file. files: fileRows(printerType, files): sliced first, newest first, then models, by name; a file id that is not the computer’s own handle (a path) is never listed. body: readBody(body): start is false unless JSON true; anything loose is bad-body. start: startGate(machine, live, opts): null = a phone may start a print (Dev Hub, Dec 20: idle AND the bed said clear after its last print, on either road); upload-only has no gate. replies: replyKey(answer): the phone’s Localizable.strings key. kept: remembers(entry, now): a send with start is remembered for 30 days, a file alone for 24 hours, so a phone asking the same send again after a day never starts a second print (Dev Hub, Dec 22); times are milliseconds. notSaved: the answer when the computer cannot save the send to its log: refused before anything reaches the printer, in words today's phones already show (send-failed with its message). startActivity: startGate again, with live.lastActivityAt (ms), when the printer last changed what it was doing: a bed said clear before that, or with no such time, is bed-not-clear (review of Dec 22, H1). Its own section so a port can take it up in its own change. bedChanged: when something may last have reached the bed, changedAgo ms before the last of `readings` (everyMs apart, the state words as printers say them): what an app passes to startGate as live.lastActivityAt (lib/printer-poll-cache.js bedTouchedAt). lastLook: refusedAtLastLook, how a send ends whose start is refused right before the bytes go or the print starts: a code of ours in `why`, never as the printer's words. Synthetic.",
  "files": [
   {
    "why": "bambu",
@@ -1374,6 +1374,232 @@
     "reason": "start-refused",
     "why": "stale"
    }
+  }
+ ],
+ "bedChanged": [
+  {
+   "name": "the first answer counts",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 0
+  },
+  {
+   "name": "nothing since the first answer",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 60000
+  },
+  {
+   "name": "a print ended: the bed changed then",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "printing",
+     "progress": 98
+    },
+    {
+     "state": "printing",
+     "progress": 99
+    },
+    {
+     "state": "complete",
+     "progress": 100
+    },
+    {
+     "state": "complete",
+     "progress": 100
+    }
+   ],
+   "changedAgo": 30000
+  },
+  {
+   "name": "finished, then idle: nothing reached the bed by that",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "printing",
+     "progress": 99
+    },
+    {
+     "state": "FINISHED",
+     "progress": 100
+    },
+    {
+     "state": "IDLE",
+     "progress": 0
+    },
+    {
+     "state": "IDLE",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 60000
+  },
+  {
+   "name": "a failed print a person tidied away at the printer, then idle",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "printing",
+     "progress": 50
+    },
+    {
+     "state": "error",
+     "progress": 50
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 30000
+  },
+  {
+   "name": "cancelled, then idle with its progress reset",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "printing",
+     "progress": 50
+    },
+    {
+     "state": "cancelled",
+     "progress": 50
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 60000
+  },
+  {
+   "name": "printing, then straight to idle: a print ended",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "Printing",
+     "progress": 99
+    },
+    {
+     "state": "Operational",
+     "progress": 100
+    },
+    {
+     "state": "Operational",
+     "progress": 100
+    }
+   ],
+   "changedAgo": 30000
+  },
+  {
+   "name": "idle, its progress falls: a file was loaded, not printed",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "Operational",
+     "progress": 100
+    },
+    {
+     "state": "Operational",
+     "progress": 0
+    },
+    {
+     "state": "Operational",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 60000
+  },
+  {
+   "name": "idle, its progress climbs: a print nobody named",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "Operational",
+     "progress": 0
+    },
+    {
+     "state": "Operational",
+     "progress": 0
+    },
+    {
+     "state": "Operational",
+     "progress": 20
+    }
+   ],
+   "changedAgo": 0
+  },
+  {
+   "name": "idle to paused is a change",
+   "everyMs": 30000,
+   "readings": [
+    {
+     "state": "idle",
+     "progress": 0
+    },
+    {
+     "state": "paused",
+     "progress": 0
+    },
+    {
+     "state": "paused",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 30000
+  },
+  {
+   "name": "silence of over 90 s is a change",
+   "everyMs": 90001,
+   "readings": [
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 0
+  },
+  {
+   "name": "90 s is not",
+   "everyMs": 90000,
+   "readings": [
+    {
+     "state": "standby",
+     "progress": 0
+    },
+    {
+     "state": "standby",
+     "progress": 0
+    }
+   ],
+   "changedAgo": 90000
   }
  ]
 }

@@ -64,12 +64,18 @@ test('a new print this computer sent itself began by the end of its own send, no
   assert.equal(later.newPrintAt, T + 5000, 'kept while it goes on, across a missed poll');
 });
 
-test('a control carries when it was said: the oldest of its stamps, and one stamped a little ahead still runs', () => {
+for (const c of V.lateAnswer) test(`late answer: ${c.verb}`, () => assert.deepEqual(CPC.lateAnswer(c.verb), { status: c.status, body: c.body }));
+
+test('a control carries when it was said, and one stamped a little ahead still runs', () => {
   const now = Date.parse(V.now);
   const at = (s) => new Date(now + s * 1000).toISOString();
-  const read = (o) => CPC.read([{ id: 1, kind: 'cmd-printer', by: { role: 'owner', account: 'a' }, ciphertext: { id: 'c1', machineId: 'M1', verb: 'stop', at: at(o.sealed) }, at: at(o.at), receivedAt: at(o.received) }],
+  const read = (o) => CPC.read([{ id: 1, kind: 'cmd-printer', by: { role: 'owner', account: 'a' }, ciphertext: { id: 'c1', machineId: 'M1', verb: o.verb || 'stop', at: at(o.sealed) }, at: at(o.at), ...(o.received === undefined ? {} : { receivedAt: at(o.received) }) }],
     { open: (b) => b, now, handled: new Set() }).run[0];
-  assert.equal(read({ sealed: -20, at: -10, received: -5 }).saidAt, now - 20000);
+  assert.equal(read({ sealed: -20, at: -10, received: -5 }).saidAt, now - 5000, 'a Stop is as old as the server says');
+  assert.equal(read({ verb: 'resume', sealed: -20, at: -10, received: -5 }).saidAt, now - 20000, 'a Resume by its oldest stamp');
+  assert.equal(read({ sealed: -20, at: -10 }).saidAt, now - 20000, 'no server stamp: the older of the phone\'s');
+  assert.equal(read({ verb: 'resume', sealed: 6, at: 0 }).saidAt, -Infinity, 'a Resume stamped ahead, with nothing to check it by');
+  assert.equal(read({ verb: 'resume', sealed: 6, at: 6, received: -1 }).saidAt, now - 1000);
   assert.equal(read({ sealed: 6, at: 6, received: -1 }).saidAt, now - 1000, 'a phone whose clock is 6 s fast can still stop a print');
 });
 

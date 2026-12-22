@@ -207,9 +207,9 @@ test('H1: a print started outside a job (the touchscreen, a slicer, the printer 
   assert.deepEqual(w.uploads, [false]);
 }, CLEARED));
 
-test('H1: silence and moving progress count as a change too; none of them known is refused; "Bed is clear" said after lets it start', () => shop(async (w) => {
+test('H1: silence and rising progress count as a change too; none of them known is refused; "Bed is clear" said after lets it start', () => shop(async (w) => {
   for (const reading of [{ lastActivityAt: at('08:00:00'), unheardUntil: at('09:30:00') },
-    { lastActivityAt: at('08:00:00'), progressChangedAt: at('09:30:00') }, {}]) {
+    { lastActivityAt: at('08:00:00'), progressRoseAt: at('09:30:00') }, {}]) {
     w.reading = reading;
     assert.equal((await w.start().send('M1', w.body(true), 'device:x')).body.why, 'bed-not-clear', JSON.stringify(reading));
   }
@@ -230,13 +230,14 @@ test('H1: the look right before the bytes go asks the same of the reading it has
 }, CLEARED));
 
 /* M1: a Resume or Stop through Khayt Cloud that comes late. */
-test('M1: a late Stop or Resume is 409 stale and the printer hears nothing; Pause and the shop\'s Wi-Fi are not judged', () => shop(async (w) => {
+test('M1: a late Stop or Resume is refused and the printer hears nothing; Pause and the shop\'s Wi-Fi are not judged', () => shop(async (w) => {
   w.reading = { lastActivityAt: at('08:00:00') };
   const host = w.start();
   const said = (s) => ({ relayedAt: w.t - s * 1000, now: w.t });
   for (const [verb, s] of [['cancel', 61], ['resume', 41]]) {
     const r = await host.control('M1', verb, said(s));
-    assert.deepEqual([r.status, r.body], [409, { ok: false, reason: 'stale' }]);
+    assert.deepEqual([r.status, r.body.reason, r.body.why], [409, 'refused', 'stale']);
+    assert.ok(r.body.message, 'a phone with no word for it shows this');
   }
   assert.deepEqual(w.commands, []);
   await host.control('M1', 'pause', said(100));
@@ -249,13 +250,13 @@ test('M1: a Stop said before a new print was seen to begin leaves that print alo
   w.reading = { lastActivityAt: at('08:00:00') };                       // what this computer last knew
   w.fresh = { state: 'printing', lastUpdated: w.t, lastActivityAt: w.t, newPrintAt: w.t }; // what the printer says now
   const r = await w.start().control('M1', 'cancel', { relayedAt: w.t - 40000, now: w.t });
-  assert.equal(r.body.reason, 'stale');
+  assert.equal(r.body.why, 'stale');
   assert.deepEqual(w.commands, []);
   assert.equal(w.rechecks, 1, 'and asked again soon, so the next tap is judged by a kept reading');
   // A computer that has just woken: silence, or a pause since, never refuses a Stop.
   w.fresh = { state: 'printing', lastUpdated: w.t, lastActivityAt: w.t, unheardUntil: w.t };
   assert.equal((await w.start().control('M1', 'cancel', { relayedAt: w.t - 40000, now: w.t })).status, 200);
-  assert.equal((await w.start().control('M1', 'resume', { relayedAt: w.t - 30000, now: w.t })).body.reason, 'stale', 'a Resume it does');
+  assert.equal((await w.start().control('M1', 'resume', { relayedAt: w.t - 30000, now: w.t })).body.why, 'stale', 'a Resume it does');
   w.fresh = null;   // no answer: the 60 s alone
   assert.equal((await w.start().control('M1', 'cancel', { relayedAt: w.t - 40000, now: w.t })).status, 200);
 }));
@@ -270,7 +271,7 @@ test('M1: Pause, then Stop said before the Pause had run: the change is the Paus
   assert.deepEqual(w.commands, ['pause', 'cancel']);
   // The printer changed again much later, by someone else's hand: a Stop from before that is stale.
   w.t += 40000; w.reading = { lastActivityAt: w.t - 1000 };
-  assert.equal((await host.control('M1', 'resume', { relayedAt: w.t - 5000, now: w.t })).body.reason, 'stale');
+  assert.equal((await host.control('M1', 'resume', { relayedAt: w.t - 5000, now: w.t })).body.why, 'stale');
 }));
 
 /* A log whose contents are damaged (Dev Hub, Dec 22): it may hold a start, so it is not taken for empty. */
@@ -319,7 +320,7 @@ test('M1: a Resume whose printer is slow to answer is judged after the asking', 
   const t0 = w.t;
   w.onFresh = () => { w.t += 10000; };
   const r = await w.start().control('M1', 'resume', { relayedAt: t0 - 35000, now: t0 });
-  assert.equal(r.body.reason, 'stale');
+  assert.equal(r.body.why, 'stale');
   assert.deepEqual(w.commands, []);
 }));
 
@@ -347,3 +348,19 @@ test('M1: no fresh answer from the printer: a relayed Stop goes, a Resume does n
     tc.mock.timers.reset();
   });
 });
+
+test('R2: the time spent asking the printer is not added to a Stop\'s age', () => shop(async (w) => {
+  const t0 = w.t;
+  w.onFresh = () => { w.t += 5000; };
+  assert.equal((await w.start().control('M1', 'cancel', { relayedAt: t0 - 56000, now: t0 })).status, 200);
+  assert.deepEqual(w.commands, ['cancel']);
+}));
+
+test('R1: "Bed is clear" said while the printer read finished still holds when it goes idle', () => shop(async (w) => {
+  const POLL = require('../lib/printer-poll-cache.js');
+  let e = POLL.mergePollSuccess(null, { state: 'printing', progress: 99 }, at('08:58:00'));
+  e = POLL.mergePollSuccess(e, { state: 'complete', progress: 100 }, at('08:58:30'));
+  for (let s = at('08:59:00'); s < w.t; s += 60000) e = POLL.mergePollSuccess(e, { state: s < at('09:02:00') ? 'complete' : 'standby', progress: s < at('09:02:00') ? 100 : 0 }, s);
+  w.reading = { ...e, lastUpdated: w.t };   // the bed was said clear at 09:00
+  assert.equal((await w.start().send('M1', w.body(true), 'device:x')).status, 202);
+}, CLEARED));

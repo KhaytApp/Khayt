@@ -1,5 +1,5 @@
 {
-  "about": "lib/cloud-printer-commands.js read(), the Mac's CloudPrinterCommands.read. `plain` stands for the opened seal (null: it did not open). `at: \"ahead\"` is a send stamped more than 5 s ahead (-Infinity / distantPast). `late`: lateControl(), whether a relayed Resume, Stop or start is `409 stale`, asked right before the act (a start: before its upload begins; review of Dec 22, M1). Ages in ms: said (its oldest stamp), the printer's last change (null: not known), this computer's last phone command to that printer (null: none), and the last new print it SAW begin (null: none). A Stop reads the first and the last only: when it is not certain, a Stop goes through. `newPrint`: when a new print was seen to begin, `beganAgo` ms before the `after` answer, or null when none was (lib/printer-poll-cache.js newPrintAt; `before` and `after` are gapMs apart, with the state words as the printer says them; `between`: answers in between, evenly spaced).",
+  "about": "lib/cloud-printer-commands.js read(), the Mac's CloudPrinterCommands.read. `plain` stands for the opened seal (null: it did not open). `at: \"ahead\"` is a send stamped more than 5 s ahead (-Infinity / distantPast). `late`: lateControl(), whether a relayed Resume, Stop or start is `409 stale`, asked right before the act (a start: before its upload begins; review of Dec 22, M1). Ages in ms: said (its oldest stamp), the printer's last change (null: not known), this computer's last phone command to that printer (null: none), and the last new print it SAW begin (null: none). A Stop reads the first and the last only: when it is not certain, a Stop goes through. `newPrint`: when a new print was seen to begin, `beganAgo` ms before the `after` answer, or null when none was (lib/printer-poll-cache.js newPrintAt; `before` and `after` are gapMs apart, with the state words as the printer says them; `between`: answers in between, evenly spaced). `lateAnswer`: what a late Resume or Stop is answered. A Stop's ages are taken before the printer is asked (newPrintAgo is negative when the print was noticed during the asking); a Resume's after. `message` is the English one; an app may say it in its own language.",
   "now": "2026-12-21T10:00:00Z",
   "cases": [
     {
@@ -1005,33 +1005,6 @@
       "expect": true
     },
     {
-      "name": "stop, a new print was seen to begin after it was said",
-      "verb": "cancel",
-      "saidAgo": 40000,
-      "changedAgo": 10000,
-      "commandAgo": null,
-      "newPrintAgo": 10000,
-      "expect": true
-    },
-    {
-      "name": "stop, a new print seen at the very moment it was said: it is for that print",
-      "verb": "cancel",
-      "saidAgo": 10000,
-      "changedAgo": 10000,
-      "commandAgo": null,
-      "newPrintAgo": 10000,
-      "expect": false
-    },
-    {
-      "name": "stop, the new print was there before it was said: it is for that print",
-      "verb": "cancel",
-      "saidAgo": 10000,
-      "changedAgo": 30000,
-      "commandAgo": null,
-      "newPrintAgo": 30000,
-      "expect": false
-    },
-    {
       "name": "stop, the printer paused or resumed since, or was silent, or this is the first answer: it goes",
       "verb": "cancel",
       "saidAgo": 40000,
@@ -1050,15 +1023,6 @@
       "expect": false
     },
     {
-      "name": "stop, a new print after this computer's own command counts as much",
-      "verb": "cancel",
-      "saidAgo": 40000,
-      "changedAgo": 10000,
-      "commandAgo": 12000,
-      "newPrintAgo": 10000,
-      "expect": true
-    },
-    {
       "name": "stop, when it was said is not known",
       "verb": "cancel",
       "saidAgo": null,
@@ -1066,6 +1030,60 @@
       "commandAgo": null,
       "newPrintAgo": null,
       "expect": true
+    },
+    {
+      "name": "stop, a new print seen more than 15 s after it was said",
+      "verb": "cancel",
+      "saidAgo": 40000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": 24999,
+      "expect": true
+    },
+    {
+      "name": "stop, a new print seen 15 s after it was said: a slow clock or a late poll, so it is for that print",
+      "verb": "cancel",
+      "saidAgo": 40000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": 25000,
+      "expect": false
+    },
+    {
+      "name": "stop, a new print seen at the moment it was said",
+      "verb": "cancel",
+      "saidAgo": 10000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": 10000,
+      "expect": false
+    },
+    {
+      "name": "stop, the new print was there before it was said",
+      "verb": "cancel",
+      "saidAgo": 10000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": 30000,
+      "expect": false
+    },
+    {
+      "name": "stop, a new print noticed while the printer was being asked (after the age was taken)",
+      "verb": "cancel",
+      "saidAgo": 13000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": -3000,
+      "expect": true
+    },
+    {
+      "name": "stop, the same, said just before",
+      "verb": "cancel",
+      "saidAgo": 5000,
+      "changedAgo": null,
+      "commandAgo": null,
+      "newPrintAgo": -3000,
+      "expect": false
     }
   ],
   "newPrint": [
@@ -1592,6 +1610,79 @@
         }
       ],
       "beganAgo": 0
+    },
+    {
+      "name": "Duet says processing while it prints",
+      "before": {
+        "state": "idle",
+        "filename": "",
+        "progress": 0
+      },
+      "after": {
+        "state": "processing",
+        "filename": "vase.gcode",
+        "progress": 0
+      },
+      "gapMs": 30000,
+      "beganAgo": 0
+    },
+    {
+      "name": "progress read another way (layers, then bytes) is not a step back",
+      "before": {
+        "state": "printing",
+        "filename": "vase.gcode",
+        "progress": 12,
+        "progressSource": "layers"
+      },
+      "after": {
+        "state": "printing",
+        "filename": "vase.gcode",
+        "progress": 3,
+        "progressSource": "bytes"
+      },
+      "gapMs": 30000,
+      "beganAgo": null
+    },
+    {
+      "name": "SDCP: a fall in progress is never a new print",
+      "before": {
+        "type": "sdcp",
+        "state": "printing",
+        "filename": "vase.goo",
+        "progress": 40,
+        "progressSource": "layers"
+      },
+      "after": {
+        "type": "sdcp",
+        "state": "printing",
+        "filename": "vase.goo",
+        "progress": 1,
+        "progressSource": "layers"
+      },
+      "gapMs": 30000,
+      "beganAgo": null
+    }
+  ],
+  "lateAnswer": [
+    {
+      "verb": "cancel",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "reason": "refused",
+        "why": "stale",
+        "message": "The printer was NOT stopped. Your Stop arrived too late. If it still needs to stop, press Stop again."
+      }
+    },
+    {
+      "verb": "resume",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "reason": "refused",
+        "why": "stale",
+        "message": "Not resumed: it came too late, or the printer has changed since. Check the printer, then try again."
+      }
     }
   ]
 }
