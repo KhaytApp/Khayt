@@ -109,6 +109,45 @@
       "refused": false
     },
     {
+      "name": "an older order without a status is an ordered one",
+      "order": {},
+      "shown": {
+        "receivedSoFar": 0,
+        "status": "ordered"
+      },
+      "refused": false
+    },
+    {
+      "name": "shown without a status, and ordered now",
+      "order": {
+        "status": "ordered"
+      },
+      "shown": {
+        "receivedSoFar": 0
+      },
+      "refused": false
+    },
+    {
+      "name": "shown without a status, and received since",
+      "order": {
+        "receivedSoFar": 1000,
+        "status": "received"
+      },
+      "shown": {},
+      "refused": true
+    },
+    {
+      "name": "an empty status is a missing one",
+      "order": {
+        "status": ""
+      },
+      "shown": {
+        "receivedSoFar": 0,
+        "status": "ordered"
+      },
+      "refused": false
+    },
+    {
       "name": "an app that does not say what it showed is not checked",
       "order": {
         "receivedSoFar": 1000,
