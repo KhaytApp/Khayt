@@ -157,7 +157,9 @@ enum DeductAgain {
             }
         }
         out.fresh = reach.filter { ImportHold.row(out.book, $0) == ImportHold.row(baseline, $0) }
-        if again.isEmpty { out.entries = [amended(first, drop: stock(first), from: nil, stock: [], to: out.book, record: nil)] }
+        // Overruled, it has no stock left to give back: asked again, another
+        // job's draw on the same box read as its own, and it never settled.
+        if !again.contains(where: { $0.id == first.id }) { out.entries = [amended(first, drop: stock(first), from: nil, stock: [], to: out.book, record: nil)] }
         var touched: Set<String> = []
         for entry in again {
             let shelf = out.book

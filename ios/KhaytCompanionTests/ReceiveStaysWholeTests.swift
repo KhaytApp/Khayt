@@ -590,7 +590,7 @@ final class SplitReceiveRuleTests: XCTestCase {
         XCTAssertEqual(got.1, [])
         // Weighed since: made on grams that are not there, so named.
         let weighed = put(one, "inventory", rec("INV-1", rev: 12, ["weight": .number(777)]))
-        let scale = try XCTUnwrap(EditJournal.entry(for: BookEdit(.moveJob), before: one, after: weighed, seq: 2))
+        let scale = try XCTUnwrap(EditJournal.entry(for: BookEdit(.spoolRemaining), before: one, after: weighed, seq: 2))
         got = back(weighed, [first, scale])
         XCTAssertEqual(got.0, spool(upstream)); XCTAssertEqual(got.1, ["INV-1"])
         // Only stamped again, by a pull that kept it: nobody edited it (R3).
