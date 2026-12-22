@@ -766,7 +766,8 @@ struct BookWriter {
     /// (review Dec 2, L12). Two writes left a job whose request still read
     /// as waiting when the second failed, and a second Take made a second job.
     @discardableResult
-    func takeWaiting(id: String, draft: NewOrderDraft, machines: [MachineInfo], now: Date = Date()) throws -> [String: JSONValue] {
+    func takeWaiting(id: String, draft: NewOrderDraft, machines: [MachineInfo], owner: String? = nil,
+                     now: Date = Date()) throws -> [String: JSONValue] {
         struct NotWaiting: Error {}
         var made: [String: JSONValue] = [:]
         do {
@@ -780,8 +781,11 @@ struct BookWriter {
                 if case .array(let c)? = root["clients"] { clients = c }
                 var rows: [JSONValue] = []
                 if case .array(let r)? = root["printLog"] { rows = r }
-                var order = try Self.orderRecord(from: draft, settings: settings, machines: machines,
-                                                 existing: rows, clients: clients, now: now)
+                // It names the computer that numbers it, as any job made here
+                // does: without it, the job never got an invoice number.
+                var order = InvoiceOwner.mark(try Self.orderRecord(from: draft, settings: settings, machines: machines,
+                                                                   existing: rows, clients: clients, now: now),
+                                              owner: owner)
                 StoreWriter.stamp(&order)
                 made = order
                 rows.insert(.object(order), at: 0)

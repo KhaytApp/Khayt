@@ -3101,9 +3101,9 @@ final class KhaytAPIClient: ObservableObject {
         // One write, checked inside it, and off the main actor: a large book
         // froze the screen, and two writes could leave a job whose request
         // still read as waiting (review Dec 2, L12).
-        let writer = BookWriter(book: book), id = item.id, order = draft
+        let writer = BookWriter(book: book), id = item.id, order = draft, owner = invoiceNumberOwner
         do {
-            _ = try await OffMain.run { try writer.takeWaiting(id: id, draft: order, machines: machines) }
+            _ = try await OffMain.run { try writer.takeWaiting(id: id, draft: order, machines: machines, owner: owner) }
         } catch BookWriter.Refusal.notWaiting {
             throw KhaytAPIError.server(L10n.tr("intake.take.already"))
         }
@@ -3232,6 +3232,8 @@ final class KhaytAPIClient: ObservableObject {
         var dueDate: String?
         var priorityLevel: String
         var price: Double
+        /// The decimal places this job's money is written in (KWD has three).
+        var places = 2
     }
 
     func editState(orderId: String) async -> OrderEditState? {
@@ -3247,7 +3249,12 @@ final class KhaytAPIClient: ObservableObject {
         var price = 0.0
         if case .number(let n)? = o["price"] { price = n }
         let level = (try? await engine.priority(of: row)) ?? "normal"
-        return OrderEditState(dueDate: due, priorityLevel: level, price: price)
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = store["settings"] { settings = s }
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        return OrderEditState(dueDate: due, priorityLevel: level, price: price,
+                              places: BookWriter.moneyPlaces(order: o, settings: settings, clients: clients))
     }
 
     /// An edit to a job — `lib/order-edit.js` `applyJobEdit` through

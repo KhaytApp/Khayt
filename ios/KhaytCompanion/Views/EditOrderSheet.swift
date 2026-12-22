@@ -137,12 +137,12 @@ struct EditOrderSheet: View {
                 hasDue = start.dueDate != nil
                 if let d = start.dueDate, let date = Self.dayFormat.date(from: d) { due = date }
                 level = start.priorityLevel
-                price = Money.figure(start.price)
+                price = Money.figure(start.price, places: start.places)
                 if let quote = revising {
                     notes = quote.notes
                     invoiceNotes = quote.invoiceNotes
                     discount = Self.plain(quote.discountPct)
-                    shipping = Self.plain(quote.shippingCost)
+                    shipping = Self.plain(quote.shippingCost, places: start.places)
                 }
                 filled = true
             }
@@ -238,10 +238,18 @@ struct EditOrderSheet: View {
     }
 
     /// A figure as a box shows it to be edited: no grouping, no trailing zeros.
-    static func plain(_ n: Double) -> String {
+    static func plain(_ n: Double, places: Int = 2) -> String {
         guard n != 0 else { return "" }
         if n == n.rounded() { return String(Int(n)) }
-        return String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), n)
+        return String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), n)
+    }
+
+    /// Whether a figure was changed by hand. Measured from what the box SHOWED
+    /// when it opened, not from the record: a price kept to more places than
+    /// the box shows was sent back rounded when only the date was edited.
+    static func moved(_ typed: Double, from start: Double, shown: String) -> Bool {
+        let opened = shown.isEmpty ? 0 : PhoneCalculator.parse(shown) ?? start
+        return abs(typed - opened) > 0.000_001 && abs(typed - start) > 0.000_001
     }
 
     /// Only the fields that moved: a key left out is left alone by the rule.
@@ -250,7 +258,7 @@ struct EditOrderSheet: View {
         var out: [String: JSONValue] = [:]
         if due != start.dueDate { out["dueDate"] = due.map(JSONValue.string) ?? .null }
         if level != start.priorityLevel { out["priorityLevel"] = .string(level) }
-        if let price, abs(price - start.price) > 0.004 { out["price"] = .number(price) }
+        if let price, moved(price, from: start.price, shown: Money.figure(start.price, places: start.places)) { out["price"] = .number(price) }
         return out
     }
 
@@ -266,8 +274,8 @@ struct EditOrderSheet: View {
             let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
             return t.isEmpty ? 0 : PhoneCalculator.parse(t)
         }
-        if let d = figure(discount), abs(d - quote.discountPct) > 0.004 { out["discountPct"] = .number(d) }
-        if let s = figure(shipping), abs(s - quote.shippingCost) > 0.004 { out["shippingCost"] = .number(s) }
+        if let d = figure(discount), moved(d, from: quote.discountPct, shown: plain(quote.discountPct)) { out["discountPct"] = .number(d) }
+        if let s = figure(shipping), moved(s, from: quote.shippingCost, shown: plain(quote.shippingCost, places: start.places)) { out["shippingCost"] = .number(s) }
         if notes != quote.notes { out["notes"] = .string(notes) }
         if invoiceNotes != quote.invoiceNotes { out["invoiceNotes"] = .string(invoiceNotes) }
         return out
