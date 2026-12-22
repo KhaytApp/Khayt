@@ -3321,7 +3321,7 @@
  "mac.team_invited_no_mail": "Invitado {email}, pero Khayt Cloud no pudo enviar el correo. Pídele que se registre con esta dirección.",
  "mac.team_not_allowed": "Solo el propietario del taller o un gerente puede hacer eso.",
  "mac.team_remove": "Quitar",
- "mac.team_remove_body": "{email} pierde el acceso ahora, y se cierra la sesión de todos los dispositivos iniciados con esa cuenta.",
+ "mac.team_remove_body": "{email} pierde el acceso ahora, y se cierra la sesión de todos los dispositivos iniciados en Khayt Cloud con esa cuenta. Un teléfono vinculado a este Mac sigue funcionando en la Wi-Fi del taller: cierra también su sesión en «Teléfonos vinculados».",
  "mac.team_remove_title": "¿Quitar a este miembro?",
  "mac.team_role_manager": "Gerente",
  "mac.team_role_operator": "Operario",

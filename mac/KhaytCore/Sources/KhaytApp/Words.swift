@@ -2098,7 +2098,7 @@ final class Words {
         "mac.team_invited_no_mail": ["en": "Invited {email}, but Khayt Cloud could not send the email. Ask them to sign up with this address.", "ar": "تمت دعوة {email}، لكن سحابة خيط لم تتمكن من إرسال البريد. اطلب منهم التسجيل بهذا العنوان."],
         "mac.team_remove": ["en": "Remove", "ar": "إزالة"],
         "mac.team_remove_title": ["en": "Remove this member?", "ar": "إزالة هذا العضو؟"],
-        "mac.team_remove_body": ["en": "{email} loses access now, and every device signed in with that account is signed out.", "ar": "يفقد {email} الوصول الآن، ويُسجَّل خروج كل جهاز دخل بذلك الحساب."],
+        "mac.team_remove_body": ["en": "{email} loses access now, and every device signed in to Khayt Cloud with that account is signed out. A phone paired with this Mac still works on the shop’s Wi-Fi: sign it out under Paired phones too.", "ar": "يفقد {email} الوصول الآن، ويُسجَّل خروج كل جهاز دخل إلى سحابة خيط بذلك الحساب. أما الجوال المقترن بهذا الماك فيبقى يعمل على شبكة الورشة: سجّل خروجه من «الجوالات المقترنة» أيضًا."],
         "mac.team_not_allowed": ["en": "Only the shop’s owner or a manager can do that.", "ar": "لا يفعل ذلك إلا مالك الورشة أو مدير."],
         "mac.team_sign_in": ["en": "Sign in to Khayt Cloud to see your team.", "ar": "سجّل الدخول إلى سحابة خيط لترى فريقك."],
         "mac.devices_title": ["en": "Signed-in devices", "ar": "الأجهزة المسجّل دخولها"],

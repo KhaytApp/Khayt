@@ -3321,7 +3321,7 @@
  "mac.team_invited_no_mail": "Convite enviado a {email}, mas o Khayt Cloud não conseguiu enviar o e-mail. Peça que a pessoa se cadastre com este endereço.",
  "mac.team_not_allowed": "Somente o proprietário ou um gerente da loja pode fazer isso.",
  "mac.team_remove": "Remover",
- "mac.team_remove_body": "{email} perde o acesso agora, e todo dispositivo conectado com essa conta é desconectado.",
+ "mac.team_remove_body": "{email} perde o acesso agora, e todo dispositivo conectado ao Khayt Cloud com essa conta é desconectado. Um celular pareado com este Mac continua funcionando no Wi-Fi da oficina: desconecte-o também em “Celulares pareados”.",
  "mac.team_remove_title": "Remover este membro?",
  "mac.team_role_manager": "Gerente",
  "mac.team_role_operator": "Operador",

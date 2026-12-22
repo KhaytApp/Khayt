@@ -3321,7 +3321,7 @@
  "mac.team_invited_no_mail": "{email} eingeladen, aber Khayt Cloud konnte die E-Mail nicht senden. Bitten Sie die Person, sich mit dieser Adresse zu registrieren.",
  "mac.team_not_allowed": "Das kann nur der Inhaber oder ein Manager des Shops.",
  "mac.team_remove": "Entfernen",
- "mac.team_remove_body": "{email} verliert jetzt den Zugriff, und jedes mit diesem Konto angemeldete Gerät wird abgemeldet.",
+ "mac.team_remove_body": "{email} verliert jetzt den Zugriff, und jedes mit diesem Konto bei Khayt Cloud angemeldete Gerät wird abgemeldet. Ein mit diesem Mac gekoppeltes Telefon funktioniert im WLAN der Werkstatt weiter: Melden Sie es auch unter „Gekoppelte Telefone“ ab.",
  "mac.team_remove_title": "Dieses Mitglied entfernen?",
  "mac.team_role_manager": "Manager",
  "mac.team_role_operator": "Bediener",

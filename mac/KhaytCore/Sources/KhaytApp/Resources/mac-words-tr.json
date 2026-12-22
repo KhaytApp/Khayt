@@ -3321,7 +3321,7 @@
  "mac.team_invited_no_mail": "{email} davet edildi, ancak Khayt Cloud e-postayı gönderemedi. Onlardan bu adresle kaydolmalarını isteyin.",
  "mac.team_not_allowed": "Bunu yalnızca dükkânın sahibi veya bir yönetici yapabilir.",
  "mac.team_remove": "Kaldır",
- "mac.team_remove_body": "{email} şimdi erişimini kaybeder ve o hesapla oturum açmış her cihazın oturumu kapatılır.",
+ "mac.team_remove_body": "{email} şimdi erişimini kaybeder ve o hesapla Khayt Cloud’da oturum açmış her cihazın oturumu kapatılır. Bu Mac’le eşleştirilmiş bir telefon atölyenin Wi-Fi ağında çalışmaya devam eder: “Eşleşmiş telefonlar” bölümünden onun oturumunu da kapatın.",
  "mac.team_remove_title": "Bu üye kaldırılsın mı?",
  "mac.team_role_manager": "Yönetici",
  "mac.team_role_operator": "Operatör",

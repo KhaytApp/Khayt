@@ -3321,7 +3321,7 @@
  "mac.team_invited_no_mail": "{email} を招待しましたが、Khayt Cloudがメールを送信できませんでした。このアドレスでサインアップするよう、お伝えください。",
  "mac.team_not_allowed": "これを行えるのは、ショップのオーナーまたはマネージャーのみです。",
  "mac.team_remove": "削除",
- "mac.team_remove_body": "{email} は今すぐアクセスできなくなり、そのアカウントでサインインしているすべてのデバイスがサインアウトされます。",
+ "mac.team_remove_body": "{email} は今すぐアクセスできなくなり、そのアカウントで Khayt Cloud にサインインしているすべてのデバイスがサインアウトされます。この Mac とペアリング済みのスマートフォンは、店の Wi-Fi では引き続き使えます。「ペアリング済みのスマートフォン」でもサインアウトしてください。",
  "mac.team_remove_title": "このメンバーを削除しますか？",
  "mac.team_role_manager": "マネージャー",
  "mac.team_role_operator": "オペレーター",

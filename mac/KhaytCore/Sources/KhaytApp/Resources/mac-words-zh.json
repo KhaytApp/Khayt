@@ -3321,7 +3321,7 @@
  "mac.team_invited_no_mail": "已邀请 {email}，但 Khayt Cloud 无法发送电子邮件。请让对方使用此地址注册。",
  "mac.team_not_allowed": "只有店铺所有者或经理才能执行此操作。",
  "mac.team_remove": "移除",
- "mac.team_remove_body": "{email} 现在失去访问权限，使用该账户登录的所有设备都会被退出登录。",
+ "mac.team_remove_body": "{email} 现在失去访问权限，使用该账户登录 Khayt Cloud 的所有设备都会被退出登录。与这台 Mac 配对的手机在店内 Wi-Fi 上仍可使用：请在“已配对的手机”中也将其退出登录。",
  "mac.team_remove_title": "要移除此成员吗？",
  "mac.team_role_manager": "经理",
  "mac.team_role_operator": "操作员",

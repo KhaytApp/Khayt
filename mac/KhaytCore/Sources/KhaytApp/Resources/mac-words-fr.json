@@ -3321,7 +3321,7 @@
  "mac.team_invited_no_mail": "{email} invité, mais Khayt Cloud n’a pas pu envoyer l’e-mail. Demandez-lui de s’inscrire avec cette adresse.",
  "mac.team_not_allowed": "Seul le propriétaire de l’atelier ou un responsable peut faire cela.",
  "mac.team_remove": "Retirer",
- "mac.team_remove_body": "{email} perd l’accès maintenant, et chaque appareil connecté avec ce compte est déconnecté.",
+ "mac.team_remove_body": "{email} perd l’accès maintenant, et chaque appareil connecté à Khayt Cloud avec ce compte est déconnecté. Un téléphone associé à ce Mac fonctionne toujours sur le Wi-Fi de l’atelier : déconnectez-le aussi dans « Téléphones associés ».",
  "mac.team_remove_title": "Retirer ce membre ?",
  "mac.team_role_manager": "Responsable",
  "mac.team_role_operator": "Opérateur",

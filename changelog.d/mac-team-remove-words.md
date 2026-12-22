@@ -1,0 +1,1 @@
+- **Mac: removing someone from your team now says what it does not do.** Their phone, if it is paired with this Mac, keeps working on the shop’s Wi-Fi until you also sign it out under Paired phones.
