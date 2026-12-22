@@ -80,6 +80,10 @@ struct OrderDetailPage: View {
     @State private var voiding = false
     /// "Duplicate job" (Figma 455:372), built by the host (duplicate-job-lan.md).
     @State private var duplicating = false
+    /// The duplicate sheet asked for the list: this page closes after it.
+    @State private var lookForCopy = false
+    @EnvironmentObject private var ordersNav: OrdersNavigationState
+    @Environment(\.dismiss) private var closePage
     /// Send to printer (frame 563:3).
     @State private var sendingToPrinter = false
     @EnvironmentObject private var health: ConnectionHealth
@@ -321,10 +325,17 @@ struct OrderDetailPage: View {
         .sheet(isPresented: $sendingToPrinter) {
             SendToPrinterSheet(jobId: order.id, jobTitle: [order.reference, order.project].compactMap { $0 }.joined(separator: " · "),
                                jobMachineId: order.machineId, printers: sendPrinters,
-                               road: api.printerSendRoad(macInReach: health.macInReach))
+                               road: api.printerSendRoad(macInReach: health.macInReach),
+                               clearBed: api.sendBedClearer(macInReach: health.macInReach))
         }
-        .sheet(isPresented: $duplicating) {
-            DuplicateJobSheet(order: order, isQuote: isQuote, machines: machines, currency: currency)
+        .sheet(isPresented: $duplicating, onDismiss: {
+            guard lookForCopy else { return }
+            lookForCopy = false
+            closePage()
+            ordersNav.lookFor(quote: isQuote)
+        }) {
+            DuplicateJobSheet(order: order, isQuote: isQuote, machines: machines, currency: currency,
+                              lookForCopy: { lookForCopy = true })
                 .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $voiding) {

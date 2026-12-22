@@ -246,7 +246,7 @@ struct PaymentPlanSheet: View {
         return PaymentPlanRules.roundAt(max(0, paidAmount - paidRows), 3)
     }
 
-    private func money(_ n: Double) -> String { Money.text(n, sheet?.currency) }
+    private func money(_ n: Double) -> String { Money.text(n, sheet?.currency, places: sheet?.places ?? 2) }
 
     /// The shared catalogue's `{name}` placeholders, filled.
     static func fill(_ key: String, _ values: [String: String]) -> String {
@@ -432,7 +432,7 @@ private struct PlanRowRecorder: View {
             }
             .editsShop()
             .background(KhaytDesign.ground.ignoresSafeArea())
-            .navigationTitle(PaymentPlanSheet.fill("ppd.record_title", ["amount": Money.text(takes, currency)]))
+            .navigationTitle(PaymentPlanSheet.fill("ppd.record_title", ["amount": Money.text(takes, currency, places: places)]))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.cancel")) { dismiss() } }

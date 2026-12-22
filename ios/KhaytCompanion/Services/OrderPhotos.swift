@@ -119,7 +119,7 @@ extension KhaytAPIClient {
     /// Put a photo on the order's page. `bytes` must already be upright —
     /// `OrderPhotoPrep.upright` — because the cloud strips EXIF, orientation with it.
     func addOrderPhoto(token: String, bytes: Data) async throws -> OrderPhoto {
-        guard let cloud else { throw PhotoFailure.other(L10n.tr("cloud.signed_out")) }
+        guard let cloud = cloudShop else { throw PhotoFailure.other(cloudShopWords) }
         guard cloud.canWrite else { throw PhotoFailure.viewer }
         guard bytes.count <= Self.maxPhotoBytes else { throw PhotoFailure.tooLarge }
         var request = try CloudReader.request(
@@ -136,7 +136,7 @@ extension KhaytAPIClient {
     }
 
     func deleteOrderPhoto(token: String, id: String) async throws {
-        guard let cloud else { throw PhotoFailure.other(L10n.tr("cloud.signed_out")) }
+        guard let cloud = cloudShop else { throw PhotoFailure.other(cloudShopWords) }
         guard cloud.canWrite else { throw PhotoFailure.viewer }
         let request = try CloudReader.request(
             CloudReader.Connection(url: cloud.url, shopId: cloud.shopId, storedToken: ""),

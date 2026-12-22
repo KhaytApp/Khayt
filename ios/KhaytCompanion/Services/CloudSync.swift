@@ -48,6 +48,13 @@ struct CloudSync {
     /// (`withheldForMac`). With none, nothing would ever judge it, so the
     /// cloud's copy is taken and the loss said by name (`notKept`).
     var macPaired = true
+    /// The book came from a Mac this phone is no longer paired with, so its
+    /// waiting changes are that shop's (`pull`).
+    var editsAreAMacs = false
+    /// A Mac is paired and nobody has said on this phone that the shop signed
+    /// in to is the Mac's (`KhaytAPIClient.confirmCloudShop`): a first pull
+    /// that cannot tell asks, and adopts nothing (`Refusal.whichShop`).
+    var asksWhichShop = false
     /// Edits replaced with the cloud's copy, by name (no Mac to judge them).
     var notKeptNamed: ([BookReader.Dropped]) -> Void = { _ in }
     /// The edits a push held back for the Mac (empty when none).
@@ -89,6 +96,10 @@ struct CloudSync {
         /// The cloud's copy holds no orders, customers, spools or machines
         /// (`CompanionAPIRecordCount.core`), and the book does.
         case emptyShop
+        /// The two books cannot show they are one shop: the phone's names no
+        /// cloud shop and they do not carry the same book id. The person says
+        /// (Figma 589:2).
+        case whichShop(CloudShopQuestion)
     }
 
     enum Pushed: Equatable {
@@ -270,6 +281,15 @@ struct CloudSync {
             // book too, but its phone keeps what a manager's book holds.
             let owner = s.role == "owner"
             let taken = try await OffMain.run { BookScope.take(from: store, now: now, owner: owner) }
+            // Changes made for a Mac this phone is no longer paired with, on
+            // the first pull of a new sign-in: folded in, they would go up to
+            // this shop next. Only for the shop they were made in, so a book
+            // that cannot show it is the same one is asked about first.
+            if !override, editsAreAMacs, s.seenRev == nil, let current,
+               try await editsWait(), !Self.isSameShop(current, store, cloudShop: s.shopId) {
+                SyncDiagnostics.refused(.wrongShop, cloudShopId: s.shopId, at: now)
+                return (s, .refused(.wrongShop(macShop: "", email: nil)))
+            }
             // An empty copy over a book that holds something is data loss
             // whichever shop it is, so the same shop is refused it too.
             // "Empty" is the shop's core collections only (`core`): a new
@@ -278,6 +298,20 @@ struct CloudSync {
                CompanionAPIRecordCount.core(current) > 0 {
                 SyncDiagnostics.refused(.empty, cloudShopId: s.shopId, at: now)
                 return (s, .refused(.emptyShop))
+            }
+            // Two shops can carry one name, and nothing here says these books
+            // are one shop. Folded in, a wrong one replaces the Mac's book and
+            // takes this phone's next edits (review of Dec 22, M13). Asked
+            // with edits waiting too: they would go up in this same round.
+            if !override, asksWhichShop, s.seenRev == nil, let current,
+               CompanionAPIRecordCount.core(current) > 0,
+               !Self.isSameShop(current, store, cloudShop: s.shopId) {
+                SyncDiagnostics.refused(.unanswered, cloudShopId: s.shopId, at: now)
+                return (s, .refused(.whichShop(.init(
+                    here: .init(store: current, scope: book.scope()),
+                    cloud: .init(store: taken.store, scope: taken.taken),
+                    waiting: try await changesWaiting(),
+                    otherBook: Self.isOtherBook(current, store)))))
             }
             // "Use this shop instead" REPLACES the book, never folds into it:
             // the old shop's unsent and held edits must not be pushed into
@@ -295,7 +329,7 @@ struct CloudSync {
             // "Use this shop instead": the book is another shop's now. Edits
             // the old shop did not keep are not this shop's to report, and
             // the count so far goes with it (#2933 D3).
-            if override { switchedShop() } else if !lost.isEmpty { notKept(lost) }
+            if override { switchedShop() } else { try await say(lost) }
             // Every job came down: each is settled, as the desktop's first
             // pass over the whole book (a settled job is left as it is).
             await settleArrived(nil, now: now)
@@ -380,7 +414,7 @@ struct CloudSync {
             }
         }
         guard let folded else { throw CompanionBook.Failure.busy }
-        if !lost.isEmpty { notKept(lost) }
+        try await say(lost)
         await settleArrived(Self.arrivedJobs(forBook), now: now)
         s.seenRev = reply.rev
         SyncDiagnostics.record(.cloudDelta)
@@ -503,6 +537,31 @@ struct CloudSync {
 
     nonisolated static let secretMask = "__KHAYT_MASKED__"
 
+    /// Whether this phone holds changes that never reached a shop.
+    private func editsWait() async throws -> Bool { try await changesWaiting() != .nothing }
+
+    private func changesWaiting() async throws -> CloudShopQuestion.Waiting {
+        let held = try ImportHold.heldKeys(ImportHold.read(book)).count
+        // Nothing to compare the book with: it may hold some (#3547 F3).
+        guard case .held = book.readBaseline() else { return .init(unsent: nil, held: held) }
+        return .init(unsent: try await BookReader(book: book).pendingChanges()?.count ?? 0, held: held)
+    }
+
+    /// The two books SAY they are one shop: the phone's names this cloud shop,
+    /// or both carry the same book id. Not knowing is not the same shop.
+    nonisolated static func isSameShop(_ mine: [String: JSONValue], _ theirs: [String: JSONValue], cloudShop: String) -> Bool {
+        if let linked = linkedShop(mine).shopId { return linked == cloudShop }
+        guard let a = BookReader.bookId(mine), let b = BookReader.bookId(theirs) else { return false }
+        return a == b
+    }
+
+    /// Both carry a book id and they differ. Changes made in the one are never
+    /// folded into the other (`BookReader.OtherShopEdits`).
+    nonisolated static func isOtherBook(_ mine: [String: JSONValue], _ theirs: [String: JSONValue]) -> Bool {
+        guard let a = BookReader.bookId(mine), let b = BookReader.bookId(theirs) else { return false }
+        return a != b
+    }
+
     /// `.wrongShop` when the book names a shop and it is not `cloudShop`;
     /// nil when they match or the book names none.
     nonisolated static func shopRefusal(book store: [String: JSONValue], cloudShop: String) -> Refusal? {
@@ -571,6 +630,21 @@ struct CloudSync {
         return out
     }
 
+    /// What a fold took from this phone's edits, said; but a spool a finished
+    /// job drew from is drawn from again on the copy that came (`DeductAgain`).
+    private func say(_ lost: Set<String>) async throws {
+        let engine = engine
+        let again: DeductAgain.Done
+        do { again = try await DeductAgain.run(in: book, engine: { engine }) } catch {
+            // Said all the same, and nothing goes up this round.
+            if !lost.isEmpty { notKept(lost) }
+            throw error
+        }
+        let left = lost.subtracting(again.redone).subtracting(again.check.map(\.key))
+        if !left.isEmpty { notKept(left) }
+        if !again.check.isEmpty { notKeptNamed(again.check) }
+    }
+
     func push(_ session: CloudSession, holdsAGrant: Bool) async throws -> (CloudSession, Pushed) {
         guard session.canWrite else { return (session, .readOnly) }
         var (s, pulled) = try await pull(session)
@@ -578,7 +652,8 @@ struct CloudSync {
         // the other shop's, or none.
         if case .refused(let why) = pulled { return (s, .refused(why)) }
         guard holdsAGrant else { return (s, .heldForOwner) }
-        for attempt in 0..<2 {
+        var movedOnce = false, redrew = false
+        for _ in 0..<3 {
             guard let baseline = book.baseline() else { return (s, .nothingToSend) }
             // Measured from a snapshot, and that snapshot is what `markSynced`
             // records as sent: an edit made during the send stays pending.
@@ -606,7 +681,11 @@ struct CloudSync {
             // Only the Mac's own route refuses it and says so: it waits for
             // the Mac (Fable review of #3053, #1).
             // Only those edits: the rest go (Fable re-review of #3053).
-            let stale = Self.staleEdits(revs, baseline: baseline)
+            var stale = Self.staleEdits(revs, baseline: baseline)
+            // A job waits for the Mac with the stock it drew, never without.
+            if macPaired, !stale.isEmpty {
+                stale = PurchaseOrderBook.grown(stale, in: BookReader.sentKeys(of: outbox), journal: EditJournal.read(book))
+            }
             var sending = measured, payload = outbox
             if !stale.isEmpty {
                 if !macPaired {
@@ -634,7 +713,12 @@ struct CloudSync {
                     var notes = try book.baseRevs()
                     for key in stale { notes[key] = nil }
                     try book.writeBaseRevs(notes)
-                    notKeptNamed(named)
+                    // The stock a finished job drew is drawn again on the cloud's copy, and they go together.
+                    let engine = engine
+                    let again = try await DeductAgain.run(in: book, engine: { engine })
+                    let settled = again.redone.union(again.check.map(\.key))
+                    notKeptNamed(named.filter { !settled.contains($0.key) } + again.check)
+                    if !again.redone.isEmpty, !redrew { redrew = true; continue }
                 }
                 // Measured at the baseline, as `sendable` does: not sent, and
                 // `markSynced` does not move past them.
@@ -645,7 +729,7 @@ struct CloudSync {
             guard !payload.isEmpty else { return (s, macPaired && !stale.isEmpty ? .needsTheMac : .nothingToSend) }
             // The cloud may hold these edits from here (#3376 3): no Undo.
             // Not marked, not sent: the edits wait for the next round.
-            let attempted = try EditJournal.markAttempted(book)
+            let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: payload))
             do {
                 let sent: CloudWriter.Sent
                 do {
@@ -660,7 +744,8 @@ struct CloudSync {
                 try book.markSynced(sending, keepingNotesOf: macPaired ? stale : [])
                 s.seenRev = sent.rev
                 return (s, .sent(count: sent.count, rev: sent.rev))
-            } catch CloudWriter.Failure.moved where attempt == 0 {
+            } catch CloudWriter.Failure.moved where !movedOnce {
+                movedOnce = true
                 (s, pulled) = try await pull(s)
                 if case .refused(let why) = pulled { return (s, .refused(why)) }
             } catch CloudWriter.Failure.chainFull, CloudWriter.Failure.notAccepted {

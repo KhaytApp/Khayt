@@ -84,7 +84,7 @@ extension KhaytAPIClient {
 
     /// The vault, opened with this phone's cloud session, or nil signed out.
     private func vaultParts() -> (client: VaultClient, keys: VaultKeys)? {
-        guard let cloud, let keys = try? VaultKeys(shopDek: cloud.dek) else { return nil }
+        guard let cloud = cloudShop, let keys = try? VaultKeys(shopDek: cloud.dek) else { return nil }
         let connection = CloudReader.Connection(url: cloud.url, shopId: cloud.shopId, storedToken: "")
         let client = VaultClient(connection: connection, token: cloud.token,
                                  fetch: { try await CloudReader.session.data(for: $0) })
@@ -98,7 +98,7 @@ extension KhaytAPIClient {
 
     func vaultState() async -> PhoneVaultState {
         if isSampleShop { return SampleVault.state }
-        guard let parts = vaultParts() else { return .signedOut }
+        guard let parts = vaultParts() else { return cloud == nil ? .signedOut : .problem(cloudShopWords) }
         do {
             let usage = try await parts.client.usage()
             var rows: [VaultClient.FeedFile] = []

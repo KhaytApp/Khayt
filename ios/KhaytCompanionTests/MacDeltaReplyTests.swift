@@ -60,7 +60,7 @@ final class MacDeltaReplyTests: XCTestCase {
 
     private func bookWithOneEdit() throws {
         let shop: [String: JSONValue] = [
-            "settings": .object(["currency": .string("SAR")]),
+            "settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
             "wasteLog": .array([]),
         ]
         try book.replace(with: shop, scope: nil)
@@ -88,7 +88,7 @@ final class MacDeltaReplyTests: XCTestCase {
     /// phone pulls the Mac's book there and then and compares what it changed.
     private func bookWithOneClientEdit() throws -> [String: JSONValue] {
         try book.replace(with: [
-            "settings": .object(["currency": .string("SAR")]),
+            "settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
             "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara"), "notes": .string("blue"),
                                         "rev": .number(1)])]),
         ], scope: nil)
@@ -100,7 +100,7 @@ final class MacDeltaReplyTests: XCTestCase {
     }
 
     private func macHolds(_ record: [String: JSONValue]) throws {
-        let store: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]),
+        let store: [String: JSONValue] = ["settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
                                           "clients": .array([.object(record)])]
         let taken = BookScope.take(from: store)
         DeltaMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
@@ -158,7 +158,7 @@ final class MacDeltaReplyTests: XCTestCase {
         var key = Data(count: 32)
         _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
         let fake = CloudSyncTests.FakeCloud(dek: key)
-        try fake.setBase(["settings": .object(["currency": .string("SAR")]), "clients": .array([.object(record)])], rev: 1)
+        try fake.setBase(["settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]), "clients": .array([.object(record)])], rev: 1)
         let api = client()
         api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
                                             dek: key, role: role, seenRev: nil))
@@ -210,20 +210,20 @@ final class MacDeltaReplyTests: XCTestCase {
             return r
         }
         try book.replace(with: [
-            "settings": .object(["currency": .string("SAR")]),
+            "settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
             "clients": .array([.object(row("C-1", "blue", rev: 1)), .object(row("C-2", "blue", rev: 1))]),
         ], scope: nil)
         for id in ["C-1", "C-2"] { try book.updateRecord(.test, collection: "clients", id: id) { $0["notes"] = .string("red") } }
         let firstNewer = row("C-1", "green", rev: 9)
         let secondOnMac = row("C-2", "green", rev: 1, at: "2099-01-01T00:00:00.000Z")
-        let taken = BookScope.take(from: ["settings": .object(["currency": .string("SAR")]),
+        let taken = BookScope.take(from: ["settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
                                           "clients": .array([.object(firstNewer), .object(secondOnMac)])])
         DeltaMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
         DeltaMac.reply = #"{"applied":0,"skipped":2,"removed":0,"dropped":0}"#
         var key = Data(count: 32)
         _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
         let fake = CloudSyncTests.FakeCloud(dek: key)
-        try fake.setBase(["settings": .object(["currency": .string("SAR")]),
+        try fake.setBase(["settings": .object(["currency": .string("SAR"), "bookId": .string("bk-1")]),
                           "clients": .array([.object(firstNewer), .object(row("C-2", "blue", rev: 1))])], rev: 1)
         let api = client()
         api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",

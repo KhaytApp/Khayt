@@ -63,9 +63,9 @@ enum EditJournal {
         /// the edit made of it (a stage), for the row's words.
         var name: String?
         var detail: String?
-        let before: [Key: Slot]
+        var before: [Key: Slot]
         /// The fingerprint of each record as written. Nil: the edit removed it.
-        let after: [Key: String?]
+        var after: [Key: String?]
         /// The edit created this job (a new job, a request taken): undoing it
         /// is deleting it, so the delete rule decides.
         var created: [Key]
@@ -79,12 +79,20 @@ enum EditJournal {
         /// A send carried it, or may have (the Mac may hold it even though
         /// the baseline never moved: a reply lost). Never undone (#3376 3).
         var attempted: Bool? = nil
+        /// Each record as this edit left it, without its stamps
+        /// (`EditJournal.content`). Nil: written by an earlier build.
+        var content: [Key: String]? = nil
 
         /// No Undo: a money kind, a kind this build does not know, or a money
         /// field changed.
         var isMoney: Bool { money ?? true || (bookEdit?.isMoney ?? true) }
         var bookEdit: BookEdit.Kind? { BookEdit.Kind(rawValue: kind) }
-        var keys: Set<Key> { Set(after.keys) }
+        /// Every record the edit touched, one it removed included. Read off
+        /// `before`, which has always named them all: a journal written by an
+        /// earlier build left the removed ones out of `after`.
+        var keys: Set<Key> { Set(before.keys) }
+        /// The fingerprint of `key` as this edit left it. Nil: it removed it.
+        func wrote(_ key: Key) -> String? { after[key] ?? nil }
     }
 
     static let maxEntries = 400
@@ -192,6 +200,15 @@ enum EditJournal {
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    /// The same without `rev` and `updatedAt`: what a person can change. A
+    /// pull that keeps this phone's copy stamps it again and edits nothing.
+    static func content(_ value: JSONValue) -> String {
+        guard case .object(var o) = value else { return fingerprint(value) }
+        o["rev"] = nil
+        o["updatedAt"] = nil
+        return fingerprint(.object(o))
+    }
+
     /// What one write changed, as an entry (nil when it changed nothing).
     static func entry(for edit: BookEdit, before: [String: JSONValue], after: [String: JSONValue],
                       seq: Int, now: Date = Date()) -> Entry? {
@@ -203,9 +220,14 @@ enum EditJournal {
             let a = was[key], b = now0[key]
             if a?.value == b?.value { continue }
             slots[key] = Slot(value: a?.value, index: a?.index)
-            prints[key] = b.map { fingerprint($0.value) }
+            // `updateValue`, so a removed record is kept as a nil: assigned
+            // through the subscript, the nil took the key out instead.
+            prints.updateValue(b.map { fingerprint($0.value) }, forKey: key)
         }
         guard !slots.isEmpty else { return nil }
+        let contents = Dictionary(uniqueKeysWithValues: slots.keys.compactMap { key in
+            now0[key].map { (key, content($0.value)) }
+        })
         let absent = Set(after.keys).subtracting(before.keys).sorted()
         let created = slots.filter { $0.key.hasPrefix("printLog/") && $0.value.value == nil }.map(\.key).sorted()
         // A job edited (not made, not removed): judged by the fields it changed.
@@ -215,7 +237,7 @@ enum EditJournal {
         }
         var entry = Entry(id: UUID().uuidString.lowercased(), seq: seq, at: now, kind: edit.kind.rawValue,
                           subject: edit.subject, name: nil, detail: nil, before: slots, after: prints, created: created,
-                          absent: absent.isEmpty ? nil : absent, money: money, attempted: nil)
+                          absent: absent.isEmpty ? nil : absent, money: money, attempted: nil, content: contents)
         let subjectRecord: [String: JSONValue]? = {
             let keys = slots.keys.sorted()
             let pick = keys.first { k in edit.subject.map { k.hasSuffix("/" + $0) } ?? false } ?? keys.first { !$0.hasPrefix("@") && !$0.hasPrefix("tombstones/") }
@@ -308,6 +330,15 @@ enum EditJournal {
         }
     }
 
+    /// `entry` as it reads now, in the place of the one with its id.
+    static func replace(_ entry: Entry, in book: CompanionBook) {
+        _ = try? change(book) { all in
+            guard let at = all.firstIndex(where: { $0.id == entry.id }) else { return false }
+            all[at] = entry
+            return true
+        }
+    }
+
     /// Take out `ids` (undone, or no longer waiting).
     static func remove(_ ids: Set<String>, from book: CompanionBook) {
         guard !ids.isEmpty else { return }
@@ -318,20 +349,27 @@ enum EditJournal {
         }
     }
 
-    /// Before a send goes: every entry in the journal may now be on the Mac,
-    /// whatever the baseline says after (a reply lost). Returns the entries
-    /// newly marked, so a send that provably never left can take it back.
+    /// Before a send goes: every entry with a record in it may now be on the
+    /// Mac, whatever the baseline says after (a reply lost). Returns the
+    /// entries newly marked, so a send that provably never left can take it back.
+    ///
+    /// `carrying`: the `collection/id` of everything in the payload
+    /// (`BookReader.sentKeys`). An edit this send holds back (a purchase order
+    /// on the cloud road, one waiting for the Mac or the owner, the next
+    /// batch) has gone nowhere and keeps its Undo. An entry over something the
+    /// payload cannot name (a list kept whole, `@…`) is marked: closed.
     ///
     /// Throws when the mark cannot be kept (disk full, the file locked or
     /// unreadable): the caller does NOT send, so no edit goes out unmarked
     /// and Undo cannot open on one the Mac may hold (Dev Hub, #3376). The
     /// edits stay waiting and the next round tries again.
     @discardableResult
-    static func markAttempted(_ book: CompanionBook) throws -> Set<String> {
+    static func markAttempted(_ book: CompanionBook, carrying sent: Set<Key>) throws -> Set<String> {
         var marked = Set<String>()
         do {
             try change(book, strict: true) { all in
-                for i in all.indices where all[i].attempted != true {
+                for i in all.indices where all[i].attempted != true
+                    && all[i].keys.contains(where: { sent.contains($0) || $0.hasPrefix("@") }) {
                     all[i].attempted = true
                     marked.insert(all[i].id)
                 }
@@ -387,10 +425,7 @@ enum EditJournal {
     /// Whether every record `entry` touched still is what it wrote.
     static func untouched(_ entry: Entry, in local: [String: JSONValue]) -> Bool {
         let here = records(local)
-        for (key, print) in entry.after {
-            let now = here[key].map { fingerprint($0.value) }
-            if now != print { return false }
-        }
+        for key in entry.keys where here[key].map({ fingerprint($0.value) }) != entry.wrote(key) { return false }
         return true
     }
 
@@ -481,10 +516,10 @@ enum EditJournal {
         guard let baseline else { return false }
         let there = records(baseline)
         for key in entry.keys {
-            let chain = (entries.filter { $0.seq < entry.seq && $0.after[key] != nil } + [entry])
+            let chain = (entries.filter { $0.seq < entry.seq && $0.before[key] != nil } + [entry])
                 .sorted { $0.seq < $1.seq }
             for (a, b) in zip(chain, chain.dropFirst()) {
-                guard let wrote = a.after[key], wrote == b.before[key]?.value.map(fingerprint) else { return false }
+                guard a.wrote(key) == b.before[key]?.value.map(fingerprint) else { return false }
             }
             guard let first = chain.first?.before[key] else { return false }
             if there[key].map({ fingerprint($0.value) }) != first.value.map(fingerprint) { return false }
@@ -504,7 +539,7 @@ enum EditJournal {
         for entry in entries {
             // Delivered whole: the baseline holds every record as it wrote it.
             let delivered = there.map { there in
-                entry.after.allSatisfy { key, print in there[key].map { fingerprint($0.value) } == print }
+                entry.keys.allSatisfy { key in there[key].map { fingerprint($0.value) } == entry.wrote(key) }
             } ?? false
             if delivered || entry.keys.isDisjoint(with: waiting) { out.gone.insert(entry.id) } else { live.append(entry) }
         }

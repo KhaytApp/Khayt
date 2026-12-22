@@ -14,6 +14,8 @@ final class BookEditDoorTests: XCTestCase {
     static let syncFiles: Set<String> = [
         "CompanionBook.swift", "CompanionBook+SyncRecovery.swift",
         "BookReader.swift", "CloudSync.swift", "KhaytAPIClient.swift", "KhaytAPIClient+ImportOnce.swift",
+        // A finish drawn again inside a sync: it rewrites its own journal entry.
+        "DeductAgain.swift",
     ]
 
     /// Every app, widget and extension source file, with its comment lines left out.
