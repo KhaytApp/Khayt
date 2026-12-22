@@ -84,7 +84,12 @@ enum EditJournal {
         /// field changed.
         var isMoney: Bool { money ?? true || (bookEdit?.isMoney ?? true) }
         var bookEdit: BookEdit.Kind? { BookEdit.Kind(rawValue: kind) }
-        var keys: Set<Key> { Set(after.keys) }
+        /// Every record the edit touched, one it removed included. Read off
+        /// `before`, which has always named them all: a journal written by an
+        /// earlier build left the removed ones out of `after`.
+        var keys: Set<Key> { Set(before.keys) }
+        /// The fingerprint of `key` as this edit left it. Nil: it removed it.
+        func wrote(_ key: Key) -> String? { after[key] ?? nil }
     }
 
     static let maxEntries = 400
@@ -203,7 +208,9 @@ enum EditJournal {
             let a = was[key], b = now0[key]
             if a?.value == b?.value { continue }
             slots[key] = Slot(value: a?.value, index: a?.index)
-            prints[key] = b.map { fingerprint($0.value) }
+            // `updateValue`, so a removed record is kept as a nil: assigned
+            // through the subscript, the nil took the key out instead.
+            prints.updateValue(b.map { fingerprint($0.value) }, forKey: key)
         }
         guard !slots.isEmpty else { return nil }
         let absent = Set(after.keys).subtracting(before.keys).sorted()
@@ -387,10 +394,7 @@ enum EditJournal {
     /// Whether every record `entry` touched still is what it wrote.
     static func untouched(_ entry: Entry, in local: [String: JSONValue]) -> Bool {
         let here = records(local)
-        for (key, print) in entry.after {
-            let now = here[key].map { fingerprint($0.value) }
-            if now != print { return false }
-        }
+        for key in entry.keys where here[key].map({ fingerprint($0.value) }) != entry.wrote(key) { return false }
         return true
     }
 
@@ -481,10 +485,10 @@ enum EditJournal {
         guard let baseline else { return false }
         let there = records(baseline)
         for key in entry.keys {
-            let chain = (entries.filter { $0.seq < entry.seq && $0.after[key] != nil } + [entry])
+            let chain = (entries.filter { $0.seq < entry.seq && $0.before[key] != nil } + [entry])
                 .sorted { $0.seq < $1.seq }
             for (a, b) in zip(chain, chain.dropFirst()) {
-                guard let wrote = a.after[key], wrote == b.before[key]?.value.map(fingerprint) else { return false }
+                guard a.wrote(key) == b.before[key]?.value.map(fingerprint) else { return false }
             }
             guard let first = chain.first?.before[key] else { return false }
             if there[key].map({ fingerprint($0.value) }) != first.value.map(fingerprint) { return false }
@@ -504,7 +508,7 @@ enum EditJournal {
         for entry in entries {
             // Delivered whole: the baseline holds every record as it wrote it.
             let delivered = there.map { there in
-                entry.after.allSatisfy { key, print in there[key].map { fingerprint($0.value) } == print }
+                entry.keys.allSatisfy { key in there[key].map { fingerprint($0.value) } == entry.wrote(key) }
             } ?? false
             if delivered || entry.keys.isDisjoint(with: waiting) { out.gone.insert(entry.id) } else { live.append(entry) }
         }

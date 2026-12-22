@@ -474,3 +474,70 @@ final class EditJournalTests: XCTestCase {
         XCTAssertFalse(try waiting())
     }
 }
+
+/// A record an edit REMOVED is one of the records it touched. The journal
+/// left it out, so an undo of a delete was not checked against it, and the
+/// Sync sheet counted it as an earlier change nobody could account for.
+final class EditJournalRemovalTests: XCTestCase {
+    private typealias Store = [String: JSONValue]
+
+    private func spool(_ id: String, _ grams: Double, rev: Double = 2) -> JSONValue {
+        .object(["id": .string(id), "remaining": .number(grams), "rev": .number(rev)])
+    }
+    private var shop: Store { ["inventory": .array([spool("S-1", 800), spool("S-2", 500)])] }
+    private var deleted: Store {
+        ["inventory": .array([spool("S-2", 500)]),
+         "tombstones": .array([.object(["id": .string("S-1"), "collection": .string("inventory"), "rev": .number(2)])])]
+    }
+    private func entry(_ kind: BookEdit.Kind, _ before: Store, _ after: Store, _ seq: Int) throws -> EditJournal.Entry {
+        try XCTUnwrap(EditJournal.entry(for: BookEdit(kind, "S-1"), before: before, after: after, seq: seq))
+    }
+    private func states(_ entries: [EditJournal.Entry], _ local: Store, _ baseline: Store) -> EditJournal.Listing {
+        EditJournal.listing(entries, local: local, baseline: baseline, keeps: { _ in nil })
+    }
+
+    func testARemovedRecordIsNamedAndSurvivesTheFile() throws {
+        let made = try entry(.deleteSpool, shop, deleted, 1)
+        for e in [made, try JSONDecoder().decode(EditJournal.Entry.self, from: JSONEncoder().encode(made))] {
+            XCTAssertEqual(e.keys, ["inventory/S-1", "tombstones/inventory:S-1"])
+            XCTAssertEqual(e.after.keys.contains("inventory/S-1"), true)
+            XCTAssertEqual(e.wrote("inventory/S-1"), nil)
+        }
+        let listed = states([made], deleted, shop)
+        XCTAssertEqual(listed.rows.map(\.state), [.undoable])
+        XCTAssertEqual(listed.earlier, 0, "the deleted spool is this edit's, not an earlier change")
+        XCTAssertEqual(EditJournal.restoring(made, in: deleted), shop)
+        XCTAssertEqual(states([made], deleted, deleted).gone, [made.id], "sent")
+    }
+
+    func testADeleteIsNotUndoneOverTheMacsNewerSpool() throws {
+        let made = try entry(.deleteSpool, shop, deleted, 1)
+        // The Mac printed 300 g off it since: undoing would put 800 g back.
+        let mac: Store = ["inventory": .array([spool("S-1", 500, rev: 3), spool("S-2", 500)])]
+        XCTAssertEqual(states([made], deleted, mac).rows.map(\.state), [.sent])
+        // And its copy came down into this book.
+        var back = deleted
+        back["inventory"] = mac["inventory"]
+        XCTAssertEqual(EditJournal.untouched(made, in: back), false)
+    }
+
+    func testAnEditUnderADeleteWaitsForTheDelete() throws {
+        let weighed: Store = ["inventory": .array([spool("S-1", 700, rev: 3), spool("S-2", 500)])]
+        let first = try entry(.spoolRemaining, shop, weighed, 1)
+        let second = try entry(.deleteSpool, weighed, deleted, 2)
+        XCTAssertEqual(states([first, second], deleted, shop).rows.map(\.state), [.undoable, .laterFirst(second.at)])
+    }
+
+    /// A journal an earlier build wrote has no `after` for the removed record.
+    func testAnEarlierBuildsEntryIsJudgedTheSame() throws {
+        let made = try entry(.deleteSpool, shop, deleted, 1)
+        let json = String(decoding: try JSONEncoder().encode(made), as: UTF8.self)
+        XCTAssertEqual(json.contains(#""inventory\/S-1":null"#), true)
+        let old = json.replacingOccurrences(of: #""inventory\/S-1":null,"#, with: "").replacingOccurrences(of: #","inventory\/S-1":null"#, with: "")
+        let read = try JSONDecoder().decode(EditJournal.Entry.self, from: Data(old.utf8))
+        XCTAssertEqual(read.after.keys.contains("inventory/S-1"), false)
+        XCTAssertEqual(read.keys, made.keys)
+        XCTAssertEqual(states([read], deleted, shop).rows.map(\.state), [.undoable])
+        XCTAssertEqual(states([read], deleted, shop).earlier, 0)
+    }
+}
