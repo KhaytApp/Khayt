@@ -195,7 +195,7 @@ extension BookWriter {
         }
         let sentence = words[key] ?? english[key] ?? words["js.refused_other"] ?? english["js.refused_other"] ?? code
         let cur = Self.jobCurrency(order: c.before, settings: c.settings, clients: c.clients)
-        return sentence.replacingOccurrences(of: "{over}", with: Money.text(over ?? 0, cur))
+        return sentence.replacingOccurrences(of: "{over}", with: Money.text(over ?? 0, cur, places: c.places))
     }
 
     /// The draft saved onto a copy of the job (`applyPlan`), as the dialog saves first.
