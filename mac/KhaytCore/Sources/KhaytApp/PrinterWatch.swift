@@ -375,6 +375,90 @@ final class PrinterWatch {
         // before it closed, and their first new answer read as that print's end.
         readings = [:]
         pollCache = [:]
+        silentUntil = [:]
+        ourTalkEnded = [:]
+        phoneCommandedAt = [:]
+        newPrintAt = [:]
+        newPrints = [:]
+        bedMovedAt = [:]
+    }
+
+    // MARK: - When a printer last changed what it was doing
+
+    /// A silence longer than this may hide a print that began and ended in it.
+    nonisolated static let silenceFor: TimeInterval = 90
+    /// The first answer after such a silence (this Mac asleep, the printer or the
+    /// network away), or one that could not be folded into `pollCache`.
+    private var silentUntil: [Machine.ID: Date] = [:]
+    /// When this Mac last stopped sending to or commanding a printer. The poll steps
+    /// aside meanwhile, and that is not a silence: this Mac was talking to it.
+    private var ourTalkEnded: [Machine.ID: Date] = [:]
+    /// When a phone's Pause, Resume or Stop last went to a printer from this Mac.
+    private(set) var phoneCommandedAt: [Machine.ID: Date] = [:]
+
+    /// When a new print was last SEEN to begin (`PrinterNewPrint`): all that refuses a Stop.
+    private(set) var newPrintAt: [Machine.ID: Date] = [:]
+
+    private var newPrints: [Machine.ID: PrinterNewPrint] = [:]
+
+    private func noteNewPrint(_ id: Machine.ID, _ status: KhaytEngine.PrinterStatus, now: Date) {
+        let said = PrinterNewPrint.Reading(state: status.state, filename: status.filename, progress: Double(status.progress),
+                                           progressSource: status.progressSource, type: status.type)
+        if let began = newPrints[id, default: PrinterNewPrint()].hear(said, at: now, talkEnded: ourTalkEnded[id]) {
+            newPrintAt[id] = began
+        }
+    }
+
+    func phoneCommandSent(_ id: Machine.ID, at: Date = Date()) { phoneCommandedAt[id] = at }
+
+    /// The silence before `now`, if there was one: since the last answer, or since
+    /// this Mac last finished talking to it.
+    private func noteSilence(_ id: Machine.ID, now: Date) {
+        guard let heard = readings[id]?.lastOkAt else { return }
+        let last = max(heard, ourTalkEnded[id] ?? heard)
+        if now.timeIntervalSince(last) > Self.silenceFor { silentUntil[id] = now }
+    }
+
+    /// Around an upload or a command (`commanding`).
+    func talkBegan(_ id: Machine.ID, at: Date = Date()) { noteSilence(id, now: at) }
+    func talkEnded(_ id: Machine.ID, at: Date = Date()) { ourTalkEnded[id] = at }
+
+    private func cached(_ id: Machine.ID, _ key: String) -> Date? {
+        guard case .object(let o)? = pollCache[id], case .number(let ms)? = o[key], ms.isFinite else { return nil }
+        return Date(timeIntervalSince1970: ms / 1000)
+    }
+
+    /// When this printer last changed what it was doing (`printer-poll-cache`
+    /// `lastActivityAt`: its first answer since this Mac began watching counts), or
+    /// came back from a silence. Nil: not known.
+    func lastChangedAt(_ id: Machine.ID) -> Date? {
+        guard let activity = cached(id, "lastActivityAt") else { return nil }
+        return max(activity, silentUntil[id] ?? activity)
+    }
+
+    /// When something may last have reached this printer's bed: its first answer, a
+    /// change of what it was doing, or progress that ROSE (a print started outside
+    /// Khayt can climb under an idle word). What "Bed is clear" must be later than.
+    func bedChangedAt(_ id: Machine.ID) -> Date? {
+        guard let moved = bedMovedAt[id] else { return nil }
+        return max(moved, silentUntil[id] ?? moved)
+    }
+    private var bedMovedAt: [Machine.ID: Date] = [:]
+
+    /// Finished, or an error, then idle is not a change here (the rebuild's review, R1):
+    /// nothing reaches the bed by it, and a person who cleared it before said so in time.
+    /// Progress falls back to 0 on that same step, so only a rise counts.
+    private func noteBed(_ id: Machine.ID, before: JSONValue, after: JSONValue, now: Date) {
+        func field(_ v: JSONValue, _ key: String) -> JSONValue? {
+            if case .object(let o) = v { return o[key] }; return nil
+        }
+        func number(_ v: JSONValue) -> Double? {
+            if case .number(let n)? = field(v, "progress") { return n }; return nil
+        }
+        let was = field(before, "activityClass"), next = field(after, "activityClass")
+        let emptied = (was == .string("finished") || was == .string("person")) && next == .string("idle")
+        let rose = (number(after) ?? 0) > (number(before) ?? 0)
+        if bedMovedAt[id] == nil || (was != next && !emptied) || rose { bedMovedAt[id] = now }
     }
 
     /// The edge into a finished print, for the printer's own photo.
@@ -399,7 +483,10 @@ final class PrinterWatch {
 
     /// Fold one answered poll in, and write the book only if a job just ended.
     private func capture(_ machineId: String, status: KhaytEngine.PrinterStatus,
-                         shop: Shop) async {
+                         shop: Shop, now: Date = Date()) async {
+        // Not folded in: what it changed is not known, so it counts as a change.
+        var folded = false
+        defer { if !folded { silentUntil[machineId] = now } }
         guard let engine = shop.engine else { return }
         // Through JSON rather than by hand: `PrinterStatus` is `Codable` for
         // exactly this, and a status assembled field by field here would drop
@@ -417,9 +504,11 @@ final class PrinterWatch {
             Task { await shop.printEnded(machine, edge: edge) }
         }
         let before = pollCache[machineId] ?? .object([:])
-        guard let after = try? await engine.mergePoll(previous: before, status: row, now: Date())
+        guard let after = try? await engine.mergePoll(previous: before, status: row, now: now)
         else { return }
         pollCache[machineId] = after
+        noteBed(machineId, before: before, after: after, now: now)
+        folded = true
         // A WRITE PER POLL WOULD BE A WRITE EVERY TEN SECONDS, per machine, for
         // a cache that changes when a print ENDS. The module answers "did a job
         // just finish" itself, so the book is touched at most once per job.
@@ -580,6 +669,12 @@ final class PrinterWatch {
         for id in ids {
             if readings[id] != nil { readings[id] = nil; forgot = true }
             pollCache[id] = nil
+            silentUntil[id] = nil
+            ourTalkEnded[id] = nil
+            phoneCommandedAt[id] = nil
+            newPrintAt[id] = nil
+            newPrints[id] = nil
+            bedMovedAt[id] = nil
             finishCamera.forget(id)
             // The alert module's memory too, or a printer back in service
             // starts with an offline count or a stall clock from before.
@@ -711,9 +806,12 @@ final class PrinterWatch {
     func commanding<T>(_ machine: Machine, shop: Shop,
                                  _ command: () async throws -> T) async throws -> T {
         let engine = shop.engine
+        talkBegan(machine.id)
         let token = try? await engine?.pollYieldBegin(machine.id)
         let result: Result<T, Error>
         do { result = .success(try await command()) } catch { result = .failure(error) }
+        // Only when it answered: a printer that did not was silent all the while.
+        if case .success = result { talkEnded(machine.id) }
         try? await engine?.pollYieldEnd(machine.id, token: token ?? nil)
         pollSoon(machine, shop: shop)
         return try result.get()
@@ -781,7 +879,7 @@ final class PrinterWatch {
 
     /// What one ask came back with: the status, or the sentence that says
     /// why there is none.
-    private enum Heard: Sendable {
+    enum Heard: Sendable {
         case status(KhaytEngine.PrinterStatus)
         case problem(String, code: String, http: Int?)
     }
@@ -813,11 +911,14 @@ final class PrinterWatch {
     }
 
     /// Write down what one machine said, and act on it.
-    private func record(_ machine: Machine, _ answer: Heard, shop: Shop) async {
+    /// `now` is the tests' to say.
+    func record(_ machine: Machine, _ answer: Heard, shop: Shop, now: Date = Date()) async {
         switch answer {
         case .status(let heard):
             let loadedBefore = readings[machine.id]?.status?.loaded ?? []
-            let now = Date()
+            // Before the reading is replaced, so no gate can see the new one without it.
+            noteSilence(machine.id, now: now)
+            noteNewPrint(machine.id, heard, now: now)
             // Counted down from the last whole-percent step, not climbing between
             // them (TimeLeftAnchor; the desktop's poll cache does the same).
             var status = heard
@@ -840,11 +941,11 @@ final class PrinterWatch {
             // AFTER the reading is recorded, because a shop looking at the
             // screen should not wait on a store write to see its printer's
             // progress move. This is the only thing that notices a job ending.
-            await capture(machine.id, status: status, shop: shop)
+            await capture(machine.id, status: status, shop: shop, now: now)
         case .problem(let why, let code, let http):
             let before = readings[machine.id]?.consecutiveFailures ?? 0
             let last = readings[machine.id]?.status ?? readings[machine.id]?.lastGood
-            readings[machine.id] = Reading(status: nil, problem: why, at: Date(),
+            readings[machine.id] = Reading(status: nil, problem: why, at: now,
                                            consecutiveFailures: before + 1, lastGood: last,
                                            lastOkAt: readings[machine.id]?.lastOkAt,
                                            problemCode: code, httpStatus: http)
@@ -1512,6 +1613,7 @@ final class PrinterWatch {
 
     /// Put a reading in place, for a test that has no printer to ask.
     func setReadingForTesting(_ id: Machine.ID, _ reading: Reading) { readings[id] = reading }
+    func forgetReadingForTesting(_ id: Machine.ID) { readings[id] = nil; pollCache[id] = nil; silentUntil[id] = nil }
 
     /// And take them away again. The snapshot runner puts readings in place to
     /// photograph a screen that needs them, then photographs a dozen more —
