@@ -193,6 +193,7 @@
   "conv.plate_saved": "Placa {n} guardada como 3MF propio.",
   "conv.plate_pick_title": "Elige una placa",
   "conv.plate_too_large": "Este archivo es demasiado grande para convertirlo de una vez. Si tiene varias placas, elige una en la lista de placas para convertirla o guardarla por separado.",
+  "conv.unclear_filaments": "Este archivo tiene más temperaturas que filamentos y no indica cuál corresponde a cada uno, así que no se convirtió nada. Ábrelo en el laminador del que procede, guárdalo de nuevo y convierte el archivo nuevo.",
   "conv.filament": "Filamento",
   "conv.other_eco": "Otros ecosistemas · se guarda como 3MF genérico",
   "conv.cross_note": "Ecosistema distinto: guardamos un 3MF genérico limpio (se conservan geometría y colores). Ábrelo en el laminador de {t} y selecciona {t}.",

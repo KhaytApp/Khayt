@@ -581,6 +581,7 @@
   /** A refusal from the engine, in the maker's language where we have it. */
   function convertErrorText(r) {
     if (r && r.code === 'too_large') return tf('conv.plate_too_large', 'This file is too large to convert in one piece. If it has several plates, pick one in the plate list to convert or save it on its own.');
+    if (r && r.code === 'unclear_filaments') return t('conv.unclear_filaments');
     return (r && r.error) || (t('conv.failed') || 'Conversion failed.');
   }
   /* ---------------- end one plate ---------------- */
@@ -1136,7 +1137,7 @@
         } catch (e) { toast(String((e && e.message) || e), 'error'); if (btn) { btn.disabled = false; } return false; }
         if (r && r.refused === 'spool-match' && typeof modal._spoolRefused === 'function') modal._spoolRefused(r.error); // SPOOL MATCH
         if (r && r.canceled) { if (btn) { btn.disabled = false; btn.textContent = t('conv.convert') || 'Convert & save…'; } return false; }
-        if (!r || !r.ok) { toast(convertErrorText(r), 'error', r && r.code === 'too_large' ? 7000 : undefined); if (btn) { btn.disabled = false; } return false; }
+        if (!r || !r.ok) { toast(convertErrorText(r), 'error', r && r.code ? 7000 : undefined); if (btn) { btn.disabled = false; } return false; }
         const rep = r.report || {};
         for (const w of (rep.warnings || [])) toast((_bdr ? '' : '⚠ ') + w, 'warning', 5200);
 
@@ -1241,7 +1242,7 @@
         }
       } else if (stat) {
         stat.textContent = `✕ ${(t('conv.batch_fail') || 'failed')}`; stat.className = 'conv-batch-stat fail'; stat.dataset.i = i;
-        stat.title = (r && r.error) || '';
+        stat.title = r ? convertErrorText(r) : '';
       }
     }
     } finally {
