@@ -38,6 +38,32 @@ public enum PhonePrinterSend {
     public static let bodyKeys = ["sendId", "jobId", "file", "start"]
     public static let states = ["sending", "sent", "printing", "failed"]
 
+    // MARK: - How long a send is remembered
+
+    /// How long a send of the file alone is remembered.
+    public static let keepFile: Double = 24 * 3600
+    /// How long a send with a start is: a phone that asks again weeks later must
+    /// not start the print a second time.
+    public static let keepStart: Double = 30 * 24 * 3600
+
+    /// Whether a send made at `at` is still remembered at `now` (seconds; the lib's
+    /// `remembers`). With no readable time a start is remembered, a file alone is not.
+    public static func remembers(start: Bool, at: Double?, now: Double) -> Bool {
+        guard let at, at.isFinite else { return start }
+        return now - at < (start ? keepStart : keepFile)
+    }
+
+    /// The answer when the send could not be written down (the lib's `NOT_SAVED`).
+    public static let notSavedStatus = 500
+    public static let notSavedReason = "send-failed"
+    /// Its `why`, for a phone to say in the shop's language: the log could not be
+    /// written, or its contents are damaged and it must be cleared.
+    public static let whyNotSaved = "not-saved"
+    public static let whyLogDamaged = "log-damaged"
+    /// The list is there and cannot be read (locked, no permission).
+    public static let whyLogUnreadable = "log-unreadable"
+    public static let notSavedMessage = "This computer could not save its record of the send, so it sent nothing to the printer. Check that its disk is not full, then send again."
+
     // MARK: - The files list
 
     /// What kind of file a name is (`printer-upload kindOf`): bgcode, 3mf, gcode, or nil.
@@ -222,7 +248,8 @@ public enum PhonePrinterSend {
     /// or `bed-unknown`. The bed rule is auto-dispatch `bedState`; a printer that
     /// clears its own bed passes it. `busy`: the computer is sending to or
     /// commanding it now (`not-idle`). A print STARTED after the last clear is on
-    /// the bed (`lastStartedByMachine`), finished or not.
+    /// the bed (`lastStartedByMachine`), finished or not. `live["lastActivityAt"]`
+    /// (ms): when the printer last changed what it was doing, for any reason.
     public static func startGate(machine: [String: JSONValue], live: [String: JSONValue],
                                  lastFinishedByMachine: [String: Double],
                                  lastStartedByMachine: [String: Double] = [:], busy: Bool = false) -> String? {
@@ -231,6 +258,14 @@ public enum PhonePrinterSend {
         if machine["clearsOwnBed"] == .bool(true) { return nil }
         // An idle printer is never "finished", so bedState's ended-print branch does not apply.
         guard let cleared = parseMs(string(machine["bedClearedAt"])) else { return "bed-unknown" }
+        // WHATEVER THE PRINTER DID SINCE (the beta.48 review's HIGH, Dec 22): a print
+        // started from the printer card, a slicer or the touchscreen is on no job, and
+        // a printer that goes back to idle after it says nothing. The clear counts
+        // only when it was said after the printer last changed what it was doing.
+        // No known time of change is not known to be clear.
+        guard case .number(let changed)? = live["lastActivityAt"], changed.isFinite, cleared > changed else {
+            return "bed-not-clear"
+        }
         var finished: [Double] = []
         if let t = parseMs(string(live["lastFinishedAt"])) { finished.append(t) }
         if let t = parseMs(string(machine["lastFinishedAt"])) { finished.append(t) }

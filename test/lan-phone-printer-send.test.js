@@ -528,7 +528,7 @@ test('main.js runs the relay through the same host, with the live printers\' ses
 
 test('the damaged list of sends: main says so, and clears it only for whoever may sign a phone out', async () => {
   const p = path.join(tmp, 'phone-sends.json');
-  assert.deepEqual(await handlers.get('hub:phone-sends-state')(), { damaged: false });
+  assert.deepEqual(await handlers.get('hub:phone-sends-state')(), { damaged: false, unreadable: false });
   assert.deepEqual(await handlers.get('hub:phone-sends-clear')(), store.settings.operatorLockEnabled
     ? { ok: false, error: 'not_permitted' } : { ok: false }, 'nobody signed in, or nothing to clear');
   assert.ok(fs.existsSync(p), 'the list is still there');

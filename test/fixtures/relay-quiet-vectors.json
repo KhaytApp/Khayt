@@ -1,0 +1,102 @@
+{
+  "about": "When a computer answers a phone's relayed command (lib/main/cloud-printer-relay.js whenToAnswer): 'now'; 'later', a failure held so that a computer beside the printer can report its success first (waits: how long, failureWait); 'never', another computer's to give. heardAgo: ms since the printer last answered THIS computer, null when it never did. ok: the command's own answer. The command itself is always run at once.",
+  "cases": [
+    {
+      "name": "a stop this computer could not deliver, to a printer it hears",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": 30000,
+      "answer": "now"
+    },
+    {
+      "name": "a stop it could not deliver, to a printer it never heard: held, for a computer beside the printer may have done it",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": null,
+      "answer": "later"
+    },
+    {
+      "name": "the same, last heard 3 minutes ago",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": 180000,
+      "answer": "now"
+    },
+    {
+      "name": "the same, a moment longer",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": 180001,
+      "answer": "later"
+    },
+    {
+      "name": "a stop that worked is said, heard or not",
+      "kind": "control",
+      "ok": true,
+      "heardAgo": null,
+      "answer": "now"
+    },
+    {
+      "name": "a file list for a printer it hears",
+      "kind": "files",
+      "ok": true,
+      "heardAgo": 30000,
+      "answer": "now"
+    },
+    {
+      "name": "a file list for a printer it does not hear",
+      "kind": "files",
+      "ok": true,
+      "heardAgo": null,
+      "answer": "never"
+    },
+    {
+      "name": "a file list refused, for a printer it does not hear",
+      "kind": "files",
+      "ok": false,
+      "heardAgo": null,
+      "answer": "never"
+    },
+    {
+      "name": "a send names its computer: always answered",
+      "kind": "send",
+      "ok": false,
+      "heardAgo": null,
+      "answer": "now"
+    },
+    {
+      "name": "a send's progress: only the computer that has it answers",
+      "kind": "status",
+      "ok": true,
+      "heardAgo": null,
+      "answer": "now"
+    }
+  ],
+  "waits": [
+    {
+      "name": "seen at once",
+      "saidAgo": 0,
+      "wait": 20000
+    },
+    {
+      "name": "seen after 12 s",
+      "saidAgo": 12000,
+      "wait": 8000
+    },
+    {
+      "name": "at least 5 s",
+      "saidAgo": 18000,
+      "wait": 5000
+    },
+    {
+      "name": "a slow printer: still 5 s",
+      "saidAgo": 30000,
+      "wait": 5000
+    },
+    {
+      "name": "the phone's clock is ahead",
+      "saidAgo": -3000,
+      "wait": 20000
+    }
+  ]
+}

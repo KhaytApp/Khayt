@@ -46,6 +46,7 @@ function rig(opts = {}) {
     host: () => host,
     roleAllows: (role, verb) => !(opts.limits && opts.limits[role] && opts.limits[role][verb] === false),
     computer: () => 'PC-1',
+    heardAgo: opts.heardAgo,
     memory: opts.memory || R.createRelayMemory({ fs: memFile ? fs : null, path: memFile }),
     now: () => clock,
     log: (m) => logs.push(m),
@@ -121,6 +122,68 @@ test('another computer\'s answers stay quiet: unknown-send, not-found, not-conne
   await r.relay.start();
   assert.equal(r.calls.length, 2);
   assert.equal(r.posted.length, 0);
+});
+
+for (const c of require('./fixtures/relay-quiet-vectors.json').cases) {
+  test(`M2: ${c.name}`, () => assert.equal(R.whenToAnswer(c), c.answer));
+}
+test('M2: how long a failure is held', () => {
+  for (const c of require('./fixtures/relay-quiet-vectors.json').waits) assert.equal(R.failureWait(c.saidAgo), c.wait, c.name);
+});
+
+test('M2: a computer that does not hear the printer still tries a Stop, says a success at once and holds a failure', async () => {
+  const page = { events: [ev(1, cmd({ id: 'x', verb: 'stop' })), ev(2, cmd({ id: 'f', verb: 'files', jobId: 'J1' }))], now: SERVER_NOW };
+  const failed = rig({ page, heardAgo: () => null, controlAnswer: { status: 502, body: { ok: false, reason: 'refused' } } });
+  await failed.relay.start();
+  assert.deepEqual(failed.calls.map((c) => c[0]), ['control', 'files']);
+  assert.equal(failed.posted.length, 0, 'held');
+  const worked = rig({ page, heardAgo: () => null });
+  await worked.relay.start();
+  assert.deepEqual(worked.posted.map((p) => p.id), ['r.x']);
+  const shop = rig({ page, heardAgo: () => 1000, controlAnswer: { status: 502, body: { ok: false, reason: 'refused' } } });
+  await shop.relay.start();
+  assert.deepEqual(shop.posted.map((p) => p.id), ['r.x', 'r.f']);
+});
+
+const REFUSED = { status: 502, body: { ok: false, reason: 'refused' } };
+const settle = () => new Promise((resolve) => setImmediate(() => setImmediate(resolve)));
+/** The held failure's own timer (the 60 s one belongs to the command). */
+const fireHeld = async (r) => { const t = r.timers.find((x) => x.ms !== 60000); assert.ok(t, 'a failure is held'); t.fn(); await settle(); return t.ms; };
+
+test('a held failure is said in the end: the shop\'s only computer, with the printer off', async () => {
+  const r = rig({ page: { events: [ev(1, cmd({ id: 'x', verb: 'stop' }))], now: SERVER_NOW }, heardAgo: () => null, controlAnswer: REFUSED });
+  await r.relay.start();
+  assert.equal(r.posted.length, 0);
+  assert.ok(await fireHeld(r) <= 20000);
+  assert.deepEqual(r.posted.map((p) => [p.id, p.ciphertext.sealed.ok, p.ciphertext.sealed.reason]), [['r.x', false, 'refused']]);
+  assert.equal(r.calls.length, 1, 'tried once, at once');
+});
+
+test('a held failure is not said when another computer stopped it; another failure does not silence it', async () => {
+  for (const [ok, said] of [[true, 0], [false, 1]]) {
+    const r = rig({ page: { events: [ev(1, cmd({ id: 'x', verb: 'stop' }))], now: SERVER_NOW }, heardAgo: () => null, controlAnswer: REFUSED });
+    await r.relay.start();
+    r.setPage({ events: [{ id: 2, kind: 'cmd-result', ciphertext: { sealed: { id: 'x', ok } } }], now: SERVER_NOW });
+    await fireHeld(r);
+    assert.equal(r.asked.at(-1), 1, 'asks for what came after the command');
+    assert.equal(r.posted.length, said);
+  }
+});
+
+test('a held failure never holds the next Stop, is dropped once the relay stops, and is said when the cloud cannot be asked', async () => {
+  const r = rig({ page: { events: [ev(1, cmd({ id: 'x', verb: 'stop' }))], now: SERVER_NOW }, heardAgo: () => null, controlAnswer: REFUSED });
+  assert.equal((await r.relay.start()).polled, true, 'the poll is over while the failure is held');
+  r.setPage({ events: [ev(2, cmd({ id: 'y', verb: 'stop' }))], now: SERVER_NOW });
+  await r.relay.tick();
+  assert.equal(r.calls.length, 2);
+  r.relay.stop();
+  await fireHeld(r);
+  assert.equal(r.posted.length, 0);
+  const cut = rig({ page: { events: [ev(1, cmd({ id: 'x', verb: 'stop' }))], now: SERVER_NOW }, heardAgo: () => null, controlAnswer: REFUSED });
+  await cut.relay.start();
+  cut.setStatus(500);
+  await fireHeld(cut);
+  assert.equal(cut.posted.length, 1);
 });
 
 test('a Resume another computer already did is not done again; one it could not do is tried here, and a Stop or Pause always', async () => {

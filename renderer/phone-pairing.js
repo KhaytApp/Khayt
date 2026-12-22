@@ -60,8 +60,10 @@ function grantHtml(d) {
 }
 
 /** (Figma 407:151, approved Dec 22.) The list of sends from phones is damaged, so no phone can send: said here, with the way out of it. */
-function sendLogHtml(damaged, ctx) {
-  if (!damaged) return '';
+function sendLogHtml(sends, ctx) {
+  // Held by another program, say: it is well, so there is nothing to clear. The next look reads it again.
+  if (sends && sends.unreadable && !sends.damaged) return `<div class="pp-ask" role="alert"><span class="pp-log-words">${esc(tr('pp.log_unreadable'))}</span></div>`;
+  if (!sends || !sends.damaged) return '';
   return `<div class="pp-ask" role="alert" data-pp-log><span class="pp-log-words">${esc(tr('pp.log_damaged'))}</span>${ctx.canSignOut
     ? `<button type="button" class="btn small" data-pp-log-clear>${esc(tr('pp.log_clear'))}…</button>` : ''}</div>`;
 }
@@ -94,7 +96,7 @@ async function renderList(box, foot, devices, ctx) {
   if (box) box.innerHTML = devices.length ? listHtml(devices, c) : `<div style="color:var(--text-muted);">${esc(tr('lan.phones_none'))}</div>`;
   let sends = null;
   try { sends = api().phoneSendsState ? await api().phoneSendsState() : null; } catch (_) { sends = null; }
-  if (foot) foot.innerHTML = sendLogHtml(!!(sends && sends.damaged), c) + footHtml(st, c);
+  if (foot) foot.innerHTML = sendLogHtml(sends, c) + footHtml(st, c);
   if (box) box.querySelectorAll('[data-pp-role]').forEach((sel) => sel.addEventListener('change', async () => {
     let r = null;
     try { r = await api().setLanDeviceRole({ deviceId: sel.getAttribute('data-pp-role'), role: sel.value }); } catch (_) { r = null; }

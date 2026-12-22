@@ -32,7 +32,7 @@ struct CloudPrinterCommandsTests {
         let run = CloudPrinterCommands.commands(
             [try Self.event("c1"), try Self.event("c2", verb: "stop", machine: "M2"), try Self.event("c3", verb: "resume")],
             dek: Self.dek, now: Self.now, handled: [])
-        #expect(run == [.init(id: "c1", machineId: "M1", verb: .pause, role: "operator", account: "acct-1"),
+        #expect(run.map(\.withoutSaid) == [.init(id: "c1", machineId: "M1", verb: .pause, role: "operator", account: "acct-1"),
                         .init(id: "c2", machineId: "M2", verb: .cancel, role: "operator", account: "acct-1"),
                         .init(id: "c3", machineId: "M1", verb: .resume, role: "operator", account: "acct-1")])
     }
@@ -45,6 +45,27 @@ struct CloudPrinterCommandsTests {
                       try Self.event("edge", ago: 119)]
         let run = CloudPrinterCommands.commands(events, dek: Self.dek, now: Self.now, handled: [])
         #expect(run.map(\.id) == ["edge"])
+    }
+
+    @Test("another computer's answer settles only a Resume, one that went or came too late; never a Stop or a Pause")
+    func answeredElsewhere() throws {
+        func result(_ id: String, _ more: [String: JSONValue]) throws -> CloudPrinterCommands.Event {
+            let blob = try SyncCrypto.seal(more.merging(["id": .string(id)]) { a, _ in a }, dek: Self.dek)
+            return .init(id: "r-" + id, kind: "cmd-result", at: Self.stamp(1), ciphertext: blob, by: nil, receivedAt: nil)
+        }
+        let told = CloudPrinterCommands.answers([try result("went", ["ok": .bool(true)]),
+                                                 try result("late", CloudPrinterCommands.late(.resume, Words())),
+                                                 try result("away", ["ok": .bool(false), "reason": .string("refused"), "why": .string("no-answer")]),
+                                                 try Self.event("other")], dek: Self.dek)
+        #expect(Set(told.keys) == ["went", "late", "away"])
+        func settled(_ id: String, _ verb: PrinterVerb) -> Bool {
+            (told[id] ?? []).contains { CloudPrinterCommands.settled(verb, by: $0) }
+        }
+        #expect(settled("went", .resume) && settled("late", .resume))
+        #expect(!settled("away", .resume) && !settled("new", .resume))
+        for verb in [PrinterVerb.pause, .cancel] {
+            for id in ["went", "late", "away", "new"] { #expect(!settled(id, verb)) }
+        }
     }
 
     @Test("once per id: already handled, or twice in one page, runs once")

@@ -287,9 +287,9 @@ for (const [name, text] of [['cut short', '{"v":1,"sen'], ['empty file', ''], ['
       assert.deepEqual([r.status, r.body.reason, r.body.why], [500, 'send-failed', 'log-damaged']);
     }
     assert.equal(fs.readFileSync(w.sends, 'utf8'), text);
-    assert.deepEqual(host.sendLog(), { damaged: true });
+    assert.deepEqual(host.sendLog(), { damaged: true, unreadable: false });
     assert.deepEqual(host.clearSendLog(), { ok: true });
-    assert.deepEqual(host.sendLog(), { damaged: false });
+    assert.deepEqual(host.sendLog(), { damaged: false, unreadable: false });
     assert.ok(fs.readdirSync(path.dirname(w.sends)).some((f) => f.startsWith('sends.json.damaged-')), 'the damaged file is kept beside it');
     assert.equal((await host.send('M1', w.body(true, NEXT), 'device:x')).status, 202);
     await settle();
@@ -428,6 +428,7 @@ test('L3: a damaged list somebody took away by hand is cleared; a list that cann
   assert.equal(host.sendLog().damaged, false);
   w.disk = { ...fs, readFileSync: () => { throw Object.assign(new Error('locked'), { code: 'EBUSY' }); } };
   assert.equal((await w.start().send('M1', w.body(true), 'device:x')).body.why, 'log-unreadable');
+  assert.deepEqual(w.start().sendLog(), { damaged: false, unreadable: true }, 'and Settings is told');
 }));
 
 test('a relayed start that came too late keeps its id, and reads as a refused start', () => shop(async (w) => {

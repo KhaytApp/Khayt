@@ -40,6 +40,11 @@ struct MoveBanners: View {
                 BannerClose(words: shop.words) { shop.numbersVoided = [] }
             }
         }
+        // PHONES CAN'T SEND TO A PRINTER: this Mac's list of their sends is damaged. No ×:
+        // it holds until the list is cleared.
+        if shop.phoneSendsDamaged {
+            PhoneSendsDamagedBanner(shop: shop, mayClear: shop.lockAllows("settings", "edit"))
+        }
         // THE SHOP'S SWITCH, FROM KHAYT CLOUD, WAITING FOR A PERSON
         // (`Shop+NetworkSwitch`). Never applied on its own: an old "off" met
         // by a new install, or a change made at another computer at the

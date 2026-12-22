@@ -157,7 +157,7 @@ struct LanPhonePrinterSendTests {
     @Test("a phone's send is not asked this Mac's staff lock: the phone's role is (beta.48 review, M4)")
     func phoneSendSkipsMacLock() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 1)) { shop, _ in
-            shop.phoneSends = PhoneSendLog(defaults: nil)
+            shop.phoneSends = PhoneSendLog(memoryOnly: true)
             shop.lockDefaults = UserDefaults(suiteName: "khayt.lock.test.\(UUID().uuidString)")!
             await shop.useLockFixture(operators: OperatorLockTests.staff(), settings: ["operatorLockEnabled": .bool(true)])
             // In memory only, and with no address: nothing here can reach a printer.
@@ -196,7 +196,7 @@ struct LanPhonePrinterSendTests {
     static func sampleShop() async -> Shop {
         let shop = Shop()
         shop.useEngine(OperatorLockTests.sharedEngine)
-        shop.phoneSends = PhoneSendLog(defaults: nil)
+        shop.phoneSends = PhoneSendLog(memoryOnly: true)
         await shop.load(.sample)
         return shop
     }
@@ -217,22 +217,30 @@ struct LanPhonePrinterSendTests {
         let stale = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
                                                 relayedAt: now.addingTimeInterval(-61), now: now)
         #expect(stale.0 == 409 && Self.json(stale.1)["reason"] == .string("stale"))
+        // The same send again, however fresh this time: told that it was refused.
+        let repeated = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
+                                                   relayedAt: now, now: now)
+        #expect(repeated.0 == stale.0 && repeated.1 == stale.1, "the same answer, not a new judgement")
+        let status = Self.json(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now).1)
+        #expect(status["state"] == .string("failed") && status["reason"] == .string("start-refused") && status["why"] == .string("stale"))
+        shop.phoneSends.release(Self.sendId)
         let fresh = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
-                                                relayedAt: now.addingTimeInterval(-59), now: now)
+                                                relayedAt: now.addingTimeInterval(-39), now: now)
         #expect(Self.json(fresh.1)["reason"] == .string("not-found"))
+        shop.phoneSends.release(Self.sendId)
         let uploadOnly = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(false)), who: Self.me,
                                                      relayedAt: now.addingTimeInterval(-600), now: now)
         #expect(Self.json(uploadOnly.1)["reason"] == .string("not-found"))
-        #expect(shop.phoneSends.entries.isEmpty, "nothing refused is held as a send")
+        #expect(shop.phoneSends.entries.isEmpty, "a refused file is not held")
         // A machine the book has: refused before any file is looked at, sending nothing.
         if let machine = shop.machinesInUse.first {
             let (status, text) = await shop.phonePrinterSend(machine.id, body: Self.body(start: .bool(true)), who: Self.me)
             let reason = Self.json(text)["reason"]
             #expect(status == 409, "\(text)")
             #expect([.string("not-connected"), .string("not-watched"), .string("read-only")].contains(reason))
+            #expect(shop.phoneSends.entries[Self.sendId]?.state == "failed")
         }
         #expect(await shop.phonePrinterFiles("no-such", jobId: "S-1").0 == 404)
-        #expect(shop.phoneSends.entries.isEmpty)
     }
 
     @Test("a sendId already used: the same body is told how it went, another body is 409 changed")
@@ -252,44 +260,242 @@ struct LanPhonePrinterSendTests {
         }
         let elsewhere = await shop.phonePrinterSend("M2", body: Self.body(start: .bool(true)), who: Self.me, now: now)
         #expect(Self.json(elsewhere.1)["reason"] == .string("changed"))
-        // The status route reads the same entry; a day later it is gone.
+        // The status route reads the same entry; a start is known for 30 days, then gone.
         #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now).0 == 200)
-        #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now.addingTimeInterval(24 * 3600 + 1)).0 == 404)
+        #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now.addingTimeInterval(24 * 3600 + 1)).0 == 200)
+        #expect(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: now.addingTimeInterval(PhonePrinterSend.keepStart + 1)).0 == 404)
         #expect(shop.phonePrinterSendStatus("not-a-send-id", who: Self.me, now: now).1.contains("unknown-send"))
     }
 
     // MARK: - The send log
 
-    @Test("the log outlives a restart, forgets after 24 hours, and a failed upload never reads as printing")
-    func log() throws {
+    /// A log on a file of its own, read afresh as after a restart.
+    static func logOn(_ file: URL, legacy: UserDefaults? = nil) -> PhoneSendLog {
+        let log = PhoneSendLog(legacy: legacy)
+        log.keep(in: file)
+        return log
+    }
+    static func sendLogFolder() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-phone-sends-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    @Test("clearing a damaged list starts a new one, keeps the damaged file aside, and touches a sound list never")
+    func clearedList() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let entry = PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "sending", at: now)
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        try Data("{ cut off".utf8).write(to: file)
+        let log = Self.logOn(file)
+        #expect(log.damaged && !log.put(Self.sendId, entry))
+        #expect(log.startAfresh())
+        #expect(!log.damaged && !log.unreadable && log.entries.isEmpty)
+        #expect(try Data(contentsOf: dir.appending(path: "sends.damaged.json")) == Data("{ cut off".utf8))
+        #expect(log.put(Self.sendId, entry))
+        #expect(Self.logOn(file).entries[Self.sendId] != nil, "the new list is on disk")
+        // A sound list is never emptied by it.
+        #expect(log.startAfresh())
+        #expect(log.entries[Self.sendId] != nil)
+    }
+
+    @Test("a start refused at the last look says why as a code, for the phone's own words")
+    func lateRefusalIsACode() {
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        for why in ["not-idle", "bed-not-clear", "bed-unknown", "stale"] {
+            let log = PhoneSendLog(memoryOnly: true, legacy: nil)
+            log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: Date()))
+            log.finish(Self.sendId, .startRefused(why))
+            let said = log.entries[Self.sendId]?.answer(Self.sendId)
+            #expect(said?["state"] == .string("failed") && said?["reason"] == .string("start-refused"))
+            #expect(said?["why"] == .string(why) && said?["message"] == nil)
+        }
+    }
+
+    @Test("a refused start stays refused: its repeat, across a restart too, never starts the print")
+    func refusedStartIsKept() throws {
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        let log = Self.logOn(file)
+        let now = Date()
+        log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
+        log.finish(Self.sendId, .startRefused("bed-not-clear"))
+        let again = Self.logOn(file).entry(Self.sendId, now: now.addingTimeInterval(20 * 3600))
+        #expect(again?.body == body)
+        #expect(again?.answer(Self.sendId)["state"] == .string("failed"))
+        #expect(again?.why == "bed-not-clear" && again?.message == nil, "not \"interrupted\"")
+    }
+
+    @Test("refused for the wrong filament, then asked again: the same answer, across a restart, whatever is loaded now")
+    func refusedForFilamentIsKept() async throws {
+        let shop = await Self.sampleShop()
+        let now = Date()
+        guard case .ok(let body) = PhonePrinterSend.readBody(Self.body(start: .bool(true))) else { Issue.record("body"); return }
+        let findings: JSONValue = .array([.object(["code": .string("wrong_material"), "severity": .string("block")])])
+        let answer = Shop.jsonText(["ok": .bool(false), "reason": .string("blocked"), "findings": findings])
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        let log = Self.logOn(file)
+        let claim = PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "sending", at: now)
+        #expect(log.put(Self.sendId, claim))
+        log.keepRefused(Self.sendId, claim, status: 422, answer: answer, reason: "blocked", ["findings": findings])
+        // The next morning, on a Mac started again. "M1" is no machine here: judged afresh
+        // it would be `not-found`, so this is the first answer and nothing was asked.
+        shop.phoneSends = Self.logOn(file)
+        let morning = now.addingTimeInterval(20 * 3600)
+        let again = await shop.phonePrinterSend("M1", body: Self.body(start: .bool(true)), who: Self.me, relayedAt: morning, now: morning)
+        #expect(again.0 == 422 && again.1 == answer)
+        #expect(Self.json(shop.phonePrinterSendStatus(Self.sendId, who: Self.me, now: morning).1)["reason"] == .string("blocked"))
+    }
+
+    @Test("every refused start is kept but busy; a file alone is not; one that cannot be written down is held till a restart")
+    func whichRefusalsAreKept() async throws {
+        let shop = await Self.sampleShop()
+        _ = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me)
+        #expect(shop.phoneSends.entries[Self.sendId]?.refused?.status == 404)
+        shop.phoneSends.release(Self.sendId)
+        _ = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(false)), who: Self.me)
+        #expect(shop.phoneSends.entries.isEmpty)
+        #expect(!Shop.keepsRefused(start: true, reason: "busy") && Shop.keepsRefused(start: true, reason: "blocked"))
+
+        guard case .ok(let body) = PhonePrinterSend.readBody(Self.body(start: .bool(true))) else { Issue.record("body"); return }
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        try Data("not a log".utf8).write(to: file)
+        let log = Self.logOn(file)
+        #expect(log.damaged)
+        let claim = PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "sending", at: Date())
+        #expect(!log.put(Self.sendId, claim))
+        log.keepRefused(Self.sendId, claim, status: 500, answer: "{}", reason: "send-failed", [:])
+        #expect(log.startAfresh())
+        #expect(log.entries[Self.sendId]?.state == "failed", "clearing the list does not let it start")
+    }
+
+    @Test("how a send ended is written again when the disk was full the first time")
+    func endIsSavedLater() throws {
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        let log = Self.logOn(file)
+        let now = Date()
+        log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
+        // A folder in the way of the temporary file: the save fails.
+        let block = file.appendingPathExtension("tmp")
+        try? FileManager.default.removeItem(at: block)
+        try FileManager.default.createDirectory(at: block, withIntermediateDirectories: false)
+        log.finish(Self.sendId, .sent(started: true))
+        try FileManager.default.removeItem(at: block)
+        log.keep(in: file)
+        #expect(Self.logOn(file).entry(Self.sendId, now: now)?.state == "printing")
+    }
+
+    @Test("a send that cannot be written down is refused, before anything is asked of the printer")
+    func notSavedIsRefused() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let entry = PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "sending", at: now)
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        // A folder that is not there; then no file named at all.
+        let gone = Self.logOn(dir.appending(path: "missing/sends.json"))
+        #expect(!gone.put(Self.sendId, entry))
+        #expect(gone.entries.isEmpty, "not kept, so not claimed")
+        #expect(!PhoneSendLog(legacy: nil).put(Self.sendId, entry))
+
+        // A file that is there and cannot be opened: nothing is sent, nothing is
+        // written over it, and it is asked again on the next use.
+        let file = dir.appending(path: "sends.json")
+        #expect(Self.logOn(file).put(Self.sendId, entry))
+        let held = try Data(contentsOf: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        let log = Self.logOn(file)
+        #expect(log.unreadable && !log.damaged)
+        #expect(!log.put("another-send-id-0001", entry))
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        #expect(try Data(contentsOf: file) == held)
+        log.keep(in: file)
+        #expect(!log.unreadable)
+        #expect(log.entry(Self.sendId, now: now) != nil)
+
+        // Contents that are not a log: the same, never taken for an empty one.
+        try Data("{ cut off".utf8).write(to: file)
+        let damaged = Self.logOn(file)
+        #expect(damaged.unreadable && damaged.damaged)
+        #expect(!damaged.put(Self.sendId, entry))
+        #expect(try Data(contentsOf: file) == Data("{ cut off".utf8))
+
+        // In the route: the refusal comes before the machine, the job and the checks.
+        let src = try #require(try SendPathsAreCheckedTests.sources()
+            .first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        let refusal = try #require(src.range(of: "return refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason"))
+        let machine = try #require(src.range(of: "switch phoneSendMachine(machineId) {\n        case .failure(let r): return refuse("))
+        let send = try #require(src.range(of: "await self.sendToPrinter("))
+        #expect(refusal.lowerBound < machine.lowerBound && machine.lowerBound < send.lowerBound)
+    }
+
+    @Test("the log kept in the defaults until beta.48 is read once, then only the file is")
+    func legacyLogMoves() throws {
         let suite = "khayt-test-phone-sends-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
-        let log = PhoneSendLog(defaults: defaults)
-        log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
-        let restarted = PhoneSendLog(defaults: defaults)
+        let old = [Self.sendId: PhoneSendLog.Entry(machineId: "M1", body: body, who: Self.me, state: "printing", at: now)]
+        defaults.set(try JSONEncoder().encode(old), forKey: PhoneSendLog.legacyKey)
+        #expect(Self.logOn(file, legacy: defaults).entry(Self.sendId, now: now)?.state == "printing")
+        #expect(defaults.data(forKey: PhoneSendLog.legacyKey) == nil)
+        #expect(Self.logOn(file).entry(Self.sendId, now: now)?.state == "printing")
+    }
+
+    @Test("the log outlives a restart, holds a start for 30 days and a file for 24 hours, and a failed upload never reads as printing")
+    func log() throws {
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let fileOnly = PhonePrinterSend.Body(sendId: "file-only-send-0001", jobId: "S-1", file: "f3", start: false)
+        let day: TimeInterval = 24 * 3600
+        let log = Self.logOn(file)
+        #expect(log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now)))
+        #expect(log.put(fileOnly.sendId, .init(machineId: "M1", body: fileOnly, who: Self.me, state: "sent", at: now)))
+        let restarted = Self.logOn(file)
         #expect(restarted.entry(Self.sendId, now: now)?.body == body)
-        #expect(restarted.entry(Self.sendId, now: now.addingTimeInterval(24 * 3600)) == nil)
+        #expect(restarted.entry(Self.sendId, now: now.addingTimeInterval(30 * day - 1)) != nil)
+        #expect(restarted.entry(Self.sendId, now: now.addingTimeInterval(30 * day)) == nil)
+        #expect(restarted.entry(fileOnly.sendId, now: now.addingTimeInterval(day - 1)) != nil)
+        #expect(restarted.entry(fileOnly.sendId, now: now.addingTimeInterval(day)) == nil)
 
         let cases: [(Shop.SendOutcome, String, String?)] = [
             (.sent(started: true), "printing", nil), (.sent(started: false), "sent", nil),
             (.failed("timed out"), "failed", "send-failed"), (.blocked("empty head"), "failed", "refused"),
-            (.startRefused("bed-not-clear"), "failed", "refused"), (.notSent, "failed", "send-failed"),
+            (.startRefused("bed-not-clear"), "failed", "start-refused"), (.notSent, "failed", "send-failed"),
         ]
         for (outcome, state, reason) in cases {
-            let l = PhoneSendLog(defaults: nil)
+            let l = PhoneSendLog(memoryOnly: true)
             l.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
             l.finish(Self.sendId, outcome)
             let e = try #require(l.entry(Self.sendId, now: now))
             #expect(e.state == state && e.reason == reason, "\(outcome)")
         }
         // An old entry is dropped when the next is written.
-        let l = PhoneSendLog(defaults: nil)
-        l.put("old-send-id-0000000", .init(machineId: "M1", body: body, who: Self.me, state: "sent", at: now))
+        let l = PhoneSendLog(memoryOnly: true)
+        l.put(fileOnly.sendId, .init(machineId: "M1", body: fileOnly, who: Self.me, state: "sent", at: now))
+        l.put("old-start-id-000000", .init(machineId: "M1", body: body, who: Self.me, state: "printing", at: now))
         l.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now.addingTimeInterval(25 * 3600)))
-        #expect(Array(l.entries.keys) == [Self.sendId])
+        #expect(Set(l.entries.keys) == ["old-start-id-000000", Self.sendId], "the start is still held")
     }
 
     // MARK: - The one door, and the gate inside it
@@ -364,7 +570,7 @@ struct LanPhonePrinterSendTests {
         let old = CloudPrinterCommands.commands([try CloudPrinterCommandsTests.event("c9", verb: "stop")],
                                                 dek: CloudPrinterCommandsTests.dek, now: CloudPrinterCommandsTests.now,
                                                 handled: [])
-        #expect(old == [.init(id: "c9", machineId: "M1", verb: .cancel, role: "operator", account: "acct-1")])
+        #expect(old.map(\.withoutSaid) == [.init(id: "c9", machineId: "M1", verb: .cancel, role: "operator", account: "acct-1")])
     }
 
     @Test("a relayed start 70 s old is stale on the Mac and sends nothing")
@@ -375,7 +581,7 @@ struct LanPhonePrinterSendTests {
                                                          relayedAt: now.addingTimeInterval(-70), now: now)
         #expect(status == 409 && Self.json(text)["reason"] == .string("stale"))
         #expect(PhonePrinterSend.replyKey(.object(Self.json(text))) == "send.why.stale")
-        #expect(shop.phoneSends.entries.isEmpty)
+        #expect(shop.phoneSends.entries[Self.sendId]?.state == "failed", "kept, so a late repeat never starts it")
     }
 }
 
@@ -467,22 +673,24 @@ struct PhonePrinterSendReviewTests {
 
     // MARK: 2. Once per sendId, under a race; and one Mac per send
 
-    @Test("nothing awaits between the repeat check and the claim, and every refusal after gives it back")
+    @Test("nothing awaits between the repeat check and the claim, and every refusal after gives it back or keeps it refused")
     func claimBeforeAwait() throws {
         let all = try SendPathsAreCheckedTests.sources()
         let src = try #require(all.first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
         let fn = try #require(src.range(of: "    func phonePrinterSend("))
         let body = String(src[fn.lowerBound...])
         let check = try #require(body.range(of: "if let held = phoneSends.entry(body.sendId, now: now)"))
-        let claim = try #require(body.range(of: "phoneSends.put(sendId, .init(machineId: machineId"))
+        let claim = try #require(body.range(of: "let kept = phoneSends.put(sendId, claim)"))
         // Code only: the comments there say "await" on purpose.
         let code = body[check.lowerBound..<claim.lowerBound].split(separator: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
         #expect(!code.contains { $0.contains("await") }, "an await here lets a second send in")
         let task = try #require(body.range(of: "Task { @MainActor"))
         let after = body[claim.upperBound..<task.lowerBound]
-        // The one `Self.refuse` left is inside the releasing `refuse` itself.
-        #expect(after.components(separatedBy: "return Self.refuse(").count == 2, "a refusal after the claim must give it back")
+        // The one `Self.refuse` left is inside `refuse`, which settles the claim.
+        #expect(!after.contains("return Self.refuse("), "a refusal after the claim must settle it")
+        #expect(after.components(separatedBy: "Self.refuse(").count == 2)
+        #expect(after.contains("phoneSends.keepRefused(sendId, claim, "))
         #expect(after.contains("phoneSends.release(sendId)"))
     }
 
@@ -545,7 +753,7 @@ struct PhonePrinterSendReviewTests {
         // The bed rule reads the print runs the book holds (vectors: lastStarted, start).
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
         #expect(src.contains("lastStartedByMachine: PhonePrinterSend.lastStartedByMachine(book)"))
-        #expect(src.contains("busy: printerBusy.contains(machine.id)"))
+        #expect(src.contains("busy: printerBusy.contains(id) || sendingTo[id] != nil"))
     }
 
     @Test("a completed or cancelled job offers no files and takes no send: 404 no-job, as on the desktop")
@@ -659,20 +867,20 @@ struct PhonePrinterSendReviewTests {
 
     @Test("a send still sending when the Mac starts again is said as failed, not left waiting")
     func cutOffAtLaunch() throws {
-        let suite = "khayt-test-phone-sends-cut-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let dir = try T.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
         let now = Date()
         let body = PhonePrinterSend.Body(sendId: T.sendId, jobId: "S-1", file: "f3", start: true)
-        let log = PhoneSendLog(defaults: defaults)
+        let log = T.logOn(file)
         log.put(T.sendId, .init(machineId: "M1", body: body, who: T.me, state: "sending", at: now))
         log.put("done-send-id-000000", .init(machineId: "M1", body: body, who: T.me, state: "sending", at: now))
         log.finish("done-send-id-000000", .sent(started: false))
-        let again = PhoneSendLog(defaults: defaults)
+        let again = T.logOn(file)
         let cut = try #require(again.entry(T.sendId, now: now))
         #expect(cut.state == "failed" && cut.reason == "send-failed")
         #expect(again.entry("done-send-id-000000", now: now)?.state == "sent")
-        #expect(PhoneSendLog(defaults: defaults).entry(T.sendId, now: now)?.state == "failed", "and saved so")
+        #expect(T.logOn(file).entry(T.sendId, now: now)?.state == "failed", "and saved so")
     }
 
     @Test("each relayed command is judged at the time it runs, not when the poll was answered")

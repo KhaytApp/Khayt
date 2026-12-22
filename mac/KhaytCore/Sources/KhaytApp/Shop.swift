@@ -1437,6 +1437,7 @@ final class Shop {
             intakeRows = Self.rows(root, "waitingList")
             intakeHistoryRows = Self.rows(root, "waitingListHistory")
             lanRestBook = Self.lanRestBook(from: root)
+            keepPhoneSendsOnDisk()
             pricingBook = Self.pricingBook(from: root)
             await syncLanServer()
             if overtaken() { return }
@@ -2409,6 +2410,8 @@ final class Shop {
     var owedSeen: [String: Double] = [:]
     /// The sends phones asked for, by `sendId` (`Shop+PhonePrinterSend`).
     @ObservationIgnored var phoneSends = PhoneSendLog()
+    /// That list is damaged, so every phone send is refused until it is cleared (the banner).
+    var phoneSendsDamaged = false
     /// The system and private folders no link may touch. A test hands in its
     /// own: a temporary folder is under `/private/var`, which this guards.
     @ObservationIgnored var linkedSystemFolders: LinkedFolderGuard.Folders = Shop.macSystemFolders()
