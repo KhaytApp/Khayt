@@ -1858,6 +1858,7 @@
 "send.why.unknown_send" = "Le Mac ne connaît plus cet envoi.";
 "send.why.stale" = "Le lancement est arrivé trop tard au Mac, donc rien n’a été envoyé.";
 "send.why.too_old" = "C’était il y a trop longtemps pour réessayer. Regardez l’imprimante et renvoyez le fichier si elle n’imprime pas.";
+"send.why.too_old_file" = "C’était il y a trop longtemps pour réessayer. Vérifiez sur l’imprimante si le fichier est arrivé avant de le renvoyer.";
 "send.why.unreadable" = "La réponse du Mac est illisible. Rien n’est connu comme envoyé.";
 "send.why.no_computer" = "Ouvrez Khayt une fois sur le Wi-Fi de l'atelier pour qu'il trouve le Mac, puis envoyez d'ici.";
 "send.try_again" = "Réessayer";

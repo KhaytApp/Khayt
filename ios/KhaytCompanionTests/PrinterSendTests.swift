@@ -243,7 +243,46 @@ final class PrinterSendTests: XCTestCase {
         let sent = await took.sent
         XCTAssertTrue(sent.isEmpty, "a start nobody tapped")
         XCTAssertEqual(PrinterSend.sentence(.failed(PrinterSend.tooOld), printer: "X1C-01"), L10n.tr("send.why.too_old"))
-        XCTAssertNotEqual(L10n.tr("send.why.too_old"), "send.why.too_old")
+        for key in ["send.why.too_old", "send.why.too_old_file"] { XCTAssertNotEqual(L10n.tr(key), key) }
+    }
+
+    /// A file sent to wait on the printer never prints by itself: "if it
+    /// isn't printing" would send it twice.
+    func testAFileThatCannotGoAgainIsNotJudgedByThePrinting() async {
+        let old = ContinuousClock.now.advanced(by: .seconds(-7200))
+        for (start, key) in [(true, "send.why.too_old"), (false, "send.why.too_old_file")] {
+            let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: start)
+            let quiet = Road(status: .failed("unknown-send"), send: .failed("x"))
+            let asked = await PrinterSend.state(of: body, askedAt: old, on: "M-1", road: quiet)
+            let again = await PrinterSend.again(body, askedAt: old, on: "M-1", road: quiet)
+            let first = await PrinterSend.overTheRoads(body, askedAt: old, lan: { nil }, cloud: { _ in .failed("x") })
+            for a in [asked, again, first] { XCTAssertEqual(PrinterSend.key(a), key) }
+        }
+    }
+
+    /// The road the app uses asks the time before the Wi-Fi request and again
+    /// before the cloud's (re-check of #3538, R3). Out of the Mac's
+    /// reach and signed out, so nothing leaves: past both checks the cloud
+    /// half says why it cannot send.
+    @MainActor
+    func testTheLiveRoadAsksTheTimeBeforeEachRequest() async {
+        final class Times: @unchecked Sendable {
+            var left: [ContinuousClock.Instant]
+            init(_ t: [ContinuousClock.Instant]) { left = t }
+            func next() -> ContinuousClock.Instant { left.isEmpty ? .now : left.removeFirst() }
+        }
+        let settings = ConnectionSettings()
+        let api = KhaytAPIClient(settings: settings, protocols: [], withBook: false)
+        api.setCloudForTesting(nil)
+        let tapped = ContinuousClock.now, later = tapped.advanced(by: .seconds(3 * 3600))
+        let body = PrinterSend.Body(sendId: PrinterSend.newSendId(), jobId: "S-1041", file: "f3", start: true)
+        for (times, asked, late) in [([later, later], 1, true), ([tapped, later], 2, true), ([tapped, tapped], 2, false)] {
+            let clock = Times(times)
+            let road = LivePrinterSendRoad(api: api, macInReach: false, clock: { clock.next() })
+            let said = await road.send(machineId: "M-1", body: body, askedAt: tapped)
+            XCTAssertEqual(times.count - clock.left.count, asked)
+            XCTAssertEqual(said.reason == PrinterSend.tooOld, late, "\(said)")
+        }
     }
 
     /// The sheet's own wiring: these lines can go with every test above green.

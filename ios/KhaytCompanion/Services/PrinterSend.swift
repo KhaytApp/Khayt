@@ -149,7 +149,7 @@ enum PrinterSend {
                       road: any PrinterSendRoad) async -> Answer {
         let now = await road.status(sendId: body.sendId)
         guard !now.ok, now.reason == "unknown-send" else { return now }
-        guard isSameSend(body, askedAt) else { return .failed(tooOld) }
+        guard isSameSend(body, askedAt) else { return tooLate(body) }
         return await road.send(machineId: machineId, body: body, askedAt: askedAt)
     }
 
@@ -163,11 +163,18 @@ enum PrinterSend {
             if got.reason != tooOld { return got }
         }
         let now = await road.status(sendId: body.sendId)
-        return now.ok ? now : .failed(tooOld)
+        return now.ok ? now : tooLate(body)
     }
 
     /// The phone's own reason: too long after the tap, so nothing was sent.
     static let tooOld = "too-old"
+    /// `why` "file": it was sent to wait on the printer, so whether the
+    /// printer is printing says nothing about it.
+    static func tooLate(_ body: Body) -> Answer {
+        var a = Answer.failed(tooOld)
+        if !body.start { a.why = "file" }
+        return a
+    }
 
     /// How long after the tap a send may leave through Khayt Cloud. Both
     /// computers ignore, without an answer, a command said more than two
@@ -182,11 +189,11 @@ enum PrinterSend {
     static func overTheRoads(_ body: Body, askedAt: ContinuousClock.Instant,
                              clock: () -> ContinuousClock.Instant = { .now },
                              lan: () async -> Answer?, cloud: (Duration) async -> Answer) async -> Answer {
-        guard isSameSend(body, askedAt, now: clock()) else { return .failed(tooOld) }
+        guard isSameSend(body, askedAt, now: clock()) else { return tooLate(body) }
         if let answer = await lan() { return answer }
         let now = clock()
         let age = askedAt.duration(to: now)
-        guard isSameSend(body, askedAt, now: now), age < relayFor else { return .failed(tooOld) }
+        guard isSameSend(body, askedAt, now: now), age < relayFor else { return tooLate(body) }
         return await cloud(age)
     }
 
@@ -247,7 +254,7 @@ enum PrinterSend {
         case "not-offered": return "printer.why.old_mac"
         case "unknown-send": return "send.why.unknown_send"
         case "stale": return "send.why.stale"
-        case tooOld: return "send.why.too_old"
+        case tooOld: return a.why == "file" ? "send.why.too_old_file" : "send.why.too_old"
         // The phone's own: nothing came back, on either road.
         case "no-answer": return "printer.why.no_answer"
         case "unreachable": return "printer.why.unreachable"
@@ -432,6 +439,8 @@ extension KhaytAPIClient {
 struct LivePrinterSendRoad: PrinterSendRoad {
     let api: KhaytAPIClient
     let macInReach: Bool
+    /// What time it is, asked before each request a send makes.
+    var clock: @Sendable () -> ContinuousClock.Instant = { .now }
 
     private static func path(_ s: String) -> String {
         s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_."))) ?? s
@@ -450,7 +459,7 @@ struct LivePrinterSendRoad: PrinterSendRoad {
     func send(machineId: String, body: PrinterSend.Body, askedAt: ContinuousClock.Instant) async -> PrinterSend.Answer {
         // Read first, so nothing is waited for between the check and the relay.
         let computer = await api.macComputer
-        return await PrinterSend.overTheRoads(body, askedAt: askedAt, lan: {
+        return await PrinterSend.overTheRoads(body, askedAt: askedAt, clock: clock, lan: {
             guard macInReach, let encoded = try? JSONEncoder().encode(body),
                   let lan = await api.printerSendOverLAN(path: "/api/printer/\(Self.path(machineId))/send", method: "POST", body: encoded)
             else { return nil }
