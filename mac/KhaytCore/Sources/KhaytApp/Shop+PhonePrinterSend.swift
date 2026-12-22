@@ -231,12 +231,21 @@ extension Shop {
         // the main actor, so nothing else reads the log between the check above
         // and this line. A second request with the same sendId that arrives
         // while this one awaits the checks is a repeat, never a second send.
-        // Every refusal below gives the claim back.
+        // A refusal below gives the claim back, but a START refused for the bed or for
+        // coming late is kept (`refuseStart`).
         let sendId = body.sendId
         let kept = phoneSends.put(sendId, .init(machineId: machineId, body: body, who: who, state: "sending", at: now))
         func refuse(_ status: Int, _ reason: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
             phoneSends.release(sendId)
             return Self.refuse(status, reason, more)
+        }
+        // KEPT AS REFUSED (the #3540 review, M1): a phone that slept before it read this
+        // answer asks the same send again, perhaps the next morning, when somebody has
+        // cleared the bed: forgotten, it would start then with nobody expecting it. A
+        // person who wants it taps Send again, which is a new sendId.
+        func refuseStart(_ reason: String, why: String, _ more: [String: JSONValue] = [:]) -> (Int, String) {
+            phoneSends.finish(sendId, .startRefused(why))
+            return Self.refuse(409, reason, more)
         }
         // NOT WRITTEN DOWN, NOT SENT: after a restart this Mac would not know the send,
         // and the phone's retry would print it a second time.
@@ -251,7 +260,7 @@ extension Shop {
             guard body.start, let relayedAt else { return false }
             return now.addingTimeInterval(Date().timeIntervalSince(arrived)).timeIntervalSince(relayedAt) > Self.relayedStartMaxAge
         }
-        if late() { return refuse(409, "stale") }
+        if late() { return refuseStart("stale", why: "stale") }
         let machine: Machine
         switch phoneSendMachine(machineId) {
         case .failure(let r): return refuse(r.status, r.reason)
@@ -281,9 +290,9 @@ extension Shop {
             return refuse(422, "blocked", ["findings": .array(found.filter(\.blocks).map(Self.findingJSON))])
         }
         if body.start, let why = phoneStartGate(machine) {
-            return refuse(409, "start-refused", ["why": .string(why)])
+            return refuseStart("start-refused", why: why, ["why": .string(why)])
         }
-        if late() { return refuse(409, "stale") }
+        if late() { return refuseStart("stale", why: "stale") }
         let start = body.start
         let jobId = job.id
         Task { @MainActor [weak self] in
@@ -396,8 +405,13 @@ final class PhoneSendLog {
         self.legacy = legacy
     }
 
+    /// The last save failed (a full disk), so the file is behind `entries`.
+    private var unsaved = false
+
     /// Names the file and reads it: the first call only, unless that read failed.
+    /// Every use comes through here, so what could not be saved is tried again.
     func keep(in url: URL) {
+        if unsaved, file != nil, !unreadable { save() }
         guard !memoryOnly, file == nil || unreadable else { return }
         file = url
         unreadable = false
@@ -487,6 +501,12 @@ final class PhoneSendLog {
     /// leaves one or the other whole. False when it is not on disk.
     @discardableResult
     private func save() -> Bool {
+        let done = write()
+        unsaved = !done
+        return done
+    }
+
+    private func write() -> Bool {
         // lock: system — this Mac's own record of what phones sent; not the book
         if memoryOnly { return true }
         guard let file, !unreadable, let data = try? JSONEncoder().encode(entries) else { return false }

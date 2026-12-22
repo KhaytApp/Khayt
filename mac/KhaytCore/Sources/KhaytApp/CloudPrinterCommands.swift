@@ -346,6 +346,26 @@ final class CloudPrinterCommands {
         return (out, spent)
     }
 
+    /// The commands another computer has already answered on this page, and whether it
+    /// said they went (the #3540 review, M2).
+    nonisolated static func answered(_ events: [Event], dek: Data) -> [String: Bool] {
+        var out: [String: Bool] = [:]
+        for event in events where event.kind == "cmd-result" {
+            guard let blob = event.ciphertext, let plain = try? SyncCrypto.openStore(blob, dek: dek),
+                  case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: plain),
+                  case .string(let id)? = o["id"] else { continue }
+            out[id] = out[id] == true || o["ok"] == .bool(true)
+        }
+        return out
+    }
+
+    /// A Resume is not run a second time once anybody answered it: the person may have
+    /// paused again by hand since. A Stop is left only when it really stopped.
+    nonisolated static func isDone(_ command: Command, by answered: [String: Bool]) -> Bool {
+        guard case .control(let verb) = command.action, let went = answered[command.id] else { return false }
+        return verb == .resume || (verb == .cancel && went)
+    }
+
     /// Whether `payload`, sealed, is within the cloud's cap on an event's
     /// ciphertext (`ShopEventPublisher.maxCiphertextBytes`, the cloud's
     /// EVENT_CIPHERTEXT_MAX), measured as `send` measures it.
@@ -427,7 +447,9 @@ final class CloudPrinterCommands {
         // or stamped ahead is never run once its clock catches up.
         for id in read.spent { handled[id] = serverClock }
         remember()
+        let answered = Self.answered(list.events, dek: dek)
         for command in read.run {
+            if Self.isDone(command, by: answered) { continue }
             // The server's clock moved on while earlier commands ran: a start
             // queued behind a slow one is judged at the time it actually runs.
             let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))

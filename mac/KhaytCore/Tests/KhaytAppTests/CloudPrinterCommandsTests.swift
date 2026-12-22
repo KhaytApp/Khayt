@@ -47,6 +47,23 @@ struct CloudPrinterCommandsTests {
         #expect(run.map(\.id) == ["edge"])
     }
 
+    @Test("another computer answered it: a Resume is not run again, a Stop only if it did not go")
+    func answeredElsewhere() throws {
+        func result(_ id: String, ok: Bool) throws -> CloudPrinterCommands.Event {
+            let blob = try SyncCrypto.seal(["id": .string(id), "ok": .bool(ok)], dek: Self.dek)
+            return .init(id: "r-" + id, kind: "cmd-result", at: Self.stamp(1), ciphertext: blob, by: nil, receivedAt: nil)
+        }
+        let told = CloudPrinterCommands.answered([try result("yes", ok: true), try result("no", ok: false),
+                                                  try Self.event("other")], dek: Self.dek)
+        #expect(told == ["yes": true, "no": false])
+        func done(_ id: String, _ verb: PrinterVerb) -> Bool {
+            CloudPrinterCommands.isDone(.init(id: id, machineId: "M1", verb: verb), by: told)
+        }
+        #expect(done("yes", .resume) && done("no", .resume) && !done("new", .resume))
+        #expect(done("yes", .cancel) && !done("no", .cancel) && !done("new", .cancel))
+        #expect(!done("yes", .pause))
+    }
+
     @Test("once per id: already handled, or twice in one page, runs once")
     func dedupe() throws {
         let twice = [try Self.event("c1"), try Self.event("c1", verb: "stop")]

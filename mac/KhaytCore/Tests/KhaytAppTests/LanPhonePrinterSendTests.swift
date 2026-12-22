@@ -217,6 +217,12 @@ struct LanPhonePrinterSendTests {
         let stale = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
                                                 relayedAt: now.addingTimeInterval(-61), now: now)
         #expect(stale.0 == 409 && Self.json(stale.1)["reason"] == .string("stale"))
+        // The same send again, however fresh this time: told that it was refused.
+        let repeated = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
+                                                   relayedAt: now, now: now)
+        #expect(repeated.0 == 200 && Self.json(repeated.1)["state"] == .string("failed"))
+        #expect(Self.json(repeated.1)["reason"] == .string("start-refused") && Self.json(repeated.1)["why"] == .string("stale"))
+        shop.phoneSends.release(Self.sendId)
         let fresh = await shop.phonePrinterSend("no-such", body: Self.body(start: .bool(true)), who: Self.me,
                                                 relayedAt: now.addingTimeInterval(-39), now: now)
         #expect(Self.json(fresh.1)["reason"] == .string("not-found"))
@@ -304,6 +310,47 @@ struct LanPhonePrinterSendTests {
             #expect(said?["state"] == .string("failed") && said?["reason"] == .string("start-refused"))
             #expect(said?["why"] == .string(why) && said?["message"] == nil)
         }
+    }
+
+    @Test("a refused start stays refused: its repeat, across a restart too, never starts the print")
+    func refusedStartIsKept() throws {
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        let log = Self.logOn(file)
+        let now = Date()
+        log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
+        log.finish(Self.sendId, .startRefused("bed-not-clear"))
+        let again = Self.logOn(file).entry(Self.sendId, now: now.addingTimeInterval(20 * 3600))
+        #expect(again?.body == body)
+        #expect(again?.answer(Self.sendId)["state"] == .string("failed"))
+        #expect(again?.why == "bed-not-clear" && again?.message == nil, "not \"interrupted\"")
+        // The route: both late answers and the bed's go through it, and it never gives the claim back.
+        let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
+        #expect(src.components(separatedBy: "return refuseStart(").count - 1 == 3)
+        #expect(!src.contains("refuse(409, \"stale\")") && !src.contains(" refuse(409, \"start-refused\""))
+        let door = try #require(src.range(of: "func refuseStart("))
+        #expect(!src[door.lowerBound...].prefix(260).contains("release"))
+    }
+
+    @Test("how a send ended is written again when the disk was full the first time")
+    func endIsSavedLater() throws {
+        let body = PhonePrinterSend.Body(sendId: Self.sendId, jobId: "S-1", file: "f3", start: true)
+        let dir = try Self.sendLogFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "sends.json")
+        let log = Self.logOn(file)
+        let now = Date()
+        log.put(Self.sendId, .init(machineId: "M1", body: body, who: Self.me, state: "sending", at: now))
+        // A folder in the way of the temporary file: the save fails.
+        let block = file.appendingPathExtension("tmp")
+        try? FileManager.default.removeItem(at: block)
+        try FileManager.default.createDirectory(at: block, withIntermediateDirectories: false)
+        log.finish(Self.sendId, .sent(started: true))
+        try FileManager.default.removeItem(at: block)
+        log.keep(in: file)
+        #expect(Self.logOn(file).entry(Self.sendId, now: now)?.state == "printing")
     }
 
     @Test("a send that cannot be written down is refused, before anything is asked of the printer")
@@ -490,7 +537,7 @@ struct LanPhonePrinterSendTests {
                                                          relayedAt: now.addingTimeInterval(-70), now: now)
         #expect(status == 409 && Self.json(text)["reason"] == .string("stale"))
         #expect(PhonePrinterSend.replyKey(.object(Self.json(text))) == "send.why.stale")
-        #expect(shop.phoneSends.entries.isEmpty)
+        #expect(shop.phoneSends.entries[Self.sendId]?.state == "failed", "kept, so a late repeat never starts it")
     }
 }
 
@@ -582,7 +629,7 @@ struct PhonePrinterSendReviewTests {
 
     // MARK: 2. Once per sendId, under a race; and one Mac per send
 
-    @Test("nothing awaits between the repeat check and the claim, and every refusal after gives it back")
+    @Test("nothing awaits between the repeat check and the claim, and every refusal after gives it back or keeps it refused")
     func claimBeforeAwait() throws {
         let all = try SendPathsAreCheckedTests.sources()
         let src = try #require(all.first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
@@ -596,8 +643,9 @@ struct PhonePrinterSendReviewTests {
         #expect(!code.contains { $0.contains("await") }, "an await here lets a second send in")
         let task = try #require(body.range(of: "Task { @MainActor"))
         let after = body[claim.upperBound..<task.lowerBound]
-        // The one `Self.refuse` left is inside the releasing `refuse` itself.
-        #expect(after.components(separatedBy: "return Self.refuse(").count == 2, "a refusal after the claim must give it back")
+        // The two `Self.refuse` left are inside the releasing `refuse` and the keeping `refuseStart`.
+        #expect(after.components(separatedBy: "return Self.refuse(").count == 3, "a refusal after the claim must settle it")
+        #expect(after.contains("phoneSends.finish(sendId, .startRefused(why))"))
         #expect(after.contains("phoneSends.release(sendId)"))
     }
 
