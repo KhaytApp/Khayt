@@ -14,7 +14,7 @@ const { writeZip } = require('../lib/zip-write');
 
 const COLOURS = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'];
 const tags = (o) => Object.entries(o).map(([k, v]) => `<metadata key="${k}" value="${v}"/>`).join('');
-function file(v) {
+function file(v, settingsId = '1') {
   const vs = [], ts = [];
   v.bands.forEach((s, i) => {
     const z = i * 10, b = i * 3;
@@ -25,7 +25,7 @@ function file(v) {
   return writeZip([
     { name: '3D/3dmodel.model', data: `<?xml version="1.0"?><model unit="millimeter"><resources><object id="1" type="model"><mesh><vertices>${vs.join('')}</vertices><triangles>${ts.join('')}</triangles></mesh></object></resources><build><item objectid="1"/></build></model>` },
     { name: 'Metadata/project_settings.config', data: JSON.stringify({ printer_model: 'Snapmaker U1', layer_height: 0.2, filament_colour: COLOURS, ...v.project }) },
-    { name: 'Metadata/model_settings.config', data: `<config><object id="1"><metadata key="extruder" value="1"/>${tags(v.object)}<part id="1" subtype="normal_part">${tags(v.part)}</part></object></config>` },
+    { name: 'Metadata/model_settings.config', data: `<config><object id="${settingsId}"><metadata key="extruder" value="1"/>${tags(v.object)}<part id="1" subtype="normal_part">${tags(v.part)}</part></object></config>` },
     ...(range ? [{ name: 'Metadata/layer_config_ranges.xml', data: `<objects><object id="1"><range min_z="0" max_z="50">${range}</range></object></objects>` }] : []),
   ]);
 }
@@ -43,3 +43,10 @@ for (const v of require('./fixtures/band-own-filament-vectors.json')) {
     assert.equal(convert(buf, { targetId: 'snapmaker-u1' }).ok, true, 'without the option it converts');
   });
 }
+
+test("an object's own settings replace the project's; an object the settings don't name uses the project's", () => {
+  const v = { bands: [1, 2, 3, 4, 5], project: { enable_support: '1', raft_layers: '2', support_filament: '1' }, object: { enable_support: '0', raft_layers: '0' }, part: {}, range: {} };
+  assert.equal(analyzeColorBands(file(v)).blocked, null);
+  assert.equal(analyzeColorBands(file({ ...v, object: { enable_support: '0' } })).blocked, 'band_own_filament');
+  assert.equal(analyzeColorBands(file(v, '7')).blocked, 'band_own_filament');
+});
