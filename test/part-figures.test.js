@@ -26,7 +26,11 @@ test('the shared vectors', () => {
     assert.deepEqual(F.labourOnlyParts(c.job), c.labourOnly, c.why);
   }
   for (const c of V.copies) {
-    assert.deepEqual(clone(F.copyRefusal(c.job, c.fresh.map((baseCost, i) => ({ ...c.job.parts[i], baseCost })))), c.refusal, c.why);
+    const costed = c.job.parts.filter(Boolean).map((p, i) => ({ ...p, unitCost: c.fresh[i], baseCost: c.fresh[i] }));
+    assert.deepEqual(clone(F.copyRefusal(c.job, costed)), c.refusal, c.why);
+    const marked = F.copyMarked(c.job, costed);
+    assert.deepEqual(marked.map((p) => p.uncosted === true), c.marked, c.why);
+    marked.forEach((p, i) => (c.marked[i] ? assert.ok(!('baseCost' in p) && !('unitCost' in p), c.why) : assert.deepEqual(p, costed[i], c.why)));
   }
   for (const c of V.products) {
     assert.equal(F.labourOnly(c.product), c.labourOnly, c.why);
@@ -59,6 +63,11 @@ test('a part that never had a cost gets one when the shop edits it, and only the
   assert.deepEqual([job.parts[0].baseCost, job.price], [20, 120], 'the price stays until Recalculate');
   assert.equal(E.applyJobEdit(job, { reprice: {} }, ctx()).ok, true);
   assert.equal(job.price, 26);
+  // Neither figure: a new name does not bring the labour alone (74.25) in as its cost.
+  const bare = { id: 'B', status: 'pending', price: 120, parts: [{ ...link }] };
+  assert.equal(E.applyJobEdit(bare, { parts: [{ ...link, name: 'Lamp', unitCost: 74.25, baseCost: 74.25 }] }, ctx({ costUncosted: true })).ok, true);
+  assert.deepEqual([bare.parts[0].name, bare.parts[0].baseCost, bare.price], ['Lamp', undefined, 120]);
+  assert.equal(E.applyJobEdit(bare, { reprice: {} }, ctx()).reason, 'parts_uncosted');
   // A cost that was there stays the one it was taken at.
   E.applyJobEdit(job, { parts: [{ ...job.parts[0], unitCost: 99, baseCost: 99 }] }, ctx({ costUncosted: true }));
   assert.equal(job.parts[0].baseCost, 20);
@@ -72,21 +81,16 @@ test('Duplicate from a phone: refused with the names, nothing written', () => {
   const no = go([link]);
   assert.deepEqual([no.status, no.body.code, no.body.parts, no.store], [409, 'parts_uncosted', ['Lantern'], undefined]);
   assert.equal(go([]).body.code, 'no_parts');
+  // Sold at a cost, but no rate to cost the copy by: 120 became 17.
+  const noRate = go([{ ...link, printWeight: 50, printTime: 3, baseCost: 20 }]);
+  assert.deepEqual([noRate.status, noRate.body.parts, noRate.store], [409, ['Lantern'], undefined]);
+  // A damaged entry is no part: not copied, and it does not shift the others' costs.
+  const fine = { ...link, printWeight: 50, printTime: 3, spoolCost: 80, spoolWeight: 1000 };
+  assert.deepEqual(go([null, { ...link, name: 'Lid' }, fine]).body.parts, ['Lid']);
+  assert.equal(go([null, fine]).store.printLog[0].parts.length, 1);
   const yes = go([{ ...link, printWeight: 50, printTime: 3, spoolCost: 80, spoolWeight: 1000 }]);
   assert.equal(yes.status, 201, JSON.stringify(yes.body));
   assert.ok(yes.body.order.price > 0);
-});
-
-test('Duplicate on the desk: says why and leaves the cart alone', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'order-flows.js'), 'utf8');
-  const at = src.indexOf('\nfunction duplicateOrder(');
-  const said = [];
-  const box = { KhaytRecordDuplicate: D, settings, inventory: [], consumables: [], clients: [], currentBuild: ['mine'],
-    printLog: [{ id: 'J1', price: 120, parts: [link] }, { id: 'J2', price: 120, parts: [] }], t: (k, v) => k + (v ? ':' + v.parts : ''), toast: (m, kind) => said.push([m, kind]) };
-  vm.createContext(box);
-  vm.runInContext(src.slice(at + 1, src.indexOf('\n}\n', at) + 3) + '\nduplicateOrder("J1"); duplicateOrder("J2");', box);
-  assert.deepEqual(said, [['oe.dup_uncosted:Lantern', 'error'], ['oe.dup_nothing', 'error']]);
-  assert.deepEqual(box.currentBuild, ['mine']);
 });
 
 test('the storefront: a 0 nobody typed is not published, takes no slot and is named', () => {
@@ -116,4 +120,22 @@ test('the desktop screens use the rule', () => {
   for (const f of ['index.html', 'bedready.html']) assert.match(read(f), /lib\/part-from-print-file\.js/);
   assert.match(read('settings.js'), /store\.zero_out/);
   assert.match(read('job-sheet.js'), /labourOnlyParts/);
+});
+
+test('the job window: a new name gives an uncosted part no cost, a weight does', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'job-sheet.js'), 'utf8');
+  const at = src.indexOf('    function takeRow() {');
+  const run = (old, form) => {
+    const els = {}; const q = (k) => (els[k] = els[k] || { value: '' });
+    Object.assign(q('pName'), { value: form.name || old.name }); q('pGrams').value = String(form.grams || 0); q('pHours').value = '0'; q('pQty').value = String(form.qty || 1);
+    const st = { parts: [old], editing: 0 };
+    vm.runInNewContext(src.slice(at, src.indexOf('\n    }\n', at) + 6) + '\ntakeRow();', { st, q, global: globalThis, order: {}, lock: {}, num: Number, Math, Object, String,
+      t: (k) => k, filamentFields: () => ({}), costed: (p) => ({ ...p, baseCost: 74.25 }), drawParts() {}, refresh() {} });
+    return [st.parts[0].name, st.parts[0].baseCost, st.gaveCost === true];
+  };
+  assert.deepEqual(run(link, { name: 'Lamp' }), ['Lamp', undefined, false]);
+  assert.deepEqual(run(link, { qty: 3 }), ['Lantern', undefined, false]);
+  assert.deepEqual(run({ ...link, baseCost: 0 }, { qty: 3 }), ['Lantern', 0, false]);
+  assert.deepEqual(run(link, { grams: 50 }), ['Lantern', 74.25, true]);
+  assert.deepEqual(run({ ...link, printWeight: 50, baseCost: 20 }, { grams: 50, name: 'Lamp' }), ['Lamp', 20, false]);
 });

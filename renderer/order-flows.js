@@ -115,10 +115,17 @@ async function logPrintOnce(asQuote = false) {
   // A part still in the form is in the total the shop is looking at, so it
   // goes in the job too. Only an EMPTY cart used to take it, and a part being
   // edited (taken out of the cart while it is in the form) was dropped.
-  if (currentBuild.length === 0 || formHasPendingPart()) {
+  if (currentBuild.length === 0 || formHasPendingPart() || uncostedInForm()) {
     const before = currentBuild.length;
     addPart();
     if (currentBuild.length === before) return;
+  }
+  // A copied part with no cost: no job at the price of the rest, or of labour
+  // alone. A typed price is the shop's own, 0 included.
+  const noCost = uncostedInCart();
+  if (noCost.length && String($('#priceOverride')?.value ?? '').trim() === '') {
+    toast(t('calc.no_part_cost', { parts: noCost.join(', ') }), 'error', 9000);
+    return;
   }
 
   // WHAT A NEW JOB IS lives in lib/order-new.js. It used to be written here,
@@ -140,7 +147,8 @@ async function logPrintOnce(asQuote = false) {
   }
   const entry = N.newOrder({
     // `onceGroup` is the cart's own bookkeeping (build.js syncFixedCosts), not the job's.
-    parts: currentBuild.map((p) => { if (!p || !p.onceGroup) return p; const { onceGroup, ...rest } = p; return rest; }),
+    // `uncosted` is too; that part is saved with no cost, so Recalculate still names it.
+    parts: currentBuild.map((p) => { if (!p || !(p.onceGroup || p.uncosted)) return p; const { onceGroup, uncosted, ...rest } = p; return rest; }),
     project: $('#clientInput').value.trim(),
     clientId: currentClientId || null,
     clientRef: ($('#calcClientRef')?.value || '').trim() || null,
@@ -3150,13 +3158,20 @@ function duplicateOrder(orderId) {
   // #2599), the order's once-costs carried, and a customer the book no longer
   // has dropped — the cart pointed at a deleted customer and looked linked.
   const input = KhaytRecordDuplicate.jobInput(order, { settings, inventory, consumables, clients });
-  // A copy is priced again: one whose parts say nothing would open at 0, or at
-  // labour alone. Said by name, and the calculator's cart is left as it was.
+  // A copy is priced again. With no parts there is nothing to price: the cart
+  // is left as it was. Parts with no cost of their own come into the cart
+  // MARKED (`uncosted`): the cart names them and gives no price until they have
+  // a weight or a print time, or a price is typed (build.js uncostedInCart).
+  // A finished job cannot be edited, so its copy is the only place for them.
   const refused = KhaytRecordDuplicate.refusal(order, input);
+  if (refused && !refused.parts) { toast(t('oe.dup_nothing'), 'error', 9000); return; }
   if (refused) {
-    toast(refused.parts ? t('oe.dup_uncosted', { parts: refused.parts.join(', ') }) : t('oe.dup_nothing'), 'error', 9000);
-    return;
+    // With the shop's rates where the part names none, for the form to cost it by.
+    input.parts = KhaytRecordDuplicate.markUncosted(order, input)
+      .map((p) => (p.uncosted ? KhaytPrintRates.withRates(p, { settings }) : p));
   }
+  const editBtn = $('#btnAddPart');
+  if (editBtn && editBtn.dataset) delete editBtn.dataset.editingUncosted; // a part of the job copied before
   const once = { labourCost: +input.labourCost || 0, packagingCost: +input.packagingCost || 0 };
   if (typeof currentFixedCosts !== 'undefined') currentFixedCosts = (once.labourCost > 0 || once.packagingCost > 0)
     ? { ...once, groups: { JOB: { ...once } } }
@@ -3190,7 +3205,8 @@ function duplicateOrder(orderId) {
   renderExtraLines();
   updateGrandTotal(); // populates #calcCurrency options
   if ($('#calcCurrency')) $('#calcCurrency').value = order.currency || '';
-  toast(t('oe.duplicated'), 'success');
+  if (refused) toast(t('calc.no_part_cost', { parts: refused.parts.join(', ') }), 'warning', 9000);
+  else toast(t('oe.duplicated'), 'success');
 }
 
 // Load an order's parts into the calculator as a NEW order, remembering the

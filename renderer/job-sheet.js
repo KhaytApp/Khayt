@@ -543,11 +543,12 @@
           const filChanged = filId && filId !== old.filamentId;
           Object.assign(p, { printWeight: grams, printTime: hours, qty }, filChanged ? filamentFields(filId) : {});
           const moved = filChanged || grams !== (+old.printWeight || 0) || hours !== (+old.printTime || 0) || qty !== Math.max(1, +old.qty || 1);
-          // A part that never had a cost (a phone's link) gets one here, or nothing could give it one.
-          const agreed = NEW() && NEW().isAgreed && NEW().isAgreed(p);
-          const uncosted = !agreed && (p.baseCost === undefined || p.baseCost === null || p.baseCost === '');
-          if (uncosted) st.gaveCost = true;
-          if (moved || uncosted) p = costed(p, order);
+          // A part that never had a cost (a phone's link) gets one here once it has a weight or a
+          // print time. Before that a cost would be the labour alone: a new name added 74.25.
+          const F = global.KhaytPartFromPrintFile;
+          const uncosted = !!F && F.uncosted([old]).length > 0;
+          if (uncosted && F.measured(p)) st.gaveCost = true;
+          if (uncosted ? F.measured(p) : moved) p = costed(p, order);
         }
         st.parts[st.editing] = p;
       }

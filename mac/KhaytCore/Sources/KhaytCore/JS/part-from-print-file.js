@@ -255,6 +255,9 @@
       return ['printFileId', 'fileRef', 'filamentId', 'material'].some((k) => some(p[k])) ? 'none' : 'service';
     }
 
+    /** Is there a weight or a print time to work a cost out from? */
+    const measured = (part) => ['full', 'no_time', 'no_weight'].includes(figures(part));
+
     /** A part's name for a sentence: its own, else its file's, else its place in the list. */
     function nameOf(part, i) {
       const p = isObj(part) ? part : {};
@@ -297,17 +300,45 @@
 
     /**
      * The same question for a COPY, whose parts are costed again (`costedParts`,
-     * lib/record-duplicate.js jobInput, in the original's order). A cost worked
-     * out now counts, except on a printed part with neither figure: that one is
-     * labour alone, and counts only if the original was sold at a cost. A 0
-     * worked out now counts when the part says a rate it was worked out from.
+     * lib/record-duplicate.js jobInput: one for each part record of the original,
+     * in its order). The copy is PRICED from that fresh cost, so the fresh cost
+     * decides, never the one the original was sold at: a part with 50 g, 3 h and
+     * a stored cost of 20 but no rates comes out at 0, and turned 120 into 17.
+     *   above 0   counts, except on a printed part with neither figure: that is
+     *             labour alone, and counts only if the original was sold at a cost
+     *   0         counts when the part says a rate it was worked out from, or
+     *             was 0 in the original too; never on a printed part without figures
      */
-    function copyRefusal(original, costedParts) {
+    function judgedCopy(original, costedParts) {
       const o = isObj(original) ? original : {};
       const fresh = Array.isArray(costedParts) ? costedParts : [];
-      const parts = (Array.isArray(o.parts) ? o.parts : []).filter(isObj)
-        .map((p, i) => (figures(p) !== 'none' && isObj(fresh[i]) && (above0(fresh[i].baseCost) || (real(fresh[i].baseCost) === 0 && RATES.some((k) => real(p[k]) !== null))) ? Object.assign({}, p, { baseCost: fresh[i].baseCost }) : p));
-      return repriceRefusal(Object.assign({}, o, { parts }));
+      let n = 0;
+      const parts = (Array.isArray(o.parts) ? o.parts : []).map((p) => {
+        if (!isObj(p)) return p;
+        const f = fresh[n++];
+        const cost = isObj(f) ? real(f.baseCost) : null;
+        const bare = figures(p) === 'none';
+        const counts = cost > 0 ? !bare || above0(p.baseCost)
+          : cost === 0 && !bare && (RATES.some((k) => real(p[k]) !== null) || real(p.baseCost) === 0);
+        return Object.assign({}, p, { baseCost: counts ? cost : null });
+      });
+      return Object.assign({}, o, { parts });
+    }
+    const copyRefusal = (original, costedParts) => repriceRefusal(judgedCopy(original, costedParts));
+
+    /**
+     * The costed parts for a screen where they can still be completed: one the
+     * refusal names carries no cost and is marked `uncosted`, the rest are as
+     * they came. A finished job cannot be edited, so its copy is where the
+     * figures or a price are typed (Dev Hub, Dec 24).
+     */
+    function copyMarked(original, costedParts) {
+      const judged = judgedCopy(original, costedParts).parts.filter(isObj);
+      return (Array.isArray(costedParts) ? costedParts : []).map((p, i) => {
+        if (!judged[i] || !uncosted([judged[i]]).length) return p;
+        const { baseCost, unitCost, ...rest } = p;
+        return Object.assign(rest, { uncosted: true });
+      });
     }
 
     /**
@@ -342,7 +373,7 @@
       return named(o.parts, (p) => !agreed(p) && figures(p) === 'none' && above0(p.baseCost));
     }
 
-    return { figures, nameOf, uncosted, repriceRefusal, copyRefusal, missing, typedPrice, labourOnly, labourOnlyParts };
+    return { figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, missing, typedPrice, labourOnly, labourOnlyParts };
   })();
 
   const api = { partPatch, describe, autoFill, severalFiles };

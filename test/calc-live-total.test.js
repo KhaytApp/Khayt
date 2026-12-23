@@ -35,9 +35,9 @@ test('a pending part is "a weight or a time in the form", which addPart clears',
 });
 
 test('creating a job, a Bed Ready job or a template keeps the part in the form', () => {
-  assert.match(read('renderer/order-flows.js'), /if \(currentBuild\.length === 0 \|\| formHasPendingPart\(\)\) \{/);
+  assert.match(read('renderer/order-flows.js'), /if \(currentBuild\.length === 0 \|\| formHasPendingPart\(\) \|\| uncostedInForm\(\)\) \{/);
   assert.match(read('renderer/bedready-jobs.js'), /if \(currentBuild\.length === 0 \|\| pending\) \{/);
   const b = read('renderer/build.js');
   const tpl = b.slice(b.indexOf('function saveQuoteTemplate'), b.indexOf('function saveQuoteTemplate') + 300);
-  assert.match(tpl, /if \(formHasPendingPart\(\)\) addPart\(\);/);
+  assert.match(tpl, /if \(formHasPendingPart\(\) \|\| uncostedInForm\(\)\) addPart\(\);/);
 });
