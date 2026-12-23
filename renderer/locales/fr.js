@@ -25,6 +25,7 @@
   "conv.band_swap_at": "Changez sur la tête {h} à {z} mm",
   "conv.band_no_swap": "Aucun changement manuel nécessaire — chaque couleur tient sur une tête.",
   "conv.band_pauses": "L'app ajoute une pause M600 à chaque hauteur de changement :",
+  "conv.band_own_filament": "Les changements de filament selon la hauteur sont impossibles pour ce fichier : ses supports, parois ou remplissage utilisent leur propre filament et sortiraient dans la mauvaise couleur.",
   "conv.fs_planning": "Calcul des mélanges de couleurs…",
   "conv.fs_load": "Chargez ces filaments :",
   "conv.fs_mixes": "Imprimé par mélange :",

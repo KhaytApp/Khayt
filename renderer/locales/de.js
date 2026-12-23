@@ -25,6 +25,7 @@
   "conv.band_swap_at": "Wechsel an Kopf {h} bei {z} mm",
   "conv.band_no_swap": "Kein manueller Wechsel nötig — jede Farbe passt auf einen Kopf.",
   "conv.band_pauses": "Die App fügt bei jeder Wechselhöhe eine M600-Pause ein:",
+  "conv.band_own_filament": "Filamentwechsel nach Höhe sind bei dieser Datei nicht möglich: Stützen, Wände oder Füllung haben ein eigenes Filament und würden in der falschen Farbe gedruckt.",
   "conv.fs_planning": "Farbmischungen werden geplant…",
   "conv.fs_load": "Diese Filamente laden:",
   "conv.fs_mixes": "Durch Mischen gedruckt:",

@@ -25,6 +25,7 @@
   "conv.band_swap_at": "在 {z} mm 处于喷头 {h} 换料",
   "conv.band_no_swap": "无需手动换料 — 每种颜色都能分配到一个喷头。",
   "conv.band_pauses": "应用会在每个换料高度添加 M600 暂停：",
+  "conv.band_own_filament": "此文件无法按高度换料：其支撑、墙或填充使用单独指定的耗材，会打印成错误的颜色。",
   "conv.fs_planning": "正在规划混色…",
   "conv.fs_load": "装入这些耗材：",
   "conv.fs_mixes": "通过混色打印：",

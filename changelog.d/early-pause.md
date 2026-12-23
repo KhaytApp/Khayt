@@ -1,0 +1,1 @@
+- **Khayt no longer offers filament swaps by height when supports, walls or infill have a filament of their own that would change color with it.** It says why. Before, support could start in one color and end in another, without a word. A support filament whose head keeps its spool still works.

@@ -25,6 +25,7 @@
   "conv.band_swap_at": "Swap on head {h} at {z} mm",
   "conv.band_no_swap": "No manual swap needed — every colour fits a head.",
   "conv.band_pauses": "The app adds an M600 pause at each swap height:",
+  "conv.band_own_filament": "Filament swaps by height aren’t possible for this file: its supports, walls or infill use a filament of their own and would come out in the wrong colour.",
   "conv.fs_planning": "Planning colour mixes…",
   "conv.fs_load": "Load these filaments:",
   "conv.fs_mixes": "Printed by mixing:",

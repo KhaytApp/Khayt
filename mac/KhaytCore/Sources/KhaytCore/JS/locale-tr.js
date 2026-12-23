@@ -25,6 +25,7 @@
   "conv.band_swap_at": "{z} mm'de kafa {h} üzerinde değiştir",
   "conv.band_no_swap": "Manuel değişim gerekmez — her renk bir kafaya sığar.",
   "conv.band_pauses": "Uygulama her değişim yüksekliğine bir M600 duraklaması ekler:",
+  "conv.band_own_filament": "Bu dosyada yüksekliğe göre filament değişimi yapılamaz: destekler, duvarlar veya dolgu kendi filamentini kullanıyor ve yanlış renkte basılır.",
   "conv.fs_planning": "Renk karışımları planlanıyor…",
   "conv.fs_load": "Şu filamentleri yükleyin:",
   "conv.fs_mixes": "Karıştırarak basılır:",

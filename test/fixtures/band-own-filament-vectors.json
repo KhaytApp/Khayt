@@ -1,0 +1,20 @@
+[
+  {"name":"no filament of its own","bands":[1,2,3,4,5],"project":{},"object":{},"part":{},"range":{},"blocked":false},
+  {"name":"support in filament 1, its head gets another spool","bands":[1,2,3,4,5],"project":{"enable_support":"1","support_filament":"1"},"object":{},"part":{},"range":{},"blocked":true},
+  {"name":"support in filament 5, the second spool on that head","bands":[1,2,3,4,5],"project":{"enable_support":"1","support_filament":"5"},"object":{},"part":{},"range":{},"blocked":true},
+  {"name":"support in a filament no band prints with","bands":[1,2,3,4,5],"project":{"enable_support":"1","support_filament":"6"},"object":{},"part":{},"range":{},"blocked":true},
+  {"name":"support in filament 2, its head keeps its spool","bands":[1,2,3,4,5],"project":{"enable_support":"1","support_filament":"2","support_interface_filament":"3"},"object":{},"part":{},"range":{},"blocked":false},
+  {"name":"support interface alone in filament 1","bands":[1,2,3,4,5],"project":{"enable_support":"1","support_filament":"0","support_interface_filament":"1"},"object":{},"part":{},"range":{},"blocked":true},
+  {"name":"support in filament 1, supports off","bands":[1,2,3,4,5],"project":{"enable_support":"0","support_filament":"1"},"object":{},"part":{},"range":{},"blocked":false},
+  {"name":"settings as lists, as older files write them","bands":[1,2,3,4,5],"project":{"enable_support":["1"],"support_filament":["1"]},"object":{},"part":{},"range":{},"blocked":true},
+  {"name":"supports off in the project, on for the object","bands":[1,2,3,4,5],"project":{"enable_support":"0","support_filament":"1"},"object":{"enable_support":"1"},"part":{},"range":{},"blocked":true},
+  {"name":"the object prints its support in filament 2 instead","bands":[1,2,3,4,5],"project":{"enable_support":"0","support_filament":"1"},"object":{"enable_support":"1","support_filament":"2"},"part":{},"range":{},"blocked":false},
+  {"name":"the project's own wall and infill filaments give way to the paint","bands":[1,2,3,4,5],"project":{"wall_filament":"1","sparse_infill_filament":"5","solid_infill_filament":"6"},"object":{},"part":{},"range":{},"blocked":false},
+  {"name":"the object's own wall filament, its head gets another spool","bands":[1,2,3,4,5],"project":{},"object":{"wall_filament":"1"},"part":{},"range":{},"blocked":true},
+  {"name":"the object's own infill filament, its head keeps its spool","bands":[1,2,3,4,5],"project":{},"object":{"sparse_infill_filament":"2"},"part":{},"range":{},"blocked":false},
+  {"name":"the object's own infill in a filament no band prints with","bands":[1,2,3,4,5],"project":{},"object":{"solid_infill_filament":"6"},"part":{},"range":{},"blocked":true},
+  {"name":"0 means the part's own filament","bands":[1,2,3,4,5],"project":{},"object":{"wall_filament":"0"},"part":{},"range":{},"blocked":false},
+  {"name":"one part's own wall filament","bands":[1,2,3,4,5],"project":{},"object":{},"part":{"wall_filament":"5"},"range":{},"blocked":true},
+  {"name":"own infill filament over a height range","bands":[1,2,3,4,5],"project":{},"object":{},"part":{},"range":{"sparse_infill_filament":"1"},"blocked":true},
+  {"name":"own layer height over a height range","bands":[1,2,3,4,5],"project":{},"object":{},"part":{},"range":{"layer_height":"1"},"blocked":false}
+]

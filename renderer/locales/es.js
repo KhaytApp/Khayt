@@ -25,6 +25,7 @@
   "conv.band_swap_at": "Cambia en el cabezal {h} a {z} mm",
   "conv.band_no_swap": "No hace falta cambio manual — cada color cabe en un cabezal.",
   "conv.band_pauses": "La app añade una pausa M600 a cada altura de cambio:",
+  "conv.band_own_filament": "Este archivo no admite cambios de filamento por altura: sus soportes, paredes o relleno usan un filamento propio y saldrían en el color equivocado.",
   "conv.fs_planning": "Planificando mezclas de color…",
   "conv.fs_load": "Carga estos filamentos:",
   "conv.fs_mixes": "Impreso por mezcla:",

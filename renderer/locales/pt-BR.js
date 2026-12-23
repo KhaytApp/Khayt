@@ -25,6 +25,7 @@
   "conv.band_swap_at": "Trocar no cabeçote {h} em {z} mm",
   "conv.band_no_swap": "Nenhuma troca manual necessária — cada cor cabe em um cabeçote.",
   "conv.band_pauses": "O app adiciona uma pausa M600 em cada altura de troca:",
+  "conv.band_own_filament": "Este arquivo não permite trocas de filamento por altura: seus suportes, paredes ou preenchimento usam um filamento próprio e sairiam na cor errada.",
   "conv.fs_planning": "Planejando misturas de cores…",
   "conv.fs_load": "Carregue estes filamentos:",
   "conv.fs_mixes": "Impresso por mistura:",
