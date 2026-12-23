@@ -241,15 +241,15 @@ public enum LinkedRefresh {
         // `fromFile` cannot tell them apart: they stay, to be checked.
         let sameModel = measured != nil && string(rec["geometryKey"]) == measured
         let said = object(rec["fromFile"])
-        var from: Row = [:], unsure: [String] = []
+        var fileSays: Row = [:], unsure: [String] = []
         for k in ["source", "licence"] {
             let has = string(rec[k]), next = string(read[k])
             let files = has != nil && said != nil && has == string(said?[k])
             if next != nil ? (has == nil || files) : (files && !sameModel) { out[k] = .string(next ?? "") }
             else if has != nil, said == nil, !sameModel, has != next { unsure.append(k) }
-            from[k] = .string(next ?? (files && sameModel ? has ?? "" : ""))
+            fileSays[k] = .string(next ?? (files && sameModel ? has ?? "" : ""))
         }
-        out["fromFile"] = .object(from)
+        out["fromFile"] = .object(fileSays)
         let still = (array(rec["provenanceUnsure"]) ?? []).compactMap(string).filter { string(rec[$0]) != nil && out[$0] == rec[$0] }
         let check = still + unsure.filter { !still.contains($0) }
         put("provenanceUnsure", check.isEmpty ? nil : .array(check.map(JSONValue.string)))

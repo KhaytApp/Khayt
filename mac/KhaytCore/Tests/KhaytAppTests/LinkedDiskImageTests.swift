@@ -90,7 +90,7 @@ extension LibraryEditPerfTests {
                 try #require(first.first { $0["externalPath"] == .string(file.standardizedFileURL.path) }?["id"])
             }
             let dragonId = try id(dragon), eggId = try id(egg)
-            func row(_ id: JSONValue) throws -> [String: JSONValue] {
+            @MainActor func row(_ id: JSONValue) throws -> [String: JSONValue] {
                 try #require(try linkedRows(url).first { $0["id"] == id })
             }
 
