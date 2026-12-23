@@ -229,7 +229,10 @@ struct EditPartSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(said(s)).font(TypeScale.caption()).foregroundStyle(.secondary)
-                if !s.missing.isEmpty {
+                if s.files > 0 {
+                    Text(shop.severalFilesText(s.files)).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if !s.missing.isEmpty {
                     Text(s.missing.joined(separator: " · "))
                         .font(TypeScale.caption()).foregroundStyle(Khayt.faint)
                 }

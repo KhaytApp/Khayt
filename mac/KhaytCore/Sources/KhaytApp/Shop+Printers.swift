@@ -1419,7 +1419,7 @@ extension Shop {
         let encoder = JSONEncoder(), decoder = JSONDecoder()
         var items: [LibraryFile] = [], skipped: [String] = []
         for row in rows {
-            do { items.append(try decoder.decode(LibraryFile.self, from: try encoder.encode(row))) }
+            do { items.append(try LibraryFile.read(try encoder.encode(row), with: decoder)) }
             catch {
                 var id = "(no id)"
                 if case .object(let o) = row, case .string(let s)? = o["id"] { id = s }

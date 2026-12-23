@@ -1,0 +1,1 @@
+- Mac: a print made of several files no longer takes its weight, time and price from its first file, or from that file's shape or plates. The library, the calculator, products, jobs and the phone's quotes say that the files can't be added up yet and ask for the weight and time of all of them. Saved quotes, orders and invoices don't change.

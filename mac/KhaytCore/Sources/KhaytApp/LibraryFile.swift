@@ -17,12 +17,16 @@ struct LibraryFile: Identifiable, Decodable, Hashable, Sendable {
     let originalName: String?
     let updatedAt: String?
     let sourceFile: SourceFile?
-    let parsed: Parsed?
+    /// The names of the files this print is made of; nil on most records.
+    let files: FileNames?
+    /// The slicer's figures, for ONE file: a print of several has none here
+    /// (`read`), because the record's are its first file's.
+    private(set) var parsed: Parsed?
     /// A model bundle's word on time and grams: ANOTHER shop's slice, capped
     /// and marked `estimate: "bundle"` (`ModelBundle.fill`). Shown as a note,
     /// never read as `parsed` — the price paths treat `parsed` as measured.
     let bundleFigures: Parsed?
-    let colors: [Colour]?
+    private(set) var colors: [Colour]?
     let swapCount: Int?
     /// Which colour reader wrote `colors` (`lib/thumbnail-extract.js`
     /// COLOURS_READER). Below 2, or absent, a 3MF's dots may be the printer's
@@ -258,6 +262,32 @@ struct LibraryFile: Identifiable, Decodable, Hashable, Sendable {
             hasher.combine(contentHash)
             hasher.combine(at)
         }
+    }
+
+    /// `files[]`, by name. Never refuses a record over a broken row.
+    struct FileNames: Decodable, Hashable, Sendable {
+        let names: [String]
+        init(from decoder: Decoder) throws {
+            let rows = (try? decoder.singleValueContainer().decode([JSONValue].self)) ?? []
+            names = rows.compactMap { SeveralFiles.name($0) }
+        }
+    }
+
+    /// Above 0, this print is made of that many files and its weight, time and
+    /// price are not known (`SeveralFiles`).
+    var severalFiles: Int { SeveralFiles.count(names: files?.names ?? [], source: sourceFile?.filename) }
+
+    /// A record as the app reads it. The ONE way from the book to a
+    /// `LibraryFile`, so no screen can show, add up or price a print of several
+    /// files from its first file's figures.
+    static func read(_ data: Data, with decoder: JSONDecoder) throws -> LibraryFile {
+        var file = try decoder.decode(LibraryFile.self, from: data)
+        guard file.severalFiles > 0 else { return file }
+        file.parsed = file.parsed.map {
+            Parsed(printTimeMins: nil, filamentGrams: nil, filamentType: $0.filamentType, slicer: $0.slicer)
+        }
+        file.colors = file.colors.map { $0.map { Colour(hex: $0.hex, grams: nil, label: $0.label) } }
+        return file
     }
 
     struct Parsed: Decodable, Hashable, Sendable {

@@ -138,7 +138,7 @@ extension Shop {
         for row in rows {
             guard let id = Self.recordId(row), ids.contains(id),
                   let data = try? encoder.encode(row),
-                  let file = try? decoder.decode(LibraryFile.self, from: data) else { continue }
+                  let file = try? LibraryFile.read(data, with: decoder) else { continue }
             out[id] = file
         }
         return out
@@ -169,7 +169,7 @@ extension Shop {
                 change(&record)
                 rows[i] = .object(record)
                 if edited[id] == nil, let data = try? encoder.encode(rows[i]),
-                   let file = try? decoder.decode(LibraryFile.self, from: data) {
+                   let file = try? LibraryFile.read(data, with: decoder) {
                     edited[id] = file
                 }
             }

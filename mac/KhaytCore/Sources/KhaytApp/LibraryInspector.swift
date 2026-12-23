@@ -898,7 +898,7 @@ struct ModelSummaryCard: View {
     /// A bundle's own estimate, said as one: "≈ 1 h 30 min · 45 g", only
     /// while the model has no slice of its own. Nil otherwise.
     static func bundleFiguresLine(_ file: LibraryFile, words w: Words) -> String? {
-        guard (file.parsed?.printTimeMins ?? 0) <= 0, (file.parsed?.filamentGrams ?? 0) <= 0,
+        guard file.severalFiles == 0, (file.parsed?.printTimeMins ?? 0) <= 0, (file.parsed?.filamentGrams ?? 0) <= 0,
               let b = file.bundleFigures else { return nil }
         var parts: [String] = []
         if let m = b.printTimeMins, m > 0 { parts.append("≈ " + PrintFigures.duration(minutes: m, w)) }
@@ -956,7 +956,11 @@ struct ModelSummaryCard: View {
                     .font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if file.figuresStale {
+            if file.severalFiles > 0 {
+                Text(shop.severalFilesText(file.severalFiles))
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if file.figuresStale {
                 Text(w.callIt("mac.li_figures_stale"))
                     .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
