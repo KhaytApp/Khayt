@@ -372,7 +372,9 @@ extension Shop {
         // THE ONES THAT WERE ONLINE AND ARE HERE NOW, filled in.
         await fillNowLocal(storeURL: build.storeURL, engine: engine, owns: owns, whoHasIt: who, stop: stop)
 
-        let fresh = walked.flatMap(\.fresh)
+        // THE ONES THAT CHANGED, MOVED, OR ARE STILL BEING COPIED.
+        let kept = await refreshLinked(walked, storeURL: build.storeURL, engine: engine, owns: owns, whoHasIt: who, stop: stop)
+        let fresh = kept.fresh
         var report = LibraryImport.Report()
         if !fresh.isEmpty, !stopped() {
             let progress = ScanProgress()
@@ -402,6 +404,7 @@ extension Shop {
         }
         // Reloaded only when something above wrote to the book.
         await reloadIfWritten(since: &bookAt)
+        await rememberLinked(report.addedIds, kept.settled, storeURL: build.storeURL)
 
         // INDEXED FIRST, REFINED AFTER: the library is already filed by the
         // heuristic and on screen; the assistant (when the shop turned it on)
@@ -444,12 +447,15 @@ extension Shop {
         if report.stopped || stopped() {
             lines.append(words.callIt("mac.scan_stopped", ["n": .number(Double(report.moved))]))
         } else if fresh.isEmpty {
-            if archived.added == 0 { lines.append(words.callIt("mac.linked_up_to_date")) }
+            if archived.added == 0, kept.changed + kept.moved + kept.busy == 0 { lines.append(words.callIt("mac.linked_up_to_date")) }
         } else {
             lines.append(words.callIt("mac.linked_scanned", ["n": .number(Double(report.moved)),
                                                              "same": .number(Double(report.duplicates))]))
         }
         if report.online > 0 { lines.append(words.callIt("mac.linked_online", ["online": .number(Double(report.online))])) }
+        if kept.changed > 0 { lines.append(words.callIt("mac.linked_changed", ["n": .number(Double(kept.changed))])) }
+        if kept.moved > 0 { lines.append(words.callIt("mac.linked_moved", ["n": .number(Double(kept.moved))])) }
+        if kept.busy > 0 { lines.append(words.callIt("mac.linked_busy", ["n": .number(Double(kept.busy))])) }
         lines += archiveScanLines(archived)
         if regrouped > 0 { lines.append(words.callIt("mac.linked_regrouped", ["n": .number(Double(regrouped))])) }
         if pictures > 0 { lines.append(words.callIt("mac.sort_pictures_added", ["n": .number(Double(pictures))])) }
@@ -557,6 +563,8 @@ extension Shop {
         /// Every compressed file under it (`ArchiveFolder`) — names only,
         /// nothing opened. Indexed by `indexArchives`, after the loose models.
         var archives: [URL] = []
+        /// Folders under it that could not be read: nothing in one is missing.
+        var unreadable: [String] = []
     }
 
     /// Every model and picture under each linked folder, the folder sorted
@@ -588,9 +596,13 @@ extension Shop {
             let inner = linkedPaths.filter { $0 != mine && LibraryMove.under($0, mine) }
             func isInner(_ path: String) -> Bool { inner.contains { LibraryMove.under(path, $0) } }
             let walkStart = ContinuousClock.now
+            var unreadable: [String] = []
             let walker = FileManager.default.enumerator(at: root,
                                                         includingPropertiesForKeys: LibraryImport.fileKeys + [.creationDateKey],
-                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants])
+                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants],
+                                                        errorHandler: { url, _ in
+                                                            unreadable.append(url.standardizedFileURL.path); return true
+                                                        })
             var models: [URL] = []
             var images: [URL] = []
             var archives: [URL] = []
@@ -653,7 +665,7 @@ extension Shop {
             }
             archives.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
             out.append(LinkedFound(root: root, models: models, images: images, plan: plan, fresh: fresh,
-                                   archives: archives))
+                                   archives: archives, unreadable: unreadable))
         }
         return out
     }
