@@ -212,6 +212,7 @@
   "conv.layout_kept": "In der Mitte des neuen Druckbetts ist kein Platz für das Modell und seinen Reinigungsturm, deshalb bleiben sie, wo sie waren. Prüfen Sie ihren Platz vor dem Druck in Ihrem Slicer. Platte: {z}.",
   "conv.layout_unread": "Khayt konnte das Modell nicht vermessen und hat es deshalb nicht in die Mitte des neuen Druckbetts gesetzt. Prüfen Sie seinen Platz vor dem Druck in Ihrem Slicer. Platte: {z}.",
   "conv.tower_beside": "Der Reinigungsturm steht vielleicht über den Rand des neuen Druckbetts hinaus. Prüfen Sie seinen Platz vor dem Druck in Ihrem Slicer. Platte: {z}.",
+  "conv.gcode_expected": "Der Slicer fragt beim Öffnen dieser Datei vielleicht nach „Modified G-code“ (geändertem G-Code). Das ist zu erwarten: Khayt hat den Filament-Code des alten Druckers weggelassen. Sie können fortfahren.",
   "conv.filament_again": "Wählen Sie Ihr Filament im Slicer noch einmal aus, damit Lüfter- und Filtereinstellungen zu diesem Drucker passen.",
   "conv.prusa_batch_note": "Dateien, die für einen anderen Prusa eingerichtet sind, werden ohne Drucker-, Filament- und Druckeinstellungen gespeichert: Diese wählen Sie in PrusaSlicer.",
   "conv.tool": "Werkzeug",

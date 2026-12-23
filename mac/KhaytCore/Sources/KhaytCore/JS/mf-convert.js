@@ -289,7 +289,7 @@
   function memberText(members, re) {
     const m = members.find((x) => re.test(x.name));
     // `data == null` is a member a host passed by NAME rather than by content
-    // (see `retilePlatesForBed`). Not there and too big to hand over are the
+    // (see `centrePlates`). Not there and too big to hand over are the
     // same answer to "what does this file say": nothing we can read.
     return m && m.data != null ? m.data.toString('utf8') : null;
   }
@@ -1063,8 +1063,11 @@
    *
    * Returns null when there is no mesh to measure, exactly as _extractCore does,
    * so the caller's "no geometry" branch is unchanged.
+   *
+   * `perItem`: instead, each build item's own [x0, y0, x1, y1] in mm, in the build's order; null for one
+   * with no mesh. For centrePlates.
    */
-  function measureMesh(members) {
+  function measureMesh(members, perItem) {
     const norm = (p) => String(p || '').replace(/^\/+/, '').toLowerCase();
     const modelMembers = (members || []).filter((m) => /\.model$/i.test(m.name) && memberSize(m) <= 480 * 1024 * 1024);
     if (!modelMembers.length) return null;
@@ -1264,18 +1267,19 @@
     if (buildBlock) { const itRe = /<item\b([^>]*?)\/?>/g; let im; while ((im = itRe.exec(buildBlock))) items.push(im[1]); }
     if (items.length) {
       const onPlate = plateOf(members);
-      for (const it of items) {
+      for (const [i, it] of items.entries()) {
         const oid = (/\bobjectid="([^"]+)"/i.exec(it) || [])[1];
         if (!oid) continue;
         const pp = (/\b(?:p:)?path="([^"]+)"/i.exec(it) || [])[1];
         // An item the slicer put on no plate is on plate one, which is also
         // where every item of a file with no plate structure lands.
-        plate = onPlate.get(String(oid)) || 1;
+        plate = perItem ? i : onPlate.get(String(oid)) || 1;
         walk((pp ? norm(pp) : rootKey) + '#' + oid, [parseT((/transform="([^"]+)"/i.exec(it) || [])[1])], null);
       }
     } else {
       for (const k in objs) walk(k, [null], null);
     }
+    if (perItem) return overBudget ? null : items.map((_, i) => { const b = plateBoxes.get(i); return b ? [b.minX, b.minY, b.maxX, b.maxY] : null; });
     // Same last resort as _extractCore: the build/component graph resolved to
     // nothing but real meshes were parsed. Measure them untransformed rather
     // than report a model with no size.
@@ -2061,28 +2065,164 @@
     return x && y ? { x, y } : null;
   }
 
+  // ── WHERE A PROJECT STANDS ON ANOTHER PRINTER'S BED ──────────────────────────────────────────────
+  //
+  // An A1 mini project kept its old coordinates on a U1 and lay front left on a 270 mm bed (Turki, Dec 23
+  // 2026). Now each plate's objects and its prime tower move TOGETHER by the difference between the two
+  // beds' centres: the author's layout stays, in the middle of the new bed. Only when all of it fits
+  // there; a plate that doesn't stays where it was on its plate, and the maker is told.
+  // planCentring decides (test/fixtures/bed-centring-vectors.json), centrePlates writes it.
+
+  /** Orca's column count for n plates (PartPlate.hpp compute_colum_count). */
+  function plateColumns(n) {
+    const v = Math.sqrt(n), r = Math.round(v);
+    return v > r ? r + 1 : r;
+  }
+
+  /** A printable_area polygon's box and points, or null: a U1's bed runs from 0.5,1 to 270.5,271. */
+  function areaBox(area) {
+    const pts = (Array.isArray(area) ? area : []).map((s) => String(s).split('x').map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite));
+    if (pts.length < 3) return null;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const b = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), pts };
+    return b.x1 > b.x0 && b.y1 > b.y0 ? b : null;
+  }
+
+  /** Parts of a target's bed it can't print on, as [x0, y0, x1, y1]: the slicers' own bed_exclude_area. */
+  const FRONT_LEFT = [[0, 0, 18, 28]], FRONT_RIGHT = [[246, 0, 256, 20]];
+  const EXCLUDED = {
+    'bambu-x1c': FRONT_LEFT, 'bambu-p1s': FRONT_LEFT, 'bambu-x1e': FRONT_LEFT,
+    'elegoo-centauri-carbon': FRONT_RIGHT, 'elegoo-centauri-carbon-canvas': FRONT_RIGHT,
+    'anycubic-kobra-3': [[0, 0, 255, 2], [0, 253, 255, 255], [0, 0, 2, 255], [253, 0, 255, 255]],
+  };
+
+  /** A setting's number: some files hold one in a list, some as a string. */
+  function numberOf(v, d) { const n = parseFloat([].concat(v)[0]); return isFinite(n) ? n : d; }
+
+  /**
+   * How much room the prime tower takes: its width, its depth (estimated, the slicer works it out: as
+   * deep as wide with ribs, from the purge volume without) and what stands out on every side.
+   * `bambu`: a Bambu target, whose towers have ribs by the old key; the Orca family reads only
+   * wipe_tower_wall_type, a rectangle when unset.
+   */
+  function towerSize(obj, bambu) {
+    const width = numberOf(obj.prime_tower_width, 35);
+    const rib = obj.wipe_tower_wall_type != null ? String(obj.wipe_tower_wall_type) === 'rib' : !!bambu && String(obj.prime_tower_rib_wall) === '1';
+    const edge = Math.max(0, numberOf(obj.prime_tower_brim_width, 3)) + (rib ? Math.max(0, numberOf(obj.wipe_tower_extra_rib_length, 8)) : 0) + 1;
+    const colours = Array.isArray(obj.filament_colour) ? obj.filament_colour.length : 1;
+    const layer = numberOf(obj.layer_height, 0.2) || 0.2;
+    const purge = (1.5 * (colours - 1) * numberOf(obj.prime_volume, 45)) / (width * layer) + 5;
+    return { width, depth: rib ? Math.max(width, purge) : purge, edge };
+  }
+
+  /** The bed a prime tower standing at x, y covers, turned as the file turns it. `t`: towerSize's. */
+  function towerBoxAt(cfg, t, x, y) {
+    const turn = (numberOf(cfg.wipe_tower_rotation_angle, 0) * Math.PI) / 180;
+    const c = [[-t.edge, -t.edge], [t.width + t.edge, -t.edge], [t.width + t.edge, t.depth + t.edge], [-t.edge, t.depth + t.edge]]
+      .map(([a, b]) => [x + a * Math.cos(turn) - b * Math.sin(turn), y + a * Math.sin(turn) + b * Math.cos(turn)]);
+    return [Math.min(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1]))];
+  }
+
+  /** Does the file print a prime tower: the switch on, and a second filament. */
+  function printsTower(cfg) {
+    return String([].concat(cfg.enable_prime_tower)[0]) === '1' && Array.isArray(cfg.filament_colour) && cfg.filament_colour.length > 1;
+  }
+
+  /**
+   * Which plates move to the middle of the new bed, and where every tower goes.
+   *
+   * @param {object} o
+   *   cfg       the project's settings; printable_area is already the NEW bed
+   *   from      the old bed's printable_area
+   *   excluded  [[x0, y0, x1, y1], …] on the new bed
+   *   bambu     a Bambu target (towerSize)
+   *   boxes     per plate the objects' box on ITS OWN plate on the old bed, [x0, y0, x1, y1]; [] for an
+   *             empty plate, null when it couldn't be measured
+   * @returns {null | {shift:[dx, dy], shifts:[dx, dy][], moved:boolean[], why:(''|'object'|'tower'|'unread')[], tower:null|{x:[], y:[]}}}
+   *   null: the same bed size, or a bed that can't be read; nothing moves. `tower` has one place per plate;
+   *   `shift` is the way to the middle, `shifts` what each plate moves by.
+   */
+  function planCentring(o) {
+    const src = areaBox(o.from), dst = areaBox(o.cfg.printable_area);
+    if (!src || !dst) return null;
+    const size = (b) => [b.x1 - b.x0, b.y1 - b.y0];
+    if (size(src).every((v, i) => Math.abs(v - size(dst)[i]) <= 0.5)) return null;
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    const dx = r3((dst.x0 + dst.x1 - src.x0 - src.x1) / 2), dy = r3((dst.y0 + dst.y1 - src.y0 - src.y1) / 2);
+    // Inside a bed that isn't a rectangle (a delta's), every corner is asked: they are all convex.
+    const inBed = (x, y) => {
+      if (dst.pts.length <= 4) return true;
+      let sign = 0;
+      return dst.pts.every((p, i) => {
+        const q = dst.pts[(i + 1) % dst.pts.length], c = (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+        if (Math.abs(c) < 1e-3) return true;
+        if (!sign) sign = Math.sign(c);
+        return Math.sign(c) === sign;
+      });
+    };
+    const E = 0.01;
+    const fitsAt = ([x0, y0, x1, y1], [dx, dy]) => x0 + dx >= dst.x0 - E && y0 + dy >= dst.y0 - E && x1 + dx <= dst.x1 + E && y1 + dy <= dst.y1 + E
+      && !(o.excluded || []).some((e) => x0 + dx < e[2] - E && x1 + dx > e[0] + E && y0 + dy < e[3] - E && y1 + dy > e[1] + E)
+      && [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].every(([x, y]) => inBed(x + dx, y + dy));
+    // The whole old bed lies in the new one: whatever stood on it does too, so nothing needs measuring.
+    // So does a shorter shift the same way, down to none, when it fits there without any.
+    const bedBox = [src.x0, src.y0, src.x1, src.y1];
+    const all = fitsAt(bedBox, [dx, dy]);
+
+    // A place per plate, the first for a plate that has none, as the slicers read them; 15,220 when the
+    // file names no place at all (their default). One that wasn't on the old bed is no place to keep.
+    const cfg = o.cfg, n = o.boxes.length;
+    const list = (v, d) => { const a = [].concat(v == null || v === '' ? d : v).map(Number); return Array.from({ length: n }, (_, i) => (isFinite(a[i]) ? a[i] : a[0])); };
+    const tx = list(cfg.wipe_tower_x, 15), ty = list(cfg.wipe_tower_y, 220);
+    const named = cfg.wipe_tower_x != null && cfg.wipe_tower_y != null;
+    const t = towerSize(cfg, o.bambu);
+    const prints = printsTower(cfg);
+    const towerBox = (x, y) => towerBoxAt(cfg, t, x, y);
+    const wasOn = (x, y) => x >= src.x0 && y >= src.y0 && x <= src.x1 && y <= src.y1;
+    // A brim the maker asked for stands out all round; the slicer's own choice ("auto") can't be known here.
+    const brim = /^outer/.test(String(cfg.brim_type || '')) ? Math.max(0, numberOf(cfg.brim_width, 0)) : 0;
+
+    // How far a plate goes: to the middle, or as far that way as its printed tower stays on the bed. A
+    // P1S tower at y 221 just fits a U1 and at 229 prints past its edge; the plate stops with it, so
+    // the layout stays whole. A tower that hangs over anyway is not helped by moving: that way none.
+    const short = (k) => {
+      if (!prints || !wasOn(tx[k], ty[k])) return [dx, dy];
+      const b = towerBox(tx[k], ty[k]);
+      return [[dx, dst.x0 - b[0], dst.x1 - b[2]], [dy, dst.y0 - b[1], dst.y1 - b[3]]].map(([d, lo, hi]) => {
+        const to = Math.min(Math.max(d, lo), hi); // back from the middle, just enough
+        return lo > hi || to * d < 0 ? 0 : r3(Math.abs(to) > Math.abs(d) ? d : to);
+      });
+    };
+    const shifts = o.boxes.map((b, k) => short(k));
+    const why = o.boxes.map((b, k) => {
+      if (all && fitsAt(bedBox, shifts[k])) return '';
+      if (!b) return 'unread';
+      if (b.length && !fitsAt([b[0] - brim, b[1] - brim, b[2] + brim, b[3] + brim], shifts[k])) return 'object';
+      // On a bigger bed a tower that hangs over did so where it stood: no reason to leave the plate there.
+      return b.length && !all && prints && wasOn(tx[k], ty[k]) && !fitsAt(towerBox(tx[k], ty[k]), shifts[k]) ? 'tower' : '';
+    });
+    const moved = why.map((w, k) => !w && !!(shifts[k][0] || shifts[k][1]));
+    shifts.forEach((v, k) => { if (!moved[k]) shifts[k] = [0, 0]; });
+    // A tower that isn't printed never holds a plate back, and isn't carried off the bed with it either.
+    const goes = (k) => moved[k] && wasOn(tx[k], ty[k]) && (named || prints) && (prints || fitsAt(towerBox(tx[k], ty[k]), shifts[k]));
+    const tower = moved.some((_, k) => goes(k))
+      ? { x: tx.map((v, k) => (goes(k) ? r3(v + shifts[k][0]) : v)), y: ty.map((v, k) => (goes(k) ? r3(v + shifts[k][1]) : v)) } : null;
+    return { shift: [dx, dy], shifts, moved, why, tower };
+  }
+
   /**
    * The prime tower back onto a SMALLER bed, on every plate. Its place is kept from the source, and
    * no slicer refuses one that hangs over the edge: an H2D project's tower at X 215, 60 mm wide,
    * printed to X 278 on a U1 whose bed ends at 270.5 (Dec 22 2026). Moved only as far as it takes.
    * One that then meets an object is refused by the slicer ("gcode path conflicts").
-   * No further: a tower moved for nothing can land on an object. The depth is the slicer's to work
-   * out, so it is estimated: as deep as wide with ribs, from the purge volume without.
-   * `srcArea`: the source's own printable_area. `bambu`: a Bambu target, whose towers have ribs
-   * by the old key; the Orca family reads only wipe_tower_wall_type, a rectangle when unset.
+   * No further: a tower moved for nothing can land on an object. For the plates planCentring leaves.
+   * `srcArea`: the source's own printable_area. `bambu`: as in towerSize.
    */
   function fitPrimeTower(obj, srcArea, bambu) {
     const src = bedFromPrintableArea(srcArea), dst = bedFromPrintableArea(obj.printable_area);
     if (!src || !dst) return false;
-    const num = (v, d) => { const n = parseFloat([].concat(v)[0]); return isFinite(n) ? n : d; };
     const pts = obj.printable_area.map((s) => String(s).split('x').map(Number));
-    const width = num(obj.prime_tower_width, 35);
-    const rib = obj.wipe_tower_wall_type != null ? String(obj.wipe_tower_wall_type) === 'rib' : !!bambu && String(obj.prime_tower_rib_wall) === '1';
-    const edge = Math.max(0, num(obj.prime_tower_brim_width, 3)) + (rib ? Math.max(0, num(obj.wipe_tower_extra_rib_length, 8)) : 0) + 1;
-    const colours = Array.isArray(obj.filament_colour) ? obj.filament_colour.length : 1;
-    const layer = num(obj.layer_height, 0.2) || 0.2;
-    const purge = (1.5 * (colours - 1) * num(obj.prime_volume, 45)) / (width * layer) + 5;
-    const depth = rib ? Math.max(width, purge) : purge;
+    const { width, depth, edge } = towerSize(obj, bambu);
     let moved = false;
     for (const [key, axis, size] of [['wipe_tower_x', 0, width], ['wipe_tower_y', 1, depth]]) {
       if (obj[key] == null || !(axis ? dst.y < src.y : dst.x < src.x)) continue;
@@ -2099,123 +2239,170 @@
   }
 
   /**
-   * Re-tile a multi-plate file's object layout for a different bed size.
+   * Put a converted project's plates on the new bed (planCentring), and write it: the build items, the
+   * towers, and the first-layer boxes in Metadata/plate_N.json. Heights, paint, pauses, modifiers and
+   * the assembly view are positions IN an object or of their own, and are not touched.
    *
-   * Bambu/Orca lay every plate out in one big world-coordinate grid — plate (col,row) sits at
-   * (bed/2 + col·stride, bed/2 − row·stride), stride = bed + inter-plate gap. When the target bed differs
-   * from the source's, that baked grid no longer matches, so each plate drifts (worse the further from the
-   * origin) and objects end up near/over the plate edge. We recover each object's offset within its plate,
-   * then re-place it on a grid built from the TARGET bed (same gap), so every plate is centred again.
+   * THE GRID. Orca and Bambu Studio lay plate k (0-based, plater_id − 1) at (col × w × 1.2,
+   * −row × d × 1.2), in cols = compute_colum_count(plates) columns, where w and d are the printable
+   * area's own width and depth in whole mm (PartPlate.cpp compute_shape_position, plate_stride_x;
+   * Plater.cpp set_bed_shape → reset_size(int, int)): 270 on a U1, not its far edge at 270.5. An item's
+   * place ON its plate is its position minus that origin, so it moves by its plate's origin AND the
+   * shift; wipe_tower_x/y are plate-relative and take the shift alone (bedready.io #146: a guessed gap
+   * put plate 4's parts into its tower). Items are matched per object INSTANCE: object_id +
+   * instance_id = the n-th <item> of that object. An item on no plate goes with the plate it is beside.
    *
-   * ── THE ONE MEMBER A HOST MAY NOT HAND OVER ──────────────────────────────
+   * THE ONE MEMBER A HOST MAY NOT HAND OVER. The root `.model` is the mesh, up to four hundred
+   * megabytes, and the native Mac passes a member over four megabytes by NAME. So the layout can
+   * arrive on its own: `root.build` is the `<build>…</build>` block, lifted out by the host; given the
+   * block we return the block, and the host splices it back. When the new bed is smaller the objects
+   * must be measured too: such a host may give `root.boxes`, one [x0, y0, x1, y1] in mm per <item>, in
+   * order, as placed in the file. Without either the plate stays, and that is said.
    *
-   * Everything else here reads a config: a few kilobytes, always passed by
-   * content. The root `.model` is the mesh, up to four hundred megabytes, and a
-   * host that is not Node passes it by NAME — the native Mac app inlines a
-   * member only up to four megabytes, so on that app `root.data` is undefined
-   * and reading it threw, which failed the whole conversion before it had even
-   * asked whether there was a second plate to re-tile. Every same-family
-   * retarget to a differently-sized bed died that way, multi-plate or not.
-   *
-   * So the layout can arrive on its own: `root.build` is the `<build>…</build>`
-   * block lifted out of the mesh by the host, which is the only part of that
-   * file this rewrites. Given the whole text we return the whole text; given
-   * the block we return the block, and the host splices it back where it found
-   * it. Same arithmetic either way — see `test/mf-convert-members.js`.
-   *
-   * Returns `{ text }` or `{ buildBlock }`, or null when there is nothing to do
-   * (single plate / same bed / no build block / no layout to read at all).
+   * Changes `out` in place. `srcCfg`: the project's settings as they came.
    */
-  /** Orca's column count for n plates (PartPlate.hpp compute_colum_count). */
-  function plateColumns(n) {
-    const v = Math.sqrt(n), r = Math.round(v);
-    return v > r ? r + 1 : r;
-  }
+  function centrePlates(out, target, srcCfg, report) {
+    const at = out.findIndex((m) => /project_settings\.config$/i.test(m.name) && m.data != null);
+    const cfg = at >= 0 ? tryJson(out[at].data.toString('utf8')) : null;
+    if (!cfg || !srcCfg) return;
+    const bambu = target.flavour === 'bambu';
+    const before = JSON.stringify([cfg.wipe_tower_x, cfg.wipe_tower_y]);
+    const done = () => {
+      fitPrimeTower(cfg, srcCfg.printable_area, bambu);
+      if (JSON.stringify([cfg.wipe_tower_x, cfg.wipe_tower_y]) === before) return;
+      out[at] = { name: out[at].name, data: JSON.stringify(cfg, null, 4) };
+      report.fieldsChanged.push('wipe_tower_x');
+    };
+    const src = areaBox(srcCfg.printable_area), dst = areaBox(cfg.printable_area);
+    if (!src || !dst || !planCentring({ cfg, from: srcCfg.printable_area, boxes: [] })) return done();
 
-  function retilePlatesForBed(members, target, srcBed, report) {
-    if (!target.bed || !srcBed) return null;
-    const root = members.find((m) => /3D\/3dmodel\.model$/i.test(m.name));
-    const msc = members.find((m) => /model_settings\.config$/i.test(m.name));
-    if (!root || !msc || msc.data == null) return null;
-    // The whole file when we have it, the build block alone when that is all
-    // the host could give us. `rootTxt` is what gets searched either way.
+    const ri = out.findIndex((m) => /3D\/3dmodel\.model$/i.test(m.name));
+    if (ri < 0) return done();
+    const root = out[ri];
     const whole = root.data == null ? null : root.data.toString('utf8');
-    const rootTxt = whole != null ? whole
-      : (root.build == null ? null : String(root.build));
+    const rootTxt = whole != null ? whole : (root.build == null ? null : String(root.build));
     if (rootTxt == null) {
       // Not a crash and not silence: the file converts, and the shop is told
       // the plates were left where the source slicer put them.
-      if (report) report.warnings.push('Multi-plate layout was left as it was — this app could not read the file\'s object layout, so plates may sit off-centre on a different bed size. Open the converted file in your slicer and re-arrange the plates.');
-      return null;
+      report.warnings.push('Multi-plate layout was left as it was — this app could not read the file\'s object layout, so plates may sit off-centre on a different bed size. Open the converted file in your slicer and re-arrange the plates.');
+      return done();
     }
-    const buildMatch = rootTxt.match(/<build[\s\S]*?<\/build>/);
-    if (!buildMatch) return null;
-    const buildBlock = buildMatch[0];
-    // ORCA'S OWN PLATE GRID (bedready.io #146, the BedReady lane; Turki's Business Card plate 4,
-    // "gcode path conflicts found between WipeTower and BCNFC (1).stl", Nov 30). Plate k (0-based,
-    // plater_id − 1) has its origin at (col × bed_w × 1.2, −row × bed_d × 1.2), in cols =
-    // compute_colum_count(plates) columns (Snapmaker/OrcaSlicer 2.4.1 PartPlate.cpp
-    // compute_shape_position / plate_stride_x,y, LOGICAL_PART_PLATE_GAP = 1/5; PartPlate.hpp
-    // compute_colum_count). An item's place ON its plate is its position minus that origin, so on a
-    // new bed each item moves by exactly how much its plate's origin moves; wipe_tower_x/y are
-    // plate-relative and stay right. This replaced a heuristic that clustered the items and kept the
-    // source's gap: 2.8 mm out per column on 256 -> 270, enough to put plate 4's parts into its tower.
-    // Items are matched per object INSTANCE: model_instance object_id + instance_id = the n-th
-    // <item> of that object in <build>.
-    const msText = msc.data.toString('utf8');
+    const buildBlock = (rootTxt.match(/<build[\s\S]*?<\/build>/) || [])[0];
+    if (!buildBlock) return done();
+
+    const msc = out.find((m) => /model_settings\.config$/i.test(m.name) && m.data != null);
     const plates = [];
-    for (let i = 0; ;) {
-      const a = msText.indexOf('<plate>', i);
-      if (a < 0) break;
-      const b = msText.indexOf('</plate>', a);
-      if (b < 0) break;
-      const block = msText.slice(a, b);
+    for (const [block] of (msc ? msc.data.toString('utf8') : '').matchAll(/<plate>[\s\S]*?<\/plate>/g)) {
       const idM = /key="plater_id"\s+value="(\d+)"/.exec(block);
+      if (!idM) continue;
       const inst = [];
       for (const m of block.matchAll(/<model_instance>([\s\S]*?)<\/model_instance>/g)) {
         const o = /key="object_id"\s+value="(\d+)"/.exec(m[1]);
         const n = /key="instance_id"\s+value="(\d+)"/.exec(m[1]);
         if (o) inst.push(`${o[1]}#${n ? n[1] : '0'}`);
       }
-      if (idM) plates.push({ id: parseInt(idM[1], 10), inst });
-      i = b + 8;
+      plates.push({ k: Math.max(0, parseInt(idM[1], 10) - 1), inst });
     }
-    if (plates.length < 2) return null; // single plate — nothing to re-tile
-    const dst = { x: target.bed.x, y: target.bed.y };
-    if (Math.abs(dst.x - srcBed.x) < 1e-6 && Math.abs(dst.y - srcBed.y) < 1e-6) return null;
-    const cols = plateColumns(plates.length);
-    const shifts = new Map();
-    for (const pl of plates) {
-      const k = pl.id - 1;
-      if (!(k > 0)) continue;
-      const row = Math.floor(k / cols), col = k % cols;
-      const d = [col * 1.2 * (dst.x - srcBed.x), -row * 1.2 * (dst.y - srcBed.y)];
-      if (!d[0] && !d[1]) continue;
-      for (const key of pl.inst) shifts.set(key, d);
-    }
-    if (!shifts.size) return null;
+    // One plate is the first, whatever number it carries: the slicer numbers it 1.
+    if (plates.length < 2) plates.splice(0, plates.length, { k: 0, inst: plates.length ? plates[0].inst : [] });
+    const count = Math.max(plates.length, ...plates.map((p) => p.k + 1)), cols = plateColumns(count);
+    const cell = (b, k) => [(k % cols) * 1.2 * Math.trunc(b.x1 - b.x0), -Math.floor(k / cols) * 1.2 * Math.trunc(b.y1 - b.y0)];
+    const plateOfItem = new Map();
+    for (const p of plates) for (const key of p.inst) plateOfItem.set(key, p.k);
+
+    // Every item: its plate, and what it takes on it. The transform is in the file's own unit.
+    const unit = whole == null ? 1 : UNIT_MM[((/<model\b[^>]*\bunit="([^"]+)"/i.exec(whole) || [])[1] || 'millimeter').toLowerCase()] || 1;
     const seen = new Map();
-    let changed = 0;
+    const items = (buildBlock.match(/<item\b[^>]*>/g) || []).map((it) => {
+      const id = (/\bobjectid="([^"]+)"/.exec(it) || [])[1], nth = seen.get(id) || 0;
+      seen.set(id, nth + 1);
+      const v = ((/\btransform="([^"]+)"/.exec(it) || [])[1] || '').trim().split(/\s+/).map(Number);
+      let k = plateOfItem.get(`${id}#${nth}`);
+      if (k == null) {
+        const c = Math.floor(((v[9] || 0) * unit) / (1.2 * (src.x1 - src.x0))), r = Math.floor((src.y1 - (v[10] || 0) * unit) / (1.2 * (src.y1 - src.y0)));
+        k = Math.min(count - 1, Math.max(0, Math.min(cols - 1, c)) + cols * Math.max(0, r));
+      }
+      return { k, off: /\bprintable="0"/.test(it) };
+    });
+    let sizes = null; // measured only when planCentring has to know
+    const boxOf = (k) => {
+      const mine = items.map((it, i) => (it.k === k && !it.off ? i : -1)).filter((i) => i >= 0);
+      if (!mine.length) return [];
+      if (!sizes) {
+        const mesh = out.filter((m) => /\.model$/i.test(m.name));
+        sizes = Array.isArray(root.boxes) ? root.boxes : (mesh.every((m) => m.data != null) ? measureMesh(out, true) : null) || [];
+      }
+      if (mine.some((i) => !Array.isArray(sizes[i]))) return null;
+      const [ox, oy] = cell(src, k);
+      return [Math.min(...mine.map((i) => sizes[i][0])) - ox, Math.min(...mine.map((i) => sizes[i][1])) - oy,
+        Math.max(...mine.map((i) => sizes[i][2])) - ox, Math.max(...mine.map((i) => sizes[i][3])) - oy];
+    };
+    // The new printer's own excluded area when the installed slicer's preset brought one, else the table.
+    const own = JSON.stringify(cfg.bed_exclude_area) !== JSON.stringify(srcCfg.bed_exclude_area) && [].concat(cfg.bed_exclude_area || []).length;
+    const excluded = [];
+    if (own) {
+      const pts = [].concat(cfg.bed_exclude_area);
+      for (let i = 0; i + 3 < pts.length; i += 4) { const b = areaBox(pts.slice(i, i + 4)); if (b) excluded.push([b.x0, b.y0, b.x1, b.y1]); }
+    } else if (Object.prototype.hasOwnProperty.call(EXCLUDED, target.id)) excluded.push(...EXCLUDED[target.id]);
+
+    const ask = (boxes) => planCentring({ cfg, from: srcCfg.printable_area, excluded, bambu, boxes });
+    let plan = ask(Array.from({ length: count }, () => null));
+    if (plan.why.some(Boolean)) plan = ask(Array.from({ length: count }, (_, k) => boxOf(k)));
+
     const r6 = (x) => String(Math.round(x * 1e6) / 1e6);
+    let nth = 0, changed = 0;
     const newBuild = buildBlock.replace(/<item\b[^>]*>/g, (it) => {
-      const idM = /\bobjectid="(\d+)"/.exec(it);
-      if (!idM) return it;
-      const nth = seen.get(idM[1]) || 0;
-      seen.set(idM[1], nth + 1);
-      const d = shifts.get(`${idM[1]}#${nth}`);
-      if (!d) return it;
-      return it.replace(/(\btransform=")([^"]+)(")/, (m, a, t, c) => {
+      const { k } = items[nth++], a = cell(src, k), b = cell(dst, k);
+      const d = [0, 1].map((i) => (b[i] - a[i] + plan.shifts[k][i]) / unit);
+      if (!d[0] && !d[1]) return it;
+      const put = (v) => { v[9] = r6(parseFloat(v[9]) + d[0]); v[10] = r6(parseFloat(v[10]) + d[1]); changed++; return v.join(' '); };
+      // An item without a transform stands at the origin.
+      if (!/\btransform="/.test(it)) return it.replace(/\s*\/?>$/, (end) => ` transform="${put('1 0 0 0 1 0 0 0 1 0 0 0'.split(' '))}"${end}`);
+      return it.replace(/(\btransform=")([^"]+)(")/, (m, open, t, close) => {
         const v = t.trim().split(/\s+/);
-        if (v.length < 12) return m;
-        v[9] = r6(parseFloat(v[9]) + d[0]);
-        v[10] = r6(parseFloat(v[10]) + d[1]);
-        changed++;
-        return `${a}${v.join(' ')}${c}`;
+        return v.length < 12 ? m : open + put(v) + close;
       });
     });
-    if (!changed) return null;
-    if (report) { report.platesRetiled = changed; report.fieldsChanged.push('plate_layout'); }
-    return whole != null ? { text: whole.replace(buildBlock, newBuild) } : { buildBlock: newBuild };
+    if (changed) {
+      out[ri] = whole != null ? { name: root.name, data: whole.replace(buildBlock, () => newBuild) } : { name: root.name, buildBlock: newBuild };
+      report.platesRetiled = changed;
+      report.fieldsChanged.push('plate_layout');
+    }
+    if (plan.tower) {
+      // One place for all plates stays one, unless they now differ.
+      for (const [key, v] of [['wipe_tower_x', plan.tower.x], ['wipe_tower_y', plan.tower.y]]) {
+        const had = cfg[key], one = v.every((x) => x === v[0]) && !(Array.isArray(had) && had.length > 1);
+        cfg[key] = one ? (Array.isArray(had) || had == null ? [String(v[0])] : String(v[0])) : v.map(String);
+      }
+    }
+    done();
+    for (let i = 0; i < out.length; i++) {
+      const p = /(?:^|\/)Metadata\/plate_(\d+)\.json$/i.exec(out[i].name), k = p && (count > 1 ? p[1] - 1 : 0);
+      const j = p && plan.moved[k] && out[i].data != null ? tryJson(out[i].data.toString('utf8')) : null;
+      if (!j) continue;
+      const by = (b) => (Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) ? b.map((v, n) => v + plan.shifts[k][n % 2]) : b);
+      if (j.bbox_all) j.bbox_all = by(j.bbox_all);
+      if (Array.isArray(j.bbox_objects)) for (const b of j.bbox_objects) if (b && b.bbox) b.bbox = by(b.bbox);
+      out[i] = { name: out[i].name, data: JSON.stringify(j) };
+    }
+    const used = (k) => items.some((it) => it.k === k);
+    // A tower the file itself put beside the bed, still beside it on the new one.
+    const size = towerSize(cfg, bambu), place = (key, k) => { const a = [].concat(cfg[key]).map(Number); return isFinite(a[k]) ? a[k] : a[0]; };
+    const beside = !printsTower(cfg) || cfg.wipe_tower_x == null || cfg.wipe_tower_y == null ? [] : plan.moved.map((_, k) => {
+      // The tower itself, without the ribs and brim round it: those are estimates, and generous.
+      const b = towerBoxAt(cfg, { ...size, edge: 0 }, place('wipe_tower_x', k), place('wipe_tower_y', k));
+      return used(k) && !plan.why[k] && (b[0] < dst.x0 || b[1] < dst.y0 || b[2] > dst.x1 || b[3] > dst.y1) ? k + 1 : 0;
+    }).filter(Boolean);
+    report.centred = { shift: plan.shift, plates: plan.moved.map((m, k) => (m && used(k) ? k + 1 : 0)).filter(Boolean) };
+    // A plate that stopped short of the middle, for its tower.
+    if (plan.shifts.some((v, k) => plan.moved[k] && String(v) !== String(plan.shift))) report.centred.shifts = plan.shifts;
+    const stayed = (...codes) => plan.why.map((w, k) => (codes.includes(w) && used(k) ? k + 1 : 0)).filter(Boolean);
+    for (const [code, left] of [['layout_kept', stayed('object', 'tower')], ['layout_unread', stayed('unread')], ['tower_beside', beside]]) {
+      if (!left.length) continue;
+      const note = profiles.fileNotice(`${code}:${left.join(', ')}`);
+      report.notices.push(note);
+      report.warnings.push(note.text);
+    }
   }
 
   /**
@@ -2633,7 +2820,9 @@
 
   // Keys we set explicitly / manage elsewhere — never overwritten by the machine/process overlay.
   const U1_OVERLAY_SKIP = new Set(['printer_settings_id', 'print_settings_id', 'name', 'inherits',
-    'printer_model', 'mixed_filament_definitions']);
+    'printer_model', 'mixed_filament_definitions',
+    // Where the project's towers stand is the project's, whatever a preset says (centrePlates moves them).
+    'wipe_tower_x', 'wipe_tower_y', 'wipe_tower_rotation_angle']);
 
   /**
    * Make the converted file's PRINTER + PROCESS settings genuinely native to the target printer by
@@ -3654,7 +3843,6 @@
           if (obj) {
             // The source's own nozzle, read before the re-profile below overwrites it.
             const srcNozzle = nozzleNumber(obj.nozzle_diameter);
-            const srcArea = obj.printable_area;
             // And how many it has: the installed slicer's overlay replaces nozzle_diameter with the target's.
             const srcNozzles = Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length : (obj.nozzle_diameter == null ? 0 : 1);
             // Re-profile fields (same-family only).
@@ -3711,8 +3899,6 @@
                 else if (opts.vlhGuard === 'keep-layers' || !opts.keepPrimeTowerVlh) applyVlhGuard(obj, report);
               }
             }
-            // Last: the tower's width and brim are the target's by now.
-            if (reprofile && /project_settings\.config$/i.test(m.name) && fitPrimeTower(obj, srcArea, target.flavour === 'bambu')) report.fieldsChanged.push('wipe_tower_x');
             return { name: m.name, data: JSON.stringify(obj, null, 4) };
           }
           return m;
@@ -3805,23 +3991,11 @@
         }
       }
 
-      // Re-tile the multi-plate object layout when the target bed size differs from the source's, so
-      // plates stay centred instead of drifting to the edge. Operates on the already-rewritten output.
-      if (reprofile && target.bed) {
-        const srcCfgMember = members.find((mm) => /project_settings\.config$/i.test(mm.name));
-        const srcCfg = srcCfgMember && srcCfgMember.data != null ? tryJson(srcCfgMember.data.toString('utf8')) : null;
-        const srcBed = srcCfg ? bedFromPrintableArea(srcCfg.printable_area) : null;
-        if (srcBed && (Math.abs(srcBed.x - target.bed.x) > 0.5 || Math.abs(srcBed.y - target.bed.y) > 0.5)) {
-          const retiled = retilePlatesForBed(out, target, srcBed, report);
-          const ri = retiled ? out.findIndex((mm) => /3D\/3dmodel\.model$/i.test(mm.name)) : -1;
-          // The whole member when we rewrote the whole text; the block alone when
-          // the mesh never crossed into this process — the host puts that back.
-          if (ri >= 0) {
-            out[ri] = retiled.text != null
-              ? { name: out[ri].name, data: retiled.text }
-              : { name: out[ri].name, buildBlock: retiled.buildBlock };
-          }
-        }
+      // The plates and their towers onto the new bed. Last: the bed, the tower's width and its brim are
+      // the target's by now.
+      if (reprofile) {
+        const was = members.find((mm) => /project_settings\.config$/i.test(mm.name));
+        centrePlates(out, target, was && was.data != null ? tryJson(was.data.toString('utf8')) : null, report);
       }
 
       // Band-swap: painted files have no custom_gcode_per_layer.xml, so add the synthesized one carrying the
@@ -3906,6 +4080,15 @@
           const o = /(^|\/)project_settings\.config$/i.test(m.name) && m.data != null ? tryJson(m.data.toString('utf8')) : null;
           if (!o) return m;
           declareFilamentGcode(o);
+          // The slicers list what is declared in a "Modified G-code" window, from the second filament on
+          // (PresetBundle::validate_presets). It can't go: without it OrcaSlicer writes the old printer's
+          // code back, and with the U1's own filament named instead it refused 3 of 13 real files ("machine_start_gcode
+          // Parsing error", Dec 23 2026). So the maker is told it is expected.
+          if (filamentCount(o) > 1 && !report.notices.some((n) => n.code === 'gcode_expected')) {
+            const note = profiles.fileNotice('gcode_expected');
+            report.notices.push(note);
+            report.warnings.push(note.text);
+          }
           return { name: m.name, data: JSON.stringify(o, null, 4) };
         });
       }
@@ -4104,7 +4287,7 @@
     });
   }
 
-  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
+  const api = { analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, planCentring, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

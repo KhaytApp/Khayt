@@ -212,6 +212,7 @@
   "conv.layout_kept": "Yeni tablanın ortasında model ve temizleme kulesi için yer yok, bu yüzden oldukları yerde kaldılar. Yazdırmadan önce yerlerini dilimleyicinizde kontrol edin. Plaka: {z}.",
   "conv.layout_unread": "Khayt modeli ölçemedi, bu yüzden yeni tablanın ortasına taşımadı. Yazdırmadan önce yerini dilimleyicinizde kontrol edin. Plaka: {z}.",
   "conv.tower_beside": "Temizleme kulesi yeni tablanın kenarından taşıyor olabilir. Yazdırmadan önce yerini dilimleyicinizde kontrol edin. Plaka: {z}.",
+  "conv.gcode_expected": "Bu dosyayı açtığınızda dilimleyici “Modified G-code” hakkında soru sorabilir. Bu beklenen bir durumdur: Khayt eski yazıcının filament kodunu çıkardı. Devam edebilirsiniz.",
   "conv.filament_again": "Fan ve filtre ayarlarının bu yazıcıya uygun olması için filamentinizi dilimleyicide yeniden seçin.",
   "conv.prusa_batch_note": "Başka bir Prusa için hazırlanmış dosyalar yazıcı, filament ve baskı ayarları olmadan kaydedilir: bunları PrusaSlicer'da seçersiniz.",
   "conv.tool": "Araç",

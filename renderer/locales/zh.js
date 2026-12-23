@@ -212,6 +212,7 @@
   "conv.layout_kept": "新热床中央放不下模型及其擦拭塔，因此它们保持原位。打印前请在切片软件中检查位置。盘：{z}。",
   "conv.layout_unread": "Khayt 无法测量模型，因此没有将其移到新热床中央。打印前请在切片软件中检查位置。盘：{z}。",
   "conv.tower_beside": "擦拭塔可能超出新热床的边缘。打印前请在切片软件中检查其位置。盘：{z}。",
+  "conv.gcode_expected": "打开此文件时，切片软件可能会提示“Modified G-code”。这是正常的：Khayt 已去掉旧打印机的耗材代码。可以继续。",
   "conv.filament_again": "请在切片软件中重新选择耗材，使风扇和过滤设置适合这台打印机。",
   "conv.prusa_batch_note": "为其他 Prusa 准备的文件在保存时不含打印机、耗材和打印设置：请在 PrusaSlicer 中选择。",
   "conv.tool": "工具头",

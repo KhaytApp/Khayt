@@ -92,7 +92,7 @@ test('a renamed file that says nowhere whose start code it holds is not taken fo
 
 test('after converting, the notices stay on screen until they are closed', () => {
   const at = (f) => fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8');
-  assert.match(at('converter.js'), /notices\.map\(noticeText\)\.join\([^)]*\), \{ sticky: true \}/);
+  assert.match(at('converter.js'), /rest\.map\(noticeText\)\.join\([^)]*\), \{ sticky: true \}/);
   const toast = /^function toast\([\s\S]*?^}/m.exec(at('shell.js'))[0];
   const made = [];
   const node = () => { const n = { dataset: {}, style: {}, kids: [], cls: new Set(), appendChild: (k) => n.kids.push(k), addEventListener: (_e, f) => { n.click = f; }, remove: () => { n.gone = true; }, classList: { add: (k) => n.cls.add(k) } }; return n; };

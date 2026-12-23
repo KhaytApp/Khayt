@@ -595,7 +595,10 @@
   function sayConverted(rep) {
     const notices = (rep && rep.notices) || [];
     const say = (text, opts) => toast((_bdr ? '' : '⚠ ') + text, 'warning', 5200, opts);
-    if (notices.length) say(notices.map(noticeText).join('\n\n'), { sticky: true });
+    // Nothing to do about this one: said, but not as a warning that stays.
+    const calm = notices.filter((n) => n.code === 'gcode_expected'), rest = notices.filter((n) => !calm.includes(n));
+    if (rest.length) say(rest.map(noticeText).join('\n\n'), { sticky: true });
+    if (calm.length) toast(noticeText(calm[0]), 'info', 7000);
     // Each notice has its English in `warnings` too.
     const own = new Set(notices.map((n) => n.text));
     for (const w of ((rep && rep.warnings) || [])) if (!own.has(w)) say(w);

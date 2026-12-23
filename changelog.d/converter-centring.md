@@ -1,2 +1,5 @@
-- **Converted models stand in the middle of the new bed.** A project made for a smaller printer kept its old place and landed in the front left corner of a bigger bed. Now each plate's parts and its prime tower move together, so the author's layout stays as it was. If a plate doesn't fit that way, or can't be measured, it stays where it was and Khayt says which one.
-- One plate taken out of a project is moved to the middle together with its prime tower. Before, only the parts moved.
+- **Converted models stand in the middle of the new bed.** A project made for a smaller printer kept its old place and landed in the front left corner of a bigger bed. Now each plate's parts and its prime tower move together, so the author's layout stays as it was, and only as far as the tower stays on the bed. If a plate doesn't fit in the middle of a smaller bed, or can't be measured, it stays where it was and Khayt says which one.
+- One plate taken out of a project moves to the middle together with its prime tower. Before, only the parts moved.
+- Khayt says when a prime tower may hang over the edge of the new bed.
+- Khayt says that the slicer may ask about "Modified G-code" when it opens a converted file, and why that is expected.
+- A U1 project with several plates, converted for the U1 again, no longer has its later plates moved by 0.6 mm.

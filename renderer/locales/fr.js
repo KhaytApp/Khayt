@@ -212,6 +212,7 @@
   "conv.layout_kept": "Le modèle et sa tour de purge ne tiennent pas au centre du nouveau plateau, ils restent donc à leur place. Vérifiez leur position dans votre slicer avant d’imprimer. Plateau : {z}.",
   "conv.layout_unread": "Khayt n’a pas pu mesurer le modèle, il n’est donc pas placé au centre du nouveau plateau. Vérifiez sa position dans votre slicer avant d’imprimer. Plateau : {z}.",
   "conv.tower_beside": "La tour de purge dépasse peut-être du bord du nouveau plateau. Vérifiez sa position dans votre slicer avant d’imprimer. Plateau : {z}.",
+  "conv.gcode_expected": "Le slicer peut poser une question sur le « Modified G-code » à l’ouverture de ce fichier. C’est normal : Khayt a retiré le code de filament de l’ancienne imprimante. Vous pouvez continuer.",
   "conv.filament_again": "Choisissez à nouveau votre filament dans le slicer, pour que les réglages du ventilateur et du filtre conviennent à cette imprimante.",
   "conv.prusa_batch_note": "Les fichiers préparés pour une autre Prusa sont enregistrés sans leurs réglages d’imprimante, de filament et d’impression : vous les choisissez dans PrusaSlicer.",
   "conv.tool": "Outil",

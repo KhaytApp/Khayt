@@ -11,7 +11,7 @@ const path = require('node:path');
 require('./helpers/no-installed-slicer');
 const MF = require('../lib/mf-convert');
 const PS = require('../lib/plate-split');
-const { NOTICE_EN } = require('../lib/printer-profiles');
+const { fileNotice } = require('../lib/printer-profiles');
 const { out: written } = require('../scripts/write-bed-centring-vectors');
 
 const bed = (x, y) => ['0x0', `${x}x0`, `${x}x${y}`, `0x${y}`];
@@ -107,13 +107,20 @@ test('one plate taken out: moved once, its own tower with it', () => {
   assert.deepEqual(r.report.plate.recentred, [45.5, 46]);
 });
 
+test('the slicer\'s "Modified G-code" question is announced where it comes, from two filaments on', () => {
+  const said = (r) => r.report.notices.some((n) => n.code === 'gcode_expected');
+  assert.equal(said(go(project(180, [[0, 90, 90, 20, 20]]))), true);
+  assert.equal(said(go(project(180, [[0, 90, 90, 20, 20]], { filament_colour: ['#FFFFFF'], filament_type: ['PLA'] }))), false, 'the slicers skip the first filament');
+  assert.equal(said(go(project(180, [[0, 90, 90, 20, 20]]), 'bambu-a1-mini')), false, 'the file\'s own printer');
+});
+
 test('a tower beside the new bed is named, and every sentence is in nine languages', () => {
   const r = go(project(180, [[0, 94, 78, 43, 57]], { wipe_tower_x: ['400'], wipe_tower_y: ['20'] }));
   assert.deepEqual(codes(r), ['tower_beside:1']);
-  for (const code of ['layout_kept', 'layout_unread', 'tower_beside']) {
-    assert.match(NOTICE_EN ? NOTICE_EN[code] : '{z}', /\{z\}/);
+  for (const code of ['layout_kept', 'layout_unread', 'tower_beside', 'gcode_expected']) {
+    assert.match(fileNotice(`${code}:{z}`).text, code === 'gcode_expected' ? /G-code/ : /\{z\}/);
     for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
-      assert.match(fs.readFileSync(path.join(__dirname, `../renderer/locales/${l}.js`), 'utf8'), new RegExp(`"conv\\.${code}": ".*\\{z\\}`), `${l} ${code}`);
+      assert.match(fs.readFileSync(path.join(__dirname, `../renderer/locales/${l}.js`), 'utf8'), new RegExp(`"conv\\.${code}": ".*${code === 'gcode_expected' ? 'G-code' : '\\{z\\}'}`), `${l} ${code}`);
     }
   }
 });
