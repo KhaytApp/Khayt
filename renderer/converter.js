@@ -610,7 +610,7 @@
     if (r && r.code === 'unclear_filaments') return t('conv.unclear_filaments');
     if (r && r.code === 'two_nozzles') return t('conv.two_nozzles');
     if (r && r.code === 'unclear_heights') return t('conv.unclear_heights');
-    if (r && r.code === 'stop_lost_ask') return t('conv.stop_lost_ask', r.vars);
+    if (r && (r.code === 'stop_lost_ask' || r.code === 'stops_unread_ask')) return t('conv.' + r.code, r.vars);
     return (r && r.error) || (t('conv.failed') || 'Conversion failed.');
   }
   /* ---------------- end one plate ---------------- */
@@ -1164,7 +1164,7 @@
           const go = (more) => hub().mfConvert({ path: src.path, targetId, mode, slotMap, intoVaultId, targetProfile, fullSpectrum: fsOn, bandSwap: bandOn, filaments, process, colorMix: !!(prusaState.on && prusaState.colorMix), ...(spoolOpts || {}), ...(vlhGuard ? { vlhGuard } : {}), ...more });
           r = await go();
           // Something of the maker's own would be left out: asked before the save dialog.
-          if (r && r.code === 'stop_lost_ask') {
+          if (r && (r.code === 'stop_lost_ask' || r.code === 'stops_unread_ask')) {
             const yes = await confirmModal(convertErrorText(r), { title: t('conv.stop_lost_title'), okText: t('conv.stop_lost_go') });
             r = yes ? await go({ leaveOutStops: true }) : { ok: false, canceled: true };
           }

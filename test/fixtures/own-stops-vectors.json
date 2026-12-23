@@ -179,5 +179,312 @@
    "joined": [],
    "lost": []
   }
+ },
+ {
+  "name": "even: 0.15 mm below a stop is the layer under it",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"1.85\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2\" type=\"0\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"1.85\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"2\" type=\"0\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 1,
+   "joined": [],
+   "lost": []
+  }
+ },
+ {
+  "name": "even: 0.08 mm above a stop is its layer",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2.08\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2.08\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [
+    "2"
+   ]
+  }
+ },
+ {
+  "name": "even: the same height is one layer",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [
+    "2"
+   ]
+  }
+ },
+ {
+  "name": "even: two pauses on a swap layer, both messages",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"1.95\" type=\"1\" extruder=\"1\" color=\"\" extra=\"one\" gcode=\"M601\"/>\n    <layer top_z=\"2.05\" type=\"1\" extruder=\"1\" color=\"\" extra=\"two\" gcode=\"M601\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2\" type=\"1\" extruder=\"1\" color=\"\" extra=\"one / two\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [
+    "1.95",
+    "2.05"
+   ],
+   "lost": []
+  }
+ },
+ {
+  "name": "no maxLayerHeight: 0.12 mm apart is two layers",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.72\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.72\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 1,
+   "joined": [],
+   "lost": []
+  }
+ },
+ {
+  "name": "uneven, thin layers: named though both would fit",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2.08\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"2.08\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [
+    "2"
+   ]
+  }
+ },
+ {
+  "name": "uneven: 8 and 8.12 may share a layer",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.12\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.12\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [
+    "8"
+   ]
+  }
+ },
+ {
+  "name": "uneven: 8.16 and 8.04 print on one layer",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.04\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.16\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.04\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [
+    "8.16"
+   ]
+  }
+ },
+ {
+  "name": "uneven: 8.72 and 8.6 print on one layer",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.72\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [
+    "8.72"
+   ]
+  }
+ },
+ {
+  "name": "uneven: a pause there is joined, with its message",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.72\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M601\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [
+    "8.72"
+   ],
+   "lost": []
+  }
+ },
+ {
+  "name": "uneven: one whole layer away still counts, a hair more does not",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.31\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n    <layer top_z=\"8.32\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n    <layer top_z=\"8.88\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n    <layer top_z=\"8.89\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.31\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.89\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 2,
+   "joined": [],
+   "lost": [
+    "8.32",
+    "8.88"
+   ]
+  }
+ },
+ {
+  "name": "uneven: the nearest of two swaps",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.4\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.25\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M601\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.4\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [
+    "8.25"
+   ],
+   "lost": []
+  }
+ },
+ {
+  "name": "uneven: two swaps that may share a layer are both named",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"5\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.8\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": null,
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"5\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.8\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [],
+   "close": [
+    "8.6",
+    "8.8"
+   ]
+  }
+ },
+ {
+  "name": "no maxLayerHeight: two swaps one layer apart are not named",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.8\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": null,
+  "plates": [],
+  "layerHeight": 0.2,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.8\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": []
+  }
+ },
+ {
+  "name": "uneven: the tallest layer counts on every plate",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.72\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n  <plate>\n    <plate_info id=\"2\"/>\n    <layer top_z=\"2\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [
+   1,
+   2
+  ],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.28,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n  <plate>\n    <plate_info id=\"2\"/>\n    <layer top_z=\"2\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n    <layer top_z=\"8.6\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 1,
+   "joined": [],
+   "lost": [
+    "8.72"
+   ]
+  }
+ },
+ {
+  "name": "made with 0.2 mm layers, printed with a 0.25 mm first one: 8.6 and 8.72 are both layer 8.65",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.72\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.6\" type=\"0\" extruder=\"1\" color=\"#FF0000\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.25,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.72\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [
+    "8.6"
+   ]
+  }
+ },
+ {
+  "name": "made with 0.16 mm layers, printed with 0.2 and a 0.25 mm first one: 8.57 and 8.68 are both layer 8.65",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.57\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.68\" type=\"4\" extruder=\"1\" color=\"\" extra=\"M117 OWN\" gcode=\"M117 OWN\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.25,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.57\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [],
+   "lost": [
+    "8.68"
+   ]
+  }
+ },
+ {
+  "name": "uneven: a pause between two close swaps, its message on both",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.5\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.62\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.55\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M601\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.25,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.5\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M600\"/>\n    <layer top_z=\"8.62\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [
+    "8.55"
+   ],
+   "lost": [],
+   "close": [
+    "8.5",
+    "8.62"
+   ]
+  }
+ },
+ {
+  "name": "uneven: a swap too far to share that layer doesn't get the message",
+  "plan": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.3\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.5\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n    <layer top_z=\"8.8\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "own": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.52\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M601\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+  "plates": [],
+  "layerHeight": 0.2,
+  "maxLayerHeight": 0.25,
+  "expect": {
+   "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n  <plate>\n    <plate_info id=\"1\"/>\n    <layer top_z=\"8.3\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M600\"/>\n    <layer top_z=\"8.5\" type=\"1\" extruder=\"1\" color=\"\" extra=\"Magnet\" gcode=\"M600\"/>\n    <layer top_z=\"8.8\" type=\"1\" extruder=\"1\" color=\"\" extra=\"\" gcode=\"M600\"/>\n  </plate>\n</custom_gcodes_per_layer>\n",
+   "kept": 0,
+   "joined": [
+    "8.52"
+   ],
+   "lost": [],
+   "close": [
+    "8.3",
+    "8.5"
+   ]
+  }
  }
 ]

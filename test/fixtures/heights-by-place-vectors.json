@@ -32,9 +32,9 @@
   }
  },
  {
-  "name": "a later version, Windows line ends",
+  "name": "Windows line ends",
   "model": "<build><item objectid=\"7\"/></build>",
-  "text": "layer_heights_profile_format_version=3\r\nobject_id=7|a\r\n",
+  "text": "layer_heights_profile_format_version=2\r\nobject_id=7|a\r\n",
   "expect": {
    "text": "object_id=1|a\r\n"
   }
@@ -57,10 +57,42 @@
  },
  {
   "name": "no line left",
-  "model": "",
+  "model": "<build><item objectid=\"7\"/></build>",
   "text": "layer_heights_profile_format_version=2\nobject_id=1|a\n",
   "expect": {
    "text": ""
+  }
+ },
+ {
+  "name": "a later version may mean something else",
+  "model": "<build><item objectid=\"7\"/></build>",
+  "text": "layer_heights_profile_format_version=3\nobject_id=7|a\n",
+  "expect": {
+   "unclear": true
+  }
+ },
+ {
+  "name": "no build list to read",
+  "model": "",
+  "text": "layer_heights_profile_format_version=2\nobject_id=1|a\n",
+  "expect": {
+   "unclear": true
+  }
+ },
+ {
+  "name": "a byte order mark and an empty line before the version",
+  "model": "<build><item objectid=\"7\"/></build>",
+  "text": "﻿\nlayer_heights_profile_format_version=2\nobject_id=7|a\n",
+  "expect": {
+   "text": "object_id=1|a\n"
+  }
+ },
+ {
+  "name": "single quotes in the build list",
+  "model": "<build><item objectid='8'/><item objectid='7'/></build>",
+  "text": "layer_heights_profile_format_version=2\nobject_id=7|a\n",
+  "expect": {
+   "text": "object_id=2|a\n"
   }
  }
 ]

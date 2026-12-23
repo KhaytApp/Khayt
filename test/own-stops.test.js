@@ -7,7 +7,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('./helpers/no-installed-slicer');
-const { mergeOwnStops } = require('../lib/swap-pauses');
+const { mergeOwnStops, layerReach, ownLayerHeights } = require('../lib/swap-pauses');
 const { convert } = require('../lib/mf-convert');
 const { encodeSolidPaint } = require('../lib/mf-mesh');
 const { openZip } = require('../lib/zip-read');
@@ -15,12 +15,27 @@ const { writeZip } = require('../lib/zip-write');
 
 for (const v of require('./fixtures/own-stops-vectors.json')) {
   test(`own stops: ${v.name}`, () => {
-    assert.deepEqual(mergeOwnStops(v.plan, v.own, v.plates, v.layerHeight), v.expect);
+    assert.deepEqual(mergeOwnStops(v.plan, v.own, v.plates, v.layerHeight, v.maxLayerHeight), v.expect);
   });
 }
 
+for (const v of require('./fixtures/layer-reach-vectors.json')) {
+  test(`layer reach: ${v.name}`, () => assert.equal(layerReach(v.made, v.printed, v.span), v.expect));
+}
+
+test('the heights a project gives of its own: profile, ranges and an object\'s setting', () => {
+  const of = (...files) => ownLayerHeights(files.map(([name, text]) => ({ name, text })));
+  const profile = 'Metadata/layer_heights_profile.txt', ranges = 'Metadata/layer_config_ranges.xml', settings = 'Metadata/model_settings.config';
+  assert.equal(of(['3D/3dmodel.model', null]), undefined, 'none');
+  assert.deepEqual(of([profile, 'object_id=1|0;0.2;5;0.08;10;0.28;\n']), [0.08, 0.28]);
+  assert.deepEqual(of([profile, '\uFEFFlayer_heights_profile_format_version=2\r\nobject_id=7|0;0.12\r\n']), [0.12, 0.12]);
+  assert.deepEqual(of([ranges, '<range><option opt_key="layer_height">0.1</option></range>'], [settings, "<metadata key='layer_height' value='0.24'/>"]), [0.1, 0.24]);
+  for (const bad of ['object_id=1|x\n', 'object_id=1|0;0.2;5\n', 'object_id=1|\n', 'object_id=1|0;0\n', 'hello\n']) assert.equal(of([profile, bad]), null, bad);
+  assert.equal(of([profile, null]), null, 'the host holds the file but didn\'t pass its text');
+});
+
 /** Five colours stacked 10 mm each: one manual swap on four heads, one layer below 40 mm. */
-function banded(own, model) {
+function banded(own, model, more = []) {
   const verts = [], tris = [];
   [1, 2, 3, 4, 5].forEach((s, i) => {
     const z0 = i * 10, b = i * 3;
@@ -31,6 +46,7 @@ function banded(own, model) {
     { name: '3D/3dmodel.model', data: `<?xml version="1.0"?><model unit="millimeter"><resources><object id="1" type="model"><mesh><vertices>${verts.join('')}</vertices><triangles>${tris.join('')}</triangles></mesh></object></resources><build><item objectid="1"/></build></model>` },
     { name: 'Metadata/project_settings.config', data: JSON.stringify({ printer_model: model, layer_height: 0.2, filament_colour: ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF'] }) },
     ...(own ? [{ name: 'Metadata/custom_gcode_per_layer.xml', data: `<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n<plate>\n<plate_info id="1"/>\n${own}\n<mode value="MultiExtruder"/>\n</plate>\n</custom_gcodes_per_layer>\n` }] : []),
+    ...more,
   ]);
 }
 const swap = (own, model = 'Snapmaker U1', opts = {}) => {
@@ -76,4 +92,23 @@ test('another printer\'s typed code still goes, its pause stays', () => {
   const r = swap('<layer top_z="5" type="1" extruder="1" color="" extra="" gcode="M400 U1"/><layer top_z="7" type="4" extruder="1" color="" extra="M620" gcode="M620"/>', 'Bambu Lab X1 Carbon');
   assert.deepEqual(r.stops.length, 2);
   assert.doesNotMatch(r.xml, /M400|M620/);
+});
+
+test('uneven layers: a stop near a swap may share its layer, so it is asked about', () => {
+  const typed = '<layer top_z="39.5" type="4" extruder="1" color="" extra="M117 HI" gcode="M117 HI"/>'; // the swap is at 39.8
+  const go = (height) => convert(banded(typed, 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: `object_id=1|0;${height};50;${height}\n` }]), { targetId: 'snapmaker-u1', bandSwap: true });
+  assert.equal(go(0.2).ok, true, 'farther than the tallest layer: both stay');
+  const tall = go(0.32);
+  assert.deepEqual([tall.ok, tall.code, tall.vars], [false, 'stop_lost_ask', { z: '39.5' }]);
+});
+
+test('layer heights nobody can read: asked before the file\'s own stops are left out', () => {
+  const own = '<layer top_z="5" type="1" extruder="1" color="" extra="Magnet" gcode="M601"/>';
+  const src = banded(own, 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: 'object_id=1|x\n' }]);
+  const ask = convert(src, { targetId: 'snapmaker-u1', bandSwap: true });
+  assert.deepEqual([ask.ok, ask.code, ask.buffer], [false, 'stops_unread_ask', undefined]);
+  const r = convert(src, { targetId: 'snapmaker-u1', bandSwap: true, leaveOutStops: true });
+  const xml = openZip(r.buffer).file('Metadata/custom_gcode_per_layer.xml').toString('utf8');
+  assert.deepEqual([...xml.matchAll(/top_z="([^"]*)"/g)].map((m) => m[1]), ['39.8'], 'the swap stays');
+  assert.ok(r.report.notices.some((n) => n.code === 'stops_left_out'));
 });
