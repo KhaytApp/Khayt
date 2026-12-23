@@ -217,6 +217,8 @@
   "conv.stops_left_out": "Se han omitido las pausas y los cambios de color propios de este archivo, porque no se pueden leer sus alturas de capa. Vuelve a añadirlos en tu laminador.",
   "conv.swaps_close": "Algunos cambios de filamento están tan juntos que la impresora puede detenerse una sola vez para ellos. Cambia todos esos filamentos en esa parada. Alturas: {z} mm.",
   "conv.swaps_unread": "No se pueden leer las alturas de capa de este archivo, así que Khayt no sabe si dos cambios de filamento caen en la misma capa. Comprueba en la vista previa de tu laminador que la impresora se detiene en cada uno.",
+  "conv.swap_colour_off": "Pequeñas zonas de este modelo se imprimen en el color equivocado, porque a esa altura hay otro filamento en su cabezal. Altura: {z} mm.",
+  "conv.swaps_uneven": "No todas las capas de este archivo tienen la misma altura, así que un cambio de filamento puede llegar una capa antes o después. Comprueba en la vista previa del laminador que cada uno esté en su sitio.",
   "conv.stops_no_plate": "Algunas pausas, cambios de color o G-code de este archivo no pertenecen a ninguna placa, así que se han omitido. Si los necesitas, añádelos de nuevo en tu laminador.",
   "conv.heights_left_out": "Las alturas de capa variables de este archivo no pertenecen a ningún objeto de sus placas, así que se han omitido. Si las necesitas, ajústalas de nuevo en tu laminador.",
   "conv.stop_lost_title": "¿Quitar esto?",

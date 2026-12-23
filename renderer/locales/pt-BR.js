@@ -217,6 +217,8 @@
   "conv.stops_left_out": "As pausas e trocas de cor deste arquivo ficaram de fora, porque não é possível ler as alturas de camada dele. Adicione-as de novo no seu fatiador.",
   "conv.swaps_close": "Algumas trocas de filamento estão tão próximas que a impressora pode parar uma só vez para elas. Troque todos esses filamentos nessa parada. Alturas: {z} mm.",
   "conv.swaps_unread": "Não foi possível ler as alturas de camada deste arquivo, então o Khayt não sabe se duas trocas de filamento caem na mesma camada. Confira na pré-visualização do seu fatiador se a impressora para em cada uma delas.",
+  "conv.swap_colour_off": "Pequenas áreas deste modelo são impressas na cor errada, porque outro filamento está no cabeçote delas nessa altura. Altura: {z} mm.",
+  "conv.swaps_uneven": "As camadas deste arquivo não têm todas a mesma altura, então uma troca de filamento pode ocorrer uma camada antes ou depois. Confira na pré-visualização do fatiador se cada uma está no lugar certo.",
   "conv.stops_no_plate": "Algumas pausas, trocas de cor ou G-code deste arquivo não pertencem a nenhuma placa e foram deixados de fora. Se precisar deles, adicione-os de novo no seu fatiador.",
   "conv.heights_left_out": "As alturas de camada variáveis deste arquivo não pertencem a nenhum objeto das placas e foram deixadas de fora. Se precisar delas, ajuste-as de novo no seu fatiador.",
   "conv.stop_lost_title": "Retirar isto?",

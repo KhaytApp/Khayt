@@ -2646,6 +2646,17 @@
       (_m, attr, code) => `${attr}="${fullSpectrum.remapPaintCode(code, plan.stateMap)}"`);
   }
 
+  /** The layers a project prints with (mm): its own height, the first one, and `span`, see ownLayerHeights. */
+  function printedLayers(members) {
+    const c = tryJson(memberText(members, /project_settings\.config$/i) || '') || {};
+    const mm = (k) => { const v = parseFloat([].concat(c[k])[0]); return v > 0 ? v : undefined; };
+    const meta = extractMeta(members);
+    return {
+      layerHeight: mm('layer_height') || (meta && meta.layerHeight) || undefined, firstLayer: mm('initial_layer_print_height'),
+      span: swapPauses.ownLayerHeights(members.map((m) => ({ name: m.name, text: m.data != null ? m.data.toString('utf8') : null }))),
+    };
+  }
+
   /**
    * Band-swap planning (alternative to Full Spectrum): when a painted file is cleanly VERTICALLY
    * colour-banded, keep EVERY colour exactly by mapping each onto one of the target's physical heads and
@@ -2668,10 +2679,10 @@
     // writes into the output as pauses. See lib/color-bands.js detectColorBandsForMesh.
     const bp = colorBands.detectColorBandsForMesh(mesh, baseState);
     if (!bp.banded || bp.bands.length <= 1) return null;
-    const meta = extractMeta(members);
-    const layerHeight = meta && meta.layerHeight ? meta.layerHeight : undefined;
+    const { layerHeight, firstLayer, span } = printedLayers(members);
     const pauseGcode = opts.pauseGcode || 'M600';
-    const swap = swapPauses.buildBandSwapPlan(bp.bands, pal, pauseGcode, layerHeight, baseState);
+    const planFor = (l) => swapPauses.buildBandSwapPlan(bp.bands, pal, pauseGcode, l.layerHeight, baseState, undefined, { firstLayer: l.firstLayer, span: l.span, strays: bp.strays });
+    const swap = planFor({ layerHeight, firstLayer, span });
     const headOf = swap.headOf; // Map(state → 0-based head)
     if (ownFilamentClash(members, headOf, swap.instructions)) return { blocked: true };
     const heads = Math.min(target.maxColors && target.maxColors >= 1 ? target.maxColors : 4, 4);
@@ -2683,7 +2694,8 @@
     // config extruder refs (1-based source slot) → head (0-based); parallels fsPlan.map.
     const map = pal.map((_, i) => (headOf.has(i + 1) ? headOf.get(i + 1) : 0));
     return { stateMap, map, headColors, headSrcIdx, heads, baseHead, bands: bp.bands, instructions: swap.instructions, layerHeight,
-      customGcodeXml: pausesForEveryPlate(swap.customGcodeXml, plateIds(members)) };
+      // The pauses for the layers the converted file prints with: another nozzle or preset changes them.
+      pausesFor: planFor };
   }
 
   /**
@@ -2697,7 +2709,10 @@
    */
   function ownFilamentClash(members, headOf, instructions) {
     const swapped = new Set(instructions.map((i) => i.toolhead - 1));
-    const bad = (v) => { const n = parseInt(v, 10); return n > 0 && (!headOf.has(n) || swapped.has(headOf.get(n))); };
+    // Its head has to start with it, not only be the one it is sent to.
+    const starts = new Map();
+    for (const [slot, head] of headOf) if (!starts.has(head)) starts.set(head, slot);
+    const bad = (v) => { const n = parseInt(v, 10); return n > 0 && (!headOf.has(n) || starts.get(headOf.get(n)) !== n || swapped.has(headOf.get(n))); };
     const SUPPORT = ['support_filament', 'support_interface_filament'];
     const PART = ['wall_filament', 'sparse_infill_filament', 'solid_infill_filament'];
     const proj = tryJson(memberText(members, /project_settings\.config$/i)) || {};
@@ -4193,18 +4208,14 @@
         const own = memberText(out, STOPS), hasOwn = !!own && /<layer\b/.test(own);
         // The layers it was made with and the ones it will print with: another nozzle or preset changes
         // them, and a height profile, ranges or an object's own height make them uneven.
-        const heightsOf = (list) => {
-          const c = tryJson(memberText(list, /project_settings\.config$/i) || '') || {};
-          const mm = (k) => { const v = parseFloat([].concat(c[k])[0]); return v > 0 ? v : undefined; };
-          return { layerHeight: mm('layer_height'), firstLayer: mm('initial_layer_print_height') };
-        };
-        const made = heightsOf(members), printed = heightsOf(out);
-        const span = swapPauses.ownLayerHeights(out.map((m) => ({ name: m.name, text: m.data != null ? m.data.toString('utf8') : null })));
+        const made = printedLayers(members), printed = printedLayers(out), span = printed.span;
+        const plan = bandPlan.pausesFor(printed);
+        bandPlan.instructions = plan.instructions;
         // Seen before anything is saved: the host asks, and converts again with `leaveOutStops`.
         if (span === null && hasOwn && !opts.leaveOutStops) {
           return { ok: false, code: 'stops_unread_ask', vars: {}, error: 'Khayt can\u2019t read the layer heights in this file, so it can\u2019t tell whether the file\u2019s own pauses and colour changes fall on the same layer as a filament change. They would all be left out of the converted file.' };
         }
-        const stops = swapPauses.mergeOwnStops(bandPlan.customGcodeXml, span === null || !hasOwn ? null : remapIndexText(own, bandPlan.map), plateIds(members),
+        const stops = swapPauses.mergeOwnStops(plan.customGcodeXml, span === null || !hasOwn ? null : remapIndexText(own, bandPlan.map), plateIds(members),
           printed.layerHeight || bandPlan.layerHeight, span === null ? Infinity : swapPauses.layerReach(made, printed, span));
         if (stops.lost.length && !opts.leaveOutStops) {
           const z = stops.lost.join(', ');
@@ -4220,6 +4231,8 @@
         if (stops.close) tell.push('swaps_close:' + stops.close.join(', '));
         if (span === null && new Set(bandPlan.instructions.map((s) => s.z)).size > 1) tell.push('swaps_unread');
         if (stops.unplaced) tell.push('stops_no_plate');
+        if (plan.wrong.length) tell.push('swap_colour_off:' + plan.wrong.join(', '));
+        if (span && plan.instructions.length && swapPauses.layerReach(printed, printed, span)) tell.push('swaps_uneven');
         for (const code of tell) {
           const note = profiles.fileNotice(code);
           report.notices.push(note);
@@ -4493,16 +4506,16 @@
     };
     if (!plan.banded || !swapPauses || !swapPauses.buildBandSwapPlan) return base;
     // Layer height (mm) for pause placement — from the source project settings when available.
-    const meta = extractMeta(members);
-    const layerHeight = meta && meta.layerHeight ? meta.layerHeight : undefined;
+    const { layerHeight, firstLayer, span } = printedLayers(members);
     const pauseGcode = opts.pauseGcode || 'M600';
     // heads = physical toolheads (default 4 = U1). heads:1 → a single-extruder M600 plan: a swap at every
     // colour change, so any pause-capable printer can print a vertically-banded multicolour file.
     const heads = opts.heads && opts.heads > 0 ? opts.heads : undefined;
-    const swap = swapPauses.buildBandSwapPlan(plan.bands, palette, pauseGcode, layerHeight, baseState, heads);
+    const swap = swapPauses.buildBandSwapPlan(plan.bands, palette, pauseGcode, layerHeight, baseState, heads, { firstLayer, span, strays: plan.strays });
     return Object.assign(base, {
       heads: heads || swapPauses.N_PHYSICAL,
       swaps: swap.instructions.length,
+      manualSwaps: swap.instructions.length,
       // One head prints everything in one colour at a time, whatever the file says.
       blocked: heads === 1 ? false : ownFilamentClash(members, swap.headOf, swap.instructions),
       instructions: swap.instructions,

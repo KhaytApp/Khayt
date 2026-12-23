@@ -29,14 +29,14 @@ test('repeated colour (red, blue, red) → 0 swaps: each colour keeps its own he
   assert.equal(instructions.length, 0);
 });
 
-test('5 distinct colours → 1 manual swap, at one layer below the 5th band', () => {
+test('5 distinct colours → 1 manual swap, on the first layer of the 5th band', () => {
   const bands = [band(1, 0, 4), band(2, 4, 8), band(3, 8, 12), band(4, 12, 16), band(5, 16, 20)];
   const { instructions } = buildBandSwapPlan(bands, PALETTE, 'M600', 0.2);
   assert.equal(instructions.length, 1);
   const s = instructions[0];
   assert.equal(s.toSlot, 5); // load the 5th colour
   assert.equal(s.toColour, '#ff00ff'); // state 5 → PALETTE[4]
-  assert.ok(Math.abs(s.z - (16 - 0.2)) < 1e-9); // pause one layer-height below the band it serves
+  assert.equal(s.z, 16.2); // the layer from 16 to 16.2
   assert.equal(s.toolhead, 1); // reused head 0 (1-based)
 });
 
@@ -52,7 +52,7 @@ test('customGcodeXml: one M600 pause layer per swap height, valid custom_gcode f
   assert.match(customGcodeXml, /<custom_gcodes_per_layer>/);
   assert.match(customGcodeXml, /type="1"[^>]*gcode="M600"/);
   assert.equal((customGcodeXml.match(/<layer\b/g) || []).length, 1); // one swap → one pause layer
-  assert.match(customGcodeXml, /top_z="15\.8"/); // 16 − 0.2
+  assert.match(customGcodeXml, /top_z="16\.2"/); // the top of the first layer above 16
 });
 
 test('baseState seeds head 0 so unpainted faces stay correct', () => {
@@ -135,4 +135,32 @@ test('a head that never prints keeps a sensible initial slot', () => {
   const plan = buildBandSwapPlan([{ state: 1, z0: 0, z1: 10 }], palette, 'M600', 0.2, 1, 4);
   assert.deepEqual((plan.instructions || []).map((i) => i.label), [],
     'a single-colour model needs no swaps at all');
+});
+
+// ── The rule Bed Ready holds too: a change to the file goes to both ──
+const shared = require('./fixtures/swap-plan-vectors.json');
+const said = (list) => list.map((s) => [s.z, s.toolhead, s.fromSlot, s.toSlot]);
+for (const v of shared.byHeight) {
+  test(`swap plan: ${v.name}`, () => {
+    const xml = `<custom_gcodes_per_layer><plate><plate_info id="1"/>${v.lines.map(([z, slot]) => `<layer top_z="${z}" type="2" extruder="${slot}" color="" extra="" gcode="tool_change"/>`).join('')}</plate></custom_gcodes_per_layer>`;
+    const r = insertSwapPauses(xml, new Map(Object.entries(v.heads).map(([s, h]) => [Number(s), h - 1])), [], 'M600', v.startSlots);
+    assert.deepEqual(said(r.instructions), v.expect);
+    const tops = [...r.xml.matchAll(/top_z="([\d.]+)" type="1"/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
+    assert.deepEqual(tops, [...new Set(r.instructions.map((s) => s.z))], 'one stop for each height');
+  });
+}
+for (const v of shared.bands) {
+  test(`band plan: ${v.name}`, () => {
+    const at = ([state, z0, z1]) => ({ state, z0, z1 });
+    const r = buildBandSwapPlan(v.bands.map(at), PALETTE, 'M600', v.layerHeight, v.base, undefined, { firstLayer: v.firstLayer, strays: v.strays && v.strays.map(at) });
+    assert.deepEqual(said(r.instructions), v.expect);
+  });
+}
+
+test('stray colour is named only when its spool is off the head', () => {
+  const five = [1, 2, 3, 4, 5].map((s, i) => band(s, i * 10, i * 10 + 10));
+  const wrong = (...strays) => buildBandSwapPlan(five, PALETTE, 'M600', 0.2, 1, undefined, { strays }).wrong;
+  assert.deepEqual(wrong(band(2, 44, 45)), [], 'colour 2 still has its spool on head 2');
+  assert.deepEqual(wrong(band(1, 44, 45)), ['44'], 'head 1 holds colour 5 by then');
+  assert.deepEqual(wrong(band(5, 12, 13)), ['12'], 'head 1 holds colour 1 until 40 mm');
 });

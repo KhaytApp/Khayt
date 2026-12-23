@@ -217,6 +217,8 @@
   "conv.stops_left_out": "Katman yükseklikleri okunamadığı için bu dosyanın kendi duraklatmaları ve renk değişimleri çıkarıldı. Bunları dilimleyicinizde yeniden ekleyin.",
   "conv.swaps_close": "Bazı filament değişimleri birbirine çok yakın; yazıcı bunlar için yalnızca bir kez durabilir. O durakta bu filamentlerin hepsini değiştirin. Yükseklikler: {z} mm.",
   "conv.swaps_unread": "Bu dosyadaki katman yükseklikleri okunamıyor; bu yüzden Khayt iki filament değişiminin aynı katmana denk gelip gelmediğini bilemiyor. Dilimleyicinizin önizlemesinde yazıcının her biri için durduğunu kontrol edin.",
+  "conv.swap_colour_off": "Bu modelin küçük alanları yanlış renkte basılır, çünkü o yükseklikte kafalarında başka bir filament vardır. Yükseklik: {z} mm.",
+  "conv.swaps_uneven": "Bu dosyadaki katmanların hepsi aynı yükseklikte değil, bu yüzden bir filament değişimi bir katman erken veya geç gelebilir. Dilimleyicinizin önizlemesinde her birinin doğru yerde olduğunu kontrol edin.",
   "conv.stops_no_plate": "Bu dosyadaki bazı duraklatmalar, renk değişimleri veya G-code satırları hiçbir plakaya ait değil, bu yüzden dışarıda bırakıldı. Gerekiyorsa dilimleyicinizde yeniden ekleyin.",
   "conv.heights_left_out": "Bu dosyadaki değişken katman yükseklikleri plakalarındaki hiçbir nesneye ait değil, bu yüzden dışarıda bırakıldı. Gerekiyorsa dilimleyicinizde yeniden ayarlayın.",
   "conv.stop_lost_title": "Bu çıkarılsın mı?",

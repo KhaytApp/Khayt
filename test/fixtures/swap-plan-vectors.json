@@ -1,0 +1,26 @@
+{
+ "byHeight": [
+  {"name": "1 straight to 5 on one head: the pause is on the change's own layer", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[10.2, 5]], "expect": [[10.2, 1, 1, 5]]},
+  {"name": "the first line to 5, nothing said about the start: head 1 starts with it", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "lines": [[4.2, 5]], "expect": []},
+  {"name": "the first line to 5, the bed prints with 1", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1], "lines": [[4.2, 5]], "expect": [[4.2, 1, 1, 5]]},
+  {"name": "the first line to 6 on a head nothing was said about", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1], "lines": [[4.2, 6]], "expect": []},
+  {"name": "3, 2, 1 on one head: two swaps, none on the first layer", "heads": {"1": 1, "2": 1, "3": 1}, "lines": [[0.2, 3], [4.2, 2], [8.2, 1]], "expect": [[4.2, 1, 3, 2], [8.2, 1, 2, 1]]},
+  {"name": "two heads free: one stop, at the first of the two", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[2.2, 2], [4.2, 3], [6.2, 4], [8.2, 5], [10.2, 6]], "expect": [[8.2, 1, 1, 5], [8.2, 2, 2, 6]]},
+  {"name": "the bed's filament prints right up to a stop for two heads", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [2], "lines": [[5.2, 5], [10.2, 6]], "expect": [[10.2, 2, 2, 6]]},
+  {"name": "the same with all four spools loaded", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[5.2, 5], [10.2, 6]], "expect": [[5.2, 1, 1, 5], [5.2, 2, 2, 6]]},
+  {"name": "a head in use up to its own swap waits for it", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[2.2, 5], [4.2, 2], [6.2, 6]], "expect": [[2.2, 1, 1, 5], [6.2, 2, 2, 6]]},
+  {"name": "two swaps for one head on layers next to each other: two stops", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[4.2, 5], [4.4, 1]], "expect": [[4.2, 1, 1, 5], [4.4, 1, 5, 1]]},
+  {"name": "lines out of height order are planned by height", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[12.2, 1], [4.2, 5]], "expect": [[4.2, 1, 1, 5], [12.2, 1, 5, 1]]},
+  {"name": "heights are written to a millionth", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[8.2, 5]], "expect": [[8.2, 1, 1, 5]]}
+ ],
+ "bands": [
+  {"name": "first layer 0.2: the layer from 10 to 10.2", "bands": [[1, 0, 2], [2, 2, 4], [3, 4, 6], [4, 6, 8], [1, 8, 10], [5, 10, 12]], "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[10.2, 1, 1, 5]]},
+  {"name": "no first layer given: as high as the others", "bands": [[1, 0, 2], [2, 2, 4], [3, 4, 6], [4, 6, 8], [1, 8, 10], [5, 10, 12]], "layerHeight": 0.2, "expect": [[10.2, 1, 1, 5]]},
+  {"name": "first layer 0.3: the slicer cuts in the middle of a layer", "bands": [[1, 0, 2], [2, 2, 4], [3, 4, 6], [4, 6, 8], [1, 8, 10], [5, 10, 12]], "layerHeight": 0.2, "firstLayer": 0.3, "expect": [[10.1, 1, 1, 5]]},
+  {"name": "first layer 0.25, the U1's own", "bands": [[1, 0, 2], [2, 2, 4], [3, 4, 6], [4, 6, 8], [1, 8, 10], [5, 10, 12]], "layerHeight": 0.2, "firstLayer": 0.25, "expect": [[10.25, 1, 1, 5]]},
+  {"name": "layers of 0.28", "bands": [[1, 0, 2], [2, 2, 4], [3, 4, 6], [4, 6, 8], [5, 8, 10]], "layerHeight": 0.28, "firstLayer": 0.2, "expect": [[8.32, 1, 1, 5]]},
+  {"name": "bands 2 to 6, nothing in filament 1: it takes no head, and 6 replaces 2", "bands": [[2, 0, 4], [3, 4, 8], [4, 8, 12], [5, 12, 16], [6, 16, 20]], "base": 1, "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[16.2, 1, 2, 6]]},
+  {"name": "bands 2 to 6, some unpainted faces in filament 1: head 1 starts with it, so 5 needs its own swap", "bands": [[2, 0, 4], [3, 4, 8], [4, 8, 12], [5, 12, 16], [6, 16, 20]], "base": 1, "strays": [[1, 1, 2]], "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[12.2, 1, 1, 5], [12.2, 2, 2, 6]]},
+  {"name": "the unpainted color prints last: the plan starts with the spools the file names", "bands": [[2, 0, 4], [3, 4, 8], [4, 8, 12], [5, 12, 16], [1, 16, 20]], "base": 1, "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[12.2, 1, 1, 5], [16.2, 1, 5, 1]]}
+ ]
+}

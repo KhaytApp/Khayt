@@ -1,1 +1,4 @@
 - **Khayt no longer offers filament swaps by height when supports, walls or infill have a filament of their own that would change color with it.** It says why. Before, support could start in one color and end in another, without a word. A support filament whose head keeps its spool still works.
+- **A filament swap by height now comes at the start of the first layer in the new color.** Before, the pause came up to two layers early, so those layers could print in the wrong color.
+- When nothing on the model prints in the first filament, the converted file names the right spool for every head. Before, one color band could print in the wrong color without a pause.
+- Khayt says when a small area needs a color whose spool is off its head by then, and when uneven layers can move a swap by one layer.
