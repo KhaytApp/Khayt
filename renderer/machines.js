@@ -1352,7 +1352,9 @@ function renderMachineDropdown() {
 function openMachineEditor(machineId = null) {
   const existing = machineId ? machines.find(m => m.id === machineId) : null;
   const draft = existing
-    ? { ...existing }
+    // Its own connection block: the fields below write into it as they are typed, and the stored
+    // one must stay as it was, for Cancel and for keepBedClear.
+    ? { ...existing, ...(existing.printerApi ? { printerApi: { ...existing.printerApi } } : {}) }
     : { id: uid('MACH'), name: '', color: MACHINE_COLORS[machines.length % MACHINE_COLORS.length] };
 
   openFormModal({
@@ -2044,6 +2046,8 @@ function openMachineEditor(machineId = null) {
           // As the API key: a blank field over a stored code keeps it. Read raw,
           // an edit that did not retype it saved '' and erased the Bambu's code.
           accessCode:   secretInputSave(draft.printerApi?.accessCode, document.getElementById('machApiAccessCode')?.value),
+          // Was left out, so every save cut a Bambu or an Elegoo off from the one thing it is addressed by.
+          serial:       document.getElementById('machApiSerial')?.value.trim() || '',
           printerSlug:  document.getElementById('machApiSlug')?.value.trim() || '',
         };
       }
@@ -2118,6 +2122,8 @@ function openMachineEditor(machineId = null) {
       const machLocEl = document.getElementById('machLocationId');
       if (machLocEl) draft.locationId = machLocEl.value || '';
       const idx = machines.findIndex(m => m.id === draft.id);
+      // Another printer behind this record: its "Bed is clear" was said of the old one.
+      if (idx >= 0) MachineEdit.keepBedClear(machines[idx], draft);
       if (idx >= 0) machines[idx] = draft;
       else machines.push(draft);
       // The overhead rate sums every machine's monthly hours: an added,

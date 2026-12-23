@@ -40,8 +40,12 @@
       .filter((r) => Array.isArray(r.colors) && r.colors.filter((c) => c && c.hex).length > 1);
   }
 
+  /** A print of several files: its grams and time are the first file's alone (lib/part-from-print-file.js). */
+  const severalFiles = (rec) => { const F = global.KhaytPartFromPrintFile; return F ? F.severalFiles(rec) : 0; };
+
   function openColorPlanner(rec) {
-    const colours = CP().plannableColours(rec);
+    const several = severalFiles(rec);
+    const colours = CP().plannableColours(several ? { ...rec, colors: (rec.colors || []).map((c) => (c && { ...c, grams: 0 })) } : rec);
     if (colours.length < 1) { toast(t('plan.no_colours') || 'This file has no colour data to plan.', 'error'); return; }
     const cands = coloredFilaments();
     if (!cands.length) { toast(t('plan.no_filaments') || 'Add filaments with a hex colour first.', 'error'); return; }
@@ -61,7 +65,7 @@
       </tr>`;
 
     const body = `
-      <p class="cp-hint">${escapeHtml(t('plan.hint') || 'Assign each colour to a filament you own. Grams default to the sliced estimate; the total is pushed to the calculator as one part.')}</p>
+      ${several ? `<p class="cp-hint">${escapeHtml(t('pf.several_files', { n: String(several) }))}</p>` : ''}<p class="cp-hint">${escapeHtml(t('plan.hint') || 'Assign each colour to a filament you own. Grams default to the sliced estimate; the total is pushed to the calculator as one part.')}</p>
       <div class="cp-table-wrap">
         <table class="cp-table">
           <thead><tr>
@@ -151,7 +155,7 @@
   /** The slicer's time for this record, in hours; 0 when it has none or its
    *  figures belong to older bytes. */
   function slicerHours(rec) {
-    if (!rec || (rec.figuresStaleFor && String(rec.figuresStaleFor).trim())) return 0;
+    if (!rec || severalFiles(rec) || (rec.figuresStaleFor && String(rec.figuresStaleFor).trim())) return 0;
     const mins = +(rec.parsed && rec.parsed.printTimeMins);
     return mins > 0 ? mins / 60 : 0;
   }

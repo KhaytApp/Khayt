@@ -42,6 +42,11 @@ struct ColourPlanSheet: View {
             if loaded && problem == nil {
                 Text(w.callIt("mac.cpl_used_by")).font(TypeScale.caption()).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if file.severalFiles > 0 {
+                    Text(shop.severalFilesText(file.severalFiles))
+                        .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 // A 3MF can carry many colours: the rows scroll inside a
                 // capped height rather than growing the sheet off a laptop.
                 ScrollView {
@@ -171,12 +176,24 @@ struct ColourPlanSheet: View {
         }
     }
 
+    /// The record's colours, to plan from. For a print of several files the
+    /// grams are its first file's, so each starts at nothing (`SeveralFiles`);
+    /// grams saved in the plan are the shop's own and stay.
+    nonisolated static func colours(of record: [String: JSONValue]) -> [JSONValue] {
+        guard case .array(let c)? = record["colors"] else { return [] }
+        guard SeveralFiles.count(.object(record)) > 0 else { return c }
+        return c.map {
+            guard case .object(var o) = $0 else { return $0 }
+            o["grams"] = .number(0)
+            return .object(o)
+        }
+    }
+
     private func start() async {
         let w = shop.words
         guard let engine = shop.engine else { problem = w.callIt("plan.no_colours"); return }
         let record = shop.fileRecord(file.id) ?? [:]
-        var colours: [JSONValue] = []
-        if case .array(let c)? = record["colors"] { colours = c }
+        let colours = Self.colours(of: record)
         var saved: [JSONValue] = []
         if case .array(let s)? = record["colorPlan"] { saved = s }
         guard file.palette.contains(where: { ($0.hex ?? "").isEmpty == false }) else {

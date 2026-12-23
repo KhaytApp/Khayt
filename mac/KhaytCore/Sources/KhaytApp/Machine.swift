@@ -473,3 +473,12 @@ extension String {
                      options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 }
+
+extension Machine {
+    /// Which printer this is, for what is remembered about it.
+    var identity: MachineIdentity {
+        MachineIdentity(type: printerApi?.type, host: printerApi?.host, port: printerApi?.port.map(Double.init),
+                        slug: printerApi?.printerSlug, serial: printerApi?.serial, mac: printerApi?.mac,
+                        model: printerModelName)
+    }
+}

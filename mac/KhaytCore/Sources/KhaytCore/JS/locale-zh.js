@@ -901,6 +901,7 @@
   "pf.fill_slicer": "来自切片软件的重量和时间",
   "pf.fill_setup": "来自设置的材料与层高",
   "pf.fill_missing": "仍缺少",
+  "pf.several_files": "此打印包含 {n} 个文件，Khayt 暂时无法将它们相加。请输入所有文件的总重量和总时间。",
   "pf.fill_none": "该文件没有切片数据也没有记录的设置——暂时没有可填充的内容。",
   "common.unexpected_error": "出现错误，此操作已中途停止",
   "common.copy": "复制",

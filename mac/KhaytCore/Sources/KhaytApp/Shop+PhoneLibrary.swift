@@ -261,8 +261,11 @@ extension Shop {
             if let swaps = file.swapCount, swaps >= 0 { o["swapCount"] = .number(Double(swaps)) }
             if let known = file.swapsKnown { o["swapsKnown"] = .bool(known) }
             let measurable = Self.phoneMeasurable.contains(ext)
-            o["estimable"] = .bool((mins > 0 && grams > 0) || estimates[file.id] != nil
-                                   || (measurable && libraryFileOnDisk(file) != nil))
+            // No figure, no plates (above, `LibraryFile.read`) and nothing to ask for.
+            let several = file.severalFiles
+            if several > 0 { o["files"] = .number(Double(several)) }
+            o["estimable"] = .bool(several == 0 && ((mins > 0 && grams > 0) || estimates[file.id] != nil
+                                   || (measurable && libraryFileOnDisk(file) != nil)))
             return .object(o)
         }
         return .object([
@@ -316,7 +319,11 @@ extension Shop {
             (status, #"{"ok":false,"reason":"\#(reason)"}"#)
         }
         guard let file = libraryFile(id: id), !file.isArchived else { return refuse(404, "not-found") }
-        if let plate, !plates(of: file).contains(where: { $0.index == plate }) { return refuse(404, "not-found") }
+        if let plate, !recordedPlates(of: file).contains(where: { $0.index == plate }) { return refuse(404, "not-found") }
+        // Before anything is measured: the mesh on disk is the first file's.
+        if file.severalFiles > 0 {
+            return (200, #"{"ok":false,"reason":"\#(SeveralFiles.reason)","files":\#(file.severalFiles)}"#)
+        }
         // The calculator path says what went wrong on the window. A phone's
         // question is not the shop's screen: put back what it showed.
         let shown = productProblem
