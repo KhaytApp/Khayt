@@ -511,9 +511,6 @@ public actor KhaytEngine {
         // Changing a job's own details, and remembering that it changed. Five
         // fields are recorded because those are the ones a customer can be told
         // a different answer about later.
-        // Whether a part has anything to price it from: Recalculate, Duplicate
-        // and the storefront refuse or warn by it (order-edit asks it).
-        "part-figures",
         "order-edit",
         // A customer's address in fields (Turki, Nov 10): the National
         // Address, the text every older build reads, and the rule that keeps

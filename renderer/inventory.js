@@ -4349,8 +4349,8 @@ function openProductEditor(productId = null) {
        * time still costs the shop's labour, and that was saved as a price that
        * looks real. Named, before anything is written; a typed price saves, and
        * so does an edit that leaves the stored price as it is. */
-      const without = KhaytPartFigures.missing(draft.parts);
-      if (KhaytPartFigures.labourOnly(draft) && !(existing && storedPrice != null && !pricingMoved(productDefaultPricing(draft)))) {
+      const without = KhaytPartFromPrintFile.missing(draft.parts);
+      if (KhaytPartFromPrintFile.labourOnly(draft) && !(existing && storedPrice != null && !pricingMoved(productDefaultPricing(draft)))) {
         toast(t('pe.no_figures', { parts: without.none.join(', ') }), 'error', 9000);
         modal.querySelector('#prodPriceOverride')?.focus();
         return false;
@@ -4420,7 +4420,7 @@ function openProductEditor(productId = null) {
 
       saveAll();
       renderCatalog();
-      if (without.one.length && !KhaytPartFigures.typedPrice(draft)) toast(t('pe.one_figure', { parts: without.one.join(', ') }), 'warning', 9000);
+      if (without.one.length && !KhaytPartFromPrintFile.typedPrice(draft)) toast(t('pe.one_figure', { parts: without.one.join(', ') }), 'warning', 9000);
       else toast(t('pe.saved'), 'success');
       return true;
     }

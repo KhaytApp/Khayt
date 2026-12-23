@@ -1,8 +1,8 @@
 'use strict';
-/* Writes test/fixtures/part-figures-vectors.json: lib/part-figures.js over made-up parts, jobs and products. */
+/* Writes test/fixtures/part-figures-vectors.json: lib/part-from-print-file.js over made-up parts, jobs and products. */
 const fs = require('fs');
 const path = require('path');
-const F = require('../lib/part-figures.js');
+const F = require('../lib/part-from-print-file.js');
 const link = { name: 'Lantern', printFileId: 'PF1', qty: 1 };
 const PARTS = [
   ['weight and time', { ...link, printWeight: 50, printTime: 3 }],
@@ -61,7 +61,7 @@ const PRODUCTS = [
   ['no parts', {}],
 ];
 const out = {
-  about: 'lib/part-figures.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, parts costed again at `fresh`). products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.',
+  about: 'lib/part-from-print-file.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, parts costed again at `fresh`). products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.',
   parts: PARTS.map(([why, part]) => ({ why, part, figures: F.figures(part) })),
   jobs: JOBS.map(([why, job]) => ({ why, job, refusal: F.repriceRefusal(job), labourOnly: F.labourOnlyParts(job) })),
   copies: COPIES.map(([why, job, fresh]) => ({ why, job, fresh, refusal: F.copyRefusal(job, fresh.map((baseCost, i) => ({ ...job.parts[i], baseCost }))) })),

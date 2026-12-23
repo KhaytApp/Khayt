@@ -385,7 +385,7 @@
 
     function drawLabourOnly() {
       const el = q('labourOnly');
-      const parts = global.KhaytPartFigures ? global.KhaytPartFigures.labourOnlyParts(Object.assign({}, order, { parts: st.parts })) : [];
+      const parts = global.KhaytPartFromPrintFile ? global.KhaytPartFromPrintFile.labourOnlyParts(Object.assign({}, order, { parts: st.parts })) : [];
       el.hidden = !parts.length;
       el.textContent = parts.length ? t('js.labour_only', { parts: parts.join(', ') }) : '';
     }

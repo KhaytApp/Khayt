@@ -84,7 +84,7 @@
    *   zero_unconfirmed  its price is 0 and nobody typed that: NOT published,
    *                   so it leaves a store that shows it. Typing 0 confirms it.
    *   labour_only     its price was worked out from labour alone, a printed
-   *                   part having neither weight nor time (lib/part-figures.js)
+   *                   part having neither weight nor time (lib/part-from-print-file.js)
    *   no_price        nothing to charge (no catalogue or storefront price)
    *   no_photo        no picture a customer can see
    *   no_description  nothing to read in the shop's first language
@@ -118,7 +118,7 @@
       const price = publishedPrice(p, sf);
       if (unconfirmedZero(p, sf)) { held++; issues.push('zero_unconfirmed'); }
       else if (price == null || String(price).trim() === '') issues.push('no_price');
-      else if (!storePriceSaid(p, sf) && need('KhaytPartFigures', './part-figures.js').labourOnly(p)) issues.push('labour_only');
+      else if (!storePriceSaid(p, sf) && need('KhaytPartFromPrintFile', './part-from-print-file.js').labourOnly(p)) issues.push('labour_only');
       const seen = IMG.normalise(p).images.some((img) =>
         typeof img.thumbnail === 'string' && /^data:image\//.test(img.thumbnail));
       if (!seen) issues.push('no_photo');
@@ -175,7 +175,7 @@
   function unconfirmedZero(product, storefront) {
     if (!product || storePriceSaid(product, storefront)) return false;
     const v = recordedPrice(product, storefront);
-    return v != null && +v === 0 && !need('KhaytPartFigures', './part-figures.js').typedPrice(product);
+    return v != null && +v === 0 && !need('KhaytPartFromPrintFile', './part-from-print-file.js').typedPrice(product);
   }
 
   function recordedPrice(product, storefront) {

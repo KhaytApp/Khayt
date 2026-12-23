@@ -1,6 +1,6 @@
 'use strict';
 /**
- * A part with nothing to price it from (lib/part-figures.js, Dev Hub Dec 23):
+ * A part with nothing to price it from (lib/part-from-print-file.js, Dev Hub Dec 23):
  * the vectors the Mac and the phone run, and the rule where it is used:
  * Recalculate, Duplicate from a phone and from the desk, the storefront.
  */
@@ -11,7 +11,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const LIB = path.join(__dirname, '..', 'lib');
 for (const f of ['tax', 'pricing', 'order-money', 'order-payment', 'part-ids', 'print-rates', 'calculator-cost', 'product-price', 'product-pricing', 'content-languages', 'product-images', 'product-specs', 'order-new', 'order-edit', 'record-duplicate']) require(path.join(LIB, f + '.js'));
-const F = require('../lib/part-figures.js');
+const F = require('../lib/part-from-print-file.js');
 const E = globalThis.KhaytOrderEdit;
 const D = globalThis.KhaytRecordDuplicate;
 const SC = require('../lib/storefront-catalog.js');
@@ -111,9 +111,9 @@ test('the storefront: a 0 nobody typed is not published, takes no slot and is na
 test('the desktop screens use the rule', () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8');
   const editor = read('inventory.js');
-  const guard = editor.indexOf('KhaytPartFigures.labourOnly(draft)');
+  const guard = editor.indexOf('KhaytPartFromPrintFile.labourOnly(draft)');
   assert.ok(guard > 0 && guard < editor.indexOf('window.hubAPI.saveProductImage(draft.id'), 'before a picture is written');
-  for (const f of ['index.html', 'bedready.html']) assert.match(read(f), /lib\/part-figures\.js/);
+  for (const f of ['index.html', 'bedready.html']) assert.match(read(f), /lib\/part-from-print-file\.js/);
   assert.match(read('settings.js'), /store\.zero_out/);
   assert.match(read('job-sheet.js'), /labourOnlyParts/);
 });

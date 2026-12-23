@@ -1,5 +1,5 @@
 {
- "about": "lib/part-figures.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, parts costed again at `fresh`). products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.",
+ "about": "lib/part-from-print-file.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, parts costed again at `fresh`). products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.",
  "parts": [
   {
    "why": "weight and time",
