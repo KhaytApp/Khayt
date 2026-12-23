@@ -3011,7 +3011,7 @@ final class KhaytAPIClient: ObservableObject {
         PendingRoutes.clearAll()
         dismissNotKept()
         forgetNotSaved()
-        try? FileManager.default.removeItem(at: book.libraryURL)
+        book.removeLibrary()
         LibraryShelf.shared.drop()
         // The write that put the new shop's book in place kept the last one as
         // its rollback copy (#3547 F5).
@@ -4316,8 +4316,16 @@ final class KhaytAPIClient: ObservableObject {
         var reliable: Bool? = nil
         /// With `not-configured`: what the shop has not set up yet.
         var missing: String? = nil
+        /// With `several-files`: how many files the print is made of.
+        var files: Int? = nil
         /// Worked out on this phone from the library copy, not by the Mac.
         var onPhone: Bool? = nil
+
+        /// No price, said by the phone itself.
+        static func refusedHere(_ reason: String, files: Int? = nil) -> ModelEstimate {
+            ModelEstimate(ok: false, reason: reason, price: nil, currency: nil, qty: nil, grams: nil, hours: nil,
+                          exact: false, files: files, onPhone: true)
+        }
     }
 
     /// The Mac's 32 MB ceiling (`LanServer.maxUpload`), checked here so a big
@@ -4428,7 +4436,7 @@ final class KhaytAPIClient: ObservableObject {
 
     private func libraryFromMac(query: String, folder: String, offset: Int, limit: Int,
                                 filter: LibraryFilter = LibraryFilter()) async throws -> LibraryPage {
-        if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.hasLibrary == true {
+        if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.showsLibrary == true {
             throw KhaytAPIError.transport(URLError(.cannotConnectToHost))
         }
         do {
@@ -4598,8 +4606,13 @@ final class KhaytAPIClient: ObservableObject {
     func estimate(libraryId id: String, qty: Int, plate: Int?) async throws -> ModelEstimate {
         // No Mac to measure with: the screen offers the calculator instead.
         if settings.isSampleShop { throw KhaytAPIError.server(L10n.tr("library.needs_mac")) }
+        // Before the computer is asked: one not updated yet would answer with
+        // the FIRST file's price. A model the copy does not know is its to say.
+        if let book, let files = try? await LibraryShelf.shared.severalFiles(id, of: book), files > 0 {
+            return .refusedHere("several-files", files: files)
+        }
         do {
-            if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.hasLibrary == true {
+            if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.showsLibrary == true {
                 throw KhaytAPIError.transport(URLError(.cannotConnectToHost))
             }
             return try await estimateOnMac(libraryId: id, qty: qty, plate: plate)
@@ -4617,10 +4630,9 @@ final class KhaytAPIClient: ObservableObject {
               let store = try? await reader.wholeBook(), let engine = try? await reader.sharedEngine() else { return nil }
         let settings: [String: JSONValue] = { if case .object(let o)? = store["settings"] { return o } else { return [:] } }()
         let orders: [JSONValue] = { if case .array(let r)? = store["printLog"] { return r } else { return [] } }()
-        let refused = { (why: String) in
-            ModelEstimate(ok: false, reason: why, price: nil, currency: nil, qty: nil, grams: nil, hours: nil,
-                          exact: false, onPhone: true)
-        }
+        let refused = { (why: String) in ModelEstimate.refusedHere(why) }
+        let files = SeveralFiles.count(row)
+        if files > 0 { return .refusedHere("several-files", files: files) }
         guard let figures = await LibraryCopy.figures(row, plate: plate, engine: engine, settings: settings, orders: orders)
         else { return refused("no-numbers") }
         let shelf = await reader.shelf(store)
