@@ -473,14 +473,17 @@ or because its Khayt Vault file was trashed) is not in this library: it is left
 out of the items, the folder counts and the paging, and its thumbnail and
 estimate answer 404 `not-found`. The Mac's own LAN server does the same.
 
-**`GET /api/library?q=&folder=&offset=0&limit=50&colour=&type=`**
+**`GET /api/library?q=&folder=&offset=0&limit=50&colour=&type=&sort=&deep=`**
 
 - `q` — words matched against `name`, `originalName`, `folder`, `tags` and
   `category`, ignoring case and diacritics; every word must match. With a `q`
   the whole library is searched and `folders` is empty.
 - `folder` — without `q`: the models filed directly in that folder path (`""`
   is the top), and in `folders` its immediate sub-folders.
-- `limit` 1–200 (default 50). Favourites first, then by `name`.
+- `limit` 1–200 (default 50). Favourites first, then by `name`, unless `sort` says otherwise.
+- `sort` — `newest` or `name` (the default). `deep=1` — without `q`, list the
+  models in `folder` and everything under it, not only those filed directly in
+  it. See "Newest first" below.
 - `colour`, `type` — the two filter menus, each a comma-separated list of keys
   (since Nov 2026; `lib/lan-library.js narrow`, and natively
   `Shop.libraryNarrow`). Several keys in one list are OR; the two lists narrow
@@ -494,6 +497,7 @@ estimate answer 404 `not-found`. The Mac's own LAN server does the same.
 ```json
 {
   "total": 7, "offset": 0, "matchedTotal": 31, "unfilteredTotal": 31,
+  "sort": "name", "deep": false,
   "folders": [ { "path": "Saudi Kings/Large", "name": "Large", "count": 12 } ],
   "facets": { "colour": { "red": 3, "orange": 0, "…": 0, "multi": 2, "none": 41 },
               "type": { "3mf": 30, "stl": 14, "step": 0, "obj": 0, "gcode": 2, "other": 0, "nofile": 3 } },
@@ -529,6 +533,27 @@ menus too: a sub-folder is listed for the models under it that pass, at that
 count, so a tap never opens a folder the filter has emptied. **A computer from before
 this sends no `facets` and ignores the two parameters: a phone hides both
 menus when `facets` is absent.**
+
+**Newest first** (desktop only so far; the Mac's port follows). A phone asks
+`?deep=1&sort=newest`: the order alone would show only the folder it is in.
+
+- Latest `createdAt` first. Favourites do not come first. Models without a
+  usable date come last. Equal ones go by `id`, compared by character code, so
+  a page never skips or repeats a model.
+- `createdAt` is a number above 0 (milliseconds above 1e11, else seconds; some
+  have decimals, which count), an ISO time with a zone, cut to whole
+  milliseconds (`2026-01-02T03:04:05.123456Z`), or a plain day, midnight UTC.
+  Anything else, a time without a zone included, is no date. `updatedAt` is
+  never used instead.
+- With `deep=1`, `total` equals `matchedTotal`. `folders`, `facets`,
+  `matchedTotal` and `unfilteredTotal` are the same with or without either
+  parameter. With `q`, `deep` changes nothing in `items`.
+- An unknown `sort`, or a `deep` other than `1`, counts as not sent.
+- The answer's `sort` and `deep` say what was done. **A computer from before this
+  sends neither and ignores both parameters: a phone then does not offer
+  "Newest first".** It never sorts a page itself.
+
+The shared cases are `test/fixtures/library-wire/newest.json`.
 
 `swapCount` is how many times the printer changes filament during the print, and
 `swapsKnown` whether a slicer counted it (`true` only for a sliced file; `false`

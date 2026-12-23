@@ -328,6 +328,12 @@ extension Shop {
 
     /// The plates a model's file carries — two or more, or none.
     func plates(of file: LibraryFile) -> [Plate] {
+        // The first file's plates are not the print's (`SeveralFiles`).
+        file.severalFiles > 0 ? [] : recordedPlates(of: file)
+    }
+
+    /// The plates the record holds, whatever else the print is made of.
+    func recordedPlates(of file: LibraryFile) -> [Plate] {
         guard case .object(let r)? = row(for: file.id), case .object(let parsed)? = r["parsed"] else { return [] }
         return Self.plates(parsed: parsed)
     }
@@ -414,6 +420,13 @@ extension Shop {
         var note: String?
         var estimated: Set<String>
         var calibrated: Bool
+        /// Above 0: this many files, so it has no weight, time or price.
+        var files = 0
+    }
+
+    /// "This print has 3 files, and Khayt can't add them up yet…"
+    func severalFilesText(_ n: Int) -> String {
+        words.callIt("pf.several_files", ["n": .string(String(n))])
     }
 
     func modelPart(from file: LibraryFile, plate: Int? = nil) async -> ModelPart? {
@@ -440,12 +453,16 @@ extension Shop {
         guard let patch = try? await engine.partFieldsFromFile(rec) else {
             productProblem = words.callIt("mac.product_from_file_failed"); return nil
         }
+        // SEVERAL FILES: no weight or time, and nothing below may fill them —
+        // the plate's and the mesh's figures are the first file's.
+        let several = patch.files
+        let onePlate = several > 0 ? nil : plate
 
         var part = patch.fields
         // The part's name is the model's, which is what a shop would have
         // typed. Everything else on it came from the file.
         part["name"] = .string(file.title)
-        if let plate {
+        if let plate = onePlate {
             part["name"] = .string(words.callIt("mac.plate_part", ["name": .string(file.title), "n": .number(Double(plate))]))
             part["plate"] = .number(Double(plate))
         }
@@ -474,7 +491,7 @@ extension Shop {
         // estimate that looks typed is the same bug as a zero that looks typed.
         var estimated: [String] = []
         var estimatedFields: Set<String> = []
-        if let e = estimates[file.id] {
+        if several == 0, let e = estimates[file.id] {
             if Self.plainNumber(part["printWeight"]) ?? 0 <= 0, e.grams > 0 {
                 part["printWeight"] = .number(e.grams)
                 estimated.append(words.callIt("mac.weight"))
@@ -534,7 +551,9 @@ extension Shop {
         let stillMissing = patch.missing.filter { field in
             Self.plainNumber(part[field]).map { $0 <= 0 } ?? true
         }
-        if !stillMissing.isEmpty {
+        if several > 0 {
+            note = severalFilesText(several)
+        } else if !stillMissing.isEmpty {
             let gap = words.callIt("mac.product_from_file_missing",
                                    ["fields": .string(stillMissing.joined(separator: ", "))])
             // APPENDED, not assigned: with two sentences, assigning wiped the
@@ -547,7 +566,7 @@ extension Shop {
             note = note.map { $0 + " " + said } ?? said
         }
         return ModelPart(part: part, note: note, estimated: estimatedFields,
-                         calibrated: estimates[file.id]?.isCalibrated == true)
+                         calibrated: several == 0 && estimates[file.id]?.isCalibrated == true, files: several)
     }
 
     /// The spool a library part is costed with: the shop's spool of the
@@ -609,17 +628,59 @@ extension Shop {
     /// A product for EACH of these models, written straight to the catalogue —
     /// for a shop adding a shelf of things it already sells. Each is priced by
     /// the shared rule as it is saved; the shop opens any of them to adjust.
+    ///
+    /// A model with no weight, time or price is NOT saved, and is named: a new
+    /// product is listed on the web store, and there a price of 0 nobody typed
+    /// is a giveaway (review of #3577, F1).
     func addEachToCatalogue(_ files: [LibraryFile]) async {
         productProblem = nil
-        var added = 0
+        var added = 0, failed: String?
+        var skipped: [String] = [], several: [String] = []
         for file in files {
+            guard file.severalFiles == 0 else {
+                skipped.append(file.title)
+                several.append(file.title + ": " + severalFilesText(file.severalFiles))
+                continue
+            }
             guard let product = await productFromFile(file),
-                  case .array(let parts)? = product.rest["parts"] else { continue }
+                  case .array(let parts)? = product.rest["parts"],
+                  await hasCataloguePrice(parts, margin: product.margin) else { skipped.append(file.title); continue }
             await saveProduct(product, parts: parts)
-            if moveProblem == nil { added += 1 } else { break }
+            if let why = moveProblem { failed = why; break }
+            added += 1
         }
         productNote = nil
-        importNote = words.callIt("mac.catalogue_added_each", ["n": .number(Double(added))])
+        let said = skipped.isEmpty ? [] : [words.callIt("mac.catalogue_skipped", ["names": .string(Self.namesShown(skipped))])]
+            + several.prefix(Self.namesShownMax)
+        productProblem = said.isEmpty ? nil : said.joined(separator: "\n")
+        // The banner; `productProblem` itself is drawn on the product sheet only.
+        moveProblem = failed.map { why in productProblem.map { why + "\n" + $0 } ?? why } ?? productProblem
+        importNote = added > 0 ? words.callIt("mac.catalogue_added_each", ["n": .number(Double(added))]) : nil
+    }
+
+    /// Every part weighs something and takes some time, and the shared rule
+    /// asks money for them.
+    func hasCataloguePrice(_ parts: [JSONValue], margin: Double?) async -> Bool {
+        guard !parts.isEmpty else { return false }
+        for part in parts {
+            guard case .object(let p) = part, (Self.plainNumber(p["printWeight"]) ?? 0) > 0,
+                  (Self.plainNumber(p["printTime"]) ?? 0) > 0 else { return false }
+        }
+        return (await priceProduct(parts: parts, margin: margin, components: nil)?.price ?? 0) > 0
+    }
+
+    nonisolated static let namesShownMax = 12
+
+    /// The first names, and how many more: a whole library can be chosen.
+    nonisolated static func namesShown(_ names: [String]) -> String {
+        let more = names.count - namesShownMax
+        return names.prefix(namesShownMax).joined(separator: ", ") + (more > 0 ? " +\(more)" : "")
+    }
+
+    /// This model's estimate from its mesh. None for a print of several files,
+    /// whatever is still on hand: the mesh is its first file's (`SeveralFiles`).
+    func estimate(of file: LibraryFile) -> KhaytEngine.MeshEstimate? {
+        file.severalFiles > 0 ? nil : estimates[file.id]
     }
 
     /// Every model in a project folder, at any depth under it.
