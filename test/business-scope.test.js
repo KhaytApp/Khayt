@@ -99,7 +99,7 @@ test('the editor can set it, and the module is loaded to do so', () => {
   const of = fs.readFileSync(path.join(ROOT, 'renderer', 'order-flows.js'), 'utf8');
   assert.match(of, /data-f="nonBusiness"/, 'the order editor needs a control');
   assert.match(of, /nbEl\.checked/, 'a checkbox is `checked`, not `value` — a generic handler cannot clear it');
-  assert.match(of, /KhaytBusinessScope\.setNonBusiness\(order/, 'and the save has to commit it');
+  assert.match(of, /EditRules\(\)\.applyNonBusiness\(order/, 'and the save has to commit it, by the rule');
   for (const page of ['index.html', 'bedready.html']) {
     const src = fs.readFileSync(path.join(ROOT, 'renderer', page), 'utf8');
     assert.match(src, /business-scope\.js/, `${page} must load the module it calls`);

@@ -1,0 +1,3 @@
+- **"Not business" can come off an invoiced job.** If you marked an invoiced job by mistake, you can untick it as long as the VAT return for its period isn't filed. Khayt asks first and names the period the job goes back into. If that return is filed, or Khayt can't tell which returns you've filed, it says so and changes nothing.
+- "Not business" can no longer be put on an invoiced, priced job from Orders (the selected jobs, or the unpriced jobs banner) or the old order editor. The job sheet already refused it. When you change many jobs at once, Khayt lists the ones it left alone and why.
+- A "Not business" job invoiced at zero can't be given a price until you untick "Not business". Before, that left a real sale out of your figures.

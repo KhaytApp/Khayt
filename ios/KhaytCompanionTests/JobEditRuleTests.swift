@@ -35,7 +35,8 @@ final class JobEditRuleTests: XCTestCase {
         var thrown: String?
         ctx.exceptionHandler = { _, e in thrown = e?.toString() }
         for file in ["lib/tax.js", "lib/product-price.js", "lib/pricing.js", "lib/working-week.js", "lib/calculator-cost.js",
-                     "lib/order-money.js", "lib/order-payment.js", "lib/order-new.js", "lib/order-edit.js"] {
+                     "lib/order-money.js", "lib/order-payment.js", "lib/order-new.js",
+                     "lib/payment-terms.js", "lib/vat-periods.js", "lib/expense-book.js", "lib/order-edit.js"] {
             let source = try String(contentsOf: root.appending(path: file), encoding: .utf8)
             ctx.evaluateScript(source)
             XCTAssertNil(thrown, "\(file) did not load: \(thrown ?? "")")
@@ -653,13 +654,18 @@ final class JobEditRuleTests: XCTestCase {
     }
 
     /// `test/fixtures/business-flag-vectors.json` (#2562): the not-business
-    /// flag moves only before a tax invoice is issued, and never on a frozen
-    /// job — through the phone's engine (KhaytCore's bundled order-edit.js)
-    /// and lib in JSC. The phone has no not-business toggle; this holds its
+    /// flag goes on only before a tax invoice is issued, comes off an invoiced
+    /// job when its VAT period is not filed and the shop agreed (Dev Hub, Dec
+    /// 22), and never moves on a frozen job — through the phone's engine
+    /// (KhaytCore's bundled order-edit.js) and lib in JSC. The phone has no not-business toggle; this holds its
     /// copy of the rule to the shared cases all the same.
     func testTheSharedBusinessFlagVectorsGiveLibsAnswerOnThePhone() async throws {
-        struct Want: Decodable { let ok: Bool; let reason: String?; let step: String?; let nonBusiness: Bool?; let internalNotes: String? }
-        struct Case: Decodable { let why: String; let order: JSONValue; let next: [String: JSONValue]; let want: Want }
+        struct Want: Decodable { let ok: Bool; let reason: String?; let step: String?; let nonBusiness: Bool?; let internalNotes: String?; let period: String? }
+        struct Ctx: Decodable { let businessOk: Bool? }
+        struct Case: Decodable {
+            let why: String; let order: JSONValue; let next: [String: JSONValue]
+            let settings: [String: JSONValue]?; let ctx: Ctx?; let want: Want
+        }
         struct Vectors: Decodable { let cases: [Case] }
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "test/fixtures/business-flag-vectors.json")
@@ -668,9 +674,11 @@ final class JobEditRuleTests: XCTestCase {
         let engine = try await BookReader(book: {
             let b = CompanionBook(directory: dir); try b.replace(with: SampleShop.book(), scope: nil); return b }()).sharedEngine()
         for c in cases {
-            let r = try await engine.applyJobEdit(order: c.order, fields: c.next, now: Date(timeIntervalSince1970: 0.001),
+            let r = try await engine.applyJobEdit(order: c.order, fields: c.next, settings: c.settings ?? [:],
+                                                  businessOk: c.ctx?.businessOk == true, now: Date(timeIntervalSince1970: 0.001),
                                                   editId: "e", priceId: "e2")
             XCTAssertEqual(r.ok, c.want.ok, "\(c.why): \(r.reason ?? "")")
+            XCTAssertEqual(r.period, c.want.period, c.why)
             guard case .object(let o) = r.order else { XCTFail(c.why); continue }
             if !c.want.ok {
                 XCTAssertEqual(r.reason, c.want.reason, c.why)
@@ -685,7 +693,7 @@ final class JobEditRuleTests: XCTestCase {
             if case .object(let before) = c.order { wasNonBusiness = before["nonBusiness"] == .bool(true) }
             let lib = try ask("""
                 (function () { var o = \(json(c.order));
-                  var r = KhaytOrderEdit.applyJobEdit(o, \(json(.object(c.next))), { now: 1, id: 'e', priceId: 'e2', settings: {}, clients: [] });
+                  var r = KhaytOrderEdit.applyJobEdit(o, \(json(.object(c.next))), { now: 1, id: 'e', priceId: 'e2', settings: \(json(.object(c.settings ?? [:]))), clients: [], businessOk: \(c.ctx?.businessOk == true) });
                   return { ok: r.ok, reason: r.reason || null, nonBusiness: o.nonBusiness === true }; })()
                 """)
             XCTAssertEqual(lib, .object(["ok": .bool(c.want.ok), "reason": c.want.reason.map(JSONValue.string) ?? .null,

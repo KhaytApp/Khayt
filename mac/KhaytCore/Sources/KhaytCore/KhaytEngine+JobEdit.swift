@@ -62,8 +62,11 @@ extension KhaytEngine {
         public let ok: Bool
         /// Why it was refused: a lock's code, `name_only`, `delivered_part`,
         /// `no_parts`, `paid_exceeds_price`, or `changeCustomer`'s reasons.
+        /// `ask_business` is a question, not a refusal: the not-business mark
+        /// would come off an invoiced job, putting it back into the figures
+        /// for `period`. Ask, then send the same edit with `businessOk`.
         public let reason: String?
-        /// The rule that refused: `customer`, `parts` or `price`.
+        /// The rule that refused: `customer`, `parts`, `price` or `business`.
         public let step: String?
         /// False when the record came out as it went in: write nothing.
         public let changed: Bool
@@ -72,6 +75,9 @@ extension KhaytEngine {
         /// The markup a reprice from the parts used (`{ reprice }`): the one
         /// asked for, else the job's own, else the shop's default.
         public var marginPct: Double? = nil
+        /// The VAT period (`2026-Q4`, `2026-11`) an `ask_business` or a
+        /// `filed_period` is about; nil otherwise.
+        public var period: String? = nil
     }
 
     /// `applyJobEdit`: customer, name, parts, details and a typed price, ALL
@@ -80,6 +86,7 @@ extension KhaytEngine {
     ///
     /// `keepPrice` is the answer to the question asked in production;
     /// `marginPct` is used only when the job's own margin cannot be read;
+    /// `businessOk` is the shop's yes to `ask_business`;
     /// `newPartIds` are ids for parts arriving without one. The rule reads the
     /// tax profile and the customer list, so it is handed trimmed settings.
     public func applyJobEdit(order: JSONValue, fields: [String: JSONValue],
@@ -87,6 +94,7 @@ extension KhaytEngine {
                              keepPrice: Bool = false, marginPct: Double? = nil,
                              priceSeenOk: Bool = false,
                              milestonesOk: Bool = false,
+                             businessOk: Bool = false,
                              overheadPerHour: Double? = nil,
                              newPartIds: [String] = [], now: Date,
                              editId: String, priceId: String) throws -> JobEditResult {
@@ -95,15 +103,18 @@ extension KhaytEngine {
               var o = order;
               var r = globalThis.KhaytOrderEdit.applyJobEdit(o, fields, ctx);
               return { ok: r.ok, reason: r.reason || null, step: r.step || null, changed: !!r.changed, order: o,
-                       marginPct: typeof r.marginPct === 'number' ? r.marginPct : null };
+                       marginPct: typeof r.marginPct === 'number' ? r.marginPct : null,
+                       period: typeof r.period === 'string' ? r.period : null };
             })(ARG0, ARG1, { clients: ARG2, settings: ARG3, keepPrice: ARG4, marginPct: ARG5,
                              ids: ARG6, now: ARG7, id: ARG8, priceId: ARG9, priceSeenOk: ARG10,
-                             milestonesOk: ARG11, overheadPerHour: ARG12 === null ? undefined : ARG12 })
+                             milestonesOk: ARG11, overheadPerHour: ARG12 === null ? undefined : ARG12,
+                             businessOk: ARG13 })
             """,
             [order, .object(fields), .array(clients), .object(ruleSettings(settings)), .bool(keepPrice),
              marginPct.map(JSONValue.number) ?? .null, .array(newPartIds.map(JSONValue.string)),
              .number(now.timeIntervalSince1970 * 1000), .string(editId), .string(priceId),
-             .bool(priceSeenOk), .bool(milestonesOk), overheadPerHour.map(JSONValue.number) ?? .null],
+             .bool(priceSeenOk), .bool(milestonesOk), overheadPerHour.map(JSONValue.number) ?? .null,
+             .bool(businessOk)],
             as: JobEditResult.self)
     }
 }
