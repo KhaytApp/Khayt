@@ -51,9 +51,58 @@ function answers() {
   return out;
 }
 
+// "Newest first" (`sort=newest`, `deep=1`), in a file of its own: the Mac and
+// the iPhone read it once they sort by this rule too. Each model's name says
+// what it is there for; `at` holds how each date is read, in milliseconds.
+const dated = [
+  { id: 'n01', name: 'Number in ms', folder: '', createdAt: 1767323045123 },
+  { id: 'n02', name: 'Number in ms with decimals, a hair later', folder: 'Home', createdAt: 1767323045123.75 },
+  { id: 'n03', name: 'Text with six decimals, same ms as n01', folder: 'Home', createdAt: '2026-01-02T03:04:05.123456Z', colors: [{ hex: '#D93B3B' }] },
+  { id: 'n04', name: 'Newest, three folders deep', folder: 'Home/Lighting/Lamps', createdAt: 1790000000000, colors: [{ hex: '#D93B3B' }] },
+  { id: 'n05', name: 'Number in seconds', folder: 'Parts', createdAt: 1780000000 },
+  { id: 'n06', name: 'Plain day', folder: 'Parts', createdAt: '2026-01-02' },
+  { id: 'n07', name: 'Text with a zone', folder: 'Parts', createdAt: '2026-01-02T03:00:00+03:00' },
+  { id: 'n08', name: 'Old favourite', folder: '', createdAt: 1700000000000, favorite: true },
+  { id: 'n09', name: 'Archived, newer than all', folder: '', createdAt: 1799999999999, archivedAt: '2026-12-01T00:00:00.000Z' },
+  { id: 'n20', name: 'No date', folder: '' },
+  { id: 'n10', name: 'Zero', folder: '', createdAt: 0 },
+  { id: 'n11', name: 'Negative', folder: 'Home', createdAt: -5 },
+  { id: 'n12', name: 'Junk', folder: 'Home', createdAt: 'yesterday' },
+  { id: 'n13', name: 'A day that does not exist', folder: 'Parts', createdAt: '2026-02-31' },
+  { id: 'n14', name: 'A time without a zone', folder: 'Parts', createdAt: '2026-01-02T03:04:05' },
+  { id: 'n15', name: 'No date, but edited lately', folder: 'Parts', updatedAt: '2026-12-20T00:00:00.000Z' },
+  { id: 'N16', name: 'No date, capital id sorts before small', folder: 'Parts', createdAt: null },
+];
+const datedCases = [
+  { name: 'newest-all', folder: '', sort: 'newest', deep: '1' },
+  { name: 'newest-page-1', folder: '', sort: 'newest', deep: '1', offset: 0, limit: 5 },
+  { name: 'newest-page-2', folder: '', sort: 'newest', deep: '1', offset: 5, limit: 5 },
+  { name: 'newest-folder', folder: 'Home', sort: 'newest', deep: '1' },
+  { name: 'newest-red', folder: '', sort: 'newest', deep: '1', colour: 'red' },
+  { name: 'newest-search', q: 'number', sort: 'newest' },
+  { name: 'newest-search-deep', q: 'number', sort: 'newest', deep: '1' },
+  { name: 'newest-not-deep', folder: '', sort: 'newest' },
+  { name: 'name-deep', folder: '', deep: '1' },
+  { name: 'unknown-values', folder: '', sort: 'size', deep: 'true' },
+  { name: 'neither', folder: '' },
+];
+
+/** What newest.json holds. Items are ids only: their shape is answers.json's. */
+function newest() {
+  const at = {};
+  for (const f of dated) at[f.id] = LanLibrary.addedAt(f);
+  const out = {};
+  for (const c of datedCases) {
+    const answer = LanLibrary.list(dated, Object.assign({ limit: 200 }, c));
+    out[c.name] = { opts: c, answer: Object.assign({}, answer, { items: answer.items.map((i) => i.id) }) };
+  }
+  return { printFiles: dated, at, cases: out };
+}
+
 if (require.main === module) {
   fs.writeFileSync(path.join(__dirname, 'printFiles.json'), JSON.stringify(files, null, 1) + '\n');
   fs.writeFileSync(path.join(__dirname, 'answers.json'), JSON.stringify(answers(), null, 1) + '\n');
-  console.log('cases', cases.length);
+  fs.writeFileSync(path.join(__dirname, 'newest.json'), JSON.stringify(newest(), null, 1) + '\n');
+  console.log('cases', cases.length, 'newest', datedCases.length);
 }
-module.exports = { files, cases, answers };
+module.exports = { files, cases, answers, newest };
