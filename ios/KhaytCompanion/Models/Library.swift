@@ -48,7 +48,7 @@ struct LibraryPage: Decodable, Equatable, Sendable {
     }
 }
 
-private struct Lenient<T: Decodable>: Decodable {
+struct Lenient<T: Decodable>: Decodable {
     let value: T?
     init(from decoder: Decoder) throws { value = try? T(from: decoder) }
 }
@@ -115,7 +115,8 @@ struct LibraryItem: Decodable, Equatable, Hashable, Sendable, Identifiable {
 
     /// Its Colour rows (`ColourFamily.tokens`): each family, `multi` for two
     /// or more, `none` for no colour on the record.
-    var colourKeys: [String] { ColourFamily.tokens(ofHexes: colors) }
+    /// Worked out once: a filter asks every model for them.
+    let colourKeys: [String]
 
     /// Whether the swap count is a slicer's: the record's `swapsKnown` when it
     /// has one, else whether a slicer recorded a print time (desktop
@@ -160,6 +161,7 @@ struct LibraryItem: Decodable, Equatable, Hashable, Sendable, Identifiable {
         plates = ((try? c.decode([Lenient<Plate>].self, forKey: .plates)) ?? []).compactMap(\.value)
         colors = ((try? c.decode([Lenient<Swatch>].self, forKey: .colors)) ?? []).compactMap { $0.value?.hex }
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        colourKeys = ColourFamily.tokens(ofHexes: colors)
         swapCount = (try? c.decode(Int.self, forKey: .swapCount)).flatMap { $0 >= 0 ? $0 : nil }
         swapsKnownSaid = try? c.decode(Bool.self, forKey: .swapsKnown)
         if let said = text(.fileType)?.lowercased(), ModelFileType(rawValue: said) != nil {

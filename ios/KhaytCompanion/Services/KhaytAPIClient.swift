@@ -3012,6 +3012,7 @@ final class KhaytAPIClient: ObservableObject {
         dismissNotKept()
         forgetNotSaved()
         try? FileManager.default.removeItem(at: book.libraryURL)
+        LibraryShelf.shared.drop()
         // The write that put the new shop's book in place kept the last one as
         // its rollback copy (#3547 F5).
         book.forgetRollback()
@@ -3860,9 +3861,9 @@ final class KhaytAPIClient: ObservableObject {
 
     /// The models behind a job that may not be sold today (`LibraryCopy.saleProblems`).
     /// Empty without a book: unknown is not no.
-    func saleProblems(orderId: String, now: Date = Date()) -> [ModelLicence.SaleProblem] {
+    func saleProblems(orderId: String, now: Date = Date()) async -> [ModelLicence.SaleProblem] {
         guard let book else { return [] }
-        return LibraryCopy.saleProblems(orderId: orderId, book: book, now: now)
+        return await LibraryCopy.saleProblems(orderId: orderId, book: book, now: now)
     }
 
     /// Record a payment — into the book on the owner's phone, by the shop's
@@ -4394,11 +4395,11 @@ final class KhaytAPIClient: ObservableObject {
             if Self.isCancellation(error) { throw CancellationError() }
             // Away from the shop: the copy that came with the cloud sync.
             guard Self.isUnreachable(error) || isMissingRoute(error) else { throw error }
-            guard let rows = book?.library() else {
+            guard let book, var page = try await LibraryShelf.shared.page(of: book, query: query, folder: folder,
+                                                                          offset: offset, limit: limit, filter: filter)
+            else {
                 throw Self.isUnreachable(error) ? KhaytAPIError.server(L10n.tr("library.no_copy")) : error
             }
-            var page = SampleLibrary.page(LibraryCopy.items(rows), query: query, folder: folder, offset: offset,
-                                          limit: limit, filter: filter)
             page.fromCopy = true
             // The pictures the Mac already sent, kept on the phone.
             let kept = await thumbShelf.kept(page.items.map(\.id))
@@ -4576,8 +4577,7 @@ final class KhaytAPIClient: ObservableObject {
     /// The same question, answered on this phone from the library copy and the
     /// book's spools, rates and margin. Nil when the copy cannot answer it.
     func estimateHere(libraryId id: String, qty: Int, plate: Int?) async -> ModelEstimate? {
-        guard let reader, let rows = book?.library(),
-              let row = rows.first(where: { if case .object(let o) = $0, case .string(let i)? = o["id"] { return i == id } else { return false } }),
+        guard let reader, let book, let row = (try? await LibraryShelf.shared.rows([id], of: book))?.first,
               let store = try? await reader.wholeBook(), let engine = try? await reader.sharedEngine() else { return nil }
         let settings: [String: JSONValue] = { if case .object(let o)? = store["settings"] { return o } else { return [:] } }()
         let orders: [JSONValue] = { if case .array(let r)? = store["printLog"] { return r } else { return [] } }()

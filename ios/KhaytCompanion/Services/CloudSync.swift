@@ -360,11 +360,7 @@ struct CloudSync {
         // not the baseline would read as this phone's own, and be sent back.
         if case .unreadable = book.readBaseline() { throw CompanionBook.Failure.baselineUnreadable }
         // The library copy takes the same changes, by the same rule.
-        if let rows = book.library() {
-            let lib = try? await engine.foldDeltas(base: ["printFiles": .array(rows), "tombstones": .array([])],
-                                                   deltas: payloads)
-            if let lib { try? book.replaceLibrary(LibraryCopy.slimAll(lib.store["printFiles"])) }
-        }
+        try? await LibraryCopy.fold(payloads, into: book, engine: engine)
         // Into the book, where edits made here win or lose by rev as usual —
         // swapped in only if nothing was written here while the engine folded.
         // See `CompanionBook.swap`.
