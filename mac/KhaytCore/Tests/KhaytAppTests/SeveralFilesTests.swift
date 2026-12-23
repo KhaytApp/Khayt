@@ -136,3 +136,104 @@ struct SeveralFilesTests {
         }
     }
 }
+
+/// The figures leave the screen, never the book: the rule that will add the
+/// files up needs the first one's. In the serialised suite that may point the
+/// app at a temp book.
+extension LibraryEditPerfTests {
+
+    static func severalRow() -> [String: JSONValue] {
+        func f(_ n: String) -> JSONValue { .object(["filename": .string(n), "size": .number(1000), "ext": .string("3mf")]) }
+        return ["id": .string("PF-several"), "name": .string("Figure"), "rev": .number(3),
+                "sourceFile": f("head.3mf"), "files": .array([f("head.3mf"), f("arm.3mf")]),
+                "parsed": .object(["printTimeMins": .number(61.25), "filamentGrams": .number(20.37), "filamentType": .string("PLA"),
+                                   "platesRead": .number(Shop.platesReadVersion), "costFromElsewhere": .number(4.5)]),
+                "colors": .array([.object(["hex": .string("#FF0000"), "grams": .number(12.12)]),
+                                  .object(["hex": .string("#0000FF"), "grams": .number(8.25)])]),
+                "colorPlan": .array([.object(["hex": .string("#FF0000"), "filamentId": .string("S1"), "grams": .number(140)])])]
+    }
+
+    /// The kept fields' bytes.
+    static func figureBytes(_ row: [String: JSONValue]) throws -> Data {
+        let e = JSONEncoder()
+        e.outputFormatting = .sortedKeys
+        return try e.encode(JSONValue.object(row.filter { ["parsed", "colors", "colorPlan", "files", "sourceFile"].contains($0.key) }))
+    }
+
+    @Test("a print of several files keeps its first file's figures in the book: through an edit, a sync round and another launch")
+    func severalFilesKeepTheirFigures() async throws {
+        let row = Self.severalRow()
+        let kept = try Self.figureBytes(row)
+        try await Self.withLinkedBook([], rows: [.object(row)]) { shop, url in
+            func onDisk() throws -> [String: JSONValue] {
+                try #require(try diskRows(url).compactMap { if case .object(let o) = $0 { o } else { nil } }.first)
+            }
+            let file = try #require(shop.files.first)
+            #expect(file.severalFiles == 2)
+            #expect(file.parsed?.printTimeMins == nil && file.parsed?.filamentGrams == nil, "the screen has no figure")
+
+            let edited = shop.editFiles(["PF-several"], named: "test") { r in
+                r["name"] = .string("Renamed"); r["tags"] = .array([.string("gift")])
+            }
+            #expect(edited)
+            await shop.settleLibraryWrites()
+            #expect(try onDisk()["name"] == .string("Renamed"))
+            #expect(try Self.figureBytes(onDisk()) == kept, "an edit took them")
+
+            // A round in which another computer renamed it.
+            var theirs = try onDisk()
+            theirs["rev"] = .number(50)
+            theirs["name"] = .string("Theirs")
+            let report = try await CloudMergeTests.merge(into: url, from: ["printFiles": .array([.object(theirs)])])
+            #expect(report.applied == 1)
+            #expect(try onDisk()["name"] == .string("Theirs"))
+            #expect(try Self.figureBytes(onDisk()) == kept, "a sync took them")
+
+            await shop.load(.store(.shipped))
+            #expect(try Self.figureBytes(onDisk()) == kept, "a launch took them")
+            #expect(shop.files.first?.parsed?.filamentGrams == nil)
+        }
+    }
+}
+
+/// Reading the slicer's figures again, and the colour plan.
+struct SeveralFilesFiguresTests {
+    @Test("reading the slicer's figures again never makes them the whole print's")
+    func readAgain() async throws {
+        let found: [String: JSONValue] = ["printTimeMins": .number(30), "filamentGrams": .number(9),
+                                          "platesRead": .number(Shop.platesReadVersion)]
+        func after(_ row: [String: JSONValue]) throws -> [String: JSONValue] {
+            var book: [String: JSONValue] = ["printFiles": .array([.object(row)])]
+            Shop.applySlicerFigures(["PF-several": found], extOf: ["PF-several": "3mf"], to: &book)
+            guard case .array(let rows)? = book["printFiles"], case .object(let o)? = rows.first else { return [:] }
+            return o
+        }
+        // Already read: not touched at all.
+        let row = await LibraryEditPerfTests.severalRow()
+        #expect(try after(row) == row)
+        // Never read: the first file's are kept in the book, and still not shown as the print's.
+        var never = row
+        never["parsed"] = nil
+        let read = try after(never)
+        guard case .object(let parsed)? = read["parsed"] else { Issue.record("not kept"); return }
+        #expect(parsed["filamentGrams"] == .number(9))
+        let file = try LibraryFile.read(JSONEncoder().encode(JSONValue.object(read)), with: JSONDecoder())
+        #expect(file.parsed?.filamentGrams == nil)
+        #expect(file.parsed?.printTimeMins == nil)
+        #expect(LibraryFacts.sliced(file).grams == nil)
+    }
+
+    @Test("the colour plan starts without the first file's grams, and keeps the ones the shop saved")
+    func colourPlan() async throws {
+        let row = await LibraryEditPerfTests.severalRow()
+        let colours = ColourPlanSheet.colours(of: row)
+        #expect(colours.count == 2)
+        guard case .array(let saved)? = row["colorPlan"] else { Issue.record("no plan"); return }
+        let plan = try await KhaytEngine().initialColourPlan(colours: colours, saved: saved, inventory: [])
+        #expect(plan.map(\.grams) == [140, 0])
+        // One file: as before.
+        var one = row
+        one["files"] = nil
+        #expect(ColourPlanSheet.colours(of: one) == { if case .array(let c)? = row["colors"] { c } else { [] } }())
+    }
+}
