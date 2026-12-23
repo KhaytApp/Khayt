@@ -4320,6 +4320,12 @@ final class KhaytAPIClient: ObservableObject {
         var files: Int? = nil
         /// Worked out on this phone from the library copy, not by the Mac.
         var onPhone: Bool? = nil
+
+        /// No price, said by the phone itself.
+        static func refusedHere(_ reason: String, files: Int? = nil) -> ModelEstimate {
+            ModelEstimate(ok: false, reason: reason, price: nil, currency: nil, qty: nil, grams: nil, hours: nil,
+                          exact: false, files: files, onPhone: true)
+        }
     }
 
     /// The Mac's 32 MB ceiling (`LanServer.maxUpload`), checked here so a big
@@ -4600,6 +4606,11 @@ final class KhaytAPIClient: ObservableObject {
     func estimate(libraryId id: String, qty: Int, plate: Int?) async throws -> ModelEstimate {
         // No Mac to measure with: the screen offers the calculator instead.
         if settings.isSampleShop { throw KhaytAPIError.server(L10n.tr("library.needs_mac")) }
+        // Before the computer is asked: one not updated yet would answer with
+        // the FIRST file's price. A model the copy does not know is its to say.
+        if let book, let files = try? await LibraryShelf.shared.severalFiles(id, of: book), files > 0 {
+            return .refusedHere("several-files", files: files)
+        }
         do {
             if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.showsLibrary == true {
                 throw KhaytAPIError.transport(URLError(.cannotConnectToHost))
@@ -4619,16 +4630,9 @@ final class KhaytAPIClient: ObservableObject {
               let store = try? await reader.wholeBook(), let engine = try? await reader.sharedEngine() else { return nil }
         let settings: [String: JSONValue] = { if case .object(let o)? = store["settings"] { return o } else { return [:] } }()
         let orders: [JSONValue] = { if case .array(let r)? = store["printLog"] { return r } else { return [] } }()
-        let refused = { (why: String) in
-            ModelEstimate(ok: false, reason: why, price: nil, currency: nil, qty: nil, grams: nil, hours: nil,
-                          exact: false, onPhone: true)
-        }
+        let refused = { (why: String) in ModelEstimate.refusedHere(why) }
         let files = LibraryCopy.severalFiles(row)
-        if files > 0 {
-            var answer = refused("several-files")
-            answer.files = files
-            return answer
-        }
+        if files > 0 { return .refusedHere("several-files", files: files) }
         guard let figures = await LibraryCopy.figures(row, plate: plate, engine: engine, settings: settings, orders: orders)
         else { return refused("no-numbers") }
         let shelf = await reader.shelf(store)

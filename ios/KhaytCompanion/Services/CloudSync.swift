@@ -249,7 +249,9 @@ struct CloudSync {
         // scope predates the cut's day and meter snapshot (`scopeIsCurrent`):
         // a warm pull never rewrites the scope, so without this a phone signed
         // in to the cloud would keep the old one for good.
-        let warm = s.seenRev != nil && book.exists && book.hasLibrary && Self.scopeIsCurrent(book.scope())
+        // Not while the phone was just too full to keep the copy (`libraryWaits`).
+        let warm = s.seenRev != nil && book.exists
+            && (book.libraryWaits(at: now) || (book.hasLibrary && Self.scopeIsCurrent(book.scope())))
         let reply: CloudReader.Reply
         do {
             reply = try await CloudReader.pull(connection(s), token: s.token,
@@ -324,7 +326,12 @@ struct CloudSync {
                 PendingRoutes.clearAll()
                 lost = []
             } else {
-                lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+                do {
+                    lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+                } catch {
+                    if CompanionBook.isDiskFull(error) { book.noteLibrary(failedAt: now) }
+                    throw error
+                }
             }
             // "Use this shop instead": the book is another shop's now. Edits
             // the old shop did not keep are not this shop's to report, and
@@ -334,7 +341,13 @@ struct CloudSync {
             // pass over the whole book (a settled job is left as it is).
             await settleArrived(nil, now: now)
             let book = book
-            _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
+            do {
+                try await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
+                book.noteLibrary(failedAt: nil)
+            } catch {
+                // Signed out of meanwhile is no reason to wait.
+                if !(error is ShopGate.Refusal) { book.noteLibrary(failedAt: now) }
+            }
             s.seenRev = reply.rev
             let records = CompanionAPIRecordCount.of(taken.store)
             SyncDiagnostics.record(.cloudWhole, records: records)

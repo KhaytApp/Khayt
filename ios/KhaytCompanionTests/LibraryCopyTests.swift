@@ -77,16 +77,15 @@ final class LibraryCopyTests: XCTestCase {
         }
     }
 
-    /// Small, and with room for what a computer sends later: a file's own
-    /// figures stay whatever they are called, so the rule that reads them
-    /// needs no second download.
-    func testAFileIsKeptSmallWithAnyFigureOfItsOwn() throws {
+    /// Small, with the figures the apps agreed on, by name: a path, a note or
+    /// a link on a file stays off the phone, however short.
+    func testAFileKeepsItsAgreedFiguresAndNothingElse() throws {
         let row = try record(#"""
         {"id":"PF-1","createdAt":1767323045123.5,"swapCount":4,"swapsKnown":true,"files":[
           {"filename":"head.stl","originalName":"head.stl","size":120000,"ext":"stl","kind":"model",
            "thumbnail":"data:image/png;base64,\#(String(repeating: "A", count: 90))","notes":["x"]},
           {"filename":"arm-\#(String(repeating: "b", count: 60)).stl","originalName":"Arm.stl","kind":"model","qty":2,"filamentGrams":12.5,"printTimeMins":31,"figuresFrom":"slicer","filamentType":"PLA",
-           "contentHash":"\#(String(repeating: "c", count: 64))","figuresFor":"\#(String(repeating: "d", count: 64))","notInventedYet":7,
+           "contentHash":"\#(String(repeating: "c", count: 64))","figuresFor":"\#(String(repeating: "d", count: 64))","notInventedYet":7,"externalPath":"/Volumes/A/b.stl","shareToken":"abc123","note":"for Sara","hidden":true,
            "parsed":{"printTimeMins":30,"filamentGrams":11,"filamentType":"PLA","plates":[1,2]}},
           null,{"size":5},"arm.gcode"]}
         """#)
@@ -98,16 +97,18 @@ final class LibraryCopyTests: XCTestCase {
             .object(["filename": .string("head.stl"), "ext": .string("stl"), "kind": .string("model")]),
             .object(["filename": .string("arm-\(String(repeating: "b", count: 60)).stl"), "originalName": .string("Arm.stl"),
                      "kind": .string("model"), "qty": .number(2), "filamentGrams": .number(12.5), "printTimeMins": .number(31),
-                     "figuresFrom": .string("slicer"), "filamentType": .string("PLA"), "notInventedYet": .number(7),
-                     "contentHash": .string(String(repeating: "c", count: 64)), "figuresFor": .string(String(repeating: "d", count: 64)),
-                     "parsed": .object(["printTimeMins": .number(30), "filamentGrams": .number(11), "filamentType": .string("PLA")])]),
+                     "figuresFrom": .string("slicer"), "filamentType": .string("PLA"),
+                     "contentHash": .string(String(repeating: "c", count: 64)), "figuresFor": .string(String(repeating: "d", count: 64))]),
         ]))
         XCTAssertEqual(LibraryCopy.slim(.object(o)), .object(o), "cut again, the same: a change folds into what is kept")
         let item = try XCTUnwrap(LibraryCopy.item(.object(o)))
         XCTAssertEqual(item.swapCount, 4, "the swaps show away from the shop too")
-        for wrong in ["[2]", #"{"n":2}"#, #""3""#, "0", "\"\(String(repeating: "9", count: 60))\""] {
-            let file = try record(#"{"filename":"a.stl","qty":\#(wrong)}"#)
-            XCTAssertEqual(LibraryCopy.slimFile(file), file, "a wrong quantity must not read as a missing one, which is 1")
+        for (sent, kept) in [("[2]", JSONValue.bool(false)), (#"{"n":2}"#, .bool(false)), (#""two of these""#, .bool(false)),
+                             ("0", .number(0)), ("2.5", .number(2.5))] {
+            let file = try XCTUnwrap(LibraryCopy.slimFile(try record(#"{"filename":"a.stl","qty":\#(sent)}"#)))
+            XCTAssertEqual(file, .object(["filename": .string("a.stl"), "qty": kept]),
+                           "a wrong quantity must not read as a missing one, which is 1")
+            XCTAssertEqual(LibraryCopy.slimFile(file), file)
         }
         // A list that is not one breaks nothing.
         XCTAssertEqual(LibraryCopy.severalFiles(try record(#"{"id":"x","files":{"filename":"a"}}"#)), 0)

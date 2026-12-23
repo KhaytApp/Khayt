@@ -347,6 +347,64 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(pulled, .changes(0), "once")
     }
 
+    private func asksForAll(_ r: URLRequest) -> Bool { !(r.url?.query ?? "").contains("since=") }
+
+    /// The whole book did not arrive: the next round asks for it again,
+    /// though nothing changed in the shop meanwhile.
+    func testAWholePullThatFailedIsAskedForAgainNextRound() async throws {
+        try cloud.setBase(shop(orders: 1, finished: 0), rev: 7)
+        var (s, _) = try await sync().pull(session)
+        try FileManager.default.removeItem(at: book.libraryURL)
+
+        var offline = sync()
+        offline.fetch = { _ in throw URLError(.networkConnectionLost) }
+        do { _ = try await offline.pull(s); XCTFail("no network") } catch {}
+        XCTAssertFalse(book.hasLibrary)
+        let pulled: CloudSync.Pulled
+        (s, pulled) = try await sync().pull(s)
+        guard case .whole = pulled else { return XCTFail("waited for a change: \(pulled)") }
+        XCTAssertTrue(book.hasLibrary)
+    }
+
+    /// A phone too full for the copy: the shop's changes still come, but the
+    /// whole book only an hour later, not on every round.
+    func testACopyThatCouldNotBeWrittenWaitsBeforeTheNextWholePull() async throws {
+        try cloud.setBase(shop(orders: 1, finished: 0), rev: 7)
+        var (s, _) = try await sync().pull(session)
+        try FileManager.default.removeItem(at: book.libraryURL)
+        // A folder where the file goes: the write fails.
+        let block = book.libraryURL.appending(path: "x")
+        try FileManager.default.createDirectory(at: block, withIntermediateDirectories: true)
+        // An old scope, so this pull is whole with the folder in the way.
+        book.writeScope(BookScope.Taken(collections: [:], omitted: [], takenAt: "2026-10-01T00:00:00.000Z", meters: [:]))
+        let start = Date()
+        var pulled: CloudSync.Pulled
+        (s, pulled) = try await sync().pull(s, now: start)
+        guard case .whole = pulled else { return XCTFail("\(pulled)") }
+        try FileManager.default.removeItem(at: book.libraryURL)
+        XCTAssertFalse(book.hasLibrary)
+
+        cloud.requests = []
+        try cloud.append(["deltas": .array([.object(["collection": .string("printLog"), "record": .object([
+            "id": .string("O-NEW"), "rev": .number(1), "status": .string("pending"), "date": .string("2026-12-23")])])]),
+                          "tombstones": .array([])])
+        (s, pulled) = try await sync().pull(s, now: start.addingTimeInterval(60))
+        XCTAssertEqual(pulled, .changes(1), "changes still come")
+        XCTAssertFalse(cloud.requests.contains(where: asksForAll))
+
+        (s, pulled) = try await sync().pull(s, now: start.addingTimeInterval(CompanionBook.libraryRetryAfter + 1))
+        guard case .whole = pulled else { return XCTFail("never asked again: \(pulled)") }
+        XCTAssertTrue(book.hasLibrary)
+        XCTAssertFalse(book.libraryWaits(at: start.addingTimeInterval(61)), "written, so nothing waits")
+    }
+
+    func testAFullDiskIsKnownFromTheErrorUnderneathToo() {
+        XCTAssertTrue(CompanionBook.isDiskFull(CocoaError(.fileWriteOutOfSpace)))
+        XCTAssertTrue(CompanionBook.isDiskFull(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError,
+                                                       userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)])))
+        XCTAssertFalse(CompanionBook.isDiskFull(CocoaError(.fileWriteNoPermission)))
+    }
+
     func testAnEditGoesUpAsOneAppendedChange() async throws {
         try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
         var (s, _) = try await sync().pull(session)

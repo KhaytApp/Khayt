@@ -245,6 +245,55 @@ final class LibraryShelfTests: XCTestCase {
         let one = try await api.estimate(libraryId: "PF-one", qty: 1, plate: nil)
         XCTAssertNotEqual(one.reason, "several-files")
     }
+
+    /// At the shop, a computer not updated yet prices the first file: the
+    /// phone refuses from its own copy without asking. A model the copy does
+    /// not know is the computer's to answer.
+    func testAnOlderComputerIsNotAskedForAPrintOfSeveralFiles() async throws {
+        let rows = [#"{"id":"PF-kit","name":"Kit","files":[{"filename":"head.gcode"},{"filename":"arm.gcode"}]}"#,
+                    #"{"id":"PF-one","name":"One","files":[{"filename":"head.gcode"}]}"#]
+            .compactMap { try? JSONDecoder().decode(JSONValue.self, from: Data($0.utf8)) }
+        try book.replaceLibrary(LibraryCopy.slimAll(.array(rows)))
+        settings.host = "khayt-older.invalid"
+        OlderMac.asked.reset()
+        let api = KhaytAPIClient(settings: settings, protocols: [OlderMac.self], book: book)
+
+        let kit = try await api.estimate(libraryId: "PF-kit", qty: 1, plate: nil)
+        XCTAssertEqual(kit.reason, "several-files")
+        XCTAssertEqual(kit.files, 2)
+        XCTAssertNil(kit.price)
+        XCTAssertEqual(OlderMac.asked.paths, [], "not asked")
+
+        for id in ["PF-one", "PF-new"] {
+            let answer = try await api.estimate(libraryId: id, qty: 1, plate: nil)
+            XCTAssertEqual(answer.price, 40, id)
+        }
+        XCTAssertEqual(OlderMac.asked.paths.count, 2)
+        XCTAssertEqual(seen.count(.read), 1, "the copy is read once for all of them")
+        XCTAssertEqual(seen.onMain, 0)
+    }
+}
+
+/// A computer from before the rule: any model has a price.
+final class OlderMac: URLProtocol {
+    final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [String] = []
+        func add(_ p: String) { lock.lock(); all.append(p); lock.unlock() }
+        func reset() { lock.lock(); all = []; lock.unlock() }
+        var paths: [String] { lock.lock(); defer { lock.unlock() }; return all }
+    }
+    static let asked = Asked()
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-older.invalid" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        if request.url!.path.hasSuffix("/estimate") { Self.asked.add(request.url!.path) }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+                                                              headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(#"{"ok":true,"price":40,"currency":"SAR","qty":1,"grams":20,"hours":1,"exact":true}"#.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
 }
 
 /// A Mac that is not there: every request fails at once.

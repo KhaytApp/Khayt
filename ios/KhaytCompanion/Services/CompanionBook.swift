@@ -405,6 +405,33 @@ struct CompanionBook {
     /// Every version of the copy, for a sign-out and a change of shop.
     func removeLibrary() {
         for copy in [libraryURL, lastLibraryURL, oldLibraryURL] { try? FileManager.default.removeItem(at: copy) }
+        noteLibrary(failedAt: nil)
+    }
+
+    /// A phone too full to write the library copy takes the whole book again
+    /// only after this long, not on every round. Its other changes go on.
+    static let libraryRetryAfter: TimeInterval = 60 * 60
+    private static let libraryFailedKey = "khayt.library.writeFailedAt"
+
+    /// When the copy could not be written, by book; nil once it was.
+    func noteLibrary(failedAt at: Date?) {
+        var all = UserDefaults.standard.dictionary(forKey: Self.libraryFailedKey) ?? [:]
+        guard at != nil || all[directory.path] != nil else { return }
+        all[directory.path] = at
+        UserDefaults.standard.set(all, forKey: Self.libraryFailedKey)
+    }
+
+    func libraryWaits(at now: Date) -> Bool {
+        guard let failed = UserDefaults.standard.dictionary(forKey: Self.libraryFailedKey)?[directory.path] as? Date else { return false }
+        // Not for a clock that was put back.
+        return now >= failed && now.timeIntervalSince(failed) < Self.libraryRetryAfter
+    }
+
+    static func isDiskFull(_ error: Error) -> Bool {
+        let e = error as NSError
+        if e.domain == NSCocoaErrorDomain, e.code == NSFileWriteOutOfSpaceError { return true }
+        if e.domain == NSPOSIXErrorDomain, e.code == Int(ENOSPC) { return true }
+        return (e.userInfo[NSUnderlyingErrorKey] as? Error).map(isDiskFull) ?? false
     }
 
     /// The whole copy, decoded: seconds of work for a large shop. A screen

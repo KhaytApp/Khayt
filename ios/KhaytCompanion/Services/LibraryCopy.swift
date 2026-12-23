@@ -39,36 +39,32 @@ enum LibraryCopy {
         "files",
     ]
 
-    /// One of a print's files, small: its name and kind, and the figures of
-    /// its own a computer will send with it (none does yet, Dec 2026):
-    /// `filamentGrams`, `printTimeMins`, `qty`, `figuresFrom`, `filamentType`,
-    /// and the two hashes that say whether they were read from these bytes.
-    /// Every number and short text is kept, whatever it is called, so the
-    /// rule that reads them needs no second download of the book. A picture
-    /// or a list is left out. Nil for a row that is no file
+    /// What a file keeps, by name: what it is called and is, and the figures
+    /// of its own as the apps agreed them (Dec 23 2026; none is sent yet).
+    /// Nothing else, so no path, note or link added to a file later comes to
+    /// rest on the phone without anyone deciding it.
+    private static let fileTexts: Set<String> = [
+        "filename", "originalName", "ext", "kind", "figuresFrom", "filamentType",
+        // Figures whose hash is not the file's do not count.
+        "contentHash", "figuresFor",
+    ]
+    private static let fileNumbers: Set<String> = ["filamentGrams", "printTimeMins"]
+
+    /// One of a print's files, small. Nil for a row that is no file
     /// (`lib/print-file-parts.js` isFile).
     static func slimFile(_ row: JSONValue) -> JSONValue? {
         guard case .object(let f) = row, isFile(row) else { return nil }
-        func small(_ o: [String: JSONValue]) -> [String: JSONValue] {
-            o.filter { key, value in
-                switch value {
-                case .number: key != "size"
-                case .bool: true
-                case .string(let s): s.utf8.count <= 40
-                default: false
-                }
+        var out = f.filter { key, value in
+            switch value {
+            case .string: fileTexts.contains(key)
+            case .number: fileNumbers.contains(key)
+            default: false
             }
         }
-        var out = small(f)
-        // Longer than a short text, and never dropped alone: figures whose
-        // hash is not the file's do not count.
-        for hash in ["contentHash", "figuresFor"] { if case .string? = f[hash] { out[hash] = f[hash] } }
-        // As it stands, whatever it is: a missing quantity counts as 1 and a
-        // wrong one makes the total not known, so a wrong one is never dropped.
-        if let qty = f["qty"], qty != .null { out["qty"] = qty }
-        out["filename"] = f["filename"]
-        if f["originalName"] == f["filename"] { out["originalName"] = nil } else { out["originalName"] = f["originalName"] }
-        if case .object(let parsed)? = f["parsed"] { out["parsed"] = .object(small(parsed)) }
+        // A missing quantity counts as 1 and a wrong one makes the total not
+        // known, so a wrong one is never dropped: it is kept as `false`.
+        if let qty = f["qty"], qty != .null { if case .number = qty { out["qty"] = qty } else { out["qty"] = .bool(false) } }
+        if out["originalName"] == out["filename"] { out["originalName"] = nil }
         return .object(out)
     }
 
