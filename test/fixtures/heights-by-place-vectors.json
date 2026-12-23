@@ -1,0 +1,66 @@
+[
+ {
+  "name": "no version line: places already",
+  "model": "<build><item objectid=\"2\"/><item objectid=\"1\"/></build>",
+  "text": "object_id=1|a\n",
+  "expect": {
+   "text": "object_id=1|a\n"
+  }
+ },
+ {
+  "name": "version 1: places already",
+  "model": "<build><item objectid=\"2\"/><item objectid=\"1\"/></build>",
+  "text": "layer_heights_profile_format_version=1\nobject_id=1|a\n",
+  "expect": {
+   "text": "layer_heights_profile_format_version=1\nobject_id=1|a\n"
+  }
+ },
+ {
+  "name": "ids in another order than the places",
+  "model": "<build><item objectid=\"2\"/><item objectid=\"1\"/></build>",
+  "text": "layer_heights_profile_format_version=2\nobject_id=1|one\nobject_id=2|two\n",
+  "expect": {
+   "text": "object_id=2|one\nobject_id=1|two\n"
+  }
+ },
+ {
+  "name": "copies are one object",
+  "model": "<build><item objectid=\"8\"/><item objectid=\"8\"/><item objectid=\"3\"/></build>",
+  "text": "layer_heights_profile_format_version=2\nobject_id=3|a",
+  "expect": {
+   "text": "object_id=2|a"
+  }
+ },
+ {
+  "name": "a later version, Windows line ends",
+  "model": "<build><item objectid=\"7\"/></build>",
+  "text": "layer_heights_profile_format_version=3\r\nobject_id=7|a\r\n",
+  "expect": {
+   "text": "object_id=1|a\r\n"
+  }
+ },
+ {
+  "name": "a line for an object that isn't on the plates goes",
+  "model": "<build><item objectid=\"8\"/><item objectid=\"3\"/></build>",
+  "text": "layer_heights_profile_format_version=2\nobject_id=1|a\nobject_id=3|b\n",
+  "expect": {
+   "text": "object_id=2|b\n"
+  }
+ },
+ {
+  "name": "one id in two parts files",
+  "model": "<build><item objectid=\"1\" p:path=\"/3D/a.model\"/><item objectid=\"1\" p:path=\"/3D/b.model\"/></build>",
+  "text": "layer_heights_profile_format_version=2\nobject_id=1|a\n",
+  "expect": {
+   "unclear": true
+  }
+ },
+ {
+  "name": "no line left",
+  "model": "",
+  "text": "layer_heights_profile_format_version=2\nobject_id=1|a\n",
+  "expect": {
+   "text": ""
+  }
+ }
+]

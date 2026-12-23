@@ -453,6 +453,9 @@ const NOTICE_EN = {
   own_gcode: 'This file had its own G-code, written for another printer. It is left out, because it could make this printer do the wrong thing. If you still need it, add it again in your slicer.',
   height_gcode: 'G-code typed in at a layer of this file was written for another printer, so it is left out. Height: {z} mm. The pauses and colour changes are kept.',
   flow_standard: 'The High Flow nozzle setting doesn\u2019t carry over to another printer, so it is set to Standard. If your nozzle is High Flow, choose it in your slicer.',
+  own_stops_kept: 'This file\u2019s own pauses and colour changes are kept, next to the pauses for changing filament.',
+  stop_joined: 'A pause in this file falls on the same layer as a filament change, so the filament change has no stop of its own. The printer stops there once: change the filament then too. Height: {z} mm.',
+  stop_lost: 'A colour change or G-code in this file falls on the same layer as a filament change. A layer can hold only one, so it is left out. Height: {z} mm.',
   tower_unclear: 'Khayt couldn\u2019t read where the prime tower stands on this plate. It may stand on the model. Check it in your slicer before you print.',
   filament_again: 'Choose your filament again in the slicer, so its fan and filter settings are right for this printer.',
 };
@@ -469,7 +472,7 @@ function prusaNotices(facts, target) {
 
 /**
  * What had to change in the file itself (lib/mf-convert.js): 'purge_default', 'own_gcode', 'flow_standard', 'filament_again',
- * or 'height_gcode:5, 12.4' with the heights in mm.
+ * 'own_stops_kept', or with the heights in mm: 'height_gcode:5, 12.4', 'stop_joined:…', 'stop_lost:…'.
  */
 function fileNotice(said) {
   const [code, z] = String(said).split(/:(.*)/s);
