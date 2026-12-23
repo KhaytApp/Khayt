@@ -211,7 +211,7 @@
   "conv.flow_standard": "Le réglage de buse High Flow ne passe pas à une autre imprimante ; il est donc mis sur Standard. Si votre buse est High Flow, choisissez-la dans votre slicer.",
   "conv.layout_kept": "Le modèle et sa tour de purge ne tiennent pas au centre du nouveau plateau, ils restent donc à leur place. Vérifiez leur position dans votre slicer avant d’imprimer. Plateau : {z}.",
   "conv.layout_unread": "Khayt n’a pas pu mesurer le modèle, il n’est donc pas placé au centre du nouveau plateau. Vérifiez sa position dans votre slicer avant d’imprimer. Plateau : {z}.",
-  "conv.tower_beside": "La tour de purge n’est pas entièrement sur le nouveau plateau. Déplacez-la dans votre slicer avant d’imprimer. Plateau : {z}.",
+  "conv.tower_beside": "La tour de purge dépasse peut-être du bord du nouveau plateau. Vérifiez sa position dans votre slicer avant d’imprimer. Plateau : {z}.",
   "conv.filament_again": "Choisissez à nouveau votre filament dans le slicer, pour que les réglages du ventilateur et du filtre conviennent à cette imprimante.",
   "conv.prusa_batch_note": "Les fichiers préparés pour une autre Prusa sont enregistrés sans leurs réglages d’imprimante, de filament et d’impression : vous les choisissez dans PrusaSlicer.",
   "conv.tool": "Outil",

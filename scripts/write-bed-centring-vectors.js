@@ -21,6 +21,8 @@ const CASES = [
   ['not measured, and not needed: the whole old bed fits in the new one', { from: bed(180, 180), cfg: { ...two, printable_area: U1, wipe_tower_x: ['20.9015'], wipe_tower_y: ['125.802'] }, boxes: [null] }],
   ['three plates, 256 to a U1, a tower place each', { from: bed(256, 256), cfg: { ...two, printable_area: U1, wipe_tower_x: ['165', '20', '200'], wipe_tower_y: ['220', '30', '180'] }, boxes: [[10, 10, 50, 50], [], [100, 100, 200, 200]] }],
   ['one tower place for three plates: the others use the first', { from: bed(256, 256), cfg: { ...two, printable_area: U1, wipe_tower_x: ['165'], wipe_tower_y: ['200'] }, boxes: [[10, 10, 50, 50], [10, 10, 50, 50], [10, 10, 50, 50]] }],
+  ['a tower that would leave the bed: the plate stops where it still fits, the next goes all the way', { from: bed(256, 256), cfg: { ...two, printable_area: U1, wipe_tower_x: ['15', '15'], wipe_tower_y: ['225', '100'] }, boxes: [[100, 100, 150, 150], [100, 100, 150, 150]] }],
+  ['a tower that hangs over the new bed anyway: no way up, only across', { from: bed(256, 256), cfg: { ...two, printable_area: U1, wipe_tower_x: ['100'], wipe_tower_y: ['250'] }, boxes: [[100, 100, 150, 150]] }],
   ['a smaller bed, everything fits', { from: U1, cfg: { ...two, printable_area: bed(256, 256), wipe_tower_x: ['100'], wipe_tower_y: ['150'] }, boxes: [[60, 60, 200, 140]] }],
   ['a smaller bed, the model does not fit: that plate stays, the other moves', { from: U1, cfg: { ...two, printable_area: bed(180, 180), wipe_tower_x: ['100', '100'], wipe_tower_y: ['150', '150'] }, boxes: [[5, 60, 200, 140], [100, 60, 160, 140]] }],
   ['a smaller bed, only the tower does not fit', { from: bed(256, 256), cfg: { ...two, printable_area: bed(180, 180), wipe_tower_x: ['10'], wipe_tower_y: ['120'] }, boxes: [[100, 100, 150, 150]] }],
@@ -38,7 +40,7 @@ const CASES = [
 ];
 
 const out = {
-  about: 'lib/mf-convert.js planCentring(input). from: the old bed\'s printable_area; cfg.printable_area: the new one; boxes: each plate\'s objects on their own plate of the old bed, [x0, y0, x1, y1], [] for an empty plate, null when not measured; excluded: where the new bed can\'t be printed on. plan null: nothing moves. shift applies to the plates with moved true; tower has a place for every plate. Written by scripts/write-bed-centring-vectors.js; do not edit by hand.',
+  about: 'lib/mf-convert.js planCentring(input). from: the old bed\'s printable_area; cfg.printable_area: the new one; boxes: each plate\'s objects on their own plate of the old bed, [x0, y0, x1, y1], [] for an empty plate, null when not measured; excluded: where the new bed can\'t be printed on. plan null: nothing moves. shift: the way to the middle; shifts: what each plate moves by, less when its tower would leave the bed; tower has a place for every plate. Written by scripts/write-bed-centring-vectors.js; do not edit by hand.',
   cases: CASES.map(([name, input]) => ({ name, input: { excluded: [], bambu: false, ...input }, plan: planCentring(input) })),
 };
 if (require.main === module) fs.writeFileSync(path.join(__dirname, '../test/fixtures/bed-centring-vectors.json'), JSON.stringify(out, null, 1) + '\n');

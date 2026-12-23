@@ -1,5 +1,5 @@
 {
- "about": "lib/mf-convert.js planCentring(input). from: the old bed's printable_area; cfg.printable_area: the new one; boxes: each plate's objects on their own plate of the old bed, [x0, y0, x1, y1], [] for an empty plate, null when not measured; excluded: where the new bed can't be printed on. plan null: nothing moves. shift applies to the plates with moved true; tower has a place for every plate. Written by scripts/write-bed-centring-vectors.js; do not edit by hand.",
+ "about": "lib/mf-convert.js planCentring(input). from: the old bed's printable_area; cfg.printable_area: the new one; boxes: each plate's objects on their own plate of the old bed, [x0, y0, x1, y1], [] for an empty plate, null when not measured; excluded: where the new bed can't be printed on. plan null: nothing moves. shift: the way to the middle; shifts: what each plate moves by, less when its tower would leave the bed; tower has a place for every plate. Written by scripts/write-bed-centring-vectors.js; do not edit by hand.",
  "cases": [
   {
    "name": "an A1 mini project on a U1: all of it moves by 45.5 and 46",
@@ -48,6 +48,12 @@
     "shift": [
      45.5,
      46
+    ],
+    "shifts": [
+     [
+      45.5,
+      46
+     ]
     ],
     "moved": [
      true
@@ -107,6 +113,12 @@
     "shift": [
      45.5,
      46
+    ],
+    "shifts": [
+     [
+      45.5,
+      46
+     ]
     ],
     "moved": [
      true
@@ -182,6 +194,20 @@
     "shift": [
      7.5,
      8
+    ],
+    "shifts": [
+     [
+      7.5,
+      8
+     ],
+     [
+      7.5,
+      8
+     ],
+     [
+      7.5,
+      8
+     ]
     ],
     "moved": [
      true,
@@ -267,6 +293,20 @@
      7.5,
      8
     ],
+    "shifts": [
+     [
+      7.5,
+      8
+     ],
+     [
+      7.5,
+      8
+     ],
+     [
+      7.5,
+      8
+     ]
+    ],
     "moved": [
      true,
      true,
@@ -287,6 +327,162 @@
       208,
       208,
       208
+     ]
+    }
+   }
+  },
+  {
+   "name": "a tower that would leave the bed: the plate stops where it still fits, the next goes all the way",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ],
+     "wipe_tower_x": [
+      "15",
+      "15"
+     ],
+     "wipe_tower_y": [
+      "225",
+      "100"
+     ]
+    },
+    "boxes": [
+     [
+      100,
+      100,
+      150,
+      150
+     ],
+     [
+      100,
+      100,
+      150,
+      150
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     7.5,
+     8
+    ],
+    "shifts": [
+     [
+      7.5,
+      8
+     ],
+     [
+      7.5,
+      8
+     ]
+    ],
+    "moved": [
+     true,
+     true
+    ],
+    "why": [
+     "",
+     ""
+    ],
+    "tower": {
+     "x": [
+      22.5,
+      22.5
+     ],
+     "y": [
+      233,
+      108
+     ]
+    }
+   }
+  },
+  {
+   "name": "a tower that hangs over the new bed anyway: no way up, only across",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ],
+     "wipe_tower_x": [
+      "100"
+     ],
+     "wipe_tower_y": [
+      "250"
+     ]
+    },
+    "boxes": [
+     [
+      100,
+      100,
+      150,
+      150
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     7.5,
+     8
+    ],
+    "shifts": [
+     [
+      7.5,
+      2.357
+     ]
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": {
+     "x": [
+      107.5
+     ],
+     "y": [
+      252.357
      ]
     }
    }
@@ -338,6 +534,12 @@
     "shift": [
      -7.5,
      -8
+    ],
+    "shifts": [
+     [
+      -7.5,
+      -8
+     ]
     ],
     "moved": [
      true
@@ -411,6 +613,16 @@
      -45.5,
      -46
     ],
+    "shifts": [
+     [
+      0,
+      0
+     ],
+     [
+      -45.5,
+      -46
+     ]
+    ],
     "moved": [
      false,
      true
@@ -479,13 +691,26 @@
      -38,
      -38
     ],
+    "shifts": [
+     [
+      -6,
+      -38
+     ]
+    ],
     "moved": [
-     false
+     true
     ],
     "why": [
-     "tower"
+     ""
     ],
-    "tower": null
+    "tower": {
+     "x": [
+      4
+     ],
+     "y": [
+      82
+     ]
+    }
    }
   },
   {
@@ -534,6 +759,12 @@
     "shift": [
      -38,
      -38
+    ],
+    "shifts": [
+     [
+      -38,
+      -38
+     ]
     ],
     "moved": [
      true
@@ -586,6 +817,12 @@
     "shift": [
      -45.5,
      -46
+    ],
+    "shifts": [
+     [
+      0,
+      0
+     ]
     ],
     "moved": [
      false
@@ -657,6 +894,16 @@
      -7.5,
      -8
     ],
+    "shifts": [
+     [
+      0,
+      0
+     ],
+     [
+      -7.5,
+      -8
+     ]
+    ],
     "moved": [
      false,
      true
@@ -726,6 +973,16 @@
     "shift": [
      -7.5,
      -8
+    ],
+    "shifts": [
+     [
+      0,
+      0
+     ],
+     [
+      -7.5,
+      -8
+     ]
     ],
     "moved": [
      false,
@@ -806,6 +1063,16 @@
      -128,
      -128
     ],
+    "shifts": [
+     [
+      0,
+      0
+     ],
+     [
+      -128,
+      -128
+     ]
+    ],
     "moved": [
      false,
      true
@@ -858,6 +1125,12 @@
     "shift": [
      7.5,
      8
+    ],
+    "shifts": [
+     [
+      7.5,
+      8
+     ]
     ],
     "moved": [
      true
@@ -923,6 +1196,12 @@
      45.5,
      46
     ],
+    "shifts": [
+     [
+      45.5,
+      46
+     ]
+    ],
     "moved": [
      true
     ],
@@ -980,6 +1259,12 @@
     "shift": [
      -28,
      -28
+    ],
+    "shifts": [
+     [
+      -28,
+      -28
+     ]
     ],
     "moved": [
      true

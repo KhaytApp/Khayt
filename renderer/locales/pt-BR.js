@@ -211,7 +211,7 @@
   "conv.flow_standard": "O ajuste de bico High Flow não passa para outra impressora, por isso ficou em Standard. Se o seu bico for High Flow, escolha-o no seu fatiador.",
   "conv.layout_kept": "O modelo e a torre de purga não cabem no centro da nova mesa, então ficam onde estavam. Confira a posição deles no seu fatiador antes de imprimir. Placa: {z}.",
   "conv.layout_unread": "O Khayt não conseguiu medir o modelo, então ele não foi movido para o centro da nova mesa. Confira a posição dele no seu fatiador antes de imprimir. Placa: {z}.",
-  "conv.tower_beside": "A torre de purga não fica inteira sobre a nova mesa. Mova-a no seu fatiador antes de imprimir. Placa: {z}.",
+  "conv.tower_beside": "A torre de purga pode passar da borda da nova mesa. Confira a posição dela no seu fatiador antes de imprimir. Placa: {z}.",
   "conv.filament_again": "Escolha seu filamento de novo no fatiador, para que os ajustes do ventilador e do filtro fiquem certos para esta impressora.",
   "conv.prusa_batch_note": "Arquivos preparados para outra Prusa são salvos sem as configurações de impressora, filamento e impressão: você as escolhe no PrusaSlicer.",
   "conv.tool": "Ferramenta",

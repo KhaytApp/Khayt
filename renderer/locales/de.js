@@ -211,7 +211,7 @@
   "conv.flow_standard": "Die Einstellung für eine High-Flow-Düse gilt nicht für einen anderen Drucker und steht deshalb auf Standard. Wenn Ihre Düse High Flow ist, wählen Sie sie im Slicer.",
   "conv.layout_kept": "In der Mitte des neuen Druckbetts ist kein Platz für das Modell und seinen Reinigungsturm, deshalb bleiben sie, wo sie waren. Prüfen Sie ihren Platz vor dem Druck in Ihrem Slicer. Platte: {z}.",
   "conv.layout_unread": "Khayt konnte das Modell nicht vermessen und hat es deshalb nicht in die Mitte des neuen Druckbetts gesetzt. Prüfen Sie seinen Platz vor dem Druck in Ihrem Slicer. Platte: {z}.",
-  "conv.tower_beside": "Der Reinigungsturm steht nicht ganz auf dem neuen Druckbett. Verschieben Sie ihn vor dem Druck in Ihrem Slicer. Platte: {z}.",
+  "conv.tower_beside": "Der Reinigungsturm steht vielleicht über den Rand des neuen Druckbetts hinaus. Prüfen Sie seinen Platz vor dem Druck in Ihrem Slicer. Platte: {z}.",
   "conv.filament_again": "Wählen Sie Ihr Filament im Slicer noch einmal aus, damit Lüfter- und Filtereinstellungen zu diesem Drucker passen.",
   "conv.prusa_batch_note": "Dateien, die für einen anderen Prusa eingerichtet sind, werden ohne Drucker-, Filament- und Druckeinstellungen gespeichert: Diese wählen Sie in PrusaSlicer.",
   "conv.tool": "Werkzeug",

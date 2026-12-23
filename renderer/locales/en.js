@@ -211,7 +211,7 @@
   "conv.flow_standard": "The High Flow nozzle setting doesn’t carry over to another printer, so it is set to Standard. If your nozzle is High Flow, choose it in your slicer.",
   "conv.layout_kept": "There is no room for the model and its prime tower in the middle of the new bed, so they stay where they were. Check their place in your slicer before you print. Plate: {z}.",
   "conv.layout_unread": "Khayt couldn’t measure the model, so it isn’t moved to the middle of the new bed. Check its place in your slicer before you print. Plate: {z}.",
-  "conv.tower_beside": "The prime tower doesn’t stand fully on the new bed. Move it in your slicer before you print. Plate: {z}.",
+  "conv.tower_beside": "The prime tower may hang over the edge of the new bed. Check its place in your slicer before you print. Plate: {z}.",
   "conv.filament_again": "Choose your filament again in the slicer, so its fan and filter settings are right for this printer.",
   "conv.prusa_batch_note": "Files set up for a different Prusa are saved without their printer, filament and print settings: you choose those in PrusaSlicer.",
   "conv.tool": "Tool",

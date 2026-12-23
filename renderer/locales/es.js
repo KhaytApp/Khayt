@@ -211,7 +211,7 @@
   "conv.flow_standard": "El ajuste de boquilla High Flow no se traslada a otra impresora, así que queda en Standard. Si tu boquilla es High Flow, elígela en tu laminador.",
   "conv.layout_kept": "En el centro de la nueva cama no caben el modelo y su torre de purga, así que se quedan donde estaban. Comprueba su posición en tu laminador antes de imprimir. Placa: {z}.",
   "conv.layout_unread": "Khayt no ha podido medir el modelo, así que no lo ha movido al centro de la nueva cama. Comprueba su posición en tu laminador antes de imprimir. Placa: {z}.",
-  "conv.tower_beside": "La torre de purga no queda del todo sobre la nueva cama. Muévela en tu laminador antes de imprimir. Placa: {z}.",
+  "conv.tower_beside": "Puede que la torre de purga sobresalga del borde de la nueva cama. Comprueba su posición en tu laminador antes de imprimir. Placa: {z}.",
   "conv.filament_again": "Vuelve a elegir tu filamento en el laminador, para que los ajustes del ventilador y del filtro sean los correctos para esta impresora.",
   "conv.prusa_batch_note": "Los archivos preparados para otra Prusa se guardan sin sus ajustes de impresora, filamento e impresión: los eliges en PrusaSlicer.",
   "conv.tool": "Herramienta",
