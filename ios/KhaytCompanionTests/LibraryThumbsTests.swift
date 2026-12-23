@@ -142,6 +142,72 @@ final class LibraryThumbsTests: XCTestCase {
         XCTAssertEqual(kept, Set(ThumbMac.library))
     }
 
+    private func paired(_ body: (UserDefaults) async throws -> Void) async rethrows {
+        let s = ConnectionSettings()
+        let saved = (s.host, s.port, s.isPaired, s.isSampleShop)
+        defer { s.host = saved.0; s.port = saved.1; s.isPaired = saved.2; s.isSampleShop = saved.3 }
+        s.host = "khayt-thumbs.invalid"; s.port = 3219; s.isPaired = true; s.isSampleShop = false
+        try await body(UserDefaults(suiteName: "pics-\(UUID().uuidString)")!)
+    }
+
+    /// Library review, Dec 23 2026: with more pictures than room, the walk
+    /// fetched every one, pushed out half, and fetched those again on the next.
+    func testALibraryBiggerThanTheRoomIsNotFetchedOverAndOver() async throws {
+        try await paired { defaults in
+            ThumbMac.library = (1...12).map { "PF-\($0)" }
+            ThumbMac.folderOf = Dictionary(uniqueKeysWithValues: (7...12).map { ("PF-\($0)", "Toys") })
+            ThumbMac.withPicture = Set(ThumbMac.library)
+            ThumbMac.image = picture(200)
+            let one = try XCTUnwrap(LibraryThumbs.shrink(ThumbMac.image)).count
+            let api = KhaytAPIClient(settings: ConnectionSettings(), protocols: [ThumbMac.self], withBook: false)
+            api.thumbShelf = LibraryThumbs(directory: dir, budget: one * 5)
+            // Someone looked at this one; the walk does not push it out.
+            _ = await api.libraryThumb(id: "PF-12")
+            ThumbMac.picturesAsked = []
+
+            let now = Date()
+            let first = await api.keepAllLibraryPictures(now: now, defaults: defaults)
+            XCTAssertEqual(first, 4, "nine tenths of the room, with the one already there")
+            let kept = await api.thumbShelf.kept(ThumbMac.library)
+            XCTAssertEqual(kept.count, 5)
+            XCTAssertTrue(kept.contains("PF-12"))
+            XCTAssertEqual(ThumbMac.picturesAsked.count, 4, "none is asked for with nowhere to put it")
+
+            ThumbMac.picturesAsked = []
+            let second = await api.keepAllLibraryPictures(now: now.addingTimeInterval(13 * 3600), defaults: defaults)
+            XCTAssertEqual(second, 0)
+            XCTAssertEqual(ThumbMac.picturesAsked, [], "and the same ones are not fetched twice")
+            let still = await api.thumbShelf.kept(ThumbMac.library)
+            XCTAssertEqual(still, kept)
+        }
+    }
+
+    func testAWalkCutShortGoesOnWhereItStopped() async throws {
+        await paired { defaults in
+            ThumbMac.library = ["PF-top", "PF-a", "PF-b"]
+            ThumbMac.folderOf = ["PF-a": "A", "PF-b": "B"]
+            ThumbMac.withPicture = Set(ThumbMac.library)
+            ThumbMac.image = picture(200)
+            ThumbMac.listingFails = ["A"]
+            let api = KhaytAPIClient(settings: ConnectionSettings(), protocols: [ThumbMac.self], withBook: false)
+            api.thumbShelf = LibraryThumbs(directory: dir)
+            // Kept, and no longer listed: only a whole walk may let it go.
+            await api.thumbShelf.put("PF-gone", Data([1, 2, 3]))
+
+            let first = await api.keepAllLibraryPictures(defaults: defaults)
+            XCTAssertEqual(first, 2, "the top folder and B, then A does not answer")
+            let early = await api.thumbShelf.kept(["PF-gone"])
+            XCTAssertEqual(early, ["PF-gone"])
+            ThumbMac.listingFails = []
+            ThumbMac.foldersAsked = []
+            let second = await api.keepAllLibraryPictures(defaults: defaults)
+            XCTAssertEqual(second, 1)
+            XCTAssertEqual(ThumbMac.foldersAsked, ["A"], "not from the first folder again")
+            let kept = await api.thumbShelf.kept(ThumbMac.library + ["PF-gone"])
+            XCTAssertEqual(kept, Set(ThumbMac.library), "what both halves listed is kept, the rest goes")
+        }
+    }
+
     func testOverTheBudgetTheLeastRecentlySeenGoFirst() async {
         let shelf = LibraryThumbs(directory: dir, budget: 1000)
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
@@ -203,10 +269,14 @@ final class ThumbMac: URLProtocol, @unchecked Sendable {
     /// Pictures the Mac fails to give (a 500), and each picture asked for, in order.
     nonisolated(unsafe) static var failing: Set<String> = []
     nonisolated(unsafe) static var picturesAsked: [String] = []
+    /// Folders the Mac does not list (a 500), and each folder asked for, in order.
+    nonisolated(unsafe) static var listingFails: Set<String> = []
+    nonisolated(unsafe) static var foldersAsked: [String] = []
 
     static func reset() {
         reachable = true; hasPicture = true; asked = 0; library = []; withPicture = []; folderOf = [:]
         image = Data("jpeg".utf8); failing = []; picturesAsked = []
+        listingFails = []; foldersAsked = []
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-thumbs.invalid" }
@@ -225,6 +295,13 @@ final class ThumbMac: URLProtocol, @unchecked Sendable {
             // folders directly under it (`Shop.libraryPage`).
             let here = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "folder" }?.value ?? ""
+            Self.foldersAsked.append(here)
+            if Self.listingFails.contains(here) {
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 500, httpVersion: "HTTP/1.1", headerFields: nil)!,
+                                    cacheStoragePolicy: .notAllowed)
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
             let models = Self.library.filter { (Self.folderOf[$0] ?? "") == here }
             let prefix = here.isEmpty ? "" : here + "/"
             let under = Set(Self.library.compactMap { id -> String? in
