@@ -2315,6 +2315,8 @@ public actor KhaytEngine {
         public let error: String?
         /// Which refusal, for the ones the app says in the shop's language.
         public var code: String? = nil
+        /// What that sentence names (`stop_lost_ask`: the heights, `z`).
+        public var vars: [String: JSONValue]? = nil
         public let members: [ConvertedMember]?
         public let report: JSONValue?
     }

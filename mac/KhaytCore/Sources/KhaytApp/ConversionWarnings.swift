@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import KhaytCore
 
 /// One thing the converter asks the shop to check, and the files it is about.
@@ -53,10 +54,42 @@ extension Converter {
 /// nothing to remember (`ConversionWarningsTests` holds the callers to it).
 extension Shop {
 
+    /// `asks` where someone is there to answer (one file): a conversion that would leave out one
+    /// of the file's own stops is asked about, and a yes converts again without it. A no throws
+    /// `CancellationError`, with nothing written. Several files at once are never asked: the
+    /// question is thrown, and is the reason that file was not converted.
     func runConversion(_ source: URL, into destination: URL, options: [String: JSONValue],
-                       engine: KhaytEngine) async throws {
-        let result = try await Converter.convert(source, into: destination, options: options, engine: engine)
+                       engine: KhaytEngine, asks: Bool = false) async throws {
+        let result: Converter.Result
+        do {
+            result = try await Converter.convert(source, into: destination, options: options, engine: engine)
+        } catch let question as Converter.Failure where asks && question.isQuestion {
+            guard askLeaveOutStops(question.said(words), words) else { throw CancellationError() }
+            result = try await Converter.convert(source, into: destination,
+                                                 options: options.merging(["leaveOutStops": .bool(true)]) { $1 }, engine: engine)
+        }
         keepWarnings(result.report, of: result.url)
+    }
+
+    /// "Leave this out?", asked as the save panel before it was.
+    static func leaveOutStopsAlert(_ question: String, _ words: Words) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = words.callIt("conv.stop_lost_title")
+        alert.informativeText = question
+        alert.addButton(withTitle: words.callIt("conv.stop_lost_go"))
+        // Escape by hand: AppKit gives it only to a button called "Cancel" in English.
+        alert.addButton(withTitle: words.callIt("common.cancel")).keyEquivalent = "\u{1b}"
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// Why files of a batch were not converted, each by name. The first few: every row of the
+    /// sheet has its own reason too.
+    static func batchProblem(_ failed: [(name: String, why: String)]) -> String? {
+        guard !failed.isEmpty else { return nil }
+        let most = 5
+        var lines = failed.prefix(most).map { "\u{2068}\($0.name)\u{2069}: \u{2068}\($0.why)\u{2069}" }
+        if failed.count > most { lines.append("+" + Money.quantity(Double(failed.count - most), decimals: 0)) }
+        return lines.joined(separator: "\n")
     }
 
     func runPlateSplit(_ source: URL, into folder: URL, options: [String: JSONValue],

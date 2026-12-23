@@ -167,13 +167,32 @@ enum Converter {
         case unclearFilaments(String)
         /// A Bambu with two nozzles, whose settings can't be written yet (`two_nozzles`).
         case twoNozzles(String)
+        /// Nothing says which object the variable layer heights belong to (`unclear_heights`).
+        case unclearHeights(String)
+        /// A QUESTION: a band swap falls on the layer of a stop the file came with, which would
+        /// be left out (`stop_lost_ask`, with the heights), or the file's layer heights can't be
+        /// read, so all its stops would be (`stops_unread_ask`). Nothing is written; a yes
+        /// converts again with `leaveOutStops` (`Shop.runConversion`).
+        case stopLost(String, vars: [String: JSONValue])
+        case stopsUnread(String)
+
+        /// Answered with a yes, the conversion goes on.
+        var isQuestion: Bool {
+            switch self {
+            case .stopLost, .stopsUnread: true
+            default: false
+            }
+        }
 
         /// The rule's refusal: by its code when the app has words for it.
-        init(code: String?, error: String?) {
+        init(code: String?, error: String?, vars: [String: JSONValue]? = nil) {
             let why = error ?? "the converter refused it"
             self = switch code {
             case "unclear_filaments": .unclearFilaments(why)
             case "two_nozzles": .twoNozzles(why)
+            case "unclear_heights": .unclearHeights(why)
+            case "stop_lost_ask": .stopLost(why, vars: vars ?? [:])
+            case "stops_unread_ask": .stopsUnread(why)
             default: .refused(why)
             }
         }
@@ -186,7 +205,8 @@ enum Converter {
             switch self {
             case .notOurs: return "Another app has this book open."
             case .unreadable(let why): return "Could not read the 3MF: \(why)"
-            case .refused(let why), .unclearFilaments(let why), .twoNozzles(let why): return why
+            case .refused(let why), .unclearFilaments(let why), .twoNozzles(let why),
+                 .unclearHeights(let why), .stopLost(let why, _), .stopsUnread(let why): return why
             case .meshTooBig(let name, let bytes):
                 // The SIZE and the NAME, because "too large" on its own is a
                 // wall. A shop told which member and how big it is can see
@@ -211,6 +231,9 @@ enum Converter {
             case .refused(let why): return why
             case .unclearFilaments: return words.callIt("conv.unclear_filaments")
             case .twoNozzles: return words.callIt("conv.two_nozzles")
+            case .unclearHeights: return words.callIt("conv.unclear_heights")
+            case .stopLost(_, let vars): return words.callIt("conv.stop_lost_ask", vars)
+            case .stopsUnread: return words.callIt("conv.stops_unread_ask")
             case .meshTooBig(let name, let bytes):
                 return words.callIt("mac.conv_err_mesh_too_big", [
                     "name": .string(name),
@@ -345,7 +368,7 @@ enum Converter {
 
         let planned = try await engine.convertMembers(described, options: options, meshes: meshes)
         guard planned.ok, let members = planned.members else {
-            throw Failure(code: planned.code, error: planned.error)
+            throw Failure(code: planned.code, error: planned.error, vars: planned.vars)
         }
 
         let out = try rebuild(members, from: source, entries: entries)
@@ -442,7 +465,7 @@ enum Converter {
                 let planned = try await engine.convertPlateMembers(described, plateIndex: plate.index,
                                                                    options: options, meshes: meshes)
                 guard planned.ok, let members = planned.members else {
-                    throw Failure(code: planned.code, error: planned.error)
+                    throw Failure(code: planned.code, error: planned.error, vars: planned.vars)
                 }
                 let out = try rebuild(members, from: source, entries: entries)
                 let destination = folder.appending(path: plate.fileName)
