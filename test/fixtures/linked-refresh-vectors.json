@@ -921,6 +921,47 @@
     "fresh": [],
     "missing": []
    }
+  },
+  {
+   "name": "changed here to a file older than the one the figures were read from: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h2",
+     "date": 90000
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 80,
+     "mtimeMs": 10000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 90000,
+     "hash": "h2"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
   }
  ],
  "settled": [
@@ -1135,7 +1176,7 @@
    "want": false
   },
   {
-   "name": "changed here and in the book, this one earlier: behind",
+   "name": "changed here and in the book, this one earlier: still read, it changed here",
    "record": {
     "path": "/L/a.stl",
     "hash": "h2",
@@ -1153,10 +1194,10 @@
     "hash": "h3"
    },
    "platform": "mac",
-   "want": true
+   "want": false
   },
   {
-   "name": "changed here and in the book, dates within two seconds: behind",
+   "name": "changed here and in the book, dates within two seconds: still read",
    "record": {
     "path": "/L/a.stl",
     "hash": "h2",
@@ -1174,7 +1215,7 @@
     "hash": "h3"
    },
    "platform": "mac",
-   "want": true
+   "want": false
   },
   {
    "name": "changed here and in the book, which has no date: newer",

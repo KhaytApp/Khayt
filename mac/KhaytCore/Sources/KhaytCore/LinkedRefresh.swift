@@ -123,9 +123,10 @@ public enum LinkedRefresh {
         let changed = seen.map { s in
             own.map { $0 != now.hash } ?? !(s.size == now.size && sameDate(s.mtimeMs, now.mtimeMs))
         } ?? false
-        if seen != nil, !changed { return true }
-        if own == book { return false }
-        guard let read = record.date else { return !changed }
+        // Remembered: what happened here decides, whatever the file's date.
+        if seen != nil { return !changed }
+        // Never seen: only a later date than the figures' own.
+        guard let read = record.date else { return true }
         return now.mtimeMs - read <= sameDateMs
     }
 
