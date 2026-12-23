@@ -1,1 +1,0 @@
-- iPhone: closing Receive goods without typing anything no longer asks "Discard changes?". The cost it shows is now worked out by the same rule that books the expense.

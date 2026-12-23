@@ -1,1 +1,0 @@
-- iPhone: "Bed is clear" in Send to printer. When the bed is why a print can't be started, the button is under the message. It asks first, names the printer, and doesn't start a print: the computer decides again, and the start switch stays off. Away from the shop's Wi-Fi the message says someone at the printer has to look.

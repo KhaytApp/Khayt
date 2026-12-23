@@ -1,1 +1,0 @@
-- iPhone: Undo of a deleted spool or a request taken off the waiting list now checks that record too. If the shop's computer has changed it since, Undo is not offered, so an old weight can't go back over a newer one. The Sync list no longer counts the deleted record as an extra earlier change.

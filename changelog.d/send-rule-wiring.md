@@ -1,6 +1,0 @@
-- **Khayt now checks which printer a file is for, every time it sends one.** A project made for another printer isn't sliced for yours: Khayt offers to convert it. A sliced file for another printer isn't sent from the phone, and from the window its start is off until you turn it on yourself.
-- When Khayt can't tell which printer a file is for, it asks you before it slices or starts anything. To stop being asked, set the exact printer model in the printer's settings.
-- The check is made again on the file that is really sent. If the file changed after you looked, Khayt sends it but doesn't start it, and says so.
-- After a file is sent without starting, Khayt no longer says that printing started.
-- When Khayt can't tell if an object is missing from a slice, it now also says how to let it check next time: turn on "Label objects" in your slicer.
-- From the phone you can't start a `.bgcode` file (what newer Prusa printers slice to), because Khayt can't read which printer it is for. The phone also can't send or start a sliced file on a Bambu whose model isn't recorded in Khayt. Both still work from the computer.
