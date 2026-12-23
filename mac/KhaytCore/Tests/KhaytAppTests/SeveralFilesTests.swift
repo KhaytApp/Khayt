@@ -122,8 +122,8 @@ struct SeveralFilesTests {
             let json = #"{"id":"a","name":"a","geometryKey":"12:1000:10x10x10","sourceFile":{"filename":"head.stl"},"files":[\#(rows)]}"#
             return try LibraryFile.read(Data(json.utf8), with: JSONDecoder())
         }
-        #expect(ModelFigures.meshInputs([try file(["head.stl"])]).count == 1)
-        #expect(ModelFigures.meshInputs([try file(["head.stl", "arm.stl"])]).isEmpty)
+        #expect(LoadFigures.meshInputs([try file(["head.stl"])]).count == 1)
+        #expect(LoadFigures.meshInputs([try file(["head.stl", "arm.stl"])]).isEmpty)
     }
 
     @Test("every record reaches the app through LibraryFile.read")
