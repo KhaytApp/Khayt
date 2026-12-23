@@ -372,17 +372,14 @@ final class CloudSyncTests: XCTestCase {
         try cloud.setBase(shop(orders: 1, finished: 0), rev: 7)
         var (s, _) = try await sync().pull(session)
         try FileManager.default.removeItem(at: book.libraryURL)
-        // A folder where the file goes: the write fails.
-        let block = book.libraryURL.appending(path: "x")
-        try FileManager.default.createDirectory(at: block, withIntermediateDirectories: true)
-        // An old scope, so this pull is whole with the folder in the way.
-        book.writeScope(BookScope.Taken(collections: [:], omitted: [], takenAt: "2026-10-01T00:00:00.000Z", meters: [:]))
+        CompanionBook.libraryWriteFailureForTesting = CocoaError(.fileWriteOutOfSpace)
+        defer { CompanionBook.libraryWriteFailureForTesting = nil }
         let start = Date()
         var pulled: CloudSync.Pulled
         (s, pulled) = try await sync().pull(s, now: start)
         guard case .whole = pulled else { return XCTFail("\(pulled)") }
-        try FileManager.default.removeItem(at: book.libraryURL)
         XCTAssertFalse(book.hasLibrary)
+        CompanionBook.libraryWriteFailureForTesting = nil
 
         cloud.requests = []
         try cloud.append(["deltas": .array([.object(["collection": .string("printLog"), "record": .object([
@@ -396,6 +393,24 @@ final class CloudSyncTests: XCTestCase {
         guard case .whole = pulled else { return XCTFail("never asked again: \(pulled)") }
         XCTAssertTrue(book.hasLibrary)
         XCTAssertFalse(book.libraryWaits(at: start.addingTimeInterval(61)), "written, so nothing waits")
+    }
+
+    /// A write cut short, not a full disk: asked for again at the next round.
+    func testACopyWhoseWriteWasCutShortDoesNotWait() async throws {
+        try cloud.setBase(shop(orders: 1, finished: 0), rev: 7)
+        var (s, _) = try await sync().pull(session)
+        try FileManager.default.removeItem(at: book.libraryURL)
+        CompanionBook.libraryWriteFailureForTesting = CancellationError()
+        defer { CompanionBook.libraryWriteFailureForTesting = nil }
+        let start = Date()
+        (s, _) = try await sync().pull(s, now: start)
+        XCTAssertFalse(book.hasLibrary)
+        XCTAssertFalse(book.libraryWaits(at: start.addingTimeInterval(1)))
+        CompanionBook.libraryWriteFailureForTesting = nil
+        let pulled: CloudSync.Pulled
+        (s, pulled) = try await sync().pull(s, now: start.addingTimeInterval(1))
+        guard case .whole = pulled else { return XCTFail("waited: \(pulled)") }
+        XCTAssertTrue(book.hasLibrary)
     }
 
     func testAFullDiskIsKnownFromTheErrorUnderneathToo() {

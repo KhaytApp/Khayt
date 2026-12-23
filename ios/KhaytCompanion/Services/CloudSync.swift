@@ -345,8 +345,9 @@ struct CloudSync {
                 try await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
                 book.noteLibrary(failedAt: nil)
             } catch {
-                // Signed out of meanwhile is no reason to wait.
-                if !(error is ShopGate.Refusal) { book.noteLibrary(failedAt: now) }
+                // Only for a full disk: a write cut short in the background,
+                // or a sign-out, is asked for again next round.
+                if CompanionBook.isDiskFull(error) { book.noteLibrary(failedAt: now) }
             }
             s.seenRev = reply.rev
             let records = CompanionAPIRecordCount.of(taken.store)

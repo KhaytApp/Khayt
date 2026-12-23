@@ -442,8 +442,15 @@ struct CompanionBook {
         return try? JSONDecoder().decode([JSONValue].self, from: data)
     }
 
+    #if DEBUG
+    nonisolated(unsafe) static var libraryWriteFailureForTesting: Error?
+    #endif
+
     func replaceLibrary(_ rows: [JSONValue]) throws {
         let data = try JSONEncoder().encode(rows)
+        #if DEBUG
+        if let failure = Self.libraryWriteFailureForTesting { throw failure }
+        #endif
         try ShopGate.write(requiring: url) { try data.write(to: libraryURL, options: .atomic) }
         // Only now that the new one is whole on disk.
         try? FileManager.default.removeItem(at: lastLibraryURL)
