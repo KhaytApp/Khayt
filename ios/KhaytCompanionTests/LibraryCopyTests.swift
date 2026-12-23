@@ -84,8 +84,9 @@ final class LibraryCopyTests: XCTestCase {
         let row = try record(#"""
         {"id":"PF-1","createdAt":1767323045123.5,"swapCount":4,"swapsKnown":true,"files":[
           {"filename":"head.stl","originalName":"head.stl","size":120000,"ext":"stl","kind":"model",
-           "contentHash":"0123456789012345678901234567890123456789012345678901234567890123","thumbnail":"data:image/png;base64,\#(String(repeating: "A", count: 90))","notes":["x"]},
-          {"filename":"arm-\#(String(repeating: "b", count: 60)).stl","originalName":"Arm.stl","kind":"model","quantity":2,"grams":12.5,"notInventedYet":7,
+           "thumbnail":"data:image/png;base64,\#(String(repeating: "A", count: 90))","notes":["x"]},
+          {"filename":"arm-\#(String(repeating: "b", count: 60)).stl","originalName":"Arm.stl","kind":"model","qty":2,"filamentGrams":12.5,"printTimeMins":31,"figuresFrom":"slicer","filamentType":"PLA",
+           "contentHash":"\#(String(repeating: "c", count: 64))","figuresFor":"\#(String(repeating: "d", count: 64))","notInventedYet":7,
            "parsed":{"printTimeMins":30,"filamentGrams":11,"filamentType":"PLA","plates":[1,2]}},
           null,{"size":5},"arm.gcode"]}
         """#)
@@ -96,7 +97,9 @@ final class LibraryCopyTests: XCTestCase {
         XCTAssertEqual(o["files"], .array([
             .object(["filename": .string("head.stl"), "ext": .string("stl"), "kind": .string("model")]),
             .object(["filename": .string("arm-\(String(repeating: "b", count: 60)).stl"), "originalName": .string("Arm.stl"),
-                     "kind": .string("model"), "quantity": .number(2), "grams": .number(12.5), "notInventedYet": .number(7),
+                     "kind": .string("model"), "qty": .number(2), "filamentGrams": .number(12.5), "printTimeMins": .number(31),
+                     "figuresFrom": .string("slicer"), "filamentType": .string("PLA"), "notInventedYet": .number(7),
+                     "contentHash": .string(String(repeating: "c", count: 64)), "figuresFor": .string(String(repeating: "d", count: 64)),
                      "parsed": .object(["printTimeMins": .number(30), "filamentGrams": .number(11), "filamentType": .string("PLA")])]),
         ]))
         XCTAssertEqual(LibraryCopy.slim(.object(o)), .object(o), "cut again, the same: a change folds into what is kept")
