@@ -138,7 +138,8 @@ extension LibraryEditPerfTests {
             try whole.write(to: slow)
             await shop.rescanLinkedFolders()
             let row = try #require(try Self.linkedRows(url).first { $0["externalPath"] == .string(slow.standardizedFileURL.path) })
-            #expect(row["contentHash"] == .string(try LibraryImport.contentHash(of: slow)))
+            let hash = try #require(try LibraryImport.contentHash(of: slow))
+            #expect(row["contentHash"] == .string(hash))
         }
     }
 }
