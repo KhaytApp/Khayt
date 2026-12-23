@@ -21,6 +21,7 @@ const ALLOWED = {
   'lib/store-order-job.js': 19,  // a store line of a once-labour product carries its labourCost / packagingCost onto the job (productLine, build, assignLine; apply sets or deletes them by key)
   'lib/reprint.js': 6,          // copies a once-labour job's figures to its reprint
   'lib/record-duplicate.js': 2, // jobInput: a copy carries the original's once-costs (moved from order-flows)
+  'lib/part-figures.js': 1,     // repriceRefusal asks WHETHER a job has components of its own, not what the job costs
   'lib/order-edit.js': 13,      // applyParts rescales overheadCost with the hours; repriceFromParts (#2576) rebuilds newOrder's INPUT from the stored components, overhead, labour and packaging
   'lib/kpi-rows.js': 1,         // a comment saying why it does NOT add componentsCost
   'lib/quote-sheet.js': 1,      // q.packagingCost: a quote sheet's own input, not a job's
