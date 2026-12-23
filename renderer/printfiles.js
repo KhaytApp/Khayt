@@ -263,6 +263,8 @@
   const _O = () => (typeof window !== 'undefined' && window.KhaytOrganise) || null;
   const groupOf = (rec) => (_O() ? _O().groupOf(rec) : String((rec && (rec.group || rec.folder)) || '').trim());
   const categoryOf = (rec) => (_O() ? _O().categoryOf(rec) : String((rec && rec.category) || '').trim());
+  /** How many files a print has when its figures are the first one's alone (lib/part-from-print-file.js); else 0. */
+  const severalFiles = (rec) => { const F = typeof window !== 'undefined' && window.KhaytPartFromPrintFile; return F ? F.severalFiles(rec) : 0; };
   const partsOf = (rec) => (_P() ? _P().partsOf(rec) : (rec && rec.sourceFile ? [rec.sourceFile] : []));
   /** lib/print-versions.js — big and small, coloured and plain: alternatives
    *  printed INSTEAD OF each other, each with its own time and weight. */
@@ -755,7 +757,7 @@
   }
   function colorDotsHtml(rec) {
     if (!Array.isArray(rec.colors) || !rec.colors.length) return '';
-    const cols = rec.colors.slice(0, 8);
+    const cols = rec.colors.slice(0, 8).map((c) => (severalFiles(rec) ? { ...c, grams: null } : c));
     // Bed Ready shows colours as CAD layer-index chips (real filament colour + index-coded hairline
     // + a mono L-number) instead of a rainbow of dots — the Cyanotype Draft "layer index" device.
     const dots = _BDR
@@ -785,7 +787,7 @@
   /** "3 plates", opened to each plate's name, time and grams. */
   function platesHtml(rec) {
     const plates = rec.parsed && Array.isArray(rec.parsed.plates) ? rec.parsed.plates : [];
-    if (plates.length < 2) return '';
+    if (plates.length < 2 || severalFiles(rec)) return '';
     const rows = plates.map((pl, i) => {
       const label = (t('plib.plate', { n: String(pl.index || i + 1) }) || `Plate ${pl.index || i + 1}`) + (pl.name ? ' · ' + pl.name : '');
       const bits = [fmtTime(pl.printTimeMins), pl.filamentGrams ? Math.round(pl.filamentGrams * 10) / 10 + ' g' : '', pl.filamentType || ''].filter(Boolean).join(' · ');
@@ -1328,8 +1330,9 @@
     const p = rec.parsed || {};
     const chips = [];
     const ext = rec.sourceFile?.ext; if (ext) chips.push(ext.toUpperCase());
-    const tm = fmtTime(p.printTimeMins); if (tm) chips.push({ ico: 'clock', text: tm });
-    if (p.filamentGrams) chips.push({ ico: 'spool', text: Math.round(p.filamentGrams) + ' g' });
+    const several = severalFiles(rec);   // the first file's time and grams are not the print's
+    const tm = several ? '' : fmtTime(p.printTimeMins); if (tm) chips.push({ ico: 'clock', text: tm });
+    if (p.filamentGrams && !several) chips.push({ ico: 'spool', text: Math.round(p.filamentGrams) + ' g' });
     if (p.slicer) chips.push(escapeHtml(p.slicer));
     if (p.bbox && p.bbox.x) chips.push(`${Math.round(p.bbox.x)}×${Math.round(p.bbox.y)}×${Math.round(p.bbox.z)} mm`);
     /* The size of the PRINT, not of its first file. A four-part Spiderman that
@@ -1362,7 +1365,7 @@
     const primaryLabel = t('plib.part_primary') || 'Main file';
     return `<details class="pf-parts">
       <summary>${_bi('doc', '📄')}${escapeHtml(t('plib.n_files', { n: String(parts.length) }) || `${parts.length} files`)}</summary>
-      <div class="pf-part-list">${parts.map((f, i) => `
+      <div class="pf-part-list"><div class="hint">${escapeHtml(t('pf.several_files', { n: String(parts.length) }))}</div>${parts.map((f, i) => `
         <div class="pf-part${i === 0 ? ' is-primary' : ''}">
           <span class="pf-part-name" title="${escapeHtml(f.originalName || f.filename)}">${escapeHtml(f.originalName || f.filename)}</span>
           ${i === 0 ? `<span class="pf-part-tag">${escapeHtml(primaryLabel)}</span>` : ''}
@@ -2350,7 +2353,7 @@
     const presence = await healthPresence(recs.filter((r) => !(la && la.isArchived(r))));
     if (run !== _healthRun) return;   // closed, or checked again, meanwhile
     const models = recs.map((r) => {
-      const p = r.parsed || {};
+      const p = severalFiles(r) ? {} : r.parsed || {};
       const ext = String((r.sourceFile && r.sourceFile.ext) || '');
       return {
         id: r.id, title: r.name || r.originalName || '', presence: presence.get(r.id) || 'unknown',

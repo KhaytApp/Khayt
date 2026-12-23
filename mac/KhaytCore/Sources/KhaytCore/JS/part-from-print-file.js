@@ -39,19 +39,42 @@
   };
 
   /**
+   * How many files a print is made of, when its figures can't be used: 0 for
+   * one file or none, else the number of files.
+   *
+   * `parsed` and `colors[].grams` are read from the FIRST file alone, and the
+   * others keep no figures. So a figure in twelve pieces was priced, weighed and
+   * timed as its head, and called complete (since 3.7.0, found Dec 23 2026).
+   * Until every file has figures of its own, the whole is NOT KNOWN.
+   *
+   * Every reader of a model's weight or time asks this first. It counts as
+   * lib/print-file-parts.js partsOf does, and stands here because the Mac runs
+   * this file and not that one. Vectors: test/fixtures/several-files-vectors.json.
+   */
+  function severalFiles(rec) {
+    const isFile = (f) => !!(f && typeof f === 'object' && f.filename);
+    const files = (rec && Array.isArray(rec.files) ? rec.files : []).filter(isFile);
+    const first = rec && isFile(rec.sourceFile) && !files.some((f) => String(f.filename) === String(rec.sourceFile.filename));
+    const n = files.length + (first ? 1 : 0);
+    return n > 1 ? n : 0;
+  }
+
+  /**
    * @param {object} rec     a print-file record
    * @param {string} setupId which of its setups to prefer, if any
-   * @returns {{fields: object, from: object, missing: string[], setup: object|null}}
+   * @returns {{fields: object, from: object, missing: string[], setup: object|null, files: number}}
    *   `fields` is a patch to merge onto a part — only keys with a real value.
    *   `from` maps each field to 'slicer' or 'setup', so the UI can say so.
    *   `missing` names what could not be filled, so the UI can say THAT too
    *   rather than silently leaving zeros the shop believes were filled in.
+   *   `files` is severalFiles(rec): above 0, weight and time are missing for
+   *   that reason, and `describe` says so.
    */
   function partPatch(rec, setupId) {
     const fields = {};
     const from = {};
     const missing = [];
-    if (!rec) return { fields, from, missing: ['printWeight', 'printTime', 'material'], setup: null };
+    if (!rec) return { fields, from, missing: ['printWeight', 'printTime', 'material'], setup: null, files: 0 };
 
     // ── FIGURES FROM OLDER BYTES ARE NOT FIGURES ──────────────────────────
     //
@@ -62,7 +85,8 @@
     // exact (beta.8 review M1). So they are missing here, as for a file never
     // sliced: an estimate fills them, and says so.
     const stale = !!(rec.figuresStaleFor && String(rec.figuresStaleFor).trim());
-    const parsed = stale ? {} : (rec.parsed || {});
+    const files = severalFiles(rec);
+    const parsed = stale || files ? {} : (rec.parsed || {});
     const setups = Array.isArray(rec.setups) ? rec.setups : [];
     // The named setup, else the one the shop has had most success with, else the
     // first. "Most ok runs" beats "most recent": a setup that worked eleven
@@ -86,7 +110,7 @@
     //
     // The sum is the slicer's own arithmetic, not an estimate, so it is
     // labelled `slicer` exactly as the single figure is.
-    const colourGrams = (stale ? [] : Array.isArray(rec.colors) ? rec.colors : [])
+    const colourGrams = (stale || files ? [] : Array.isArray(rec.colors) ? rec.colors : [])
       .reduce((sum, c) => sum + Math.max(0, num(c && c.grams) || 0), 0);
     const grams = num(parsed.filamentGrams) || (colourGrams > 0 ? colourGrams : null);
     if (grams) { fields.printWeight = grams; from.printWeight = 'slicer'; }
@@ -102,7 +126,7 @@
     // Material: the setup knows what the shop actually ran, the slicer knows
     // what the file was sliced for, and the record's own field is the fallback.
     const material = (setup && setup.material) || parsed.filamentType
-      || (stale && rec.parsed && rec.parsed.filamentType) || rec.material || '';
+      || ((stale || files) && rec.parsed && rec.parsed.filamentType) || rec.material || '';
     if (material) {
       fields.material = material;
       from.material = (setup && setup.material) ? 'setup' : 'slicer';
@@ -128,7 +152,7 @@
       fields.consumables = rec.consumables.filter((c) => c && c.consumableId).map((c) => ({ ...c }));
     }
 
-    return { fields, from, missing, setup, stale };
+    return { fields, from, missing, setup, stale, files };
   }
 
   /**
@@ -139,6 +163,10 @@
   function describe(patch, t) {
     const tr = typeof t === 'function' ? t : () => '';
     if (!patch) return '';
+    if (patch.files) {
+      return tr('pf.several_files', { n: String(patch.files) })
+        || `This print has ${patch.files} files, and Khayt can't add them up yet. Enter the weight and time for all of them.`;
+    }
     const got = Object.keys(patch.from || {}).length;
     if (!got) {
       return tr('pf.fill_none')
@@ -190,7 +218,7 @@
     return out;
   }
 
-  const api = { partPatch, describe, autoFill };
+  const api = { partPatch, describe, autoFill, severalFiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytPartFromPrintFile = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
