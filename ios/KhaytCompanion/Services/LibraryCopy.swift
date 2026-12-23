@@ -63,6 +63,9 @@ enum LibraryCopy {
         // Longer than a short text, and never dropped alone: figures whose
         // hash is not the file's do not count.
         for hash in ["contentHash", "figuresFor"] { if case .string? = f[hash] { out[hash] = f[hash] } }
+        // As it stands, whatever it is: a missing quantity counts as 1 and a
+        // wrong one makes the total not known, so a wrong one is never dropped.
+        if let qty = f["qty"], qty != .null { out["qty"] = qty }
         out["filename"] = f["filename"]
         if f["originalName"] == f["filename"] { out["originalName"] = nil } else { out["originalName"] = f["originalName"] }
         if case .object(let parsed)? = f["parsed"] { out["parsed"] = .object(small(parsed)) }

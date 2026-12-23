@@ -105,6 +105,10 @@ final class LibraryCopyTests: XCTestCase {
         XCTAssertEqual(LibraryCopy.slim(.object(o)), .object(o), "cut again, the same: a change folds into what is kept")
         let item = try XCTUnwrap(LibraryCopy.item(.object(o)))
         XCTAssertEqual(item.swapCount, 4, "the swaps show away from the shop too")
+        for wrong in ["[2]", #"{"n":2}"#, #""3""#, "0", "\"\(String(repeating: "9", count: 60))\""] {
+            let file = try record(#"{"filename":"a.stl","qty":\#(wrong)}"#)
+            XCTAssertEqual(LibraryCopy.slimFile(file), file, "a wrong quantity must not read as a missing one, which is 1")
+        }
         // A list that is not one breaks nothing.
         XCTAssertEqual(LibraryCopy.severalFiles(try record(#"{"id":"x","files":{"filename":"a"}}"#)), 0)
         XCTAssertNotNil(LibraryCopy.item(try XCTUnwrap(LibraryCopy.slim(try record(#"{"id":"x","name":"X","files":"soon"}"#)))))
