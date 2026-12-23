@@ -603,6 +603,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Feature 2 (new batch): Start live printer polling for connected machines
   const apiMachines = activeMachines().filter(m => m.printerApi?.type && m.printerApi.type !== 'none');
+  if (typeof notePrinterPolling === 'function') notePrinterPolling();
   if (apiMachines.length > 0 && window.hubAPI?.startPrinterPolling) {
     window.hubAPI.startPrinterPolling(apiMachines).then(cache => {
       machineStatusCache = cache || {};

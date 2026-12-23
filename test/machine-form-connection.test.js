@@ -11,7 +11,8 @@ const path = require('node:path');
 const { setupDom } = require('./helpers/dom.js');
 
 const stored = () => ({ id: 'M1', name: 'Left', color: '#3366ff', bedClearedAt: '2026-12-23T09:00:00.000Z',
-  printerApi: { type: 'bambu', host: '192.0.2.10', port: null, apiKey: '', accessCode: 'code', serial: 'SERIAL1', printerSlug: '' } });
+  printerApi: { type: 'bambu', host: '192.0.2.10', port: null, apiKey: '', accessCode: 'code', serial: 'SERIAL1', printerSlug: '',
+    mac: 'aa:bb:cc:dd:ee:ff', other: 'kept' } });
 
 /** The form open on one printer: `type(id, value)` as a person types, and `save()`. */
 async function form(run) {
@@ -28,6 +29,8 @@ async function form(run) {
       try { require(m); } catch (_) { /* not every helper is needed here */ }
     }
     dom.seedState({ settings: { currency: 'SAR', mode: 'pro' }, machines: [stored()] });
+    window.hubAPI = { discoverPrinters: async () => ({ ok: true, printers: [] }) };
+    if (typeof globalThis.CSS === 'undefined') globalThis.CSS = { escape: (v) => String(v) };   // jsdom has none
     let opened = null;
     Object.assign(globalThis, {
       toast() {}, saveAll() {}, updateNotifBadge() {}, renderMachines() {}, renderMachineDropdown() {}, clearOverheadCache() {},
@@ -54,6 +57,8 @@ async function form(run) {
       },
       save: () => opened.onSave(),
     });
+    // What Save starts (the polls' first answer) lands before the page goes.
+    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
   } finally { globalThis.setTimeout = later; dom.teardown(); }
 }
 
@@ -81,3 +86,60 @@ test('another address, saved: the bed must be said clear again', () => form(asyn
   assert.equal(m.bedClearedAt, undefined);
   assert.equal(m.printerApi.accessCode, 'code');
 }));
+
+/** Press "Scan network" with these printers announced, and pick the first. */
+async function pick(printers) {
+  window.hubAPI.discoverPrinters = async () => ({ ok: true, printers });
+  document.getElementById('btnScanNetwork').click();
+  await new Promise((r) => setImmediate(r));
+  document.querySelector('[data-scan-pick]').click();
+}
+
+test('a Bambu picked from the network scan is saved with its own serial', () => form(async ({ save }) => {
+  await pick([{ name: 'P1S', connection: 'bambu', host: '192.0.2.50', serial: 'SERIAL2' }]);
+  assert.equal(document.getElementById('machApiSerial').value, 'SERIAL2', 'shown in the form');
+  await save();
+  const m = globalThis.machines[0];
+  assert.equal(m.printerApi.host, '192.0.2.50');
+  assert.equal(m.printerApi.serial, 'SERIAL2');
+  assert.equal(m.printerApi.mac, undefined, "the other printer's network card");
+  assert.equal(m.bedClearedAt, undefined);
+}));
+
+test("another printer picked with no serial known does not keep the old one's", () => form(async ({ save }) => {
+  await pick([{ name: 'Voron', connection: 'moonraker', host: '192.0.2.51', port: 7125 }]);
+  await save();
+  assert.equal(globalThis.machines[0].printerApi.serial, '');
+  assert.equal(globalThis.machines[0].printerApi.mac, undefined);
+}));
+
+test('Save keeps the network card and anything else stored about the connection', () => form(async ({ type, save }) => {
+  type('machName', 'Left one');
+  await save();
+  assert.equal(globalThis.machines[0].printerApi.mac, 'aa:bb:cc:dd:ee:ff');
+  assert.equal(globalThis.machines[0].printerApi.other, 'kept');
+}));
+
+test('a printer whose address another computer changed is polled there; an unchanged list starts nothing', () => form(async () => {
+  const asked = [];
+  window.hubAPI.startPrinterPolling = async (list) => { asked.push(list.map((m) => m.printerApi.host)); return {}; };
+  const M = globalThis.KhaytMachines;
+  M.printerPollingMayHaveChanged();
+  assert.deepEqual(asked, [], 'before the app has started polling, boot does it');
+  M.refreshPrinterPolling();
+  M.printerPollingMayHaveChanged();
+  globalThis.machines[0].name = 'Renamed';
+  M.printerPollingMayHaveChanged();
+  assert.deepEqual(asked, [['192.0.2.10']]);
+  globalThis.machines = [{ ...stored(), printerApi: { ...stored().printerApi, host: '192.0.2.77' } }];
+  M.printerPollingMayHaveChanged();
+  assert.deepEqual(asked, [['192.0.2.10'], ['192.0.2.77']]);
+}));
+
+test('the book read again, by a sync, a restore or another shop, asks whether the printers changed', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-state.js'), 'utf8');
+  const body = src.slice(src.indexOf('function applyStoreFromSnapshot('));
+  assert.match(body.slice(0, body.indexOf('\nfunction ', 10)), /printerPollingMayHaveChanged/);
+  const boot = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-boot.js'), 'utf8');
+  assert.match(boot, /notePrinterPolling\(\)/, 'boot says what it started with');
+});

@@ -1679,7 +1679,7 @@ function openMachineEditor(machineId = null) {
           const resultsEl = modal.querySelector('#machScanResults');
           if (!btn || !window.hubAPI?.discoverPrinters) { if (btn) btn.style.display = 'none'; return; }
 
-          const applyFound = (p) => {
+          const applyFound = (p, isMoved) => {
             // Specs first (via the catalog, when the advertised model matched one)…
             if (p.catalogId && PC) { draft.catalogId = p.catalogId; fillSpecs(PC.toMachineSpecs(p.catalogId), p.name); renderMachineAccessories(modal, draft); }
             const pmEl = modal.querySelector('#machPrinterModel');
@@ -1696,6 +1696,13 @@ function openMachineEditor(machineId = null) {
               if (typeEl) { typeEl.value = p.connection; typeEl.dispatchEvent(new Event('change')); }
               if (hostEl) hostEl.value = p.host;
               if (portEl && p.port) portEl.value = p.port;
+              // Another address that is not this printer's own new one is another printer: what
+              // identified the old one (its serial, its network card) goes with it.
+              const other = !isMoved && String(draft.printerApi?.host || '').trim().toLowerCase() !== String(p.host || '').trim().toLowerCase();
+              const serial = p.serial || (other ? '' : draft.printerApi?.serial) || '';
+              // Save reads the serial from its field, so it is put there, where it can also be seen.
+              const serialEl = modal.querySelector('#machApiSerial');
+              if (serialEl) serialEl.value = serial;
               draft.printerApi = Object.assign({}, draft.printerApi, {
                 type: p.connection, host: p.host, port: p.port || undefined,
                 // The serial is the one thing about a printer a DHCP lease cannot
@@ -1704,8 +1711,9 @@ function openMachineEditor(machineId = null) {
                 // provable — once the printer has moved, its announcement no
                 // longer matches the address on file and the best available match
                 // has already dropped to a guess. See lib/printer-relocate.js.
-                serial: p.serial || draft.printerApi?.serial || undefined,
+                serial: serial || undefined,
               });
+              if (other) delete draft.printerApi.mac;
             }
             if (statusEl) statusEl.textContent = t('mach.scan_applied') || '';
             if (resultsEl) resultsEl.style.display = 'none';
@@ -1781,7 +1789,7 @@ function openMachineEditor(machineId = null) {
               </div>`;
             })}`;
             resultsEl.querySelectorAll('[data-scan-pick]').forEach(el => {
-              el.addEventListener('click', () => applyFound(ordered[+el.dataset.scanPick]));
+              el.addEventListener('click', () => { const p = ordered[+el.dataset.scanPick]; applyFound(p, !!moved && p.host === moved.to); });
             });
           });
         })();
@@ -2039,6 +2047,9 @@ function openMachineEditor(machineId = null) {
       const apiTypeFinal = document.getElementById('machApiType');
       if (apiTypeFinal) {
         draft.printerApi = {
+          // What the form has no field for (the network card the Mac app records) is carried, as
+          // the shared edit does (lib/machine-edit.js).
+          ...draft.printerApi,
           type:         apiTypeFinal.value || 'none',
           host:         document.getElementById('machApiHost')?.value.trim() || '',
           port:         document.getElementById('machApiPort')?.value ? parseInt(document.getElementById('machApiPort').value) : null,
@@ -2153,9 +2164,8 @@ function openMachineEditor(machineId = null) {
 function refreshPrinterPolling() {
   try {
     if (!window.hubAPI?.startPrinterPolling) return;
-    // The machines boot polls: active ones (a retired printer is not watched).
-    const pool = typeof activeMachines === 'function' ? activeMachines() : (typeof machines !== 'undefined' ? machines : []);
-    const apiMachines = pool.filter((m) => m && m.printerApi && m.printerApi.type && m.printerApi.type !== 'none');
+    const apiMachines = polledMachines();
+    notePrinterPolling();
     // The last connected printer removed: stop, or it is polled until restart.
     if (!apiMachines.length) { window.hubAPI.stopPrinterPolling?.(); return; }
     window.hubAPI.startPrinterPolling(apiMachines).then((cache) => {
@@ -2171,6 +2181,27 @@ function refreshPrinterPolling() {
       if (typeof renderMachines === 'function') renderMachines();
     }).catch((e) => console.error('startPrinterPolling:', e));
   } catch (e) { console.error('refreshPrinterPolling:', e); }
+}
+
+/** The machines boot polls: active ones (a retired printer is not watched). */
+function polledMachines() {
+  const pool = typeof activeMachines === 'function' ? activeMachines() : (typeof machines !== 'undefined' ? machines : []);
+  return pool.filter((m) => m && m.printerApi && m.printerApi.type && m.printerApi.type !== 'none');
+}
+
+// Which printers, and at what address, the running polls were started with. Null until boot starts them.
+let _polledAs = null;
+const pollingKey = () => JSON.stringify(polledMachines().map((m) => [m.id, m.printerApi]));
+function notePrinterPolling() { _polledAs = pollingKey(); }
+
+/**
+ * The book was read again (a sync, a restore, another shop): when a printer's connection is not
+ * the one being polled, start again. The old address went on being asked until a restart, and
+ * the phone's start was refused each time, as the readings were another printer's.
+ */
+function printerPollingMayHaveChanged() {
+  if (_polledAs === null || _polledAs === pollingKey()) return;
+  refreshPrinterPolling();
 }
 
 function logNozzleChange(machineId) {
@@ -3094,6 +3125,9 @@ function machineWearRate(m) {
     // What a U1's heads' tags said, set as hub:printer-spool-tags would (tests).
     setHeadTags: (id, heads, uids) => { _headTags.set(String(id), { at: Date.now(), heads: Array.isArray(heads) ? heads : [], uids: Array.isArray(uids) ? uids : [] }); },
     updateMachinesLiveStatus,
+    refreshPrinterPolling,
+    notePrinterPolling,
+    printerPollingMayHaveChanged,
     machineRecentHours,
     machineWearRate,
   };
