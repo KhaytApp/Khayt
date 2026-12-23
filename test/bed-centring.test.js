@@ -118,7 +118,7 @@ test('a tower beside the new bed is named, and every sentence is in nine languag
   const r = go(project(180, [[0, 94, 78, 43, 57]], { wipe_tower_x: ['400'], wipe_tower_y: ['20'] }));
   assert.deepEqual(codes(r), ['tower_beside:1']);
   // The slicers' own place, four colours: it may print past the U1's 271 mm, so the plate goes no nearer to that edge.
-  const four = { filament_colour: ['#111111', '#222222', '#333333', '#444444'], filament_type: ['PLA', 'PLA', 'PLA', 'PLA'], wipe_tower_x: ['15'], wipe_tower_y: ['220'], wipe_tower_wall_type: 'rib', prime_tower_width: '30' };
+  const four = { filament_colour: ['#111111', '#222222', '#333333', '#444444'], filament_type: ['PLA', 'PLA', 'PLA', 'PLA'], wipe_tower_x: ['15'], wipe_tower_y: ['220'], wipe_tower_wall_type: 'rib', prime_tower_width: '30', prime_tower_brim_width: '5' };
   const near = go(project(256, [[0, 100, 100, 40, 40]], four));
   assert.deepEqual([codes(near), xyz(near), cfg(near).wipe_tower_y], [['tower_beside:1'], [[107.5, 100, 2.5]], ['220']]);
   for (const code of ['layout_kept', 'layout_unread', 'tower_beside', 'gcode_expected']) {
