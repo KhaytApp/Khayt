@@ -53,7 +53,7 @@ enum LibraryCopy {
     /// One of a print's files, small. Nil for a row that is no file
     /// (`lib/print-file-parts.js` isFile).
     static func slimFile(_ row: JSONValue) -> JSONValue? {
-        guard case .object(let f) = row, isFile(row) else { return nil }
+        guard case .object(let f) = row, SeveralFiles.name(row) != nil else { return nil }
         var out = f.filter { key, value in
             switch value {
             case .string: fileTexts.contains(key)
@@ -66,25 +66,6 @@ enum LibraryCopy {
         if let qty = f["qty"], qty != .null { if case .number = qty { out["qty"] = qty } else { out["qty"] = .bool(false) } }
         if out["originalName"] == out["filename"] { out["originalName"] = nil }
         return .object(out)
-    }
-
-    private static func isFile(_ row: JSONValue?) -> Bool {
-        if case .object(let f)? = row, case .string(let name)? = f["filename"] { return !name.isEmpty }
-        return false
-    }
-
-    /// How many files a print is made of, when its figures can't be used: 0
-    /// for one file or none (`lib/part-from-print-file.js` severalFiles). The
-    /// recorded figures and the shape are the FIRST file's, so a print of
-    /// several has none of its own yet: no weight, no time, no price.
-    static func severalFiles(_ row: JSONValue) -> Int {
-        guard case .object(let o) = row else { return 0 }
-        func name(_ f: JSONValue) -> JSONValue? { if case .object(let x) = f { return x["filename"] } else { return nil } }
-        var files: [JSONValue] = []
-        if case .array(let rows)? = o["files"] { files = rows.filter { isFile($0) } }
-        var n = files.count
-        if let source = o["sourceFile"], isFile(source), !files.contains(where: { name($0) == name(source) }) { n += 1 }
-        return n > 1 ? n : 0
     }
 
     /// Every model the Mac's library shows, slimmed. A model put aside on the
@@ -221,7 +202,7 @@ enum LibraryCopy {
         // shape are the old file's, and the Mac sends none of them (#2077).
         let stale = figuresStale(row)
         // Nor the first file's as the whole print's.
-        let files = severalFiles(row)
+        let files = SeveralFiles.count(row)
         let parsed: [String: JSONValue] = stale || files > 0 ? [:] : { if case .object(let p)? = o["parsed"] { return p } else { return [:] } }()
         var shaped: [String: JSONValue] = [:]
         for key in ["id", "folder", "category", "tags", "material", "favorite", "timesPrinted", "lastPrinted", "testedNotes"] {
@@ -291,7 +272,7 @@ enum LibraryCopy {
 
     static func figures(_ row: JSONValue, plate: Int?, engine: KhaytEngine,
                         settings: [String: JSONValue], orders: [JSONValue]) async -> Figures? {
-        guard case .object(var o) = row, !figuresStale(row), severalFiles(row) == 0 else { return nil }
+        guard case .object(var o) = row, !figuresStale(row), SeveralFiles.count(row) == 0 else { return nil }
         // One plate: the record as the shared rule reads it, with that plate's
         // own figures in place of the whole file's — the Mac's `modelPart`.
         if let plate {

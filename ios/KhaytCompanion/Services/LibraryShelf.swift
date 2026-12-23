@@ -156,8 +156,8 @@ final class LibraryShelf: @unchecked Sendable {
     }
 
     /// How many files the model is made of when that is several; 0 for one,
-    /// and for a model this version's copy does not hold (`LibraryCopy.
-    /// severalFiles`). The last version's copy lists no files.
+    /// and for a model this version's copy does not hold
+    /// (`SeveralFiles.count`). The last version's copy lists no files.
     func severalFiles(_ id: String, of book: CompanionBook) async throws -> Int {
         try await run {
             guard book.hasLibrary, let stamp = Stamp(book.libraryURL) else { self.several = nil; return 0 }
@@ -172,7 +172,7 @@ final class LibraryShelf: @unchecked Sendable {
     private func noteSeveral(_ rows: [JSONValue], _ stamp: Stamp) {
         var files: [String: Int] = [:]
         for row in rows {
-            let n = LibraryCopy.severalFiles(row)
+            let n = SeveralFiles.count(row)
             if n > 0, let id = LibraryCopy.id(row) { files[id] = n }
         }
         several = (stamp, files)

@@ -59,7 +59,7 @@ final class LibraryCopyTests: XCTestCase {
             guard case .object(let c) = one, case .string(let name)? = c["name"], let rec = c["rec"],
                   case .number(let files)? = c["files"], case .object(let phone)? = c["phone"],
                   case .object(let quote)? = c["quote"], let row = LibraryCopy.slim(rec) else { return XCTFail("a case the test cannot read") }
-            XCTAssertEqual(Double(LibraryCopy.severalFiles(row)), files, name)
+            XCTAssertEqual(Double(SeveralFiles.count(row)), files, name)
             let item = try XCTUnwrap(LibraryCopy.item(row), name)
             func number(_ v: JSONValue?) -> Double? { if case .number(let n)? = v { return n } else { return nil } }
             XCTAssertEqual(item.files.map(Double.init), number(phone["files"]), name)
@@ -111,7 +111,7 @@ final class LibraryCopyTests: XCTestCase {
             XCTAssertEqual(LibraryCopy.slimFile(file), file)
         }
         // A list that is not one breaks nothing.
-        XCTAssertEqual(LibraryCopy.severalFiles(try record(#"{"id":"x","files":{"filename":"a"}}"#)), 0)
+        XCTAssertEqual(SeveralFiles.count(try record(#"{"id":"x","files":{"filename":"a"}}"#)), 0)
         XCTAssertNotNil(LibraryCopy.item(try XCTUnwrap(LibraryCopy.slim(try record(#"{"id":"x","name":"X","files":"soon"}"#)))))
     }
 

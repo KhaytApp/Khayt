@@ -4631,7 +4631,7 @@ final class KhaytAPIClient: ObservableObject {
         let settings: [String: JSONValue] = { if case .object(let o)? = store["settings"] { return o } else { return [:] } }()
         let orders: [JSONValue] = { if case .array(let r)? = store["printLog"] { return r } else { return [] } }()
         let refused = { (why: String) in ModelEstimate.refusedHere(why) }
-        let files = LibraryCopy.severalFiles(row)
+        let files = SeveralFiles.count(row)
         if files > 0 { return .refusedHere("several-files", files: files) }
         guard let figures = await LibraryCopy.figures(row, plate: plate, engine: engine, settings: settings, orders: orders)
         else { return refused("no-numbers") }

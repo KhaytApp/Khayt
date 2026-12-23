@@ -341,7 +341,7 @@ final class CloudSyncTests: XCTestCase {
         (s, pulled) = try await sync().pull(s)
         guard case .whole = pulled else { return XCTFail("the last copy pulled warm: \(pulled)") }
         let row = try XCTUnwrap(book.library()?.first)
-        XCTAssertEqual(LibraryCopy.severalFiles(row), 2)
+        XCTAssertEqual(SeveralFiles.count(row), 2)
         XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
         (_, pulled) = try await sync().pull(s)
         XCTAssertEqual(pulled, .changes(0), "once")
