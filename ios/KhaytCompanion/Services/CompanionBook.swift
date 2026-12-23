@@ -390,7 +390,10 @@ struct CompanionBook {
 
     var hasLibrary: Bool { FileManager.default.fileExists(atPath: libraryURL.path) }
 
+    /// The whole copy, decoded: seconds of work for a large shop. A screen
+    /// asks `LibraryShelf`, which reads it once and off the main thread.
     func library() -> [JSONValue]? {
+        LibraryWork.note(.read)
         guard let data = try? Data(contentsOf: libraryURL) else { return nil }
         return try? JSONDecoder().decode([JSONValue].self, from: data)
     }
@@ -830,6 +833,7 @@ struct CompanionBook {
         // flight cannot write any of this back (#3029 review, `ShopGate`).
         ShopGate.forget {
             PhoneOutbound.forgotten()
+            LibraryShelf.shared.drop()
             // The baseline is a second full copy of the shop's records — same client
             // list, same prices. It goes with everything else.
             try? FileManager.default.removeItem(at: baselineURL)

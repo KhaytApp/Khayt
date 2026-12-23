@@ -165,7 +165,7 @@ final class LibraryFilterTests: XCTestCase {
                    try item("red-b", colours: ["#C0392B"], folder: "Home/Kitchen"),
                    try item("blue-top", colours: ["#2F6FDE"]),
                    try item("bare-top")]
-        let red = SampleLibrary.page(all, query: "", folder: "", filter: LibraryFilter(colours: ["red"]))
+        let red = LibraryIndex(all).page(query: "", folder: "", filter: LibraryFilter(colours: ["red"]))
         XCTAssertEqual(red.total, 0, "no red model is filed at the top itself")
         XCTAssertEqual(red.items, [])
         XCTAssertEqual(red.matchedTotal, 2)
@@ -173,7 +173,7 @@ final class LibraryFilterTests: XCTestCase {
         XCTAssertEqual(red.facets?.colour["red"], 2, "Red counts every red model under the top")
         XCTAssertEqual(red.folders, [LibraryFolder(path: "Home", name: "Home", count: 2)])
 
-        let nothing = SampleLibrary.page(all, query: "", folder: "", filter: LibraryFilter())
+        let nothing = LibraryIndex(all).page(query: "", folder: "", filter: LibraryFilter())
         XCTAssertEqual(nothing.facets?.colour["red"], 2, "nothing chosen: the whole library is counted")
         XCTAssertEqual(nothing.facets?.colour["blue"], 1)
         XCTAssertEqual(nothing.facets?.colour["none"], 1)
@@ -181,12 +181,12 @@ final class LibraryFilterTests: XCTestCase {
         XCTAssertEqual(nothing.unfilteredTotal, 4)
         XCTAssertEqual(nothing.total, 2, "only the two filed at the top are listed")
 
-        let home = SampleLibrary.page(all, query: "", folder: "Home", filter: LibraryFilter(colours: ["red"]))
+        let home = LibraryIndex(all).page(query: "", folder: "Home", filter: LibraryFilter(colours: ["red"]))
         XCTAssertEqual(home.total, 1)
         XCTAssertEqual(home.matchedTotal, 2, "Home and Home/Kitchen")
         XCTAssertEqual(home.unfilteredTotal, 2)
 
-        let search = SampleLibrary.page(all, query: "red", folder: "", filter: LibraryFilter(colours: ["red"]))
+        let search = LibraryIndex(all).page(query: "red", folder: "", filter: LibraryFilter(colours: ["red"]))
         XCTAssertEqual(search.total, 2, "a search reaches the whole library and lists what it finds")
         XCTAssertEqual(search.matchedTotal, search.total, "for a search the totals agree")
         XCTAssertEqual(search.unfilteredTotal, 2)

@@ -471,7 +471,7 @@ struct OrderDetailPage: View {
             printPhotos = api.printPhotos(orderId: order.id)
             energy = api.jobEnergy(orderId: order.id)
             heads = api.headFilament(orderId: order.id)
-            saleProblems = api.saleProblems(orderId: order.id)
+            saleProblems = await api.saleProblems(orderId: order.id)
             if isQuote { quoteState = await api.quoteState(orderId: order.id) }
             #if DEBUG
             // `-KhaytWASheet YES` with `-KhaytOpen order:<id>`: the sheet, for screenshots.

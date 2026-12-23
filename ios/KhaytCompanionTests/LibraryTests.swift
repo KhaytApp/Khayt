@@ -33,33 +33,33 @@ final class LibraryTests: XCTestCase {
     }
 
     func testSearchNeedsEveryWordIgnoringCaseAndDiacritics() {
-        let (folders, hits) = SampleLibrary.search(SampleLibrary.items, query: "abdulaziz RELIEF", folder: "")
+        let (folders, hits) = LibraryIndex(SampleLibrary.items).search(query: "abdulaziz RELIEF", folder: "")
         XCTAssertEqual(hits.map(\.id), ["PF-sample-king-1"])
         XCTAssertTrue(folders.isEmpty, "a search spans the whole library")
-        XCTAssertEqual(Set(SampleLibrary.search(SampleLibrary.items, query: "gift", folder: "Parts").1.map(\.id)),
+        XCTAssertEqual(Set(LibraryIndex(SampleLibrary.items).search(query: "gift", folder: "Parts").1.map(\.id)),
                        ["PF-sample-lantern", "PF-sample-dallah", "PF-sample-falcon"],
                        "tags and folder names both count, and the open folder does not narrow a search")
-        XCTAssertTrue(SampleLibrary.search(SampleLibrary.items, query: "lantern zebra", folder: "").1.isEmpty)
-        let accented = SampleLibrary.search(SampleLibrary.items, query: "SPÏRAL", folder: "").1
+        XCTAssertTrue(LibraryIndex(SampleLibrary.items).search(query: "lantern zebra", folder: "").1.isEmpty)
+        let accented = LibraryIndex(SampleLibrary.items).search(query: "SPÏRAL", folder: "").1
         XCTAssertEqual(accented.map(\.id), ["PF-sample-vase"])
     }
 
     func testAFolderListsItsOwnModelsAndCountsEverythingUnderASubFolder() {
-        let (top, here) = SampleLibrary.search(SampleLibrary.items, query: "", folder: "")
+        let (top, here) = LibraryIndex(SampleLibrary.items).search(query: "", folder: "")
         XCTAssertEqual(here.count, 7, "the models filed at the top are listed beside its folders")
         XCTAssertTrue(here.allSatisfy { $0.folder == nil })
         XCTAssertEqual(top.map(\.name), ["Gifts", "Home", "Parts", "Saudi Kings"])
         XCTAssertEqual(top.first { $0.path == "Home" }?.count, 2, "Home's own model and the one under Home/Lighting")
 
-        let (sub, homeItems) = SampleLibrary.search(SampleLibrary.items, query: "", folder: "Home")
+        let (sub, homeItems) = LibraryIndex(SampleLibrary.items).search(query: "", folder: "Home")
         XCTAssertEqual(homeItems.map(\.id), ["PF-sample-vase"], "only what is filed directly here")
         XCTAssertEqual(sub, [LibraryFolder(path: "Home/Lighting", name: "Lighting", count: 1)])
-        XCTAssertTrue(SampleLibrary.search(SampleLibrary.items, query: "", folder: "Hom").0.isEmpty,
+        XCTAssertTrue(LibraryIndex(SampleLibrary.items).search(query: "", folder: "Hom").0.isEmpty,
                       "a folder is a path, not a prefix")
     }
 
     func testFavouritesComeFirst() {
-        let gifts = SampleLibrary.search(SampleLibrary.items, query: "", folder: "Gifts").1
+        let gifts = LibraryIndex(SampleLibrary.items).search(query: "", folder: "Gifts").1
         XCTAssertEqual(gifts.map(\.name), ["Dallah coffee pot", "Falcon hood"])
         XCTAssertTrue(gifts[0].favorite)
     }
