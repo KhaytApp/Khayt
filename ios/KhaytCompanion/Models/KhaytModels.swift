@@ -436,6 +436,15 @@ struct NewOrderDraft: Hashable {
     /// The saved customer this order is for, when one was picked — so the
     /// customer's terms, prices and currency follow the order.
     var clientId: String?
+
+    /// The name of a quote whose price is for several pieces: "Lantern × 5",
+    /// or just the name for one. A long name is shortened, not the count, to
+    /// what `createOrder` sends a computer.
+    static func project(_ name: String, pieces: Int) -> String {
+        guard pieces > 1 else { return name }
+        let count = " × \(pieces)"
+        return name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(InputLimits.maxMaterial - count.count) + count
+    }
 }
 
 /// Inbound job request from `/api/waiting-list` (the intake funnel).

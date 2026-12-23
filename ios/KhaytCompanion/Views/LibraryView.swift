@@ -410,9 +410,12 @@ struct LibraryItemPage: View {
                               qty: qty, material: item.material)
     }
 
-    private var draft: NewOrderDraft {
+    private var draft: NewOrderDraft { Self.draft(item, qty: qty, answer: answer) }
+
+    /// The quote, named with how many pieces its price is for.
+    static func draft(_ item: LibraryItem, qty: Int, answer: KhaytAPIClient.ModelEstimate?) -> NewOrderDraft {
         var d = NewOrderDraft()
-        d.project = item.name
+        d.project = NewOrderDraft.project(item.name, pieces: answer?.qty ?? qty)
         d.isQuote = true
         if let p = answer?.price { d.price = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), p) }
         return d
