@@ -91,21 +91,6 @@ enum LibraryCopy {
         return ids
     }
 
-    /// Fold a pull's changes into the copy, by the sync's own rule. A pull
-    /// that names no model leaves the file alone, and one that does hands the
-    /// engine those models only, not the whole library: each pull used to
-    /// rebuild and rewrite all of it, whatever had changed.
-    static func fold(_ payloads: [[String: JSONValue]], into book: CompanionBook, engine: KhaytEngine) async throws {
-        let ids = touched(payloads)
-        guard !ids.isEmpty, let rows = try await OffMain.run({ book.library() }) else { return }
-        let before = rows.filter { id($0).map(ids.contains) ?? false }
-        let folded = try await engine.foldDeltas(base: ["printFiles": .array(before), "tombstones": .array([])],
-                                                 deltas: payloads.map { CloudSync.within(["printFiles"], $0) })
-        let after = slimAll(folded.store["printFiles"])
-        guard after != before else { return }
-        try await OffMain.run { try book.replaceLibrary(merged(rows, touched: ids, after: after)) }
-    }
-
     /// `rows` with the touched models as they are now: each where it stood,
     /// the deleted ones gone, the new ones at the end.
     static func merged(_ rows: [JSONValue], touched: Set<String>, after: [JSONValue]) -> [JSONValue] {
@@ -121,7 +106,7 @@ enum LibraryCopy {
         return out
     }
 
-    private static func id(_ row: JSONValue) -> String? {
+    static func id(_ row: JSONValue) -> String? {
         if case .object(let o) = row, case .string(let id)? = o["id"] { return id }
         return nil
     }

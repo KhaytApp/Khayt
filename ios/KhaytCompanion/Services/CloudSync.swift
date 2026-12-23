@@ -360,7 +360,7 @@ struct CloudSync {
         // not the baseline would read as this phone's own, and be sent back.
         if case .unreadable = book.readBaseline() { throw CompanionBook.Failure.baselineUnreadable }
         // The library copy takes the same changes, by the same rule.
-        try? await LibraryCopy.fold(payloads, into: book, engine: engine)
+        try? await Self.foldLibrary(payloads, into: book, engine: engine)
         // Into the book, where edits made here win or lose by rev as usual —
         // swapped in only if nothing was written here while the engine folded.
         // See `CompanionBook.swap`.
@@ -590,6 +590,21 @@ struct CloudSync {
     /// The collections a cloud change may fold into the phone's book.
     nonisolated static func foldable(owner: Bool) -> Set<String> {
         Set(BookScope.collections(owner: owner).map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
+    }
+
+    /// Fold a pull's changes into the copy, by the sync's own rule. A pull
+    /// that names no model leaves the file alone, and one that does hands the
+    /// engine those models only, not the whole library: each pull used to
+    /// rebuild and rewrite all of it, whatever had changed.
+    static func foldLibrary(_ payloads: [[String: JSONValue]], into book: CompanionBook, engine: KhaytEngine) async throws {
+        let ids = LibraryCopy.touched(payloads)
+        guard !ids.isEmpty, let rows = try await OffMain.run({ book.library() }) else { return }
+        let before = rows.filter { LibraryCopy.id($0).map(ids.contains) ?? false }
+        let folded = try await engine.foldDeltas(base: ["printFiles": .array(before), "tombstones": .array([])],
+                                                 deltas: payloads.map { within(["printFiles"], $0) })
+        let after = LibraryCopy.slimAll(folded.store["printFiles"])
+        guard after != before else { return }
+        try await OffMain.run { try book.replaceLibrary(LibraryCopy.merged(rows, touched: ids, after: after)) }
     }
 
     /// A delta payload with only the changes and deletes to `collections`.

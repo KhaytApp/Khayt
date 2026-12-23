@@ -152,7 +152,7 @@ final class LibraryShelfTests: XCTestCase {
     func testAPullThatNamesNoModelLeavesTheCopyAlone() async throws {
         try book.replaceLibrary(Self.rows(50))
         let before = try FileManager.default.attributesOfItem(atPath: book.libraryURL.path)[.systemFileNumber] as? Int
-        try await LibraryCopy.fold([try payload(#"{"deltas":[{"collection":"clients","record":{"id":"PF-1","rev":2}}],"tombstones":[{"collection":"printLog","id":"PF-2","rev":3}]}"#)],
+        try await CloudSync.foldLibrary([try payload(#"{"deltas":[{"collection":"clients","record":{"id":"PF-1","rev":2}}],"tombstones":[{"collection":"printLog","id":"PF-2","rev":3}]}"#)],
                                    into: book, engine: try KhaytEngine())
         XCTAssertEqual(seen.count(.read), 0)
         XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: book.libraryURL.path)[.systemFileNumber] as? Int, before)
@@ -172,7 +172,7 @@ final class LibraryShelfTests: XCTestCase {
          "tombstones":[{"collection":"printFiles","id":"PF-8","rev":2,"deletedAt":"2026-12-01T00:00:00Z"}]}
         """#), try payload(#"{"deltas":[{"collection":"printFiles","record":{"id":"PF-new","rev":2,"name":"Added, then named"}}]}"#)]
         let whole = try await engine.foldDeltas(base: ["printFiles": .array(rows), "tombstones": .array([])], deltas: changes)
-        try await LibraryCopy.fold(changes, into: book, engine: engine)
+        try await CloudSync.foldLibrary(changes, into: book, engine: engine)
         let now = try XCTUnwrap(book.library())
         XCTAssertEqual(now, LibraryCopy.slimAll(whole.store["printFiles"]))
         XCTAssertEqual(now.count, 59, "one added, one deleted, one archived")
