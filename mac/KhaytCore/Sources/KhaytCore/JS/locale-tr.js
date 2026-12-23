@@ -901,6 +901,7 @@
   "pf.fill_slicer": "dilimleyiciden ağırlık ve süre",
   "pf.fill_setup": "kurulumdan malzeme ve katman yüksekliği",
   "pf.fill_missing": "hâlâ gerekli",
+  "pf.several_files": "Bu baskı {n} dosyadan oluşuyor ve Khayt bunları henüz toplayamıyor. Hepsi için toplam ağırlığı ve süreyi girin.",
   "pf.fill_none": "Bu dosyada dilimleyici verisi de kayıtlı kurulum da yok — henüz doldurulacak bir şey yok.",
   "common.unexpected_error": "Bir sorun oluştu ve bu işlem yarıda kaldı",
   "common.copy": "Kopyala",

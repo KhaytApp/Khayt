@@ -305,7 +305,7 @@ extension Shop {
         for f in files {
             t.count += 1
             t.bytes += f.size ?? 0
-            let e = estimates[f.id]
+            let e = f.severalFiles > 0 ? nil : estimates[f.id]
             let mins = f.parsed?.printTimeMins ?? 0
             let h = mins > 0 ? mins / 60 : (e?.hours ?? 0)
             let g = (f.parsed?.filamentGrams ?? 0) > 0 ? (f.parsed?.filamentGrams ?? 0) : (e?.grams ?? 0)

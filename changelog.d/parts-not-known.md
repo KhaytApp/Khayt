@@ -1,0 +1,1 @@
+- A print made of several files (a figure in twelve pieces, or a zip kept as one print) was priced, weighed and timed as its first file alone. Khayt now says that it can't add the files up yet and asks for the weight and time of all of them. What you typed yourself stays, and saved quotes, orders and invoices don't change.

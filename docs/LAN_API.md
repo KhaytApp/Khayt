@@ -591,6 +591,10 @@ outside the range it is good for — the phone shows a warning) and `missing`.
   true`; otherwise the file in the vault is measured.
 - `plate=N` prices that plate's recorded figures (`parsed.plates[index == N]`);
   a plate with none is 200 `no-numbers` — the whole file is not measured for one plate.
+- A model of **several files** is 200 `several-files` with `files` (how many), for a
+  plate too: the book has the first file's figures only, and the first is not
+  measured for the rest. In the list such a model carries `files`, null figures, no
+  `plates` and `estimable: false`. The desktop does this; the Mac follows.
 - On every refusal `price`, `grams` and `hours` are null and `exact` is false.
 
 Refusals: **404** `{"ok":false,"reason":"not-found"}` (no such model or plate),

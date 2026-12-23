@@ -4202,7 +4202,7 @@ function openProductEditor(productId = null) {
         Object.assign(part, patch.fields);
         // Say what was filled AND what was not. A silent partial fill leaves
         // zeros that look like numbers somebody typed.
-        toast(KhaytPartFromPrintFile.describe(patch, t), Object.keys(patch.from).length ? 'success' : 'info', 6000);
+        toast(KhaytPartFromPrintFile.describe(patch, t), Object.keys(patch.from).length && !patch.files ? 'success' : 'info', 6000);
         refreshParts();
       });
       modal.addEventListener('change', (e) => {
@@ -4231,7 +4231,9 @@ function openProductEditor(productId = null) {
           const patch = KhaytPartFromPrintFile.partPatch(rec, null);
           const { applied, kept } = KhaytPartFromPrintFile.autoFill(part, patch);
           const numbers = applied.filter((k) => k === 'printWeight' || k === 'printTime');
-          if (numbers.length) {
+          if (patch.files && !(num(part.printWeight) > 0 && num(part.printTime) > 0)) {
+            toast(KhaytPartFromPrintFile.describe(patch, t), 'info', 6000);
+          } else if (numbers.length) {
             const keptNote = kept.length ? ' ' + (t('pe.fill_kept') || 'Your own values were kept.') : '';
             toast((t('pe.filled_from_file') || 'Weight and time filled in from the file.') + keptNote, 'success', 5000);
           } else if (patch && patch.missing && patch.missing.length && !kept.length) {

@@ -902,6 +902,7 @@
   "pf.fill_slicer": "peso e tempo do fatiador",
   "pf.fill_setup": "material e altura de camada da configuração",
   "pf.fill_missing": "ainda falta",
+  "pf.several_files": "Esta impressão tem {n} arquivos, e o Khayt ainda não consegue somá-los. Informe o peso e o tempo de todos juntos.",
   "pf.fill_none": "Esse arquivo não tem dados do fatiador nem configuração registrada — nada para preencher ainda.",
   "common.unexpected_error": "Algo deu errado e esta ação parou no meio",
   "common.copy": "Copiar",

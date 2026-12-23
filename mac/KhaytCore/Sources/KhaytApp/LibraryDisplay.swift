@@ -261,7 +261,7 @@ extension Shop {
         let memo = libraryMemo
         refreshFactsMemo()
         if let known = memo.facts[file.id] { return known }
-        let e = LibraryFacts.usable(estimates[file.id], tooBigEverywhere: tooBigForEveryModelMachine(file))
+        let e = LibraryFacts.usable(estimate(of: file), tooBigEverywhere: tooBigForEveryModelMachine(file))
         let made = LibraryFacts.of(file, estimate: e.map { ($0.grams, $0.hours) },
                                    price: memo.prices[file.id])
         memo.facts[file.id] = made
