@@ -38,7 +38,7 @@ function sevenPlates() {
 const itemsOf = (buf) => [...openZip(buf).file('3D/3dmodel.model').toString('utf8').matchAll(/<item objectid="(\d+)" transform="([^"]+)"/g)]
   .map((m) => ({ id: +m[1], x: +m[2].split(' ')[9], y: +m[2].split(' ')[10] }));
 
-test('seven plates on the U1: every part keeps its place on its own plate, Orca\'s 3-column grid', () => {
+test('seven plates on the U1: every plate goes to the middle of the bigger bed, Orca\'s 3-column grid', () => {
   const r = convert(sevenPlates(), { targetId: 'snapmaker-u1' });
   const got = itemsOf(r.buffer);
   const seen = {};
@@ -46,12 +46,14 @@ test('seven plates on the U1: every part keeps its place on its own plate, Orca\
     const k = it.id - 1, col = k % 3, row = Math.floor(k / 3);
     const nth = seen[it.id] = (seen[it.id] || 0) + 1;
     const want = [nth === 2 ? 200 : 40, 60];
-    // relative to the U1 plate's origin: the same as on the Bambu bed
-    assert.ok(Math.abs(it.x - col * U1 * 1.2 - want[0]) < 1e-6, `plate ${k + 1} x (${it.x})`);
-    assert.ok(Math.abs(it.y + row * U1 * 1.2 - want[1]) < 1e-6, `plate ${k + 1} y (${it.y})`);
+    // relative to the U1 plate's origin: as on the Bambu bed, moved by the difference of the centres
+    // (128,128 to 135.5,136; Turki, Dec 23 2026)
+    assert.ok(Math.abs(it.x - col * U1 * 1.2 - want[0] - 7.5) < 1e-6, `plate ${k + 1} x (${it.x})`);
+    assert.ok(Math.abs(it.y + row * U1 * 1.2 - want[1] - 8) < 1e-6, `plate ${k + 1} y (${it.y})`);
   }
   assert.equal(got.length, 8);
-  assert.equal(r.report.platesRetiled, 7, 'every item but plate 1\'s moved');
+  assert.equal(r.report.platesRetiled, 8, 'every item moved');
+  assert.deepEqual(r.report.centred, { shift: [7.5, 8], plates: [1, 2, 3, 4, 5, 6, 7] });
 });
 
 test('the same bed, or a single plate: nothing moves', () => {
