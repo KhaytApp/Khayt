@@ -80,6 +80,8 @@ extension Shop {
     /// The same, on the machine's row as the book holds it.
     func phoneStartGate(_ row: [String: JSONValue], id: Machine.ID, now: Date) -> String? {
         var live: [String: JSONValue] = [:]
+        // What was heard from the printer this record USED to be says nothing here.
+        if let held = machines.first(where: { $0.id == id }) { printers.forgetIfOther(id, held.identity, shop: self) }
         // When the printer last did anything (`bedChangedAt`): the clear must be later.
         if let changed = printers.bedChangedAt(id) { live["lastActivityAt"] = .number(changed.timeIntervalSince1970 * 1000) }
         if let seen = printers.readings[id], let state = seen.status?.state,
