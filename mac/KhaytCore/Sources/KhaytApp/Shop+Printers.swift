@@ -191,6 +191,7 @@ extension Shop {
                     guard case .object(let m) = rows[i],
                           case .string(let id)? = m["id"], id == machineId else { continue }
                     var next = record
+                    MachineIdentity.keepBedClear(was: m, next: &next)
                     StoreWriter.stamp(&next)
                     rows[i] = .object(next)
                 }
@@ -1257,6 +1258,10 @@ extension Shop {
         if edited.refused != nil { throw MachineRefused.needName }
         guard case .object(var fields)? = edited.machine else { return was }
         if let at {
+            // Another printer behind this record: its "Bed is clear" was said of
+            // the old one. Against the finished record, because a picked model
+            // is applied before the shared edit.
+            if let was { MachineIdentity.keepBedClear(was: was, next: &fields) }
             StoreWriter.stamp(&fields)
             floor[at] = .object(fields)
         } else {
