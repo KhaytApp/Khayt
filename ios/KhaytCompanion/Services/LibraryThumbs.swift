@@ -21,7 +21,10 @@ actor LibraryThumbs {
     /// Bytes on disk, counted once and then kept up to date.
     private var used: Int?
 
-    init(directory: URL? = nil, budget: Int = 80_000_000) {
+    /// 200 MB: 18,100 pictures of a real shop come to about 132 MB. At 80 MB
+    /// half of them were thrown away and fetched again twice a day, for ever
+    /// (library review, Dec 23 2026).
+    init(directory: URL? = nil, budget: Int = 200_000_000) {
         self.directory = directory ?? fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("LibraryThumbs", isDirectory: true)
         self.budget = budget
@@ -32,7 +35,7 @@ actor LibraryThumbs {
     /// A small copy of a picture, for keeping: at most `maxPixel` on its long
     /// side, as JPEG. A 3MF's own picture is often 512 px or more of PNG, and
     /// the library rows draw it at 52 and 112 points; at 320 px a few thousand
-    /// models fit the budget. Nil when ImageIO cannot read it.
+    /// models fit the budget: about 7 KB each. Nil when ImageIO cannot read it.
     nonisolated static func shrink(_ data: Data, maxPixel: Int = 320) -> Data? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -42,7 +45,7 @@ actor LibraryThumbs {
               ] as CFDictionary) else { return nil }
         let out = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.75] as CFDictionary)
+        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.6] as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { return nil }
         return out as Data
     }
@@ -62,6 +65,14 @@ actor LibraryThumbs {
         // Seen now: the last to be dropped.
         setDate(url, Self.seenKey, now)
         return (data, now.timeIntervalSince(sent))
+    }
+
+    /// Whether the walk that keeps the whole library may add another picture
+    /// (`keepAllLibraryPictures`). It stops where `trim` stops, so it never
+    /// pushes out a picture someone looked at, nor one it fetched itself.
+    var hasRoom: Bool {
+        if used == nil { used = total() }
+        return (used ?? 0) < budget * 9 / 10
     }
 
     /// Which of these models have a picture here.
