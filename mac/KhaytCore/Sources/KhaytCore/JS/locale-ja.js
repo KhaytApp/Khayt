@@ -1634,6 +1634,7 @@
   "mach.scan_none": "このネットワークにプリンターが見つかりません。",
   "mach.scan_use": "使用",
   "mach.scan_applied": "検出したプリンターから入力しました。",
+  "mach.code_needed": "新しいプリンターのアクセスコードまたはキーを入力してください。前のプリンターのものは削除しました。",
   "mach.scan_no_adapter": "検出しましたが、Khayt はこの機種にまだ接続できません",
   "mach.scan_moved": "同じプリンター、新しいアドレス",
   "mach.moved_found": "{host} で見つかりました — アドレスが変わりました",

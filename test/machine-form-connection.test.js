@@ -143,3 +143,74 @@ test('the book read again, by a sync, a restore or another shop, asks whether th
   const boot = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-boot.js'), 'utf8');
   assert.match(boot, /notePrinterPolling\(\)/, 'boot says what it started with');
 });
+
+/** The code, key and card the saved printer holds. */
+const held = () => { const a = globalThis.machines[0].printerApi; return [a.accessCode, a.apiKey, a.mac]; };
+
+test("another printer picked from the scan does not get the old one's code or key, and the form says so", async () => {
+  for (const found of [
+    { name: 'P1S', connection: 'bambu', host: '192.0.2.50', serial: 'SERIAL2' },
+    { name: 'P1S', connection: 'bambu', host: '192.0.2.10', serial: 'SERIAL2' },
+    { name: 'Voron', connection: 'moonraker', host: '192.0.2.51', port: 7125 },
+  ]) {
+    await form(async ({ save }) => {
+      globalThis.machines[0].printerApi.apiKey = 'key';
+      await pick([found]);
+      assert.equal(document.getElementById('machApiAccessCode').value, '');
+      assert.ok(document.getElementById('machScanStatus').textContent.includes(t('mach.code_needed')), found.host);
+      await save();
+      assert.deepEqual(held(), ['', '', undefined], found.host + ' ' + found.serial);
+    });
+  }
+});
+
+test('the code typed for the new printer is saved', () => form(async ({ type, save }) => {
+  await pick([{ name: 'P1S', connection: 'bambu', host: '192.0.2.50', serial: 'SERIAL2' }]);
+  type('machApiAccessCode', 'new');
+  await save();
+  assert.deepEqual(held(), ['new', '', undefined]);
+}));
+
+test('the same printer announced at its new address keeps its code', () => form(async ({ save }) => {
+  await pick([{ name: 'P1S', connection: 'bambu', host: '192.0.2.50', serial: 'serial1' }]);
+  assert.ok(!document.getElementById('machScanStatus').textContent.includes(t('mach.code_needed')));
+  await save();
+  assert.equal(held()[0], 'code');
+}));
+
+test('an address typed, then the printer there picked with no serial, is still another printer', () => form(async ({ type, save }) => {
+  type('machApiHost', '192.0.2.51');
+  await pick([{ name: 'Voron', connection: 'moonraker', host: '192.0.2.51', port: 7125 }]);
+  await save();
+  assert.deepEqual(held(), ['', '', undefined]);
+  assert.equal(globalThis.machines[0].printerApi.serial, '');
+}));
+
+test('a typed address keeps the code and drops the network card; with another serial the code goes too', async () => {
+  await form(async ({ type, save }) => {
+    type('machApiHost', '192.0.2.99');
+    await save();
+    assert.deepEqual(held(), ['code', '', undefined]);
+  });
+  await form(async ({ type, save }) => {
+    type('machApiHost', '192.0.2.99');
+    type('machApiSerial', 'SERIAL2');
+    await save();
+    assert.deepEqual(held(), ['', '', undefined]);
+  });
+  await form(async ({ type, save }) => {
+    type('machApiSerial', 'SERIAL2');
+    await save();
+    assert.deepEqual(held(), ['code', '', 'aa:bb:cc:dd:ee:ff'], 'a serial corrected at the same address');
+  });
+});
+
+test('a model changed on another computer restarts the polls', () => form(async () => {
+  let starts = 0;
+  window.hubAPI.startPrinterPolling = async () => { starts++; return {}; };
+  const M = globalThis.KhaytMachines;
+  M.refreshPrinterPolling();
+  globalThis.machines = [{ ...stored(), printerModelName: 'P1S' }];
+  M.printerPollingMayHaveChanged();
+  assert.equal(starts, 2);
+}));

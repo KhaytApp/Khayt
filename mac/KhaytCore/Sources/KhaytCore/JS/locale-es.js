@@ -1634,6 +1634,7 @@
   "mach.scan_none": "No se encontraron impresoras en esta red.",
   "mach.scan_use": "Usar",
   "mach.scan_applied": "Rellenado desde la impresora detectada.",
+  "mach.code_needed": "Introduce el código de acceso o la clave de la impresora nueva: se ha quitado el de la anterior.",
   "mach.scan_no_adapter": "Detectada, pero Khayt aún no puede conectarse a este modelo",
   "mach.scan_moved": "La misma impresora, dirección nueva",
   "mach.moved_found": "Encontrada en {host}: la dirección ha cambiado",
