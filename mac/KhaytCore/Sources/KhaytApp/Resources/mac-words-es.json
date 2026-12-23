@@ -269,6 +269,7 @@
  "mac.catalogue_add_folder": "Añadir esta carpeta al catálogo como un solo producto",
  "mac.catalogue_added_each": "Se añadieron {n} productos al catálogo, cada uno con el precio de su modelo. Abre uno para ajustarlo.",
  "mac.catalogue_skipped": "No se añadieron al catálogo porque falta el peso, el tiempo o el precio: {names}. Añade cada uno por separado para escribirlos.",
+ "mac.catalogue_untried": "Se detuvo ahí. Sin añadir: {names}.",
  "mac.category": "Categoría",
  "mac.category_example": "Arte mural",
  "mac.category_n_models": "Categorizar {n} modelos",

@@ -6197,6 +6197,7 @@ final class Words {
         "mac.catalogue_add_folder": ["en": "Add this folder to the catalogue as one product", "ar": "أضف هذا المجلد إلى الكتالوج كمنتج واحد"],
         "mac.catalogue_added_each": ["en": "Added {n} products to the catalogue, each priced from its model. Open one to adjust it.", "ar": "أُضيف {n} منتجات إلى الكتالوج، سُعّر كل منها من نموذجه. افتح أيًّا منها لتعديله."],
         "mac.catalogue_skipped": ["en": "Not added to the catalogue, because there is no weight, time or price for: {names}. Add each one on its own to type them in.", "ar": "لم تُضف إلى الكتالوج لعدم وجود وزن أو زمن أو سعر: {names}. أضف كلًّا منها على حدة لكتابتها."],
+        "mac.catalogue_untried": ["en": "Stopped there. Not added: {names}.", "ar": "توقف هنا. لم تُضف: {names}."],
         // A printer that changed address. Mac-only wording: the other app
         // words this on its machines page and does not share the strings.
         "mac.moved_find": ["en": "Find it on the network",
