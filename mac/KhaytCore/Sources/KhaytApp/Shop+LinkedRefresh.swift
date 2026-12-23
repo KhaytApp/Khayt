@@ -10,10 +10,21 @@ struct LinkedSeen: Codable, Sendable, Equatable {
     var version = 1
     var files: [String: LinkedRefresh.Seen] = [:]
 
-    nonisolated static let fileName = "mac-linked-seen.json"
+    /// Named by the computer: two Macs can open a book in one shared folder,
+    /// and each would drop the other's entries.
+    nonisolated static func fileName(_ computer: String = Shop.linkedComputerId()) -> String {
+        "mac-linked-seen-\(computer).json"
+    }
 
     nonisolated static func url(beside store: URL) -> URL {
-        store.deletingLastPathComponent().appending(path: fileName)
+        store.deletingLastPathComponent().appending(path: fileName())
+    }
+
+    /// At sign-out, and when a backup replaces the book: it holds the paths of
+    /// the shop's files, and what was seen was said of the book that went.
+    nonisolated static func forget(beside store: URL) {
+        // lock: system — this Mac's own notes beside the book, never the book or the shop's files.
+        try? FileManager.default.removeItem(at: url(beside: store))
     }
 
     /// Absent or unreadable: nothing seen yet, and every file is judged by the
@@ -40,6 +51,10 @@ extension Shop {
 
     /// Between the two looks at a file that is new or changed.
     nonisolated(unsafe) static var linkedSettlePause: Duration = .seconds(3)
+    /// Before the one more look at what was just read.
+    nonisolated(unsafe) static var linkedOnceMorePause: Duration = .seconds(60)
+    /// How many files are gone through before what was seen is saved.
+    nonisolated static let linkedSaveEvery = 200
 
     struct LinkedRefreshed: Sendable {
         /// Read again; pointed at their file's new place; left for the next look.
@@ -48,6 +63,8 @@ extension Shop {
         var fresh: [LibraryImport.Incoming] = []
         /// The new files as they were at the second look (`rememberLinked`).
         var settled: [String: LinkedRefresh.Seen] = [:]
+        /// The files read again, as they were.
+        var read: [LinkedRefresh.Seen] = []
     }
 
     /// Size, date and whether reading would download it: one lstat.
@@ -86,13 +103,15 @@ extension Shop {
         let isOnline = linkedIsOnline
         let linked = linkedFolders
         let mine = files.filter { $0.isLinked && !$0.inArchive && Self.linkedHere($0.externalPath, linked: linked) }
-        let several = Set(fileRows.compactMap { row -> String? in
-            guard case .object(let o) = row, case .array(let a)? = o["files"], a.count > 1 else { return nil }
-            return Self.recordId(row)
-        })
+        var several: Set<String> = [], dates: [String: Double] = [:]
+        for row in fileRows {
+            guard case .object(let o) = row, let id = Self.recordId(row) else { continue }
+            if case .array(let a)? = o["files"], a.count > 1 { several.insert(id) }
+            if case .number(let at)? = o["contentDate"] { dates[id] = at }
+        }
         let records = mine.map { f in
             LinkedRefresh.Record(id: f.id, path: f.externalPath ?? "", size: f.sourceFile?.size,
-                                 hash: f.contentHash, several: several.contains(f.id))
+                                 hash: f.contentHash, several: several.contains(f.id), date: dates[f.id])
         }
         let taken = files.compactMap(\.externalPath)
         let seenAt = LinkedSeen.url(beside: storeURL)
@@ -163,8 +182,21 @@ extension Shop {
         }
         for (id, s) in asBooked { seen.files[id] = s }
         let thumbs = Dictionary(mine.map { ($0.id, $0.thumbSource) }, uniquingKeysWith: { a, _ in a })
-        for id in due {
+        // Pictures wait here until the book has their figures (`placePictures`).
+        let waiting = FileManager.default.temporaryDirectory.appending(path: "khayt-reread-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: waiting) }
+        var readSeen: [String: LinkedRefresh.Seen] = [:]
+        let progress = ScanProgress(), checking = words.callIt("mac.linked_checking")
+        defer { libraryMoveProgress = nil }
+        for (n, id) in due.enumerated() {
             if stop.isStopped || Task.isCancelled { break }
+            if progress.due(n, of: due.count) { libraryMoveProgress = (n, due.count, checking) }
+            // Hours on a share when every date changed: kept as it goes, so
+            // quitting in the middle does not start it all again.
+            if n > 0, n % Self.linkedSaveEvery == 0, seen != looked.seen {
+                let sofar = seen
+                await PinWork.run(qos: .utility) { LinkedSeen.write(sofar, to: seenAt) }
+            }
             guard let r = byId[id], let s = settled[r.path] else { continue }
             let url = URL(fileURLWithPath: r.path)
             guard let hash = await PinWork.run(qos: .utility, { try? LibraryImport.contentHash(of: url) }) ?? nil else { continue }
@@ -172,17 +204,22 @@ extension Shop {
                 seen.files[id] = .init(path: r.path, size: s.size, mtimeMs: s.mtimeMs, hash: hash)
                 continue
             }
+            // Another computer read a newer copy, and this one has not reached
+            // here yet: write nothing, and wait for the file to change.
+            let here = LinkedRefresh.Seen(path: r.path, size: s.size, mtimeMs: s.mtimeMs, hash: hash)
+            if LinkedRefresh.behind(r, was: looked.seen.files[id], now: here) {
+                seen.files[id] = here
+                continue
+            }
             // The picture is written over only where it came from the file.
             let own = [nil, "", "embedded", "mesh"].contains(thumbs[id] ?? nil)
-            let pictures = own ? Self.vaultFolder(id, roots: roots)
-                : FileManager.default.temporaryDirectory.appending(path: "khayt-reread-\(UUID().uuidString)")
+            let pictures = waiting.appending(path: LibraryLocation.itemDirName(id))
             try? FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
-            defer { if !own { try? FileManager.default.removeItem(at: pictures) } }
             guard let read = try? await Self.readDownloaded(file: url, pictures: pictures, engine: engine),
                   // Written while it was being read: the next look has it.
                   let after = Self.linkedStat(r.path), after.size == s.size, after.mtimeMs == s.mtimeMs else { continue }
             reads[id] = Self.linkedRead(read, picture: own)
-            seen.files[id] = .init(path: r.path, size: s.size, mtimeMs: s.mtimeMs, hash: read.hash)
+            readSeen[id] = .init(path: r.path, size: s.size, mtimeMs: s.mtimeMs, hash: read.hash)
         }
 
         // ONE WRITE, judged again on the book as it is by then: a record
@@ -194,6 +231,15 @@ extension Shop {
                     Shop.applyLinkedRefresh(changes, moving, was: byId, to: &book)
                 }
                 out.changed = done.changed.count
+                out.read = Array(readSeen.values)
+                for (id, s) in readSeen { seen.files[id] = s }
+                // Only now: a write that was refused left the new file's
+                // picture beside the old one's figures.
+                let places = done.changed.compactMap { id -> (from: URL, to: URL)? in
+                    guard case .string(let name)? = changes[id]?["thumbFile"] else { return nil }
+                    return (waiting.appending(path: LibraryLocation.itemDirName(id)).appending(path: name), Self.vaultFolder(id, roots: roots).appending(path: name))
+                }
+                await PinWork.run(qos: .utility) { Shop.placePictures(places) }
                 // A new picture under the old name: a new key for the picture cache.
                 for id in done.changed {
                     libraryMemo.thumbGeneration[id, default: 0] += 1
@@ -204,11 +250,10 @@ extension Shop {
                 out.fresh.removeAll { done.moved.contains($0.url.standardizedFileURL.path) }
             } catch {
                 // Nothing written, so nothing seen: looked at again next time.
-                for id in reads.keys { seen.files[id] = looked.seen.files[id] }
                 Self.scanLog.error("linked files not refreshed: \(String(describing: error), privacy: .public)")
                 // Not indexed as new either: their record is still in the book.
-                let waiting = Set(moves.map(\.path))
-                out.fresh.removeAll { waiting.contains($0.url.standardizedFileURL.path) }
+                let unmoved = Set(moves.map(\.path))
+                out.fresh.removeAll { unmoved.contains($0.url.standardizedFileURL.path) }
             }
         }
         if seen != looked.seen {
@@ -220,9 +265,10 @@ extension Shop {
 
     /// What was just indexed, remembered as it was read, so a file replaced
     /// before the next look is noticed even at the same size.
-    func rememberLinked(_ indexed: [LibraryFile.ID], _ settled: [String: LinkedRefresh.Seen], storeURL: URL) async {
+    func rememberLinked(_ indexed: [LibraryFile.ID], _ settled: [String: LinkedRefresh.Seen],
+                        storeURL: URL) async -> [LinkedRefresh.Seen] {
         // lock: system — this Mac's own notes beside the book.
-        guard !indexed.isEmpty else { return }
+        guard !indexed.isEmpty else { return [] }
         let ids = Set(indexed)
         let new = files.filter { ids.contains($0.id) }.compactMap { f -> (String, LinkedRefresh.Seen)? in
             guard let p = f.externalPath, var s = settled[p] else { return nil }
@@ -235,6 +281,50 @@ extension Shop {
             for (id, s) in new { seen.files[id] = s }
             LinkedSeen.write(seen, to: url)
         }
+        return new.map(\.1)
+    }
+
+    /// ONE MORE LOOK, about a minute after files were read: a copier can give
+    /// a file its full size at once, and a share its date only when the file
+    /// is closed, so half a file can look finished for three seconds. One
+    /// lstat a file; when one is not as it was read, the pass runs once more.
+    func lookOnceMore(_ read: [LinkedRefresh.Seen], storeURL: URL) {
+        // lock: system — part of the linked pass, over folders the owner linked.
+        guard !read.isEmpty else { return }
+        linkedOnceMore?.cancel()
+        linkedOnceMore = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.linkedOnceMorePause)
+            guard !Task.isCancelled else { return }
+            let changed = await PinWork.run(qos: .utility) {
+                read.contains { was in
+                    guard let now = Shop.linkedStat(was.path), !now.dataless else { return false }
+                    return now.size != was.size || now.mtimeMs != was.mtimeMs
+                }
+            }
+            guard changed else { return }
+            while self?.libraryMoveBusy == true, !Task.isCancelled { try? await Task.sleep(for: .seconds(2)) }
+            guard let self, !Task.isCancelled, self.source.build?.storeURL == storeURL else { return }
+            await self.rescanLinkedFolders(byPerson: false, again: false)
+        }
+    }
+
+    /// The pictures of the records just written, each into its own folder.
+    nonisolated static func placePictures(_ places: [(from: URL, to: URL)]) {
+        // lock: system — a model's own picture, beside the figures just written with it.
+        for p in places {
+            do {
+                try FileManager.default.createDirectory(at: p.to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(contentsOf: p.from).write(to: p.to, options: .atomic)
+            } catch { scanLog.error("linked picture not placed: \(String(describing: error), privacy: .public)") }
+        }
+    }
+
+    /// What the file itself said of who made it, and the date of the file the
+    /// figures were read from: how a later pass tells the old file's designer
+    /// from one a person typed, and which of two computers' copies is newer.
+    nonisolated static func saidByFile(_ record: inout [String: JSONValue], designer: String?, licence: String?, mtimeMs: Double?) {
+        record["fromFile"] = .object(["source": .string(designer ?? ""), "licence": .string(licence ?? "")])
+        record["contentDate"] = mtimeMs.map(JSONValue.number)
     }
 
     /// A reading, by the record's own field names.
@@ -251,6 +341,7 @@ extension Shop {
         if picture { o["thumbFile"] = r.thumbFile.map(JSONValue.string) ?? .null }
         if let d = r.designer { o["source"] = .string(d) }
         if let l = r.licence { o["licence"] = .string(l) }
+        if let at = r.mtimeMs { o["mtimeMs"] = .number(at) }
         return o
     }
 

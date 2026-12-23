@@ -472,6 +472,9 @@ enum LibraryImport {
         if inPlace {
             record["autoGroup"] = .string(group ?? "")
             record["autoName"] = .string(name)
+            let dated = await offMain { Shop.linkedStat(source.path)?.mtimeMs } ?? nil
+            Shop.saidByFile(&record, designer: said?.designer, licence: said.flatMap { ModelLicence.fromFile($0.licence)?.id },
+                            mtimeMs: archive == nil ? dated : nil)
         }
         if !tags.isEmpty { record["tags"] = .array(tags.map(JSONValue.string)) }
         // THE PHOTO THAT CAME WITH IT, when there was one — see `ModelPhoto`.

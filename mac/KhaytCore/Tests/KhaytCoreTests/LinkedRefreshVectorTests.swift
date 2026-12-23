@@ -36,7 +36,7 @@ struct LinkedRefreshVectorTests {
             let got = LinkedRefresh.look(
                 records: Self.rows(c["records"]).map {
                     .init(id: Self.s($0["id"])!, path: Self.s($0["path"])!, size: Self.n($0["size"]), hash: Self.s($0["hash"]),
-                          several: $0["several"] == .bool(true))
+                          several: $0["several"] == .bool(true), date: Self.n($0["date"]))
                 },
                 files: Self.rows(c["files"]).map {
                     .init(path: Self.s($0["path"])!, size: Self.n($0["size"])!, mtimeMs: Self.n($0["mtimeMs"])!, online: $0["online"] == .bool(true))
@@ -61,6 +61,22 @@ struct LinkedRefreshVectorTests {
         #expect(all.count >= 6)
         for c in all {
             #expect(LinkedRefresh.settled(side(c["first"]), side(c["second"])) == (c["want"] == .bool(true)), "\(Self.s(c["name"]) ?? "")")
+        }
+    }
+
+    @Test("is the copy here the one that is behind")
+    func behind() throws {
+        func side(_ v: JSONValue?, path: String) -> LinkedRefresh.Seen? {
+            guard case .object(let o)? = v else { return nil }
+            return .init(path: Self.s(o["path"]) ?? path, size: Self.n(o["size"])!, mtimeMs: Self.n(o["mtimeMs"])!, hash: Self.s(o["hash"]))
+        }
+        let all = try Self.cases("behind")
+        #expect(all.count >= 18)
+        for c in all {
+            guard case .object(let r)? = c["record"], let path = Self.s(r["path"]), let now = side(c["now"], path: path) else { Issue.record("no record"); continue }
+            let record = LinkedRefresh.Record(id: "A", path: path, size: nil, hash: Self.s(r["hash"]), date: Self.n(r["date"]))
+            #expect(LinkedRefresh.behind(record, was: side(c["was"], path: path), now: now, platform: Self.platform(c)) == (c["want"] == .bool(true)),
+                    "\(Self.s(c["name"]) ?? "")")
         }
     }
 

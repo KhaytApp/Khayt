@@ -4546,6 +4546,7 @@ final class Words {
         "mac.linked_changed": ["en": "Changed files read again: {n}.", "ar": "ملفات تغيّرت وقُرئت من جديد: {n}."],
         "mac.linked_moved": ["en": "Moved or renamed files found again: {n}.", "ar": "ملفات نُقلت أو أُعيدت تسميتها وعُثر عليها: {n}."],
         "mac.linked_busy": ["en": "Still being copied, left for the next time Khayt looks: {n}.", "ar": "ما زالت قيد النسخ، وسيقرؤها خيط في المرة القادمة: {n}."],
+        "mac.linked_checking": ["en": "Checking linked files…", "ar": "جارٍ فحص الملفات المرتبطة…"],
         "mac.linked_regrouped": ["en": "Regrouped from their folders: {n}. Groups you set yourself were left alone.", "ar": "أُعيد تجميعها حسب مجلداتها: {n}. المجموعات التي اخترتها بنفسك بقيت كما هي."],
         "mac.linked_sort": ["en": "Sort linked folders…", "ar": "فرز المجلدات المرتبطة…"],
         "mac.linked_sort_help": ["en": "Find the prints in your linked folders and make each one a group, with its picture. Shows what would change before anything moves.", "ar": "يجد الطباعات في مجلداتك المرتبطة ويجعل كل طباعة مجموعة بصورتها. يعرض ما سيتغير قبل نقل أي شيء."],

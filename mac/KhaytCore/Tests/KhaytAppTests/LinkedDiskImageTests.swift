@@ -68,9 +68,9 @@ extension LibraryEditPerfTests {
     func realDrive(format: String) async throws {
         let disk = try await DiskImage(format: format)
         let pause = Shop.linkedSettlePause
-        Shop.linkedSettlePause = .milliseconds(200)
+        Self.linkedWaits(settle: .milliseconds(200))
         do { try await Self.onRealDrive(disk) } catch { Issue.record(error, "\(format)") }
-        Shop.linkedSettlePause = pause
+        Self.linkedWaits(settle: pause)
         await disk.remove()
         #expect(!disk.mounted)
     }
@@ -113,13 +113,13 @@ extension LibraryEditPerfTests {
             try LinkedScanTests.model(dragon, size: 30)
             try dated(dragon, 1_700_009_000)
             at = Shop.bookStamp(url)
-            Shop.linkedSettlePause = .seconds(4)
+            Self.linkedWaits(settle: .seconds(4))
             let scan = Task { await shop.rescanLinkedFolders() }
             try await Task.sleep(for: .milliseconds(1000))
             try await disk.detach(force: true)
             await scan.value
             #expect(Shop.bookStamp(url) == at, "a drive pulled out mid-look changed the book")
-            Shop.linkedSettlePause = .milliseconds(200)
+            Self.linkedWaits(settle: .milliseconds(200))
 
             // Back again: now it is read, on the same record.
             try await disk.attach()
@@ -142,7 +142,7 @@ extension LibraryEditPerfTests {
             let whole = MeshTests.binarySTL(MeshTests.boxFacets(17, 17, 17))
             try FileManager.default.createDirectory(at: slow.deletingLastPathComponent(), withIntermediateDirectories: true)
             try whole.prefix(200).write(to: slow)
-            Shop.linkedSettlePause = .milliseconds(600)
+            Self.linkedWaits(settle: .milliseconds(600))
             let looking = Task { await shop.rescanLinkedFolders() }
             let pen = try FileHandle(forWritingTo: slow)
             try pen.seekToEnd()

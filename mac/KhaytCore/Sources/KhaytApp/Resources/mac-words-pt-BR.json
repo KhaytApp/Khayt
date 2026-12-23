@@ -1476,6 +1476,7 @@
  "mac.linked_changed": "Arquivos alterados lidos novamente: {n}.",
  "mac.linked_moved": "Arquivos movidos ou renomeados encontrados novamente: {n}.",
  "mac.linked_busy": "Ainda sendo copiados, o Khayt lê na próxima vez: {n}.",
+ "mac.linked_checking": "Verificando os arquivos vinculados…",
  "mac.linked_regrouped": "Reagrupados a partir das pastas: {n}. Os grupos que você definiu foram mantidos.",
  "mac.linked_rescan": "Procurar novos modelos",
  "mac.linked_scanned": "{n} modelos indexados onde estão; {same} já estavam na biblioteca.",

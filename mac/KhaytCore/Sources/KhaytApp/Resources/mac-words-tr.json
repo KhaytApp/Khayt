@@ -1476,6 +1476,7 @@
  "mac.linked_changed": "Değişen ve yeniden okunan dosyalar: {n}.",
  "mac.linked_moved": "Taşınan veya adı değişen, yeniden bulunan dosyalar: {n}.",
  "mac.linked_busy": "Hâlâ kopyalanıyor, Khayt bir dahaki sefere okuyacak: {n}.",
+ "mac.linked_checking": "Bağlı dosyalar denetleniyor…",
  "mac.linked_regrouped": "Klasörlerinden yeniden gruplandı: {n}. Kendi ayarladığınız gruplara dokunulmadı.",
  "mac.linked_rescan": "Yeni modelleri ara",
  "mac.linked_scanned": "Olduğu yerde {n} model dizinlendi; {same} tanesi zaten kitaplıktaydı.",

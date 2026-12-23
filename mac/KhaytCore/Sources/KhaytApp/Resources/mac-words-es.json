@@ -1476,6 +1476,7 @@
  "mac.linked_changed": "Archivos modificados que se han vuelto a leer: {n}.",
  "mac.linked_moved": "Archivos movidos o renombrados que se han vuelto a encontrar: {n}.",
  "mac.linked_busy": "Aún se están copiando; Khayt los leerá la próxima vez: {n}.",
+ "mac.linked_checking": "Comprobando los archivos vinculados…",
  "mac.linked_regrouped": "Reagrupados según sus carpetas: {n}. Los grupos que definiste tú se dejaron como estaban.",
  "mac.linked_rescan": "Buscar modelos nuevos",
  "mac.linked_scanned": "Se indexaron {n} modelos donde están; {same} ya estaban en la biblioteca.",

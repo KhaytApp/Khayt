@@ -24,8 +24,8 @@ extension LibraryEditPerfTests {
         try LinkedScanTests.model(drive.appending(path: "Eggs/egg.stl"), size: 12)
         try dated(model, 1_700_000_000)
         let pause = Shop.linkedSettlePause
-        Shop.linkedSettlePause = .milliseconds(60)
-        defer { Shop.linkedSettlePause = pause }
+        Self.linkedWaits(settle: .milliseconds(60))
+        defer { Self.linkedWaits(settle: pause) }
         try await withLinkedBook([drive]) { shop, url in
             shop.linkedIsOnline = { _ in false }
             await shop.rescanLinkedFolders()
@@ -125,7 +125,7 @@ extension LibraryEditPerfTests {
             let whole = MeshTests.binarySTL(MeshTests.boxFacets(17, 17, 17))
             try FileManager.default.createDirectory(at: slow.deletingLastPathComponent(), withIntermediateDirectories: true)
             try whole.prefix(200).write(to: slow)
-            Shop.linkedSettlePause = .milliseconds(600)
+            Self.linkedWaits(settle: .milliseconds(600))
             let scan = Task { await shop.rescanLinkedFolders() }
             // Written to all through both looks.
             for n in 1...40 {
@@ -141,5 +141,104 @@ extension LibraryEditPerfTests {
             let hash = try #require(try LibraryImport.contentHash(of: slow))
             #expect(row["contentHash"] == .string(hash))
         }
+    }
+
+    /// The book as another computer left it: figures read from another copy.
+    static func readElsewhere(_ id: String, date: Double?, in url: URL) async throws {
+        try await StoreWriter.updateOffMain(storeURL: url, owns: { true }, whoHasIt: { nil }) { b in
+            var rows = Shop.rows(b, "printFiles")
+            for i in rows.indices {
+                guard case .object(var o) = rows[i], o["id"] == .string(id) else { continue }
+                o["contentHash"] = .string("read-elsewhere"); o["geometryKey"] = .string("shape-elsewhere")
+                o["contentDate"] = date.map(JSONValue.number)
+                rows[i] = .object(o)
+            }
+            b["printFiles"] = .array(rows)
+        }
+    }
+
+    @Test("two computers on one path: the one whose copy is behind writes nothing, and reads again when its file changes",
+          arguments: [1_700_009_000_000.0, nil] as [Double?])
+    func behindWritesNothing(date: Double?) async throws {
+        try await Self.withLinkedModel { shop, url, _, model in
+            let id = try #require(shop.files.first { $0.externalPath == model.standardizedFileURL.path }).id
+            #expect(try Self.linkedRows(url).first { $0["id"] == .string(id) }?["contentDate"] == .number(1_700_000_000_000))
+            try await Self.readElsewhere(id, date: date, in: url)
+            await shop.load(.store(.shipped))
+            let at = Shop.bookStamp(url)
+            await shop.rescanLinkedFolders()
+            #expect(Shop.bookStamp(url) == at, "the old copy was written over the newer figures")
+
+            // Nothing remembered, as on a computer that has just been linked.
+            LinkedSeen.forget(beside: url)
+            try LinkedScanTests.model(model, size: 20)
+            try Self.dated(model, 1_700_000_000)
+            await shop.rescanLinkedFolders()
+            #expect(Shop.bookStamp(url) == at, "never seen here, and not later than the figures")
+
+            // The drive has caught up: another file, later.
+            try LinkedScanTests.model(model, size: 30)
+            try Self.dated(model, 1_700_020_000)
+            await shop.rescanLinkedFolders()
+            let now = try #require(try Self.linkedRows(url).first { $0["id"] == .string(id) })
+            #expect(now["contentHash"] == .string(try #require(try LibraryImport.contentHash(of: model))))
+            #expect(now["contentDate"] == .number(1_700_020_000_000))
+        }
+    }
+
+    @Test("a file still written after it was read is read again a minute later")
+    func lookedAtOnceMore() async throws {
+        try await Self.withLinkedModel { shop, url, _, model in
+            let was = Shop.linkedOnceMorePause
+            Self.linkedWaits(onceMore: .milliseconds(500))
+            defer { Self.linkedWaits(onceMore: was) }
+            try LinkedScanTests.model(model, size: 30)
+            try Self.dated(model, 1_700_009_000)
+            await shop.rescanLinkedFolders()
+            try LinkedScanTests.model(model, size: 40)
+            try Self.dated(model, 1_700_009_900)
+            let hash = try #require(try LibraryImport.contentHash(of: model))
+            for _ in 0..<100 where try !Self.linkedRows(url).contains(where: { $0["contentHash"] == .string(hash) }) {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            await shop.linkedOnceMore?.value
+            #expect(try Self.linkedRows(url).contains { $0["contentHash"] == .string(hash) })
+        }
+    }
+
+    @Test("a write that is refused leaves the picture as it was, and the file is read at the next look")
+    func refusedKeepsThePicture() async throws {
+        try await Self.withLinkedModel { shop, url, drive, model in
+            let file = try #require(shop.files.first { $0.externalPath == model.standardizedFileURL.path })
+            let roots = try #require(shop.libraryRoots), engine = try #require(shop.engine)
+            let picture = Shop.vaultFolder(file.id, roots: roots).appending(path: try #require(file.thumbFile))
+            try Data("the old picture".utf8).write(to: picture)
+            try LinkedScanTests.model(model, size: 30)
+            try Self.dated(model, 1_700_009_000)
+            let stop = ScanStop()
+            let walked = Shop.linkedWalk([drive], skippingAll: roots.roots, known: Set(shop.files.compactMap(\.externalPath)),
+                                         settings: shop.settingsDict, knownNameSizes: LibraryImport.nameSizes(of: shop.files),
+                                         isOnline: { _ in false }, stop: stop)
+            let got = await shop.refreshLinked(walked, storeURL: url, engine: engine, owns: { false }, whoHasIt: { "another app" }, stop: stop)
+            #expect(got.changed == 0)
+            #expect(try Data(contentsOf: picture) == Data("the old picture".utf8))
+            await shop.rescanLinkedFolders()
+            #expect(try Data(contentsOf: picture) != Data("the old picture".utf8))
+        }
+    }
+
+    @Test("what this Mac saw is under its own name, and goes at sign-out and restore")
+    func seenIsThisMacs() throws {
+        #expect(LinkedSeen.fileName("mac-a") != LinkedSeen.fileName("mac-b"))
+        let folder = FileManager.default.temporaryDirectory.appending(path: "khayt-seen-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = folder.appending(path: "khayt-store.json")
+        LinkedSeen.write(LinkedSeen(), to: LinkedSeen.url(beside: store))
+        #expect(FileManager.default.fileExists(atPath: LinkedSeen.url(beside: store).path))
+        LinkedSeen.forget(beside: store)
+        #expect(!FileManager.default.fileExists(atPath: LinkedSeen.url(beside: store).path))
+        #expect(try CloudSignOutTests.source("Shop+Cloud.swift").contains("LinkedSeen.forget(beside: build.storeURL)"))
+        #expect(try CloudSignOutTests.source("Restore.swift").contains("LinkedSeen.forget(beside: build.storeURL)"))
     }
 }

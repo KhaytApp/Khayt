@@ -1476,6 +1476,7 @@
  "mac.linked_changed": "已重新读取有更改的文件：{n}。",
  "mac.linked_moved": "已重新找到移动或重命名的文件：{n}。",
  "mac.linked_busy": "仍在复制，Khayt 下次查看时读取：{n}。",
+ "mac.linked_checking": "正在检查链接的文件…",
  "mac.linked_regrouped": "已按文件夹重新分组：{n}。你自己设置的分组未受影响。",
  "mac.linked_rescan": "查找新模型",
  "mac.linked_scanned": "已就地索引 {n} 个模型；{same} 个已在模型库中。",

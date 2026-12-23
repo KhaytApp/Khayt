@@ -1476,6 +1476,7 @@
  "mac.linked_changed": "変更されたファイルを読み直しました：{n} 件。",
  "mac.linked_moved": "移動または名前変更されたファイルを見つけました：{n} 件。",
  "mac.linked_busy": "コピー中のため、次回の確認時に読み込みます：{n} 件。",
+ "mac.linked_checking": "リンクしたファイルを確認しています…",
  "mac.linked_regrouped": "フォルダから再グループ化しました：{n} 件。ご自身で設定したグループはそのままです。",
  "mac.linked_rescan": "新しいモデルを探す",
  "mac.linked_scanned": "その場所にある {n} 件のモデルを登録しました。{same} 件はすでにライブラリにありました。",

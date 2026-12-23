@@ -16,8 +16,10 @@ public enum LinkedRefresh {
     /// A linked record of this computer's, as the rule needs it.
     public struct Record: Sendable {
         public var id: String, path: String, size: Double?, hash: String?, several: Bool
-        public init(id: String, path: String, size: Double?, hash: String?, several: Bool = false) {
-            self.id = id; self.path = path; self.size = size; self.hash = hash; self.several = several
+        /// The date of the file the record's figures were read from (`contentDate`).
+        public var date: Double?
+        public init(id: String, path: String, size: Double?, hash: String?, several: Bool = false, date: Double? = nil) {
+            self.id = id; self.path = path; self.size = size; self.hash = hash; self.several = several; self.date = date
         }
     }
 
@@ -83,13 +85,18 @@ public enum LinkedRefresh {
             }
             if f.online || r.several { continue }
             if let was = remembered[r.id], key(was.path, platform) == key(r.path, platform) {
-                let same = was.size == f.size && abs(was.mtimeMs - f.mtimeMs) <= sameDateMs
-                    && (given(was.hash) ?? "") == (given(r.hash) ?? "")
+                // As this computer last saw it: when the book says another
+                // content, another computer read a newer copy (`behind`).
+                let same = was.size == f.size && sameDate(was.mtimeMs, f.mtimeMs)
+                    && !(given(was.hash) != nil && given(r.hash) == nil)
                 if !same { out.reread.append(r.id) }
                 continue
             }
-            // Never seen by this computer: the size is all the book can say.
-            if let booked = r.size, booked > 0, booked != f.size { out.reread.append(r.id) }
+            // Never seen by this computer: its size, and its date when the
+            // book has one.
+            let otherSize = r.size.map { $0 > 0 && $0 != f.size } ?? false
+            let otherDate = r.date.map { !sameDate($0, f.mtimeMs) } ?? false
+            if otherSize || otherDate { out.reread.append(r.id) }
             else { out.remember.append(r.id) }
         }
         out.fresh = files.filter { !known.contains(key($0.path, platform)) }.map(\.path)
@@ -101,6 +108,25 @@ public enum LinkedRefresh {
     public static func settled(_ first: (size: Double, mtimeMs: Double)?, _ second: (size: Double, mtimeMs: Double)?) -> Bool {
         guard let first, let second else { return false }
         return second.size > 0 && first.size == second.size && first.mtimeMs == second.mtimeMs
+    }
+
+    static func sameDate(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= sameDateMs }
+
+    /// Is the copy on THIS computer the one that is behind? Two computers can
+    /// have one path (a cloud folder, a share), and the one whose copy was old
+    /// wrote the old file's figures over the new one's. True: write nothing,
+    /// and wait for the file here to change. See lib/linked-refresh.js.
+    public static func behind(_ record: Record, was: Seen?, now: Seen, platform: LinkedFolderList.Platform = .mac) -> Bool {
+        guard let book = given(record.hash), now.hash != book else { return false }
+        let seen = was.flatMap { key($0.path, platform) == key(record.path, platform) ? $0 : nil }
+        let own = given(seen?.hash)
+        let changed = seen.map { s in
+            own.map { $0 != now.hash } ?? !(s.size == now.size && sameDate(s.mtimeMs, now.mtimeMs))
+        } ?? false
+        if seen != nil, !changed { return true }
+        if own == book { return false }
+        guard let read = record.date else { return !changed }
+        return now.mtimeMs - read <= sameDateMs
     }
 
     // MARK: - Moved or renamed
@@ -208,7 +234,24 @@ public enum LinkedRefresh {
             out["thumbFile"] = string(thumb).map(JSONValue.string) ?? .null
             out["thumbSource"] = string(thumb) == nil ? .null : .string("embedded")
         }
-        for k in ["source", "licence"] where string(rec[k]) == nil && string(read[k]) != nil { out[k] = read[k] }
+        put("contentDate", { if case .number? = read["mtimeMs"] { return read["mtimeMs"] }; return nil }())
+        // The designer and licence the OLD file named go with it when another
+        // model took its name; what a person typed stays. A record from before
+        // `fromFile` cannot tell them apart: they stay, to be checked.
+        let sameModel = measured != nil && string(rec["geometryKey"]) == measured
+        let said = object(rec["fromFile"])
+        var from: Row = [:], unsure: [String] = []
+        for k in ["source", "licence"] {
+            let has = string(rec[k]), next = string(read[k])
+            let files = has != nil && said != nil && has == string(said?[k])
+            if next != nil ? (has == nil || files) : (files && !sameModel) { out[k] = .string(next ?? "") }
+            else if has != nil, said == nil, !sameModel, has != next { unsure.append(k) }
+            from[k] = .string(next ?? (files && sameModel ? has ?? "" : ""))
+        }
+        out["fromFile"] = .object(from)
+        let still = (array(rec["provenanceUnsure"]) ?? []).compactMap(string).filter { string(rec[$0]) != nil && out[$0] == rec[$0] }
+        let check = still + unsure.filter { !still.contains($0) }
+        put("provenanceUnsure", check.isEmpty ? nil : .array(check.map(JSONValue.string)))
         return mirrored(out)
     }
 }

@@ -311,7 +311,8 @@ extension Shop {
     ///     smarter (`ImportGrouping.folded`, `fitting`).
     ///   * THE RECORDS ALREADY THERE are filed again by the same rule, once
     ///     per book (`LinkedRegroup`), from the same walk.
-    func rescanLinkedFolders(byPerson: Bool = true) async {
+    /// `again`: look once more a minute later at what this pass read (`lookOnceMore`).
+    func rescanLinkedFolders(byPerson: Bool = true, again: Bool = true) async {
         if byPerson { guard permitted("inventory", "create") else { return } }
         // lock: system — when !byPerson: indexing folders the owner linked,
         // once per book on load.
@@ -404,7 +405,8 @@ extension Shop {
         }
         // Reloaded only when something above wrote to the book.
         await reloadIfWritten(since: &bookAt)
-        await rememberLinked(report.addedIds, kept.settled, storeURL: build.storeURL)
+        let added = await rememberLinked(report.addedIds, kept.settled, storeURL: build.storeURL)
+        if again { lookOnceMore(kept.read + added, storeURL: build.storeURL) }
 
         // INDEXED FIRST, REFINED AFTER: the library is already filed by the
         // heuristic and on screen; the assistant (when the shop turned it on)
