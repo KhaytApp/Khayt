@@ -60,7 +60,7 @@ before(async () => {
         { filename: 'Q-1.3mf', originalName: 'visitor.gcode.3mf', fromVisitor: true },
         { filename: 'J1-mis.stl', originalName: 'renamed.gcode' }] },
       { id: 'J9', status: 'completed', project: 'Done', parts: [], attachedFiles: [{ filename: 'J9-a.gcode', originalName: 'done.gcode' }] }],
-    machines: [{ id: 'M1', name: 'Voron', printerApi: { type: 'moonraker', host: '192.168.1.50' }, bedClearedAt: '2026-12-21T08:00:00.000Z' },
+    machines: [{ id: 'M1', name: 'Voron', printerModelName: 'Snapmaker U1', printerApi: { type: 'moonraker', host: '192.168.1.50' }, bedClearedAt: '2026-12-21T08:00:00.000Z' },
       { id: 'M4', name: 'Serviced', isOffline: true, printerApi: { type: 'moonraker', host: '192.168.1.52' } },
       { id: 'M2', name: 'Old', status: 'retired', printerApi: { type: 'moonraker', host: '192.168.1.51' } },
       { id: 'M3', name: 'Bare' }],
@@ -100,7 +100,7 @@ before(async () => {
     // What main.js hands over (main.js registerLanServer phonePrinterSend), with the printer stubbed.
     phonePrinterSend: {
       jobFiles: (job) => Host.attachedFiles(job, { dir: filesDir, fs, path }),
-      facts: async (p) => { factsRead++; return { ok: true, name: path.basename(p), sliced: false }; },
+      facts: async (p) => { factsRead++; return { ok: true, name: path.basename(p), read: true, sliced: true, printerNames: ['Snapmaker U1'] }; },
       upload: async (machine, fullPath, start, lastLook) => {
         if (uploadGate) await uploadGate;
         // main.js lastLookNow: a reading taken now (here, the stand-in printer's), or null if it did not answer.
@@ -191,12 +191,12 @@ test('wiring: lan-server itself loads the send host and the shared rules, and an
   // And the main.js side hands the routes what they need (main.js cannot be started here).
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const has = (re, msg) => assert.ok(re.test(main), msg);
-  has(/phonePrinterSend:\s*\{[\s\S]{0,1200}upload:\s*\(machine, fullPath, start, lastLook\) => yieldingFor\(machine, \(\) => uploadGcodeToPrinter\(machine, fullPath, start, lastLook\)\)/,
+  has(/phonePrinterSend:\s*\{[\s\S]{0,1200}upload:\s*\(machine, fullPath, start, lastLook\) => yieldingFor\(machine, \(\) => uploadGcodeToPrinter\(machine, fullPath, start, lastLook, sendJudge\(machineSecrets\.record\(machine\), path\.basename\(fullPath\), \{ route: 'phone' \}\)\)\)/,
     'main.js passes its own upload, with the last look, into registerLanServer');
   has(/busy:\s*\(id\) => pollYield\.yielding\(id, Date\.now\(\)\) \|\| printersCommanded\.has\(String\(id\)\)/,
     'a printer any caller is uploading to is busy for a phone\'s start (Fable M-2)');
   // The last look, on a reading taken now, right before the bytes go; on a Bambu also between the upload and the start.
-  const up = main.slice(main.indexOf('async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook)'));
+  const up = main.slice(main.indexOf('async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, judge)'));
   const body = up.slice(0, up.indexOf('\n}\n'));
   const looks = body.match(/const why = await lastLookNow\(machine, lastLook\);/g) || [];
   assert.equal(looks.length, 3, 'three last looks: Bambu before and after its upload, the rest before the request');

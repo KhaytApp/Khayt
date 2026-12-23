@@ -303,6 +303,27 @@ test('position-keyed settings with an ambiguous object order are refused', () =>
   assert.equal(plates.extractPlate(src, 1).code, 'positional-order');
 });
 
+for (const v of require('./fixtures/plate-tower-vectors.json')) {
+  test(`plate tower: ${v.name}`, () => assert.deepEqual(plates.towerOfPlate(v.text, v.index), { text: v.expect, unclear: v.unclear }));
+}
+
+test('a split plate keeps its own prime tower place, not plate 1\'s', () => {
+  const src = edit('Metadata/project_settings.config', (s) => JSON.stringify({ ...JSON.parse(s), wipe_tower_x: ['10', '20', '30'], wipe_tower_y: ['110', '120', '130'] }, null, 4));
+  for (const i of [1, 2, 3]) {
+    const d = JSON.parse(text(openZip(extract(i, src).buffer), 'Metadata/project_settings.config'));
+    assert.deepEqual([d.wipe_tower_x, d.wipe_tower_y], [[String(i * 10)], [String(100 + i * 10)]]);
+  }
+});
+
+test('a tower place that cannot be read is said: the plate on its own, and in a split that converts', () => {
+  const src = edit('Metadata/project_settings.config', (s) => JSON.stringify({ ...JSON.parse(s), wipe_tower_x: ['10', '20'], wipe_tower_y: ['110', '120'] }, null, 4));
+  const codes = (r) => (r.notices || []).map((n) => n.code).filter((c) => c === 'tower_unclear');
+  assert.deepEqual([1, 2, 3].map((i) => codes(plates.extractPlate(src, i).report).length), [0, 0, 1]);
+  const files = require('../lib/plate-split').splitPlates(src, { targetId: 'snapmaker-u1' }).files;
+  assert.deepEqual(files.map((f) => f.ok && codes(f.report).length), [0, 0, 1]);
+  assert.ok(files[2].report.warnings.includes(files[2].report.notices.find((n) => n.code === 'tower_unclear').text));
+});
+
 test('an empty plate cannot be split out', () => {
   const src = edit('Metadata/model_settings.config', (s) => s.replace(/(<metadata key="plater_name" value="Sign"\/>[\s\S]*?)<model_instance>[\s\S]*?<\/model_instance>\n/, '$1'));
   const p = plates.peekPlates(src).plates[2];

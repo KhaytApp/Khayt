@@ -555,12 +555,14 @@
       try {
         if (btn.dataset.pp === 'save') {
           const r = await h.mfPlateSave(src.path, index);
+          if (r && r.ok) sayConverted(r.report);
           if (r && r.ok) toast(tf('conv.plate_saved', 'Plate {n} saved as its own 3MF.'.replace('{n}', index), { n: index }), 'success', 3200);
           else if (!(r && r.canceled)) fail(r);
         } else {
           const r = await h.mfPlateExtract(src.path, index);
           if (r && r.ok) {
             if (typeof leave === 'function') leave();
+            sayConverted(r.report);
             openConverter({ path: r.path, name: r.name, recordId: src.recordId, fromPlate: index });
             return;
           }

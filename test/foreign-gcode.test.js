@@ -106,6 +106,7 @@ test('Khayt never slices a project without its printer\'s start code, or with an
   const { startCodeProblem } = require('../lib/slicer-project');
   for (const c of require('./fixtures/start-code-vectors.json').cases) assert.equal(startCodeProblem(c.config), c.problem, c.name);
   for (const c of require('./fixtures/start-code-vectors.json').finished) assert.equal(require('../lib/slicer-project').foreignCode(c.text, c.model), c.foreign, c.name);
+  for (const c of require('./fixtures/start-code-vectors.json').finished) assert.equal(require('../lib/slicer-project').codeOwner(c.text, c.model), c.owner, c.name);
   orcaDb.useRoots([]);
   const real = source('Bambu Lab A1', { machine_start_gcode: ';===== machine: A1 =====\nG28', time_lapse_gcode: 'M622 J1\nG1 X-48.2' });
   const to = (id) => startCodeProblem(cfgOf(M.convertMembers(members(real), { targetId: id })));

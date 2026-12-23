@@ -1,0 +1,1 @@
+- **A plate split out of a project keeps its own prime tower.** It was put where the project's first plate has it, which could be on top of the model. If Khayt can't read the place, it says so.

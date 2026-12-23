@@ -27,7 +27,8 @@ test('every finding is from the closed sets, and the fixture reaches every code'
     assert.ok(S.SEVERITIES.includes(x.severity), x.severity);
     seen.add(x.code);
   }
-  assert.deepEqual([...seen].sort(), S.CODES.slice().sort());
+  // The rest are sendRule's own (test/send-rule.test.js).
+  assert.deepEqual([...seen, ...S.RULE_CODES].sort(), S.CODES.slice().sort());
 });
 
 test('blocks: only a block finding holds the send', () => {

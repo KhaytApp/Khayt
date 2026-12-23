@@ -2876,7 +2876,7 @@ async function sliceAndPrintForMachine(machineId) {
   try {
     const r = await sendToPrinterChecked({ machine, model: !isGcode, path: filePath, slicer: { path: sl.path, args: sl.args } });
     if (!r.ok) return;   // the shop closed the checks
-    toast(t('slicer.sent', { name: machine.name }), 'success');
+    toast(KhaytSendChecksView.sentText(machine, r.sent), r.sent.notStarted ? 'info' : 'success');
   } catch (e) {
     toast(e.refusal || `${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error', e.refusal ? 10000 : 8000);
   }

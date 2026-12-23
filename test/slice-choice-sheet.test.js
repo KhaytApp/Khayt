@@ -75,8 +75,8 @@ test('wiring: the sheet opens BEFORE slicing on every Slice & print; Cancel ends
   assert.ok(fn.indexOf('api.slicePlan(') < fn.indexOf('api.sliceForSend('), 'the plan and the sheet come first');
   assert.match(fn, /if \(!choice\) return \{ ok: false, cancelled: true \};/);
   assert.match(fn, /if \(choice\.saveToJob && o\.order && Array\.isArray\(choice\.substitutes\) && choice\.substitutes\.length\) \{/);
-  assert.match(fn, /chosen: choice && choice\.chosen, substitutes: subs \}\);/);
-  assert.match(fn, /openSendChecks\(\{ machine, facts: r\.facts, model: false, substituted: r\.substituted, objectsUnsure: r\.objectsUnsure \}\)/);
+  assert.match(fn, /chosen: choice && choice\.chosen, substitutes: subs, sure \}\)\);/);
+  assert.match(fn, /openSendChecks\(\{ machine, facts: r\.facts, route: 'own-slice', sure, substituted: r\.substituted, objectsUnsure: r\.objectsUnsure \}\)/);
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   const plan = main.slice(main.indexOf("ipcMain.handle('hub:slice-plan'"), main.indexOf("ipcMain.handle('hub:slice-for-send'"));
   assert.doesNotMatch(plan, /runSlice\(/, 'the plan slices nothing');

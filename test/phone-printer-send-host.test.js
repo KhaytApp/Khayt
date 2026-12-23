@@ -88,7 +88,7 @@ function shop(run, opts = {}) {
   const w = { t: Date.parse('2026-12-21T10:00:00Z'), uploads: [], disk: fs, hang: false, bed: opts.bed || { clearsOwnBed: true }, reading: {}, commands: [], rechecks: 0 };
   const store = {
     printLog: [{ id: 'J1', status: 'printing', parts: [] }],
-    machines: [Object.assign({ id: 'M1', printerApi: { type: 'moonraker', host: '192.168.1.50' } }, w.bed)],
+    machines: [Object.assign({ id: 'M1', printerModelName: 'Snapmaker U1', printerApi: { type: 'moonraker', host: '192.168.1.50' } }, w.bed)],
   };
   w.store = store;
   w.live = () => ({ state: 'ready', lastUpdated: w.t, ...w.reading });
@@ -101,8 +101,8 @@ function shop(run, opts = {}) {
     w.log = log;
     return Host.createPhonePrinterSendHost({
       getStore: () => store, getLive: () => w.live(), now, log,
-      jobFiles: () => [{ name: 'a.gcode', fullPath: gcode }], facts: async () => { if (w.onFacts) w.onFacts(); return { ok: true, name: 'a.gcode', sliced: false }; },
-      upload: async (m, f, start, look) => { const why = w.lookAt && look ? look(w.lookAt()) : null; if (why) return { ok: false, refused: why }; w.uploads.push(start); if (w.hang) await new Promise(() => {}); return { ok: true, started: start }; },
+      jobFiles: () => [{ name: 'a.gcode', fullPath: gcode }], facts: async () => { if (w.onFacts) w.onFacts(); return Object.assign({ ok: true, name: 'a.gcode', read: true, sliced: true, printerNames: ['Snapmaker U1'] }, w.facts); },
+      upload: async (m, f, start, look) => { const why = w.lookAt && look ? look(w.lookAt()) : null; if (why) return { ok: false, refused: why }; if (w.answer) return w.answer; w.uploads.push(start); if (w.hang) await new Promise(() => {}); return { ok: true, started: start }; },
       recordRun: async () => {},
       recheck: () => { w.rechecks += 1; },
       command: async (m, verb) => { w.commands.push(verb); if (w.onCommand) w.onCommand(verb); return { ok: true }; },
@@ -438,4 +438,42 @@ test('a relayed start that came too late keeps its id, and reads as a refused st
   assert.deepEqual((await host.send('M1', w.body(true), 'account:a', { relayedAt: w.t, now: w.t })).body, { ok: false, reason: 'stale' });
   assert.deepEqual(host.status('send-cccccccccccccccc', 'account:a').body,
     { ok: true, sendId: 'send-cccccccccccccccc', state: 'failed', reason: 'start-refused', why: 'stale' });
+}));
+
+/* A FILE FOR ANOTHER PRINTER (Dec 22): from a phone it does not go, and only one certainly made for
+ * this printer is started. The words stay `blocked`: today's phones read `start-refused` as the printer's state. */
+test('from a phone: another printer\'s file is not sent; one that does not say, or nobody read, is sent and never started', () => shop(async (w) => {
+  let n = 0;
+  const ask = async (facts, start) => {
+    w.facts = facts;
+    const r = await w.start().send('M1', w.body(start, 'send-dddddddddddddd' + String(10 + n++)), 'device:x');
+    await settle();
+    return [r.status, r.body.reason || null, (r.body.findings || []).map((f) => f.code + ':' + f.severity)];
+  };
+  assert.deepEqual(await ask({ printerNames: ['Bambu Lab A1'] }, false), [422, 'blocked', ['sliced-for-other:block']]);
+  assert.deepEqual(await ask({ carries: 'Bambu Lab A1' }, false), [422, 'blocked', ['sliced-for-other:block']], 'the right name over another printer\'s code');
+  assert.deepEqual(await ask({ printerNames: [] }, true), [422, 'blocked', ['not-checked:info']]);
+  assert.deepEqual(await ask({ read: false }, true), [422, 'blocked', ['not-checked:block']]);
+  assert.deepEqual(await ask({ ok: false }, false), [422, 'blocked', ['not-checked:block']], 'not asked is not a pass');
+  assert.deepEqual(w.uploads, []);
+  assert.deepEqual(await ask({ printerNames: [] }, false), [202, null, []]);
+  assert.deepEqual(await ask({ read: false }, false), [202, null, []]);
+  assert.deepEqual(await ask({}, true), [202, null, []]);
+  assert.deepEqual(w.uploads, [false, false, true]);
+}));
+
+test('the file or the printer\'s model changed after the 202: its own code, and no English sentence', () => shop(async (w) => {
+  w.answer = { ok: false, error: 'This file is not for that printer, so nothing was sent.', blocked: [] };
+  const host = w.start();
+  assert.equal((await host.send('M1', w.body(true), 'device:x')).status, 202);
+  await settle();
+  assert.deepEqual(host.status('send-cccccccccccccccc', 'device:x').body,
+    { ok: true, sendId: 'send-cccccccccccccccc', state: 'failed', reason: 'blocked', why: 'changed' });
+}));
+
+test('the files a phone is shown: `findings` only when the file was read', () => shop(async (w) => {
+  const list = async (facts) => { w.facts = facts; return (await w.start().files('M1', 'J1')).body.files[0]; };
+  assert.ok(Array.isArray((await list({})).findings));
+  assert.ok((await list({ printerNames: ['Bambu Lab A1'] })).findings.some((f) => f.code === 'sliced-for-other' && f.severity === 'block'));
+  assert.equal('findings' in (await list({ read: false })), false);
 }));

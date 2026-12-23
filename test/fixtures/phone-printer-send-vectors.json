@@ -846,6 +846,16 @@
     "ok": true,
     "sendId": "x",
     "state": "failed",
+    "reason": "blocked",
+    "why": "changed"
+   },
+   "expect": "send.why.blocked"
+  },
+  {
+   "answer": {
+    "ok": true,
+    "sendId": "x",
+    "state": "failed",
     "reason": "refused",
     "message": "SD card full"
    },

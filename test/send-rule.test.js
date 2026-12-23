@@ -18,6 +18,8 @@ for (const v of V.samePrinter) {
   });
 }
 for (const v of V.beforeSlice) test(`beforeSlice: ${v.why}`, () => assert.deepEqual(S.beforeSlice(v.names, v.machine, v), v.want));
+for (const v of V.carries) test(`sendRule, another printer's code inside: ${v.why}`, () => assert.deepEqual(S.sendRule(v), v.want));
+for (const v of V.recordedModel) test(`recordedModel: ${JSON.stringify(v.machine)}`, () => assert.equal(S.recordedModel(v.machine), v.want));
 for (const v of V.rule) test(`sendRule: ${v.why}`, () => assert.deepEqual(S.sendRule(v), v.want));
 
 test('the vectors reach every route, every added code and every verdict', () => {

@@ -6175,7 +6175,7 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 /* Arabic letters must stay joined: no tracking, and no mono face. */
 [dir="rtl"] .sc-eyebrow { letter-spacing: 0; font-family: inherit; font-weight: 600; }
 .sc-list { display: flex; flex-direction: column; gap: 12px; }
-.sc-row { display: flex; gap: 10px; align-items: flex-start; }
+.sc-row:not([hidden]) { display: flex; gap: 10px; align-items: flex-start; }
 
 /* Slice & print: the choice sheet (renderer/slice-choice-sheet.js; Figma 143:151). */
 .scs-modal { display: flex; flex-direction: column; gap: 12px; padding: 24px; }

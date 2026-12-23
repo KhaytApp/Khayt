@@ -2271,7 +2271,7 @@ async function lastLookNow(machine, lastLook) {
   if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
   return lastLook(reading);
 }
-async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook) {
+async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, judge) {
   machine = machineSecrets.fill(machine);  // the window holds the mask (lib/main/machine-secrets.js)
   if (machineSecrets.unsaved(machine)) return { ok: false, error: 'connection_unsaved' };
   const { type, host, port, apiKey, accessCode, serial, printerSlug } = (machine && machine.printerApi) || {};
@@ -2289,6 +2289,12 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook) {
     return { ok: false, error: `This printer cannot run a .${fit.kind} file.` };
   }
   const bytes = fs.readFileSync(gcodePath);
+  // Is it made for this printer? Asked of these bytes, which are the ones that go (sendJudge).
+  // A caller with no answer to give sends nothing.
+  const judged = typeof judge === 'function' ? await judge(bytes, !!startPrint) : { refuse: [] };
+  if (judged.refuse) return { ok: false, error: NOT_FOR_PRINTER, blocked: judged.refuse };
+  const notStarted = !!startPrint && !!judged.noStart;
+  if (notStarted) startPrint = false;
   const name = printerUpload.remoteName(gcodePath, Date.now());
   // Bambu Lab: upload over FTPS (:990), then start it over MQTT (:8883).
   if (type === 'bambu') {
@@ -2313,7 +2319,7 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook) {
           bambuSentJobs.set(machine.id, { remoteName: name, plate: plan.plate, plates: plan.plates, at: Date.now() });
         }
       }
-      return { ok: true, started: !!startPrint, filename: name };
+      return { ok: true, started: !!startPrint, notStarted, filename: name };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   }
   const req = printerUpload.request(type, { apiKey, name, startPrint });
@@ -2334,7 +2340,7 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook) {
     const res = await fetch(`http://${printerHost}:${portNum}${req.path}`,
       { method: req.method, headers: req.headers, body, signal: AbortSignal.timeout(60000) });
     return printerUpload.accepted(res.status)
-      ? { ok: true, started: !!startPrint, filename: name }
+      ? { ok: true, started: !!startPrint, notStarted, filename: name }
       : { ok: false, error: `Printer responded ${res.status}` };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
@@ -2360,12 +2366,12 @@ function noteVerified(id) { if (id) verifiedOperatorAt.set(String(id), Date.now(
 // for another save inside the two minutes (#2592 re-check, L1).
 function consumeVerified(id) { verifiedOperatorAt.delete(String(id)); }
 
-ipcMain.handle('hub:printer-send-gcode', async (_e, { machine, gcodePath, startPrint } = {}) => {
+ipcMain.handle('hub:printer-send-gcode', async (_e, { machine, gcodePath, startPrint, seen, checked } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   try {
     if (!gcodePath || !fs.existsSync(gcodePath)) return { ok: false, error: 'G-code file not found.' };
-    return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, gcodePath, startPrint));
+    return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, gcodePath, startPrint, null, sendJudge(machineSecrets.record(machine), path.basename(gcodePath), { route: 'window', seen: seen === true, checked })));
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
@@ -2382,49 +2388,11 @@ function notePickedFile(p) {
   pickedFiles.push(r);
   if (pickedFiles.length > 8) pickedFiles.shift();
 }
-// Past this, only the head and the tail are read, and the moves are not
-// walked (no toolpath bounds): a 100 MB file read whole and walked on the
-// main thread stalled the window, the LAN server and the polls (review).
-const SEND_FACTS_WHOLE_MAX = 16 * 1024 * 1024;
-/**
- * What the send checks read from a G-code: its filaments (each tool's type and
- * colour), header, time, grams and placed bounds. ONE reader for a file the
- * shop picked (hub:printer-send-facts) and for a model main just sliced
- * (hub:slice-for-send), so both are judged on the same facts (P0, Nov 29).
- */
-async function readSendFacts(resolved) {
-  const out = { ok: true, name: path.basename(resolved), sliced: false };
-  if (!/\.(gcode|gco|g)$/i.test(resolved)) return out;
-  try {
-    const stat = await fs.promises.stat(resolved);
-    let text;
-    if (stat.size <= SEND_FACTS_WHOLE_MAX) {
-      text = await fs.promises.readFile(resolved, 'utf8');
-    } else {
-      const EDGE = 8 * 1024 * 1024;
-      const fh = await fs.promises.open(resolved, 'r');
-      try {
-        const EDGE_READ = Math.min(EDGE, stat.size);
-        const head = Buffer.alloc(EDGE_READ), tail = Buffer.alloc(EDGE_READ);
-        await fh.read(head, 0, EDGE_READ, 0);
-        await fh.read(tail, 0, EDGE_READ, Math.max(0, stat.size - EDGE_READ));
-        text = head.toString('utf8') + '\n' + tail.toString('utf8');
-      } finally { await fh.close(); }
-    }
-    const GP = require('./lib/gcode-parse');
-    const parsed = parseGcodeText(text);
-    const bounds = require('./lib/gcode-placed-extents').placedExtents(text, { moves: stat.size <= SEND_FACTS_WHOLE_MAX });
-    return {
-      ...out,
-      sliced: true,
-      printTimeMins: parsed.printTimeMins,
-      filamentGrams: parsed.filamentGrams,
-      filaments: parsed.filaments,
-      header: GP.parsePrinterHeader(text),
-      bounds: bounds ? { x: bounds.x, y: bounds.y, z: bounds.z, source: bounds.source } : null,
-    };
-  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
-}
+// What the send checks read from a file, and the rule asked again of the bytes that go (lib/main/send-facts.js).
+const { readFacts: readSendFacts, sendJudge, projectNames: projectPrinterNames } = require('./lib/main/send-facts.js');
+const SendChecks = require('./lib/send-checks.js');
+
+const NOT_FOR_PRINTER = 'This file is not for that printer, so nothing was sent.';
 
 ipcMain.handle('hub:printer-send-facts', async (_e, { gcodePath, orderFile } = {}) => {
   // A job's attached file, confined to the order-files folder: the job card's
@@ -2471,6 +2439,17 @@ function sliceSourceOf({ modelPath, orderFile } = {}) {
 }
 
 /**
+ * Whose project is it, before anything is sliced (send-checks beforeSlice)? Another printer's comes
+ * out of the slicer as that printer's G-code: a Bambu project sent to a U1 without converting ran
+ * the Bambu's own start code (Dec 22). Null when it may be sliced, else the answer for the window:
+ * `before`, and the file to convert. `sure`: what was shown beside the shop's tick.
+ */
+async function projectHeld(source, machine, sure) {
+  const before = SendChecks.beforeSlice(await projectPrinterNames(source), machine, { route: 'window', sure });
+  return before.ok ? null : { ok: false, error: NOT_FOR_PRINTER, before, source, name: path.basename(source) };
+}
+
+/**
  * The heads a slice for this machine must land on, read from the printer NOW
  * (GETs only; lib/head-map.js target): null for a one-head printer that
  * reports nothing, and when it cannot be reached (the send then fails, or its
@@ -2512,31 +2491,41 @@ function cleanSubstitutes(subs) {
  * it), with which process, and each filament's proposed head, or why the
  * send would stop. Reads the printer's heads now (GETs); slices nothing.
  */
-ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, substitutes } = {}) => {
+ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, substitutes, sure } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   const source = sliceSourceOf({ modelPath, orderFile });
   if (!source) return { ok: false, error: orderFile ? 'Attached file not found.' : 'Model file not found.', said: [{ key: 'slicer.no_model' }] };
   try {
+    // The book's record of it, not the window's copy; none is no slice for it.
+    const own = machineSecrets.record(machine);
+    if (!own) return { ok: false, error: 'connection_unsaved' };
+    const held = await projectHeld(source, own, sure);
+    if (held) return held;
     const heads = await headsFor(machine, material, { substitutes });
     let headFacts = null;
     try { headFacts = await readHeadFacts(source); } catch (_) { headFacts = { settingsXml: null, painted: true, objectIds: ['1'] }; }
     const asked = Object.assign({ loaded: [], count: 0, material, substitutes: cleanSubstitutes(substitutes) }, heads || {}, { planOnly: true });
-    const r = bareModelPresets(slicerPath, args, source, null, jobPrinterOf(machine), asked, headFacts);
+    const r = bareModelPresets(slicerPath, args, source, null, jobPrinterOf(own), asked, headFacts);
     return Object.assign({ ok: true, name: path.basename(source), headsReported: !!heads }, r || {});
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, chosen, substitutes } = {}) => {
+ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, chosen, substitutes, sure } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   const source = sliceSourceOf({ modelPath, orderFile });
   if (!source) return { ok: false, error: orderFile ? 'Attached file not found.' : 'Model file not found.', said: [{ key: 'slicer.no_model' }] };
   let outDir;
   try {
+    // The book's record of it, not the window's copy; none is no slice for it.
+    const own = machineSecrets.record(machine);
+    if (!own) return { ok: false, error: 'connection_unsaved' };
+    const held = await projectHeld(source, own, sure);
+    if (held) return held;
     // The machine it is sent to names the printer to slice for, when its model
     // is a slicer printer (lib/slicer-presets.js printerFor, #2776).
-    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(machine), heads: await headsFor(machine, material, { chosen, substitutes }) });
+    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(own), heads: await headsFor(machine, material, { chosen, substitutes }) });
     if (!r.ok) return r;
     outDir = r.outDir;
     // The picture a headless slice leaves out, from the project's own plate
@@ -2558,13 +2547,13 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
 });
 
 // The one send of a model sliced by hub:slice-for-send, by its token only.
-ipcMain.handle('hub:printer-send-sliced', async (_e, { token, machine, startPrint } = {}) => {
+ipcMain.handle('hub:printer-send-sliced', async (_e, { token, machine, startPrint, sure } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   const kept = slicedSends.take(token, machine && machine.id);
   if (!kept) return { ok: false, error: 'This slice was already sent, has expired, or is for another printer. Slice it again.' };
   try {
-    return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, kept.gcodePath, startPrint));
+    return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, kept.gcodePath, startPrint, null, sendJudge(machineSecrets.record(machine), path.basename(kept.gcodePath), { route: 'own-slice', sure })));
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   finally { rmDir(kept.outDir); }
 });
@@ -2575,7 +2564,7 @@ ipcMain.handle('hub:slice-discard', async (_e, { token } = {}) => ({ ok: slicedS
 // Print an order's attached file straight to a machine: resolve the file inside
 // the order-files folder (confined), slice it if it's a model or upload directly
 // if it's already G-code, then start the print.
-ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, slicerPath, args, startPrint } = {}) => {
+ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, startPrint, seen, checked } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   let outDir;
@@ -2586,7 +2575,7 @@ ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, slicerPa
     // (lib/printer-upload.js sendsAsIs). A .gcode.3mf goes straight to a
     // Bambu; it used to be sliced again.
     if (printerUpload.sendsAsIs(machine && machine.printerApi && machine.printerApi.type, full)) {
-      return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, full, startPrint));
+      return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, full, startPrint, null, sendJudge(machineSecrets.record(machine), path.basename(full), { route: 'window', seen: seen === true, checked })));
     }
     // A model is never sliced and sent here in one go: it goes through
     // hub:slice-for-send, the checks, then hub:printer-send-sliced (P0, Nov 29).
@@ -6458,7 +6447,7 @@ registerLanServer({
   phonePrinterSend: {
     jobFiles: (job) => require('./lib/phone-printer-send-host.js').attachedFiles(job, { dir: orderFilesDir(), fs, path }),
     facts: (fullPath) => readSendFacts(fullPath),
-    upload: (machine, fullPath, start, lastLook) => yieldingFor(machine, () => uploadGcodeToPrinter(machine, fullPath, start, lastLook)),
+    upload: (machine, fullPath, start, lastLook) => yieldingFor(machine, () => uploadGcodeToPrinter(machine, fullPath, start, lastLook, sendJudge(machineSecrets.record(machine), path.basename(fullPath), { route: 'phone' }))),
     // Pause, resume, stop: the printer card's own command, then the printer read again for the answer.
     command: (machine, verb) => yieldingFor(machine, () => sendPrinterCommand(machine, verb)),
     fresh: (machine) => freshPrinterReading(machine),
