@@ -611,7 +611,7 @@
     if (r && r.code === 'unclear_filaments') return t('conv.unclear_filaments');
     if (r && r.code === 'two_nozzles') return t('conv.two_nozzles');
     if (r && r.code === 'unclear_heights') return t('conv.unclear_heights');
-    if (r && r.code === 'band_own_filament') return t('conv.band_own_filament');
+    if (r && (r.code === 'band_own_filament' || r.code === 'band_heights_unread')) return t('conv.' + r.code);
     if (r && (r.code === 'stop_lost_ask' || r.code === 'stops_unread_ask')) return t('conv.' + r.code, r.vars);
     return (r && r.error) || (t('conv.failed') || 'Conversion failed.');
   }
@@ -838,7 +838,7 @@
           if (!eligible) { bandWrap.innerHTML = ''; if (bandEnabled) { bandEnabled = false; } return; }
           if (bandData.blocked) {
             bandEnabled = false;
-            bandWrap.innerHTML = html`<div class="conv-fs-sub">${t('conv.band_own_filament')}</div>`;
+            bandWrap.innerHTML = html`<div class="conv-fs-sub">${t('conv.' + bandData.blocked)}</div>`;
             return;
           }
           const swaps = bandData.manualSwaps || 0;
@@ -1570,6 +1570,7 @@
       let a;
       try { a = await hub().mfBands(r.path, { heads: 1 }); }
       catch (e) { toast(String((e && e.message) || e), 'error'); return; }
+      if (a && a.blocked) { toast(t('conv.' + a.blocked), 'error'); return; }
       openSwapPlanModal(a, r.name);
     };
 

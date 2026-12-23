@@ -34,9 +34,9 @@ for (const v of require('./fixtures/band-own-filament-vectors.json')) {
   test(`own filament by height: ${v.name}`, () => {
     const buf = file(v);
     const bands = analyzeColorBands(buf);
-    assert.deepEqual([bands.banded, bands.blocked], [true, v.blocked]);
+    assert.deepEqual([bands.banded, bands.blocked], [true, v.blocked ? 'band_own_filament' : null]);
     assert.equal(bandSwapEligible('orca', getProfile('snapmaker-u1'), COLOURS.length, bands), !v.blocked);
-    assert.equal(analyzeColorBands(buf, { heads: 1 }).blocked, false, 'one head: nothing else could print it');
+    assert.equal(analyzeColorBands(buf, { heads: 1 }).blocked, null, 'one head: nothing else could print it');
     const r = convert(buf, { targetId: 'snapmaker-u1', bandSwap: true });
     if (v.blocked) assert.deepEqual([r.ok, r.code, r.buffer], [false, 'band_own_filament', undefined]);
     else assert.deepEqual([r.ok, r.report.bandSwap], [true, true]);

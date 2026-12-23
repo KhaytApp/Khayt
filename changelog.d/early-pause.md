@@ -2,3 +2,4 @@
 - **A filament swap by height now comes at the start of the first layer in the new color.** Before, the pause came up to two layers early, so those layers could print in the wrong color.
 - When nothing on the model prints in the first filament, the converted file names the right spool for every head. Before, one color band could print in the wrong color without a pause.
 - Khayt says when a small area needs a color whose spool is off its head by then, and when uneven layers can bring a swap one layer early.
+- If Khayt can't read a file's layer heights, it no longer places filament swaps by height in it, and says to convert without them.
