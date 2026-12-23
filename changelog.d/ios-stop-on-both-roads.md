@@ -1,2 +1,0 @@
-- iPhone: with Khayt Cloud signed in, Stop goes out on the shop's Wi-Fi at the tap and joins through the cloud after 3 seconds if the computer hasn't answered. The first answer that says it stopped, or that nothing is printing, is the one you see.
-- iPhone: when "Is this your shop?" can't take Yes because changes wait for a Mac that is gone, it now says how to go on, and that those changes are deleted.

@@ -1,1 +1,0 @@
-- iPhone: in the list of changes waiting to send, a change that was held back from a send keeps its Undo. Before, sending any change took Undo away from all of them.
