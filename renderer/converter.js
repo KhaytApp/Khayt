@@ -609,6 +609,8 @@
     if (r && r.code === 'too_large') return tf('conv.plate_too_large', 'This file is too large to convert in one piece. If it has several plates, pick one in the plate list to convert or save it on its own.');
     if (r && r.code === 'unclear_filaments') return t('conv.unclear_filaments');
     if (r && r.code === 'two_nozzles') return t('conv.two_nozzles');
+    if (r && r.code === 'unclear_heights') return t('conv.unclear_heights');
+    if (r && r.code === 'stop_lost_ask') return t('conv.stop_lost_ask', r.vars);
     return (r && r.error) || (t('conv.failed') || 'Conversion failed.');
   }
   /* ---------------- end one plate ---------------- */
@@ -1109,7 +1111,7 @@
           }
           // Each thing once, however many plates it is about.
           const all = (k) => done.flatMap((f) => (f.report && f.report[k]) || []);
-          sayConverted({ notices: [...new Map(all('notices').map((x) => [x.code, x])).values()], warnings: [...new Set(all('warnings'))] });
+          sayConverted({ notices: [...new Map(all('notices').map((x) => [x.text, x])).values()], warnings: [...new Set(all('warnings'))] });
           toast(tf('conv.split_done', '{k} of {n} plates saved to the folder.'.replace('{k}', done.length).replace('{n}', files.length), { k: done.length, n: files.length }), done.length ? 'success' : 'error', 4200);
           if (!done.length) { restore(); return false; }
           return true;
@@ -1159,7 +1161,13 @@
             ? Array.from({ length: Math.max(...Object.keys(picksMap).map((k) => +k + 1)) }, (_, i) => picksMap[i] || null)
             : null;
           const process = (typeof modal._procPick === 'function') ? modal._procPick() : null;
-          r = await hub().mfConvert({ path: src.path, targetId, mode, slotMap, intoVaultId, targetProfile, fullSpectrum: fsOn, bandSwap: bandOn, filaments, process, colorMix: !!(prusaState.on && prusaState.colorMix), ...(spoolOpts || {}), ...(vlhGuard ? { vlhGuard } : {}) });
+          const go = (more) => hub().mfConvert({ path: src.path, targetId, mode, slotMap, intoVaultId, targetProfile, fullSpectrum: fsOn, bandSwap: bandOn, filaments, process, colorMix: !!(prusaState.on && prusaState.colorMix), ...(spoolOpts || {}), ...(vlhGuard ? { vlhGuard } : {}), ...more });
+          r = await go();
+          // Something of the maker's own would be left out: asked before the save dialog.
+          if (r && r.code === 'stop_lost_ask') {
+            const yes = await confirmModal(convertErrorText(r), { title: t('conv.stop_lost_title'), okText: t('conv.stop_lost_go') });
+            r = yes ? await go({ leaveOutStops: true }) : { ok: false, canceled: true };
+          }
         } catch (e) { toast(String((e && e.message) || e), 'error'); if (btn) { btn.disabled = false; } return false; }
         if (r && r.refused === 'spool-match' && typeof modal._spoolRefused === 'function') modal._spoolRefused(r.error); // SPOOL MATCH
         if (r && r.canceled) { if (btn) { btn.disabled = false; btn.textContent = t('conv.convert') || 'Convert & save…'; } return false; }
@@ -1255,7 +1263,7 @@
       if (r && r.ok) {
         ok++;
         const rep = r.report || {};
-        for (const n of (rep.notices || [])) said.set(n.code, n);
+        for (const n of (rep.notices || [])) said.set(n.text, n);
         const nWarn = (rep.warnings || []).length;
         // Surface whether the colour flag actually kicked in for this file (engine reports it per file),
         // or that it fell back to Generic because it came from another ecosystem.
