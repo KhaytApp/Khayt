@@ -2136,6 +2136,46 @@
     'anycubic-kobra-3': [[0, 0, 255, 2], [0, 253, 255, 255], [0, 0, 2, 255], [253, 0, 255, 255]],
   };
 
+  /**
+   * A preset's own bed_exclude_area for planCentring. Rectangles that don't meet are four points each, as
+   * the slicers read them; anything else is one outline, whatever its number of points: a Kobra 3's is
+   * the bed's edge and then a ring inside it, ten points, and read by fours it was the whole bed.
+   */
+  function excludedAreas(list) {
+    const pts = [].concat(list || []).map((v) => String(v).split('x').map(Number)).filter((q) => q.length === 2 && q.every(Number.isFinite));
+    if (pts.length < 3) return [];
+    const boxes = [];
+    for (let i = 0; i < pts.length; i += 4) {
+      const q = pts.slice(i, i + 4), xs = q.map((v) => v[0]), ys = q.map((v) => v[1]);
+      const b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      const square = q.length === 4 && b[2] > b[0] && b[3] > b[1] && q.every(([x, y], n) => (x === b[0] || x === b[2]) && (y === b[1] || y === b[3])
+        && (x === q[(n + 1) % 4][0]) !== (y === q[(n + 1) % 4][1]));
+      if (!square || boxes.some((o) => o[0] < b[2] && o[2] > b[0] && o[1] < b[3] && o[3] > b[1])) return [pts];
+      boxes.push(b);
+    }
+    return boxes;
+  }
+
+  /** Does the box reach into an excluded area: [x0, y0, x1, y1], or an outline's points (even-odd). */
+  function reachesInto(area, [x0, y0, x1, y1]) {
+    if (!Array.isArray(area[0])) return x0 < area[2] && x1 > area[0] && y0 < area[3] && y1 > area[1];
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    let inside = false;
+    for (let i = 0; i < area.length; i++) {
+      const [ax, ay] = area[i], [bx, by] = area[(i + 1) % area.length];
+      // The piece of this edge that is strictly inside the box (Liang-Barsky).
+      let lo = 0, hi = 1, out = false;
+      for (const [d, a, min, max] of [[bx - ax, ax, x0, x1], [by - ay, ay, y0, y1]]) {
+        if (!d) { if (a <= min || a >= max) out = true; continue; }
+        lo = Math.max(lo, Math.min((min - a) / d, (max - a) / d));
+        hi = Math.min(hi, Math.max((min - a) / d, (max - a) / d));
+      }
+      if (!out && hi - lo > 1e-9) return true;
+      if ((ay > cy) !== (by > cy) && cx < ax + ((cy - ay) * (bx - ax)) / (by - ay)) inside = !inside;
+    }
+    return inside;
+  }
+
   /** A setting's number: some files hold one in a list, some as a string. */
   function numberOf(v, d) { const n = parseFloat([].concat(v)[0]); return isFinite(n) ? n : d; }
 
@@ -2174,21 +2214,26 @@
    * @param {object} o
    *   cfg       the project's settings; printable_area is already the NEW bed
    *   from      the old bed's printable_area
-   *   excluded  [[x0, y0, x1, y1], …] on the new bed
+   *   excluded  on the new bed: a box [x0, y0, x1, y1] or an outline [[x, y], …] each (excludedAreas)
    *   bambu     a Bambu target (towerSize)
    *   boxes     per plate the objects' box on ITS OWN plate on the old bed, [x0, y0, x1, y1]; [] for an
    *             empty plate, null when it couldn't be measured
-   * @returns {null | {shift:[dx, dy], shifts:[dx, dy][], moved:boolean[], why:(''|'object'|'tower'|'unread')[], tower:null|{x:[], y:[]}}}
-   *   null: the same bed size, or a bed that can't be read; nothing moves. `tower` has one place per plate;
-   *   `shift` is the way to the middle, `shifts` what each plate moves by.
+   *   parked    the boxes of parts on no plate and off every bed, where they lie in the file; may be left out
+   * @returns {null | {shift:[dx, dy], shifts:[dx, dy][], moved:boolean[], why:(''|'object'|'tower'|'unread'|'beside')[], tower:null|{x:[], y:[]}, parked:null|[dx, dy]}}
+   *   null: the same bed, or one that can't be read; nothing moves. `tower` has one place per plate;
+   *   `shift` is the way to the middle, `shifts` what each plate moves by on its own plate. 'beside': a
+   *   plate that doesn't fit and would lie in another plate's room is laid out beside all plates.
+   *   `parked` is what the parked parts move by, all alike, from where they lie in the file.
    */
   function planCentring(o) {
     const src = areaBox(o.from), dst = areaBox(o.cfg.printable_area);
     if (!src || !dst) return null;
     const size = (b) => [b.x1 - b.x0, b.y1 - b.y0];
-    if (size(src).every((v, i) => Math.abs(v - size(dst)[i]) <= 0.5)) return null;
     const r3 = (v) => Math.round(v * 1000) / 1000;
     const dx = r3((dst.x0 + dst.x1 - src.x0 - src.x1) / 2), dy = r3((dst.y0 + dst.y1 - src.y0 - src.y1) / 2);
+    // The same bed: its size, and its place within a few mm (a U1's starts at 0.5, 1). One of the same size
+    // that counts from its middle is another bed: 0, 0 is an X1 Carbon's front left corner.
+    if (size(src).every((v, i) => Math.abs(v - size(dst)[i]) <= 0.5) && Math.hypot(dx, dy) <= 3) return null;
     // Inside a bed that isn't a rectangle (a delta's), every corner is asked: they are all convex.
     const inBed = (x, y) => {
       if (dst.pts.length <= 4) return true;
@@ -2202,7 +2247,7 @@
     };
     const E = 0.01;
     const fitsAt = ([x0, y0, x1, y1], [dx, dy]) => x0 + dx >= dst.x0 - E && y0 + dy >= dst.y0 - E && x1 + dx <= dst.x1 + E && y1 + dy <= dst.y1 + E
-      && !(o.excluded || []).some((e) => x0 + dx < e[2] - E && x1 + dx > e[0] + E && y0 + dy < e[3] - E && y1 + dy > e[1] + E)
+      && !(o.excluded || []).some((e) => reachesInto(e, [x0 + dx + E, y0 + dy + E, x1 + dx - E, y1 + dy - E]))
       && [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].every(([x, y]) => inBed(x + dx, y + dy));
     // The whole old bed lies in the new one: whatever stood on it does too, so nothing needs measuring.
     // So does a shorter shift the same way, down to none, when it fits there without any.
@@ -2241,13 +2286,39 @@
       // On a bigger bed a tower that hangs over did so where it stood: no reason to leave the plate there.
       return b.length && !all && prints && wasOn(tx[k], ty[k]) && !fitsAt(towerBox(tx[k], ty[k]), shifts[k]) ? 'tower' : '';
     });
+    // THE PLATES' ROOMS. On a smaller bed the plates stand closer together, so a plate that keeps its place
+    // can reach into the next one's: 270 to 180, a part at 205..265 lay across a plate that begins at 216.
+    // A plate's room is its bed and half the gap round it, and at the edge of the grid all there is
+    // outside. Rooms never meet, so parts that keep to theirs don't either. One that doesn't is laid out
+    // to the right of everything.
+    const cols = plateColumns(Math.max(n, 1)), rows = Math.ceil(n / cols), [W, D] = size(dst).map((v) => Math.trunc(v));
+    const origin = (k) => [(k % cols) * 1.2 * W, -Math.floor(k / cols) * 1.2 * D];
+    const wide = o.boxes.map((b) => (b && b.length ? [b[0] - brim, b[1] - brim, b[2] + brim, b[3] + brim] : null));
+    const keepsRoom = (b, k) => {
+      const c = k % cols, r = Math.floor(k / cols);
+      return (c === 0 || b[0] >= dst.x0 - 0.1 * W) && (c === cols - 1 || b[2] <= dst.x1 + 0.1 * W)
+        && (r === rows - 1 || b[1] >= dst.y0 - 0.1 * D) && (r === 0 || b[3] <= dst.y1 + 0.1 * D);
+    };
+    // One that couldn't be measured may reach over too, and nobody can say: then no plate moves at all.
+    if (n > 1 && why.some((w, k) => w === 'unread' && !keepsRoom(bedBox, k))) why.forEach((w, k) => { if (o.boxes[k] == null || o.boxes[k].length) why[k] = w || 'unread'; });
+    else if (n > 1) why.forEach((w, k) => { if (w && wide[k] && !keepsRoom(wide[k], k)) why[k] = 'beside'; });
     const moved = why.map((w, k) => !w && !!(shifts[k][0] || shifts[k][1]));
     shifts.forEach((v, k) => { if (!moved[k]) shifts[k] = [0, 0]; });
+    let right = dst.x1 + (cols - 1) * 1.2 * W;
+    wide.forEach((b, k) => { if (b && why[k] !== 'beside') right = Math.max(right, origin(k)[0] + shifts[k][0] + b[2]); });
+    wide.forEach((b, k) => {
+      if (why[k] !== 'beside') return;
+      const [ox, oy] = origin(k);
+      shifts[k] = [r3(right + 0.2 * W - ox - b[0]), r3(dst.y0 - oy - b[1])];
+      right += 0.2 * W + b[2] - b[0];
+    });
+    const lying = o.parked || [];
+    const parked = lying.length ? [r3(right + 0.2 * W - Math.min(...lying.map((b) => b[0]))), r3(dst.y0 - Math.min(...lying.map((b) => b[1])))] : null;
     // A tower that isn't printed never holds a plate back, and isn't carried off the bed with it either.
     const goes = (k) => moved[k] && wasOn(tx[k], ty[k]) && (named || prints) && (prints || fitsAt(towerBox(tx[k], ty[k]), shifts[k]));
     const tower = moved.some((_, k) => goes(k))
       ? { x: tx.map((v, k) => (goes(k) ? r3(v + shifts[k][0]) : v)), y: ty.map((v, k) => (goes(k) ? r3(v + shifts[k][1]) : v)) } : null;
-    return { shift: [dx, dy], shifts, moved, why, tower };
+    return { shift: [dx, dy], shifts, moved, why, tower, parked };
   }
 
   /**
@@ -2290,14 +2361,17 @@
    * place ON its plate is its position minus that origin, so it moves by its plate's origin AND the
    * shift; wipe_tower_x/y are plate-relative and take the shift alone (bedready.io #146: a guessed gap
    * put plate 4's parts into its tower). Items are matched per object INSTANCE: object_id +
-   * instance_id = the n-th <item> of that object. An item on no plate goes with the plate it is beside.
+   * instance_id = the n-th <item> of that object. An item on no plate's list goes with the plate it stands on;
+   * one that stands on none is parked, and stays off every bed: moved with a plate it landed on a bigger
+   * one and could be printed.
    *
    * THE ONE MEMBER A HOST MAY NOT HAND OVER. The root `.model` is the mesh, up to four hundred
    * megabytes, and the native Mac passes a member over four megabytes by NAME. So the layout can
    * arrive on its own: `root.build` is the `<build>…</build>` block, lifted out by the host; given the
    * block we return the block, and the host splices it back. When the new bed is smaller the objects
    * must be measured too: such a host may give `root.boxes`, one [x0, y0, x1, y1] in mm per <item>, in
-   * order, as placed in the file. Without either the plate stays, and that is said.
+   * order, as placed in the file, null for one it can't measure, and `root.unit`, the <model> tag's own
+   * word (none = millimetre). Without the boxes the plate stays, and that is said.
    *
    * Changes `out` in place. `srcCfg`: the project's settings as they came.
    */
@@ -2351,7 +2425,15 @@
     for (const p of plates) for (const key of p.inst) plateOfItem.set(key, p.k);
 
     // Every item: its plate, and what it takes on it. The transform is in the file's own unit.
-    const unit = whole == null ? 1 : UNIT_MM[((/<model\b[^>]*\bunit="([^"]+)"/i.exec(whole) || [])[1] || 'millimeter').toLowerCase()] || 1;
+    const word = whole == null ? root.unit : (/<model\b[^>]*\bunit="([^"]+)"/i.exec(whole) || [])[1];
+    const unit = UNIT_MM[String(word || 'millimeter').toLowerCase()];
+    const say = (code, left) => {
+      if (!left.length) return;
+      const note = profiles.fileNotice(`${code}:${left.join(', ')}`);
+      report.notices.push(note);
+      report.warnings.push(note.text);
+    };
+    if (!unit) { say('layout_unread', plates.map((p) => p.k + 1)); return done(); }
     const seen = new Map();
     const items = (buildBlock.match(/<item\b[^>]*>/g) || []).map((it) => {
       const id = (/\bobjectid="([^"]+)"/.exec(it) || [])[1], nth = seen.get(id) || 0;
@@ -2362,16 +2444,34 @@
         const c = Math.floor(((v[9] || 0) * unit) / (1.2 * (src.x1 - src.x0))), r = Math.floor((src.y1 - (v[10] || 0) * unit) / (1.2 * (src.y1 - src.y0)));
         k = Math.min(count - 1, Math.max(0, Math.min(cols - 1, c)) + cols * Math.max(0, r));
       }
-      return { k, off: /\bprintable="0"/.test(it) };
+      return { k, off: /\bprintable="0"/.test(it), listed: plateOfItem.has(`${id}#${nth}`), at: [(v[9] || 0) * unit, (v[10] || 0) * unit] };
     });
     let sizes = null; // measured only when planCentring has to know
+    const measure = () => {
+      if (sizes) return;
+      const mesh = out.filter((m) => /\.model$/i.test(m.name));
+      sizes = Array.isArray(root.boxes) ? root.boxes : (mesh.every((m) => m.data != null) ? measureMesh(out, true) : null) || [];
+    };
+    const onABed = (b) => Array.from({ length: count }, (_, k) => cell(src, k))
+      .some(([ox, oy]) => b[0] <= src.x1 + ox && b[2] >= src.x0 + ox && b[1] <= src.y1 + oy && b[3] >= src.y0 + oy);
+    // Parked: not on any old bed, whatever a plate's list says; the slicers go by where a part lies. A
+    // listed one is only measured when its origin is off, and trusted when it can't be. Not measured and
+    // on no list: its origin, and a bed's size round it.
+    const parked = [];
+    items.forEach((it, i) => {
+      const [x, y] = it.at;
+      if (it.listed && onABed([x, y, x, y])) return;
+      measure();
+      const known = Array.isArray(sizes[i]), b = known ? sizes[i] : [x, y, x, y];
+      if ((it.listed && !known) || onABed(b)) return;
+      it.parked = true;
+      const w = src.x1 - src.x0, d = src.y1 - src.y0;
+      parked.push(known ? b : [x - w, y - d, x + w, y + d]);
+    });
     const boxOf = (k) => {
-      const mine = items.map((it, i) => (it.k === k && !it.off ? i : -1)).filter((i) => i >= 0);
+      const mine = items.map((it, i) => (it.k === k && !it.off && !it.parked ? i : -1)).filter((i) => i >= 0);
       if (!mine.length) return [];
-      if (!sizes) {
-        const mesh = out.filter((m) => /\.model$/i.test(m.name));
-        sizes = Array.isArray(root.boxes) ? root.boxes : (mesh.every((m) => m.data != null) ? measureMesh(out, true) : null) || [];
-      }
+      measure();
       if (mine.some((i) => !Array.isArray(sizes[i]))) return null;
       const [ox, oy] = cell(src, k);
       return [Math.min(...mine.map((i) => sizes[i][0])) - ox, Math.min(...mine.map((i) => sizes[i][1])) - oy,
@@ -2380,20 +2480,18 @@
     // The new printer's own excluded area when the installed slicer's preset brought one, else the table.
     const own = JSON.stringify(cfg.bed_exclude_area) !== JSON.stringify(srcCfg.bed_exclude_area) && [].concat(cfg.bed_exclude_area || []).length;
     const excluded = [];
-    if (own) {
-      const pts = [].concat(cfg.bed_exclude_area);
-      for (let i = 0; i + 3 < pts.length; i += 4) { const b = areaBox(pts.slice(i, i + 4)); if (b) excluded.push([b.x0, b.y0, b.x1, b.y1]); }
-    } else if (Object.prototype.hasOwnProperty.call(EXCLUDED, target.id)) excluded.push(...EXCLUDED[target.id]);
+    if (own) excluded.push(...excludedAreas(cfg.bed_exclude_area));
+    else if (Object.prototype.hasOwnProperty.call(EXCLUDED, target.id)) excluded.push(...EXCLUDED[target.id]);
 
-    const ask = (boxes) => planCentring({ cfg, from: srcCfg.printable_area, excluded, bambu, boxes });
+    const ask = (boxes) => planCentring({ cfg, from: srcCfg.printable_area, excluded, bambu, boxes, parked });
     let plan = ask(Array.from({ length: count }, () => null));
     if (plan.why.some(Boolean)) plan = ask(Array.from({ length: count }, (_, k) => boxOf(k)));
 
     const r6 = (x) => String(Math.round(x * 1e6) / 1e6);
     let nth = 0, changed = 0;
     const newBuild = buildBlock.replace(/<item\b[^>]*>/g, (it) => {
-      const { k } = items[nth++], a = cell(src, k), b = cell(dst, k);
-      const d = [0, 1].map((i) => (b[i] - a[i] + plan.shifts[k][i]) / unit);
+      const { k, parked: aside } = items[nth++], a = cell(src, k), b = cell(dst, k);
+      const d = [0, 1].map((i) => (aside ? plan.parked[i] : b[i] - a[i] + plan.shifts[k][i]) / unit);
       if (!d[0] && !d[1]) return it;
       const put = (v) => { v[9] = r6(parseFloat(v[9]) + d[0]); v[10] = r6(parseFloat(v[10]) + d[1]); changed++; return v.join(' '); };
       // An item without a transform stands at the origin.
@@ -2418,14 +2516,14 @@
     done();
     for (let i = 0; i < out.length; i++) {
       const p = /(?:^|\/)Metadata\/plate_(\d+)\.json$/i.exec(out[i].name), k = p && (count > 1 ? p[1] - 1 : 0);
-      const j = p && plan.moved[k] && out[i].data != null ? tryJson(out[i].data.toString('utf8')) : null;
+      const j = p && (plan.moved[k] || plan.why[k] === 'beside') && out[i].data != null ? tryJson(out[i].data.toString('utf8')) : null;
       if (!j) continue;
       const by = (b) => (Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) ? b.map((v, n) => v + plan.shifts[k][n % 2]) : b);
       if (j.bbox_all) j.bbox_all = by(j.bbox_all);
       if (Array.isArray(j.bbox_objects)) for (const b of j.bbox_objects) if (b && b.bbox) b.bbox = by(b.bbox);
       out[i] = { name: out[i].name, data: JSON.stringify(j) };
     }
-    const used = (k) => items.some((it) => it.k === k);
+    const used = (k) => items.some((it) => it.k === k && !it.parked);
     // A tower the file itself put beside the bed, still beside it on the new one.
     const size = towerSize(cfg, bambu), place = (key, k) => { const a = [].concat(cfg[key]).map(Number); return isFinite(a[k]) ? a[k] : a[0]; };
     const beside = !printsTower(cfg) || cfg.wipe_tower_x == null || cfg.wipe_tower_y == null ? [] : plan.moved.map((_, k) => {
@@ -2438,12 +2536,10 @@
     // A plate that stopped short of the middle, for its tower.
     if (plan.shifts.some((v, k) => plan.moved[k] && String(v) !== String(plan.shift))) report.centred.shifts = plan.shifts;
     const stayed = (...codes) => plan.why.map((w, k) => (codes.includes(w) && used(k) ? k + 1 : 0)).filter(Boolean);
-    for (const [code, left] of [['layout_kept', stayed('object', 'tower')], ['layout_unread', stayed('unread')], ['tower_beside', beside]]) {
-      if (!left.length) continue;
-      const note = profiles.fileNotice(`${code}:${left.join(', ')}`);
-      report.notices.push(note);
-      report.warnings.push(note.text);
-    }
+    say('layout_kept', stayed('object', 'tower'));
+    say('layout_beside', stayed('beside'));
+    say('layout_unread', stayed('unread'));
+    say('tower_beside', beside);
   }
 
   /**
@@ -4370,7 +4466,7 @@
     });
   }
 
-  const api = { heightsByPlace, UNCLEAR_HEIGHTS, analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, planCentring, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
+  const api = { heightsByPlace, UNCLEAR_HEIGHTS, analyze, analyzeMembers, convert, convertMembers, addOrcaEditableText, ensureFlushMatrix, fitFlushMatrix, fitPurgeTables, fitNozzles, dropForeignGcode, dropForeignMembers, dropOldFigures, fitPrimeTower, planCentring, excludedAreas, undeclareU1Machine, U1_NEVER_DECLARED, fsPreview, fsPreviewMembers, prusaPreview, analyzeColorBands, analyzeColorBandsMembers, readMembers, detectFlavour, extractFilaments, extractMeta, computeBounds, countTriangles, measureMesh, extractTriangles, extractTrianglesWithPaint, extractPlates, plateOf, platePalettes, fitWarnings, oneValuePerFilament };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfConvert = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
