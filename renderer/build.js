@@ -2127,6 +2127,8 @@ function updateResinFieldsVisibility() {
 
   const api = {
     formHasPendingPart,
+    uncostedInForm,     // order-flows.js Log: a copied part with no cost (duplicateOrder)
+    uncostedInCart,
     syncFixedCosts,     // order-flows.js Log: drop once-cost groups with no part left (#2581)
     renderColourLines,
     renderConsumableLines,
