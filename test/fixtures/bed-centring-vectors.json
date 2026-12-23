@@ -1,0 +1,1125 @@
+{
+ "about": "lib/mf-convert.js planCentring(input). from: the old bed's printable_area; cfg.printable_area: the new one; boxes: each plate's objects on their own plate of the old bed, [x0, y0, x1, y1], [] for an empty plate, null when not measured; excluded: where the new bed can't be printed on. plan null: nothing moves. shift applies to the plates with moved true; tower has a place for every plate. Written by scripts/write-bed-centring-vectors.js; do not edit by hand.",
+ "cases": [
+  {
+   "name": "an A1 mini project on a U1: all of it moves by 45.5 and 46",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "180x0",
+     "180x180",
+     "0x180"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ],
+     "wipe_tower_x": [
+      "20.9015"
+     ],
+     "wipe_tower_y": [
+      "125.802"
+     ]
+    },
+    "boxes": [
+     [
+      72.47,
+      47.49,
+      116.08,
+      105.38
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     45.5,
+     46
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": {
+     "x": [
+      66.402
+     ],
+     "y": [
+      171.802
+     ]
+    }
+   }
+  },
+  {
+   "name": "not measured, and not needed: the whole old bed fits in the new one",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "180x0",
+     "180x180",
+     "0x180"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ],
+     "wipe_tower_x": [
+      "20.9015"
+     ],
+     "wipe_tower_y": [
+      "125.802"
+     ]
+    },
+    "boxes": [
+     null
+    ]
+   },
+   "plan": {
+    "shift": [
+     45.5,
+     46
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": {
+     "x": [
+      66.402
+     ],
+     "y": [
+      171.802
+     ]
+    }
+   }
+  },
+  {
+   "name": "three plates, 256 to a U1, a tower place each",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ],
+     "wipe_tower_x": [
+      "165",
+      "20",
+      "200"
+     ],
+     "wipe_tower_y": [
+      "220",
+      "30",
+      "180"
+     ]
+    },
+    "boxes": [
+     [
+      10,
+      10,
+      50,
+      50
+     ],
+     [],
+     [
+      100,
+      100,
+      200,
+      200
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     7.5,
+     8
+    ],
+    "moved": [
+     true,
+     true,
+     true
+    ],
+    "why": [
+     "",
+     "",
+     ""
+    ],
+    "tower": {
+     "x": [
+      172.5,
+      27.5,
+      207.5
+     ],
+     "y": [
+      228,
+      38,
+      188
+     ]
+    }
+   }
+  },
+  {
+   "name": "one tower place for three plates: the others use the first",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ],
+     "wipe_tower_x": [
+      "165"
+     ],
+     "wipe_tower_y": [
+      "200"
+     ]
+    },
+    "boxes": [
+     [
+      10,
+      10,
+      50,
+      50
+     ],
+     [
+      10,
+      10,
+      50,
+      50
+     ],
+     [
+      10,
+      10,
+      50,
+      50
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     7.5,
+     8
+    ],
+    "moved": [
+     true,
+     true,
+     true
+    ],
+    "why": [
+     "",
+     "",
+     ""
+    ],
+    "tower": {
+     "x": [
+      172.5,
+      172.5,
+      172.5
+     ],
+     "y": [
+      208,
+      208,
+      208
+     ]
+    }
+   }
+  },
+  {
+   "name": "a smaller bed, everything fits",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "256x0",
+      "256x256",
+      "0x256"
+     ],
+     "wipe_tower_x": [
+      "100"
+     ],
+     "wipe_tower_y": [
+      "150"
+     ]
+    },
+    "boxes": [
+     [
+      60,
+      60,
+      200,
+      140
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -7.5,
+     -8
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": {
+     "x": [
+      92.5
+     ],
+     "y": [
+      142
+     ]
+    }
+   }
+  },
+  {
+   "name": "a smaller bed, the model does not fit: that plate stays, the other moves",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ],
+     "wipe_tower_x": [
+      "100",
+      "100"
+     ],
+     "wipe_tower_y": [
+      "150",
+      "150"
+     ]
+    },
+    "boxes": [
+     [
+      5,
+      60,
+      200,
+      140
+     ],
+     [
+      100,
+      60,
+      160,
+      140
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -45.5,
+     -46
+    ],
+    "moved": [
+     false,
+     true
+    ],
+    "why": [
+     "object",
+     ""
+    ],
+    "tower": {
+     "x": [
+      100,
+      54.5
+     ],
+     "y": [
+      150,
+      104
+     ]
+    }
+   }
+  },
+  {
+   "name": "a smaller bed, only the tower does not fit",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ],
+     "wipe_tower_x": [
+      "10"
+     ],
+     "wipe_tower_y": [
+      "120"
+     ]
+    },
+    "boxes": [
+     [
+      100,
+      100,
+      150,
+      150
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -38,
+     -38
+    ],
+    "moved": [
+     false
+    ],
+    "why": [
+     "tower"
+    ],
+    "tower": null
+   }
+  },
+  {
+   "name": "the same with one filament: no tower is printed, so it decides nothing",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ],
+     "wipe_tower_x": [
+      "10"
+     ],
+     "wipe_tower_y": [
+      "120"
+     ]
+    },
+    "boxes": [
+     [
+      100,
+      100,
+      150,
+      150
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -38,
+     -38
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": null
+   }
+  },
+  {
+   "name": "a smaller bed, not measured: it stays",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ],
+     "wipe_tower_x": [
+      "100"
+     ],
+     "wipe_tower_y": [
+      "150"
+     ]
+    },
+    "boxes": [
+     null
+    ]
+   },
+   "plan": {
+    "shift": [
+     -45.5,
+     -46
+    ],
+    "moved": [
+     false
+    ],
+    "why": [
+     "unread"
+    ],
+    "tower": null
+   }
+  },
+  {
+   "name": "the corner an X1 Carbon cannot print on",
+   "input": {
+    "excluded": [
+     [
+      0,
+      0,
+      18,
+      28
+     ]
+    ],
+    "bambu": false,
+    "from": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "256x0",
+      "256x256",
+      "0x256"
+     ],
+     "wipe_tower_x": [
+      "150"
+     ],
+     "wipe_tower_y": [
+      "150"
+     ]
+    },
+    "boxes": [
+     [
+      10,
+      12,
+      60,
+      60
+     ],
+     [
+      40,
+      40,
+      90,
+      90
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -7.5,
+     -8
+    ],
+    "moved": [
+     false,
+     true
+    ],
+    "why": [
+     "object",
+     ""
+    ],
+    "tower": {
+     "x": [
+      150,
+      142.5
+     ],
+     "y": [
+      150,
+      142
+     ]
+    }
+   }
+  },
+  {
+   "name": "a brim the maker asked for needs room too",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0.5x1",
+     "270.5x1",
+     "270.5x271",
+     "0.5x271"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "brim_type": "outer_only",
+     "brim_width": "5",
+     "printable_area": [
+      "0x0",
+      "256x0",
+      "256x256",
+      "0x256"
+     ]
+    },
+    "boxes": [
+     [
+      9,
+      60,
+      60,
+      100
+     ],
+     [
+      13.5,
+      60,
+      60,
+      100
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -7.5,
+     -8
+    ],
+    "moved": [
+     false,
+     true
+    ],
+    "why": [
+     "object",
+     ""
+    ],
+    "tower": null
+   }
+  },
+  {
+   "name": "a round bed: a corner of the box hangs over",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "125.000x0.000",
+      "120.741x32.352",
+      "108.253x62.500",
+      "88.388x88.388",
+      "62.500x108.253",
+      "32.352x120.741",
+      "0.000x125.000",
+      "-32.352x120.741",
+      "-62.500x108.253",
+      "-88.388x88.388",
+      "-108.253x62.500",
+      "-120.741x32.352",
+      "-125.000x0.000",
+      "-120.741x-32.352",
+      "-108.253x-62.500",
+      "-88.388x-88.388",
+      "-62.500x-108.253",
+      "-32.352x-120.741",
+      "-0.000x-125.000",
+      "32.352x-120.741",
+      "62.500x-108.253",
+      "88.388x-88.388",
+      "108.253x-62.500",
+      "120.741x-32.352"
+     ]
+    },
+    "boxes": [
+     [
+      30,
+      30,
+      60,
+      60
+     ],
+     [
+      80,
+      80,
+      170,
+      170
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -128,
+     -128
+    ],
+    "moved": [
+     false,
+     true
+    ],
+    "why": [
+     "object",
+     ""
+    ],
+    "tower": null
+   }
+  },
+  {
+   "name": "no tower place in the file: the slicers' own 15, 220 moves along",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ]
+    },
+    "boxes": [
+     [
+      100,
+      100,
+      150,
+      150
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     7.5,
+     8
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": {
+     "x": [
+      22.5
+     ],
+     "y": [
+      228
+     ]
+    }
+   }
+  },
+  {
+   "name": "a tower that was not on the old bed stays where it is",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "180x0",
+     "180x180",
+     "0x180"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ],
+     "wipe_tower_x": [
+      "200"
+     ],
+     "wipe_tower_y": [
+      "220"
+     ]
+    },
+    "boxes": [
+     [
+      50,
+      50,
+      100,
+      100
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     45.5,
+     46
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": null
+   }
+  },
+  {
+   "name": "a turned tower takes its room turned",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "wipe_tower_rotation_angle": "90",
+     "printable_area": [
+      "0x0",
+      "200x0",
+      "200x200",
+      "0x200"
+     ],
+     "wipe_tower_x": [
+      "70"
+     ],
+     "wipe_tower_y": [
+      "40"
+     ]
+    },
+    "boxes": [
+     [
+      100,
+      100,
+      150,
+      150
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -28,
+     -28
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": {
+     "x": [
+      42
+     ],
+     "y": [
+      12
+     ]
+    }
+   }
+  },
+  {
+   "name": "the same size: nothing moves",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "256x0",
+      "256x256",
+      "0x256"
+     ],
+     "wipe_tower_x": [
+      "165"
+     ],
+     "wipe_tower_y": [
+      "220"
+     ]
+    },
+    "boxes": [
+     [
+      0,
+      0,
+      10,
+      10
+     ]
+    ]
+   },
+   "plan": null
+  },
+  {
+   "name": "the same size at another corner: nothing moves",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "270x0",
+     "270x270",
+     "0x270"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ],
+     "wipe_tower_x": [
+      "165"
+     ],
+     "wipe_tower_y": [
+      "220"
+     ]
+    },
+    "boxes": [
+     [
+      0,
+      0,
+      10,
+      10
+     ]
+    ]
+   },
+   "plan": null
+  },
+  {
+   "name": "no old bed in the file: nothing moves",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": null,
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ]
+    },
+    "boxes": [
+     [
+      0,
+      0,
+      10,
+      10
+     ]
+    ]
+   },
+   "plan": null
+  }
+ ]
+}

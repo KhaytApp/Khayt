@@ -1,0 +1,2 @@
+- **Converted models stand in the middle of the new bed.** A project made for a smaller printer kept its old place and landed in the front left corner of a bigger bed. Now each plate's parts and its prime tower move together, so the author's layout stays as it was. If a plate doesn't fit that way, or can't be measured, it stays where it was and Khayt says which one.
+- One plate taken out of a project is moved to the middle together with its prime tower. Before, only the parts moved.

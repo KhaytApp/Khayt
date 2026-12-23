@@ -162,14 +162,14 @@ test('the plates re-tile from the build block alone, exactly as from the whole m
   const opts = { targetId: 'snapmaker-u1' };
 
   const whole = MF.convertMembers(platesAsNode(), opts);
-  // Orca's own grid (bedready.io #146): plate 1's origin does not move, plate 2's does.
-  assert.equal(whole.report.platesRetiled, 1, 'the Node path stopped re-tiling');
+  // Both plates move: to their new origin and to the middle of the bigger bed.
+  assert.equal(whole.report.platesRetiled, 2, 'the Node path stopped re-tiling');
 
   const byBlock = MF.convertMembers(
     [{ name: '3D/3dmodel.model', size: 40 << 20, build: PLATE_BUILD }, ...passedConfigs()],
     opts);
   assert.equal(byBlock.ok, true, byBlock.error);
-  assert.equal(byBlock.report.platesRetiled, 1);
+  assert.equal(byBlock.report.platesRetiled, 2);
 
   const mesh = byBlock.members.find((m) => m.name === '3D/3dmodel.model');
   // The mesh does NOT come back — only the block, for the host to splice in.
@@ -181,8 +181,8 @@ test('the plates re-tile from the build block alone, exactly as from the whole m
   assert.equal(buildOf(mesh.buildBlock), buildOf(fromWhole.data));
 
   // And it really moved: plate 2's item, by how much its plate's origin moved
-  // (1.2 x (270 - 256) = 16.8 mm). A block that came back identical would pass
+  // (1.2 x (270 - 256) = 16.8 mm) and the bed's centre (7.5 and 8). A block that came back identical would pass
   // every check above.
-  assert.ok(/objectid="4" transform="1 0 0 0 1 0 0 0 1 451\.8 128 0"/.test(mesh.buildBlock),
-            'plate 2 did not move by its origin\'s shift');
+  assert.ok(/objectid="4" transform="1 0 0 0 1 0 0 0 1 459\.3 136 0"/.test(mesh.buildBlock),
+            'plate 2 did not move by its origin and the centre\'s shift');
 });

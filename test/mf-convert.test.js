@@ -555,16 +555,16 @@ test('Snapmaker U1: multi-plate layout is re-tiled onto the target bed', () => {
   const r = convert(src, { targetId: 'snapmaker-u1' });
   // Orca's own grid (bedready.io #146; PartPlate.cpp): plate k's origin is (col, -row) x bed x 1.2.
   // On 256 -> 270 plate 1's origin stays, plate 2's (column 1) moves by 1.2 x 14 = 16.8 mm, and
-  // each item keeps its place ON its plate exactly.
-  assert.equal(r.report.platesRetiled, 1);
+  // each item moves with the bed's centre too: 128,128 to the U1's 135.5,136 (Dec 23 2026).
+  assert.equal(r.report.platesRetiled, 2);
   const out = openZip(r.buffer).file('3D/3dmodel.model').toString('utf8');
   const tx = [...out.matchAll(/objectid="(\d+)"\s+transform="([^"]+)"/g)]
     .map((m) => ({ id: m[1], x: +m[2].trim().split(/\s+/)[9], y: +m[2].trim().split(/\s+/)[10] }));
   const o2 = tx.find((t) => t.id === '2'), o4 = tx.find((t) => t.id === '4');
-  assert.deepEqual([o2.x, o2.y], [128, 128], 'plate 1: where it was on its plate');
-  assert.deepEqual([o4.x, o4.y], [451.8, 128], 'plate 2: its origin moved 16.8 mm, the item with it');
-  // Relative to its plate: the same as on the source bed (435 - 1 x 256 x 1.2 = 127.8).
-  assert.ok(Math.abs((o4.x - 270 * 1.2) - (435 - 256 * 1.2)) < 1e-9);
+  assert.deepEqual([o2.x, o2.y], [135.5, 136], 'plate 1: the middle stays the middle');
+  assert.deepEqual([o4.x, o4.y], [459.3, 136], 'plate 2: its origin moved 16.8 mm, and the centre 7.5 and 8');
+  // Relative to its plate's middle: the same as on the source bed.
+  assert.ok(Math.abs((o4.x - 270 * 1.2 - 135.5) - (435 - 256 * 1.2 - 128)) < 1e-9);
 });
 
 // --- Full Spectrum gating (regression: mixing is a U1 hardware feature, NOT every orca-flavour target) ---
