@@ -901,6 +901,7 @@
   "pf.fill_slicer": "Gewicht und Zeit aus dem Slicer",
   "pf.fill_setup": "Material und Schichthöhe aus dem Setup",
   "pf.fill_missing": "fehlt noch",
+  "pf.several_files": "Dieser Druck besteht aus {n} Dateien, und Khayt kann sie noch nicht zusammenrechnen. Gib Gewicht und Zeit für alle zusammen ein.",
   "pf.fill_none": "Diese Datei hat keine Slicer-Daten und kein erfasstes Setup — noch nichts zu übernehmen.",
   "common.unexpected_error": "Etwas ist schiefgelaufen — die Aktion wurde mittendrin abgebrochen",
   "common.copy": "Kopieren",
