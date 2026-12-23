@@ -46,7 +46,7 @@ final class LibraryShelfTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    private func client() -> KhaytAPIClient { KhaytAPIClient(settings: settings, protocols: [AwayMac.self], book: book) }
+    private func client() -> KhaytAPIClient { KhaytAPIClient(settings: settings, protocols: [ShelfAwayMac.self], book: book) }
 
     private nonisolated static func row(_ i: Int, name: String? = nil, rev: Int = 1) -> JSONValue {
         .object(["id": .string("PF-\(i)"), "rev": .number(Double(rev)), "name": .string(name ?? "Model \(i)"),
@@ -180,7 +180,7 @@ final class LibraryShelfTests: XCTestCase {
 }
 
 /// A Mac that is not there: every request fails at once.
-final class AwayMac: URLProtocol {
+final class ShelfAwayMac: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-away.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() { client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost)) }
