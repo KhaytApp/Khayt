@@ -39,6 +39,8 @@ for (const targetId of ['snapmaker-u1', 'bambu-p1s']) {
     assert.equal(convert(writeZip(TWICE), { targetId }).code, 'unclear_heights');
     const gone = convert(writeZip(members([7, 8])), { targetId });
     assert.equal(openZip(gone.buffer).file('Metadata/layer_heights_profile.txt'), null, 'no line left: no file');
+    const said = (z) => z.report.notices.some((n) => n.code === 'heights_left_out');
+    assert.deepEqual([said(gone), said(r)], [true, false], 'and that is said');
   });
 }
 

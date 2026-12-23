@@ -217,8 +217,9 @@
 
   /**
    * The file's own custom_gcode_per_layer.xml with the swap plan's pauses added, plate by plate, in
-   * height order. The slicers put a stop on the layer whose top is nearest to its height, the lower one
-   * from exactly halfway, and keep one stop per layer: Snapmaker Orca and OrcaSlicer the last in the file,
+   * height order. The slicers put a stop on the layer whose top is nearest to its height; exactly halfway
+   * (every swap, on a first layer half a layer taller) their rounding decides, so a stop there counts as
+   * sharing either layer. They keep one stop per layer: Snapmaker Orca and OrcaSlicer the last in the file,
    * Bambu Studio 2.9.2 the first (sliced Dec 23 2026; ToolOrdering::assign_custom_gcodes). So on a layer
    * that gets a swap pause:
    *  - the maker's own pause and the swap are one stop, with the maker's message;
@@ -235,17 +236,20 @@
    *   (layerReach). Where the tops are is then the slicer's to work out, so a stop within one such layer of a
    *   swap, either side, counts as sharing its layer: that can name a stop that would have fitted, but never
    *   loses a swap unseen.
-   * @returns {{ xml:string, kept:number, joined:string[], lost:string[], close?:string[] }} heights in mm;
-   *   `close`: swaps so near each other that the printer may stop once for them
+   *   Infinity: the heights can't be read; `close` is then left out, the host says so itself.
+   * @returns {{ xml:string, kept:number, joined:string[], lost:string[], close?:string[], unplaced?:true }} heights
+   *   in mm; `close`: swaps so near each other that the printer may stop once for them; `unplaced`: the file has
+   *   stops in a block that names no plate, which no slicer reads, and they are left out
    */
   function mergeOwnStops(planXml, ownXml, plates, layerHeight, maxLayerHeight) {
+    let unplaced = false;
     const blocksOf = (xml) => {
       const found = [...xml.matchAll(/<plate>([\s\S]*?)<\/plate>/g)].map((m) => m[1]);
       const out = new Map();
       // Without <plate> blocks it is all plate 1's; the slicer skips a block that names no plate.
       for (const b of found.length ? found : [xml]) {
         const id = found.length ? Number((/<plate_info\b[^>]*\bid=["'](\d+)["']/.exec(b) || [])[1]) : 1;
-        if (!id) continue;
+        if (!id) { unplaced = unplaced || /<layer\b/.test(b); continue; }
         const was = out.get(id) || { stops: [], mode: '' };
         for (const [tag] of b.matchAll(/<layer\b(?:"[^"]*"|'[^']*'|[^"'>])*>/g)) {
           const a = {};
@@ -261,24 +265,22 @@
     const own = ownXml ? blocksOf(ownXml) : new Map();
     const pauses = ([...blocksOf(planXml).values()][0] || { stops: [] }).stops;
     const ids = plates.length ? plates : [1];
-    const half = (layerHeight > 0 ? layerHeight : 0.2) / 2 + 1e-6;
+    const half = (layerHeight > 0 ? layerHeight : 0.2) / 2 + 1e-4;
     const reach = maxLayerHeight > 0 ? maxLayerHeight + 1e-6 : 0;
     const mm = (z) => String(Math.round(z * 100) / 100);
     const heights = pauses.map((p) => p.z).sort((a, b) => a - b);
-    const close = [...new Set(heights.filter((z, i) => z - heights[i - 1] <= reach || heights[i + 1] - z <= reach).map(mm))];
-    const near = reach && close.length ? { close } : {};
+    const close = !Number.isFinite(reach) ? [] : [...new Set(heights.filter((z, i) => z - heights[i - 1] <= reach || heights[i + 1] - z <= reach).map(mm))];
+    const near = { ...(reach && close.length ? { close } : {}), ...(unplaced ? { unplaced } : {}) };
     if (![...own.values()].some((b) => b.stops.length) && ids.length === 1 && ids[0] === 1) return { xml: planXml, kept: 0, joined: [], lost: [], ...near };
     const joined = new Set(), lost = new Set();
     let kept = 0;
     const text = [...new Set([...ids, ...own.keys()])].sort((a, b) => a - b).map((id) => {
       const mine = own.get(id) || { stops: [], mode: '' };
       const swaps = ids.includes(id) ? pauses.map((p) => ({ ...p, says: [] })) : [];
-      // The swap whose layer a stop is on: the nearest one, on the lower layer from halfway.
+      // The swap whose layer a stop is on: the nearest one, the lower of two.
       const shares = (z) => {
         const far = (p) => Math.abs(p.z - z);
-        return reach
-          ? swaps.filter((p) => far(p) <= reach).sort((a, b) => far(a) - far(b) || a.z - b.z)[0]
-          : swaps.find((p) => p.z - z <= half && z - p.z < half - 2e-6);
+        return swaps.filter((p) => far(p) <= (reach || half)).sort((a, b) => (Math.abs(far(a) - far(b)) < 1e-6 ? a.z - b.z : far(a) - far(b)))[0];
       };
       const stay = [...mine.stops].sort((a, b) => a.z - b.z).filter((s) => {
         const swap = s.type === 2 ? null : shares(s.z);

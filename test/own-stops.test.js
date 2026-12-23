@@ -15,7 +15,7 @@ const { writeZip } = require('../lib/zip-write');
 
 for (const v of require('./fixtures/own-stops-vectors.json')) {
   test(`own stops: ${v.name}`, () => {
-    assert.deepEqual(mergeOwnStops(v.plan, v.own, v.plates, v.layerHeight, v.maxLayerHeight), v.expect);
+    assert.deepEqual(mergeOwnStops(v.plan, v.own, v.plates, v.layerHeight, v.maxLayerHeight && Number(v.maxLayerHeight)), v.expect); // JSON has no Infinity: "Infinity"
   });
 }
 
@@ -35,16 +35,16 @@ test('the heights a project gives of its own: profile, ranges and an object\'s s
 });
 
 /** Five colours stacked 10 mm each: one manual swap on four heads, one layer below 40 mm. */
-function banded(own, model, more = []) {
+function banded(own, model, more = [], colours = 5) {
   const verts = [], tris = [];
-  [1, 2, 3, 4, 5].forEach((s, i) => {
+  Array.from({ length: colours }, (_, i) => i + 1).forEach((s, i) => {
     const z0 = i * 10, b = i * 3;
     verts.push(`<vertex x="0" y="0" z="${z0}"/>`, `<vertex x="10" y="0" z="${z0}"/>`, `<vertex x="0" y="0" z="${z0 + 10}"/>`);
     tris.push(`<triangle v1="${b}" v2="${b + 1}" v3="${b + 2}" paint_color="${encodeSolidPaint(s)}"/>`);
   });
   return writeZip([
     { name: '3D/3dmodel.model', data: `<?xml version="1.0"?><model unit="millimeter"><resources><object id="1" type="model"><mesh><vertices>${verts.join('')}</vertices><triangles>${tris.join('')}</triangles></mesh></object></resources><build><item objectid="1"/></build></model>` },
-    { name: 'Metadata/project_settings.config', data: JSON.stringify({ printer_model: model, layer_height: 0.2, filament_colour: ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF'] }) },
+    { name: 'Metadata/project_settings.config', data: JSON.stringify({ printer_model: model, layer_height: 0.2, filament_colour: ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#808080', '#800000', '#008000'].slice(0, colours) }) },
     ...(own ? [{ name: 'Metadata/custom_gcode_per_layer.xml', data: `<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n<plate>\n<plate_info id="1"/>\n${own}\n<mode value="MultiExtruder"/>\n</plate>\n</custom_gcodes_per_layer>\n` }] : []),
     ...more,
   ]);
@@ -111,4 +111,16 @@ test('layer heights nobody can read: asked before the file\'s own stops are left
   const xml = openZip(r.buffer).file('Metadata/custom_gcode_per_layer.xml').toString('utf8');
   assert.deepEqual([...xml.matchAll(/top_z="([^"]*)"/g)].map((m) => m[1]), ['39.8'], 'the swap stays');
   assert.ok(r.report.notices.some((n) => n.code === 'stops_left_out'));
+  assert.ok(!r.report.notices.some((n) => n.code === 'swaps_unread'), 'one swap: nothing to share a layer with');
+  // Nine colours: the fifth and the ninth share a head, so two swaps. Nobody can say whether they share a layer: said as that, not as "close together".
+  const two = convert(banded('', 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: 'object_id=1|x\n' }], 9), { targetId: 'snapmaker-u1', bandSwap: true });
+  const said = two.report.notices.map((n) => n.code);
+  assert.deepEqual([two.report.bandSwap, said.includes('swaps_unread'), said.includes('swaps_close')], [true, true, false]);
+});
+
+test('stops in a block that names no plate are left out, and that is said', () => {
+  const block = '<custom_gcodes_per_layer>\n<plate>\n<layer top_z="5" type="1" extruder="1" color="" extra="Magnet" gcode="M601"/>\n</plate>\n</custom_gcodes_per_layer>\n';
+  const r = convert(banded('', 'Snapmaker U1', [{ name: 'Metadata/custom_gcode_per_layer.xml', data: block }]), { targetId: 'snapmaker-u1', bandSwap: true });
+  assert.ok(r.report.notices.some((n) => n.code === 'stops_no_plate'));
+  assert.doesNotMatch(openZip(r.buffer).file('Metadata/custom_gcode_per_layer.xml').toString('utf8'), /Magnet/);
 });
