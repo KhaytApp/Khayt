@@ -176,6 +176,10 @@ enum Converter {
         case stopLost(String, vars: [String: JSONValue])
         case stopsUnread(String)
 
+        /// Colour by height can't be done in this file: the rule's code
+        /// (`band_own_filament`, `band_heights_unread`) and its English.
+        case bandRefused(String, String)
+
         /// Answered with a yes, the conversion goes on.
         var isQuestion: Bool {
             switch self {
@@ -193,6 +197,7 @@ enum Converter {
             case "unclear_heights": .unclearHeights(why)
             case "stop_lost_ask": .stopLost(why, vars: vars ?? [:])
             case "stops_unread_ask": .stopsUnread(why)
+            case "band_own_filament", "band_heights_unread": .bandRefused(code ?? "", why)
             default: .refused(why)
             }
         }
@@ -206,7 +211,8 @@ enum Converter {
             case .notOurs: return "Another app has this book open."
             case .unreadable(let why): return "Could not read the 3MF: \(why)"
             case .refused(let why), .unclearFilaments(let why), .twoNozzles(let why),
-                 .unclearHeights(let why), .stopLost(let why, _), .stopsUnread(let why): return why
+                 .unclearHeights(let why), .stopLost(let why, _), .stopsUnread(let why),
+                 .bandRefused(_, let why): return why
             case .meshTooBig(let name, let bytes):
                 // The SIZE and the NAME, because "too large" on its own is a
                 // wall. A shop told which member and how big it is can see
@@ -234,6 +240,10 @@ enum Converter {
             case .unclearHeights: return words.callIt("conv.unclear_heights")
             case .stopLost(_, let vars): return words.callIt("conv.stop_lost_ask", vars)
             case .stopsUnread: return words.callIt("conv.stops_unread_ask")
+            case .bandRefused(let code, let why):
+                // A code this app has no words for: its English, never the key.
+                let key = "conv." + code, sentence = words.callIt(key)
+                return sentence == key ? why : sentence
             case .meshTooBig(let name, let bytes):
                 return words.callIt("mac.conv_err_mesh_too_big", [
                     "name": .string(name),

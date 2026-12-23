@@ -2519,6 +2519,9 @@ public actor KhaytEngine {
         public let cross: Bool?
         public let fullSpectrumCapable: Bool?
         public let bandSwapEligible: Bool?
+        /// Colour by height fits this printer, but not this file: the code of the
+        /// sentence that says why (`band_own_filament`, `band_heights_unread`).
+        public var bandSwapBlocked: String? = nil
         public let fitWarnings: [String]?
         public let fullSpectrum: FullSpectrum?
         public let bands: Bands?
@@ -2588,7 +2591,9 @@ public actor KhaytEngine {
                             totalGrams: num(m.totalGrams), printMinutes: num(m.printMinutes) },
                     targetName: target.name, maxColors: target.maxColors || null, bed: target.bed || null,
                     generic, cross, fullSpectrumCapable: fsCapable, plates, variableLayerHeight: vlh,
-                    bandSwapEligible: P.bandSwapEligible(a.flavour, target, used, bands),
+                    bandSwapEligible: P.bandSwapEligible(a.flavour, target, used, bands) && !(bands && bands.blocked),
+                    bandSwapBlocked: bands && bands.blocked
+                      && P.bandSwapEligible(a.flavour, target, used, Object.assign({}, bands, { blocked: null })) ? bands.blocked : null,
                     fitWarnings: box ? MF.fitWarnings(box, target) : [], notices: P.prusaNotices(a.prusa, target),
                     fullSpectrum: fs && fs.available ? { available: true,
                       heads: fs.heads.map((h) => ({ hex: h.hex })),
