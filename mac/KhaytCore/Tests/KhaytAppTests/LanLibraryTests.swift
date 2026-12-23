@@ -28,9 +28,11 @@ struct LanLibraryTests {
         #expect(Set(items.prefix(2).compactMap { $0["id"] as? String }) == ["PF-sample-falcon", "PF-sample-lantern"])
 
         let lantern = try #require(items.first { $0["id"] as? String == "PF-sample-lantern" })
-        #expect(lantern["printTimeMins"] as? Double == 318)
-        #expect((lantern["plates"] as? [Any])?.count == 2)
-        #expect(lantern["thumb"] as? Bool == true && lantern["estimable"] as? Bool == true)
+        // A body AND a finial: the slicer's figures are the body's alone, so the
+        // phone gets none, and the count that says why.
+        #expect(lantern["files"] as? Int == 2)
+        #expect(lantern["printTimeMins"] is NSNull && lantern["grams"] is NSNull && lantern["plates"] == nil)
+        #expect(lantern["thumb"] as? Bool == true && lantern["estimable"] as? Bool == false)
         let falcon = try #require(items.first { $0["id"] as? String == "PF-sample-falcon" })
         #expect(falcon["printTimeMins"] is NSNull, "null, never a made-up 0")
         // The swaps as the record holds them (`lib/lan-library.js` itemOf, #2515).
@@ -259,6 +261,20 @@ struct LanLibraryTests {
     func estimate() async throws {
         let bench = try await LanServerTests.Bench()
         defer { bench.stop() }
+        // The lantern is a body and a finial: refused as a whole and as a plate,
+        // because every figure on it is the body's.
+        for query in ["", "?plate=1", "?qty=2"] {
+            let several = try Self.json(try await bench.post("/api/library/PF-sample-lantern/estimate" + query, json: "",
+                                                             headers: Self.pin))
+            #expect(several["ok"] as? Bool == false, "\(query)")
+            #expect(several["reason"] as? String == "several-files" && several["files"] as? Int == 2, "\(query)")
+            #expect(several["price"] == nil, "\(query)")
+        }
+        #expect(try await bench.post("/api/library/PF-sample-lantern/estimate?plate=9", json: "",
+                                     headers: Self.pin).status == 404)
+
+        // The same model as ONE file of two plates (in memory): priced.
+        bench.shop.showEdit(["PF-sample-lantern"]) { $0["files"] = nil }
         let sliced = try Self.json(try await bench.post("/api/library/PF-sample-lantern/estimate", json: "",
                                                         headers: Self.pin))
         #expect(sliced["ok"] as? Bool == true)

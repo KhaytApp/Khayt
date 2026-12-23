@@ -4,8 +4,9 @@ import KhaytCore
 
 /// ── THE MODEL PAGE AND THE MULTI-SELECT PANE, ON THE SAMPLE ──────────────
 ///
-/// `KHAYT_SNAPSHOT_LIBINSP=1`: the redesigned inspector on four sample models
-/// — one the slicer measured (the lantern, two plates, in the catalogue), one
+/// `KHAYT_SNAPSHOT_LIBINSP=1`: the redesigned inspector on sample models — one
+/// of two files, whose figures aren't known (the lantern, in the catalogue),
+/// one the slicer measured (the vase), one
 /// it only timed (the dallah stand, in the catalogue), one never sliced (a
 /// King relief, priced from its mesh), and one too big for every printer —
 /// and the multi-select pane with the vault's Share & Sell and Storage groups.
@@ -31,7 +32,8 @@ extension Snapshot {
         await settle()
 
         for (name, id) in [("li-01-lantern", "PF-sample-lantern"), ("li-02-dallah", "PF-sample-dallah"),
-                           ("li-03-king-unsliced", "PF-sample-king-1"), ("li-05-falcon", "PF-sample-falcon")] {
+                           ("li-03-king-unsliced", "PF-sample-king-1"), ("li-05-falcon", "PF-sample-falcon"),
+                           ("li-08-vase", "PF-sample-vase")] {
             shop.fileSelection = [id]
             await settle(); await settle()
             capture(named: name + tag, into: dir)
