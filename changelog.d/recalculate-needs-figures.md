@@ -1,0 +1,3 @@
+- **Recalculate no longer turns a price into 0.** If a job has no parts, or a part has no cost, Khayt keeps the price and names the parts. The same goes for Duplicate, also from a phone. Editing such a part in the job window now gives it a cost.
+- **No product price from labour alone.** A product whose printed part has neither weight nor print time can only be saved with a price you type. Products and jobs already priced that way show "may be labour only".
+- **The store no longer publishes a price of 0 that nobody typed.** Khayt names those products before you publish, because they leave the store. To give a product away, type 0 as its price.

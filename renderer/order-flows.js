@@ -3150,6 +3150,13 @@ function duplicateOrder(orderId) {
   // #2599), the order's once-costs carried, and a customer the book no longer
   // has dropped — the cart pointed at a deleted customer and looked linked.
   const input = KhaytRecordDuplicate.jobInput(order, { settings, inventory, consumables, clients });
+  // A copy is priced again: one whose parts say nothing would open at 0, or at
+  // labour alone. Said by name, and the calculator's cart is left as it was.
+  const refused = KhaytRecordDuplicate.refusal(order, input);
+  if (refused) {
+    toast(refused.parts ? t('oe.dup_uncosted', { parts: refused.parts.join(', ') }) : t('oe.dup_nothing'), 'error', 9000);
+    return;
+  }
   const once = { labourCost: +input.labourCost || 0, packagingCost: +input.packagingCost || 0 };
   if (typeof currentFixedCosts !== 'undefined') currentFixedCosts = (once.labourCost > 0 || once.packagingCost > 0)
     ? { ...once, groups: { JOB: { ...once } } }
