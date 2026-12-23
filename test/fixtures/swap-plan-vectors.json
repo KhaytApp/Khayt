@@ -11,7 +11,8 @@
   {"name": "a head in use up to its own swap waits for it", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[2.2, 5], [4.2, 2], [6.2, 6]], "expect": [[2.2, 1, 1, 5], [6.2, 2, 2, 6]]},
   {"name": "two swaps for one head on layers next to each other: two stops", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[4.2, 5], [4.4, 1]], "expect": [[4.2, 1, 1, 5], [4.4, 1, 5, 1]]},
   {"name": "lines out of height order are planned by height", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[12.2, 1], [4.2, 5]], "expect": [[4.2, 1, 1, 5], [12.2, 1, 5, 1]]},
-  {"name": "heights are written to a millionth", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[8.2, 5]], "expect": [[8.2, 1, 1, 5]]}
+  {"name": "heights are written to a millionth", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[8.2, 5]], "expect": [[8.2, 1, 1, 5]]},
+  {"name": "two changes at one height: the last is the one made, so 5 is never asked for", "heads": {"1": 1, "2": 2, "3": 3, "4": 4, "5": 1, "6": 2}, "startSlots": [1, 2, 3, 4], "lines": [[10.2, 5], [10.2, 6]], "expect": [[10.2, 2, 2, 6]]}
  ],
  "bands": [
   {"name": "first layer 0.2: the layer from 10 to 10.2", "bands": [[1, 0, 2], [2, 2, 4], [3, 4, 6], [4, 6, 8], [1, 8, 10], [5, 10, 12]], "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[10.2, 1, 1, 5]]},
@@ -21,6 +22,9 @@
   {"name": "layers of 0.28", "bands": [[1, 0, 2], [2, 2, 4], [3, 4, 6], [4, 6, 8], [5, 8, 10]], "layerHeight": 0.28, "firstLayer": 0.2, "expect": [[8.32, 1, 1, 5]]},
   {"name": "bands 2 to 6, nothing in filament 1: it takes no head, and 6 replaces 2", "bands": [[2, 0, 4], [3, 4, 8], [4, 8, 12], [5, 12, 16], [6, 16, 20]], "base": 1, "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[16.2, 1, 2, 6]]},
   {"name": "bands 2 to 6, some unpainted faces in filament 1: head 1 starts with it, so 5 needs its own swap", "bands": [[2, 0, 4], [3, 4, 8], [4, 8, 12], [5, 12, 16], [6, 16, 20]], "base": 1, "strays": [[1, 1, 2]], "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[12.2, 1, 1, 5], [12.2, 2, 2, 6]]},
-  {"name": "the unpainted color prints last: the plan starts with the spools the file names", "bands": [[2, 0, 4], [3, 4, 8], [4, 8, 12], [5, 12, 16], [1, 16, 20]], "base": 1, "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[12.2, 1, 1, 5], [16.2, 1, 5, 1]]}
+  {"name": "the unpainted color prints last: the plan starts with the spools the file names", "bands": [[2, 0, 4], [3, 4, 8], [4, 8, 12], [5, 12, 16], [1, 16, 20]], "base": 1, "layerHeight": 0.2, "firstLayer": 0.2, "expect": [[12.2, 1, 1, 5], [16.2, 1, 5, 1]]},
+  {"name": "uneven layers, 0.08 to 0.28: half the lowest above the band's bottom, never late", "bands": [[1, 0, 4], [2, 4, 8], [3, 8, 12], [4, 12, 16], [5, 16, 20]], "layerHeight": 0.2, "firstLayer": 0.2, "span": [0.08, 0.28], "expect": [[16.04, 1, 1, 5]]},
+  {"name": "uneven layers, all above the print's own 0.12: that one is the lowest", "bands": [[1, 0, 4], [2, 4, 8], [3, 8, 12], [4, 12, 16], [5, 16, 20]], "layerHeight": 0.12, "firstLayer": 0.2, "span": [0.2, 0.3], "expect": [[16.06, 1, 1, 5]]},
+  {"name": "a band thinner than a layer between two of one color: it never prints, so no swap", "bands": [[1, 0, 4], [2, 4, 8], [3, 8, 12], [4, 12, 16], [1, 16, 20], [5, 20, 20.05], [1, 20.05, 24]], "layerHeight": 0.2, "firstLayer": 0.2, "expect": []}
  ]
 }

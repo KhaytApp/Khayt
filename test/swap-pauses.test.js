@@ -152,7 +152,7 @@ for (const v of shared.byHeight) {
 for (const v of shared.bands) {
   test(`band plan: ${v.name}`, () => {
     const at = ([state, z0, z1]) => ({ state, z0, z1 });
-    const r = buildBandSwapPlan(v.bands.map(at), PALETTE, 'M600', v.layerHeight, v.base, undefined, { firstLayer: v.firstLayer, strays: v.strays && v.strays.map(at) });
+    const r = buildBandSwapPlan(v.bands.map(at), PALETTE, 'M600', v.layerHeight, v.base, undefined, { firstLayer: v.firstLayer, span: v.span, strays: v.strays && v.strays.map(at) });
     assert.deepEqual(said(r.instructions), v.expect);
   });
 }

@@ -218,7 +218,7 @@
   "conv.swaps_close": "Einige Filamentwechsel liegen so dicht beieinander, dass der Drucker vielleicht nur einmal für sie anhält. Wechseln Sie bei diesem Halt alle diese Filamente. Höhen: {z} mm.",
   "conv.swaps_unread": "Die Schichthöhen in dieser Datei lassen sich nicht lesen. Deshalb kann Khayt nicht erkennen, ob zwei Filamentwechsel auf dieselbe Schicht fallen. Prüfen Sie in der Vorschau Ihres Slicers, ob der Drucker für jeden davon anhält.",
   "conv.swap_colour_off": "Kleine Bereiche dieses Modells werden in der falschen Farbe gedruckt, weil auf dieser Höhe ein anderes Filament auf ihrem Kopf ist. Höhe: {z} mm.",
-  "conv.swaps_uneven": "Die Schichten dieser Datei sind nicht alle gleich hoch, deshalb kann ein Filamentwechsel eine Schicht zu früh oder zu spät kommen. Prüfen Sie in der Vorschau Ihres Slicers, ob jeder an der richtigen Stelle ist.",
+  "conv.swaps_uneven": "Die Schichten dieser Datei sind nicht alle gleich hoch, deshalb kann ein Filamentwechsel eine Schicht zu früh kommen. Prüfen Sie in der Vorschau Ihres Slicers, ob jeder an der richtigen Stelle ist.",
   "conv.stops_no_plate": "Einige Pausen, Farbwechsel oder G-Code-Zeilen in dieser Datei gehören zu keiner Platte und wurden weggelassen. Wenn Sie sie brauchen, fügen Sie sie in Ihrem Slicer wieder hinzu.",
   "conv.heights_left_out": "Die variablen Schichthöhen in dieser Datei gehören zu keinem Objekt auf ihren Platten und wurden weggelassen. Wenn Sie sie brauchen, stellen Sie sie in Ihrem Slicer neu ein.",
   "conv.stop_lost_title": "Weglassen?",

@@ -460,7 +460,7 @@ const NOTICE_EN = {
   stops_left_out: 'This file\u2019s own pauses and colour changes are left out, because its layer heights can\u2019t be read. Add them again in your slicer.',
   swaps_close: 'Some filament changes are so close together that the printer may stop only once for them. Change all of those filaments at that stop. Heights: {z} mm.',
   swap_colour_off: 'Small areas of this model print in the wrong colour, because another filament is on their head at that height. Height: {z} mm.',
-  swaps_uneven: 'This file\u2019s layers aren\u2019t all the same height, so a filament change can come one layer early or late. Check in your slicer\u2019s preview that each one is in the right place.',
+  swaps_uneven: 'This file\u2019s layers aren\u2019t all the same height, so a filament change may come one layer early. Check in your slicer\u2019s preview that each one is in the right place.',
   swaps_unread: 'The layer heights in this file can\u2019t be read, so Khayt can\u2019t tell whether two filament changes fall on the same layer. Check in your slicer\u2019s preview that the printer stops for each of them.',
   stops_no_plate: 'Some pauses, colour changes or G-code in this file belong to no plate, so they are left out. If you need them, add them again in your slicer.',
   heights_left_out: 'The variable layer heights in this file belong to no object on its plates, so they are left out. If you need them, set them again in your slicer.',

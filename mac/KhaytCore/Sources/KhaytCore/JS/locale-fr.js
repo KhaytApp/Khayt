@@ -218,7 +218,7 @@
   "conv.swaps_close": "Certains changements de filament sont si proches que l’imprimante ne s’arrêtera peut-être qu’une fois pour eux. Changez tous ces filaments lors de cet arrêt. Hauteurs : {z} mm.",
   "conv.swaps_unread": "Les hauteurs de couche de ce fichier sont illisibles : Khayt ne peut pas savoir si deux changements de filament tombent sur la même couche. Vérifiez dans l’aperçu de votre slicer que l’imprimante s’arrête pour chacun.",
   "conv.swap_colour_off": "De petites zones de ce modèle s’impriment dans la mauvaise couleur, car un autre filament est sur leur tête à cette hauteur. Hauteur : {z} mm.",
-  "conv.swaps_uneven": "Les couches de ce fichier n’ont pas toutes la même hauteur ; un changement de filament peut donc arriver une couche trop tôt ou trop tard. Vérifiez dans l’aperçu de votre slicer que chacun est au bon endroit.",
+  "conv.swaps_uneven": "Les couches de ce fichier n’ont pas toutes la même hauteur ; un changement de filament peut donc arriver une couche trop tôt. Vérifiez dans l’aperçu de votre slicer que chacun est au bon endroit.",
   "conv.stops_no_plate": "Certaines pauses, changements de couleur ou lignes de G-code de ce fichier n’appartiennent à aucun plateau et ont été retirés. Si vous en avez besoin, ajoutez-les de nouveau dans votre slicer.",
   "conv.heights_left_out": "Les hauteurs de couche variables de ce fichier n’appartiennent à aucun objet de ses plateaux et ont été retirées. Si vous en avez besoin, réglez-les de nouveau dans votre slicer.",
   "conv.stop_lost_title": "Le retirer ?",
