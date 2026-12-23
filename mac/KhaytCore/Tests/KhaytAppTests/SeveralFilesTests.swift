@@ -87,6 +87,11 @@ struct SeveralFilesTests {
                 #expect(said == why, "\(name)")
             }
             #expect(shop.plates(of: file).isEmpty, "\(name)")
+            // The estimate still on hand is read by nobody.
+            #expect(shop.estimates[file.id] != nil && shop.estimate(of: file) == nil, "\(name)")
+            let total = Shop.totals([file], estimates: shop.estimates, onlineOnly: { _ in false }, present: { _ in true })
+            #expect(total.hours == 0 && total.grams == 0 && total.withFigures == 0, "\(name)")
+            #expect(shop.libraryFacts(file).grams == nil, "\(name)")
             let job = await shop.jobFromModels([file], asQuote: true)
             #expect(job == nil, "\(name)")
             #expect(shop.productProblem?.contains(why) == true, "\(name)")
@@ -193,6 +198,72 @@ extension LibraryEditPerfTests {
             #expect(try Self.figureBytes(onDisk()) == kept, "a launch took them")
             #expect(shop.files.first?.parsed?.filamentGrams == nil)
         }
+    }
+}
+
+/// "Add each to the catalogue" never saves a product at a price of 0 nobody
+/// typed: a new product is listed on the web store.
+extension LibraryEditPerfTests {
+
+    @Test("add each to the catalogue leaves out, and names, a model with no weight, time or price")
+    func addEachNeedsAPrice() async throws {
+        func model(_ name: String, _ ext: String, _ parsed: [String: JSONValue]) -> JSONValue {
+            .object(["id": .string("PF-" + name), "name": .string(name), "rev": .number(1),
+                     "sourceFile": .object(["filename": .string(name + "." + ext), "ext": .string(ext), "kind": .string("model")]),
+                     "parsed": .object(parsed)])
+        }
+        let rows = [.object(Self.severalRow()), model("Bracket", "step", [:]),
+                    model("OnlyTime", "3mf", ["printTimeMins": .number(60), "platesRead": .number(Shop.platesReadVersion)]),
+                    model("Priced", "3mf", ["printTimeMins": .number(60), "filamentGrams": .number(30),
+                                            "platesRead": .number(Shop.platesReadVersion)])]
+        try await Self.withLinkedBook([], rows: rows) { shop, url in
+            #expect(shop.files.count == 4)
+            func products() throws -> [[String: JSONValue]] {
+                let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+                guard case .array(let list)? = root["products"] else { return [] }
+                return list.compactMap { if case .object(let o) = $0 { o } else { nil } }
+            }
+            let before = try products().count
+            await shop.addEachToCatalogue(shop.files)
+            let made = Array(try products())
+            #expect(made.count == before + 1, "only the one with a weight and a time")
+            let new = made.filter { String(describing: $0["parts"]).contains("PF-Priced") }
+            #expect(new.count == 1)
+            #expect((Shop.plainNumber(new.first?["basePrice"]) ?? 0) > 0)
+            let said = try #require(shop.productProblem)
+            for name in ["Figure", "Bracket", "OnlyTime"] { #expect(said.contains(name), "\(name) left out without a word") }
+            #expect(!said.contains("Priced"))
+            #expect(said.contains(shop.severalFilesText(2)))
+            #expect(shop.moveProblem == said, "it is the banner that is seen")
+            #expect(shop.importNote != nil)
+
+            // None could be added: nothing claims one was.
+            await shop.addEachToCatalogue(shop.files.filter { $0.id == "PF-Bracket" })
+            #expect(try products().count == before + 1)
+            #expect(shop.importNote == nil)
+            #expect(shop.moveProblem?.contains("Bracket") == true)
+
+            // A weight and a time, and nothing that costs money: no price either.
+            let free: [String: JSONValue] = ["printWeight": .number(10), "printTime": .number(1), "qty": .number(1), "spoolCost": .number(0),
+                                             "laborRate": .number(0), "elecRate": .number(0), "wearRate": .number(0), "failureRate": .number(0)]
+            let priced = await shop.hasCataloguePrice([.object(free)], margin: 0)
+            #expect(!priced)
+            // Labour alone makes a price that looks real; without a weight and
+            // a time it is no price for the print.
+            let labour: [String: JSONValue] = ["qty": .number(1), "laborRate": .number(60), "prepTime": .number(0.5), "postTime": .number(0.5)]
+            let looksReal = await shop.priceProduct(parts: [.object(labour)], margin: 0, components: nil)
+            #expect((looksReal?.price ?? 0) > 0)
+            let labourOnly = await shop.hasCataloguePrice([.object(labour)], margin: 0)
+            #expect(!labourOnly)
+            // Nothing here typed a price, so none is written as typed.
+            #expect(!made.contains { Shop.plainNumber($0["priceOverride"]) != nil })
+        }
+    }
+
+    @Test("a long list of names is cut, with how many more")
+    func namesAreCut() {
+        #expect(Shop.namesShown(["a", "b"]) == "a, b")
+        #expect(Shop.namesShown((1...14).map(String.init)).hasSuffix("12 +2"))
     }
 }
 

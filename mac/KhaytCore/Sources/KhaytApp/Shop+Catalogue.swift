@@ -628,17 +628,59 @@ extension Shop {
     /// A product for EACH of these models, written straight to the catalogue —
     /// for a shop adding a shelf of things it already sells. Each is priced by
     /// the shared rule as it is saved; the shop opens any of them to adjust.
+    ///
+    /// A model with no weight, time or price is NOT saved, and is named: a new
+    /// product is listed on the web store, and there a price of 0 nobody typed
+    /// is a giveaway (review of #3577, F1).
     func addEachToCatalogue(_ files: [LibraryFile]) async {
         productProblem = nil
-        var added = 0
+        var added = 0, failed: String?
+        var skipped: [String] = [], several: [String] = []
         for file in files {
+            guard file.severalFiles == 0 else {
+                skipped.append(file.title)
+                several.append(file.title + ": " + severalFilesText(file.severalFiles))
+                continue
+            }
             guard let product = await productFromFile(file),
-                  case .array(let parts)? = product.rest["parts"] else { continue }
+                  case .array(let parts)? = product.rest["parts"],
+                  await hasCataloguePrice(parts, margin: product.margin) else { skipped.append(file.title); continue }
             await saveProduct(product, parts: parts)
-            if moveProblem == nil { added += 1 } else { break }
+            if let why = moveProblem { failed = why; break }
+            added += 1
         }
         productNote = nil
-        importNote = words.callIt("mac.catalogue_added_each", ["n": .number(Double(added))])
+        let said = skipped.isEmpty ? [] : [words.callIt("mac.catalogue_skipped", ["names": .string(Self.namesShown(skipped))])]
+            + several.prefix(Self.namesShownMax)
+        productProblem = said.isEmpty ? nil : said.joined(separator: "\n")
+        // The banner; `productProblem` itself is drawn on the product sheet only.
+        moveProblem = failed.map { why in productProblem.map { why + "\n" + $0 } ?? why } ?? productProblem
+        importNote = added > 0 ? words.callIt("mac.catalogue_added_each", ["n": .number(Double(added))]) : nil
+    }
+
+    /// Every part weighs something and takes some time, and the shared rule
+    /// asks money for them.
+    func hasCataloguePrice(_ parts: [JSONValue], margin: Double?) async -> Bool {
+        guard !parts.isEmpty else { return false }
+        for part in parts {
+            guard case .object(let p) = part, (Self.plainNumber(p["printWeight"]) ?? 0) > 0,
+                  (Self.plainNumber(p["printTime"]) ?? 0) > 0 else { return false }
+        }
+        return (await priceProduct(parts: parts, margin: margin, components: nil)?.price ?? 0) > 0
+    }
+
+    nonisolated static let namesShownMax = 12
+
+    /// The first names, and how many more: a whole library can be chosen.
+    nonisolated static func namesShown(_ names: [String]) -> String {
+        let more = names.count - namesShownMax
+        return names.prefix(namesShownMax).joined(separator: ", ") + (more > 0 ? " +\(more)" : "")
+    }
+
+    /// This model's estimate from its mesh. None for a print of several files,
+    /// whatever is still on hand: the mesh is its first file's (`SeveralFiles`).
+    func estimate(of file: LibraryFile) -> KhaytEngine.MeshEstimate? {
+        file.severalFiles > 0 ? nil : estimates[file.id]
     }
 
     /// Every model in a project folder, at any depth under it.

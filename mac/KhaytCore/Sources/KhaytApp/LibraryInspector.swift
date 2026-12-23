@@ -104,7 +104,7 @@ struct LibraryInspector: View {
                 // Only for something with a mesh to walk, and only while the
                 // slicer has not answered both: beside a slice's own time and
                 // weight a guess from the shape is a second, different number.
-                if let estimate = shop.estimates[file.id], !Self.slicerSaidAnything(file) { priced(estimate) }
+                if let estimate = shop.estimate(of: file), !Self.slicerSaidAnything(file) { priced(estimate) }
                 if file.sourceFile?.kind == "model" { risk(file) }
                 if let how = howItPrints(file) { how }
             }
@@ -912,13 +912,13 @@ struct ModelSummaryCard: View {
     private var hours: Double? {
         if let h = summary?.hours { return h }
         if let m = file.parsed?.printTimeMins, m > 0 { return m / 60 }
-        return shop.estimates[file.id].map(\.hours).flatMap { $0 > 0 ? $0 : nil }
+        return shop.estimate(of: file).map(\.hours).flatMap { $0 > 0 ? $0 : nil }
     }
 
     private var grams: Double? {
         if let g = summary?.grams { return g }
         if let g = file.parsed?.filamentGrams, g > 0 { return g }
-        return shop.estimates[file.id].map(\.grams).flatMap { $0 > 0 ? $0 : nil }
+        return shop.estimate(of: file).map(\.grams).flatMap { $0 > 0 ? $0 : nil }
     }
 
     private var estimated: Bool {
