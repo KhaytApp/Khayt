@@ -121,7 +121,7 @@ test('a tower beside the new bed is named, and every sentence is in nine languag
   const four = { filament_colour: ['#111111', '#222222', '#333333', '#444444'], filament_type: ['PLA', 'PLA', 'PLA', 'PLA'], wipe_tower_x: ['15'], wipe_tower_y: ['220'], wipe_tower_wall_type: 'rib', prime_tower_width: '30', prime_tower_brim_width: '5' };
   const near = go(project(256, [[0, 100, 100, 40, 40]], four));
   assert.deepEqual([codes(near), xyz(near), cfg(near).wipe_tower_y], [['tower_beside:1'], [[107.5, 100, 2.5]], ['220']]);
-  for (const code of ['layout_kept', 'layout_unread', 'tower_beside', 'gcode_expected']) {
+  for (const code of ['layout_kept', 'layout_beside', 'layout_unread', 'tower_beside', 'gcode_expected']) {
     assert.match(fileNotice(`${code}:{z}`).text, code === 'gcode_expected' ? /G-code/ : /\{z\}/);
     for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
       assert.match(fs.readFileSync(path.join(__dirname, `../renderer/locales/${l}.js`), 'utf8'), new RegExp(`"conv\\.${code}": ".*${code === 'gcode_expected' ? 'G-code' : '\\{z\\}'}`), `${l} ${code}`);
@@ -136,4 +136,74 @@ test('a converted project converted again stays where it is, to the letter', () 
   for (const re of [/3dmodel\.model$/, /plate_1\.json$/, /model_settings\.config$/]) assert.equal(text(twice, re), text(once, re), String(re));
   assert.deepEqual([cfg(twice).wipe_tower_x, cfg(twice).wipe_tower_y], [cfg(once).wipe_tower_x, cfg(once).wipe_tower_y]);
   assert.deepEqual([twice.report.centred, codes(twice)], [undefined, []]);
+});
+
+/** Each <item>'s box in the converted file. The made-up parts are as wide and deep as `at` says. */
+const boxesOf = (r, at) => xyz(r).map(([x, y], i) => [x - at[i][3] / 2, y - at[i][4] / 2, x + at[i][3] / 2, y + at[i][4] / 2]);
+const meet = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
+test('no two plates\' parts meet on a smaller bed, whichever of them can move', () => {
+  const at = [[0, 235, 60, 60, 60], [1, 80, 105, 60, 60]];
+  const r = go(project(270, at, { enable_prime_tower: '0' }), 'bambu-a1-mini');
+  assert.deepEqual(codes(r), ['layout_beside:1']);
+  const [one, two] = boxesOf(r, at);
+  assert.ok(!meet(one, two), `${one} / ${two}`);
+  assert.ok(one[0] >= 180 * 2.2, 'beside both plates');
+  // Many layouts, from a fixed row of numbers: parts of one plate never meet another's, nor its bed.
+  let seed = 7;
+  const next = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let run = 0; run < 150; run++) {
+    const plates = 2 + next(5), W = [256, 270, 350][next(3)];
+    const parts = Array.from({ length: plates }, (_, k) => { const w = 20 + next(W - 30), d = 20 + next(W - 30); return [k, w / 2 + next(W - w + 1), d / 2 + next(W - d + 1), w, d]; });
+    const c = go(project(W, parts, { enable_prime_tower: '0' }), ['bambu-a1-mini', 'bambu-x1c'][run % 2]);
+    const b = boxesOf(c, parts);
+    for (let i = 0; i < plates; i++) for (let j = i + 1; j < plates; j++) assert.ok(!meet(b[i], b[j]), `run ${run}: plates ${i + 1} and ${j + 1}: ${b[i]} / ${b[j]}`);
+  }
+});
+
+test('one plate taken out of a project whose bed counts from its middle lands in the middle', () => {
+  const src = project(256, [[0, 0, 0, 20, 20], [1, 0, 0, 20, 20]], { printable_area: ['-128x-128', '128x-128', '128x128', '-128x128'], enable_prime_tower: '0' });
+  for (const k of [1, 2]) {
+    const r = PS.convertPlateMembers(src, k, { targetId: 'bambu-x1c' });
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual([xyz(r), r.report.plate.recentred], [[[128, 128, 2.5]], [128, 128]]);
+  }
+});
+
+test('a part parked beside the plate stays off the bed; one that stands on it goes with the plate', () => {
+  const at = [[0, 90, 90, 20, 20], [0, -30, 90, 20, 20], [0, 40, 40, 20, 20]];
+  const src = project(180, at, { enable_prime_tower: '0' });
+  const listed = src.map((m) => (/model_settings/.test(m.name) ? { ...m, data: Buffer.from(String(m.data).replace(/<model_instance><metadata key="object_id" value="[23]".*?<\/model_instance>/g, '')) } : m));
+  assert.equal((String(listed[1].data).match(/<model_instance>/g) || []).length, 1);
+  const by = (ms) => ms.map((m) => (/3dmodel\.model$/.test(m.name) ? { name: m.name, size: 1e8, build: String(m.data).match(/<build[\s\S]*<\/build>/)[0] } : m));
+  assert.ok(xyz(go(src))[1][0] - 10 > 270.5, 'also when the plate lists it');
+  for (const [how, r] of [['measured', go(listed)], ['by name', go(by(listed))]]) {
+    const [on, off, unlisted] = xyz(r);
+    assert.deepEqual([on, unlisted], [[135.5, 136, 2.5], [85.5, 86, 2.5]], how);
+    assert.ok(off[0] - 10 > 270.5, `${how}: ${off}`);
+    assert.deepEqual(codes(r), [], how);
+  }
+});
+
+test('the file\'s own unit, also when the host names it; an unknown one can\'t be measured', () => {
+  const inch = (word, whole) => project(180, [[0, 90 / 25.4, 90 / 25.4, 1, 1]], { enable_prime_tower: '0' }).map((m) => {
+    if (!/3dmodel\.model$/.test(m.name)) return m;
+    const t = String(m.data).replace('unit="millimeter"', word ? `unit="${word}"` : '');
+    return whole ? { ...m, data: Buffer.from(t) } : { name: m.name, size: 1e8, build: t.match(/<build[\s\S]*<\/build>/)[0], ...(word ? { unit: word } : {}) };
+  });
+  for (const whole of [true, false]) {
+    const [[x, y]] = xyz(go(inch('inch', whole)));
+    assert.deepEqual([x, y].map((v) => +(v * 25.4).toFixed(3)), [135.5, 136]);
+    const odd = go(inch('furlong', whole));
+    assert.deepEqual(codes(odd), ['layout_unread:1']);
+    assert.equal(+xyz(whole ? odd : go(inch('', false)))[0][0].toFixed(3), whole ? 3.543 : +(90 / 25.4 + 45.5).toFixed(3), whole ? 'left alone' : 'none named: millimetre');
+  }
+});
+
+test('a preset\'s excluded area: rectangles by four, anything else as one outline', () => {
+  assert.deepEqual(MF.excludedAreas(['0x0', '18x0', '18x28', '0x28']), [[0, 0, 18, 28]]);
+  assert.deepEqual(MF.excludedAreas(['0x0', '18x0', '18x28', '0x28', '200x0', '210x0', '210x10', '200x10']), [[0, 0, 18, 28], [200, 0, 210, 10]]);
+  const ring = ['0x0', '255x0', '255x255', '0x255', '2x2', '2x253', '253x253', '253x2'];
+  assert.equal(MF.excludedAreas(ring).length, 1, 'one inside the other is a ring, not two boxes');
+  assert.deepEqual([MF.excludedAreas(['0x0']), MF.excludedAreas(null)], [[], []]);
 });

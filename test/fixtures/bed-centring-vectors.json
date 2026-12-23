@@ -1,5 +1,5 @@
 {
- "about": "lib/mf-convert.js planCentring(input). from: the old bed's printable_area; cfg.printable_area: the new one; boxes: each plate's objects on their own plate of the old bed, [x0, y0, x1, y1], [] for an empty plate, null when not measured; excluded: where the new bed can't be printed on. plan null: nothing moves. shift: the way to the middle; shifts: what each plate moves by, less when its tower would leave the bed; tower has a place for every plate. Written by scripts/write-bed-centring-vectors.js; do not edit by hand.",
+ "about": "lib/mf-convert.js planCentring(input). from: the old bed's printable_area; cfg.printable_area: the new one; boxes: each plate's objects on their own plate of the old bed, [x0, y0, x1, y1], [] for an empty plate, null when not measured; excluded: where the new bed can't be printed on, a box or an outline's points; parked: parts on no plate, where they lie in the file. plan null: nothing moves. shift: the way to the middle; shifts: what each plate moves by, less when its tower would leave the bed; why beside: laid out to the right of all plates; parked: what those parts move by; tower has a place for every plate. Written by scripts/write-bed-centring-vectors.js; do not edit by hand.",
  "cases": [
   {
    "name": "an A1 mini project on a U1: all of it moves by 45.5 and 46",
@@ -68,7 +68,8 @@
      "y": [
       171.802
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -133,7 +134,8 @@
      "y": [
       171.802
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -230,7 +232,8 @@
       38,
       188
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -328,7 +331,8 @@
       208,
       208
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -414,7 +418,8 @@
       233,
       108
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -484,7 +489,8 @@
      "y": [
       252.357
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -554,11 +560,12 @@
      "y": [
       142
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
-   "name": "a smaller bed, the model does not fit: that plate stays, the other moves",
+   "name": "a smaller bed, the model does not fit and reaches the next plate's room: beside, the other moves",
    "input": {
     "excluded": [],
     "bambu": false,
@@ -615,8 +622,8 @@
     ],
     "shifts": [
      [
-      0,
-      0
+      427,
+      -60
      ],
      [
       -45.5,
@@ -628,7 +635,7 @@
      true
     ],
     "why": [
-     "object",
+     "beside",
      ""
     ],
     "tower": {
@@ -640,7 +647,8 @@
       150,
       104
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -710,7 +718,8 @@
      "y": [
       82
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -772,7 +781,8 @@
     "why": [
      ""
     ],
-    "tower": null
+    "tower": null,
+    "parked": null
    }
   },
   {
@@ -830,7 +840,8 @@
     "why": [
      "unread"
     ],
-    "tower": null
+    "tower": null,
+    "parked": null
    }
   },
   {
@@ -921,7 +932,8 @@
       150,
       142
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -992,7 +1004,8 @@
      "object",
      ""
     ],
-    "tower": null
+    "tower": null,
+    "parked": null
    }
   },
   {
@@ -1081,7 +1094,8 @@
      "object",
      ""
     ],
-    "tower": null
+    "tower": null,
+    "parked": null
    }
   },
   {
@@ -1145,7 +1159,8 @@
      "y": [
       228
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -1208,7 +1223,8 @@
     "why": [
      ""
     ],
-    "tower": null
+    "tower": null,
+    "parked": null
    }
   },
   {
@@ -1279,7 +1295,8 @@
      "y": [
       12
      ]
-    }
+    },
+    "parked": null
    }
   },
   {
@@ -1371,6 +1388,698 @@
     ]
    },
    "plan": null
+  },
+  {
+   "name": "the same size, counted from the middle: another bed, so it moves",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "-128x-128",
+     "128x-128",
+     "128x128",
+     "-128x128"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "256x0",
+      "256x256",
+      "0x256"
+     ]
+    },
+    "boxes": [
+     [
+      -20,
+      -20,
+      20,
+      20
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     128,
+     128
+    ],
+    "shifts": [
+     [
+      128,
+      128
+     ]
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": null,
+    "parked": null
+   }
+  },
+  {
+   "name": "the same from a corner to the middle",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "256x0",
+     "256x256",
+     "0x256"
+    ],
+    "cfg": {
+     "enable_prime_tower": "1",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "-128x-128",
+      "128x-128",
+      "128x128",
+      "-128x128"
+     ],
+     "wipe_tower_x": [
+      "165"
+     ],
+     "wipe_tower_y": [
+      "200"
+     ]
+    },
+    "boxes": [
+     [
+      108,
+      108,
+      148,
+      148
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -128,
+     -128
+    ],
+    "shifts": [
+     [
+      -128,
+      -128
+     ]
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": {
+     "x": [
+      37
+     ],
+     "y": [
+      72
+     ]
+    },
+    "parked": null
+   }
+  },
+  {
+   "name": "a plate that stays and would lie across the next one goes beside all plates",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "270x0",
+     "270x270",
+     "0x270"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ]
+    },
+    "boxes": [
+     [
+      205,
+      30,
+      265,
+      90
+     ],
+     [
+      50,
+      75,
+      110,
+      135
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -45,
+     -45
+    ],
+    "shifts": [
+     [
+      227,
+      -30
+     ],
+     [
+      -45,
+      -45
+     ]
+    ],
+    "moved": [
+     false,
+     true
+    ],
+    "why": [
+     "beside",
+     ""
+    ],
+    "tower": null,
+    "parked": null
+   }
+  },
+  {
+   "name": "two of them: next to each other",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "270x0",
+     "270x270",
+     "0x270"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ]
+    },
+    "boxes": [
+     [
+      205,
+      30,
+      265,
+      90
+     ],
+     [
+      100,
+      100,
+      150,
+      150
+     ],
+     [
+      0,
+      200,
+      100,
+      260
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -45,
+     -45
+    ],
+    "shifts": [
+     [
+      227,
+      -30
+     ],
+     [
+      -45,
+      -45
+     ],
+     [
+      528,
+      16
+     ]
+    ],
+    "moved": [
+     false,
+     true,
+     false
+    ],
+    "why": [
+     "beside",
+     "",
+     "beside"
+    ],
+    "tower": null,
+    "parked": null
+   }
+  },
+  {
+   "name": "one that stays in its own room stays there",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "270x0",
+     "270x270",
+     "0x270"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ]
+    },
+    "boxes": [
+     [
+      30,
+      105,
+      90,
+      165
+     ],
+     [
+      120,
+      105,
+      195,
+      165
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -45,
+     -45
+    ],
+    "shifts": [
+     [
+      0,
+      0
+     ],
+     [
+      -45,
+      -45
+     ]
+    ],
+    "moved": [
+     false,
+     true
+    ],
+    "why": [
+     "object",
+     ""
+    ],
+    "tower": null,
+    "parked": null
+   }
+  },
+  {
+   "name": "a smaller bed, one plate not measured: it may reach over, so no plate moves",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "270x0",
+     "270x270",
+     "0x270"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ]
+    },
+    "boxes": [
+     null,
+     [
+      100,
+      100,
+      150,
+      150
+     ],
+     []
+    ]
+   },
+   "plan": {
+    "shift": [
+     -45,
+     -45
+    ],
+    "shifts": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      -45,
+      -45
+     ]
+    ],
+    "moved": [
+     false,
+     false,
+     true
+    ],
+    "why": [
+     "unread",
+     "unread",
+     ""
+    ],
+    "tower": null,
+    "parked": null
+   }
+  },
+  {
+   "name": "parts parked beside the old bed stay off the new one, together",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "180x0",
+     "180x180",
+     "0x180"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0.5x1",
+      "270.5x1",
+      "270.5x271",
+      "0.5x271"
+     ]
+    },
+    "boxes": [
+     [
+      80,
+      80,
+      100,
+      100
+     ]
+    ],
+    "parked": [
+     [
+      -45,
+      60,
+      -15,
+      90
+     ],
+     [
+      190,
+      0,
+      210,
+      20
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     45.5,
+     46
+    ],
+    "shifts": [
+     [
+      45.5,
+      46
+     ]
+    ],
+    "moved": [
+     true
+    ],
+    "why": [
+     ""
+    ],
+    "tower": null,
+    "parked": [
+     369.5,
+     1
+    ]
+   }
+  },
+  {
+   "name": "parked parts lie beyond a plate laid out beside",
+   "input": {
+    "excluded": [],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "270x0",
+     "270x270",
+     "0x270"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "180x0",
+      "180x180",
+      "0x180"
+     ]
+    },
+    "boxes": [
+     [
+      205,
+      30,
+      265,
+      90
+     ],
+     [
+      100,
+      100,
+      150,
+      150
+     ]
+    ],
+    "parked": [
+     [
+      -45,
+      60,
+      -15,
+      90
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -45,
+     -45
+    ],
+    "shifts": [
+     [
+      227,
+      -30
+     ],
+     [
+      -45,
+      -45
+     ]
+    ],
+    "moved": [
+     false,
+     true
+    ],
+    "why": [
+     "beside",
+     ""
+    ],
+    "tower": null,
+    "parked": [
+     573,
+     -60
+    ]
+   }
+  },
+  {
+   "name": "an excluded frame given as one outline: the middle is free, the frame is not",
+   "input": {
+    "excluded": [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       255,
+       0
+      ],
+      [
+       255,
+       255
+      ],
+      [
+       0,
+       255
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       253
+      ],
+      [
+       253,
+       253
+      ],
+      [
+       253,
+       2
+      ],
+      [
+       2,
+       2
+      ]
+     ]
+    ],
+    "bambu": false,
+    "from": [
+     "0x0",
+     "270x0",
+     "270x270",
+     "0x270"
+    ],
+    "cfg": {
+     "enable_prime_tower": "0",
+     "filament_colour": [
+      "#000",
+      "#FFF"
+     ],
+     "prime_tower_width": "35",
+     "prime_tower_brim_width": "3",
+     "prime_volume": "45",
+     "layer_height": "0.2",
+     "printable_area": [
+      "0x0",
+      "255x0",
+      "255x255",
+      "0x255"
+     ]
+    },
+    "boxes": [
+     [
+      80,
+      80,
+      100,
+      100
+     ],
+     [
+      8,
+      80,
+      60,
+      100
+     ]
+    ]
+   },
+   "plan": {
+    "shift": [
+     -7.5,
+     -7.5
+    ],
+    "shifts": [
+     [
+      -7.5,
+      -7.5
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "moved": [
+     true,
+     false
+    ],
+    "why": [
+     "",
+     "object"
+    ],
+    "tower": null,
+    "parked": null
+   }
   },
   {
    "name": "no old bed in the file: nothing moves",
