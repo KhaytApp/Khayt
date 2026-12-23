@@ -128,3 +128,12 @@ test('a tower beside the new bed is named, and every sentence is in nine languag
     }
   }
 });
+
+test('a converted project converted again stays where it is, to the letter', () => {
+  const json = { name: 'Metadata/plate_1.json', data: Buffer.from(JSON.stringify({ bbox_all: [40, 50, 60, 70], bbox_objects: [] })) };
+  const src = project(180, [[0, 50, 60, 20, 20], [1, 50, 60, 20, 20], [2, 50, 60, 20, 20]], { wipe_tower_x: ['20', '30', '40'], wipe_tower_y: ['30', '40', '50'] }, [json]);
+  const once = go(src), twice = go(once.members);
+  for (const re of [/3dmodel\.model$/, /plate_1\.json$/, /model_settings\.config$/]) assert.equal(text(twice, re), text(once, re), String(re));
+  assert.deepEqual([cfg(twice).wipe_tower_x, cfg(twice).wipe_tower_y], [cfg(once).wipe_tower_x, cfg(once).wipe_tower_y]);
+  assert.deepEqual([twice.report.centred, codes(twice)], [undefined, []]);
+});
