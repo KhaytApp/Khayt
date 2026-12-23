@@ -323,6 +323,30 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertNotNil(book.scope()?.collections["printLog"]?.keptAfter)
     }
 
+    /// An update that keeps more of each model (`CompanionBook.libraryURL`)
+    /// takes the whole book once, though no model has changed: a print of
+    /// several files already on the phone is priced wrong until then.
+    func testALastVersionsLibraryIsReplacedByOneWholePull() async throws {
+        var store = shop(orders: 1, finished: 0)
+        store["printFiles"] = .array([.object([
+            "id": .string("PF-kit"), "rev": .number(1), "name": .string("Kit"), "createdAt": .number(1767323045123),
+            "files": .array(["a.stl", "b.stl"].map { .object(["filename": .string($0)]) })])])
+        try cloud.setBase(store, rev: 7)
+        var (s, _) = try await sync().pull(session)
+        let old = dir.appending(path: "library-2.json")
+        try FileManager.default.removeItem(at: book.libraryURL)
+        try Data(#"[{"id":"PF-kit","rev":1,"name":"Kit"}]"#.utf8).write(to: old)
+
+        var pulled: CloudSync.Pulled
+        (s, pulled) = try await sync().pull(s)
+        guard case .whole = pulled else { return XCTFail("the last copy pulled warm: \(pulled)") }
+        let row = try XCTUnwrap(book.library()?.first)
+        XCTAssertEqual(LibraryCopy.severalFiles(row), 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        (_, pulled) = try await sync().pull(s)
+        XCTAssertEqual(pulled, .changes(0), "once")
+    }
+
     func testAnEditGoesUpAsOneAppendedChange() async throws {
         try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
         var (s, _) = try await sync().pull(session)

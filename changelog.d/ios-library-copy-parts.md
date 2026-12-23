@@ -1,0 +1,2 @@
+- **iPhone: a print made of several files is no longer priced as its first file alone, away from the shop too.** The phone says that it can't add the files up yet and asks for the weight and time of all of them. After this update the phone downloads the shop's book from Khayt Cloud once more, to learn which prints have several files.
+- **iPhone: filament swaps now also show in the library away from the shop.**

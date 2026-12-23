@@ -383,24 +383,43 @@ struct CompanionBook {
     /// The name carries the shape. `library.json` was cut before the copy kept
     /// a model's licence, and a change only brings the records it touches, so
     /// a phone holding it would never learn which models are not for sale.
+    /// `library-2.json` was cut before it kept a print's files, so it can't
+    /// tell a print of several from one, nor when a model was added.
     /// Without this file the next pull takes the whole book once
     /// (`CloudSync`), which writes it with every kept field.
-    var libraryURL: URL { directory.appending(path: "library-2.json") }
+    var libraryURL: URL { directory.appending(path: "library-3.json") }
+
+    /// The copy before this one, read until the new one is written so the
+    /// library away from the shop is never empty after an update.
+    private var lastLibraryURL: URL { directory.appending(path: "library-2.json") }
     private var oldLibraryURL: URL { directory.appending(path: "library.json") }
 
+    /// The copy there is to read: this version's, or until it is written the last one's.
+    var readableLibraryURL: URL { hasLibrary ? libraryURL : lastLibraryURL }
+
+    /// This version's copy, which cloud changes fold into. Without it the
+    /// next pull is whole. For "is there one to show", `showsLibrary`.
     var hasLibrary: Bool { FileManager.default.fileExists(atPath: libraryURL.path) }
+    var showsLibrary: Bool { FileManager.default.fileExists(atPath: readableLibraryURL.path) }
+
+    /// Every version of the copy, for a sign-out and a change of shop.
+    func removeLibrary() {
+        for copy in [libraryURL, lastLibraryURL, oldLibraryURL] { try? FileManager.default.removeItem(at: copy) }
+    }
 
     /// The whole copy, decoded: seconds of work for a large shop. A screen
     /// asks `LibraryShelf`, which reads it once and off the main thread.
     func library() -> [JSONValue]? {
         LibraryWork.note(.read)
-        guard let data = try? Data(contentsOf: libraryURL) else { return nil }
+        guard let data = try? Data(contentsOf: readableLibraryURL) else { return nil }
         return try? JSONDecoder().decode([JSONValue].self, from: data)
     }
 
     func replaceLibrary(_ rows: [JSONValue]) throws {
         let data = try JSONEncoder().encode(rows)
         try ShopGate.write(requiring: url) { try data.write(to: libraryURL, options: .atomic) }
+        // Only now that the new one is whole on disk.
+        try? FileManager.default.removeItem(at: lastLibraryURL)
         try? FileManager.default.removeItem(at: oldLibraryURL)
     }
 
@@ -837,8 +856,7 @@ struct CompanionBook {
             // The baseline is a second full copy of the shop's records — same client
             // list, same prices. It goes with everything else.
             try? FileManager.default.removeItem(at: baselineURL)
-            try? FileManager.default.removeItem(at: libraryURL)
-            try? FileManager.default.removeItem(at: oldLibraryURL)
+            removeLibrary()
             try? FileManager.default.removeItem(at: scopeURL)
             try? FileManager.default.removeItem(at: macHoursURL)
             try? FileManager.default.removeItem(at: baseRevsURL)

@@ -33,7 +33,56 @@ enum LibraryCopy {
         // For the File type filter (`ModelFileType.type(of:)`): a model in an
         // archive, or linked from a folder, has a file without a `sourceFile`.
         "archiveMember", "externalPath",
+        // When it was added, for "Newest first"; its filament swaps.
+        "createdAt", "swapCount", "swapsKnown",
+        // The files it is made of, each cut down (`slimFile`).
+        "files",
     ]
+
+    /// One of a print's files, small: its name and kind, and any figure of its
+    /// own a computer sends with it. None does yet. Weight, time and quantity
+    /// per file are coming under names not settled, so every number and short
+    /// text is kept, here and in its `parsed`, whatever it is called: the rule
+    /// that reads them then needs no second download of the book. A hash, a
+    /// picture or a list is left out. Nil for a row that is no file
+    /// (`lib/print-file-parts.js` isFile).
+    static func slimFile(_ row: JSONValue) -> JSONValue? {
+        guard case .object(let f) = row, isFile(row) else { return nil }
+        func small(_ o: [String: JSONValue]) -> [String: JSONValue] {
+            o.filter { key, value in
+                switch value {
+                case .number: key != "size"
+                case .bool: true
+                case .string(let s): s.utf8.count <= 40
+                default: false
+                }
+            }
+        }
+        var out = small(f)
+        out["filename"] = f["filename"]
+        if f["originalName"] == f["filename"] { out["originalName"] = nil } else { out["originalName"] = f["originalName"] }
+        if case .object(let parsed)? = f["parsed"] { out["parsed"] = .object(small(parsed)) }
+        return .object(out)
+    }
+
+    private static func isFile(_ row: JSONValue?) -> Bool {
+        if case .object(let f)? = row, case .string(let name)? = f["filename"] { return !name.isEmpty }
+        return false
+    }
+
+    /// How many files a print is made of, when its figures can't be used: 0
+    /// for one file or none (`lib/part-from-print-file.js` severalFiles). The
+    /// recorded figures and the shape are the FIRST file's, so a print of
+    /// several has none of its own yet: no weight, no time, no price.
+    static func severalFiles(_ row: JSONValue) -> Int {
+        guard case .object(let o) = row else { return 0 }
+        func name(_ f: JSONValue) -> JSONValue? { if case .object(let x) = f { return x["filename"] } else { return nil } }
+        var files: [JSONValue] = []
+        if case .array(let rows)? = o["files"] { files = rows.filter { isFile($0) } }
+        var n = files.count
+        if let source = o["sourceFile"], isFile(source), !files.contains(where: { name($0) == name(source) }) { n += 1 }
+        return n > 1 ? n : 0
+    }
 
     /// Every model the Mac's library shows, slimmed. A model put aside on the
     /// Mac (`archivedAt`) is left out, as the Mac's own list and its
@@ -54,7 +103,7 @@ enum LibraryCopy {
     /// Only that job's models are read from the copy, and off the main actor.
     static func saleProblems(orderId: String, book: CompanionBook, now: Date) async -> [ModelLicence.SaleProblem] {
         let named = try? await OffMain.run { () -> [String] in
-            guard book.exists, book.hasLibrary, case .array(let rows)? = try book.read()["printLog"],
+            guard book.exists, book.showsLibrary, case .array(let rows)? = try book.read()["printLog"],
                   case .object(let order)? = rows.first(where: {
                       if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
                       return false
@@ -124,6 +173,9 @@ enum LibraryCopy {
         if case .object(let risk)? = o["riskAnalysis"], case .number(let a)? = risk["totalAreaMm2"], a > 0 {
             out["areaMm2"] = .number(a)
         }
+        if let files = o["files"] {
+            if case .array(let rows) = files { out["files"] = .array(rows.compactMap(slimFile)) } else { out["files"] = nil }
+        }
         return .object(out)
     }
 
@@ -165,7 +217,9 @@ enum LibraryCopy {
         // A new version the Mac has not measured yet: its figures and its
         // shape are the old file's, and the Mac sends none of them (#2077).
         let stale = figuresStale(row)
-        let parsed: [String: JSONValue] = stale ? [:] : { if case .object(let p)? = o["parsed"] { return p } else { return [:] } }()
+        // Nor the first file's as the whole print's.
+        let files = severalFiles(row)
+        let parsed: [String: JSONValue] = stale || files > 0 ? [:] : { if case .object(let p)? = o["parsed"] { return p } else { return [:] } }()
         var shaped: [String: JSONValue] = [:]
         for key in ["id", "folder", "category", "tags", "material", "favorite", "timesPrinted", "lastPrinted", "testedNotes"] {
             if let v = o[key] { shaped[key] = v }
@@ -202,7 +256,8 @@ enum LibraryCopy {
         }
         shaped["plates"] = .array(plates)
         let sliced = number(parsed["printTimeMins"]) != nil || number(parsed["filamentGrams"]) != nil
-        shaped["estimable"] = .bool(!stale && (sliced || mesh(text(o["geometryKey"])) != nil))
+        shaped["estimable"] = .bool(!stale && files == 0 && (sliced || mesh(text(o["geometryKey"])) != nil))
+        if files > 0 { shaped["files"] = .number(Double(files)) }
         if stale { shaped["figuresStale"] = .bool(true) }
         return .object(shaped)
     }
@@ -233,7 +288,7 @@ enum LibraryCopy {
 
     static func figures(_ row: JSONValue, plate: Int?, engine: KhaytEngine,
                         settings: [String: JSONValue], orders: [JSONValue]) async -> Figures? {
-        guard case .object(var o) = row, !figuresStale(row) else { return nil }
+        guard case .object(var o) = row, !figuresStale(row), severalFiles(row) == 0 else { return nil }
         // One plate: the record as the shared rule reads it, with that plate's
         // own figures in place of the whole file's — the Mac's `modelPart`.
         if let plate {

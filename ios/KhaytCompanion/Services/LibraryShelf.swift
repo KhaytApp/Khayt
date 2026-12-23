@@ -156,7 +156,7 @@ final class LibraryShelf: @unchecked Sendable {
     func rows(_ ids: [String], of book: CompanionBook) async throws -> [JSONValue] {
         guard !ids.isEmpty else { return [] }
         return try await run {
-            guard let stamp = Stamp(book.libraryURL) else { self.held = nil; self.asked = nil; return [] }
+            guard let stamp = Stamp(book.readableLibraryURL) else { self.held = nil; self.asked = nil; return [] }
             var known = self.asked?.stamp == stamp ? (self.asked?.rows ?? [:]) : [:]
             let wanted = Set(ids.filter { known[$0] == nil })
             if !wanted.isEmpty {
@@ -176,7 +176,7 @@ final class LibraryShelf: @unchecked Sendable {
 
     private func index(of book: CompanionBook) -> LibraryIndex? {
         // Before the read: a copy written meanwhile is a new stamp next time.
-        guard let stamp = Stamp(book.libraryURL) else { held = nil; asked = nil; return nil }
+        guard let stamp = Stamp(book.readableLibraryURL) else { held = nil; asked = nil; return nil }
         if let held, held.stamp == stamp { return held.index }
         held = nil
         guard let rows = book.library() else { return nil }

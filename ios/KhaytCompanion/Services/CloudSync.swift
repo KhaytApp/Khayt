@@ -598,7 +598,9 @@ struct CloudSync {
     /// rebuild and rewrite all of it, whatever had changed.
     static func foldLibrary(_ payloads: [[String: JSONValue]], into book: CompanionBook, engine: KhaytEngine) async throws {
         let ids = LibraryCopy.touched(payloads)
-        guard !ids.isEmpty, let rows = try await OffMain.run({ book.library() }) else { return }
+        // Never into the last version's copy: written back under this one's
+        // name it would pass for whole, with the files of no print in it.
+        guard !ids.isEmpty, book.hasLibrary, let rows = try await OffMain.run({ book.library() }) else { return }
         let before = rows.filter { LibraryCopy.id($0).map(ids.contains) ?? false }
         let folded = try await engine.foldDeltas(base: ["printFiles": .array(before), "tombstones": .array([])],
                                                  deltas: payloads.map { within(["printFiles"], $0) })
