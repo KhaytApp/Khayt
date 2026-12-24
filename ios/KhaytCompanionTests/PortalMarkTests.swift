@@ -70,7 +70,7 @@ final class PortalMarkTests: XCTestCase {
         }
     }
 
-    /// An edit written as a swap (a void put back, a failed inspection) is marked too; a pull is not a person's edit.
+    /// An edit written as a swap (a failed inspection) is marked too; a pull is not a person's edit.
     func testASwapIsMarkedAndAPullIsNot() throws {
         for persons in [true, false] {
             let book = try book(Self.page)
@@ -78,7 +78,7 @@ final class PortalMarkTests: XCTestCase {
             var next = local
             guard case .array(var rows)? = next["printLog"], case .object(var job) = rows[0] else { return XCTFail("a job") }
             job["status"] = .string("cancelled"); rows[0] = .object(job); next["printLog"] = .array(rows)
-            let done = try persons ? book.swap(from: local, to: next, as: BookEdit(.voidUndone, "J")) : book.swap(from: local, to: next)
+            let done = try persons ? book.swap(from: local, to: next, as: BookEdit(.qcFailure, "J")) : book.swap(from: local, to: next)
             XCTAssertTrue(done)
             XCTAssertEqual(try row(book)["portalRepublishOwed"], persons ? .bool(true) : nil)
         }

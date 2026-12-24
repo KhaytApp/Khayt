@@ -333,6 +333,8 @@ extension BookWriter {
             guard case .object(var job) = changed, changed != rows[at] else { return nil }
             StoreWriter.stamp(&job)
             let before = rows[at]
+            // As the book will hold it, the page's mark too: `undo` puts back only the row it wrote.
+            if case .object(let was) = before { job = PortalMark.marked(job, from: was) }
             rows[at] = .object(job)
             var wasteId: String?
             var next = store

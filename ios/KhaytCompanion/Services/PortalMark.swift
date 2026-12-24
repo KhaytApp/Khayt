@@ -26,6 +26,8 @@ enum PortalMark {
     static func owes(_ edit: BookEdit) -> Bool {
         switch edit.kind {
         case .sampleShop, .invoiceQr: return false
+        // Put back exactly as it was: the computer never had the void, so its page never moved.
+        case .voidUndone: return false
         default: return true
         }
     }
@@ -40,6 +42,11 @@ enum PortalMark {
         return Set(before.keys).union(after.keys).contains { !unseen.contains($0) && before[$0] != after[$0] }
     }
 
+    /// The job as it is written after an edit: with the mark when its page is owed.
+    static func marked(_ job: [String: JSONValue], from before: [String: JSONValue]) -> [String: JSONValue] {
+        moved(from: before, to: job) ? job.merging(["portalRepublishOwed": .bool(true)]) { $1 } : job
+    }
+
     /// Mark the published jobs that differ between the two books.
     static func mark(from before: [String: JSONValue], to after: inout [String: JSONValue]) {
         guard case .array(let was)? = before["printLog"], case .array(var rows)? = after["printLog"], was != rows else { return }
@@ -47,9 +54,8 @@ enum PortalMark {
         for case .object(let o) in was where published(o) { if case .string(let id)? = o["id"] { old[id] = o } }
         guard !old.isEmpty else { return }
         for (i, row) in rows.enumerated() {
-            guard case .object(var o) = row, case .string(let id)? = o["id"], let b = old[id], moved(from: b, to: o) else { continue }
-            o["portalRepublishOwed"] = .bool(true)
-            rows[i] = .object(o)
+            guard case .object(let o) = row, case .string(let id)? = o["id"], let b = old[id] else { continue }
+            rows[i] = .object(marked(o, from: b))
         }
         after["printLog"] = .array(rows)
     }
