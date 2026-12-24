@@ -396,7 +396,10 @@ extension BookReader {
         // The seller the note KEPT at issue, else the invoice's as issued.
         var kept: [String: JSONValue] = [:]
         var hasSnapshot = false
-        if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k; hasSnapshot = true }
+        if case .object(let n) = note, case .object(let k)? = n["issued"] {
+            kept = k
+            hasSnapshot = Self.keptMoreThanCurrency(k)
+        }
         let seller = Self.text(kept["shopName"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.shopName
         let vatNumber = Self.text(kept["vatNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.vatNumber
         // Whether the note was issued with its ZATCA QR (`zatcaQr`): a
@@ -452,6 +455,13 @@ extension BookReader {
     /// reverses AS ISSUED (the Mac's `CreditNoteContext`, plus #3119's seller
     /// and tax): what it is printed with, and — on the day it is issued —
     /// what is frozen onto it (`snapshot`, `note.issued`).
+    /// A carried note keeps only its currency at its first print
+    /// (`keepCurrency`): the rest of its paper is still as for a note that
+    /// kept nothing.
+    nonisolated static func keptMoreThanCurrency(_ issued: [String: JSONValue]) -> Bool {
+        issued.keys.contains { $0 != "currencySymbol" && $0 != "digits" }
+    }
+
     /// The decimals a note was issued with (`issued.digits`, "0" to "4"). None
     /// kept: two, as every paper before Dec 24 was printed, so a reprint of
     /// one stays the paper the customer has (Dev Hub, Dec 24).
