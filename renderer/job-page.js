@@ -195,10 +195,25 @@
     // stays here until the shop applies it to the job or says it was the same payment (#3141,
     // lib/bnpl-confirm.js unappliedLinks).
     const BC = global.KhaytBnplConfirm;
+    const paidText = (l) => {
+      const got = global.KhaytBnplConfirm.paidIn(l);
+      return /^[A-Z]{3}$/.test(String(got.currency || '')) ? fmtMoneyMinor(+got.amount || 0, got.currency) : String(+got.amount || 0);
+    };
+    const svcOf = (l) => (l.provider === 'tamara' ? 'Tamara' : 'Tabby');
+    const bcCtx = { settings: global.settings, clients: global.clients, orders: global.printLog || [] };
+    const project = o.project || (typeof jobRef === 'function' ? jobRef(o) : o.id);
+    // Booked at the bare number by an older Khayt (100 SAR as 100 USD), and links that asked too little.
+    const bnplOld = (BC && BC.bookedBare ? BC.bookedBare(o, bcCtx) : []).map((x) => html`<div class="jp-pav" role="alert">
+        <b>${t('bnpl.bare_line', { service: svcOf(x.link), amount: paidText(x.link), booked: money(o, x.booked.amount) })}</b>
+        ${x.worth == null ? '' : html`<span>${t('bnpl.bare_worth', { amount: money(o, x.worth) })}</span>`}
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-checked" data-link="${String(x.link.id)}">${t('bnpl.checked')}</button></div>
+      </div>`).concat((BC && BC.askedShortLinks ? BC.askedShortLinks(o, bcCtx) : []).map((x) => html`<div class="jp-pav" role="alert">
+        <b>${t('bnpl.asked_short', { service: svcOf(x.link), amount: paidText(x.link), owed: money(o, x.owed), project })}</b>
+      </div>`));
     const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
-        <b>${t('bnpl.unapplied_line', { service: l.provider === 'tamara' ? 'Tamara' : 'Tabby', amount: money(o, +l.amount || 0) })}</b>
+        <b>${l.heldFor ? t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: svcOf(l), amount: paidText(l), project }) : t('bnpl.unapplied_line', { service: svcOf(l), amount: paidText(l) })}</b>
         <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>
-          <button type="button" class="btn small" data-jp="bnpl-same" data-link="${String(l.id)}">${t('bnpl.same_payment')}</button></div>
+          <button type="button" class="btn small" data-jp="bnpl-same" data-link="${String(l.id)}">${t(l.heldFor ? 'bnpl.handled' : 'bnpl.same_payment')}</button></div>
       </div>`);
     // THE CREDIT NOTES ISSUED ON THIS JOB (#3174, Figma 259:351; the Mac's InvoiceBlock): its number,
     // its day, −amount, and Print again / Send, the note AS ISSUED. A carried note (a split's share)
@@ -247,7 +262,7 @@
       owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : ''];
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
-      mismatch, bnplHeld, pav,
+      mismatch, bnplOld, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
@@ -587,7 +602,15 @@
       : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     if (apply) {
       const out = BC.applyUnapplied(o, linkId, today, { settings: global.settings, clients: global.clients, orders: global.printLog || [], overpaidWrites: true });
-      if (out.repeat || out.refused) return;
+      if (out.repeat) return;
+      if (out.refused) {
+        // Still not known in the job's currency: said, and nothing changed.
+        const l = (o.bnplLinks || []).find((x) => x && String(x.id) === String(linkId)) || {};
+        const got = global.KhaytBnplConfirm.paidIn(l);
+        global.toast(t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: l.provider === 'tamara' ? 'Tamara' : 'Tabby', project: o.project || o.id,
+          amount: /^[A-Z]{3}$/.test(String(got.currency || '')) ? fmtMoneyMinor(+got.amount || 0, got.currency) : String(+got.amount || 0) }), 'warning', 12000);
+        return;
+      }
       if (typeof global.runPaymentEffects === 'function') global.runPaymentEffects(o, out.effects);
       else if (typeof global.saveAll === 'function') global.saveAll();
       if (out.overpaid > 0) global.toast(t('pay.overpaid', { amount: money(o, out.overpaid) }), 'warning', 12000);
@@ -599,6 +622,12 @@
       global.toast(t('bnpl.dismissed'), 'success');
     }
     render();
+  }
+
+  /** Paid through a pay-later link in another currency: what to send back, at that payment's own rate. */
+  function paidBackText(o, amount) {
+    const back = global.KhaytBnplConfirm && global.KhaytBnplConfirm.refundHint(o, +amount || 0);
+    return back ? t('bnpl.refund_in', { amount: fmtMoneyMinor(back.amount, back.currency) }) : '';
   }
 
   /**
@@ -625,6 +654,7 @@
       saveLabel: t('pav.refund_save'),
       bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.refund_note'))}</p>
         <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavAmount" min="0" step="${amountStep(o)}" value="${escapeHtml(String(prefill))}"></label>
+        <p class="jp-note" id="pavPaidIn">${escapeHtml(paidBackText(o, prefill))}</p>
         <label>${escapeHtml(t('pav.refund_date'))}<input type="date" id="pavDate" value="${escapeHtml(today)}"></label>
         <label>${escapeHtml(t('pav.refund_method'))}<select id="pavMethod">${methods.map((m) => `<option value="${m}">${escapeHtml(t('pay.method.' + m))}</option>`).join('')}</select></label>`,
       onSave(modal) {
@@ -639,6 +669,9 @@
         return true;
       },
     });
+    const typed = document.getElementById('pavAmount');
+    const hint = document.getElementById('pavPaidIn');
+    if (typed && hint) typed.addEventListener('input', () => { hint.textContent = paidBackText(o, typed.value); });
   }
 
   /** Money moves only for a profile that may edit invoicing (as a payment is gated). */
@@ -822,6 +855,11 @@
     if (b.dataset.jp === 'pav-carry') { openCarryPicker(openId); return; }
     if (b.dataset.jp === 'pav-fix') { fixCarryExcess(openId); return; }
     if (b.dataset.jp === 'mm-dismiss') { dismissMismatch(openId, +b.dataset.i); return; }
+    if (b.dataset.jp === 'bnpl-checked') {
+      const o = byId(openId);
+      if (o && mayEditInvoicing() && global.KhaytBnplConfirm.reviewBooked(o, b.dataset.link, new Date().toISOString()).ok) { global.saveAll(); render(); }
+      return;
+    }
     if (b.dataset.jp === 'bnpl-apply' || b.dataset.jp === 'bnpl-same') { settleUnapplied(openId, b.dataset.link, b.dataset.jp === 'bnpl-apply'); return; }
     if (b.dataset.jp === 'pav-uncarry') { const j = byId(openId); if (j && mayEditInvoicing()) uncarry(j); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.
