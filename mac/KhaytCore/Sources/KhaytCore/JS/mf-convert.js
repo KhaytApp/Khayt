@@ -4542,7 +4542,8 @@
     try { mesh = mfMesh.extractMeshFromMembers(members); } catch (_) { return { available: false }; }
     if (!mesh || !mesh.faceState || !mesh.faceState.length) return { available: false };
     const baseState = mesh.baseState >= 1 ? mesh.baseState : 1;
-    const plan = colorBands.detectColorBandsForMesh(mesh, baseState); // per plate — see planBandSwap
+    // Per plate — see planBandSwap; for the heads the plan below is for (which plates can share a swap).
+    const plan = colorBands.detectColorBandsForMesh(mesh, baseState, opts.heads && opts.heads > 0 ? { heads: opts.heads } : undefined);
     const palette = Array.isArray(mesh.palette) ? mesh.palette.slice() : [];
     const base = {
       available: true,

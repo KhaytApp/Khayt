@@ -163,7 +163,7 @@ export function buildScreenshotDemoStore() {
       dismissedNotifs: {},
       staleHours: { pending: 72, printing: 48 },
       zatcaPhase2: {
-        enabled: true,
+        enabled: false,   // Khayt sends nothing to ZATCA: true opens the one-time notice over every screen
         environment: 'sandbox',
         city: 'Riyadh',
         orgName: 'Al-Athar 3D Print Studio',

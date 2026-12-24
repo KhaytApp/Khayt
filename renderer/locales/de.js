@@ -4798,6 +4798,10 @@
   "bnpl.held": "{service} meldet {amount} für {project}. Khayt weiß nicht, wie viel das in der Währung des Auftrags ist, daher wurde nichts gebucht. Prüfen Sie es bei {service} und tragen Sie die Zahlung selbst ein.",
   "bnpl.held_amount": "{service} meldet, dass {project} bezahlt wurde, aber nicht wie viel, daher wurde nichts gebucht. Prüfen Sie es bei {service} und tragen Sie die Zahlung selbst ein.",
   "bnpl.handled": "Ich habe es erledigt",
+  "bnpl.note_by_hand": "{service}: {amount} der Zahlung für {project} wurden im {service}-Portal bereits eingezogen, und die Zahlung ist dort noch offen. Khayt erfasst sie, sobald {service} sie abschließt. Wenn Sie den Rest nicht einziehen, schließen Sie sie im Portal ab.",
+  "bnpl.note_part": "{service}: Für {project} wurden nur {amount} von {asked} eingezogen, und genau das hat Khayt erfasst. Wenn Sie später im {service}-Portal mehr einziehen, erfassen Sie es selbst.",
+  "bnpl.note_refund": "{service}: Nach einer Rückerstattung bleiben für {project} {amount} von {asked}, und genau das hat Khayt erfasst.",
+  "bnpl.note_unfinished": "{service}: Der Zahlungslink für {project} wurde nicht innerhalb von 30 Tagen abgeschlossen, daher prüft Khayt ihn nicht mehr. Falls der Kunde doch bezahlt hat, sehen Sie es im {service}-Portal: Erfassen Sie die Zahlung selbst.",
   "bnpl.asked_short": "Ein älterer {service}-Link hat für {project} zu wenig verlangt: {amount} sind eingegangen, {owed} sind noch offen.",
   "bnpl.bare_line": "{service} hat {amount} gezahlt, eine ältere Version hat das aber als {booked} gebucht. Prüfen Sie, was der Kunde noch schuldet.",
   "bnpl.bare_worth": "Zum Kurs dieses Auftrags sind das {amount}.",
@@ -7688,5 +7692,10 @@
   "cloud.cam_up_sign_in": "Ihre Anmeldung bei Khayt Cloud ist abgelaufen. Melden Sie sich erneut an, um dies zu ändern.",
   "cloud.cam_up_offline": "Khayt Cloud war nicht erreichbar. Nichts wurde geändert.",
   "cloud.cam_up_failed": "Khayt Cloud hat die Änderung nicht angenommen. Nichts wurde geändert; versuchen Sie es erneut.",
+  "zatca2.off": "Khayt sendet noch keine Rechnungen an ZATCA. Nutzen Sie für Phase 2 ein System, das die Phase-2-Vorgaben von ZATCA erfüllt. Ihre Rechnungen behalten den QR-Code der Phase 1.",
+  "zatca2.kept_title": "Rechnungen, die Khayt zu senden versuchte",
+  "zatca2.off_title": "Khayt sendet keine Rechnungen mehr an ZATCA",
+  "zatca2.off_notice": "Sie hatten das Senden von Rechnungen an ZATCA (Phase 2) eingeschaltet. Die Rechnungen von Khayt erfüllen die Vorgaben der Phase 2 noch nicht. Verlassen Sie sich also nicht darauf, dass sie gemeldet wurden. Bitte klären Sie das mit ZATCA oder Ihrer Steuerberatung.\n\nNeue Rechnungen haben den QR-Code der Phase 1.",
+  "zatca2.off_show": "Rechnungen anzeigen",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

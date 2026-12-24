@@ -1477,6 +1477,8 @@
 "qcfail.reprint_on_computer" = "Isto é registrado no computador que guarda o livro. Uma reimpressão é um trabalho novo com preço próprio, então crie-a lá.";
 "qcfail.too_heavy" = "É mais filamento do que esta impressão poderia ter usado. Digite no máximo %@ g.";
 "qcfail.inspector_gone" = "Esse inspetor não faz mais parte da equipe. Escolha outra pessoa.";
+"qcfail.no_part_cost" = "Não há custo para %@, então uma reimpressão paga pelo cliente ainda não tem preço. Deixe a oficina pagar, ou toque em “Descartar” para salvar a falha e crie a reimpressão depois no computador da oficina, onde você pode digitar um preço.";
+"qcfail.saved_no_reprint" = "A falha foi salva, mas nenhuma reimpressão foi criada: não há custo para %@. Crie-a no computador da oficina, onde você pode digitar um preço.";
 "job.handover_q" = "Como %@ recebeu?";
 "job.handover_q.nobody" = "Como o cliente recebeu?";
 "job.handover_body" = "Entregue marca como entregue hoje. Enviar registra a transportadora e o código de rastreio.";
@@ -2629,3 +2631,4 @@
 "dup.discard.body.quote" = "Veja primeiro em Orçamentos. Se a cópia estiver lá e você duplicar de novo, haverá duas.";
 "dup.discard.keep" = "Manter";
 "dup.discard.yes" = "Descartar";
+"dup.parts_uncosted" = "Este trabalho não pode ser copiado pelo celular: não há custo para %@. Copie-o no computador, onde você pode adicionar os dados ou digitar um preço.";

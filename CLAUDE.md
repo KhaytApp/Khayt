@@ -21,7 +21,7 @@ Rules in force:
 |---|---|
 | `deletion` | `main` cannot be deleted |
 | `non_fast_forward` | no force-push to `main` |
-| `required_status_checks` (**strict**) | the required checks must pass **and** the branch must be up to date |
+| `required_status_checks` | the required checks must pass |
 | `merge_queue` (since Nov 26 2026) | a PR lands through the queue, which re-tests it on top of the latest `main`; `strict` is off |
 
 Required checks — all come from [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
@@ -32,18 +32,16 @@ Required checks — all come from [`.github/workflows/ci.yml`](.github/workflows
 - `DCO sign-off`
 - `Mac app tests`
 
-There are **five**, and this list said four for long enough to be worth a warning: `Mac app
-tests` was required all along and simply went unrecorded here, so a session that trusted the
-list read a red Swift check as advisory and went looking for why its PR would not merge.
-Read the ruleset, not this file, when the two disagree — the command is three lines up.
+`LAN server and companion models`, from `ios-contract.yml`, was taken off the list on Dec 18 2026
+until actions/runner-images#15553 is fixed (see below).
+Read the ruleset, not this file, when the two disagree: the command is above.
 
-`Mac app tests` is the one that surprises a JavaScript-only session, because it is **not**
-path-filtered: a PR touching nothing but `lib/` still has to satisfy it. It runs `swift
-build`, `swift test` and the guard that `mac/KhaytCore/Sources/KhaytCore/JS/` has not drifted
-from `lib/`. **161** modules are copied into that bundle, and **24** of them are pinned
-harder still — `KhaytCoreTests` loads the real file out of `lib/` and asserts the Swift agrees
-with it, so the JavaScript is the fixture (see `Tests/KhaytCoreTests/Parity.swift`). Change
-one of those and the check that blocks your merge is a Swift one. Run it before pushing:
+`Mac app tests` is the one that surprises a JavaScript-only session: a `lib/` change can fail
+it. It runs `swift build`, `swift test` and the guard that `mac/KhaytCore/Sources/KhaytCore/JS/`
+has not drifted from `lib/`. Some of the bundled modules are pinned harder still:
+`KhaytCoreTests` loads the real file out of `lib/` and asserts the Swift agrees with it, so the
+JavaScript is the fixture (see `Tests/KhaytCoreTests/Parity.swift`). Change one of those and the
+check that blocks your merge is a Swift one. Run it before pushing:
 
 ```bash
 bash mac/sync-js.sh && swift test --package-path mac/KhaytCore
@@ -61,49 +59,30 @@ if a principal is explicitly listed, and none is.
   git fetch origin main && git checkout -B <branch> origin/main
   ```
   Worktrees here sit on long-lived session branches that can be dozens of commits behind
-  `main`. A PR opened from a stale base is `mergeStateStatus=BEHIND` and cannot merge under
-  the strict rule, so the mistake surfaces only at merge time.
+  `main`. A PR opened from a stale base is more likely to conflict in the merge queue.
 - **Direct pushes to `main` are effectively blocked** — required checks cannot have run on a
   commit that has not been pushed. Everything lands by PR. Release *tags* are unaffected, so
   the `vX.Y.Z` tagging flow in [VERSIONING.md](./VERSIONING.md) still works.
-- **Since Nov 26 2026 `main` has a merge queue.** `gh pr merge` does **not** queue a PR here: with
-  auto-merge off it fails (`enablePullRequestAutoMerge`). Queue a green PR with GraphQL
-  `enqueuePullRequest(input:{pullRequestId, expectedHeadOid})`; the queue runs CI on it on top of the
-  latest `main` (a `merge_group` event) and squash-merges it. A PR no longer has to be up to
-  date to merge, so no rebase-and-wait just for BEHIND. Stacked children: the queue does
-  not delete the parent's branch, so a child PR stays open; retarget it to `main` once the
-  parent lands, then delete the parent's branch. The notes below about BEHIND describe the pre-queue rules.
-- **`gh pr merge --auto` does not work here.** Auto-merge is switched off at the repository
-  level, so the flag fails outright:
+- **`main` has a merge queue.** `gh pr merge` does **not** queue a PR here, with or without
+  `--auto`: auto-merge is off, so it fails (`enablePullRequestAutoMerge`). Queue a green PR with
+  GraphQL `enqueuePullRequest(input:{pullRequestId, expectedHeadOid})`; the queue runs CI on it on
+  top of the latest `main` (a `merge_group` event) and squash-merges it. A PR does not have to be
+  up to date to merge, so there is no rebase-and-wait just for BEHIND. Stacked children: the queue
+  does not delete the parent's branch, so a child PR stays open; retarget it to `main` once the
+  parent lands, then delete the parent's branch.
 
-  ```
-  GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)
-  ```
-
-  Confirmed with `gh api repos/KhaytApp/Khayt --jq .allow_auto_merge` → `false`, after the
-  flag was tried and refused. Wait for green and merge yourself:
-
-  ```bash
-  gh pr checks <n> --watch && gh pr merge <n> --squash --delete-branch
-  ```
-
-  `--delete-branch` is worth passing every time: `delete_branch_on_merge` is also `false`, so
-  nothing tidies up on its own.
-- **When `main` moves under an open PR**, bring the branch up to date yourself and let CI
-  rerun — the merge is refused until it is current. GitHub's **Update branch** button is not
-  available either (`allow_update_branch` is `false`), so it is `git rebase origin/main` (or
-  `git merge origin/main`) and a push. Expect this: with checks taking ~5 minutes and `main`
-  moving several times an hour, a PR can go `BEHIND` *while its own checks are running*.
-
-### Required: `LAN server and companion models` (the iPhone build and tests)
+### The iPhone checks: `LAN server and companion models` and the Release build
 
 `.github/workflows/ios-contract.yml` builds KhaytCore for iOS, builds the iPhone app and runs its
-unit tests. It used to be path-filtered and optional, because a required check that never reports
-blocks a PR forever. Since Nov 2026 the workflow has **no path filter**. Its `ios-relevant` job
-decides, like `mac-relevant` in ci.yml, and the iPhone job is SKIPPED by its own `if:` when a PR
-touches nothing the phone builds from. A skipped job still reports, and a required check counts it
-as passing. The relevant paths are `ios/`, `mac/KhaytCore/`, `lib/lan-server.js`,
-`renderer/analytics.js` and `scripts/ios-contract-*`.
+unit tests. The workflow has **no path filter**. Its `ios-relevant` job decides whether a change
+matters to the phone, and the iPhone job's own `if:` decides whether it runs. A skipped job still
+reports, so a skipped check here proves nothing about the phone. Read that `if:` first: a
+TEMPORARY note in the workflow limits the job to hand-started runs until
+actions/runner-images#15553 is fixed.
+
+`Companion builds for the App Store (Release)`, in the same workflow, does run on PRs and in the
+merge queue when a change touches `ios/` or the KhaytCore sources. It compiles the app and runs no
+tests. It is not a required check, so a red one does not stop a merge: look at it yourself.
 
 ### PRs run the Mac and iPhone jobs only with `full-ci` or a risky path (since Dec 1 2026, #2857)
 
@@ -111,7 +90,7 @@ On a **pull request**, "Mac app tests" and the iPhone job run only when the PR h
 label or touches a risky path: KhaytCore sources (the synced `JS/` copies count too, since #3097),
 `ios/`, the workflows, the Swift package files, or a `lib/` file whose synced Mac copy was not
 updated. Otherwise both show *skipped*, which passes, and the **merge queue is the real gate**
-(it always runs them). Run `swift test` before queueing anything under `mac/`, and add `full-ci`
+for the Mac job. Run `swift test` before queueing anything under `mac/`, and add `full-ci`
 when in doubt. The rule lives in `scripts/ci-full-gate.sh`. Push stacked branches only after
 their parent merges: the 5 macOS runners are shared by the whole queue.
 
@@ -126,8 +105,8 @@ The usual real-world failure is a commit made in the GitHub web UI, which author
 `…@users.noreply.github.com` while local `git config` says something else — the guard prints
 both addresses when they disagree, rather than just refusing.
 
-Merge commits are exempt on purpose: `main` is strict, so a stale PR gets an "Update branch"
-merge commit written by GitHub that nobody can sign. See [`scripts/check-dco.js`](scripts/check-dco.js).
+Merge commits are exempt on purpose: GitHub writes some of them, and nobody can sign those.
+See [`scripts/check-dco.js`](scripts/check-dco.js).
 
 ## `KhaytCore` is shared with the phone now — it is not a Mac-only package
 
@@ -158,9 +137,10 @@ xcodebuild -scheme KhaytCore -destination 'generic/platform=iOS' \
   -derivedDataPath /tmp/kc-ios build          # from mac/KhaytCore
 ```
 
-`.github/workflows/ios-contract.yml` runs that on CI for any PR touching
-`mac/KhaytCore/`, so a Mac-side change that breaks the phone fails a required
-check on the PR that made it.
+On a PR that touches the KhaytCore sources, `Companion builds for the App Store
+(Release)` in `.github/workflows/ios-contract.yml` compiles the phone app. It is
+not a required check, so read its result: a Mac-side change that breaks the phone
+can still merge.
 
 **Moving logic out of JavaScript into Swift is the common case here, and it is
 fine** — that is what the `Mac: work out X natively` commits do. Put the Swift in

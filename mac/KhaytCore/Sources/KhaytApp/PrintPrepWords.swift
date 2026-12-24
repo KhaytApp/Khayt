@@ -29,6 +29,7 @@ enum PrintPrepWords {
         "mac.cv_split_failed": ["en": "Plate {n}: {why}", "ar": "اللوح {n}: {why}"],
         "mac.cv_check_first": ["en": "Check before you print:", "ar": "تحقّق قبل الطباعة:"],
         "mac.cv_check_all": ["en": "Show All ({n})", "ar": "اعرض الكل ({n})"],
+        "mac.cv_batch_alone": ["en": "Convert this file on its own to choose.", "ar": "حوِّل هذا الملف وحده لتختار."],
         "mac.cv_carry_failed": ["en": "The model was converted, but the original's photo and details could not be copied.", "ar": "حُوِّل النموذج، لكن تعذّر نسخ صورة النموذج الأصلي وتفاصيله."],
         "mac.cv_keep_tower": ["en": "Keep the prime tower (drop variable layer height)", "ar": "أبقِ برج التنظيف (واحذف ارتفاع الطبقة المتغيّر)"],
         "mac.cv_keep_tower_note": ["en": "Snapmaker Orca cannot slice variable layer height with a prime tower. Off, the tower is turned off. On, the tower stays and the variable layer height is removed; height ranges keep their filament changes.", "ar": "لا يستطيع Snapmaker Orca تقطيع ارتفاع طبقة متغيّر مع برج تنظيف. عند الإيقاف يُطفأ البرج. عند التشغيل يبقى البرج ويُحذف ارتفاع الطبقة المتغيّر، وتحتفظ نطاقات الارتفاع بتبديلات الخيوط."],

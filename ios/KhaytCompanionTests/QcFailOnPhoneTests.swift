@@ -267,6 +267,53 @@ final class QcFailOnPhoneTests: XCTestCase {
         XCTAssertEqual(free["price"], .number(0))
     }
 
+    // MARK: - A reprint the customer pays for, with a part that has no cost
+
+    private func refuseBillable(_ api: KhaytAPIClient) async throws {
+        let engine = try await XCTUnwrap(api.reader).sharedEngine()
+        try await engine.madeUpReprintRefusal(true)
+        addTeardownBlock { try await engine.madeUpReprintRefusal(false) }
+    }
+
+    func testThePartWithoutACostIsNamedBeforeAnythingIsWritten() async throws {
+        try book.replace(with: shop(qc: true), scope: nil)
+        let before = try book.read()
+        let api = client()
+        let priced = await api.reprintUncosted(orderId: "J-1")
+        XCTAssertEqual(priced, [], "a job whose parts have figures is not held back")
+        try await refuseBillable(api)
+        let named = await api.reprintUncosted(orderId: "J-1")
+        XCTAssertEqual(named, ["Hook"])
+        let gone = await api.reprintUncosted(orderId: "J-404")
+        XCTAssertEqual(gone, [])
+        XCTAssertEqual(try book.read(), before)
+    }
+
+    /// Not foreseen: the failure is saved all the same, the reprint is not
+    /// made, and the page says so (Dev Hub, Dec 24).
+    func testTheFailureIsSavedWhenItsReprintHasNoPrice() async throws {
+        try book.replace(with: shop(qc: true), scope: nil)
+        let api = client()
+        try await refuseBillable(api)
+        let done = try await api.recordQcFailure(orderId: "J-1", form: form, next: .reprint(cost: "billable"))
+        XCTAssertNil(done.reprintId)
+        XCTAssertEqual(done.uncosted, ["Hook"])
+        XCTAssertTrue(try XCTUnwrap(done.unmade).contains("Hook"))
+        XCTAssertEqual(try job("J-1")["scrapped"], .bool(true))
+        XCTAssertEqual(try job("J-1")["qcStatus"], .string("fail"))
+        XCTAssertEqual(try rows("wasteLog").count, 1)
+        XCTAssertEqual(try rows("printLog").count, 2, "no reprint")
+    }
+
+    func testAReprintTheShopPaysForIsNeverHeldBack() async throws {
+        try book.replace(with: shop(qc: true), scope: nil)
+        let api = client()
+        try await refuseBillable(api)
+        let done = try await api.recordQcFailure(orderId: "J-1", form: form, next: .reprint(cost: "shop"))
+        XCTAssertNotNil(done.reprintId)
+        XCTAssertNil(done.unmade)
+    }
+
     func testQcOffTheFailureAndTheMoveToPendingAreOneWrite() async throws {
         try book.replace(with: shop(qc: false), scope: nil)
         _ = try await client().recordQcFailure(orderId: "J-1", form: form, next: nil)

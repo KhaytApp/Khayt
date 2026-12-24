@@ -2315,6 +2315,8 @@ public actor KhaytEngine {
         public let error: String?
         /// Which refusal, for the ones the app says in the shop's language.
         public var code: String? = nil
+        /// What that sentence names (`stop_lost_ask`: the heights, `z`).
+        public var vars: [String: JSONValue]? = nil
         public let members: [ConvertedMember]?
         public let report: JSONValue?
     }
@@ -2353,7 +2355,7 @@ public actor KhaytEngine {
                 return { name: m.name, size: m.size, data: text };
               });
               const planned = KhaytMfConvert.convertMembers(members, opts);
-              if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
+              if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null, vars: planned.vars || null };
               return {
                 ok: true,
                 report: planned.report,
@@ -2394,7 +2396,7 @@ public actor KhaytEngine {
                     return { name: m.name, size: m.size, data: text };
                   });
                   const planned = KhaytPlateSplit.convertPlateMembers(members, plateIndex, opts);
-                  if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null };
+                  if (!planned.ok) return { ok: false, error: planned.error, code: planned.code || null, vars: planned.vars || null };
                   return {
                     ok: true,
                     report: planned.report,
@@ -2517,6 +2519,9 @@ public actor KhaytEngine {
         public let cross: Bool?
         public let fullSpectrumCapable: Bool?
         public let bandSwapEligible: Bool?
+        /// Colour by height fits this printer, but not this file: the code of the
+        /// sentence that says why (`band_own_filament`, `band_raft`, …).
+        public var bandSwapBlocked: String? = nil
         public let fitWarnings: [String]?
         public let fullSpectrum: FullSpectrum?
         public let bands: Bands?
@@ -2586,7 +2591,9 @@ public actor KhaytEngine {
                             totalGrams: num(m.totalGrams), printMinutes: num(m.printMinutes) },
                     targetName: target.name, maxColors: target.maxColors || null, bed: target.bed || null,
                     generic, cross, fullSpectrumCapable: fsCapable, plates, variableLayerHeight: vlh,
-                    bandSwapEligible: P.bandSwapEligible(a.flavour, target, used, bands),
+                    bandSwapEligible: P.bandSwapEligible(a.flavour, target, used, bands) && !(bands && bands.blocked),
+                    bandSwapBlocked: bands && bands.blocked
+                      && P.bandSwapEligible(a.flavour, target, used, Object.assign({}, bands, { blocked: null })) ? bands.blocked : null,
                     fitWarnings: box ? MF.fitWarnings(box, target) : [], notices: P.prusaNotices(a.prusa, target),
                     fullSpectrum: fs && fs.available ? { available: true,
                       heads: fs.heads.map((h) => ({ hex: h.hex })),
@@ -8647,7 +8654,15 @@ public actor KhaytEngine {
             public let issues: [String]
         }
         public let hidden: Int
+        /// Left out of the store: the price is 0 and nobody typed it. Among `listings`, as
+        /// `zero_unconfirmed`.
+        public let held: Int
         public let listings: [Listing]
+        /// What leaves the store is read first.
+        public var leavingFirst: [Listing] {
+            let out = listings.filter { $0.issues.contains("zero_unconfirmed") }
+            return out + listings.filter { !$0.issues.contains("zero_unconfirmed") }
+        }
     }
 
     public func storefrontReview(products: [JSONValue], settings: JSONValue, lang: String) throws -> StorefrontReview {
@@ -15203,33 +15218,79 @@ public actor KhaytEngine {
         public let order: JSONValue
         public let printLog: [JSONValue]
         public let settings: [String: JSONValue]
+        /// The parts of a reprint the shop pays for whose cost is not known.
+        public let uncosted: [String]?
+    }
+
+    /// `linkedReprint`'s answer. Refused: the customer would pay, a part has nothing to
+    /// price it from, and no price was typed. Nothing was made, linked or numbered.
+    public enum ReprintAnswer: Sendable {
+        case made(LinkedReprint)
+        case uncosted([String])
+    }
+    private struct ReprintReply: Decodable {
+        struct Refused: Decodable { let parts: [String]? }
+        let refused: Refused?
+        let order: JSONValue?
+        let printLog: [JSONValue]?
+        let settings: [String: JSONValue]?
+        let uncosted: [String]?
     }
 
     /// A linked reprint of `originalId` through the shared `newOrder`, as the
     /// desktop makes one after a QC failure (`lib/reprint.js create`). `cost`
-    /// is `shop` (no charge) or `billable`. Nil when the job is not in the log.
+    /// is `shop` (no charge) or `billable`; `price` one typed for it, in the job's
+    /// currency. Nil when the job is not in the log.
     public func linkedReprint(of originalId: String, printLog: [JSONValue],
                               settings: [String: JSONValue], now: Date,
                               tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
                               inventory: [JSONValue], consumables: [JSONValue], clients: [JSONValue],
-                              reason: String, cost: String, partIdBase: String,
-                              offlineIdTag: [UInt8]? = nil) throws -> LinkedReprint? {
+                              reason: String, cost: String, price: Double? = nil, partIdBase: String,
+                              offlineIdTag: [UInt8]? = nil) throws -> ReprintAnswer? {
+        guard let reply = try reprint(of: originalId, printLog: printLog, settings: settings, now: now, tokens: tokens,
+                                      inventory: inventory, consumables: consumables, clients: clients, reason: reason,
+                                      cost: cost, price: price, partIdBase: partIdBase, offlineIdTag: offlineIdTag) else { return nil }
+        if let refused = reply.refused { return .uncosted(refused.parts ?? []) }
+        guard let order = reply.order, let log = reply.printLog, let settings = reply.settings else {
+            throw KhaytJSError.unexpectedResult("KhaytReprint.create")
+        }
+        return .made(LinkedReprint(order: order, printLog: log, settings: settings, uncosted: reply.uncosted))
+    }
+
+    /// The parts a billable reprint of `order` has no cost for, asked before it is made;
+    /// none when it can be priced.
+    public func reprintUncosted(_ order: JSONValue, settings: [String: JSONValue],
+                                inventory: [JSONValue], consumables: [JSONValue]) throws -> [String] {
+        try reprint(of: "", printLog: [order], settings: settings, now: Date(), tokens: (tracking: [], quoteApproval: []),
+                    inventory: inventory, consumables: consumables, clients: [], reason: "", cost: "billable", price: nil,
+                    partIdBase: "ask", offlineIdTag: nil, askOnly: true)?.refused?.parts ?? []
+    }
+
+    private func reprint(of originalId: String, printLog: [JSONValue], settings: [String: JSONValue], now: Date,
+                         tokens: (tracking: [UInt8], quoteApproval: [UInt8]),
+                         inventory: [JSONValue], consumables: [JSONValue], clients: [JSONValue],
+                         reason: String, cost: String, price: Double?, partIdBase: String,
+                         offlineIdTag: [UInt8]?, askOnly: Bool = false) throws -> ReprintReply? {
         let bytes = { (b: [UInt8]) in JSONValue.array(b.map { .number(Double($0)) }) }
         // `offlineIdTag`: the iPhone writing its own book — no number taken,
         // no counter moved (`lib/reprint.js`'s `offline`). The Mac passes nil.
         var tokenRow: [String: JSONValue] = ["tracking": bytes(tokens.tracking), "quoteApproval": bytes(tokens.quoteApproval)]
         if let offlineIdTag { tokenRow["id"] = bytes(offlineIdTag) }
         return try runtime.call2("""
-            KhaytReprint.create(ARG0, ARG1, {
+            ARG13
+              ? { refused: typeof KhaytReprint.refusal === 'function' ? KhaytReprint.refusal(KhaytReprint.input(ARG1[0],
+                    { settings: ARG2, inventory: ARG5, consumables: ARG6 }, ARG10), ARG9, ARG12) : null }
+              : KhaytReprint.create(ARG0, ARG1, {
               settings: ARG2, now: ARG3, tokens: ARG4, inventory: ARG5, consumables: ARG6,
-              clients: ARG7, reason: ARG8, cost: ARG9, partIdBase: ARG10, offline: ARG11 })
+              clients: ARG7, reason: ARG8, cost: ARG9, partIdBase: ARG10, offline: ARG11, price: ARG12 })
             """,
             [.string(originalId), .array(printLog), .object(settings),
              .number(now.timeIntervalSince1970 * 1000),
              .object(tokenRow),
              .array(inventory), .array(consumables), .array(clients),
-             .string(reason), .string(cost), .string(partIdBase), .bool(offlineIdTag != nil)],
-            as: LinkedReprint?.self)
+             .string(reason), .string(cost), .string(partIdBase), .bool(offlineIdTag != nil),
+             price.map { .number($0) } ?? .null, .bool(askOnly)],
+            as: ReprintReply?.self)
     }
 
     /// `lib/order-new.js`'s `inShopCurrency`: a saved job's shipping, extra

@@ -657,7 +657,7 @@ extension Shop {
         // Who is at THIS Mac, never the book's `activeOperatorId` (the other
         // app's sign-in, on another computer).
         let who = actorHere?.id
-        var made: String?
+        var made = ReprintDone()
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -669,7 +669,8 @@ extension Shop {
                                                now: Date(), gone: gone)
             }
             await load(source)
-            if let made { goToJob(made) }
+            if let new = made.id { goToJob(new) }
+            else if !made.uncosted.isEmpty { askReprintPrice(id, for: "rma") }
             else if resolution == "refund", let job = orders.first(where: { $0.id == id }) {
                 pendingCredit = PendingHold(id: id, project: job.project)
             }
@@ -680,18 +681,38 @@ extension Shop {
         }
     }
 
-    /// The RMA's write, on a book in memory. Returns the reprint's id, if one
-    /// was made.
+    /// The reprint a write made; or none, and the parts a billable one has no cost for.
+    struct ReprintDone: Equatable {
+        var id: String?
+        var uncosted: [String] = []
+    }
+
+    /// What it is for is saved and only the reprint waits: its sheet, for a price.
+    func askReprintPrice(_ id: Order.ID, for why: String) {
+        guard let job = orders.first(where: { $0.id == id }) else { return }
+        pendingReprint = PendingHold(id: id, project: job.project, reprintFor: why)
+    }
+
+    /// The parts a billable reprint of this job has no cost for. The rule is asked again
+    /// inside the write, so a failure here only means the sheet does not say it first.
+    func reprintUncosted(_ id: Order.ID) async -> [String] {
+        guard let engine, let row = orderRow(id) else { return [] }
+        return (try? await engine.reprintUncosted(row, settings: settingsDict, inventory: inventoryRows,
+                                                  consumables: consumableRows)) ?? []
+    }
+
+    /// The RMA's write, on a book in memory. A report whose billable reprint waits for a
+    /// price is written all the same.
     static func applyRma(_ root: inout [String: JSONValue], id: String, reason: String, resolution: String,
                          within: Bool, reportedBy: String?, engine: KhaytEngine, now: Date,
-                         gone: String) async throws -> String? {
+                         gone: String) async throws -> ReprintDone {
         var orders = rows(root, "printLog")
         guard let i = orders.firstIndex(where: { recordId($0) == id }) else { throw MoveRefused(sentence: gone) }
         let out = try await engine.openRma(orders[i], reason: reason, resolution: resolution,
                                            withinWarranty: within, reportedBy: reportedBy, now: now)
         var undo: [ChangedRecord] = []
         write(&root, "printLog", changed: [out.order], before: orders, into: &undo)
-        guard let cost = out.reprintCost else { return nil }
+        guard let cost = out.reprintCost else { return ReprintDone() }
         orders = rows(root, "printLog")
         return try await linkReprint(&root, of: id, orders: orders, reason: "rma", cost: cost,
                                      engine: engine, now: now)
@@ -699,14 +720,15 @@ extension Shop {
 
     /// A manual reprint — the same work again, as a new linked job.
     /// `cost` is `billable` (the desktop's default: the customer pays) or
-    /// `shop`. Goes to the new job, where its price can be changed.
-    func reprintJob(_ id: Order.ID, cost: String) async {
+    /// `shop`. Goes to the new job, where its price can be changed. `price`: one typed
+    /// for it, in the job's currency. `why`: what it is for (`PendingHold.reprintFor`).
+    func reprintJob(_ id: Order.ID, cost: String, price: Double? = nil, why: String? = nil) async {
         moveProblem = nil
         guard permitted("orders", "create") else { return }
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return }
         guard let engine else { moveProblem = words.callIt("mac.move_no_engine"); return }
         let gone = words.callIt("mac.move_gone")
-        var made: String?
+        var made = ReprintDone()
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -715,12 +737,13 @@ extension Shop {
             ) { root in
                 let orders = Self.rows(root, "printLog")
                 guard orders.contains(where: { Self.recordId($0) == id }) else { throw MoveRefused(sentence: gone) }
-                made = try await Self.linkReprint(&root, of: id, orders: orders, reason: "manual",
-                                                  cost: cost == "shop" ? "shop" : "billable",
+                made = try await Self.linkReprint(&root, of: id, orders: orders, reason: why ?? "manual",
+                                                  cost: cost == "shop" ? "shop" : "billable", price: price,
                                                   engine: engine, now: Date())
             }
             await load(source)
-            if let made { goToJob(made) }
+            if let new = made.id { goToJob(new) }
+            if !made.uncosted.isEmpty { moveProblem = words.callIt("mac.reprint_no_cost", ["parts": .string(made.uncosted.joined(separator: ", "))]) }
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
         } catch {
@@ -731,13 +754,18 @@ extension Shop {
     /// The linked reprint through `lib/reprint.js create`, written into the
     /// book with the settings it advanced (the invoice counter).
     static func linkReprint(_ root: inout [String: JSONValue], of id: String, orders: [JSONValue],
-                            reason: String, cost: String, engine: KhaytEngine, now: Date) async throws -> String? {
-        guard let made = try await engine.linkedReprint(
+                            reason: String, cost: String, price: Double? = nil, engine: KhaytEngine,
+                            now: Date) async throws -> ReprintDone {
+        guard let answer = try await engine.linkedReprint(
             of: id, printLog: orders, settings: settings(root), now: now,
             tokens: (tracking: randomBytes(16), quoteApproval: randomBytes(16)),
             inventory: rows(root, "inventory"), consumables: rows(root, "consumables"),
-            clients: rows(root, "clients"), reason: reason, cost: cost,
-            partIdBase: uid("PRT")) else { return nil }
+            clients: rows(root, "clients"), reason: reason, cost: cost, price: price,
+            partIdBase: uid("PRT")) else { return ReprintDone() }
+        guard case .made(let made) = answer else {
+            if case .uncosted(let parts) = answer { return ReprintDone(uncosted: parts) }
+            return ReprintDone()
+        }
         root["printLog"] = .array(made.printLog.map { row in
             guard case .object(var o) = row, let rid = recordId(row),
                   rid == recordId(made.order) || rid == id else { return row }
@@ -745,7 +773,7 @@ extension Shop {
             return .object(o)
         })
         root["settings"] = .object(made.settings)
-        return plainString(asObject(made.order)?["id"])
+        return ReprintDone(id: plainString(asObject(made.order)?["id"]))
     }
 
     // MARK: - The job intake waiting list
