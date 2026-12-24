@@ -35,7 +35,7 @@ extension Shop {
             "client": name,
             "id": job.id,
             "price": Money.figure(job.price),
-            "currency": Money.mark(currency),
+            "currency": Money.mark(jobMoneyCode(job)),
             "due": job.dueDate ?? "",
             "status": stage.map { words.callIt("queue." + $0.rawValue, fallback: $0.rawValue) } ?? "",
         ])
@@ -53,7 +53,8 @@ extension Shop {
             // address on it; the disclosure does not name them and they are not
             // the shop's to send on that person's behalf.
             let text = try await AiClient.draftReply(
-                order: row, clientName: job.client, intent: intent, note: note, shop: self)
+                order: row, clientName: job.client, intent: intent, note: note,
+                currency: jobMoneyCode(job), shop: self)
             Telemetry.feature(.aiReplyDrafted, in: self)
             return .drafted(text)
         } catch AiClient.Failure.notConsented {

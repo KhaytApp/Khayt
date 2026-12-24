@@ -69,7 +69,7 @@ extension Shop {
         var values = whatsAppValues(for: job)
         // The amount asked for, in the JOB's currency — the one it is owed in
         // (as its code: see `whatsAppValues`).
-        values["currency"] = job.currency.isEmpty ? currency : job.currency
+        values["currency"] = jobMoneyCode(job)
         values["price"] = Money.figure(plan.amount)
         values["client"] = name
         values["id"] = job.id

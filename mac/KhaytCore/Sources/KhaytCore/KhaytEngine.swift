@@ -17124,6 +17124,10 @@ public actor KhaytEngine {
                                   clientName: String, currency: String,
                                   at: String, nowMs: Double, owed: Bool = false,
                                   owedType: String = "webhook") throws -> [WebhookDelivery] {
+        // The price in the payload is in the JOB's currency; `currency`, the shop's, is for a job
+        // that says none. A 100 USD job went out as 100 SAR.
+        var code = currency
+        if case .object(let o) = order, case .string(let own)? = o["currency"], !own.isEmpty { code = own }
         let asked = effects.map { effect -> JSONValue in
             .object(["kind": .string(effect.kind), "event": .string(effect.event),
                      "newStatus": effect.newStatus.map { JSONValue.string($0) } ?? .null])
@@ -17198,7 +17202,7 @@ public actor KhaytEngine {
             """,
             [.object(["order": order, "effects": .array(asked),
                       "settings": .object(settings), "shopName": .string(shopName),
-                      "clientName": .string(clientName), "currency": .string(currency),
+                      "clientName": .string(clientName), "currency": .string(code),
                       "at": .string(at), "nowMs": .number(nowMs), "owed": .bool(owed), "owedType": .string(owedType)])],
             as: [WebhookDelivery].self)
     }

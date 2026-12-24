@@ -96,4 +96,37 @@ struct JobCurrencyAppTests {
         #expect(MoneyBlock.currencyLine(job: "SAR", client: Client(id: "SA"), words: words) == nil)
         #expect(MoneyBlock.currencyLine(job: "SAR", client: nil, words: words) == nil)
     }
+
+    // MARK: - What leaves this Mac
+
+    static func dollarJob() throws -> Order {
+        try JSONDecoder().decode(Order.self, from: Data(#"{"id":"ORD-USD","project":"Hook","client":"Ann","status":"quote","price":100,"currency":"USD"}"#.utf8))
+    }
+
+    @Test("a dollar job's messages say dollars: a template, an update, a quote follow-up")
+    func messagesSayTheJobsCurrency() async throws {
+        let shop = await MessageTemplateTests.loaded()
+        #expect(shop.currency != "USD")
+        let job = try Self.dollarJob()
+        #expect(shop.jobMoneyCode(job) == "USD")
+        let template = MessageTemplate(id: "t", name: "t", body: "{{price}} {{currency}}")
+        #expect(shop.fillMessage(template, for: job) == Money.figure(100) + " " + Money.mark("USD"))
+        #expect(shop.whatsAppValues(for: job)["currency"] == "USD")
+        #expect(shop.followUpText(for: job).contains(Money.text(100, "USD")))
+    }
+
+    @Test("an order webhook names the currency its price is in", arguments: ["USD", ""])
+    func webhookSaysTheJobsCurrency(own: String) async throws {
+        let engine = try KhaytEngine()
+        let sent = try await engine.webhookDeliveries(
+            order: .object(["id": .string("ORD-1"), "price": .number(100), "currency": .string(own)]),
+            effects: [.init(kind: "order_webhook", event: "paid", newStatus: nil)],
+            settings: ["eventWebhooks": .object(["enabled": .bool(true), "url": .string("https://example.com/h")])],
+            shopName: "Khayt", clientName: "Ann", currency: "SAR", at: "2026-12-24T09:00:00.000Z", nowMs: 1_798_102_800_000)
+        #expect(sent.count == 1)
+        guard case .object(let payload)? = sent.first?.payload, case .object(let order)? = payload["order"] else {
+            Issue.record("shape"); return
+        }
+        #expect(order["currency"] == .string(own.isEmpty ? "SAR" : "USD"))
+    }
 }

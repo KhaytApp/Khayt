@@ -30,6 +30,14 @@ extension Shop {
         return (client, row)
     }
 
+    /// The currency a job's figures are in, for any text that leaves this Mac: its own, else its
+    /// customer's, else the shop's (`orderCurrency`, as the invoice and the pay link read it).
+    func jobMoneyCode(_ job: Order) -> String {
+        if !job.currency.isEmpty { return job.currency }
+        guard let row = orderRow(job.id) else { return currency }
+        return PortalPaymentQuestion.jobCurrency(row, settings: settingsDict, clients: clientRows)
+    }
+
     /// What only this app can format. The currency goes as its CODE, not
     /// `Money.mark`: the new riyal sign is a character a customer's phone may
     /// not have yet, and a box where the currency should be is worse than SAR.
@@ -37,7 +45,7 @@ extension Shop {
         // The JOB's currency: `price` is in it, and since a job is converted
         // into the client's currency when it is saved, a EUR job's message
         // read "100.00 SAR" with the shop's code here.
-        ["price": Money.figure(job.price), "currency": job.currency.isEmpty ? currency : job.currency,
+        ["price": Money.figure(job.price), "currency": jobMoneyCode(job),
          "due": job.dueDate ?? ""]
     }
 
