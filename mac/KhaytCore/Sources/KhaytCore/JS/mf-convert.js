@@ -2749,17 +2749,18 @@
   /** Why a band-swap plan is refused, by the code of its sentence. */
   const BAND_BLOCKED = {
     band_own_filament: 'Filament swaps by height aren\u2019t possible for this file: its supports, walls or infill use a filament of their own and would come out in the wrong colour.',
-    band_raft: 'Khayt can\u2019t place filament swaps by height when the print has a raft. Turn the raft off in the slicer, or convert the file without the swaps.',
-    band_by_object: 'Filament swaps by height aren\u2019t possible when the objects on a plate print one after another: the next object would start with the swapped filament. Set the slicer to print layer by layer, or convert the file without the swaps.',
+    band_raft: 'With a raft, filament swaps by height would come at the wrong height. Remove the raft in your slicer, save the file and add it again, or convert it without the swaps.',
+    band_by_object: 'Slicers leave out filament swaps by height when a plate prints object by object. Set it to print by layer in your slicer, save the file and add it again, or convert it without the swaps.',
   };
 
   /**
-   * Whether swaps by height would come at the wrong moment: 'band_raft', 'band_by_object' or null.
+   * Whether swaps by height would come at the wrong moment or not at all: 'band_raft', 'band_by_object' or
+   * null. Neither matters without a swap.
    *
-   * A raft lifts the object off the bed, and whether the slicers count a pause from the bed or from the
-   * object isn't known yet. Printed object by object, the second one starts with the spool the first one's
-   * swap left on the head. Neither matters without a swap, or for one object on its plate. A copy is an
-   * object of its own. For each setting the object's (raft) or the plate's (order) replaces the project's.
+   * Sliced by Bed Ready, Dec 24 2026 (Snapmaker Orca and OrcaSlicer): with a raft the pause's height counts
+   * from the bed while the colours rise with the object, so it came five layers early. On a plate printed
+   * object by object no pause is written at all, with a single object too. The object's own raft and the
+   * plate's own order replace the project's.
    */
   function swapHeightsMoved(members, instructions) {
     if (!instructions.length) return null;
@@ -2780,9 +2781,10 @@
 
     const byObject = (v) => /object/i.test(String(v));
     const whole = byObject(project('print_sequence')) || own('complete_objects') === '1';
-    const plates = [...settings.matchAll(/<plate\b[\s\S]*?<\/plate>/g)].map(([b]) => ({ n: (b.match(/<model_instance\b/g) || []).length, order: value(b, 'print_sequence') }));
-    const onPlates = plates.some((p) => p.n) ? plates : [{ n: built.length, order: (plates[0] || {}).order }];
-    return onPlates.some((p) => p.n > 1 && (/object|layer/i.test(p.order || '') ? byObject(p.order) : whole)) ? 'band_by_object' : null;
+    const plates = [...settings.matchAll(/<plate\b[\s\S]*?<\/plate>/g)].map(([b]) => b);
+    const used = plates.filter((b) => /<model_instance\b/.test(b));
+    const orders = (used.length ? used : plates.length ? plates : ['']).map((b) => value(b, 'print_sequence'));
+    return orders.some((o) => (/object|layer/i.test(o || '') ? byObject(o) : whole)) ? 'band_by_object' : null;
   }
 
   /**
@@ -4261,6 +4263,8 @@
         bandPlan.instructions = plan.instructions;
         // A pause that may land on any layer is worse than none: also with a single swap.
         if (span === null && plan.instructions.length) return { ok: false, code: 'band_heights_unread', error: BAND_HEIGHTS_UNREAD };
+        const moved = swapHeightsMoved(out, plan.instructions); // the target's own settings are in by now
+        if (moved) return { ok: false, code: moved, error: BAND_BLOCKED[moved] };
         // Seen before anything is saved: the host asks, and converts again with `leaveOutStops`.
         if (span === null && hasOwn && !opts.leaveOutStops) {
           return { ok: false, code: 'stops_unread_ask', vars: {}, error: 'Khayt can\u2019t read the layer heights in this file, so it can\u2019t tell whether the file\u2019s own pauses and colour changes fall on the same layer as a filament change. They would all be left out of the converted file.' };

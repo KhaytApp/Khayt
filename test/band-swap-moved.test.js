@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Swaps by height with a raft (the object stands higher than its own heights say) or object by object (the
- * next object starts with the swapped spool): refused and not offered (lib/mf-convert.js swapHeightsMoved).
+ * Swaps by height with a raft (the pause comes layers early) or object by object (the slicers leave it
+ * out): refused and not offered (lib/mf-convert.js swapHeightsMoved).
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ function file(v, extra = []) {
     return `<model_instance>${tags({ object_id: id, instance_id: seen[id] })}</model_instance>`;
   }).join('')}</plate>`);
   return writeZip([
-    { name: '3D/3dmodel.model', data: `<?xml version="1.0"?><model unit="millimeter"><resources>${v.objects.map((_, i) => `<object id="${i + 1}" type="model">${mesh()}</object>`).join('')}</resources><build>${ids.map((id, i) => `<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${i * 20} 0 0"${(v.off || []).includes(i) ? ' printable="0"' : ''}/>`).join('')}</build></model>` },
+    { name: '3D/3dmodel.model', data: `<?xml version="1.0"?><model unit="millimeter"><resources>${v.objects.map((_, i) => `<object id="${i + 1}" type="model">${mesh()}</object>`).join('')}</resources><build>${ids.map((id, i) => `<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 ${i * 20} 0 0"/>`).join('')}</build></model>` },
     { name: 'Metadata/project_settings.config', data: JSON.stringify({ printer_model: 'Snapmaker U1', layer_height: 0.2, filament_colour: COLOURS.slice(0, 5), ...v.project }) },
     { name: 'Metadata/model_settings.config', data: `<config>${objects.join('')}${plates.join('')}</config>` },
     ...extra,
@@ -58,15 +58,21 @@ test('one head prints every band with a swap: the same two reasons hold there', 
   assert.equal(analyzeColorBands(file({ ...v, project: {} }), { heads: 1 }).blocked, null);
 });
 
-test('an object that is switched off does not print, so it is not a second one', () => {
-  const v = { bands: 5, objects: [{}, {}], plates: [], off: [1], project: { print_sequence: 'by object' } };
-  assert.equal(analyzeColorBands(file(v)).blocked, null);
-});
-
 test("PrusaSlicer's own names for the two settings", () => {
   const v = { bands: 4, objects: [{}, {}], plates: [], project: {} };
   const prusa = (text) => file(v, [{ name: 'Metadata/Slic3r_PE.config', data: text }]);
   assert.equal(analyzeColorBands(prusa('; complete_objects = 1\n; raft_layers = 0\n'), { heads: 1 }).blocked, 'band_by_object');
   assert.equal(analyzeColorBands(prusa('; complete_objects = 0\n; raft_layers = 2\n'), { heads: 1 }).blocked, 'band_raft');
   assert.equal(analyzeColorBands(prusa('; complete_objects = 0\n; raft_layers = 0\n'), { heads: 1 }).blocked, null);
+});
+
+test("a file's own pause on such a plate: with a swap nothing is converted, so no message says it stops", () => {
+  const own = [{ name: 'Metadata/custom_gcode_per_layer.xml', data: '<custom_gcodes_per_layer><plate><plate_info id="1"/><layer top_z="5" type="1" extruder="1" color="" extra="" gcode="M400"/><mode value="MultiAsSingle"/></plate></custom_gcodes_per_layer>' }];
+  const v = { objects: [{}], plates: [{ objects: [1] }], project: { print_sequence: 'by object' } };
+  const r = convert(file({ ...v, bands: 5 }, own), { targetId: 'snapmaker-u1', bandSwap: true, leaveOutStops: true });
+  assert.deepEqual([r.ok, r.code], [false, 'band_by_object']);
+  // No swap to add: the file's own pause goes along as it was, without a word about it.
+  const none = convert(file({ ...v, bands: 4 }, own), { targetId: 'snapmaker-u1', bandSwap: true });
+  assert.equal(none.ok, true);
+  assert.deepEqual((none.report.notices || []).map((n) => n.code).filter((c) => /stop|swap/.test(c)), []);
 });
