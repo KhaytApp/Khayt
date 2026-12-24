@@ -7705,5 +7705,10 @@
   "cloud.cam_up_sign_in": "Votre connexion à Khayt Cloud a expiré. Reconnectez-vous pour modifier ceci.",
   "cloud.cam_up_offline": "Khayt Cloud est injoignable. Rien n’a changé.",
   "cloud.cam_up_failed": "Khayt Cloud n’a pas accepté cette modification. Rien n’a changé ; réessayez.",
+  "store.over_line": "{service} a indiqué un total de {total} pour cette commande, et le montant demandé est de {billed}, soit {over} de plus. La taxe y est peut-être deux fois, car le total de {service} la comprend déjà. Khayt n’a rien changé.",
+  "store.over_check": "Comparez avec la commande dans {service} et corrigez le prix avant de facturer s’il est trop élevé.",
+  "store.over_invoiced": "Une facture a déjà été émise. Comparez-la avec la commande dans {service} et voyez avec votre conseiller fiscal.",
+  "dash.attn_store_over": "{name} : {billed} demandés, {service} a indiqué {total} ({over} de plus). La taxe y est peut-être deux fois",
+  "dash.attn_store_over_inv": "{name} : facturé {billed}, {service} a indiqué {total} ({over} de plus). La taxe y est peut-être deux fois",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

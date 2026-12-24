@@ -218,6 +218,15 @@
         <span>${t('zatca2.foreign_ask')}</span>
         <div class="jp-actions"><button type="button" class="btn small" data-jp="zatca-checked">${t('bnpl.checked')}</button></div>
       </div>`;
+    // A Salla or Zid order that may be billed with the tax twice (lib/store-order-job.js billedOver).
+    const so = global.KhaytStoreOrderJob && global.KhaytStoreOrderJob.billedOver
+      ? global.KhaytStoreOrderJob.billedOver(o, { settings: global.settings, clients: global.clients, orders: global.printLog || [] }) : null;
+    const service = so ? t('secret.area.' + so.platform) : '';
+    const storeOver = !so ? '' : html`<div class="jp-pav" role="alert">
+        <b>${t('store.over_line', { service, billed: money(o, so.billed), total: money(o, so.reported), over: money(o, so.over) })}</b>
+        <span>${t(so.invoiced ? 'store.over_invoiced' : 'store.over_check', { service })}</span>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="store-over-checked">${t('bnpl.checked')}</button></div>
+      </div>`;
     const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
         <b>${l.heldFor ? t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: svcOf(l), amount: paidText(l), project }) : t('bnpl.unapplied_line', { service: svcOf(l), amount: paidText(l) })}</b>
         <div class="jp-actions">${BC.canApply(o, l, bcCtx) ? html`<button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>` : ''}
@@ -270,7 +279,7 @@
       owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : ''];
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
-      mismatch, zatcaOld, bnplOld, bnplHeld, pav,
+      mismatch, zatcaOld, storeOver, bnplOld, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
@@ -873,6 +882,11 @@
     if (b.dataset.jp === 'zatca-checked') {
       const o = byId(openId);
       if (o && mayEditInvoicing() && global.KhaytZatcaQr.reviewReported(o, new Date().toISOString()).ok) { global.saveAll(); render(); }
+      return;
+    }
+    if (b.dataset.jp === 'store-over-checked') {
+      const o = byId(openId);
+      if (o && mayEditInvoicing() && global.KhaytStoreOrderJob.overChecked(o, new Date().toISOString()).ok) { global.saveAll(); render(); }
       return;
     }
     if (b.dataset.jp === 'bnpl-apply' || b.dataset.jp === 'bnpl-same') { settleUnapplied(openId, b.dataset.link, b.dataset.jp === 'bnpl-apply'); return; }

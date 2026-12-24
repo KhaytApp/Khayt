@@ -7705,5 +7705,10 @@
   "cloud.cam_up_sign_in": "Tu sesión en Khayt Cloud ha terminado. Vuelve a iniciar sesión para cambiar esto.",
   "cloud.cam_up_offline": "No se pudo conectar con Khayt Cloud. No ha cambiado nada.",
   "cloud.cam_up_failed": "Khayt Cloud no aceptó ese cambio. No ha cambiado nada; inténtalo de nuevo.",
+  "store.over_line": "{service} comunicó un total de {total} para este pedido y se cobran {billed}: {over} más. Puede llevar el impuesto dos veces, porque el total de {service} ya lo incluye. Khayt no cambió nada.",
+  "store.over_check": "Compáralo con el pedido en {service} y corrige el precio antes de facturarlo si es demasiado alto.",
+  "store.over_invoiced": "Ya se emitió una factura. Compárala con el pedido en {service} y consulta a tu asesor fiscal.",
+  "dash.attn_store_over": "{name}: se cobran {billed}, {service} comunicó {total} ({over} más). Puede llevar el impuesto dos veces",
+  "dash.attn_store_over_inv": "{name}: facturado por {billed}, {service} comunicó {total} ({over} más). Puede llevar el impuesto dos veces",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

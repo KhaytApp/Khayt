@@ -236,6 +236,15 @@ function selectAttention(input) {
     items.push({ severity: 'warn', kind: 'zatca_currency', id: o.id, name: o.project || '', currency: m.currency || '' });
   }
 
+  // ── Salla and Zid orders that may be billed with the tax twice (the caller opts in) ──
+  // `inp.storeOver`: [{ order, platform, billed, reported, invoiced, currency }] (lib/store-order-job.js billedOver).
+  for (const m of Array.isArray(inp.storeOver) ? inp.storeOver : []) {
+    const o = m && m.order;
+    if (!o || !o.id) continue;
+    items.push({ severity: 'warn', kind: 'store_over', id: o.id, name: o.project || '', platform: m.platform, billed: m.billed,
+      reported: m.reported, over: m.over, invoiced: m.invoiced === true, currency: m.currency || '' });
+  }
+
   // ── Customer pages the cloud refused to take (desktop only: the caller opts in) ──
   // `inp.portalNotUpdated`: the jobs whose portal page was given up on (lib/portal-refresh.js
   // pagesNotUpdated). A host that does not pass it lists nothing here, as before.

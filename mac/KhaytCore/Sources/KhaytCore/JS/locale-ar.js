@@ -7723,5 +7723,10 @@
   "cloud.cam_up_sign_in": "انتهى تسجيل دخولك إلى سحابة خيط. سجّل الدخول مجددًا لتغيير هذا.",
   "cloud.cam_up_offline": "تعذّر الوصول إلى سحابة خيط. لم يتغير شيء.",
   "cloud.cam_up_failed": "لم تقبل سحابة خيط هذا التغيير. لم يتغير شيء؛ حاول مجددًا.",
+  "store.over_line": "أبلغت {service} عن إجمالي {total} لهذا الطلب، والمبلغ المطلوب فيه {billed}، أي بزيادة {over}. قد تكون الضريبة محسوبة مرتين، لأن إجمالي {service} يشملها. لم يغيّر خيط شيئًا.",
+  "store.over_check": "قارنه بالطلب في {service}، وصحّح السعر قبل إصدار الفاتورة إن كان أعلى مما يجب.",
+  "store.over_invoiced": "صدرت فاتورة لهذا الطلب. قارنها بالطلب في {service}، واسأل مستشارك الضريبي.",
+  "dash.attn_store_over": "{name}: المطلوب {billed}، وأبلغت {service} عن {total} (بزيادة {over}). قد تكون الضريبة محسوبة مرتين",
+  "dash.attn_store_over_inv": "{name}: فُوتر بمبلغ {billed}، وأبلغت {service} عن {total} (بزيادة {over}). قد تكون الضريبة محسوبة مرتين",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -54,6 +54,7 @@ test('an order for nothing on the shelf is pending work, priced, and carries its
     notes: r.order.notes,
     source: 'salla',
     sourceOrderId: 'SL-1',
+    platformTotal: 380,
     // Nothing in the catalogue is called that: the line stays on the job,
     // unmatched, for the shop to place — never guessed into a product.
     storeLines: [{ name: 'Custom bracket', qty: 1, productId: null, matchedBy: null }],

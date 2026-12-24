@@ -154,6 +154,7 @@
       if (a.kind === 'zatca_currency') {
         return { tone: 'move', title: t('dash.attn_zatca_currency', { name: a.name || a.id, currency: a.currency }), sub: '', action: openJob(a.id) };
       }
+      if (a.kind === 'store_over') return { tone: 'move', title: storeOverText(a), sub: '', action: openJob(a.id) };
       if (a.kind === 'portal') return { tone: 'move', title: t('dash.attn_portal', { name: a.name || a.id }), sub: '', action: openJob(a.id) };
       // An order past the day it was promised: delivery, not payment.
       return {
@@ -283,7 +284,7 @@
         tiers: (typeof KhaytTiers !== 'undefined') ? KhaytTiers : undefined,
       }).attn
       : { count: 0, items: [] };
-    // A hobbyist takes no payments: these four are money, so they are a business's only.
+    // A hobbyist takes no payments: these five are money, so they are a business's only.
     const extra = !biz ? [] : [
       ...(typeof portalMismatchesOf === 'function' ? portalMismatchesOf(log) : [])
         .map((m) => ({ severity: 'warn', kind: 'portal_mismatch', id: m.order.id, name: m.order.project || '', paidIn: m.paidIn || '', currency: m.currency || '' })),
@@ -291,6 +292,8 @@
         .map((m) => ({ severity: 'warn', kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount, currency: m.currency || '', bare: m.bare === true })),
       ...(typeof zatcaForeignOf === 'function' ? zatcaForeignOf(log) : [])
         .map((m) => ({ severity: 'warn', kind: 'zatca_currency', id: m.order.id, name: m.order.project || '', currency: m.currency })),
+      ...(typeof storeOverOf === 'function' ? storeOverOf(log) : [])
+        .map((m) => ({ ...m, severity: 'warn', kind: 'store_over', id: m.order.id, name: m.order.project || '' })),
       ...((typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated) ? KhaytPortalRefresh.pagesNotUpdated(log) : [])
         .filter((o) => o && o.id).map((o) => ({ severity: 'warn', kind: 'portal', id: o.id, name: o.project || '' })),
     ];

@@ -190,6 +190,21 @@ function zatcaForeignOf(orders) {
     .filter((x) => x.currency);
 }
 
+/** The Salla and Zid orders that may be billed with the tax twice (lib/store-order-job.js billedOver). */
+function storeOverOf(orders) {
+  const J = typeof KhaytStoreOrderJob !== 'undefined' ? KhaytStoreOrderJob : null;
+  if (!J || !J.billedOver || !KhaytTiers.showsBusiness(settings.mode)) return [];
+  const ctx = { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: typeof printLog !== 'undefined' ? printLog : orders };
+  return (Array.isArray(orders) ? orders : []).map((o) => ({ order: o, ...J.billedOver(o, ctx) })).filter((x) => x.platform)
+    .map((x) => ({ ...x, currency: KhaytOrderMoney.orderCurrency(x.order, ctx) }));
+}
+/** One line for it: the job, what it is billed, what the platform reported and the difference. */
+function storeOverText(a) {
+  const money = (n) => (/^[A-Z]{3}$/.test(String(a.currency || '')) ? fmtMoneyMinor(n, a.currency) : fmtMoney(n));
+  return t(a.invoiced ? 'dash.attn_store_over_inv' : 'dash.attn_store_over', { name: a.name || a.id, service: t('secret.area.' + a.platform),
+    billed: money(a.billed), total: money(a.reported), over: money(a.over) });
+}
+
 /** One line for a pay-later payment to look at, in the currency it was paid in. */
 function bnplAttentionText(a) {
   return t(a.bare ? 'dash.attn_bnpl_bare' : 'dash.attn_bnpl', { name: a.name || a.id, service: a.provider === 'tamara' ? 'Tamara' : 'Tabby',
@@ -233,6 +248,7 @@ function buildAttentionBar(attn, machineCount) {
       return bnplAttentionText(a);
     }
     if (a.kind === 'zatca_currency') return t('dash.attn_zatca_currency', { name: a.name || a.id, currency: a.currency });
+    if (a.kind === 'store_over') return storeOverText(a);
     if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };
@@ -323,6 +339,7 @@ function renderDashboard() {
       portalMismatch: portalMismatchesOf(dashOrders),
       bnplUnapplied: bnplUnappliedOf(dashOrders),
       zatcaForeign: zatcaForeignOf(dashOrders),
+      storeOver: storeOverOf(dashOrders),
       // Customer pages the cloud refused (#3054 review): said where the owner looks, not only on the job.
       portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
         ? KhaytPortalRefresh.pagesNotUpdated(dashOrders) : [],
@@ -1196,6 +1213,7 @@ function renderMaterialUsageChart() {
         portalMismatch: portalMismatchesOf(scopedOrders),
         bnplUnapplied: bnplUnappliedOf(scopedOrders),
         zatcaForeign: zatcaForeignOf(scopedOrders),
+        storeOver: storeOverOf(scopedOrders),
         // As the full render passes it: without it a telemetry refresh dropped the item (#3054 re-check).
         portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
           ? KhaytPortalRefresh.pagesNotUpdated(scopedOrders) : [],
@@ -1211,6 +1229,8 @@ function renderMaterialUsageChart() {
     bnplUnappliedOf,
     bnplAttentionText,
     zatcaForeignOf,
+    storeOverOf,
+    storeOverText,
     renderDashboard,
     studioSparkSvg,
     renderFilamentAnalytics,

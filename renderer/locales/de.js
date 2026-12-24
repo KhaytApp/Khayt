@@ -7705,5 +7705,10 @@
   "cloud.cam_up_sign_in": "Ihre Anmeldung bei Khayt Cloud ist abgelaufen. Melden Sie sich erneut an, um dies zu ändern.",
   "cloud.cam_up_offline": "Khayt Cloud war nicht erreichbar. Nichts wurde geändert.",
   "cloud.cam_up_failed": "Khayt Cloud hat die Änderung nicht angenommen. Nichts wurde geändert; versuchen Sie es erneut.",
+  "store.over_line": "{service} hat für diesen Auftrag {total} gemeldet, berechnet werden {billed}: {over} mehr. Die Steuer ist vielleicht doppelt enthalten, denn der Gesamtbetrag von {service} enthält sie schon. Khayt hat nichts geändert.",
+  "store.over_check": "Vergleichen Sie ihn mit der Bestellung in {service} und korrigieren Sie den Preis vor der Rechnung, falls er zu hoch ist.",
+  "store.over_invoiced": "Eine Rechnung wurde schon ausgestellt. Vergleichen Sie sie mit der Bestellung in {service} und fragen Sie Ihre Steuerberatung.",
+  "dash.attn_store_over": "{name}: {billed} berechnet, {service} meldete {total} ({over} mehr). Die Steuer ist vielleicht doppelt enthalten",
+  "dash.attn_store_over_inv": "{name}: Rechnung über {billed}, {service} meldete {total} ({over} mehr). Die Steuer ist vielleicht doppelt enthalten",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -400,7 +400,53 @@
     return lines.map((l, index) => ({ index, line: l })).filter((x) => x.line && !x.line.productId);
   }
 
-  const api = { NOT_MATCHED, unmatchedNote, productLine, productParts, summary, linesOf, build, apply, assignLine, unmatched, orderPrice, askingPrice, priceOfPaid };
+  /**
+   * A Salla or Zid order from before Dec 2026, priced at the platform's total, which has the tax in it, in
+   * a shop that adds tax on top: `{ platform, reported, billed, over, invoiced }`, or null. It MAY be
+   * billed too high, so it is only said, and nothing is changed. `reported` is the price it came in with
+   * (before the first change of price in its history); an order recorded since says it in `platformTotal`
+   * and is never listed. A split job is billed on its parts, and credit notes come off what is billed.
+   * Until `overChecked`. `ctx` = { settings, clients, orders }. test/fixtures/store-billed-over-vectors.json.
+   */
+  function billedOver(order, ctx) {
+    const o = order || {};
+    if (!['salla', 'zid'].includes(o.source) || o.platformTotal != null || o.storeTotalCheckedAt) return null;
+    if (o.voidedAt || o.status === 'cancelled' || o.nonBusiness === true) return null;
+    const M = sibling('KhaytOrderMoney', './order-money.js'), T = sibling('KhaytTax', './tax.js');
+    const N = sibling('KhaytOrderNew', './order-new.js');
+    const c = ctx || {}, settings = c.settings || {};
+    const history = Array.isArray(o.editHistory) ? o.editHistory : [];
+    if (history.length >= 100) return null;   // lib/order-edit.js keeps the last 100: the first price is gone
+    const first = history.find((e) => e && e.fields && e.fields.price);
+    const reported = num(first ? first.fields.price.from : o.price, 0);
+    if (!(reported > 0)) return null;
+    let jobs = [o];
+    if (o.status === 'split') {
+      const ids = Array.isArray(o.splitInto) ? o.splitInto : [];
+      jobs = (Array.isArray(c.orders) ? c.orders : []).filter((x) => x && ids.includes(x.id));
+      if (!ids.length || jobs.length !== ids.length) return null;
+      jobs = jobs.filter((x) => !x.voidedAt && x.status !== 'cancelled');
+    }
+    const onTop = (x) => {
+      const p = T.issuedProfile(x.invoiceTax) || T.profileFromSettings(settings);
+      return !!p && p.mode === 'exclusive' && p.rates.length > 0;
+    };
+    if (!jobs.some(onTop)) return null;
+    const billed = +jobs.reduce((sum, x) => sum + M.orderGrossRaw(x, { settings, clients: c.clients })
+      - (Array.isArray(x.creditNotes) ? x.creditNotes : []).reduce((s, n) => s + num(n && n.amount, 0), 0), 0).toFixed(2);
+    const over = +(billed - reported).toFixed(2);
+    if (over < 0.02) return null;   // a price of two decimals can miss the total by a cent
+    return { platform: o.source, reported, billed, over, invoiced: jobs.some((x) => N.wasIssued(x, settings)) };
+  }
+
+  /** "I've checked it": billedOver never lists the job again. Nothing else changes. */
+  function overChecked(order, now) {
+    if (!order || order.storeTotalCheckedAt) return { repeat: true, effects: [] };
+    order.storeTotalCheckedAt = now || null;
+    return { ok: true, effects: [{ type: 'save' }, { type: 'render' }] };
+  }
+
+  const api = { NOT_MATCHED, billedOver, overChecked, unmatchedNote, productLine, productParts, summary, linesOf, build, apply, assignLine, unmatched, orderPrice, askingPrice, priceOfPaid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytStoreOrderJob = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

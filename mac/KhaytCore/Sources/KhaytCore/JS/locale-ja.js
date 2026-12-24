@@ -7705,5 +7705,10 @@
   "cloud.cam_up_sign_in": "Khayt Cloud へのサインインが終了しました。変更するには再度サインインしてください。",
   "cloud.cam_up_offline": "Khayt Cloud に接続できませんでした。何も変更されていません。",
   "cloud.cam_up_failed": "Khayt Cloud はその変更を受け付けませんでした。何も変更されていません。もう一度お試しください。",
+  "store.over_line": "この注文について{service}が伝えた合計は{total}ですが、請求額は{billed}で、{over}多くなっています。{service}の合計には税が含まれているため、税が二重になっている可能性があります。Khaytは何も変更していません。",
+  "store.over_check": "{service}の注文と比べて、高すぎる場合は請求書を発行する前に価格を直してください。",
+  "store.over_invoiced": "請求書はすでに発行されています。{service}の注文と比べて、税理士にご確認ください。",
+  "dash.attn_store_over": "{name}：請求額{billed}、{service}の合計{total}（差額{over}）。税が二重になっている可能性があります",
+  "dash.attn_store_over_inv": "{name}：請求書{billed}、{service}の合計{total}（差額{over}）。税が二重になっている可能性があります",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
