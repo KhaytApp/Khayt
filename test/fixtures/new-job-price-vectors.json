@@ -476,6 +476,84 @@
     "price": 0,
     "priceToSet": true
    }
+  },
+  {
+   "why": "100% off no parts, a price before the discount in the body",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "discountPct": 100,
+    "priceBeforeDiscount": 50
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "why": "100% off an empty parts list, the same",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "parts": [],
+    "discountPct": 100,
+    "priceBeforeDiscount": 50
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "why": "100% off parts that come to 0, the same",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "parts": [
+     {
+      "name": "Test piece",
+      "printTime": 1,
+      "wearRate": 0,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "qty": 1
+     }
+    ],
+    "discountPct": 100,
+    "priceBeforeDiscount": 50
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "why": "100% off a part without a cost, the same",
+   "sent": {
+    "id": "aaaa1111-2222-3333-4444-555555555555",
+    "project": "Lamp",
+    "status": "pending",
+    "parts": [
+     {
+      "name": "Lid",
+      "material": "PLA",
+      "qty": 1
+     }
+    ],
+    "discountPct": 100,
+    "priceBeforeDiscount": 50
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
   }
  ],
  "webhook": [

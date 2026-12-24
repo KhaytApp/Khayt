@@ -44,6 +44,7 @@ const posted = (price) => road(REST.orderCreate(book(), { project: 'Lamp', price
 const imported = (price) => road(REST.orderImport(book(), { id: 'aaaa1111-2222-3333-4444-555555555555', project: 'Lamp', status: 'pending', price }, at));
 // A phone's whole job without a price, with parts and a discount: lib/lan-rest.js orderImport.
 const priced = { name: 'Lamp', material: 'PLA', printWeight: 50, printTime: 3, spoolCost: 80, spoolWeight: 1000, qty: 1, wearRate: 1, laborRate: 20, prepTime: 1 };
+const atNothing = { name: 'Test piece', printTime: 1, wearRate: 0, powerDraw: 0, elecRate: 0, prepTime: 0, postTime: 0, laborRate: 0, failureRate: 0, qty: 1 };
 const phoneJob = (more) => ({ id: 'aaaa1111-2222-3333-4444-555555555555', project: 'Lamp', status: 'pending', ...more });
 const DISCOUNTED = [
   ['no discount', phoneJob({ parts: [priced] })],
@@ -52,6 +53,11 @@ const DISCOUNTED = [
   ['100% off, shipping stays', phoneJob({ parts: [priced], discountPct: 100, shippingCost: 20 })],
   ['100% off, a part without a cost', phoneJob({ parts: [priced, lid], discountPct: 100 })],
   ['100% off nothing', phoneJob({ discountPct: 100 })],
+  // The price before the discount is this computer's own: one that was sent is never read.
+  ['100% off no parts, a price before the discount in the body', phoneJob({ discountPct: 100, priceBeforeDiscount: 50 })],
+  ['100% off an empty parts list, the same', phoneJob({ parts: [], discountPct: 100, priceBeforeDiscount: 50 })],
+  ['100% off parts that come to 0, the same', phoneJob({ parts: [atNothing], discountPct: 100, priceBeforeDiscount: 50 })],
+  ['100% off a part without a cost, the same', phoneJob({ parts: [lid], discountPct: 100, priceBeforeDiscount: 50 })],
 ];
 const manifest = {
   id: 'com.example.pay', version: '1.0.0', domains: ['api.example.com'],

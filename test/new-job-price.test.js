@@ -60,6 +60,12 @@ test('a phone\'s job whose discount takes the whole price is free on purpose, an
     assert.ok(o.priceBeforeDiscount > 0);
     assert.ok(!('priceToSet' in o) && !('priceToSet' in r.body.order));
   }
+  // The price before the discount is worked out here; one that was sent is never read, nor kept.
+  for (const parts of [undefined, [], [{ name: 'Lid', qty: 1 }]]) {
+    const o = send({ discountPct: 100, priceBeforeDiscount: 50, parts }).store.printLog[0];
+    assert.ok(F.priceNeeded(o), 'still to be set');
+    assert.notEqual(o.priceBeforeDiscount, 50);
+  }
   // Without a cost for every part there was no price to discount: still to be set, and the part is named.
   const r = send({ discountPct: 100, parts: [part, { name: 'Lid', qty: 1 }] });
   assert.deepEqual(r.body.order.uncosted, ['Lid']);
