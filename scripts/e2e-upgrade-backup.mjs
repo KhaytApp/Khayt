@@ -65,12 +65,13 @@ try {
   ok(rawBackup.includes('inventedCollection'),
     'and so is the collection this build does not recognise — proof the copy predates normalization');
 
-  // The live store has moved on: this is what makes the backup necessary rather
-  // than redundant.
+  // The live store has moved on.
   const live = JSON.parse(fs.readFileSync(storePath, 'utf8'));
   ok(live.version > 3, `the store on disk was upgraded (now v${live.version})`);
-  ok(live.inventedCollection === undefined,
-    'and the unrecognised collection is gone from it — exactly the loss the backup covers');
+  // A list this version doesn't know stays in the book as it was (lib/store-validate.js isUnknownList).
+  const kept = (live.inventedCollection || [])[0] || {};
+  ok(live.inventedCollection?.length === 1 && kept.id === 'X1' && kept.note === ORIGINAL.inventedCollection[0].note,
+    'and the unrecognised collection is still in it, with what it held');
 
   // Rotation must not treat the insurance as one of the 30.
   const daily = files.filter((f) => !f.startsWith('pre-upgrade-') && f.endsWith('.json'));
