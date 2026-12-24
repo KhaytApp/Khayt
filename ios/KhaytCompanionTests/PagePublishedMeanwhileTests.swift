@@ -73,6 +73,9 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         return o.merging(other) { $1 }
     }
 
+    /// Stamped before the phone's edit, so the phone's copy stands in the fold and waits as a conflict.
+    private static let earlier: [String: JSONValue] = ["price": .number(120), "updatedAt": .string("2026-12-24T09:30:00.000Z")]
+
     // MARK: - Through Khayt Cloud
 
     private func sync() -> CloudSync {
@@ -150,7 +153,7 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         let s = try await paidAndSent()
         let paid = try await inTheCloud()
         try handOver()
-        try reachesTheCloud(Self.afterPublishing(paid, ["price": .number(120)]))
+        try reachesTheCloud(Self.afterPublishing(paid, Self.earlier))
         let (_, outcome) = try await sync().push(s, holdsAGrant: true)
         XCTAssertEqual(outcome, .needsTheMac)
         let there = try await inTheCloud()
@@ -164,7 +167,7 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         var s = try await paidAndSent()
         let paid = try await inTheCloud()
         try handOver()
-        try reachesTheCloud(Self.afterPublishing(paid, ["price": .number(120), "portalRepublishOwed": .bool(true)]))
+        try reachesTheCloud(Self.afterPublishing(paid, Self.earlier.merging(["portalRepublishOwed": .bool(true)]) { $1 }))
         (s, _) = try await sync().pull(s)
         let changed = try await inTheCloud()
         try reachesTheCloud(Self.afterPublishing(changed))
@@ -206,6 +209,15 @@ final class PagePublishedMeanwhileTests: XCTestCase {
         let there = try await inTheCloud()
         XCTAssertEqual(there["notes"], .string("blue box"))
         XCTAssertNil(there["portalRepublishOwed"])
+    }
+
+    /// Only the rev moved: nothing says the page was published, so it is judged as before.
+    func testARevAloneIsNoPagePublished() {
+        var up = Self.published
+        up["rev"] = .number(6)
+        XCTAssertFalse(PortalMark.onlyPage(up, from: Self.published))
+        XCTAssertTrue(PortalMark.onlyPage(Self.afterPublishing(Self.published), from: Self.published))
+        XCTAssertFalse(PortalMark.onlyPage(Self.afterPublishing(Self.published, ["price": .number(1)]), from: Self.published))
     }
 
     // MARK: - On the shop's Wi-Fi

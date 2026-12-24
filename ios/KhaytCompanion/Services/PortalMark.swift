@@ -51,12 +51,13 @@ enum PortalMark {
     /// edit: its tries, and which computer published last (`portalPageBy`).
     static func isPageNote(_ field: String) -> Bool { field.hasPrefix("portalRepublish") || field == "portalPageBy" }
 
-    /// The job changed only in those notes and the stamps.
+    /// The job changed in those notes, and in nothing else but the stamps.
+    /// A copy whose rev alone moved is not this: nothing says who raised it.
     static func onlyPage(_ now: [String: JSONValue], from was: [String: JSONValue]) -> Bool {
         func bare(_ o: [String: JSONValue]) -> [String: JSONValue] {
             o.filter { !isPageNote($0.key) && $0.key != "rev" && $0.key != "updatedAt" }
         }
-        return bare(now) == bare(was)
+        return bare(now) == bare(was) && now.filter { isPageNote($0.key) } != was.filter { isPageNote($0.key) }
     }
 
     /// `mine` with the page notes of `theirs`, and owed a page if it differs
