@@ -377,6 +377,8 @@ struct BookWriter {
                 return L10n.format("move.refused.assembly_parts", parts)
             case "stage_not_a_status":
                 return L10n.tr("move.refused.stage_not_a_status")
+            case "price_to_set":
+                return L10n.tr("job.blocked.price_to_set")
             default:
                 return L10n.tr("move.refused")
             }
@@ -1304,7 +1306,8 @@ struct BookWriter {
                              owedBack: Double? = nil) -> PaymentState? {
         // A voided or credited job is not collected, and a free one never was.
         if order["voidedAt"].map({ $0 != .null }) == true || order["creditedAt"].map({ $0 != .null }) == true { return nil }
-        guard gross > 0 else { return nil }
+        // Nothing is billed while the price is still to be set, shipping included.
+        guard gross > 0, !PriceToSet.isNeeded(order) else { return nil }
         var paid = 0.0
         if case .number(let n)? = order["paidAmount"] { paid = n }
         return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap, libStatus: status,
@@ -2086,7 +2089,8 @@ struct BookWriter {
         let (linked, linkedCurrency) = Self.savedClient(for: draft, named: client, in: clients)
         let shopCurrency = setting("currency") ?? "SAR"
         let material = String(draft.material.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
-        let price = ((SpoolDraft.price(draft.price) ?? 0) * 100).rounded() / 100
+        let typedPrice = PriceToSet.typed(draft.price)
+        let price = ((typedPrice ?? 0) * 100).rounded() / 100
         let pending = existing.filter {
             if case .object(let o) = $0, o["status"] == .string("pending") { return true }
             return false
@@ -2113,6 +2117,8 @@ struct BookWriter {
             "paymentStatus": .string("unpaid"),
             "parts": .array([]),
         ]
+        // Left empty is not 0: the price is still to be set (`PriceToSet`).
+        if typedPrice == nil { order["priceToSet"] = .bool(true) }
         // The price was typed in the shop's currency (the sheet says so). For
         // a customer kept in another one, the shared rule (`lib/order-new.js`
         // `jobCurrency`, Turki's "convert at save"): with a rate in Settings

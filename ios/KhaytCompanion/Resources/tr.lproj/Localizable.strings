@@ -2521,6 +2521,11 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Referansı kopyala";
+"job.price_tbd" = "fiyat henüz belirlenmedi";
+"job.price_to_set" = "%1$@ için fiyat belirlenmedi: %2$@ için maliyet yok. Bir fiyat yazın, ücretsizse 0 yazın.";
+"job.price_to_set_bare" = "%@ için fiyat belirlenmedi. Bir fiyat yazın, ücretsizse 0 yazın.";
+"job.price_not_set" = "Bu işin fiyatı henüz belirlenmedi. İşi düzenleyip bir fiyat yazın, ücretsizse 0 yazın.";
+"job.blocked.price_to_set" = "Bu teklifin fiyatı henüz belirlenmedi.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
 "waiting.section" = "Bekliyor · %d";

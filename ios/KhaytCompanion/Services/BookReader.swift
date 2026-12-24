@@ -1068,7 +1068,18 @@ actor BookReader {
     // MARK: - The collections that are records as they stand
 
     func recentOrders(limit: Int = 40, status: String? = nil) throws -> [OrderLogEntry] {
-        var rows: [OrderLogEntry] = try decode("printLog")
+        var store = try book.read()
+        // `priceToSet` as the shared rule reads it, and no 0 beside it.
+        if case .array(let jobs)? = store["printLog"] {
+            store["printLog"] = .array(jobs.map { row in
+                guard case .object(var o) = row, o["priceToSet"] != nil else { return row }
+                let needed = PriceToSet.isNeeded(o)
+                o["priceToSet"] = needed ? .bool(true) : nil
+                if needed { o["price"] = .null }
+                return .object(o)
+            })
+        }
+        var rows: [OrderLogEntry] = try decode("printLog", from: store)
         if let status, !status.isEmpty {
             rows = rows.filter { $0.status == status }
         }

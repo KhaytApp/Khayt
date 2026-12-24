@@ -66,6 +66,11 @@ struct QuoteCard: View {
                             .font(.khayt(14, .semibold, relativeTo: .subheadline).monospacedDigit())
                             .foregroundStyle(KhaytDesign.ink)
                             .lineLimit(1)
+                    } else if quote.priceToSet == true {
+                        Text(L10n.tr("job.price_tbd"))
+                            .font(.khayt(12, .semibold, relativeTo: .caption))
+                            .foregroundStyle(KhaytDesign.attention)
+                            .lineLimit(1)
                     }
                 }
                 .padding(.top, 2)

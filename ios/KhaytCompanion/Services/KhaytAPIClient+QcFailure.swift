@@ -112,7 +112,7 @@ enum QcFailPhone {
         var price: Double?
         if case .array(let jobs)? = store["printLog"] {
             for case .object(let o) in jobs where o["id"] == .string(orderId) {
-                if case .number(let p)? = o["price"], p.isFinite { price = p }
+                if case .number(let p)? = o["price"], p.isFinite, !PriceToSet.isNeeded(o) { price = p }
             }
         }
         return State(reprintFlow: qc["enabled"] == .bool(true), inspectors: people,

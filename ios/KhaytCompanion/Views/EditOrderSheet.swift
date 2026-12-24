@@ -137,7 +137,7 @@ struct EditOrderSheet: View {
                 hasDue = start.dueDate != nil
                 if let d = start.dueDate, let date = Self.dayFormat.date(from: d) { due = date }
                 level = start.priorityLevel
-                price = Money.figure(start.price, places: start.places)
+                price = start.priceToSet ? "" : Money.figure(start.price, places: start.places)
                 if let quote = revising {
                     notes = quote.notes
                     invoiceNotes = quote.invoiceNotes
@@ -258,7 +258,9 @@ struct EditOrderSheet: View {
         var out: [String: JSONValue] = [:]
         if due != start.dueDate { out["dueDate"] = due.map(JSONValue.string) ?? .null }
         if level != start.priorityLevel { out["priorityLevel"] = .string(level) }
-        if let price, moved(price, from: start.price, shown: Money.figure(start.price, places: start.places)) { out["price"] = .number(price) }
+        if start.priceToSet {
+            if let price { out["price"] = .number(price) }
+        } else if let price, moved(price, from: start.price, shown: Money.figure(start.price, places: start.places)) { out["price"] = .number(price) }
         return out
     }
 
@@ -282,7 +284,7 @@ struct EditOrderSheet: View {
     }
 
     private func save(priceSeenOk: Bool = false) async {
-        let typed = SpoolDraft.price(price)
+        let typed = start.priceToSet ? PriceToSet.typed(price) : SpoolDraft.price(price)
         let day = hasDue ? Self.dayFormat.string(from: due) : nil
         var fields: [String: JSONValue]
         if let quote = revising {

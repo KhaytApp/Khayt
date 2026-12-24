@@ -622,6 +622,9 @@ struct OrderLogEntry: Codable, Identifiable, Sendable {
     /// currency when it is saved (#2148), so it is not always the shop's.
     /// Absent means the shop's.
     var currency: String? = nil
+    /// Its price is still to be set: `price` is then nil, never 0. Put there by
+    /// this phone's own reading of its book (`BookReader.recentOrders`).
+    var priceToSet: Bool? = nil
     /// When the job was voided. Any JSON at all, because no screen prints it
     /// and a stamp in an unexpected shape must never empty History (the way a
     /// boolean `priority` once emptied the queue). Only whether it is there

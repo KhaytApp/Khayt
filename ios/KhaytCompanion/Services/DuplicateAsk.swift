@@ -151,7 +151,7 @@ enum DuplicateAsk {
             }
             func s(_ k: String) -> String? { if case .string(let v)? = order[k] { return v }; return nil }
             var price: Double?
-            if case .number(let n)? = order["price"] { price = n }
+            if case .number(let n)? = order["price"], order["priceToSet"] != .bool(true) { price = n }
             return .made(Made(id: id, project: s("project"), status: s("status"), price: price,
                               duplicateOf: text("duplicateOf")))
         case 503 where code == "busy":
