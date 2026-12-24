@@ -314,6 +314,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         let withQr = try await issue("J-1", 20)
         guard case .object(let k)? = withQr["issued"] else { return XCTFail("no snapshot") }
         XCTAssertEqual(k["zatcaQr"], .string("1"))
+        XCTAssertNotNil(k["digits"], "its decimals are kept, so a reprint is this paper")
         var off = Self.now
         off["enableZatca"] = .bool(false)
         try book.edit(.test) { root in root["settings"] = .object(off) }

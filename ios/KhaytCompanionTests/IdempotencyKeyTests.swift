@@ -36,6 +36,25 @@ final class IdempotencyKeyTests: XCTestCase {
         XCTAssertEqual(KeyedMac.bodies[0], KeyedMac.bodies[1], "the same bytes, so the server does not answer 422")
     }
 
+    /// The number goes with the currency shown beside it, or with none.
+    func testTheTypedPriceNamesTheCurrencyItWasTypedIn() async throws {
+        let (api, restore) = client()
+        defer { restore() }
+        var free = draft("Bracket")
+        free.price = ""
+        try await api.createOrder(draft("Bracket"), form: "F-1", priceIn: "SAR")
+        try await api.createOrder(draft("Bracket"), form: "F-2")
+        try await api.createOrder(free, form: "F-3", priceIn: "SAR")
+        let sent = try KeyedMac.bodies.map { body in
+            try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        }
+        XCTAssertEqual(sent.count, 3)
+        XCTAssertEqual(sent[0]["price"] as? Double, 120)
+        XCTAssertEqual(sent[0]["currency"] as? String, "SAR")
+        XCTAssertNil(sent[1]["currency"], "no currency shown, none claimed")
+        XCTAssertNil(sent[2]["currency"], "no price, nothing to name")
+    }
+
     /// "Add spool" from a head's tag (#2897 on the Mac): a retry after no
     /// answer is the same ask with the same key, so a Mac that already added
     /// the spool replays it rather than adding a second. Another ask, or
@@ -192,7 +211,7 @@ final class IdempotencyKeyTests: XCTestCase {
     func testEveryCreateSheetHasItsForm() throws {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "KhaytCompanion/Views")
-        for (file, call) in ["NewOrderSheet.swift": "createOrder(draft, form: form)",
+        for (file, call) in ["NewOrderSheet.swift": "createOrder(draft, form: form, priceIn: currency)",
                              "LogWasteSheet.swift": "logWaste(entry, form: form)",
                              "ExpenseSheet.swift": "addExpense(payload, form: form)",
                              "AddSpoolSheet.swift": "addSpools(draft: draft, form: form)"] {
