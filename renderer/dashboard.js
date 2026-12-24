@@ -167,14 +167,15 @@ function buildMakerToolsRow() {
  */
 /** The jobs with a Tabby/Tamara payment held off them, the job already paid (lib/bnpl-confirm.js, #3141). */
 function bnplUnappliedOf(orders) {
-  if (typeof KhaytBnplConfirm === 'undefined' || !KhaytBnplConfirm.unappliedLinks) return [];
+  const confirm = typeof KhaytBnplConfirm !== 'undefined' ? KhaytBnplConfirm : null; // Bed Ready doesn't load it
+  if (!confirm || !confirm.unappliedLinks) return [];
   const out = [];
   for (const o of Array.isArray(orders) ? orders : []) {
-    const add = (l, extra) => { const got = KhaytBnplConfirm.paidIn(l); out.push({ order: o, provider: l.provider, amount: +got.amount || 0, currency: got.currency || '', ...extra }); };
-    for (const l of KhaytBnplConfirm.unappliedLinks(o)) add(l);
+    const add = (l, extra) => { const got = confirm.paidIn(l); out.push({ order: o, provider: l.provider, amount: +got.amount || 0, currency: got.currency || '', ...extra }); };
+    for (const l of confirm.unappliedLinks(o)) add(l);
     // Booked at the bare number by an older Khayt (100 SAR as 100 USD): to be checked by the shop.
-    if (KhaytBnplConfirm.bookedBare && Array.isArray(o && o.bnplLinks)) {
-      for (const x of KhaytBnplConfirm.bookedBare(o, { settings, clients: typeof clients !== 'undefined' ? clients : [] })) add(x.link, { bare: true });
+    if (confirm.bookedBare && Array.isArray(o && o.bnplLinks)) {
+      for (const x of confirm.bookedBare(o, { settings, clients: typeof clients !== 'undefined' ? clients : [] })) add(x.link, { bare: true });
     }
   }
   return out;
