@@ -270,3 +270,15 @@ test('"Prune archived jobs": a job sync changed or un-archived while the cloud w
   assert.deepEqual(s.w.printLog.map((o) => o.id), ['A', 'B']);
   assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokC']);
 });
+
+test('the cloud answering without its list is a failed look, not "no pages"', async () => {
+  const CC = require('../lib/cloud-client.js');
+  for (const [body, want] of [['{}', null], ['{"items":null}', null], ['{"items":[]}', []]]) {
+    const srv = require('node:http').createServer((_q, a) => { a.setHeader('content-type', 'application/json'); a.end(body); });
+    await new Promise((up) => srv.listen(0, '127.0.0.1', up));
+    try {
+      const look = CC.listPublished(`http://127.0.0.1:${srv.address().port}`, 'S1', 't');
+      if (want) assert.deepEqual(await look, want); else await assert.rejects(look, /without the list/, body);
+    } finally { srv.close(); }
+  }
+});

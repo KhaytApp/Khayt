@@ -268,6 +268,9 @@
     return loose;
   }
 
+  /** "0.4 nozzle", "0,6 mm nozzle", "1 mm nozzle". A whole number without its unit counts heads ("2 nozzle"). */
+  const NOZZLE_WORDS = /([0-9]+[.,][0-9]+)\s*(?:mm\s*)?nozzle\b|([0-9]+)\s*mm\s*nozzle\b/i;
+
   /**
    * WHICH NOZZLE SIZE Khayt may choose a profile by (Dev Hub, Dec 24 2026;
    * test/fixtures/nozzle-size-vectors.json, shared with the Mac): a shop with a 0.6 must never get a
@@ -282,8 +285,8 @@
     const f = from || {};
     const mm = (v) => { const n = Math.round(Number(v) * 100) / 100; return v != null && n >= 0.1 && n <= 2 ? n : null; };
     const said = [].concat(f.reported || []).map(mm).filter(Boolean);
-    const m = /([0-9]+(?:[.,][0-9]+)?)\s*(?:mm\s*)?nozzle\b/i.exec(String(f.name || ''));
-    const named = m ? mm(m[1].replace(',', '.')) : null;
+    const m = NOZZLE_WORDS.exec(String(f.name || ''));
+    const named = m ? mm((m[1] || m[2]).replace(',', '.')) : null;
     const typed = mm(f.stored) === 0.4 && f.stated !== true ? null : mm(f.stored);
     const all = [...new Set(said.concat([named, typed].filter(Boolean)))].sort((a, b) => a - b);
     if (!all.length) return { stop: 'unknown' };
@@ -338,7 +341,7 @@
         return size && has.length && !has.some((n) => Math.abs(n - size) < 0.001) ? differs(name, [Math.min(...has), size].sort((a, b) => a - b)) : { machine: name, source };
       }
       if (io.gaps.has(name)) return templateMissing(name);
-      const model = name.replace(/[\s(]*[0-9]+(?:[.,][0-9]+)?\s*(?:mm\s*)?nozzle\)?\s*$/i, '');
+      const model = name.replace(/[\s(]*(?:[0-9]+[.,][0-9]+\s*(?:mm\s*)?|[0-9]+\s*mm\s*)nozzle\)?\s*$/i, '');
       const all = presetsOfModel(io, roots, model);
       const packed = all.length ? [] : packs(io, roots);
       if (packed.length && packCarries(io, packed, name)) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
