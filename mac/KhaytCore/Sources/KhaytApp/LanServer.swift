@@ -5339,7 +5339,7 @@ extension Shop {
         // segfaults on those (`SlicerRun.sliceInput`).
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
                                                model: model, outDir: dir)
-        // Not sliced for the slicer's default printer: no figures, and the
+        // Never sliced with the slicer's own defaults: no figures, and the
         // quote falls back to the estimate it would give with no slicer.
         if input.stops { return nil }
         let sliceable = input.model

@@ -28,12 +28,13 @@ enum SlicerProject {
         /// Said to the shop when no project could be made (the slice is still
         /// attempted on the model, as before).
         var problem: String?
-        /// Do not slice at all: the printer's settings exist but Khayt cannot
-        /// read them (OrcaSlicer 2.5's packed profiles, `choosePresets` code
-        /// `packed-profiles`). Slicing the bare model anyway would use the
-        /// slicer's own defaults, not the shop's printer — G-code that looks
-        /// fine and is for the wrong machine. `problem` says why.
+        /// Do not slice at all: the model needs the slicer's settings for the
+        /// printer and none went in (none fits, or they cannot be read).
+        /// Slicing the bare model anyway would use the slicer's own defaults:
+        /// G-code for no printer the shop has. `key` or `problem` says why.
         var stops = false
+        /// The shared catalogue's sentence for `problem`, when it has one.
+        var key: String? = nil
         /// Already in the shop's language: why the slice did not run (a
         /// printer's heads that cannot take this job — `KhaytEngine.headCheck`).
         var said: String? = nil
@@ -125,6 +126,15 @@ enum SlicerProject {
         }
     }
 
+    /// Whether a printer preset is a Bambu Lab's: by its model, else by its own name.
+    nonisolated static func isBambu(_ machine: JSONValue) -> Bool {
+        guard case .object(let o) = machine else { return false }
+        return ["printer_model", "name"].contains { key in
+            guard case .string(let s)? = o[key] else { return false }
+            return s.prefixMatch(of: /(?i)\s*Bambu ?Lab\b/) != nil
+        }
+    }
+
     // MARK: - The project
 
     /// The biggest STL made into a project, like the other print-file budgets
@@ -144,7 +154,7 @@ enum SlicerProject {
         let settings: String
         do { settings = try await engine.projectSettingsJson(machine: machine, process: process, filament: filament,
                                                              colours: colours) }
-        catch { return Prepared(model: model, problem: nil) }
+        catch { return Prepared(model: model, problem: ErrorText.plain(error), stops: true) }
         let out = outDir.appending(path: "khayt-project.3mf")
         do {
             switch plan {
@@ -155,16 +165,16 @@ enum SlicerProject {
             case "stl":
                 guard let size = (try? FileManager.default.attributesOfItem(atPath: model.path))?[.size] as? Int,
                       size <= stlLimit else {
-                    return Prepared(model: model, problem: "This STL is too large to slice from Khayt. Open it in the slicer itself.")
+                    return Prepared(model: model, problem: "This STL is too large to slice from Khayt. Open it in the slicer itself.", stops: true)
                 }
                 try await stlProject(model, settings: settings, modelSettings: modelSettings,
                                      machine: machine, engine: engine, writing: out)
             default:
                 return Prepared(model: model, problem: plan == "unsupported"
-                                ? "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself." : nil)
+                                ? "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself." : nil, stops: true)
             }
         } catch {
-            return Prepared(model: model, problem: "Khayt could not prepare this model for the slicer: \(ErrorText.plain(error))")
+            return Prepared(model: model, problem: "Khayt could not prepare this model for the slicer: \(ErrorText.plain(error))", stops: true)
         }
         return Prepared(model: out, problem: nil)
     }

@@ -4636,6 +4636,8 @@ public actor KhaytEngine {
     public struct PresetChoice: Decodable, Sendable {
         public let ok: Bool
         public let code: String?
+        /// The sentence for this refusal in the shared catalogue.
+        public let key: String?
         public let error: String?
         public let machine: JSONValue?
         public let process: JSONValue?

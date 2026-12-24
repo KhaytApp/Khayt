@@ -1,0 +1,1 @@
+- Mac: when none of the slicer's settings fits the printer, Khayt no longer slices the model with the slicer's defaults. It says why. A customer's quote then uses the estimate from the shape. For a Bambu Lab printer, an STL or a 3MF without settings is sliced in Bambu Studio for now.

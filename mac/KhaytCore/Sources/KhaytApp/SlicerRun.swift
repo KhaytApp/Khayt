@@ -207,12 +207,15 @@ enum SlicerRun {
     /// Every decision is the shared rule's: which family, whether the default
     /// arguments run, whether the model needs presets, where the slicer keeps
     /// them, which to take, what the project holds. This sequences them and
-    /// does the file I/O. The model itself comes back when nothing is needed or
-    /// nothing can be done (a slice is still attempted), with the reason.
+    /// does the file I/O. The model itself comes back when nothing is needed.
+    /// When settings are needed and none could be put in, it `stops`: the
+    /// slicer would use its bare defaults, for no printer the shop has (Dev
+    /// Hub, Dec 24: a Bambu's came out with no printer, no start code, 0 g).
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
                            outDir: URL, heads: SlicerProject.HeadTarget? = nil,
-                           jobPrinter: String? = nil) async -> SlicerProject.Prepared {
+                           jobPrinter: String? = nil,
+                           home: String = FileManager.default.homeDirectoryForCurrentUser.path) async -> SlicerProject.Prepared {
         let asIs = SlicerProject.Prepared(model: model, problem: nil)
         guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
               (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
@@ -223,18 +226,18 @@ enum SlicerRun {
         // (`foreignProject`): a BambuStudio project for a U1 with an H2D process.
         let config = Self.projectConfig(model, entries: zipped)
         let foreign = (try? await engine.foreignProject(config)) == true
-        guard (try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)) == true,
-              let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
-        else { return asIs }
+        // Not answered counts as yes: only a file known to carry its own settings goes as it is.
+        if (try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)) == false { return asIs }
+        guard let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
+        else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
         if plan == "unsupported" {
-            return SlicerProject.Prepared(model: model, problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.")
+            return SlicerProject.Prepared(model: model, problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.", stops: true)
         }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
         var isDir: ObjCBool = false
         guard let roots = (try? await engine.presetRoots(slicer: slicer.path, home: home))?
             .first(where: { FileManager.default.fileExists(atPath: $0.dir, isDirectory: &isDir) && isDir.boolValue })
         else {
-            return SlicerProject.Prepared(model: model, problem: "Open the slicer once and pick your printer, so Khayt can use its settings.")
+            return SlicerProject.Prepared(model: model, problem: "Open the slicer once and pick your printer, so Khayt can use its settings.", stops: true)
         }
         let conf = (try? String(contentsOfFile: roots.confFile, encoding: .utf8)) ?? ""
         // ── EACH FILAMENT ON A HEAD THAT HOLDS IT ────────────────────────
@@ -298,11 +301,18 @@ enum SlicerRun {
         guard let choice = try? await engine.choosePresets(conf: conf, user: roots.user,
                                                             system: roots.system, bundled: roots.bundled, want: want,
                                                             from: .object(from))
-        else { return asIs }
+        else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
         guard choice.ok, let machine = choice.machine, let process = choice.process,
               let filament = choice.filament else {
-            return SlicerProject.Prepared(model: model, problem: choice.error,
-                                          stops: Self.stops(choice.code) || heads != nil)
+            return SlicerProject.Prepared(model: model, problem: choice.error, stops: true, key: choice.key)
+        }
+        // A Bambu Lab printer's start code sits in template files the shared reader does not
+        // follow yet, so what would go in is a generic one: under the printer's right name, past
+        // every check, when Bambu Studio saved the 3MF itself (Dev Hub, Dec 24). Not sliced here
+        // until the reader follows them. TODO(beta.50): goes together with `signedForBambu`.
+        if SlicerProject.isBambu(machine) {
+            return SlicerProject.Prepared(model: model, problem: "Khayt can't put a Bambu Lab printer's settings into this file yet. Open it in Bambu Studio, choose your printer and slice it there.",
+                                          stops: true)
         }
         let presets: JSONValue = want != nil ? .array(choice.filaments ?? [filament]) : filament
         var prepared = await SlicerProject.prepare(model, plan: plan, machine: machine, process: process,
@@ -311,11 +321,6 @@ enum SlicerRun {
         prepared.printerSource = choice.printerSource
         return prepared
     }
-
-    /// The preset rule's refusals that mean "do not run the slicer": the
-    /// printer's settings are there and unreadable, so its defaults would be
-    /// used instead (`lib/slicer-presets.js`, as main.js stops on it).
-    nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" }
 
     /// One text member of a 3MF, capped at 8 MB; nil when absent or unreadable.
     static func member(_ model: URL, entries: [Zip.Entry], name: String) -> String? {
