@@ -4380,6 +4380,7 @@
  "mac.cv_split_failed": "Plateau {n} : {why}",
  "mac.cv_check_first": "À vérifier avant d’imprimer :",
  "mac.cv_check_all": "Tout afficher ({n})",
+ "mac.cv_batch_alone": "Convertissez ce fichier seul pour choisir.",
  "mac.cv_keep_tower": "Garder la tour de purge (retirer la hauteur de couche variable)",
  "mac.cv_keep_tower_note": "Snapmaker Orca ne peut pas trancher une hauteur de couche variable avec une tour de purge. Désactivé, la tour est retirée. Activé, la tour reste et la hauteur de couche variable est retirée ; les plages de hauteur gardent leurs changements de filament.",
  "mac.cp_apply": "Appliquer un plan d’entretien…",

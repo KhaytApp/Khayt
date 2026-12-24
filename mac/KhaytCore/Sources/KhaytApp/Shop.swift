@@ -4259,6 +4259,9 @@ final class Shop {
     /// What the last conversion had to say, and whether one is running.
     var convertNote: String?
     var convertProblem: String?
+    /// "Leave this out?", where a conversion would drop one of the file's own stops
+    /// (`runConversion`). A test answers it here; nothing else sets it.
+    @ObservationIgnored var askLeaveOutStops: (String, Words) -> Bool = { Shop.leaveOutStopsAlert($0, $1) }
     /// What finished conversions asked the shop to check (`ConversionWarnings`).
     var convertWarnings: [ConversionWarning] = []
     var converting = false
