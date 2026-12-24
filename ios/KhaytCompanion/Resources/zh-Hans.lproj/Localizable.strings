@@ -983,6 +983,7 @@
 "status.cancelled" = "已取消";
 "stage.short.quote" = "报价";
 "stage.short.cancelled" = "已取消";
+"stage.short.unknown" = "未知阶段";
 "quote.made_on" = "创建于 %@";
 "quote.valid_until" = "有效期至 %@";
 "quote.expired" = "已过期";

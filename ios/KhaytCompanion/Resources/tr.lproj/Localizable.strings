@@ -983,6 +983,7 @@
 "status.cancelled" = "İptal edildi";
 "stage.short.quote" = "Teklif";
 "stage.short.cancelled" = "İptal";
+"stage.short.unknown" = "Bilinmeyen aşama";
 "quote.made_on" = "Hazırlandı: %@";
 "quote.valid_until" = "Geçerlilik: %@";
 "quote.expired" = "SÜRESİ DOLDU";

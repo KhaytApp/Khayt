@@ -983,6 +983,7 @@
 "status.cancelled" = "Cancelled";
 "stage.short.quote" = "Quote";
 "stage.short.cancelled" = "Cancelled";
+"stage.short.unknown" = "Unknown stage";
 "quote.made_on" = "Made %@";
 "quote.valid_until" = "Valid until %@";
 "quote.expired" = "EXPIRED";

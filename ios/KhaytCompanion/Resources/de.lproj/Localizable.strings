@@ -983,6 +983,7 @@
 "status.cancelled" = "Storniert";
 "stage.short.quote" = "Angebot";
 "stage.short.cancelled" = "Storniert";
+"stage.short.unknown" = "Unbekannte Phase";
 "quote.made_on" = "Erstellt %@";
 "quote.valid_until" = "Gültig bis %@";
 "quote.expired" = "ABGELAUFEN";

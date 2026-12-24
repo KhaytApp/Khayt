@@ -983,6 +983,7 @@
 "status.cancelled" = "キャンセル";
 "stage.short.quote" = "見積";
 "stage.short.cancelled" = "キャンセル";
+"stage.short.unknown" = "不明な段階";
 "quote.made_on" = "作成日 %@";
 "quote.valid_until" = "有効期限 %@";
 "quote.expired" = "期限切れ";
