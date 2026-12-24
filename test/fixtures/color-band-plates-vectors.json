@@ -1,0 +1,17 @@
+{
+ "_about": [
+  "Several plates with the same colours in the same order and nearly the same change heights (lib/color-bands.js detectColorBandsForMesh), and the pause that follows.",
+  "plates: for each plate, the height every colour change is at. Each plate is a square tube in filaments 1, 2, 3... from 0 to `top`.",
+  "starts: one height per change, the LOWEST of all plates; null when the plates are too far apart to share swaps (0.1 mm or more).",
+  "pause: the height of the one filament swap with these layers (first layer, layer height), four heads: the top of the first layer that has filament 5 on any plate."
+ ],
+ "cases": [
+  {"name": "0.08 apart, 0.1 layers, the lower plate second", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.92]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
+  {"name": "0.08 apart, 0.1 layers, the lower plate first", "plates": [[10, 20, 30, 39.92], [10, 20, 30, 40]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
+  {"name": "0.08 apart, 0.08 layers", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.92]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.08, "pause": 39.96},
+  {"name": "each change from the plate that has it lowest", "plates": [[10, 19.94, 30, 40], [9.95, 20, 30, 39.95]], "top": 50, "starts": [9.95, 19.94, 30, 39.95], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
+  {"name": "three plates, the lowest last", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.96], [10, 20, 30, 39.92]], "top": 50, "starts": [10, 20, 30, 39.92], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40},
+  {"name": "the same heights", "plates": [[10, 20, 30, 40], [10, 20, 30, 40]], "top": 50, "starts": [10, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1},
+  {"name": "0.5 apart: no shared swaps", "plates": [[10, 20, 30, 40], [10, 20, 30, 39.5]], "top": 50, "starts": null, "firstLayer": 0.2, "layerHeight": 0.1, "pause": null}
+ ]
+}
