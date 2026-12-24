@@ -7524,6 +7524,15 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
   and questioned afterwards, which is what the Windows and Linux app has always
   done. A camera that redirects now reads as a camera that refused.
 
+## [4.17.1] - 2026-12-24
+
+### Fixed
+- **When two devices changed the same job, one change, even a payment, could be lost without a message.** Khayt now keeps the replaced copy and tells you, with the amount. Update Khayt on all your computers.
+- Khayt doesn't add a replaced payment back by itself, because one you removed on purpose looks the same. Check the job before you enter it again. The replaced copy is kept for 60 days.
+- The same goes for a refund, for a job you deleted here while another device was changing it, and for changes an older iPhone app sends over the shop's Wi-Fi.
+- If Khayt can't keep the other copy, for example because the disk is full, it doesn't replace anything yet. It says that syncing waits, and tries again.
+- When two devices change the same job at the same time and each keeps its own copy, Khayt says so once.
+
 ## [4.17.0] - 2026-12-23
 
 ### Before you update
