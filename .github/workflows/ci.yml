@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # release/**: an urgent fix cut from the version that is out. Its tests must have passed on exactly
+    # the commit that ships (scripts/check-release-branch.js), which a PR's merge run cannot say.
+    branches: [main, 'release/**']
   pull_request:
     branches: [main]
     # `labeled`: adding `full-ci` runs the Mac job on the PR without a new
