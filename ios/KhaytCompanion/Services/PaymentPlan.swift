@@ -427,8 +427,10 @@ extension KhaytAPIClient {
     }
 
     func recordPlanRow(orderId: String, rows: [PlanRow], rowId: String, method: String, paidAt: String) async throws {
-        let (w, e) = try await planWriter(writes: true)
-        try await w.recordPlanRow(orderId: orderId, rows: rows, rowId: rowId, method: method, paidAt: paidAt, engine: e)
+        try await recordingMoney(orderId, changed: BookWriter.PlanRefused(code: "changed", sentence: L10n.tr("above.changed"))) {
+            let (w, e) = try await planWriter(writes: true)
+            try await w.recordPlanRow(orderId: orderId, rows: rows, rowId: rowId, method: method, paidAt: paidAt, engine: e)
+        }
         await refreshPendingCount()
         await deliverPending()
     }
