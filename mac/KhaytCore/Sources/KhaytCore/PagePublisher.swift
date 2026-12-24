@@ -46,8 +46,8 @@ public enum PagePublisher {
 
     /// THE SHOP'S DETAILS A PAGE IS BUILT FROM, as two short fingerprints: settings don't sync, so a computer
     /// takes another's page over only when its own are the same (Dev Hub, Dec 25). `shop`: names and addresses in
-    /// every language, VAT number, pickup hours, map link, currency and the tax the bills go by. `pay`: the pay
-    /// link this computer remembers.
+    /// every language, VAT number, pickup hours, map link, currency, the tax the bills go by, and the language the
+    /// page is written in (missing is "en"). `pay`: the pay link this computer remembers.
     public struct Print: Equatable, Sendable {
         public let shop: String
         public let pay: String
@@ -69,7 +69,8 @@ public enum PagePublisher {
                 .trimmingCharacters(in: JSSemantics.jsWhitespace)
         }
         var fields = ["currency": clean(settings["currency"]), "hours": clean(settings["pickupHours"]),
-                      "map": clean(settings["pickupMapUrl"]), "vat": clean(settings["vat"])]
+                      "map": clean(settings["pickupMapUrl"]), "vat": clean(settings["vat"]), "lang": clean(settings["lang"]).lowercased()]
+        if fields["lang"] == "" { fields["lang"] = "en" }
         for base in ["addr", "biz"] {
             for key in [base] + contentKeys.map({ base + $0 }) { fields[key] = clean(settings[key]) }
         }
@@ -120,20 +121,24 @@ public enum PagePublisher {
         return true
     }
 
+    /// This computer's own page: at once. Nobody known, as on every page up to 4.17.2: at once with a shop name,
+    /// never without one, which would put "Khayt" on the customer's page. Another computer's: after its wait.
     /// May this computer send an owed page now? Asked once the page is due (`PortalRepublish.due`).
     /// `seenAt`: when it first saw the page owed. `named`: it has a shop name to put on it.
     /// `same`: that page was built from the shop details this computer has (`same(_:as:)`).
     /// `phone`: `owedByPhone`.
     public static func mayPublish(by: String?, me: String?, named: Bool, same: Bool, seenAt: Double?, nowMs: Double, phone: Bool = false) -> Bool {
-        guard let by, !by.isEmpty, by != me else { return true }
+        guard let by, !by.isEmpty else { return named }
+        if by == me { return true }
         return named && same && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs(of: me) : othersWaitMs)
     }
 
-    /// An owed page nobody here will send: another computer's, its wait over, and no shop name, or other
+    /// An owed page nobody here will send: another computer's or nobody's, its wait over, and no shop name, or other
     /// shop details, to send it with. The job page says so. For a phone's change only once every other computer's wait is over.
     public static func left(by: String?, me: String?, named: Bool, same: Bool, seenAt: Double?, nowMs: Double, phone: Bool = false) -> Bool {
-        guard let by, !by.isEmpty, by != me else { return false }
-        return !(named && same) && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs : othersWaitMs)
+        let known = by.map { !$0.isEmpty } ?? false
+        if known, by == me { return false }
+        return !(named && (same || !known)) && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs : othersWaitMs)
     }
 
     private static func waitOver(_ seenAt: Double?, _ nowMs: Double, _ wait: Double) -> Bool {

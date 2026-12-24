@@ -7754,6 +7754,8 @@ final class Words {
         "jp.cn_cancelled",
         // What the customer had done on a deleted job's page (Dec 25), in the desktop's words.
         "oe.deleted_was_paid", "oe.deleted_was_approved",
+        // Why this Mac can't send a customer's page (Dec 25), in the desktop's words.
+        "jp.portal_other_computer", "jp.portal_no_name",
         // What the bills charge when the VAT switch says otherwise (Dec 25), in the desktop's words.
         "set.vat_bills_carry", "set.vat_bills_none",
         // Linked models hidden on one computer (Dec 25), in the desktop's words.

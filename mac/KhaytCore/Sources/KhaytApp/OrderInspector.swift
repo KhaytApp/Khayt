@@ -394,7 +394,7 @@ struct JobDetail: View {
                     .foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
             } else if shop.portalPageLeftToOther(job.id) {
-                Text(shop.words.callIt("jp.portal_other_computer"))
+                Text(shop.words.callIt(shop.pageLeftKey(job.id)))
                     .font(TypeScale.body())
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

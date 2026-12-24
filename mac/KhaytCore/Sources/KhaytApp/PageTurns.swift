@@ -24,12 +24,12 @@ extension Shop {
         let by = PagePublisher.mark(job)?.id, me = Self.linkedComputerId()
         let phone = key == Self.owedPageKey(Self.plainString(job["id"]) ?? "") && PagePublisher.owedByPhone(job)
         let named = pagesCanBeNamed, same = PagePublisher.same(job, as: PagePublisher.print(of: settingsDict))
-        if let by, by != me {
+        if by.map({ $0 != me }) ?? !named {
             // A start in the future is a clock that was put back.
             if let seen = pageWaits[key], seen <= nowMs {} else { pageWaits[key] = nowMs }
             if phone, let seen = pageWaits[key] {
                 // Without a shop name, or with other shop details, this Mac only says it, once every other one has had its turn.
-                let extra = named && same ? PagePublisher.phoneExtraMs(of: me) : PagePublisher.phoneExtraMs
+                let extra = named && (same || by == nil) ? PagePublisher.phoneExtraMs(of: me) : PagePublisher.phoneExtraMs
                 lookAfterPhoneWait(ms: seen + PagePublisher.phoneWaitMs + extra - nowMs)
             }
         }
@@ -157,6 +157,11 @@ extension Shop {
             PagePublisher.left(by: by, me: me, named: named, same: same, seenAt: pageWaits[$0], nowMs: Self.nowMs(now),
                                phone: phone && $0 == Self.owedPageKey(id))
         }
+    }
+
+    /// Why it can't: nobody's page and no shop name on this Mac, else another computer's.
+    func pageLeftKey(_ id: Order.ID) -> String {
+        pagesCanBeNamed || PagePublisher.mark(portalRecord(id) ?? [:]) != nil ? "jp.portal_other_computer" : "jp.portal_no_name"
     }
 
     /// This Mac's page from here on, written before the page goes up. No edit of the job: it is

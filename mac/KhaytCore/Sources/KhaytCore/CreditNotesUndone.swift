@@ -149,7 +149,11 @@ public enum CreditNotesUndone {
                     .array(rows(o["paymentLog"]).filter { milliOf($0["amount"]) > 0 && $0["why"] != .string("credit_undone") }
                         .map(JSONValue.object))]
         }
-        guard held(next, CashFlow.num(next["paidAmount"])) == held(their, CashFlow.paidBeforeVoid(their)) else { return }
+        // A copy that met the credited one before already has the card's part taken off: less what went back, the same.
+        var lessCard = their
+        lessCard["giftCardDiscount"] = .number(max(0, CashFlow.num(their["giftCardDiscount"]) - CashFlow.num(their["giftCardRestored"])))
+        let here = held(next, CashFlow.num(next["paidAmount"])), before = CashFlow.paidBeforeVoid(their)
+        guard held(their, before) == here || held(lessCard, before) == here else { return }
         var live = their
         for k in ["price", "creditNotes", "carriedFrom"] { live[k] = next[k] }
         takeBack(&live, undone)

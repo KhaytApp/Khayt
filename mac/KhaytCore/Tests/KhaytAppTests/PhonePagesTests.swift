@@ -14,8 +14,8 @@ struct PhonePagesTests {
     }
 
     /// No address: a page that is sent fails before the network, and the failure is kept on its job.
-    static func book(_ jobs: [JSONValue], clients: [JSONValue] = [], cloud: Bool = true) -> Book {
-        ["settings": .object(["currency": .string("SAR"),
+    static func book(_ jobs: [JSONValue], clients: [JSONValue] = [], cloud: Bool = true, named: String = "") -> Book {
+        ["settings": .object(["currency": .string("SAR"), "bizEn": .string(named),
                               "cloud": .object(["enabled": .bool(cloud), "shopId": .string("s"), "planActive": .bool(true)])]),
          "printLog": .array(jobs), "clients": .array(clients)]
     }
@@ -81,7 +81,7 @@ extension LibraryEditPerfTests {
     @MainActor func phonePaymentRepublishes() async throws {
         let jobs = [PhonePagesTests.job("PAID"), PhonePagesTests.job("NOTE"), PhonePagesTests.job("REV"),
                     PhonePagesTests.job("PRIVATE", ["cloudPublished": .bool(false)])]
-        try await withPerfBook(PhonePagesTests.book(jobs)) { shop, url in
+        try await withPerfBook(PhonePagesTests.book(jobs, named: "Bracket Works")) { shop, url in
             func delta(_ id: String, _ more: [String: JSONValue]) -> JSONValue {
                 guard case .object(let o) = PhonePagesTests.job(id, more) else { return .null }
                 return .object(["collection": .string("printLog"), "record": .object(o.merging(["rev": .number(2)]) { $1 })])
@@ -107,8 +107,7 @@ extension LibraryEditPerfTests {
     @Test("a page another computer published is left to it for 5 to 8 minutes, then sent from here; its own goes at once")
     @MainActor func anotherComputersPage() async throws {
         let me = Shop.linkedComputerId()
-        var root = PhonePagesTests.book([])
-        if case .object(var s)? = root["settings"] { s["bizEn"] = .string("Bracket Works"); root["settings"] = .object(s) }
+        var root = PhonePagesTests.book([], named: "Bracket Works")
         // Built from the same shop details as this Mac's; OTHER's from others, and it is never taken over.
         let same = PagePublisher.print(of: Shop.settings(root)), at = "2026-12-20T10:00:00.000Z"
         func theirMark(_ shop: String) -> [String: JSONValue] {
@@ -165,15 +164,19 @@ extension LibraryEditPerfTests {
     @Test("without a shop name this Mac can't send another computer's page: after 8 minutes Today says so")
     @MainActor func pageIsBehind() async throws {
         let job = PhonePagesTests.job("THEIRS", PhonePagesTests.by("mac-another-one").merging(["portalRepublishOwed": .bool(true)]) { $1 })
-        try await withPerfBook(PhonePagesTests.book([job])) { shop, _ in
+        // Nobody known, as on every page up to 4.17.2: it isn't sent as "Khayt" either.
+        let nobodys = PhonePagesTests.job("NOBODYS", ["portalRepublishOwed": .bool(true)])
+        try await withPerfBook(PhonePagesTests.book([job, nobodys])) { shop, _ in
             let start = Date()
             await shop.drainPortalRepublish(now: start)
             await shop.drainPortalRepublish(now: start.addingTimeInterval(7 * 60))
             #expect(shop.pagesLeft.isEmpty)
             await shop.drainPortalRepublish(now: start.addingTimeInterval(8 * 60 + 1))
-            #expect(shop.pagesLeft == ["THEIRS"])
+            #expect(shop.pagesLeft == ["THEIRS", "NOBODYS"])
+            #expect(shop.portalRecord("NOBODYS")?["portalRepublishTries"] == nil, "never tried")
+            #expect(shop.pageLeftKey("NOBODYS") == "jp.portal_no_name" && shop.pageLeftKey("THEIRS") == "jp.portal_other_computer")
             let rows = shop.attention?.items.filter { $0.kind == "portal" } ?? []
-            #expect(rows.count == (shop.facts == nil ? 0 : 1))
+            #expect(rows.count == (shop.facts == nil ? 0 : 2))
             // A Mac that may no longer send pages says nothing about them, though nobody looked again.
             _ = try await StoreWriter.updateOffMain(.shipped) { root in
                 guard case .object(var settings)? = root["settings"], case .object(var cloud)? = settings["cloud"] else { return }

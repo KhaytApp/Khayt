@@ -29,7 +29,7 @@ import Testing
         let fields = ["creditNotes", "creditNotesUndone", "creditedAt", "paidAtVoid", "paidAtVoidAt", "paidAfterVoid", "paidAmount",
                       "paidAt", "paymentStatus", "paymentLog", "overpaid", "giftCardDiscount", "giftCardRestored",
                       "giftCardRestoredAt", "giftCardRestores"]
-        for c in try Self.cases("merges", 32) {
+        for c in try Self.cases("merges", 33) {
             let held = c["held"] ?? .null, incoming = c["incoming"] ?? .null
             var log = [V.str(c["stands"]) == "held" ? held : incoming]
             InvoiceNumberOwed.keepNumbers(&log, held: [held], incoming: [incoming])
