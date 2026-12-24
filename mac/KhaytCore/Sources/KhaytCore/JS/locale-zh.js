@@ -4890,6 +4890,7 @@
   "cloud.portal_declined_earlier": "客户已拒绝之前的版本，正在等待对新版本的答复",
   "cloud.portal_approved_earlier": "客户已批准之前的价格，正在等待对新价格的答复",
   "cloud.portal_approved_behind": "客户已批准，但其页面尚未显示此订单的最新版本。在此之前，订单仍为报价",
+  "cloud.portal_approved_gave_up": "客户已批准，但 Khayt 无法更新其页面。请重新发送报价。",
   "cloud.portal_approved_unpriced": "客户已批准，但此订单的价格尚未确定。在此之前，订单仍为报价",
   "cloud.portal_declined_new": "客户批准了之前的价格，但拒绝了新价格",
   "cloud.portal_approved_advanced": "客户已批准 — 订单已转为待处理",

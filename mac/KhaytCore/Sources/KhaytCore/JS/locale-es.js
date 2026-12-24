@@ -4890,6 +4890,7 @@
   "cloud.portal_declined_earlier": "El cliente rechazó la versión anterior; se espera su respuesta a la nueva",
   "cloud.portal_approved_earlier": "El cliente aprobó el precio anterior; se espera su respuesta al nuevo",
   "cloud.portal_approved_behind": "El cliente aprobó, pero su página aún no muestra la última versión del trabajo. Hasta entonces, el trabajo sigue siendo un presupuesto",
+  "cloud.portal_approved_gave_up": "El cliente aprobó, pero Khayt no pudo actualizar su página. Vuelve a enviar el presupuesto.",
   "cloud.portal_approved_unpriced": "El cliente aprobó, pero el precio de este trabajo aún está por fijar. Hasta entonces sigue siendo un presupuesto",
   "cloud.portal_declined_new": "El cliente aprobó el precio anterior y rechazó el nuevo",
   "cloud.portal_approved_advanced": "El cliente aprobó — pedido movido a Pendiente",

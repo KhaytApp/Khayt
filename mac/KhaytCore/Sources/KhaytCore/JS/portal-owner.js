@@ -171,8 +171,9 @@
    * `held` says why an approval doesn't move the job on by itself:
    *   'unpriced'  the job's price is still to be set (priceNeeded); said for a
    *               lapsed one too, as there is no new price to answer yet;
-   *   'behind'    the page still owes a republish or was refused one
-   *               (`portalRepublishOwed` / `portalRepublishGaveUp`), or the job asks for
+   *   'gave_up'   the cloud refused the page's update and Khayt no longer tries
+   *               (`portalRepublishGaveUp`): the shop has to send the quote again;
+   *   'behind'    the page still owes a republish (`portalRepublishOwed`), or the job asks for
    *               more than the customer saw (`priceSeen` on the approval), or in another
    *               currency: they may have approved a price the job no longer has, and the
    *               cloud can't tell until its page is up to date. The marks alone miss a
@@ -197,7 +198,8 @@
     const stale = response !== 'none' && (lapsed || item.actionStale === true);
     const quote = response === 'approved' && !!order && order.status === 'quote';
     const held = !quote ? '' : priceToSet(order) ? 'unpriced'
-      : !stale && (order.portalRepublishOwed === true || order.portalRepublishGaveUp === true || askedAbove(order, act.priceSeen, ctx)) ? 'behind' : '';
+      : stale ? '' : order.portalRepublishGaveUp === true ? 'gave_up'
+        : order.portalRepublishOwed === true || askedAbove(order, act.priceSeen, ctx) ? 'behind' : '';
     const before = declined && Array.isArray(act.previous) ? act.previous[0] : null;
     const declinedNew = !!(declined && !stale && before && before.type === 'approve');
     return { found: true, response, paid, advance: quote && !stale && !held, stale, held, declinedNew, note: act && act.note ? String(act.note) : '' };
@@ -219,6 +221,7 @@
     if (s.response === 'approved') {
       if (s.held === 'unpriced') return { key: 'cloud.portal_approved_unpriced', tone: 'wait', mark: '', paidNote: paid };
       if (s.stale) return { key: 'cloud.portal_approved_earlier', tone: 'wait', mark: '', paidNote: paid };
+      if (s.held === 'gave_up') return { key: 'cloud.portal_approved_gave_up', tone: 'wait', mark: '', paidNote: paid };
       if (s.held === 'behind') return { key: 'cloud.portal_approved_behind', tone: 'wait', mark: '', paidNote: paid };
       return s.advanced
         ? { key: 'cloud.portal_approved_advanced', tone: 'live', mark: '✓', paidNote: paid }
