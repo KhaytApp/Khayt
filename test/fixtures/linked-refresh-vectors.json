@@ -11,7 +11,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": false
@@ -20,7 +21,7 @@
    "name": "read here",
    "record": {
     "path": "/Volumes/NAS/a.stl",
-    "by": "mac-1"
+    "by": "r-1"
    },
    "links": [
     {
@@ -31,7 +32,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": false
@@ -40,12 +42,13 @@
    "name": "read on another computer, which the folder list cannot show",
    "record": {
     "path": "/Volumes/NAS/a.stl",
-    "by": "mac-2"
+    "by": "r-2"
    },
    "links": [],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": true
@@ -65,7 +68,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": true
@@ -84,7 +88,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": true
@@ -103,7 +108,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": false
@@ -122,7 +128,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": false
@@ -141,7 +148,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": false
@@ -165,7 +173,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": false
@@ -183,7 +192,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": ""
+    "label": "",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": true
@@ -197,7 +207,8 @@
    "links": [],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": false
@@ -216,7 +227,8 @@
    ],
    "computer": {
     "id": "mac-1",
-    "label": "Studio Mac"
+    "label": "Studio Mac",
+    "reader": "r-1"
    },
    "platform": "mac",
    "want": false
@@ -235,9 +247,31 @@
    ],
    "computer": {
     "id": "pc-1",
-    "label": "Workshop"
+    "label": "Workshop",
+    "reader": "r-1"
    },
    "platform": "win",
+   "want": true
+  },
+  {
+   "name": "copied from another computer, folder list id and all: what that one read is still another's",
+   "record": {
+    "path": "/Volumes/NAS/a.stl",
+    "by": "r-2"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-1",
+     "label": "Studio Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
    "want": true
   }
  ],

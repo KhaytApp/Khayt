@@ -18,7 +18,7 @@ test('two computers never answer each other in turns, and end on the file both h
   book.by = 'a';
   let writes = 0;
   const pass = (m) => {
-    book.other = R.elsewhere(book, [], { id: m.id, label: m.id }, 'mac');   // the folder list does not sync
+    book.other = R.elsewhere(book, [], { id: 'copied', reader: m.id, label: 'Studio Mac' }, 'mac');   // the folder list does not sync
     const got = R.look({ records: [{ ...book }], files: [{ path: '/L/a.stl', size: m.file.size, mtimeMs: m.file.mtimeMs }],
       roots: ['/L'], remembered: { A: m.seen }, platform: 'mac' });
     if (got.reread.includes('A') && m.file.hash !== book.hash && !R.behind(book, m.seen, m.file, 'mac')) {

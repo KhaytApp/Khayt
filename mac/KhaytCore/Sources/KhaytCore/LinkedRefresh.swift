@@ -119,9 +119,9 @@ public enum LinkedRefresh {
     /// (`contentBy`): records sync through Khayt Cloud, the list of linked
     /// folders does not. A record from before that goes by the list. See
     /// lib/linked-refresh.js.
-    public static func elsewhere(path: String, by: String?, links: [JSONValue], computer: String, label: String,
+    public static func elsewhere(path: String, by: String?, links: [JSONValue], computer: String, reader: String, label: String,
                                  platform: LinkedFolderList.Platform = .mac) -> Bool {
-        if let by = given(by) { return by != computer }
+        if let by = given(by) { return by != reader }
         return links.contains { row in
             guard case .object(let o) = row, let folder = string(o["path"]), let whose = string(o["computer"]),
                   whose != computer else { return false }

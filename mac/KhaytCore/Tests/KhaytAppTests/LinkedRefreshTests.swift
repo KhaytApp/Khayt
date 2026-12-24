@@ -203,7 +203,7 @@ extension LibraryEditPerfTests {
             await shop.rescanLinkedFolders()
             let now = try #require(try Self.linkedRows(url).first { $0["id"] == .string(id) })
             #expect(now["contentHash"] == .string(remembered ? hash : try #require(try LibraryImport.contentHash(of: model))))
-            #expect(now["contentBy"] == .string(Shop.linkedComputerId()))
+            #expect(now["contentBy"] == .string(Shop.linkedReaderId()))
             let at = Shop.bookStamp(url)
             await shop.rescanLinkedFolders()
             #expect(Shop.bookStamp(url) == at, "read once, not at every look")
@@ -276,6 +276,13 @@ extension LibraryEditPerfTests {
     @Test("what this Mac saw is under its own name, and goes at sign-out and restore")
     func seenIsThisMacs() throws {
         #expect(LinkedSeen.fileName("mac-a") != LinkedSeen.fileName("mac-b"))
+        // One preference on two machines (Migration Assistant): two readers. And it says nothing of the hardware.
+        #expect(!Shop.hardwareId.isEmpty)
+        #expect(Shop.linkedReaderId("mac-a", hardware: "H1") == Shop.linkedReaderId("mac-a", hardware: "H1"))
+        #expect(Shop.linkedReaderId("mac-a", hardware: "H1") != Shop.linkedReaderId("mac-a", hardware: "H2"))
+        #expect(Shop.linkedReaderId("mac-a", hardware: "H1") != Shop.linkedReaderId("mac-b", hardware: "H1"))
+        #expect(Shop.linkedReaderId("mac-a", hardware: "") == "mac-a")
+        #expect(!Shop.linkedReaderId().contains(Shop.hardwareId.prefix(8).lowercased()))
         let folder = FileManager.default.temporaryDirectory.appending(path: "khayt-seen-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -283,8 +290,11 @@ extension LibraryEditPerfTests {
         let at = LinkedSeen.url(beside: store), since = LinkedSeen.forgets(at)
         LinkedSeen.write(LinkedSeen(), to: at, since: since)
         #expect(FileManager.default.fileExists(atPath: LinkedSeen.url(beside: store).path))
+        let copied = folder.appending(path: LinkedSeen.fileName("mac-old"))
+        try Data("{}".utf8).write(to: copied)
         LinkedSeen.forget(beside: store)
         #expect(!FileManager.default.fileExists(atPath: LinkedSeen.url(beside: store).path))
+        #expect(!FileManager.default.fileExists(atPath: copied.path), "it holds paths too")
         // A pass that was under way holds what it read before: not written back.
         LinkedSeen.write(LinkedSeen(), to: at, since: since)
         #expect(!FileManager.default.fileExists(atPath: at.path))

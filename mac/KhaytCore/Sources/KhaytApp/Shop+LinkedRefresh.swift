@@ -12,7 +12,7 @@ struct LinkedSeen: Codable, Sendable, Equatable {
 
     /// Named by the computer: two Macs can open a book in one shared folder,
     /// and each would drop the other's entries.
-    nonisolated static func fileName(_ computer: String = Shop.linkedComputerId()) -> String {
+    nonisolated static func fileName(_ computer: String = Shop.linkedReaderId()) -> String {
         "mac-linked-seen-\(computer).json"
     }
 
@@ -24,10 +24,14 @@ struct LinkedSeen: Codable, Sendable, Equatable {
     /// the shop's files, and what was seen was said of the book that went.
     nonisolated static func forget(beside store: URL) {
         // lock: system — this Mac's own notes beside the book, never the book or the shop's files.
-        let at = url(beside: store)
+        let at = url(beside: store), folder = store.deletingLastPathComponent()
         turn.withLock {
             forgotten[at.path, default: 0] += 1
-            try? FileManager.default.removeItem(at: at)
+            // Every one beside this book: a Mac this one was copied from left its own.
+            for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            where name.hasPrefix("mac-linked-seen-") && name.hasSuffix(".json") {
+                try? FileManager.default.removeItem(at: folder.appending(path: name))
+            }
         }
     }
 
@@ -124,13 +128,13 @@ extension Shop {
             if case .number(let at)? = o["contentDate"] { dates[id] = at }
             if case .string(let c)? = o["contentBy"] { readBy[id] = c }
         }
-        let me = Self.linkedComputerId(), name = Self.linkedComputerLabel()
+        let me = Self.linkedComputerId(), reader = Self.linkedReaderId(me), name = Self.linkedComputerLabel()
         var links: [JSONValue] = []
         if case .object(let l)? = settingsDict["printLibrary"], case .array(let rows)? = l["linked"] { links = rows }
         let records = mine.map { f in
             LinkedRefresh.Record(id: f.id, path: f.externalPath ?? "", size: f.sourceFile?.size,
                                  hash: f.contentHash, several: several.contains(f.id), date: dates[f.id],
-                                 other: LinkedRefresh.elsewhere(path: f.externalPath ?? "", by: readBy[f.id], links: links, computer: me, label: name))
+                                 other: LinkedRefresh.elsewhere(path: f.externalPath ?? "", by: readBy[f.id], links: links, computer: me, reader: reader, label: name))
         }
         let taken = files.compactMap(\.externalPath)
         let seenAt = LinkedSeen.url(beside: storeURL), since = LinkedSeen.forgets(seenAt)
@@ -352,7 +356,7 @@ extension Shop {
     nonisolated static func saidByFile(_ record: inout [String: JSONValue], designer: String?, licence: String?, mtimeMs: Double?) {
         record["fromFile"] = .object(["source": .string(designer ?? ""), "licence": .string(licence ?? "")])
         record["contentDate"] = mtimeMs.map(JSONValue.number)
-        record["contentBy"] = mtimeMs.map { _ in .string(linkedComputerId()) }
+        record["contentBy"] = mtimeMs.map { _ in .string(linkedReaderId()) }
     }
 
     /// A reading, by the record's own field names.
@@ -369,7 +373,7 @@ extension Shop {
         if picture { o["thumbFile"] = r.thumbFile.map(JSONValue.string) ?? .null }
         if let d = r.designer { o["source"] = .string(d) }
         if let l = r.licence { o["licence"] = .string(l) }
-        if let at = r.mtimeMs { o["mtimeMs"] = .number(at); o["by"] = .string(linkedComputerId()) }
+        if let at = r.mtimeMs { o["mtimeMs"] = .number(at); o["by"] = .string(linkedReaderId()) }
         return o
     }
 

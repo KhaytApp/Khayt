@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import os
 import KhaytCore
@@ -50,6 +51,27 @@ extension Shop {
         defaults.set(id, forKey: linkedComputerKey)
         return id
     }
+
+    /// This MACHINE, for a record's `contentBy` and the memory of its linked
+    /// files. The id above is a preference, and Migration Assistant or a
+    /// restored backup gives another Mac the same one: both would then take
+    /// the other's reading for their own. It stays as it is, or that Mac would
+    /// lose its linked folders. This one mixes in the hardware's own id, by a
+    /// one-way hash: the hardware id itself is neither kept nor sent.
+    nonisolated static func linkedReaderId(_ computer: String = linkedComputerId(), hardware: String = hardwareId) -> String {
+        guard !hardware.isEmpty else { return computer }
+        let mix = SHA256.hash(data: Data("khayt-linked-reader|\(computer)|\(hardware)".utf8))
+        return "mac-" + mix.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    nonisolated static let hardwareId: String = {
+        var id: uuid_t = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        var wait = timespec(tv_sec: 1, tv_nsec: 0)
+        let got = withUnsafeMutablePointer(to: &id) {
+            $0.withMemoryRebound(to: UInt8.self, capacity: 16) { gethostuuid($0, &wait) }
+        }
+        return got == 0 ? UUID(uuid: id).uuidString : ""
+    }()
 
     /// What the other computers show for this Mac's folders: its name.
     nonisolated static func linkedComputerLabel() -> String {

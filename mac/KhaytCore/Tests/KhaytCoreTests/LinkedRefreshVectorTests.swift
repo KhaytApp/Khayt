@@ -67,11 +67,11 @@ struct LinkedRefreshVectorTests {
     @Test("did another computer read what the book says")
     func elsewhere() throws {
         let all = try Self.cases("elsewhere")
-        #expect(all.count >= 13)
+        #expect(all.count >= 14)
         for c in all {
             guard case .object(let r)? = c["record"], case .object(let me)? = c["computer"], let path = Self.s(r["path"]),
                   case .array(let links)? = c["links"] else { Issue.record("no record"); continue }
-            #expect(LinkedRefresh.elsewhere(path: path, by: Self.s(r["by"]), links: links, computer: Self.s(me["id"])!,
+            #expect(LinkedRefresh.elsewhere(path: path, by: Self.s(r["by"]), links: links, computer: Self.s(me["id"])!, reader: Self.s(me["reader"])!,
                                             label: Self.s(me["label"])!, platform: Self.platform(c)) == (c["want"] == .bool(true)),
                     "\(Self.s(c["name"]) ?? "")")
         }
