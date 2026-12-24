@@ -46,3 +46,11 @@ test('a phone\'s job in another currency, sent without a price: its cost is conv
   assert.deepEqual(says(send({ currency: 'GBP' })), [0, 'GBP', undefined, true], 'no rate anywhere: riyals are not pounds');
   assert.deepEqual(says(send({ currency: 'GBP', price: 12 })), [12, 'GBP', undefined, undefined], 'its own price stays');
 });
+
+test('POST /api/orders in another currency without a price: the internal notes keep the currency', () => {
+  const notes = (body) => R.orderCreate(store(), { project: 'Lamp', ...body }, ctx).store.printLog[0].internalNotes;
+  assert.equal(notes({ currency: 'USD' }), 'Sent in USD, without a price.');
+  assert.equal(notes({ currency: 'USD', price: 0 }), '', 'a 0 is a price');
+  assert.equal(notes({ currency: 'SAR' }), '');
+  assert.equal(notes({}), '');
+});

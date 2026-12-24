@@ -340,6 +340,7 @@
     order.machine = machineName;
     const material = str(parsed.material, 120);
     if (material) order.material = material;
+    if (price === null && typedIn && typedIn !== (settings.currency || 'SAR')) said.lines.push(`Sent in ${typedIn}, without a price.`);
     if (said.lines.length) order.internalNotes = said.lines.join('\n');
     // Sent without a price: 0 on it is not an offer (lib/part-from-print-file.js priceNeeded). A 0 sent is one.
     if (price === null) order.priceToSet = true;
@@ -445,6 +446,7 @@
     // which a copy never carries: it would be a new invoice for 0. Refused.
     if (!input.parts.length) return { status: 409, body: { error: 'A job with no parts cannot be priced again', code: 'no_parts' } };
     const refused = D.refusal(original, input);
+    if (refused && refused.reason === 'no_rate') return { status: 409, body: { error: `This job has amounts in ${refused.currency}, and there is no rate for it in Settings`, code: 'no_rate', currency: refused.currency } };
     if (refused) return { status: 409, body: { error: 'These parts have no cost to price a copy from', code: 'parts_uncosted', parts: refused.parts || [] } };
     // `onceGroup` is the cart's bookkeeping, not the job's (the desk's Save strips it too).
     input.parts = input.parts.map((p) => { if (!p.onceGroup) return p; const { onceGroup, ...rest } = p; return rest; });
@@ -529,8 +531,9 @@
    *
    * `currency`: the code; '' when none was sent, or when what was sent isn't one. That is the shop's
    * currency, and never a refusal: an integration that has always sent "Riyal" must not lose its orders
-   * (Dev Hub, Dec 24). `fxRate`: only a real number above 0, and within RATE_FACTOR of the shop's own rate
-   * when it has one: 0.0000001 made a job of 26 USD worth nothing in every report. Else null: the shop's.
+   * (Dev Hub, Dec 24). `fxRate`: only a plain decimal number, within RATE_FACTOR of the shop's own rate, or
+   * from 0.00001 to 100000 when the shop has none: 0.0000001 made a job of 26 USD worth nothing in every
+   * report. Else null: the shop's.
    * `lines`: what was sent and not used, for the job's internal notes. Vectors: wire-money-vectors.json.
    */
   function wireMoney(currency, fxRate, settings) {
@@ -544,9 +547,9 @@
     }
     const code = currency.trim().toUpperCase();
     if (code === base || none(fxRate)) return { currency: code, fxRate: null, lines: [] };
-    const rate = typeof fxRate === 'number' || typeof fxRate === 'string' ? Number(fxRate) : NaN;
+    const rate = typeof fxRate === 'number' ? fxRate : typeof fxRate === 'string' && /^\d+(\.\d+)?$/.test(fxRate.trim()) ? +fxRate : NaN;
     const own = Number((s.exchangeRates || {})[code]);
-    const near = !(own > 0) || (rate <= own * RATE_FACTOR && rate >= own / RATE_FACTOR);
+    const near = own > 0 ? rate <= own * RATE_FACTOR && rate >= own / RATE_FACTOR : rate >= 0.00001 && rate <= 100000;
     if (Number.isFinite(rate) && rate > 0 && near) return { currency: code, fxRate: rate, lines: [] };
     return { currency: code, fxRate: null, lines: [`Exchange rate sent as "${sent(fxRate)}" was not used${own > 0 ? `. The shop's rate is ${own}` : ''}.`] };
   }

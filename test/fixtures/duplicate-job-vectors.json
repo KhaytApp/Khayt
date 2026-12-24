@@ -1079,7 +1079,7 @@
       }
     },
     {
-      "name": "a EUR job with no rate: kept as written, stamped in the shop currency",
+      "name": "a EUR job with no rate and no amount of its own in euros: stamped in the shop currency",
       "book": {
         "settings": {
           "currency": "SAR",
@@ -1154,11 +1154,10 @@
                 "qcStatus": "pass"
               }
             ],
-            "shippingCost": 10,
             "extraLines": [
               {
-                "label": "Setup",
-                "amount": 20
+                "label": "Care",
+                "pct": 10
               }
             ]
           }
@@ -1177,7 +1176,7 @@
             "project": "Brackets",
             "client": "Sara",
             "status": "pending",
-            "price": 34.86,
+            "price": 5.35,
             "material": "PLA",
             "dueDate": "2025-12-16",
             "quoteExpiresAt": null
@@ -1213,11 +1212,11 @@
             }
           ],
           "discountPct": 0,
-          "shippingCost": 10,
+          "shippingCost": 0,
           "extraLines": [
             {
-              "label": "Setup",
-              "amount": 20
+              "label": "Care",
+              "pct": 10
             }
           ],
           "asQuote": false,
@@ -1238,10 +1237,10 @@
           "currency": "SAR",
           "material": "PLA",
           "printTime": 2,
-          "price": 34.86,
+          "price": 5.35,
           "discountPct": 0,
           "priceBeforeDiscount": null,
-          "shippingCost": 10,
+          "shippingCost": 0,
           "deliveredAt": null,
           "carrier": null,
           "trackingNumber": null,
@@ -1254,8 +1253,9 @@
           "attachedFiles": [],
           "extraLines": [
             {
-              "label": "Setup",
-              "amount": 20
+              "label": "Care",
+              "pct": 10,
+              "amount": 0.48599999999999993
             }
           ],
           "status": "pending",

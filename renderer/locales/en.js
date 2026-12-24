@@ -6565,6 +6565,8 @@
   "js.reprice_rates": "Some rates weren’t saved for {parts}, so today’s rates were used.",
   "js.reprice_kept": "The price of the filament isn’t known for {parts}, so the saved cost was used.",
   "js.reprice_lines": "Can’t recalculate: nothing gives a price for {parts} in this online order. Match it to a product with a price, or type a price for the order. The price stays {price}.",
+  "js.reprice_no_rate": "Can’t recalculate: this job is in {currency}, and Khayt has no rate for it. Add one in Settings ▸ Currency, then try again. The price stays as it is.",
+  "calc.copy_no_rate": "Can’t copy this job: it has amounts in {currency}, and Khayt has no rate for it. Add one in Settings ▸ Currency, then try again.",
   "js.reprice_nothing": "This job has no parts, so there is nothing to recalculate from. The price stays {price}.",
   "js.reprice_uncosted": "Can’t recalculate: there is no cost for {parts}. Edit each of them, check the weight and print time, and save the job. Then recalculate. The price stays {price}.",
   "js.labour_only": "No weight and no print time for {parts}, so this price may be labour only.",

@@ -6564,6 +6564,8 @@
   "js.reprice_rates": "Faltaban tarifas guardadas para {parts}, así que se usaron las tarifas de hoy.",
   "js.reprice_kept": "No se conoce el precio del filamento de {parts}, así que se usó el coste guardado.",
   "js.reprice_lines": "No se puede recalcular: nada da un precio para {parts} en este pedido en línea. Asígnalo a un producto con precio, o escribe un precio para el pedido. El precio sigue siendo {price}.",
+  "js.reprice_no_rate": "No se puede recalcular: este trabajo está en {currency} y Khayt no tiene un tipo de cambio para esa moneda. Añádelo en Ajustes ▸ Moneda e inténtalo de nuevo. El precio queda como está.",
+  "calc.copy_no_rate": "No se puede copiar este trabajo: tiene importes en {currency} y Khayt no tiene un tipo de cambio para esa moneda. Añádelo en Ajustes ▸ Moneda e inténtalo de nuevo.",
   "js.reprice_nothing": "Este trabajo no tiene piezas, así que no hay nada con qué recalcular. El precio sigue en {price}.",
   "js.reprice_uncosted": "No se puede recalcular: no hay coste para {parts}. Edita cada pieza, revisa el peso y el tiempo de impresión y guarda el trabajo. Después recalcula. El precio sigue en {price}.",
   "js.labour_only": "No hay peso ni tiempo de impresión para {parts}, así que este precio puede ser solo mano de obra.",

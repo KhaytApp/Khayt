@@ -9,3 +9,4 @@
 - Deleting a customer, or linking a request to one, no longer changes the currency of their jobs.
 - A credit note keeps the currency and decimals it was issued with, even if the customer's currency changes later.
 - Invoices an earlier version sent to ZATCA with another currency's amounts written as riyals are listed on the job and under what needs attention. Khayt sends and changes nothing; check with your tax adviser or ZATCA.
+- **Khayt no longer prices a job in another currency when there's no exchange rate for it.** Recalculate used to write the riyal amount as pounds. It now names the currency and asks you to add a rate in Settings ▸ Currency. Duplicate and a reprint the customer pays for do the same when the job has shipping, a line or an agreed price in that currency.

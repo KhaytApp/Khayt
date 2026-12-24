@@ -1255,6 +1255,25 @@
   }
 
   /**
+   * The rate a saved job's parts are priced at: `{ code, rate }`, `code` null for a job in the shop's
+   * currency. The job's own (`fxRate`), else today's; 0 when nobody has one: then a cost in riyals cannot
+   * become a price in `code` (Dev Hub, Dec 24: 20.68 SAR was written on a job in pounds as 20.68 GBP).
+   */
+  function jobRate(order, settings, clients) {
+    const o = ctxOf(order);
+    const s = ctxOf(settings);
+    let code = o.currency || '';
+    if (!code && o.clientId) {
+      const cl = arrayOf(clients).find((x) => x && x.id === o.clientId);
+      code = (cl && cl.currency) || '';
+    }
+    if (!code || code === (s.currency || 'SAR')) return { code: null, rate: 1 };
+    const own = num(o.fxRate, 0);
+    const today = num((s.exchangeRates || {})[code], 0);
+    return { code, rate: own > 0 ? own : today > 0 ? today : 0 };
+  }
+
+  /**
    * A PRICE TYPED OUTSIDE THE DESK, as the job will hold it (Dev Hub, Dec 24). `newOrder` takes a typed
    * total as the JOB's money, so 100 typed in riyals for a customer in dollars became 100 USD. `typed` is
    * the currency it was typed in; missing = the shop's. The job's own is `jobCurrency`'s.
@@ -1278,21 +1297,30 @@
    * A saved job's money figures back in the SHOP's currency, for loading it
    * into the calculator again (a copy, a reprint). The calculator reads every
    * figure as the shop's, so a EUR job's 10 EUR shipping loaded as typed would
-   * be read as 10 SAR and converted a second time on save. Uses today's rate;
-   * a job in the shop's currency, or one with no rate, comes back unchanged.
+   * be read as 10 SAR and converted a second time on save. Uses today's rate,
+   * else the one the job was taken at; a job in the shop's currency comes back
+   * unchanged.
    *
    * Returns `{ fx, shippingCost, extraLines, parts }` — only what the copy
-   * paths reload.
+   * paths reload — and `noRate`, the job's currency, when there is no rate at
+   * all and one of those figures is in it: 10 pounds of shipping is not 10
+   * riyals, so nobody may price a copy from them (Dev Hub, Dec 24).
    */
   function inShopCurrency(order, settings) {
     const o = ctxOf(order);
     const st = ctxOf(settings);
     const base = st.currency || 'SAR';
-    const rate = o.currency && o.currency !== base ? num((st.exchangeRates || {})[o.currency], 0) : 0;
+    const foreign = !!o.currency && o.currency !== base;
+    const today = foreign ? num((st.exchangeRates || {})[o.currency], 0) : 0;
+    const rate = today > 0 ? today : foreign ? num(o.fxRate, 0) : 0;
     const fx = rate > 0 ? rate : 1;
     const back = (v) => +(num(v, 0) * fx).toFixed(2);
     const P = pricing();
+    const inIt = foreign && !(rate > 0) && (num(o.shippingCost, 0) !== 0
+      || arrayOf(o.extraLines).some((l) => l && !(P && P.isPercentLine(l)) && num(l.amount, 0) !== 0)
+      || arrayOf(o.parts).some((p) => p && isAgreed(p)));
     return {
+      ...(inIt ? { noRate: o.currency } : {}),
       fx,
       shippingCost: fx === 1 ? num(o.shippingCost, 0) : back(o.shippingCost),
       extraLines: arrayOf(o.extraLines).map((l) => (fx !== 1 && l && !(P && P.isPercentLine(l))
@@ -1788,7 +1816,7 @@
   const api = {
     costedShare, TOKEN_BYTES,
     allocateInvoice, allocateInvoiceNumber, allocateQuoteSeq, mintOrderId, jobRef, renumber, renumberSnapshot, undoRenumber, avgDailyWorkingHours,
-    estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, typedPrice, inShopCurrency, overheadHours, isAgreed,
+    estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, jobRate, typedPrice, inShopCurrency, overheadHours, isAgreed,
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
     awaitingApproval, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,

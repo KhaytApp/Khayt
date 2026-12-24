@@ -20,6 +20,14 @@
   { "why": "more than 100 times", "currency": "USD", "fxRate": 376, "want": { "currency": "USD", "fxRate": null, "lines": ["Exchange rate sent as \"376\" was not used. The shop's rate is 3.75."] } },
   { "why": "less than a hundredth", "currency": "USD", "fxRate": 0.0374, "want": { "currency": "USD", "fxRate": null, "lines": ["Exchange rate sent as \"0.0374\" was not used. The shop's rate is 3.75."] } },
   { "why": "the shop has no rate to compare with", "currency": "GBP", "fxRate": 4.9, "want": { "currency": "GBP", "fxRate": 4.9, "lines": [] } },
+  { "why": "no shop rate: the smallest taken", "currency": "GBP", "fxRate": 0.00001, "want": { "currency": "GBP", "fxRate": 0.00001, "lines": [] } },
+  { "why": "no shop rate: the largest taken", "currency": "GBP", "fxRate": 100000, "want": { "currency": "GBP", "fxRate": 100000, "lines": [] } },
+  { "why": "no shop rate: below the smallest", "currency": "GBP", "fxRate": 0.000009, "want": { "currency": "GBP", "fxRate": null, "lines": ["Exchange rate sent as \"0.000009\" was not used."] } },
+  { "why": "no shop rate: above the largest", "currency": "GBP", "fxRate": 100001, "want": { "currency": "GBP", "fxRate": null, "lines": ["Exchange rate sent as \"100001\" was not used."] } },
+  { "why": "text that is no plain decimal: a hexadecimal", "currency": "USD", "fxRate": "0x4", "want": { "currency": "USD", "fxRate": null, "lines": ["Exchange rate sent as \"0x4\" was not used. The shop's rate is 3.75."] } },
+  { "why": "text that is no plain decimal: an exponent", "currency": "USD", "fxRate": "3e0", "want": { "currency": "USD", "fxRate": null, "lines": ["Exchange rate sent as \"3e0\" was not used. The shop's rate is 3.75."] } },
+  { "why": "text that is no plain decimal: a sign", "currency": "USD", "fxRate": "+3.7", "want": { "currency": "USD", "fxRate": null, "lines": ["Exchange rate sent as \"+3.7\" was not used. The shop's rate is 3.75."] } },
+  { "why": "text with a comma", "currency": "USD", "fxRate": "3,7", "want": { "currency": "USD", "fxRate": null, "lines": ["Exchange rate sent as \"3,7\" was not used. The shop's rate is 3.75."] } },
   { "why": "no shop rate, and a bad one", "currency": "GBP", "fxRate": -1, "want": { "currency": "GBP", "fxRate": null, "lines": ["Exchange rate sent as \"-1\" was not used."] } }
  ]
 }

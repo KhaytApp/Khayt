@@ -398,6 +398,7 @@
         return t({ price_fixed: 'js.markup_fixed', bad_markup: 'js.markup_bad', ask_price: 'js.markup_q' }[v.reason]);
       }
       if (v.reason === 'bad_price' && v.step === 'price') return t('oe.price_negative');
+      if (v.reason === 'no_rate') return t('js.reprice_no_rate', { currency: v.currency });
       if (v.reason === 'nothing_to_price') return t('js.reprice_nothing', { price: priceText(+order.price || 0) });
       if (v.reason === 'lines_unpriced') return t('js.reprice_lines', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
       if (v.reason === 'parts_uncosted') return t('js.reprice_uncosted', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
