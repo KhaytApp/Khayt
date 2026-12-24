@@ -1995,6 +1995,18 @@ function renderPrinterUtilizationChart() {
  * and a step is drawn only where it is not zero (a 0.00 bar is a table row
  * that wandered onto the chart).
  */
+/** A bar's whole name under it, on up to three lines; a word wider than its place is drawn narrower. */
+function barLabelSvg(label, x, y, width) {
+  const size = 9.5, wide = (w) => [...w].reduce((s, c) => s + (c > '\u2e7f' ? size : size * 0.56), 0);
+  const lines = [''];
+  for (const w of String(label).split(/(?<=\s)|(?<=[\u2e80-\u9fff])/u)) {
+    const at = lines.length - 1;
+    if (lines[at] && lines.length < 3 && wide(lines[at] + w.trimEnd()) > width) lines.push(w); else lines[at] += w;
+  }
+  return lines.map((l, i) => `<text x="${x.toFixed(1)}" y="${y + i * 11}" text-anchor="middle" font-size="${_anFs('eyebrow', size)}" fill="var(--text)"${
+    wide(l.trim()) > width ? ` textLength="${width.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''}>${escapeHtml(l.trim())}</text>`).join('');
+}
+
 function pnlWaterfallHtml(row) {
   if (!row) return '';
   const steps = [{ label: t('an.revenue'), amount: +row.revenue || 0, anchored: true }];
@@ -2028,8 +2040,8 @@ function pnlWaterfallHtml(row) {
     const color = b.anchored ? (b.amount >= 0 ? 'var(--primary)' : 'var(--danger,#c23b42)') : 'var(--danger,#c23b42)';
     const h = Math.max(1, y(b.lo) - y(b.hi));
     return `<rect x="${x.toFixed(1)}" y="${y(b.hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color}" opacity="${b.anchored ? 0.9 : 0.55}"><title>${escapeHtml(b.label)}: ${b.approx ? '≈ ' : ''}${escapeHtml(fmtMoney(b.amount))}</title></rect>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${(y(b.hi) - 4).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${b.approx ? '≈ ' : ''}${escapeHtml(fmtMoney(Math.abs(b.amount)))}</text>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" font-size="${_anFs('eyebrow', 9.5)}" fill="var(--text)">${escapeHtml(String(b.label).slice(0, 16))}</text>`;
+      <text x="${(x + bw / 2).toFixed(1)}" y="${(y(b.hi) - 4).toFixed(1)}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${b.approx ? '≈ ' : ''}${escapeHtml(fmtMoney(b.anchored ? b.amount : Math.abs(b.amount)))}</text>
+      ${barLabelSvg(b.label, x + bw / 2, H - padB + 14, slot - 4)}`;
   }).join('');
   const zero = bottom < 0 ? `<line x1="${padL}" x2="${W - padL}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border)"/>` : '';
   return `<div style="margin-bottom:14px;">
@@ -2076,7 +2088,7 @@ function renderPnLSection() {
   const latest = rows.slice().sort((a, b) => String(b.period).localeCompare(String(a.period)))[0];
   el.innerHTML = `
     ${pnlWaterfallHtml(latest)}
-    ${hasFixed ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:8px;">Fixed overhead: ${fmtMoney(rows.find((r) => r.fixed > 0).fixed)}/quarter included in net</div>` : ''}
+    ${hasFixed ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:8px;">${escapeHtml(t('an.pnl_fixed_note', { amount: fmtMoney(rows.find((r) => r.fixed > 0).fixed) }))}</div>` : ''}
     <div style="overflow-x:auto;">
       <table style="width:100%; border-collapse:collapse; font-size:var(--fs-body, 13px);">
         <thead>
@@ -3833,7 +3845,7 @@ function renderBreakEvenCard() {
     .reduce((s, o) => s + orderNetRevenueBase(o), 0);
 
   if (fixedCosts.length === 0) {
-    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">No fixed costs configured. <a href="#" id="goToBreakEvenSettings" style="color:var(--primary);">Add fixed costs in Settings →</a></p>`;
+    el.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-body, 13px);">${escapeHtml(t('an.be_none'))} <a href="#" id="goToBreakEvenSettings" style="color:var(--primary);">${escapeHtml(t('nav.settings'))}</a></p>`;
     el.querySelector('#goToBreakEvenSettings')?.addEventListener('click', e => {
       e.preventDefault();
       document.querySelector('[data-tab="settings-tab"]')?.click();
@@ -3848,34 +3860,34 @@ function renderBreakEvenCard() {
   el.innerHTML = `
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Monthly Fixed Costs</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('an.be_fixed'))}</div>
         <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--danger);">${fmtPrice(be?.totalFixed || 0)}</div>
       </div>
       ${be?.breakEvenRevenue ? `
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);">
-        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">Break-Even Revenue</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t('an.be_target'))}</div>
         <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:var(--warning);">${approxHtml(fmtPrice(be.breakEvenRevenue), est)}</div>
       </div>
       <div style="flex:1;min-width:140px;padding:12px 16px;background:var(--bg-elev);border-radius:var(--radius);border-inline-start:3px solid ${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">
-        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${surplus >= 0 ? 'Above Break-Even' : 'Below Break-Even'}</div>
-        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">${approxHtml(`${surplus >= 0 ? '+' : ''}${fmtPrice(surplus || 0)}`, est)}</div>
+        <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(t(surplus >= 0 ? 'an.be_above' : 'an.be_below'))}</div>
+        <div style="font-size:var(--fs-figure, 18px);font-weight:700;color:${surplus >= 0 ? 'var(--success)' : 'var(--danger)'};">${approxHtml(fmtPrice(Math.abs(surplus || 0)), est)}</div>
       </div>` : ''}
     </div>
     ${be?.breakEvenRevenue ? `
     <div style="margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:4px;">
-        <span>This month: ${fmtPrice(monthRev)}</span>
-        <span>Target: ${approxHtml(fmtPrice(be.breakEvenRevenue), est)}</span>
+        <span>${escapeHtml(t('an.be_billed'))}: ${fmtPrice(monthRev)}</span>
+        <span>${escapeHtml(t('an.be_target'))}: ${approxHtml(fmtPrice(be.breakEvenRevenue), est)}</span>
       </div>
       <div style="background:var(--bg);border-radius:var(--r-sm, 6px);height:10px;overflow:hidden;">
         <div style="height:100%;width:${progress}%;background:${progress >= 100 ? 'var(--success)' : 'var(--primary)'};border-radius:var(--r-sm, 6px);transition:width .5s;"></div>
       </div>
-    </div>` : '<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin-bottom:12px;">Not enough order history to compute break-even. Add more completed orders.</p>'}
+    </div>` : '<p style="color:var(--text-muted);font-size:var(--fs-meta, 12.5px);margin-bottom:12px;">' + escapeHtml(t('an.be_no_history')) + '</p>'}
     ${be?.notes ? reportNotesHtml(be.notes) + '<div style="height:10px;"></div>' : ''}
     <table style="width:100%;border-collapse:collapse;font-size:var(--fs-meta, 12.5px);">
       <thead><tr style="color:var(--text-dim);">
-        <th style="text-align:start;padding:4px 6px;">Fixed Cost</th>
-        <th style="text-align:end;padding:4px 6px;">Monthly Amount</th>
+        <th style="text-align:start;padding:4px 6px;">${escapeHtml(t('an.be_fixed'))}</th>
+        <th style="text-align:end;padding:4px 6px;">${escapeHtml(t('common.amount'))}</th>
         <th style="padding:4px 6px;"></th>
       </tr></thead>
       <tbody>

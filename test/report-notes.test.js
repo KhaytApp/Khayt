@@ -93,7 +93,7 @@ function draw(lang, orders, over = {}) {
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   const names = ['renderBestUseOfPrinter', 'reportNoteCtx', 'approxHtml', 'reportNotesHtml', 'renderPnLSection', 'renderProductProfitability', 'computeBreakEven', 'renderBreakEvenCard'];
-  const extra = ['pnlWaterfall', 'renderPnlWaterfall', 'pnlWaterfallHtml', 'pnlWaterfallSvg'].filter((n) => analytics.includes(`function ${n}(`));
+  const extra = ['barLabelSvg', 'pnlWaterfall', 'renderPnlWaterfall', 'pnlWaterfallHtml', 'pnlWaterfallSvg'].filter((n) => analytics.includes(`function ${n}(`));
   vm.runInContext('const PPH_SHOWN = 8;\n' + fnSource(read('renderer/app-helpers.js'), 'countPhrase') + '\n' + names.concat(extra).map((n) => fnSource(analytics, n)).join('\n'), ctx);
   for (const n of ['renderBestUseOfPrinter', 'renderPnLSection', 'renderProductProfitability', 'renderBreakEvenCard']) ctx[n]();
   return { best: els['#bestUseOfPrinterSection'].innerHTML, pnl: els['#pnlSection'].innerHTML, product: els['#productProfitSection'].innerHTML, even: els['#breakEvenSection'].innerHTML };
@@ -131,4 +131,20 @@ test('Arabic counts one, two and a few in its own words', () => {
   const lone = V.input.orders.find((o) => o.currency === 'USD');
   const n = (k) => text(draw('ar', Array.from({ length: k }, (_, i) => ({ ...lone, id: 'U' + i, project: 'P' + i }))).product);
   assert.match(n(1), /طلب واحد محسوب/); assert.match(n(2), /طلبان محسوبان/); assert.match(n(4), /4 طلبات محسوبة/); assert.match(n(11), /11 طلبًا محسوبًا/);
+});
+
+test('the reports speak the shop\'s language, a loss has its minus in the chart, and a long name is whole', () => {
+  const ar = draw('ar', V.input.orders), en = draw('en', V.input.orders), de = draw('de', V.input.orders);
+  for (const [name, h] of [['break-even', ar.even], ['profit and loss', ar.pnl]]) {
+    assert.doesNotMatch(text(h), /Fixed|Monthly|Break-Even|This month|Target|included/, name);
+  }
+  assert.match(text(ar.even), /نقطة التعادل|المتبقي لتغطيته/);
+  assert.match(en.pnl, /fill="var\(--text-muted\)">≈ SAR -[\d.]+<\/text>/);
+  assert.match(en.pnl.replace(/<\/text><text[^>]*>/g, ' '), />Cost of goods sold<\/text>/);
+  assert.match(de.pnl.replace(/<\/text><text[^>]*>/g, ' '), />Herstellungskosten des Umsatzes<\/text>/);
+  // Eight bars leave 64 for each name: a longer word is drawn narrower, never cut.
+  const label = vm.runInNewContext(`(${fnSource(analytics, 'barLabelSvg')})`, { _anFs: (r, n) => n, escapeHtml: (x) => x });
+  assert.match(label('Herstellungskosten des Umsatzes', 100, 10, 64), /textLength="64.0" lengthAdjust="spacingAndGlyphs">Herstellungskosten<\/text>/);
+  assert.equal(label('売上原価', 100, 10, 64).split('<text').length, 2);
+  assert.match(text(draw('ar', [], {}).even), /لا يوجد عمل منجز كافٍ/);
 });

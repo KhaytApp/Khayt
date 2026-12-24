@@ -2572,6 +2572,7 @@
   "an.pnl_expenses": "Despesas",
   "an.pnl_vat": "Imposto",
   "an.pnl_net": "Resultado líquido",
+  "an.pnl_fixed_note": "Custos fixos: {amount} por trimestre, já descontados do resultado líquido",
   "an.be_title": "Ponto de equilíbrio",
   "an.be_fixed": "Custos fixos mensais",
   "an.be_target": "Precisa faturar este mês",

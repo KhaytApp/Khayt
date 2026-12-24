@@ -1,3 +1,4 @@
 - **Reports say when a cost is an estimate.** Some older jobs have parts that were saved without your machine and labour rates, so those products looked more profitable than they were. Break-even, profit by product, best use of the printer and profit and loss now use today's rates for them, put “≈” before the figures this changes, and say how many jobs it concerns. Nothing in your saved jobs changes.
 - **Jobs in a currency without an exchange rate are named under these reports.** They still count as if their amount were in your shop's currency, until you add the rate.
 - **A job whose price hasn't been set no longer counts as a sale at 0.** These reports leave it out and name it.
+- **The break-even card and the profit and loss table are in your language throughout.** Some of their labels were always English. The chart now shows a loss with its minus, and no longer cuts off “Cost of goods sold”.

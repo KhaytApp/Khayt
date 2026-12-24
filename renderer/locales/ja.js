@@ -2571,6 +2571,7 @@
   "an.pnl_expenses": "経費",
   "an.pnl_vat": "VAT",
   "an.pnl_net": "純利益",
+  "an.pnl_fixed_note": "固定費：四半期ごとに {amount}（純利益から差し引き済み）",
   "an.be_title": "損益分岐点",
   "an.be_fixed": "月間固定費",
   "an.be_target": "今月の必要売上",

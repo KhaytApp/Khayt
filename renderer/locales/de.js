@@ -2572,6 +2572,7 @@
   "an.pnl_expenses": "Ausgaben",
   "an.pnl_vat": "MwSt.",
   "an.pnl_net": "Nettoeinkommen",
+  "an.pnl_fixed_note": "Fixkosten: {amount} pro Quartal, vom Nettoeinkommen bereits abgezogen",
   "an.be_title": "Break-even",
   "an.be_fixed": "Monatliche Fixkosten",
   "an.be_target": "Diesen Monat zu fakturieren",

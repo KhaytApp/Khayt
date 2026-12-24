@@ -2571,6 +2571,7 @@
   "an.pnl_expenses": "支出",
   "an.pnl_vat": "增值税",
   "an.pnl_net": "净收入",
+  "an.pnl_fixed_note": "固定开销：每季度 {amount}，已从净收入中扣除",
   "an.be_title": "盈亏平衡",
   "an.be_fixed": "每月固定成本",
   "an.be_target": "本月须开票",

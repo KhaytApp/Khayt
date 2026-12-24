@@ -2571,6 +2571,7 @@
   "an.pnl_expenses": "Dépenses",
   "an.pnl_vat": "TVA",
   "an.pnl_net": "Revenu net",
+  "an.pnl_fixed_note": "Frais fixes : {amount} par trimestre, déjà déduits du revenu net",
   "an.be_title": "Seuil de rentabilité",
   "an.be_fixed": "Charges fixes mensuelles",
   "an.be_target": "À facturer ce mois-ci",

@@ -2572,6 +2572,7 @@
   "an.pnl_expenses": "Expenses",
   "an.pnl_vat": "VAT",
   "an.pnl_net": "Net Income",
+  "an.pnl_fixed_note": "Fixed overhead: {amount} per quarter, already taken off net income",
   "an.be_title": "Break-even",
   "an.be_fixed": "Monthly costs",
   "an.be_target": "Must bill this month",

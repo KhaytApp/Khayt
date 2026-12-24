@@ -2571,6 +2571,7 @@
   "an.pnl_expenses": "Giderler",
   "an.pnl_vat": "KDV",
   "an.pnl_net": "Net Gelir",
+  "an.pnl_fixed_note": "Sabit giderler: çeyrek başına {amount}, net gelirden zaten düşüldü",
   "an.be_title": "Başabaş noktası",
   "an.be_fixed": "Aylık sabit giderler",
   "an.be_target": "Bu ay faturalanmalı",

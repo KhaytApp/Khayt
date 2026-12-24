@@ -2571,6 +2571,7 @@
   "an.pnl_expenses": "Gastos",
   "an.pnl_vat": "IVA",
   "an.pnl_net": "Ingresos netos",
+  "an.pnl_fixed_note": "Gastos fijos: {amount} por trimestre, ya descontados de los ingresos netos",
   "an.be_title": "Punto de equilibrio",
   "an.be_fixed": "Costes fijos mensuales",
   "an.be_target": "Hay que facturar este mes",
