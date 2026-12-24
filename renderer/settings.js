@@ -2354,11 +2354,12 @@ function openDuplicateNumbers() {
         note.number = m.number;
       } catch (e) {
         if (/^out$/.test(String(e && e.message))) { toast(t('dupnum.cn_out'), 'warning'); return; }
+        if (e && e.message === 'counter') { toast(t('cn.counter_stuck'), 'error', 9000); return; }
         toast(t('num.alloc_failed'), 'error', 9000); return;
       }
     } else {
       r = Rev.renumberCreditNote(order, btn.dataset.note, settings, printLog);
-      if (!r.ok) { toast(t('dupnum.cn_out'), 'warning'); return; }
+      if (!r.ok) { toast(t(r.refused === 'counter' ? 'cn.counter_stuck' : 'dupnum.cn_out'), 'warning'); return; }
     }
     saveAll();
     overlay.remove();
