@@ -553,6 +553,8 @@
  "mac.delete_job_invoiced": "請求済み：代わりにキャンセル",
  "mac.delete_job_paid": "入金あり：代わりにキャンセル",
  "mac.delete_jobs_action": "ジョブを削除",
+ "mac.delete_jobs_everywhere": "お使いのすべてのデバイスから削除されます。Khayt は先にバックアップを書き込みます。",
+ "mac.delete_no_backup": "先にバックアップを書き込めなかったため、何も削除していません：{why}",
  "mac.delete_jobs_goes": "削除されるのはジョブ本体と、その印刷記録および写真だけです。",
  "mac.delete_jobs_none": "選択したジョブは削除できません。請求済みまたは入金済みです。代わりにキャンセルしてください。",
  "mac.delete_jobs_skipped": "請求済みまたは入金済みのため、そのままにしました：{n} 件。それらは代わりにキャンセルしてください。",

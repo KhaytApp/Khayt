@@ -553,6 +553,8 @@
  "mac.delete_job_invoiced": "Fakturiert: stattdessen stornieren",
  "mac.delete_job_paid": "Hat Zahlungen: stattdessen stornieren",
  "mac.delete_jobs_action": "Aufträge löschen",
+ "mac.delete_jobs_everywhere": "Sie werden auf allen Ihren Geräten gelöscht. Khayt schreibt vorher eine Sicherung.",
+ "mac.delete_no_backup": "Es wurde nichts gelöscht, weil vorher keine Sicherung geschrieben werden konnte: {why}",
  "mac.delete_jobs_goes": "Es wird nur der Auftrag selbst entfernt, mit seinen Druckläufen und Fotos.",
  "mac.delete_jobs_none": "Keiner der gewählten Aufträge kann gelöscht werden: Sie sind fakturiert oder bezahlt. Stornieren Sie sie stattdessen.",
  "mac.delete_jobs_skipped": "Unberührt, da fakturiert oder bezahlt: {n}. Stornieren Sie diese stattdessen.",

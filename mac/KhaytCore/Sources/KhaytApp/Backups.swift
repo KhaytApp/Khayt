@@ -118,6 +118,26 @@ enum Backups {
         return target
     }
 
+    /// The backup could be written, and doesn't hold what it was written for.
+    struct Unread: LocalizedError {
+        let file: String
+        var errorDescription: String? { file }
+    }
+
+    /// `writeNow`, read back: the file opens as a book and holds every one of these jobs. Throws otherwise.
+    @discardableResult
+    static func writeChecked(for build: StoreReader.Build, engine: KhaytEngine?, holding ids: Set<String>,
+                             now: Date = Date()) async throws -> URL {
+        let file = try await writeNow(for: build, engine: engine, now: now)
+        let whole = await Task.detached {
+            guard let data = try? Data(contentsOf: file),
+                  let book = try? JSONDecoder().decode([String: JSONValue].self, from: data) else { return false }
+            return ids.isSubset(of: Set(Shop.rows(book, "printLog").compactMap { Shop.recordId($0) }))
+        }.value
+        guard whole else { throw Unread(file: file.lastPathComponent) }
+        return file
+    }
+
     /// Delete the backups the shared rule says to: the dailies and the
     /// snapshots each keep their own newest set, so a day of cloud snapshots
     /// can no longer push the last month of daily backups out. Protected

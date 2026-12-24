@@ -46,6 +46,44 @@ extension LibraryEditPerfTests {
         return Shop.rows(root, "printLog").compactMap { Shop.recordId($0) }
     }
 
+    @Test("more than 20 jobs in a shop that syncs: a backup that holds them first, and none deleted without it")
+    @MainActor func many_backupFirst() async throws {
+        let ids = (1...21).map { "J\($0)" }
+        let jobs = ids.map { id in Self.publishedQuote(id, ["cloudPublished": .bool(false)]) }
+        func files(_ dir: URL) throws -> [URL] {
+            guard FileManager.default.fileExists(atPath: dir.path) else { return [] }
+            return try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        }
+        try await withPerfBook(Self.lookBook(jobs)) { shop, url in
+            let dir = url.deletingLastPathComponent().appending(path: "backups")
+            let before = Set(try files(dir))
+            #expect(!shop.deletesEverywhere(20) && shop.deletesEverywhere(21))
+            shop.askToDeleteJobs(ids)
+            #expect(shop.pendingJobDelete?.message.contains(shop.words.callIt("mac.delete_jobs_everywhere")) == true)
+            shop.askToDeleteJobs(Array(ids.prefix(20)))
+            #expect(shop.pendingJobDelete?.message.contains(shop.words.callIt("mac.delete_jobs_everywhere")) == false)
+            shop.pendingJobDelete = nil
+            await shop.deleteJobs(ids) { .array([]) }
+            let left = try Self.idsOnDisk(url)
+            #expect(left.isEmpty)
+            let new = try files(dir).filter { !before.contains($0) }
+            #expect(new.count == 1)
+            let copy = try #require(new.first)
+            let held = try Self.idsOnDisk(copy)
+            #expect(Set(held) == Set(ids), "the copy holds what went")
+        }
+        // No backup possible: a file stands where the folder should be.
+        try await withPerfBook(Self.lookBook(jobs)) { shop, url in
+            let dir = url.deletingLastPathComponent().appending(path: "backups")
+            if FileManager.default.fileExists(atPath: dir.path) { try FileManager.default.removeItem(at: dir) }
+            try Data("x".utf8).write(to: dir)
+            await shop.deleteJobs(ids) { .array([]) }
+            let left = try Self.idsOnDisk(url)
+            #expect(left.count == 21)
+            #expect(shop.moveProblem != nil)
+        }
+    }
+
     @Test("the customer has just approved: the quote stays, moves on, and the shop is told")
     @MainActor func look_approved() async throws {
         try await withPerfBook(Self.lookBook([Self.publishedQuote()])) { shop, url in
