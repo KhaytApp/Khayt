@@ -185,10 +185,10 @@ final class InvoiceTests: XCTestCase {
             for case .object(let o) in rows where o["id"] == .string("S-4101") { return o }
             return [:]
         }
-        func draw(_ r: BookReader) async throws -> (html: String, keep: InvoiceQrKeep?) {
+        func draw(_ r: BookReader) async throws -> (html: String, keep: InvoiceQrKeep?, customerMissing: Bool) {
             let drawn = try await r.drawnInvoice(orderId: "S-4101", language: "en")
-            guard case .paper(let doc, _) = drawn.build else { return ("", nil) }
-            return (doc.html, drawn.keep)
+            guard case .paper(let doc, _) = drawn.build else { return ("", nil, false) }
+            return (doc.html, drawn.keep, drawn.customerMissing)
         }
         func image(_ html: String) -> String? {
             html.range(of: "<img src=\"[^\"]+\" width=\"120\"", options: .regularExpression).map { String(html[$0]) }
@@ -247,7 +247,9 @@ final class InvoiceTests: XCTestCase {
         let unknown = try await draw(try shop(away, scope: some))
         XCTAssertNil(unknown.keep)
         XCTAssertNil(image(unknown.html))
-        XCTAssertTrue(unknown.html.contains("customer isn"), "the reason prints in its place")
+        XCTAssertTrue(unknown.customerMissing)
+        XCTAssertFalse(unknown.html.contains("on this iPhone"), "said to the shop, not on the customer's paper")
+        XCTAssertFalse(first.customerMissing)
         // Every customer is here, so that one was deleted: the shop's currency, as the computers say.
         let gone = try await draw(try shop(away))
         XCTAssertNotNil(image(gone.html))
@@ -283,7 +285,7 @@ final class InvoiceTests: XCTestCase {
             return [:]
         }
         let asIs = try job()
-        guard case .paper(let seen, _) = await api.invoice(orderId: "S-4102") else { return XCTFail("no paper") }
+        guard case .paper(let seen, _) = await api.invoice(orderId: "S-4102").build else { return XCTFail("no paper") }
         XCTAssertEqual(try job(), asIs, "looking is no edit")
         let made = await api.invoiceToShare(orderId: "S-4102")
         guard case .paper(let shared, _) = made.build else { return XCTFail("no paper") }

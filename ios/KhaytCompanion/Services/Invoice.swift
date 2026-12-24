@@ -55,6 +55,21 @@ enum InvoiceRefusal: Equatable {
     }
 }
 
+/// An invoice as the page shows it, with what the shop is told above it.
+struct InvoiceShown {
+    let build: InvoiceBuild
+    /// The QR is on this paper and could not be saved on the job.
+    var qrNotKept = false
+    /// No QR: the job's customer is not on this phone.
+    var customerMissing = false
+
+    /// For the shop, never on the paper: that goes to the customer.
+    var warning: String? {
+        if customerMissing { return L10n.tr("invoice.qr_customer_missing") }
+        return qrNotKept ? L10n.tr("invoice.qr_not_kept") : nil
+    }
+}
+
 /// The tax QR an invoice was drawn with, to be written on its job as
 /// `invoiceQr`, and the job it was worked out from.
 struct InvoiceQrKeep: Sendable {
@@ -92,15 +107,15 @@ extension BookReader {
     /// The same, with the tax QR to keep on the job when there is one to keep:
     /// a reader writes nothing itself.
     func drawnInvoice(orderId: String, language: String, proforma: Bool = false,
-                      milestone: String? = nil) async throws -> (build: InvoiceBuild, keep: InvoiceQrKeep?) {
-        var keep: InvoiceQrKeep?
+                      milestone: String? = nil) async throws -> (build: InvoiceBuild, keep: InvoiceQrKeep?, customerMissing: Bool) {
+        var keep: InvoiceQrKeep?, customerMissing = false
         let build = try await assembleInvoice(orderId: orderId, language: language, proforma: proforma,
-                                              milestone: milestone, keep: &keep)
-        return (build, keep)
+                                              milestone: milestone, keep: &keep, customerMissing: &customerMissing)
+        return (build, keep, customerMissing)
     }
 
     private func assembleInvoice(orderId: String, language: String, proforma: Bool, milestone: String?,
-                                 keep: inout InvoiceQrKeep?) async throws -> InvoiceBuild {
+                                 keep: inout InvoiceQrKeep?, customerMissing: inout Bool) async throws -> InvoiceBuild {
         let store = try wholeBook()
         var orders: [JSONValue] = []
         if case .array(let rows)? = store["printLog"] { orders = rows }
@@ -178,13 +193,14 @@ extension BookReader {
             // three apps): the one kept on the job when the paper still says
             // the same, else a new one in riyals, or why there is none.
             // Not asked when the job's customer is one this phone lacks: the
-            // customer may be who says the job's currency.
-            let customerMissing = !holdsAll("clients") && Self.currencyIsUnknown(order, clients: clients)
+            // customer may be who says the job's currency. The paper says only
+            // that the QR could not be made; the page tells the shop why.
+            customerMissing = !holdsAll("clients") && Self.currencyIsUnknown(order, clients: clients)
             let answer = customerMissing ? nil : try? await engine.invoiceQr(
                 order: row, settings: settings, clients: clients, sellerName: sellerName, timestamp: stamp ?? "",
                 total: subtotal + taxTotal, vatAmount: taxTotal)
             if customerMissing {
-                qrProblem = L10n.tr("invoice.qr_customer_missing", language: language)
+                qrProblem = words["inv.qr_failed"] ?? "inv.qr_failed"
             } else if let answer, !answer.ok {
                 qrProblem = answer.missing.map { words[$0] ?? $0 }.joined(separator: " · ")
             } else if let answer, let image = Self.qrImage(answer.text) {

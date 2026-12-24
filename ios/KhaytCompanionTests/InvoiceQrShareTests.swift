@@ -156,6 +156,23 @@ final class InvoiceQrShareTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 1)
     }
 
+    /// A payment recorded while the book comes down after a refused QR: the
+    /// computer's copy is taken, and the payment is named, never dropped quietly.
+    func testAPaymentDuringThePullAfterARefusedQrIsNamed() async throws {
+        _ = try await keepHere()
+        try macHolds(job(rev: 2, ["notes": .string("on the computer")]))
+        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":1,"rev":2}]}"#)]
+        let here = book!
+        StaleMac.whilePulling = {
+            try? here.updateRecord(.test, collection: "printLog", id: "J-1") { $0["paidAmount"] = .number(115) }
+        }
+        let api = client()
+        do { _ = try await api.sendPendingChanges(); XCTFail("a dropped payment must be said") } catch {}
+        XCTAssertNil(StaleMac.whilePulling, "it was recorded during the pull")
+        XCTAssertEqual(api.notKeptNames, ["Signage · Sara"])
+        XCTAssertEqual(try local()["notes"], .string("on the computer"))
+    }
+
     /// A person's change to the same job, made after the QR was kept or
     /// before it, is never dropped quietly: refused on a send, or outranked
     /// by a pull, it is said; at the same rev it still waits.

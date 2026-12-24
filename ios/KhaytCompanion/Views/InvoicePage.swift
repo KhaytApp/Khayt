@@ -15,18 +15,17 @@ struct InvoicePage: View {
         PaperPage(title: L10n.tr(proforma ? "proforma.title" : "invoice.title"),
                   failure: InvoiceRefusal.failed.message,
                   // A proforma has no tax QR, so nothing to keep.
-                  beforeShare: proforma ? nil : {
-                      let made = await api.invoiceToShare(orderId: orderId)
-                      return Self.loaded(made.build, warning: made.qrNotKept ? L10n.tr("invoice.qr_not_kept") : nil)
-                  }) {
-            Self.loaded(await api.invoice(orderId: orderId, proforma: proforma), warning: nil)
+                  beforeShare: proforma ? nil : toShare) {
+            Self.loaded(await api.invoice(orderId: orderId, proforma: proforma))
         }
     }
 
-    private static func loaded(_ build: InvoiceBuild, warning: String?) -> PaperPage.Loaded {
-        switch build {
+    private func toShare() async -> PaperPage.Loaded { Self.loaded(await api.invoiceToShare(orderId: orderId)) }
+
+    private static func loaded(_ shown: InvoiceShown) -> PaperPage.Loaded {
+        switch shown.build {
         case .refused(let why): return .refused(why.message)
-        case .paper(let doc, let filename): return .paper(doc, filename: filename, wholePage: false, warning: warning)
+        case .paper(let doc, let filename): return .paper(doc, filename: filename, wholePage: false, warning: shown.warning)
         }
     }
 }

@@ -916,7 +916,11 @@ actor BookReader {
                         return !(t["collection"] == .string(collection) && t["id"] == .string(id))
                     })
                 }
-                if let mine, let was = row(baseline), Self.onlyTaxQr(mine, from: was) { continue }
+                // Quiet only when the copy replaced, as it is NOW, holds nothing
+                // of a person's either: a payment recorded while the book was
+                // coming down is not in `mine` (Fable, #3595 T1).
+                if let mine, let was = row(baseline), Self.onlyTaxQr(mine, from: was),
+                   now == pulled || now.map({ Self.onlyTaxQr($0, from: was) }) == true { continue }
                 dropped.append(Dropped(key: key, name: Self.recordName(collection, mine ?? pulled ?? row(baseline), id: id),
                                        deleted: gone))
             }
