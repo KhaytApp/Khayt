@@ -339,10 +339,12 @@
   /**
    * Note that the server now holds this device's current version of everything. A send of CHANGES
    * (`opts.changesOnly`) leaves out a copy that won an equal-rev tie here: the server has another copy at
-   * that very rev, so ours never went up and is not "synced" (noteUnsent). A send of the whole book has it.
+   * that very rev, so ours never went up and is not "synced" (noteUnsent). A send of the whole book has it,
+   * and `opts.ties` names those a send of changes did carry (lib/cloud-backend.js): ["collection:id"].
    */
   function markSynced(snapshot, scope, opts) {
     const changesOnly = !!(opts && opts.changesOnly === true);
+    const ties = new Set((opts && Array.isArray(opts.ties) && opts.ties) || []);
     const idx = indexFor(scope);
     if (!idx) return 0;
     let n = 0;
@@ -351,7 +353,7 @@
         if (!rec || typeof rec !== 'object' || typeof rec.id !== 'string') continue;
         const key = coll + ':' + rec.id;
         const e = idx.get(key) || { fp: fingerprint(rec, coll), rev: revOf(rec) };
-        if (changesOnly && e.unsent === revOf(rec)) continue;
+        if (changesOnly && e.unsent === revOf(rec) && !ties.has(key)) continue;
         delete e.unsent;
         if (e.syncedRev !== revOf(rec)) { e.syncedRev = revOf(rec); n++; }
         idx.set(key, e);
@@ -686,6 +688,31 @@
       for (const r of book[coll]) {
         const t = r && theirs.get(r.id);
         if (t && revOf(r) > 0 && revOf(t) === revOf(r) && t.updatedAt !== r.updatedAt && !sameContent(coll, r, t)) out.set(coll + ':' + r.id, revOf(r));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The records of `book` to send although the cloud (`view`) has that very version: ours was saved last, so
+   * it won the tie here and wins it on every device. Never a ledger row, one deleted here, or an id two
+   * records share (either could answer for it, so it would go up again with every send).
+   * → [{ collection, record }]. After the send the cloud has this copy, so it is never sent twice.
+   */
+  function tiesToSend(book, view, opts) {
+    const won = unsentTies(book, view);
+    if (!won.size) return [];
+    const leave = new Set((opts && opts.appendOnly) || NEVER_DELETED);
+    const gone = new Set(((book && book.tombstones) || []).filter((t) => t && t.collection).map((t) => t.collection + ':' + t.id));
+    const out = [];
+    for (const coll of arrayCollections(view)) {
+      if (leave.has(coll) || !Array.isArray(book[coll])) continue;
+      const theirs = new Map(view[coll].filter((x) => x && typeof x.id === 'string').map((x) => [x.id, x]));
+      const times = new Map();
+      for (const x of book[coll]) if (x) times.set(x.id, (times.get(x.id) || 0) + 1);
+      for (const rec of book[coll]) {
+        const k = rec && coll + ':' + rec.id;
+        if (rec && won.has(k) && times.get(rec.id) === 1 && !gone.has(k) && String(rec.updatedAt || '') > String(theirs.get(rec.id).updatedAt || '')) out.push({ collection: coll, record: rec });
       }
     }
     return out;
@@ -1347,6 +1374,7 @@
     // Settle equal-rev ties by stamping (see the tie branch). Off unless the host knows every
     // device in the shop stamps; off, the result and the book are exactly what they were.
     const stampTies = opts.stampTies === true;
+    const winnerSends = opts.winnerSends === true;
     // {"collection:id": rev}: what the host's retained server copy held, for records the index has no
     // baseline for (see remote_over_local_edit). Absent: as before.
     const baseRevs = opts && opts.baseRevs && typeof opts.baseRevs === 'object' ? opts.baseRevs : null;
@@ -1361,10 +1389,13 @@
       const lost = coll === 'printLog' && (saysReplaced || opts.saysTaken === true) ? moneyTaken(ours, theirs) : null;
       return lost ? { own: true, key: lost.key, money: lost.money } : null;
     };
-    const replacedConflict = (coll, ours, theirs) => {
+    const replacedConflict = (coll, ours, theirs, tied) => {
       if (!saysReplaced) return null;
       const k = coll + ':' + theirs.id;
-      const base = baseRevs && typeof baseRevs[k] === 'number' ? baseRevs[k] : syncedRevOf(coll, theirs.id, scope);
+      let base = baseRevs && typeof baseRevs[k] === 'number' ? baseRevs[k] : syncedRevOf(coll, theirs.id, scope);
+      // Two edits at one rev were both made on the rev before it, whatever is remembered: a tie an older Khayt
+      // left behind is replaced now, so it is named now.
+      if (tied) base = Math.min(base === null || base === undefined ? Infinity : base, revOf(theirs) - 1);
       const lost = replacedByOurs(ours, theirs, { collection: coll, base, held: wasHeld(coll, theirs, scope) });
       return lost ? { collection: coll, id: theirs.id, kind: 'ours_over_incoming', localRev: revOf(ours), incomingRev: revOf(theirs),
         tookIncoming: false, discarded: theirs, discardedSide: 'incoming', key: lost.key, money: lost.money } : null;
@@ -1545,7 +1576,7 @@
             : fingerprint(incoming, coll) > fingerprint(arr[i], coll);
           const before = arr[i];   // this device's copy, kept for the report if the tie takes the other
           // Read before anything is stamped below: a stamp moves the baseline it is judged by.
-          const tieLost = takeIncoming ? null : replacedConflict(coll, before, incoming);
+          const tieLost = takeIncoming ? null : replacedConflict(coll, before, incoming, winnerSends && inT !== curT);
           if (takeIncoming) noteTaken(coll, before);
           if (stampTies) {
             // SETTLING A TIE IS AN EDIT MADE ON TOP OF THE INCOMING COPY (opts.stampTies, Dec 2026).
@@ -1574,6 +1605,17 @@
             result.stamped.push({ collection: coll, id: incoming.id, rev: inRev + 1, baseRev: inRev, kept: takeIncoming ? 'incoming' : 'local' });
           }
           else if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope); }
+          else if (winnerSends && inT !== curT) {
+            // OURS WON, SO OURS GOES UP (opts.winnerSends, Dec 24). Nothing sent a copy at the version the cloud
+            // already has, so each device kept its own until the job was edited again, and then one of them lost it.
+            // It goes up AS IT IS, at the same version: every device, an older app too, takes the copy saved last at
+            // an equal version. NEVER RAISED here: a device on an older app that has not pulled yet would make its
+            // next edit at that very raised version, win the tie on its own screen, and never send it. A payment
+            // was lost that way without a word (stampTies above is gated for the same reason).
+            // The host sends it (lib/cloud-backend.js, tiesToSend); it is not "synced" until then.
+            result.skipped++; noteUnsent(coll, arr[i], scope);
+            (result.resend || (result.resend = [])).push({ collection: coll, id: incoming.id, rev: inRev });
+          }
           // Saved at the same moment: one edit, whose fields an app version tidied. Not an edit left unsent.
           else { result.skipped++; if (inT !== curT) noteUnsent(coll, arr[i], scope); }
           // A tie that TOOK the incoming copy cost this device its own edit: say so, with the copy
@@ -1584,8 +1626,8 @@
           result.conflicts.push(takeIncoming
             ? { collection: coll, id: incoming.id, rev: inRev, tookIncoming: true, kind: 'tie_over_local_edit',
                 localRev: inRev, incomingRev: inRev, discarded: before, ...(takenConflict(coll, before, incoming) || {}) }
-            // `apart`: not stamped, so ours stays here and theirs in the cloud until the record is edited again.
-            : Object.assign({ collection: coll, id: incoming.id, rev: inRev, tookIncoming: false }, tieLost ? Object.assign(tieLost, stampTies || inT === curT ? {} : { apart: true }) : {}));
+            // `apart`: not sent (no rule above), so ours stays here and theirs in the cloud until the record is edited again.
+            : Object.assign({ collection: coll, id: incoming.id, rev: inRev, tookIncoming: false }, tieLost ? Object.assign(tieLost, stampTies || winnerSends || inT === curT ? {} : { apart: true }) : {}));
         } else if (derivedWins(coll, incoming, arr[i])) {
           // The same content, read by a later reader (or, read alike, the one
           // every device picks): take it quietly. Not a conflict and not a
@@ -1865,7 +1907,7 @@
     STAMPS_TIES: true,
     markSynced,
     summarizeOverwrittenEdits, lossesFromConflicts,
-    refusedByDelete, replacedOverWifi, replacedByOurs, missingMoney, moneyTaken, stillTaken, unsentTies, noticeName, summarizeReplacedByOurs,
+    refusedByDelete, replacedOverWifi, replacedByOurs, missingMoney, moneyTaken, stillTaken, unsentTies, tiesToSend, noticeName, summarizeReplacedByOurs,
     syncedRevOf,
     summarizeDiscardedEdits,
     maxCursor,

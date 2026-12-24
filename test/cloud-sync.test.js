@@ -470,15 +470,16 @@ for (const [label, extra, stamps] of [
   ['tieStamp absent', {}, false],
   ['tieStamp "true" (a string, not true)', { tieStamp: 'true' }, false],
 ]) {
-  test(`pullMerge, a tie this device wins locally, reply with ${label}: ${stamps ? 'stamped rev + 1 and SAVED' : 'kept as it is, nothing saved'}`, async () => {
+  test(`pullMerge, a tie this device wins locally, reply with ${label}: ${stamps ? 'stamped rev + 1' : 'its version stands'}, and SAVED so it is sent`, async () => {
     const { deps, calls, getState } = makeDeps({ initialState: clone(TIE_LOCAL) });
     deps.pull = async () => Object.assign({ ok: true, store: clone(TIE_SERVER), rev: 5 }, extra);
     sync.configure(deps);
     const r = await sync.pullMerge();
     assert.equal(r.ok, true);
     assert.equal(getState().clients[0].name, 'Local', 'the newer local copy wins the tie either way');
+    // Without the reply's word it goes up as it is (lib/sync.js winnerSends), never a version up.
     assert.equal(getState().clients[0].rev, stamps ? 3 : 2);
-    assert.equal(calls.saved, stamps ? 1 : 0, stamps ? 'a stamp is a change: saved' : 'off: as without the gate, nothing saved');
+    assert.equal(calls.saved, 1, 'a change to send: saved');
   });
 }
 

@@ -51,6 +51,11 @@ test('the vectors, pinned by hand', () => {
   assert.deepEqual([loc.on.record.rev, loc.on.applied, loc.on.skipped], [9, 1, 0], 'on: kept at rev + 1 and counted, so a host writes and sends it');
   assert.equal(loc.on.record.paidAmount, 300);
   assert.equal(loc.on.stamped[0].kept, 'local');
+  assert.equal(loc.winnerSends.record.rev, 8, 'winnerSends: goes up as it is, never a version up');
+  assert.deepEqual([loc.winnerSends.applied, loc.winnerSends.resend], [0, [{ collection: 'printLog', id: 'J1', rev: 8 }]]);
+  assert.deepEqual([inc.winnerSends.record.rev, inc.winnerSends.resend], [8, []], 'the losing side has nothing to send');
+  assert.deepEqual(at('equal updatedAt').winnerSends.resend, [], 'one moment, one edit: nobody sends');
+  assert.deepEqual(V.tiesToSend.map((c) => c.send), [['printLog:J1'], [], [], [], [], [], [], [], []], V.tiesToSend.map((c) => c.name).join(' | '));
   for (const start of ['a HIGHER incoming rev', 'a LOWER incoming rev', 'derivedWins', 'the same content at the same rev']) {
     const e = at(start);
     assert.deepEqual(e.on.record, e.off.record, start + ': never stamped');
@@ -215,7 +220,9 @@ async function twoDesktops({ shopSaysStamp, mStamps, lStamps }) {
   const dev = (stamps) => {
     const renderer = load(ENGINE), main = load(ENGINE);
     const inbox = () => { global.KhaytSync = renderer; return load(INBOX); };
-    const backend = createCloudBackend({ transport: (r) => server.handle(r), crypto: sc3, shopId: 'shop', getDek: () => dek, sync: main, deltaWrites: true });
+    const backend = createCloudBackend({ transport: (r) => server.handle(r), crypto: sc3, shopId: 'shop', getDek: () => dek, deltaWrites: true,
+      // An app from before the stamp does not send a copy that won a tie either (lib/sync.js tiesToSend).
+      sync: stamps ? main : Object.assign({}, main, { tiesToSend: undefined }) });
     const d = { store: { printLog: [], tombstones: [] } };
     d.save = () => at(() => renderer.stampChanges(d.store));
     d.pullMerge = async () => {

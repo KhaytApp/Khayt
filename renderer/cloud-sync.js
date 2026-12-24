@@ -294,8 +294,8 @@
         // so it neither travels nor churns a fingerprint.
         try {
           if (global.KhaytSync && global.KhaytSync.markSynced) {
-            // Changes only (lib/cloud-backend.js pushDelta): a copy that won a tie here was not among them.
-            global.KhaytSync.markSynced(withoutHeldBack(deps.buildSnapshot()), undefined, { changesOnly: r.delta === true || r.noop === true });
+            // Changes only (lib/cloud-backend.js pushDelta): of the copies that won a tie here, `ties` were among them.
+            global.KhaytSync.markSynced(withoutHeldBack(deps.buildSnapshot()), undefined, { changesOnly: r.delta === true || r.noop === true, ties: r.ties });
           }
         } catch (e) { /* the baseline is an aid to reporting, never a reason to fail a push */ }
         if (!heldBack.size && typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
@@ -445,7 +445,7 @@
     // no longer consulted: the list is the module's, which is the only way two
     // hosts cannot disagree about which collections are ledgers.
     // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
-    const merged = global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true },
+    const merged = global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true, winnerSends: true },
       r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {}));
     // Stock records from another device the ledger door left out (Mac audit M3, #3220 review): the rest
     // merged; the host says so (each record once per session, as every round pulls the whole book).
@@ -514,7 +514,8 @@
     // well as the side it took, so a stamp is never "nothing changed": it is saved and re-pushed.
     // Nothing changed: nothing to save, and nothing to commit (#3091 review). The pull stays
     // pending until a later pull's commit or a push keeps the view.
-    if (!merged.applied && !merged.removed && !merged.recorded) return { ok: true, rev: r.rev, merged, unchanged: true };
+    // A copy that won a tie goes up (`resend`): the pull is committed below, or the push would not send it.
+    if (!merged.applied && !merged.removed && !merged.recorded && !(merged.resend || []).length) return { ok: true, rev: r.rev, merged, unchanged: true };
     deps.applySnapshot(local);
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
