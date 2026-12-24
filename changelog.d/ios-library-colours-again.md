@@ -1,0 +1,1 @@
+- **iPhone: when a computer reads a model's colours again, the phone's library shows the new colours and filament swaps straight away.** It could keep the old ones until its next full sync.

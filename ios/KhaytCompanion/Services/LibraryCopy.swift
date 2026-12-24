@@ -124,6 +124,27 @@ enum LibraryCopy {
         return ids
     }
 
+    /// `rows` without the models that a change brings again at the revision held
+    /// here. A computer that reads a model's colours again sends it at the same
+    /// revision. The sync's rule sees that as a re-read only between two whole
+    /// records: beside this cut-down one it is a tie, and the old colours could
+    /// win. Nothing is edited here, so the incoming record is always the one.
+    static func givingWay(_ rows: [JSONValue], to payloads: [[String: JSONValue]]) -> [JSONValue] {
+        var incoming: [String: Set<Double>] = [:]
+        for payload in payloads {
+            guard case .array(let deltas)? = payload["deltas"] else { continue }
+            for case .object(let d) in deltas where d["collection"] == .string("printFiles") {
+                if case .object(let r)? = d["record"], case .string(let id)? = r["id"] {
+                    incoming[id, default: []].insert(BookReader.rev(r))
+                }
+            }
+        }
+        return rows.filter {
+            guard case .object(let held) = $0, let id = id($0) else { return true }
+            return incoming[id]?.contains(BookReader.rev(held)) != true
+        }
+    }
+
     /// `rows` with the touched models as they are now: each where it stood,
     /// the deleted ones gone, the new ones at the end.
     static func merged(_ rows: [JSONValue], touched: Set<String>, after: [JSONValue]) -> [JSONValue] {

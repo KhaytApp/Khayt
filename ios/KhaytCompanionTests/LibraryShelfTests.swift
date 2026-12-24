@@ -178,6 +178,39 @@ final class LibraryShelfTests: XCTestCase {
         XCTAssertEqual(now.count, 59, "one added, one deleted, one archived")
     }
 
+    /// A computer reads a model's colours again and sends it at the revision
+    /// this phone holds. Whichever way the texts compare, the new ones show.
+    func testColoursReadAgainAtTheSameRevisionReplaceTheOldOnes() async throws {
+        let engine = try KhaytEngine()
+        for (old, new) in [("#111111", "#EEEEEE"), ("#EEEEEE", "#111111")] {
+            func model(_ colour: String, swaps: Int, reader: Int) -> String {
+                #"{"id":"PF-1","rev":5,"updatedAt":"2026-12-01T00:00:00Z","name":"Vase","colors":["\#(colour)"],"swapCount":\#(swaps),"swapsKnown":true,"coloursReader":\#(reader),"notes":"kept on the computer"}"#
+            }
+            let held = LibraryCopy.slimAll(.array([.object(try payload(model(old, swaps: 0, reader: 1)))]))
+            try book.replaceLibrary(held + [Self.row(2)])
+            try await CloudSync.foldLibrary([try payload(#"{"deltas":[{"collection":"printFiles","record":\#(model(new, swaps: 2, reader: 2))}]}"#)],
+                                            into: book, engine: engine)
+            let now = try XCTUnwrap(book.library())
+            XCTAssertEqual(now.count, 2)
+            guard case .object(let vase)? = now.first else { return XCTFail("the model keeps its place") }
+            XCTAssertEqual(vase["colors"], .array([.string(new)]))
+            XCTAssertEqual(vase["swapCount"], .number(2))
+        }
+    }
+
+    /// An older copy still loses, and one deleted after it came is gone.
+    func testOnlyTheSameRevisionGivesWay() async throws {
+        let engine = try KhaytEngine()
+        try book.replaceLibrary([Self.row(1, name: "Ours", rev: 5), Self.row(2, rev: 5)])
+        try await CloudSync.foldLibrary([try payload(#"""
+        {"deltas":[{"collection":"printFiles","record":{"id":"PF-1","rev":4,"name":"Older"}},
+                   {"collection":"printFiles","record":{"id":"PF-2","rev":5,"name":"Again"}}],
+         "tombstones":[{"collection":"printFiles","id":"PF-2","rev":6,"deletedAt":"2026-12-01T00:00:00Z"}]}
+        """#)], into: book, engine: engine)
+        let now = try XCTUnwrap(book.library())
+        XCTAssertEqual(now, LibraryCopy.slimAll(.array([Self.row(1, name: "Ours", rev: 5)])))
+    }
+
     // MARK: - A new version of the copy
 
     /// The copy the last version wrote, under its own name.
