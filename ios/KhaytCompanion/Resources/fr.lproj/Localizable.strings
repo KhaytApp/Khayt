@@ -1438,6 +1438,7 @@
 "store.paid_not_q" = "Indiquer que cette commande n’a pas été payée ?";
 "store.paid_not_body" = "Khayt traitera la commande comme impayée et proposera à nouveau les relances, le lien de paiement et la facture.";
 "store.ask_owner" = "Demandez au propriétaire de répondre à cette question.";
+"store.on_computer" = "Le registre de l’atelier n’est pas sur ce téléphone. Faites-le sur l’ordinateur.";
 "order.new.hint.client" = "Choisissez ou saisissez un nom";
 "order.new.hint.project" = "Qu’est-ce que c’est ? ex. le nom de la pièce";
 "order.new.hint.material" = "ex. PLA, noir";

@@ -1438,6 +1438,7 @@
 "store.paid_not_q" = "Diese Bestellung als nicht bezahlt angeben?";
 "store.paid_not_body" = "Khayt behandelt den Auftrag als unbezahlt und bietet Erinnerungen, den Zahlungslink und die Rechnung wieder an.";
 "store.ask_owner" = "Bitte den Inhaber, das zu beantworten.";
+"store.on_computer" = "Das Buch der Werkstatt ist nicht auf diesem Telefon. Erledigen Sie das am Computer.";
 "order.new.hint.client" = "Auswählen oder Namen eingeben";
 "order.new.hint.project" = "Was ist es? z. B. ein Teilename";
 "order.new.hint.material" = "z. B. PLA, schwarz";

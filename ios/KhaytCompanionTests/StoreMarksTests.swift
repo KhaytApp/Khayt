@@ -299,7 +299,7 @@ final class StoreMarksTests: XCTestCase {
             StoreMac.orders = answer
             for act in [StorePaymentAnswer.Act.reminder, .invoice, .webhook, .followUp] {
                 let gate = await api.storeGate(orderId: "J-1", act: act)
-                XCTAssertEqual(gate, allowed ? .allow : .refuse(L10n.tr("reversal.needs_book")), "\(answer ?? "no answer") \(act)")
+                XCTAssertEqual(gate, allowed ? .allow : .refuse(L10n.tr("store.on_computer")), "\(answer ?? "no answer") \(act)")
             }
         }
         // Found, and paid at the store: the shared rule's own answer.
@@ -312,7 +312,7 @@ final class StoreMarksTests: XCTestCase {
     func testWithoutABookTheAnswerIsGivenElsewhere() throws {
         let said = StoreSaid(job(["storePaidUnknown": .bool(true)]))
         let bare = KhaytAPIClient(settings: ConnectionSettings(), book: CompanionBook(directory: dir))
-        XCTAssertEqual(bare.storeAnswerElsewhere(said), L10n.tr("reversal.needs_book"))
+        XCTAssertEqual(bare.storeAnswerElsewhere(said), L10n.tr("store.on_computer"))
         XCTAssertNil(bare.storeAnswerElsewhere(StoreSaid(job(["storePaymentState": .string("refunded")]))), "nothing waits")
         let owner = try api(job(["storePaidUnknown": .bool(true)]))
         XCTAssertNil(owner.storeAnswerElsewhere(said), "asked here")

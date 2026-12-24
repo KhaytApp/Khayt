@@ -1438,6 +1438,7 @@
 "store.paid_not_q" = "确认此订单未付款？";
 "store.paid_not_body" = "Khayt 会将此订单视为未付款，并重新提供提醒、付款链接和发票。";
 "store.ask_owner" = "请让店主来回答此问题。";
+"store.on_computer" = "此手机上没有工坊账本。请在电脑上操作。";
 "order.new.hint.client" = "选择或输入名称";
 "order.new.hint.project" = "做什么？例如零件名称";
 "order.new.hint.material" = "例如 PLA，黑色";

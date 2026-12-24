@@ -1438,6 +1438,7 @@
 "store.paid_not_q" = "この注文を未払いにしますか？";
 "store.paid_not_body" = "Khaytはこのジョブを未払いとして扱い、リマインダー、支払いリンク、請求書を再び使えるようにします。";
 "store.ask_owner" = "オーナーに回答を依頼してください。";
+"store.on_computer" = "この iPhone には工房の帳簿がありません。コンピュータで行ってください。";
 "order.new.hint.client" = "選ぶか名前を入力";
 "order.new.hint.project" = "何を作る？例：部品名";
 "order.new.hint.material" = "例：PLA、黒";

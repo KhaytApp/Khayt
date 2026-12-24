@@ -1438,6 +1438,7 @@
 "store.paid_not_q" = "Informar que este pedido não foi pago?";
 "store.paid_not_body" = "O Khayt tratará o trabalho como não pago e voltará a oferecer lembretes, o link de pagamento e a fatura.";
 "store.ask_owner" = "Peça ao proprietário que responda a isto.";
+"store.on_computer" = "Este telefone não tem o livro da oficina. Faça isso no computador.";
 "order.new.hint.client" = "Escolha ou digite um nome";
 "order.new.hint.project" = "O que é? ex.: o nome da peça";
 "order.new.hint.material" = "ex.: PLA, preto";

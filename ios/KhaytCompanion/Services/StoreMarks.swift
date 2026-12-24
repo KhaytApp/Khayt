@@ -86,7 +86,7 @@ extension KhaytAPIClient {
     }
 
     /// Without a book and without the job: nobody is asked for its money.
-    static var storeUnknown: StoreGate { .refuse(L10n.tr("reversal.needs_book")) }
+    static var storeUnknown: StoreGate { .refuse(L10n.tr("store.on_computer")) }
 
     /// "It wasn't paid" (Figma 613:3): the store's mark goes, by the shared rule
     /// the desktop and the Mac use. The rule reads the job as it is when it is
@@ -108,7 +108,7 @@ extension KhaytAPIClient {
     func storeAnswerElsewhere(_ said: StoreSaid?) -> String? {
         guard said?.waits == true else { return nil }
         if !mayWriteBook { return L10n.tr("store.ask_owner") }
-        return book?.exists == true ? nil : L10n.tr("reversal.needs_book")
+        return book?.exists == true ? nil : L10n.tr("store.on_computer")
     }
 
     /// Before `act` on this job. Without a book, what the computer sends of it
