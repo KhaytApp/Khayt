@@ -195,6 +195,21 @@ async function refuseInvoiceWithoutNumber(order, { quiet = false } = {}) {
   return true;
 }
 
+/**
+ * A job whose price nobody has set (lib/part-from-print-file.js priceNeeded) sends no invoice, link or
+ * quote: true when refused, and the shop is told which parts have no cost.
+ */
+function refuseWithoutPrice(order, { quiet = false } = {}) {
+  const needed = typeof KhaytPartFromPrintFile !== 'undefined' ? KhaytPartFromPrintFile.priceNeeded(order) : null;
+  if (!needed) return false;
+  if (!quiet && typeof toast === 'function') toast(priceNeededText(order, needed), 'warning', 9000);
+  return true;
+}
+function priceNeededText(order, needed) {
+  const project = order.project || jobRef(order);
+  return needed.parts.length ? t('job.price_to_set', { project, parts: needed.parts.join(', ') }) : t('job.price_to_set_bare', { project });
+}
+
 function stampIssuedInvoice(order) {
   if (!order) return;
   // lib/order-new.js stampIssued: the buyer only from a customer FOUND, never an empty one that would
@@ -349,7 +364,7 @@ function approveQuote(orderId) {
   const order = printLog.find(o => o.id === orderId);
   // Only a quote is approved: a repeat (a double click, a stale button) on
   // a job that already moved on changes nothing.
-  if (!order || order.status !== 'quote') return;
+  if (!order || order.status !== 'quote' || refuseWithoutPrice(order)) return;
   order.status = 'pending';
   order.quoteAcceptedAt = localDateStr();
   // Numbered by main once this approval is saved (ensureNumberOnDisk, #3166 review); without main, here.
@@ -898,6 +913,7 @@ function reminderMessage(order, client) {
 async function sendQuoteFollowUp(orderId, opts = {}) {
   const order = printLog.find(o => o.id === orderId);
   if (!order || order.status !== 'quote') return false;
+  if (refuseWithoutPrice(order, { quiet: opts.silent === true })) return false;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const phone = (client?.phone || '').replace(/\D/g, '');
   if (!phone) {
@@ -1139,6 +1155,11 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // single tax invoice stays the job's; a milestone never takes an invoice
   // number or a ZATCA QR. lib/invoice-document.js prints it as one line.
   const milestone = proforma && opts.milestone ? opts.milestone : null;
+  if (refuseWithoutPrice(order, { quiet: opts.quiet === true })) {
+    const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
+    if (area) area.innerHTML = '';
+    return false;
+  }
   if (!proforma && await refuseInvoiceWithoutNumber(order, { quiet: opts.quiet === true })) {
     const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
     if (area) area.innerHTML = '';
@@ -1282,7 +1303,7 @@ async function generateProformaInvoice(orderId) {
   // job's id under "No." — the same paper the Mac prints. This used to render
   // a full tax invoice and then patch its DOM, which left the ZATCA QR and the
   // invoice number on a document that is neither.
-  await renderInvoiceForOrder(order, { proforma: true });
+  if (await renderInvoiceForOrder(order, { proforma: true }) === false) return;
   window.print();
 }
 
@@ -1993,7 +2014,7 @@ function generateDeliveryNote(id) {
 /* --- extracted 18489-18502 --- */
 async function generateMilestoneInvoice(orderId, milestone) {
   const order = printLog.find(o => o.id === orderId);
-  if (!order || !milestone) return;
+  if (!order || !milestone || refuseWithoutPrice(order)) return;
   // A PROFORMA, one line (Turki, Nov 2026). This printed a tax invoice under
   // the job's own number, listing every part at full price above the smaller
   // milestone total, with a ZATCA QR for an amount that was never the
@@ -2138,6 +2159,8 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     openQuoteRevisionsModal,
     exportInvoicePDF,
     refuseInvoiceWithoutNumber,
+    refuseWithoutPrice,
+    priceNeededText,
     shareInvoiceWhatsApp,
     sendStatusWhatsApp,
     sendPaymentReminder,

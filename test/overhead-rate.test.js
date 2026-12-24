@@ -363,6 +363,7 @@ test('the Electron calculator\'s real logPrint hands the job the rate the screen
   const src = fnSource('renderer/order-flows.js', 'logPrintOnce');
   // Save reads a Duplicate's carried notes through copyCarryFor (#3373); none held here.
   ctx.pendingCopyCarry = null;
+  ctx.freeReprintInCart = () => false; // no reprint in the cart
   vm.runInContext(fnSource('renderer/order-flows.js', 'copyCarryFor') + '\n'
     + (src.startsWith('async ') ? src : 'async ' + src) + '\nglobalThis.logPrint = logPrintOnce;', ctx);
   await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);

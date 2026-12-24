@@ -1051,6 +1051,8 @@ actor BookReader {
         return parts.isEmpty ? id : parts.joined(separator: " · ")
     }
 
+    /// The rev each edit started from: noted before, else the baseline's. None for a record the
+    /// baseline never had: this phone made it.
     nonisolated static func baseRevs(of outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                      held: [String: Double]) -> [String: Double] {
         var out: [String: Double] = [:]
@@ -1060,7 +1062,10 @@ actor BookReader {
             if let rev = held[key] { out[key] = rev; continue }
             guard case .array(let rows)? = baseline[collection] else { continue }
             for case .object(let row) in rows where row["id"] == .string(id) {
-                if case .number(let rev)? = row["rev"], rev.isFinite { out[key] = rev }
+                // A record saved before records had a rev is at 0, as `lib/sync.js revOf` reads it. Left
+                // unnoted, its edit took the base from the copy the next pull brought, looked made
+                // from it, and replaced it (a payment the computer took).
+                if case .number(let rev)? = row["rev"], rev.isFinite, rev > 0 { out[key] = rev } else { out[key] = 0 }
                 break
             }
         }
