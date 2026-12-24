@@ -34,6 +34,9 @@
  */
 (function (global) {
 
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
+  const shownMaterial = (m) => (global.KhaytMaterialWords || require('./material-words.js')).shown(m);
+
   const num = (v) => {
     const n = Number(v);
     return Number.isFinite(n) && n > 0 ? n : 0;
@@ -68,7 +71,7 @@
     // Distinct, in the order the shop listed them: a multi-part product can mix,
     // and "PETG, TPU" is what someone packing it needs to read.
     const material = [...new Set(parts
-      .map((p) => String((p && p.material) || '').trim())
+      .map((p) => String(shownMaterial(p && p.material) || '').trim())
       .filter(Boolean))].join(', ');
 
     return {

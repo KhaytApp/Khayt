@@ -1,0 +1,38 @@
+'use strict';
+/**
+ * "PLA Black ⚠": up to 4.17.2 the calculator saved its spool list's low-stock sign with a part's material, and invoices
+ * printed it. Nothing shows, prints or sends it any more, and new parts are saved without it. The record itself stays.
+ */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const W = require('../lib/material-words.js');
+const V = require('./fixtures/material-words-vectors.json');
+const { run } = require('../scripts/write-material-words-vectors.js');
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+
+test('the shared cases', () => {
+  assert.ok(V.shown.length >= 14);
+  for (const c of V.shown) assert.equal(W.shown(c.material), c.want, c.why);
+});
+
+test('the REST list, an app connected to the shop and the CSV don\'t carry the sign', () => {
+  assert.deepEqual(run.list(V.job), 'PLA Black, PETG');
+  assert.deepEqual(run.connected(V.job), 'PLA Black, PETG');
+  assert.ok(!JSON.stringify(run.csv(V.job)).includes('\u26a0'));
+  assert.ok(JSON.stringify(V.job).includes('\u26a0'), 'the record keeps what it has');
+});
+
+test('the calculator saves the spool\'s own name, not the text of its list', () => {
+  const b = read('renderer/build.js');
+  assert.match(b, /material: +opt\?\.dataset\?\.material \?\?/);
+  assert.match(b, /data-material="\$\{escapeHtml\(item\.material \|\| ''\)\}"/);
+});
+
+test('every document and page asks for the shown form', () => {
+  for (const f of ['lib/invoice-document.js', 'lib/shop-documents.js', 'lib/lan-order-page.js', 'lib/lan-quote-page.js', 'lib/quote-pay-link.js', 'lib/report-records.js', 'renderer/labels.js', 'renderer/job-sheet.js']) {
+    const bare = read(f).split('\n').filter((l) => /\b(p|part|o|order|log)\??\.material\b/.test(l) && !/shownMaterial|\/\/|\* /.test(l));
+    assert.deepEqual(bare, [], f);
+  }
+});

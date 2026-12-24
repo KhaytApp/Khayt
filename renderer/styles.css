@@ -6390,7 +6390,7 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .pf-facts-line { display: grid; grid-template-columns: 132px 1fr; column-gap: 12px; font-size: var(--fs-meta, 12px); line-height: 1.7; }
 .pf-facts-label { color: var(--ink-3, var(--text-muted)); font-weight: 500; }
 .pf-facts-value { color: var(--ink, var(--text)); overflow-wrap: anywhere; }
-.pf-facts-dim .pf-facts-value { color: var(--ink-4, var(--text-muted)); }
+.pf-facts-dim .pf-facts-value { color: var(--ink-3, var(--text-muted)); }
 .pf-facts-note { font-size: var(--fs-meta, 12px); color: var(--ink-3, var(--text-muted)); }
 
 /* ── The next 48 hours on the machines (renderer/machine-band-view.js; Figma 170:151) ──────────
@@ -6400,11 +6400,11 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .machine-band .mb-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
 .machine-band .mb-title { font-weight: 600; font-size: 15px; color: var(--ink, var(--text)); }
 .machine-band .mb-muted { font-size: var(--fs-meta, 12px); color: var(--ink-3, var(--text-muted)); }
-.machine-band .mb-faint { color: var(--ink-4, var(--text-muted)); }
+.machine-band .mb-faint { color: var(--ink-3, var(--text-muted)); }
 .machine-band .mb-ruler, .machine-band .mb-row { display: grid; grid-template-columns: 168px 1fr 152px; column-gap: 10px; }
 .machine-band .mb-compact .mb-row { grid-template-columns: 126px 1fr 104px; }
 .machine-band .mb-ruler-track { position: relative; height: 16px; }
-.machine-band .mb-tick { position: absolute; transform: translateX(-50%); font: 500 10px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-4, var(--text-muted)); font-variant-numeric: tabular-nums; }
+.machine-band .mb-tick { position: absolute; transform: translateX(-50%); font: 500 10px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-3, var(--text-muted)); font-variant-numeric: tabular-nums; }
 [dir="rtl"] .machine-band .mb-tick { transform: translateX(50%); }
 .machine-band .mb-rows { display: flex; flex-direction: column; gap: 8px; }
 .machine-band .mb-rows.mb-compact { gap: 4px; }

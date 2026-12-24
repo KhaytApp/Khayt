@@ -166,8 +166,11 @@ function asking(o, items, over = {}) {
       if (pay) order.portalPayments = [{ key: PO.portalPaymentQuestion(list, token, { ...order, portalPayments: [] }, {}) && 'k', amount: pay.amount }];
     },
   }, over);
+  Object.assign(w, { payStatus: () => 'unpaid', orderOwedBase: () => 10, fmtPrice: (n) => `${n} SAR`, fmtCount: String, buildExportPayload: () => ({ printLog: w.printLog }) });
+  s.backups = [];
+  w.hubAPI.writeBackup = async (json, o) => { s.backups.push([JSON.parse(json).printLog.length, plain(o)]); return '/b/pre-wipe-1.json'; };
   w.hubAPI.cloudPublishedList = async () => { s.looks += 1; return typeof items === 'function' ? items(s) : { ok: true, items }; };
-  vm.runInContext(answers + cutFn(intJs, 'clearAllLogs'), w);
+  vm.runInContext(answers + cutFn(intJs, 'clearAllCounts') + cutFn(intJs, 'clearAllLogs'), w);
   return s;
 }
 
@@ -232,7 +235,7 @@ for (const how of ['pruneArchivedOrders', 'clearAllLogs']) {
     assert.equal(s.looks, 1);
     assert.deepEqual(s.w.printLog.map((o) => o.id), ['A', 'B']);
     assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokC', 'tokD']);
-    assert.equal(s.said.at(-1), 'oe.kept_answered:2');
+    assert.ok(s.said.includes('oe.kept_answered:2'));
   });
 }
 test('"Clear all" takes every page down, and leaves a job that came in meanwhile', async () => {
@@ -251,4 +254,42 @@ test('"Prune archived jobs": a job sync changed or un-archived while the cloud w
   await s.w.pruneArchivedOrders(); for (let i = 0; i < 6; i++) await tick();
   assert.deepEqual(s.w.printLog.map((o) => o.id), ['A', 'B']);
   assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokC']);
+});
+
+test('"Delete all jobs" says what goes, saves and checks a backup first, and names it', async () => {
+  const s = asking({ orders: [quote({ status: 'pending', invoiceNumber: 'INV-1', paymentLog: [{ amount: 5 }, { amount: -5 }] }), quote({ id: 'Q2' })] }, []);
+  let asked = null, words = [];
+  s.w.confirmModal = async (m, o) => { asked = [m, plain(o)]; return true; };
+  s.w.t = (k, v) => { words.push([k, plain(v || null)]); return k; };
+  await s.w.clearAllLogs(); await tick();
+  assert.equal(asked[0], 'log.clear_q\n\nlog.clear_counts\n\nlog.clear_backup_first');
+  assert.equal(asked[1].focusCancel, true);
+  assert.deepEqual(words.find((x) => x[0] === 'log.clear_counts')[1], { jobs: '2', invoices: '1', payments: '1', unpaid: '10 SAR (1)' });
+  assert.deepEqual(s.backups, [[2, { kind: 'pre-clear' }]]);
+  assert.deepEqual(words.at(-1), ['log.cleared', { file: '/b/pre-wipe-1.json' }]);
+  assert.equal(s.w.printLog.length, 0);
+});
+for (const [why, answer] of [['refused', async () => ({ ok: false, error: 'disk_low' })], ['an old copy kept', async () => ({ ok: true, kept: true, path: '/b/x' })], ['thrown', async () => { throw new Error('x'); }], ['no answer', async () => undefined]]) {
+  test(`"Delete all jobs", the backup ${why}: nothing is deleted, no page comes down`, async () => {
+    const s = asking({ orders: [quote()] }, []);
+    s.w.hubAPI.writeBackup = answer;
+    await s.w.clearAllLogs(); await tick();
+    assert.deepEqual([s.w.printLog.length, s.asked.length, s.w.saves, s.said.at(-1)], [1, 0, 0, 'log.clear_failed']);
+  });
+}
+test('"Delete all jobs": the owner only, and a job that changed while the backup was written stays', async () => {
+  const s = asking({ orders: [quote()] }, [], { currentOperatorRoleKey: () => 'manager' });
+  await s.w.clearAllLogs();
+  assert.deepEqual([s.w.printLog.length, s.backups.length, s.said.at(-1)], [1, 0, 'log.clear_owner_only']);
+  const c = asking({ orders: [quote(), quote({ id: 'Q2' })] }, []);
+  c.w.hubAPI.writeBackup = async () => { c.w.printLog[1].notes = 'edited'; return '/b/1.json'; };
+  await c.w.clearAllLogs();
+  assert.deepEqual(c.w.printLog.map((o) => o.id), ['Q2']);
+});
+test('the backup before it is read back and never rotated away, and the button is in Settings\' Data card', () => {
+  const main = read('main.js'), page = read('renderer/index.html');
+  assert.match(main, /kind === 'pre-clear' \? \{ filename: upgradeBackup\.preWipeBackupName\(/);
+  assert.match(main, /if \(kind === 'pre-clear' && !isGoodBackupCopy\(fullPath\)\) return \{ ok: false/);
+  assert.equal(page.split('id="btnClearLogs"').length, 2);
+  assert.ok(page.indexOf('id="btnClearLogs"') > page.indexOf('data-i18n="set.data_section"') && page.indexOf('id="btnClearLogs"') < page.indexOf('id="btnReset"'));
 });

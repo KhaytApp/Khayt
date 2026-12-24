@@ -93,7 +93,7 @@
         var spoolC = +p.spoolCost || 0, spoolW = Math.max(1, +p.spoolWeight || 1000);
         spend += (spoolC / spoolW) * pw;
         var fil = inv.find(function (i) { return i.id === p.filamentId; });
-        var label = p.material || (fil && fil.material) || 'Filament';
+        var label = shownMaterial(p.material) || (fil && fil.material) || 'Filament';
         var color = (fil && fil.color) || '#888';
         if (!byMat[label]) byMat[label] = { label: label, color: color, grams: 0 };
         byMat[label].grams += pw;

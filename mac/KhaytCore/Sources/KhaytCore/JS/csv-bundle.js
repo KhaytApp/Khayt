@@ -9,6 +9,9 @@
  * Excel/Sheets can't execute a formula.
  */
 (function (global) {
+
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
+  const shownMaterial = (m) => (global.KhaytMaterialWords || require('./material-words.js')).shown(m);
   function neutralize(v) {
     const s = v == null ? '' : String(v);
     return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
@@ -80,10 +83,10 @@
 
   /** What a job is printed in, which lives on its parts and not on the job. */
   function materialsOf(o) {
-    if (o.material) return o.material;
+    if (o.material) return shownMaterial(o.material);
     const seen = [];
     for (const p of Array.isArray(o.parts) ? o.parts : []) {
-      const m = p && p.material;
+      const m = p && shownMaterial(p.material);
       if (m && !seen.includes(m)) seen.push(m);
     }
     return seen.join(', ');

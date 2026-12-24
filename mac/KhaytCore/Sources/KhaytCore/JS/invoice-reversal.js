@@ -37,6 +37,9 @@
  * returns it.
  */
 (function (global) {
+
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
+  const shownMaterial = (m) => (global.KhaytMaterialWords || require('./material-words.js')).shown(m);
   const HISTORY_CAP = 200;
   const arrayOf = (v) => (Array.isArray(v) ? v : []);
   const num = (v) => { const n = +v; return Number.isFinite(n) ? n : 0; };
@@ -46,7 +49,7 @@
     const o = order || {};
     const weight = arrayOf(o.parts).reduce((s, p) => s + (num(p && p.weightG) || num(p && p.printWeight)), 0);
     const material = o.material || (arrayOf(o.parts).find((p) => p && p.material) || {}).material || '';
-    return { weight, material, loggable: weight > 0 && !!material };
+    return { weight, material: shownMaterial(material), loggable: weight > 0 && !!material };
   }
 
   /**

@@ -39,7 +39,7 @@
         title: o.project || jobRef(o),
         lines: [
           client ? localName(client) : (o.client || ''),
-          o.material || '',
+          shownMaterial(o.material) || '',
           o.dueDate ? ((t('lbl.due') || 'due') + ' ' + o.dueDate) : '',
         ],
         sub: o.id,

@@ -1972,19 +1972,38 @@ async function openQuoteApprovalLinkModal(orderId) {
   });
 }
 
+/** What "Delete all jobs" is about to take: shown in its question. */
+function clearAllCounts() {
+  const jobs = printLog.filter((o) => o && typeof o === 'object'), rows = jobs.flatMap((o) => (Array.isArray(o.paymentLog) ? o.paymentLog : []));
+  const owed = jobs.filter((o) => !o.voidedAt && o.status !== 'quote' && payStatus(o) !== 'paid').map((o) => orderOwedBase(o)).filter((n) => n > 0);
+  return { jobs: fmtCount(jobs.length), invoices: fmtCount(jobs.filter((o) => o.invoiceNumber).length), payments: fmtCount(rows.filter((p) => p && +p.amount > 0).length),
+    unpaid: `${fmtPrice(owed.reduce((a, b) => a + b, 0))} (${fmtCount(owed.length)})` };
+}
+
+/**
+ * Settings, Data: every job goes, here and on each device that syncs. The owner only (Dev Hub, Dec 24 2026). A backup of the
+ * book as it is now is written and read back FIRST; without it nothing is deleted. A job that isn't in it as it stands stays.
+ */
 async function clearAllLogs() {
-  const ok = await confirmModal(t('log.clear_q'), { danger: true });
+  if (typeof currentOperatorRoleKey === 'function' && currentOperatorRoleKey() !== 'owner') { toast(t('log.clear_owner_only'), 'error', 7000); return; }
+  const biz = typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode), n = clearAllCounts();
+  const ok = await confirmModal([t('log.clear_q'), t(biz ? 'log.clear_counts' : 'log.clear_counts_jobs', n), t('log.clear_backup_first')].join('\n\n'), { danger: true, okText: t('log.clear_yes'), focusCancel: true });
   if (!ok) return;
   const asked = new Set(printLog.map((o) => o && o.id));
   const kept = await answersBeforeDelete(printLog);
-  // A job that came in while the cloud was asked is not one the shop said to clear.
-  const stays = (o) => !!o && (kept.has(o.id) || !asked.has(o.id));
+  const saved = new Map(printLog.map((o) => [o && o.id, JSON.stringify(o)]));
+  let file = null;
+  try { file = await window.hubAPI.writeBackup(JSON.stringify(buildExportPayload({ redactSecrets: false })), { kind: 'pre-clear' }); } catch (_) { file = null; }
+  if (typeof file !== 'string' || !file) { toast(t('log.clear_failed'), 'error', 9000); return; }
+  // A job that came in while the cloud was asked, or changed while the backup was written, is not one the shop said to clear.
+  const stays = (o) => !!o && (kept.has(o.id) || !asked.has(o.id) || saved.get(o.id) !== JSON.stringify(o));
   const gone = printLog.filter((o) => !stays(o));
   printLog = printLog.filter(stays);
   saveAll();
   takeDownDeletedPages(gone);
   renderLogs(); renderKanban(); renderAnalytics();
-  if (kept.size) saidKept(kept); else toast(t('log.cleared'), 'success');
+  if (kept.size) saidKept(kept);
+  toast(t('log.cleared', { file }), 'success', 0, { sticky: true });
 }
 
 const CARRIER_TRACKING_URLS = {
@@ -2502,7 +2521,7 @@ function trackShipment(trackingNumber, carrier) {
     const when = it.createdAt ? new Date(it.createdAt).toLocaleString() : '';
     const meta = [
       p.qty ? `× ${escapeHtml(p.qty)}` : '',
-      p.material ? `🧵 ${escapeHtml(p.material)}` : '',
+      p.material ? `🧵 ${escapeHtml(shownMaterial(p.material))}` : '',
       // Several files (khayt-cloud #237): how many came with it; each is listed below.
       Array.isArray(p.files) && p.files.length > 1 ? `📎 ${escapeHtml(t('intake.file_count', { n: p.files.length }))}` : '',
       p.name ? `👤 ${escapeHtml(p.name)}` : '',
@@ -3177,7 +3196,7 @@ function trackShipment(trackingNumber, carrier) {
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
-      p.material ? `Material: ${p.material}` : '',
+      p.material ? `Material: ${shownMaterial(p.material)}` : '',
       p.link ? `Model: ${p.link}` : '',
       p.contact ? `Contact: ${p.contact}` : '',
       ...goneNames.map((name) => t('intake.file_gone_note', { name })),

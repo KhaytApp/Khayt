@@ -55,7 +55,7 @@
     if (!parts.length) return html`<p class="jp-empty">${t('jp.no_parts')}</p>`;
     return parts.map((p) => {
       const qty = Math.max(1, +p.qty || 1);
-      const what = [`×${qty}`, [p.material, p.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+      const what = [`×${qty}`, [shownMaterial(p.material), p.color].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       const g = +p.printWeight || +p.weight || 0;
       const h = +p.printTime || 0;
       const mins = Math.round(h * 60);
@@ -539,7 +539,7 @@
   function pageHtml(o) {
     const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const ref = typeof jobRef === 'function' ? jobRef(o) : o.id;
-    const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', o.material || ''].filter(Boolean).join(' · ');
+    const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', shownMaterial(o.material) || ''].filter(Boolean).join(' · ');
     const who = operatorHtml(o);
     const blocked = [steps.primary, ...(steps.secondary || [])].find((s) => s && s.blocked);
     const track = (steps.track || []).map((tk) => html`<li class="jp-track-step is-${tk.state}"><span class="jp-dot"></span>

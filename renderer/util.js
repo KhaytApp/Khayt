@@ -157,6 +157,12 @@
     })[c]);
   }
 
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
+  function shownMaterial(m) {
+    const W = global.KhaytMaterialWords || (typeof require === 'function' ? require('../lib/material-words.js') : null);
+    return W ? W.shown(m) : m;
+  }
+
   function uid(prefix = 'ID') {
     return prefix + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5).toUpperCase();
   }
@@ -296,6 +302,7 @@
     expenseGuardRefused,
     localMonthStr,
     escapeHtml,
+    shownMaterial,
     timingSafeEqualHex,
     safeJsonParse,
     ensureQuoteApprovalToken,

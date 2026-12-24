@@ -1295,7 +1295,8 @@ ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   // any other kind ('manual', before a restore / import / upgrade) ALWAYS writes a new
   // time-stamped file (lib/safe-names.js backupFileFor).
   const kind = opts && typeof opts === 'object' && typeof opts.kind === 'string' ? opts.kind : 'daily';
-  const target = safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
+  // Before every job is deleted: a name housekeeping never rotates away.
+  const target = kind === 'pre-clear' ? { filename: upgradeBackup.preWipeBackupName(new Date().toISOString()), keepIfGood: false } : safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
   const filename = target.filename;
   const fullPath = path.join(backupsDir(), filename);
   // Dec 3 review, item 16. A good backup already written today is KEPT: the day's first copy is
@@ -1317,6 +1318,8 @@ ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   // left a truncated backup that looked like a good one until the day it was needed.
   const wrote = await writeFileAtomic(fullPath, encrypted);
   if (!wrote.ok) return wrote;
+  // Read back: the window deletes every job on the strength of this one.
+  if (kind === 'pre-clear' && !isGoodBackupCopy(fullPath)) return { ok: false, error: 'the backup did not read back' };
   // Keep only the most recent 30 backups
   // Rotation keeps the 30 most recent DAILY backups. Pre-upgrade backups are
   // excluded from both the count and the deletion: a shop that opens the app on

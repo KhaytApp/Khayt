@@ -326,7 +326,7 @@ function renderLogs() {
         })()}
       </td>
       <td>${priceIsTbd(log) ? '' : paymentBadge(log)}</td>
-      <td style="font-size: 12.5px; color: var(--text-dim);">${escapeHtml(log.material)}</td>
+      <td style="font-size: 12.5px; color: var(--text-dim);">${escapeHtml(shownMaterial(log.material))}</td>
       <td style="color: ${priceIsTbd(log) ? 'var(--text-muted)' : 'var(--success)'}; font-weight: 600; font-variant-numeric: tabular-nums; white-space:nowrap;">${escapeHtml(fmtJobPrice(log))}</td>
       <td style="text-align:center;">${marginHtml}</td>
       <td class="log-actions-td">
@@ -884,7 +884,7 @@ function exportOrdersCsv() {
       o.id,
       o.date,
       o.project || '',
-      o.material || '',
+      shownMaterial(o.material) || '',
       o.printTime,
       o.price,
       o.status,

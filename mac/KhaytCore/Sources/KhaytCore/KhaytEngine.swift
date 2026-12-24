@@ -32,6 +32,9 @@ public actor KhaytEngine {
     /// The modules this engine exposes, in dependency order.
     static let modules = [
         "tax",
+        // A material as it is shown: up to 4.17.2 the desktop saved the low-stock sign with it. The invoice, the
+        // customer's pages, the exports and the reports below all ask here.
+        "material-words",
         // What an online order takes off the shelf. The storefront sells
         // against `settings.storefront.stockQty` and one screen in the whole
         // app has ever written that number — a person typing it — so a shop

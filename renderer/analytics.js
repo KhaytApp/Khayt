@@ -85,7 +85,7 @@ function monthGoalHtml(now = new Date()) {
   const col = pct >= 100 ? 'var(--success)' : pct >= 60 ? 'var(--primary)' : 'var(--warning)';
   const month = now.toLocaleDateString(localeTag(), { month: 'long' });
   const delta = pace.deltaPct != null
-    ? `<span class="${pace.deltaPct >= 0 ? 'delta-up' : 'delta-down'}" style="color:${pace.deltaPct >= 0 ? 'var(--success)' : 'var(--danger)'};"><bdi>${pace.deltaPct >= 0 ? '▲' : '▼'} ${Math.abs(pace.deltaPct).toFixed(0)}%</bdi></span>`
+    ? `<span class="${pace.deltaPct >= 0 ? 'delta-up' : 'delta-down'}" style="color:${pace.deltaPct >= 0 ? 'var(--success)' : 'var(--danger)'};"><bdi>${pace.deltaPct >= 0 ? '▲' : '▼'} ${Math.abs(pace.deltaPct).toFixed(0)}%</bdi> ${escapeHtml(t('dash.vs_prev_month'))}</span>`
     : '';
   return `
     <div class="dash-goal" id="analyticsGoal">
@@ -93,12 +93,12 @@ function monthGoalHtml(now = new Date()) {
         <span class="dash-goal-label">${escapeHtml(t('dash.goal'))} · ${escapeHtml(month)}</span>
         <span class="dash-goal-nums">${[
           `<bdi>${escapeHtml(fmtPrice(rev))}</bdi> / <bdi>${escapeHtml(fmtPrice(goal))}</bdi>`,
-          `<bdi>${Math.round(pct)}%</bdi>`,
+          `<bdi>${Math.round(pace.earnedPct)}%</bdi>`,
           delta,
           forecast != null ? `<span title="${escapeHtml(t('dash.forecast_tip'))}">${escapeHtml(t('dash.forecast'))} <bdi>${escapeHtml(fmtPrice(forecast))}</bdi></span>` : '',
         ].filter(Boolean).join(' · ')}</span>
       </div>
-      <div class="dash-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="${escapeHtml(t('dash.goal'))}"><div class="dash-goal-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div>
+      <div class="dash-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-valuetext="${Math.round(pace.earnedPct)}%" aria-label="${escapeHtml(t('dash.goal'))}"><div class="dash-goal-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div>
     </div>`;
 }
 
@@ -3509,7 +3509,7 @@ async function exportAnalyticsReport() {
     return rev > 0 ? (rev - cost) / rev * 100 : null;
   })();
   const matCount = {};
-  pl.forEach(o => { if (o.material) matCount[o.material] = (matCount[o.material] || 0) + 1; });
+  pl.forEach(o => { if (o.material) { const m = shownMaterial(o.material); matCount[m] = (matCount[m] || 0) + 1; } });
   const topMat = Object.entries(matCount).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
 
   const s = settings || {};

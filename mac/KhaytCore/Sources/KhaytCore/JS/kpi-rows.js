@@ -361,7 +361,8 @@
     return {
       revenue,
       goal,
-      pct: goal > 0 ? Math.min(100, (revenue / goal) * 100) : 0,
+      pct: goal > 0 ? Math.min(100, (revenue / goal) * 100) : 0,   // the bar
+      earnedPct: goal > 0 ? (revenue / goal) * 100 : 0,             // what is said: 129%, not a full 100%
       reached: goal > 0 && revenue >= goal,
       forecast: day > 0 && day < days && revenue > 0 ? Math.round((revenue / day) * days) : null,
       deltaPct: previous > 0 ? ((revenue - previous) / previous) * 100 : null,

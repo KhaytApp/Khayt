@@ -46,7 +46,8 @@ const lists = [
   ['another material needs a yes, the same one doesn\'t', shelf, [{ slot: 0, material: 'PETG' }], [['Zed PLA', 'My ABS']]],
   ['a material Khayt can\'t read: no yes to ask for', shelf, [{ slot: 3, material: 'Moonstuff' }], [[]]],
   ['one list per head', shelf, [{ slot: 1, material: 'PETG-CF' }, { slot: 3, material: 'PLA Silk' }], [['Zed PLA', 'Zed PETG', 'My ABS'], ['Zed PETG', 'My ABS']]],
-].map(([why, choices, missing, differs]) => ({ why, choices, missing, differs }));
+  ['the job\'s own material first, another one\'s after it, each in the order they came', [c('Zed ABS', 'ABS'), c('Zed PETG', 'PETG'), c('Zed PLA', 'PLA'), c('My PETG', 'PETG')], [{ slot: 0, material: 'PETG' }], [['Zed ABS', 'Zed PLA']], [['Zed PETG', 'My PETG', 'Zed ABS', 'Zed PLA']]],
+].map(([why, choices, missing, differs, order]) => Object.assign({ why, choices, missing, differs }, order ? { order } : {}));
 
 const holds = [
   ['settings for another material than the head holds: not to be chosen', [{ slot: 0, material: 'PPS-CF' }], [{ slot: 0, hex: '#112233', material: 'ABS' }], [{ 'Zed PLA': 'ABS', 'Zed PETG': 'ABS' }]],
@@ -121,6 +122,7 @@ const run = {
   nozzles: (x) => { const r = P.printerFor(io(x.files), { conf: '{}', bundled: 'app/profiles' }, x.from); return r.ask === 'nozzle' ? r.sizes : null; },
   materials: (x) => P.materialsOf(x.choices),
   lists: (x) => P.handLists(x.choices, x.missing).map((l) => l.choices.filter((y) => y.differs).map((y) => y.name)),
+  order: (x) => P.handLists(x.choices, x.missing).map((l) => l.choices.map((y) => y.name)),
   holds: (x) => P.handLists(x.choices, x.missing, x.loaded).map((l) => Object.fromEntries(l.choices.filter((y) => y.holds).map((y) => [y.name, y.holds]))),
   yes: (x) => P.yesFor(x.sure, x.material, x.chosen),
   said: (x) => H.withSaid(x.loaded, x.said).map((h) => h.material),
@@ -129,12 +131,12 @@ const run = {
   without: (x) => H.needWithoutHeads(x.in),
   config: (x) => M.configNozzle(x.reply),
 };
-const wanted = (kind, x) => (kind === 'lists' ? x.differs : kind === 'needs' && x.want.heads ? Object.assign({ heads: x.want.heads, substituted: x.want.substituted || 0 }) : x.want);
+const wanted = (kind, x) => (kind === 'lists' ? x.differs : kind === 'order' ? x.order : kind === 'needs' && x.want.heads ? Object.assign({ heads: x.want.heads, substituted: x.want.substituted || 0 }) : x.want);
 module.exports = { run, wanted };
 
 if (require.main === module) {
   const V = { nozzles, materials, lists, holds, yes, said, catalogue, cleaned, needs, without, config };
-  for (const kind of Object.keys(run)) for (const x of V[kind]) {
+  for (const kind of Object.keys(run)) for (const x of kind === 'order' ? lists.filter((l) => l.order) : V[kind]) {
     const got = JSON.stringify(run[kind](x)), want = JSON.stringify(wanted(kind, x));
     if (got !== want) throw new Error(`${kind}: ${x.why}: ${got} not ${want}`);
   }

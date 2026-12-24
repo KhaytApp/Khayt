@@ -27,6 +27,9 @@
  */
 (function (global) {
 
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/material-words.js). */
+  const shownMaterial = (m) => (global.KhaytMaterialWords || require('./material-words.js')).shown(m);
+
   /**
    * The failure categories, from `renderer/waste.js`'s own labels.
    *
@@ -123,10 +126,10 @@
       // in the waste report, the month's P&L and the spool's usage history.
       date: (typeof c.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.today))
         ? c.today : nowIso.split('T')[0],
-      material: order.material || '',
+      material: shownMaterial(order.material) || '',
       machineId: order.machineId || null,
       weight: weight || 0,
-      cost: wasteCost(order.material, weight, c.inventory, c.reclaimsTax),
+      cost: wasteCost(shownMaterial(order.material), weight, c.inventory, c.reclaimsTax),
       reason: reason || c.defaultReason || '',
       orderId: order.id,
       failureType,
