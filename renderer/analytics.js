@@ -3630,8 +3630,10 @@ function renderAgedReceivables() {
    * says which with `overdue` and `due`; this screen used to show such a row
    * as "0 days" in the 0–30 bucket, which reads as just-overdue. It now says
    * "Not yet due", and the total is split into what is late and what is not. */
-  const notYetDue = aged.rows.filter(r => r.overdue === false).reduce((s, r) => s + r.owed, 0);
-  const overdueOwed = totalOwed - notYetDue;
+  // Paid or reserved at the store and not answered yet (`waits`): never overdue, said in the store's words.
+  const notYetDue = aged.rows.filter(r => r.overdue === false && !r.waits).reduce((s, r) => s + r.owed, 0);
+  const atStore = ['pay.store_unknown', 'pay.store_reserved'].map(k => [k, aged.rows.filter(r => r.waits === k).reduce((s, r) => s + r.owed, 0)]).filter(([, n]) => n > 0);
+  const overdueOwed = aged.rows.filter(r => r.overdue !== false).reduce((s, r) => s + r.owed, 0);
 
   // Ageing in the shared status palette: young debt is waiting (steel), a
   // month or two is a warning (amber), past 60 days is late (red). Green was
@@ -3652,7 +3654,7 @@ function renderAgedReceivables() {
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <div>
         <strong style="font-size:var(--fs-body, 14px);">${escapeHtml(t('an.aged_total_outstanding'))} <span class="aged-total">${fmtPrice(totalOwed)}</span></strong>
-        ${notYetDue > 0 ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:2px;">${escapeHtml(t('an.aged_overdue'))} <span class="aged-overdue${overdueOwed > 0 ? ' is-late' : ''}">${fmtPrice(overdueOwed)}</span> · ${escapeHtml(t('an.aged_not_yet_due'))} ${fmtPrice(notYetDue)}</div>` : ''}
+        ${notYetDue > 0 || atStore.length ? `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-top:2px;">${escapeHtml(t('an.aged_overdue'))} <span class="aged-overdue${overdueOwed > 0 ? ' is-late' : ''}">${fmtPrice(overdueOwed)}</span>${notYetDue > 0 ? ` · ${escapeHtml(t('an.aged_not_yet_due'))} ${fmtPrice(notYetDue)}` : ''}${atStore.map(([k, n]) => ` · ${escapeHtml(t(k))}: ${fmtPrice(n)}`).join('')}</div>` : ''}
       </div>
       <button class="btn small ghost" id="btnExportAgedCsv">⬇ ${escapeHtml(t('exp.export_csv'))}</button>
     </div>`;
@@ -3676,7 +3678,7 @@ function renderAgedReceivables() {
           <td style="padding:5px 6px;">${escapeHtml(i.client||'—')}</td>
           <td style="padding:5px 6px;text-align:end;font-weight:600;">${fmtPrice(i.owed)}</td>
           <td style="padding:5px 6px;text-align:end;color:var(--text-muted);font-family:var(--font-num);">${escapeHtml(i.due || '—')}</td>
-          <td class="aged-days ${i.overdue === false || !(i.days > 0) ? 'is-wait' : 'is-late'}" style="padding:5px 6px;text-align:end;">${i.overdue === false ? escapeHtml(t('an.aged_not_yet_due')) : i.days}</td>
+          <td class="aged-days ${i.overdue === false || !(i.days > 0) ? 'is-wait' : 'is-late'}" style="padding:5px 6px;text-align:end;">${i.waits ? escapeHtml(t(i.waits)) : i.overdue === false ? escapeHtml(t('an.aged_not_yet_due')) : i.days}</td>
         </tr>`).join('')}</tbody>
       </table></div>`;
   });

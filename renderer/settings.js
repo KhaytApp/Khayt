@@ -2615,6 +2615,11 @@ function cloudSyncDeps() {
       for (const o of printLog) if (!swept || ids.has(String(o && o.id))) P.settleAboveBill(o, ctx);
       if (!swept && typeof P.settingsAreTheShops === 'function' && P.settingsAreTheShops(settings)) { try { localStorage.setItem(sweptKey, '1'); } catch (e) { /* private mode */ } }
       restoreGiftCardsAfterMerge(merged);
+      // A phone away from the shop's Wi-Fi marks the page its change moved (`portalRepublishOwed`): published
+      // now, not at the next portal look (renderer/portal-watch.js).
+      if (typeof retryOwedRepublishes === 'function' && printLog.some((o) => o && o.portalRepublishOwed === true && ids.has(String(o.id)))) {
+        Promise.resolve().then(() => retryOwedRepublishes()).catch((e) => console.error('retryOwedRepublishes:', e));
+      }
       // A phone's offline jobs, numbered by main once this merge is saved (renderer/invoicing.js).
       // Only the jobs this merge applied, owed to this computer (Dev Hub for Turki, Dec 21).
       if (typeof numberArrivedPhoneJobs === 'function') Promise.resolve().then(() => numberArrivedPhoneJobs([...ids])).catch(() => {});

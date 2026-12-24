@@ -1398,6 +1398,42 @@ function buildPortalPayload(order) {
   });
 }
 
+/** What every published page is built from. */
+function portalPageCtx() {
+  return {
+    settings, clients, orders: printLog, today: localDateStr(),
+    shopName: shopField('biz') || 'Khayt',
+    shopAddress: shopField('addr') || '',
+    stages: [
+      t('track.received') || 'Received',
+      t('track.printing') || 'Printing',
+      t('track.finishing') || 'Finishing',
+      t('track.done') || 'Done',
+      t('track.ready') || 'Ready for pickup',
+    ],
+    now: Date.now(),
+  };
+}
+
+/** Every published job's page as it stands (lib/portal-refresh.js pageOf): id to text. */
+function publishedPages() {
+  const ctx = portalPageCtx();
+  const pages = new Map();
+  for (const o of printLog) { const page = o && KhaytPortalRefresh.pageOf(o, ctx); if (page) pages.set(o.id, page); }
+  return pages;
+}
+
+/**
+ * A phone's change was just read into the book: the phone publishes nothing itself, so each page it
+ * changed (a payment, "it wasn't paid", a status) is published again here. `before` is publishedPages()
+ * from before the read. One at a time; a failure is retried like any other. Resolves to the ids sent.
+ */
+async function republishMovedPages(before) {
+  const moved = [...publishedPages()].filter(([id, page]) => before.get(id) !== page).map(([id]) => id);
+  for (const id of moved) await republishPortalIfPublished(id);
+  return moved;
+}
+
 /** Keep a published portal link current: re-publish when the order changes
  *  (e.g. status advances). No-op unless the order is published + cloud is on.
  *  Fire-and-forget; never blocks the caller. */
@@ -1419,19 +1455,7 @@ function republishPortalIfPublished(orderId) {
   //
   // Still silent on a no: this fires on every status change, and a toast per
   // kanban drag would be its own bug.
-  const req = KhaytPortalRefresh.requestFor(order, {
-    settings, clients, orders: printLog, today: localDateStr(),
-    shopName: shopField('biz') || 'Khayt',
-    shopAddress: shopField('addr') || '',
-    stages: [
-      t('track.received') || 'Received',
-      t('track.printing') || 'Printing',
-      t('track.finishing') || 'Finishing',
-      t('track.done') || 'Done',
-      t('track.ready') || 'Ready for pickup',
-    ],
-    now: Date.now(),
-  });
+  const req = KhaytPortalRefresh.requestFor(order, portalPageCtx());
   // Assign a lib/portal-refresh.js answer onto the job (undefined = remove), and save when it moved.
   const settle = (fields) => {
     let moved = false;
@@ -3329,6 +3353,7 @@ function trackShipment(trackingNumber, carrier) {
     aiDraftReply,
     publishOrderToCloudPortal,
     republishPortalIfPublished,
+    publishedPages, republishMovedPages,
     openPortalMessages,
     openQuoteApprovalLinkModal,
     clearAllLogs,

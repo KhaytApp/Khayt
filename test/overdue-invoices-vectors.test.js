@@ -26,6 +26,26 @@ test('the vectors file is what the rule answers now', () => {
   }
 });
 
+test('waiting for the store\'s payment to be answered: owed, in the store\'s words, and never past', () => {
+  for (const v of V.storeWaits) {
+    const ctx = { settings: { currency: 'SAR' }, clients: v.client ? [v.client] : [], orders: [v.order], now: new Date(v.today + 'T12:00:00') };
+    assert.equal(R.pastPaymentDate(v.order, v.owed, v.client, ctx.now, ctx), v.expect, v.name);
+    const { rows, total } = R.aged([v.order], ctx);
+    assert.deepEqual(rows.map((r) => ({ owed: r.owed, days: r.days, bucket: r.bucket, overdue: r.overdue, waits: r.waits || '' })), v.rows, v.name);
+    assert.equal(total, v.owed, v.name);
+  }
+  // By hand: the four that wait are not past, the four that don't are.
+  assert.deepEqual(V.storeWaits.map((v) => v.expect), [false, false, false, false, true, true, true, true]);
+  assert.deepEqual(V.storeWaits.map((v) => v.rows[0].waits), ['pay.store_unknown', 'pay.store_reserved', 'pay.store_unknown', 'pay.store_unknown', '', '', '', '']);
+  // Nor by the terms' own question, nor among the instalments the alerts list.
+  const T = require('../lib/payment-terms.js'), Plan = require('../lib/payment-plan.js');
+  const [w1, , , w4] = V.storeWaits.map((v) => v.order);
+  assert.equal(T.overdue(w1, null, '2026-12-14', false), false);
+  assert.equal(T.overdue({ ...w1, storePaidUnknown: undefined }, null, '2026-12-14', false), true);
+  assert.deepEqual(Plan.dueRows(w4, '2026-12-14'), []);
+  assert.equal(Plan.dueRows({ ...w4, storePaidUnknown: undefined }, '2026-12-14').length, 1);
+});
+
 test('pinned by hand: due today is not past, the day after is; terms and plans move the day', () => {
   const by = Object.fromEntries(V.vectors.map((v) => [v.name, v.expect]));
   assert.equal(by['no terms: booked today is due today, not past'], false);

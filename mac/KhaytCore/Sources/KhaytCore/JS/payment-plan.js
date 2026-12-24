@@ -710,6 +710,9 @@ function coverRow(order, rowId, ctx) {
  */
 function dueRows(order, now, ctx) {
   if (planFrozen(order)) return [];
+  // Paid or reserved at the store and not answered yet: nothing is chased (lib/receivables.js storeWaits).
+  const Pay = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderPayment : null;
+  if (Pay && typeof Pay.storePaidWaits === 'function' && Pay.storePaidWaits(order)) return [];
   const rows = (Array.isArray(order && order.instalments) ? order.instalments : []).filter(Boolean);
   const states = allocate(order, ctx).rows;
   const today = toIsoDay(now) || toIsoDay(new Date());

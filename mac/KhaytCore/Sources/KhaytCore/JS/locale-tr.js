@@ -7760,6 +7760,8 @@
   "store.reserved_hint": "Mağaza, tutarın müşterinin kartında bloke edildiğini ama henüz tahsil edilmediğini bildiriyor. Ödemeyi kaydedene ya da ödenmediğini belirtene kadar Khayt ödeme bağlantısı veya hatırlatma göndermez.",
   "store.paid_record": "{amount} tutarını ödendi olarak kaydet",
   "store.paid_not": "Ödenmedi",
+  "store.paid_not_q": "Bu sipariş ödenmedi olarak işaretlensin mi?",
+  "store.paid_not_body": "Khayt işi ödenmemiş sayar; hatırlatmaları, ödeme bağlantısını ve faturayı yeniden sunar.",
   "store.paid_set_price": "Ödemeyi kaydetmek için işin fiyatını belirleyin.",
   "store.paid_lines": "Mağaza toplam göndermediği için siparişin kalemlerinden hesaplandı.",
   "store.partly_paid": "Mağazada kısmen ödendi. Ne kadar ödendiğini orada kontrol edip buraya kendiniz kaydedin.",

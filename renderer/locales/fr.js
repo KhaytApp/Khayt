@@ -7760,6 +7760,8 @@
   "store.reserved_hint": "La boutique indique que la somme est réservée sur la carte du client, mais pas encore encaissée. Tant que vous n’avez pas enregistré le paiement ou indiqué qu’elle n’a pas été payée, Khayt n’envoie ni lien de paiement ni rappel.",
   "store.paid_record": "Enregistrer {amount} comme payé",
   "store.paid_not": "Non payée",
+  "store.paid_not_q": "Indiquer que cette commande n’a pas été payée ?",
+  "store.paid_not_body": "Khayt traitera la commande comme impayée et proposera à nouveau les relances, le lien de paiement et la facture.",
   "store.paid_set_price": "Définissez le prix de la commande pour enregistrer le paiement.",
   "store.paid_lines": "Calculé à partir des lignes de la commande, car la boutique n’a pas envoyé de total.",
   "store.partly_paid": "Payée en partie sur la boutique. Vérifiez-y le montant payé et enregistrez-le ici vous-même.",

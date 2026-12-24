@@ -7760,6 +7760,8 @@
   "store.reserved_hint": "商店显示款项已在客户的卡上预授权，但尚未收取。在您记录付款或确认未付款之前，Khayt 不会发送付款链接或提醒。",
   "store.paid_record": "将 {amount} 记为已付",
   "store.paid_not": "未付款",
+  "store.paid_not_q": "确认此订单未付款？",
+  "store.paid_not_body": "Khayt 会将此订单视为未付款，并重新提供提醒、付款链接和发票。",
   "store.paid_set_price": "请先设定订单价格，再记录付款。",
   "store.paid_lines": "商店未发送总额，因此按订单明细计算得出。",
   "store.partly_paid": "在商店已部分付款。请在商店核对已付金额，并自行在此记录。",
