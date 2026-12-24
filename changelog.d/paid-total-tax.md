@@ -1,0 +1,1 @@
+- An online order that says only what the customer paid is priced without the tax your shop adds on top, so the tax isn't charged twice. The payment is still recorded whole. No online store sends such orders today.

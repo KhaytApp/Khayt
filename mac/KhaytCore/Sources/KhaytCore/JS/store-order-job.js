@@ -309,6 +309,21 @@
   }
 
   /**
+   * The price of a job whose customer paid `total`, tax and shipping in it. A shop that adds tax on top
+   * keeps its price without tax: 115 taken as it stood was billed at 132.25. In every other shop the price
+   * is what was paid. The PAYMENT stays whole (lib/webstore-order.js paidTotal). Not every total can be
+   * reached by a price of two decimals: then the bill is the cent below, never one the customer still owes.
+   */
+  function priceOfPaid(total, settings) {
+    const T = sibling('KhaytTax', './tax.js');
+    const paid = +num(total, 0).toFixed(2);
+    const profile = T && settings ? T.profileFromSettings(settings) : null;
+    if (!profile || profile.mode !== 'exclusive' || !profile.rates.length || !(paid > 0)) return paid;
+    const net = T.computeTax(paid, { ...profile, mode: 'inclusive' }).subtotal;
+    return T.computeTax(net, profile).total > paid ? +(net - 0.01).toFixed(2) : net;
+  }
+
+  /**
    * What the customer paid for this order, or null when the order carried no
    * price — `lib/webstore-order.js linePrices`, the rule the Mac's cloud queue
    * prices with (`onlinePricing`): each line at its own `unitPrice` when it
@@ -334,7 +349,7 @@
       if (r.priced) return r.total;
     }
     const said = num((payload || {}).paidTotal, NaN);
-    return Number.isFinite(said) && said >= 0 ? +said.toFixed(2) : null;
+    return Number.isFinite(said) && said >= 0 ? priceOfPaid(said, b.settings) : null;
   }
 
   /**
@@ -345,7 +360,7 @@
    * back to was only that of the pieces still to print, without the labour a product carries once.
    *
    * In order: every line at its price (its own, else its product's published or typed one); else the
-   * order's own `paidTotal`; else each line without a price at its product's cost for EVERY piece, labour,
+   * order's own `paidTotal`, without the tax a shop adds on top (priceOfPaid); else each line without a price at its product's cost for EVERY piece, labour,
    * packaging and components in it, through `priceOf(cost)` (the host's margin). A line nothing can price
    * (no product, or a part bareMarked marks: neither weight nor print time, or no price for its filament) leaves `price` null, and `unpriced`
    * holds the places of those lines.
@@ -358,7 +373,7 @@
     const lines = (reading && Array.isArray(reading.lines)) ? reading.lines : [];
     const said = num((payload || {}).paidTotal, NaN);
     // A total of 0 is "paid 0" only on an order that says it is paid; else nobody has said what it costs.
-    const paid = said > 0 || (said === 0 && W.paidState(payload) === 'paid') ? +said.toFixed(2) : null;
+    const paid = said > 0 || (said === 0 && W.paidState(payload) === 'paid') ? priceOfPaid(said, b.settings) : null;
     const anyPaid = lines.some((l) => l && typeof l.unitPrice === 'number');
     if (!anyPaid && paid !== null) return { price: paid, unpriced: [] };
     const rows = W.linePrices(lines.map((l) => ({
@@ -385,7 +400,7 @@
     return lines.map((l, index) => ({ index, line: l })).filter((x) => x.line && !x.line.productId);
   }
 
-  const api = { NOT_MATCHED, unmatchedNote, productLine, productParts, summary, linesOf, build, apply, assignLine, unmatched, orderPrice, askingPrice };
+  const api = { NOT_MATCHED, unmatchedNote, productLine, productParts, summary, linesOf, build, apply, assignLine, unmatched, orderPrice, askingPrice, priceOfPaid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytStoreOrderJob = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

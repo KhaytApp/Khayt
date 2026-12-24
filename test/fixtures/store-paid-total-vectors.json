@@ -1,0 +1,324 @@
+{
+ "about": "lib/store-order-job.js priceOfPaid(paidTotal, settings) -> want.price, and askingPrice of a basket without line prices gives the same. want.bill: lib/order-money.js orderGrossRaw({ price, clientId, currency }, { settings, clients }). want.payment: lib/webstore-order.js paidTotal({ paidTotal }, { settings }). Written by scripts/write-store-paid-total-vectors.js, the wanted numbers by hand; do not edit.",
+ "clients": [
+  {
+   "id": "US",
+   "nameEn": "Dana",
+   "currency": "USD"
+  }
+ ],
+ "cases": [
+  {
+   "why": "tax on top: 115 paid is a price of 100",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 115,
+   "want": {
+    "price": 100,
+    "bill": 115,
+    "payment": 115
+   }
+  },
+  {
+   "why": "tax included: the price is what was paid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "paidTotal": 115,
+   "want": {
+    "price": 115,
+    "bill": 115,
+    "payment": 115
+   }
+  },
+  {
+   "why": "tax included, in the newer settings",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 115,
+   "want": {
+    "price": 115,
+    "bill": 115,
+    "payment": 115
+   }
+  },
+  {
+   "why": "not registered: the price is what was paid",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false
+   },
+   "paidTotal": 115,
+   "want": {
+    "price": 115,
+    "bill": 115,
+    "payment": 115
+   }
+  },
+  {
+   "why": "tax on top at no rate",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": []
+    }
+   },
+   "paidTotal": 115,
+   "want": {
+    "price": 115,
+    "bill": 115,
+    "payment": 115
+   }
+  },
+  {
+   "why": "a customer kept in dollars: the store sold in the shop's currency",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 115,
+   "clientId": "US",
+   "currency": "SAR",
+   "want": {
+    "price": 100,
+    "bill": 115,
+    "payment": 115
+   }
+  },
+  {
+   "why": "shipping of 10 and its tax in the total: they stay in the price",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 126.5,
+   "want": {
+    "price": 110,
+    "bill": 126.5,
+    "payment": 126.5
+   }
+  },
+  {
+   "why": "shipping in the total, tax included",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "paidTotal": 126.5,
+   "want": {
+    "price": 126.5,
+    "bill": 126.5,
+    "payment": 126.5
+   }
+  },
+  {
+   "why": "8.25% on top",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 8.25,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 108.25,
+   "want": {
+    "price": 100,
+    "bill": 108.25,
+    "payment": 108.25
+   }
+  },
+  {
+   "why": "two taxes on top",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 5,
+       "compound": false
+      },
+      {
+       "id": "t1",
+       "label": "Tax",
+       "percent": 9.975,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 114.98,
+   "want": {
+    "price": 100,
+    "bill": 114.98,
+    "payment": 114.98
+   }
+  },
+  {
+   "why": "a tax on the tax",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 10,
+       "compound": false
+      },
+      {
+       "id": "t1",
+       "label": "Tax",
+       "percent": 10,
+       "compound": true
+      }
+     ]
+    }
+   },
+   "paidTotal": 121,
+   "want": {
+    "price": 100,
+    "bill": 121,
+    "payment": 121
+   }
+  },
+  {
+   "why": "no price of two decimals gives 100.01: the bill is a cent under, never over",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 100.01,
+   "want": {
+    "price": 86.96,
+    "bill": 100,
+    "payment": 100.01
+   }
+  },
+  {
+   "why": "one cent",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 0.01,
+   "want": {
+    "price": 0.01,
+    "bill": 0.01,
+    "payment": 0.01
+   }
+  },
+  {
+   "why": "nothing",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t0",
+       "label": "Tax",
+       "percent": 15,
+       "compound": false
+      }
+     ]
+    }
+   },
+   "paidTotal": 0,
+   "want": {
+    "price": 0,
+    "bill": 0,
+    "payment": 0
+   }
+  }
+ ]
+}
