@@ -146,7 +146,34 @@ extension Shop {
         guard let doc = await Invoice.html(for: job, shop: self) else {
             return .refused(words.callIt("mac.no_document"))
         }
+        if let keep = doc.keepQr { await keepInvoiceQr(id, keep) }
         return .paper(doc, number: number)
+    }
+
+    /// Keep the tax QR an invoice was drawn with (or why it had none) on the job, so printing it again
+    /// gives the same one (`invoiceQr`, lib/zatca-qr.js). The paper is drawn either way: one that could
+    /// not be kept is worked out again at the next print.
+    func keepInvoiceQr(_ id: Order.ID, _ keep: JSONValue) async {
+        guard canMoveJobs, let build = source.build, case .object(let row)? = orderRow(id) else { return }
+        do {
+            // lock: system — what the paper just drawn says, kept with it.
+            let wrote = try await StoreWriter.updateOffMain(build) { root -> Bool in
+                guard let target = Self.rows(root, "printLog").first(where: { Self.recordId($0) == id }),
+                      case .object(var job) = target, Self.sameInvoice(job, row) else { return false }
+                job["invoiceQr"] = keep
+                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
+                return true
+            }
+            if wrote { await load(source) }
+        } catch {
+            // Said nowhere: the paper is right, and the next print keeps it.
+        }
+    }
+
+    /// Is this still the invoice the paper was drawn from? Not when another computer renumbered it, or
+    /// kept its own QR first: that one is the paper already given.
+    nonisolated static func sameInvoice(_ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
+        ["invoiceNum", "invoiceNumber", "invoiceQr"].allSatisfy { a[$0] == b[$0] }
     }
 
     // MARK: - File ▸ Share…

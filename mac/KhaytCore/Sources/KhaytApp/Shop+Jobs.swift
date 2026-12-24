@@ -2924,7 +2924,7 @@ extension Shop {
                     // And the marker and flag of a phone job numbered here (Fable, #3493): an undo that
                     // put the marker back would leave a numbered job owed, and one that dropped
                     // `numberedOnArrival` would print the phone's long id again.
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld",
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld", "invoiceQr",
                                 "numberOwed", "numberedOnArrival"] {
                         before[key] = o[key]
                     }

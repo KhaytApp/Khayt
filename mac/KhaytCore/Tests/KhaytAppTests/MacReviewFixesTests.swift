@@ -144,7 +144,8 @@ struct MacReviewFixesTests {
         // Stamped before it had a number (an empty buyer and a kind), its customer not in the book, ZATCA off.
         let earlyBuyer = JSONValue.object(["cr": .string(""), "vat": .string("")])
         var root = Self.quoteBook(extra: ["clientId": .string("C-gone"), "invoiceBuyer": earlyBuyer,
-                                          "invoiceType": .string("simplified")])
+                                          "invoiceType": .string("simplified"),
+                                          "invoiceQr": .object(["text": .string("early")])])
         let out = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
                                            engine: engine, words: words)
         let moved = try #require(Self.job(root))
@@ -157,6 +158,7 @@ struct MacReviewFixesTests {
         #expect(undone["status"] == .string("quote"))
         #expect(undone["invoiceBuyer"] == nil, "the undo leaves the early stamp gone")
         #expect(undone["invoiceType"] == nil)
+        #expect(moved["invoiceQr"] == nil && undone["invoiceQr"] == nil, "nor a QR from before the number")
 
         // The customer in the book: the buyer of now replaces the early one.
         var withBuyer = Self.quoteBook(extra: ["clientId": .string("C2"), "invoiceBuyer": earlyBuyer])

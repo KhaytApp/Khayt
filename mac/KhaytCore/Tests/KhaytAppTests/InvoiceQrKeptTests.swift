@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+import KhaytCore
+@testable import KhaytApp
+
+/// An invoice's tax QR is kept on the job when the invoice is first drawn, and drawn again from there.
+extension LibraryEditPerfTests {
+    private static func qrBook(_ job: [String: JSONValue]) -> [String: JSONValue] {
+        var root = PerfBook.synthesize(models: 1)
+        root["settings"] = .object(["bizEn": .string("Athar"), "currency": .string("SAR"), "enableZatca": .bool(true),
+                                    "enableVat": .bool(true), "vatRate": .number(15), "vat": .string("300000000000003")])
+        root["clients"] = .array([.object(["id": .string("KW"), "nameEn": .string("Ann"), "currency": .string("KWD")])])
+        root["printLog"] = .array([.object(["id": .string("a1b2c3"), "project": .string("Hook"), "price": .number(1150),
+                                            "invoiceNumber": .string("INV-2026-0001"), "status": .string("completed"),
+                                            "date": .string("2026-11-28")].merging(job) { $1 })])
+        return root
+    }
+    private static func paper(_ build: Shop.InvoiceBuild) -> String? {
+        if case .paper(let doc, _) = build { return doc.html }
+        return nil
+    }
+    private static func kept(_ shop: Shop) -> [String: JSONValue]? {
+        guard case .object(let job)? = shop.orderRow("a1b2c3"), case .object(let qr)? = job["invoiceQr"] else { return nil }
+        return qr
+    }
+
+    @Test("the first print keeps its tax QR on the job, and a second print writes nothing")
+    func qr_keptOnce() async throws {
+        try await withPerfBook(Self.qrBook([:])) { shop, _ in
+            let first = try #require(Self.paper(await shop.invoiceDocument(for: "a1b2c3")))
+            #expect(first.contains("alt=\"ZATCA\""))
+            let qr = try #require(Self.kept(shop))
+            #expect(qr["text"] != nil && qr["currency"] == .string("SAR"))
+            let row = shop.orderRow("a1b2c3")
+            let again = try #require(Self.paper(await shop.invoiceDocument(for: "a1b2c3")))
+            #expect(again.contains("alt=\"ZATCA\""))
+            #expect(shop.orderRow("a1b2c3") == row)
+        }
+    }
+
+    @Test("a customer billed in dinars with no saved rate: no QR, the paper says why, and that is kept")
+    func qr_refusalKept() async throws {
+        let job: [String: JSONValue] = ["clientId": .string("KW"), "currency": .string("KWD")]
+        try await withPerfBook(Self.qrBook(job)) { shop, _ in
+            let html = try #require(Self.paper(await shop.invoiceDocument(for: "a1b2c3")))
+            #expect(!html.contains("alt=\"ZATCA\""))
+            #expect(html.contains(shop.words.callIt("inv.qr_foreign_currency")))
+            #expect(Self.kept(shop)?["refused"] == .array([.string("inv.qr_foreign_currency")]))
+        }
+    }
+
+    @Test("nothing is kept for a proforma")
+    func qr_notKept() async throws {
+        try await withPerfBook(Self.qrBook([:])) { shop, _ in
+            _ = await shop.invoiceDocument(for: "a1b2c3", proforma: true)
+            #expect(Self.kept(shop) == nil)
+        }
+    }
+
+    @Test("a paper drawn from a job another computer has since renumbered or kept is not written over it")
+    func qr_sameInvoice() {
+        let a: [String: JSONValue] = ["invoiceNumber": .string("INV-1"), "price": .number(1)]
+        #expect(Shop.sameInvoice(a, ["invoiceNumber": .string("INV-1"), "price": .number(2)]))
+        #expect(!Shop.sameInvoice(a, ["invoiceNumber": .string("INV-2")]))
+        #expect(!Shop.sameInvoice(["invoiceNumber": .string("INV-1"), "invoiceQr": .object([:])], a))
+    }
+}

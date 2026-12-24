@@ -378,12 +378,8 @@ final class Words {
     ///
     /// It names the fields, because "not compliant" tells a shop nothing and
     /// "no VAT registration number" tells them what to go and type.
-    func zatcaRefusal(_ reason: StatusGate.Reason) -> String {
-        guard case .array(let missing)? = reason.params["missing"] else {
-            return callIt("inv.qr_failed")
-        }
-        return missing.compactMap { if case .string(let key) = $0 { return callIt(key) } else { return nil } }
-            .joined(separator: " · ")
+    func zatcaRefusal(_ missing: [String]) -> String {
+        missing.isEmpty ? callIt("inv.qr_failed") : missing.map { callIt($0) }.joined(separator: " · ")
     }
 
     /// Why this app will not make a move that has to reach somebody.
