@@ -918,6 +918,7 @@
 "library.reason.not-found" = "此模型已不在库中。";
 "quote.file.unreliable" = "此模型超出了估算的可靠范围。发送前请核对数字。";
 "library.reason.not-configured" = "请先在电脑上设置即时报价：为估算选定一台打印机和一种耗材。";
+"library.reason.several-files" = "此打印包含 %d 个文件，Khayt 暂时无法将它们相加。请输入所有文件的总重量和总时间。";
 "library.sample" = "示例店铺没有可测量模型的 Mac。请在计算器中打开，根据记录的重量和时间定价。";
 "library.from_copy" = "不在店内：这是你的模型库在上次 Khayt Cloud 同步时的状态，价格在此 iPhone 上计算。";
 "library.priced_here" = "已在此 iPhone 上按你的价格计算。多色模型按一卷线轴计算成本，因此可能与 Mac 上的数字略有差异。";

@@ -92,7 +92,7 @@ test('a renamed file that says nowhere whose start code it holds is not taken fo
 
 test('after converting, the notices stay on screen until they are closed', () => {
   const at = (f) => fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8');
-  assert.match(at('converter.js'), /notices\.map\(noticeText\)\.join\([^)]*\), \{ sticky: true \}/);
+  assert.match(at('converter.js'), /rest\.map\(noticeText\)\.join\([^)]*\), \{ sticky: true \}/);
   const toast = /^function toast\([\s\S]*?^}/m.exec(at('shell.js'))[0];
   const made = [];
   const node = () => { const n = { dataset: {}, style: {}, kids: [], cls: new Set(), appendChild: (k) => n.kids.push(k), addEventListener: (_e, f) => { n.click = f; }, remove: () => { n.gone = true; }, classList: { add: (k) => n.cls.add(k) } }; return n; };
@@ -150,4 +150,14 @@ test('the converter shows them before saving, after one file, after a split and 
   assert.match(src, /sayConverted\(rep\);/);
   assert.match(src, /sayConverted\(\{ notices:/);
   assert.match(src, /noticesHtml\(\[\.\.\.said\.values\(\)\]\)/);
+});
+
+test('"you can continue" is the last thing said after a conversion, below every warning', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../renderer/converter.js'), 'utf8');
+  const at = src.indexOf('  function sayConverted(rep) {');
+  const said = [];
+  const box = { _bdr: false, noticeText: (n) => n.code, toast: (text, kind) => said.push([text, kind]) };
+  require('node:vm').runInNewContext(src.slice(at, src.indexOf('\n  }\n', at) + 4) + `
+    sayConverted({ notices: [{ code: 'own_gcode', text: 'Own.' }, { code: 'gcode_expected', text: 'Go on.' }], warnings: ['Too hot.', 'Own.', 'Go on.', 'Five colours.'] });`, box);
+  assert.deepEqual(said, [['\u26a0 own_gcode', 'warning'], ['\u26a0 Too hot.', 'warning'], ['\u26a0 Five colours.', 'warning'], ['gcode_expected', 'info']]);
 });
