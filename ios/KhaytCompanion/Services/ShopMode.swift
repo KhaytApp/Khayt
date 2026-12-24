@@ -145,7 +145,11 @@ enum SimpleBoard {
         var seen = Set<String>()
         var byColumn: [Column: [Row]] = [:]
         for order in queue {
-            guard let f = filing(status: order.status), seen.insert(order.id).inserted else { continue }
+            // The queue holds no closed job. One at a stage this app does not know stays in sight,
+            // under Pending, with a note that says so; nothing moves it (`JobOrder`).
+            let f = filing(status: order.status)
+                ?? Filing(column: .queued, note: order.status == "queued" ? nil : "unknown")
+            guard seen.insert(order.id).inserted else { continue }
             byColumn[f.column, default: []].append(Row(order: order, filing: f))
         }
         let newest = book.enumerated().sorted { a, b in
@@ -168,7 +172,9 @@ enum SimpleBoard {
     }
 
     /// The finer stage a card notes ("In QC", "On hold", "Shipped").
-    static func noteText(_ note: String) -> String { L10n.tr("simple.note.\(note)") }
+    static func noteText(_ note: String) -> String {
+        L10n.tr(note == "unknown" ? "stage.short.unknown" : "simple.note.\(note)")
+    }
 
     /// The status a column's colour and icon are drawn from.
     static func toneStatus(_ column: Column) -> String {
