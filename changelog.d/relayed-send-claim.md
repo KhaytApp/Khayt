@@ -1,0 +1,2 @@
+- **A print sent from your phone away from the shop goes to the printer once, even when two computers would both send it.** That could happen when a computer's files had been copied or restored from another one. Now the first computer takes the send in Khayt Cloud before it uploads, and the other leaves it alone. If Khayt can't check with Khayt Cloud, it sends nothing and says so. Update Khayt on every computer in the shop: an older version doesn't check.
+- With two computers in a shop, one computer's answer to a phone no longer hides the other's.
