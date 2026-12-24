@@ -142,7 +142,7 @@ public enum InvoiceNumberOwed {
     }
 
     /// What a job carries about its invoice's issue (`ISSUE_STAMP_FIELDS`).
-    static let issueStampFields = ["invoiceBuyer", "invoiceTax", "invoiceType", "invoiceTaxHeld"]
+    static let issueStampFields = ["invoiceBuyer", "invoiceTax", "invoiceType", "invoiceTaxHeld", "invoiceQr"]
     /// What a late number carries about its issue: the day, the moment, the computer (`ISSUE_DATE_FIELDS`).
     static let issueDateFields = ["issueDate", "issuedAt", "numberedBy"]
 

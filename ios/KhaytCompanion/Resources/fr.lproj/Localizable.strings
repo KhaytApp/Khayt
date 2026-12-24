@@ -1475,6 +1475,8 @@
 "qcfail.reprint_on_computer" = "Ceci est enregistré sur l’ordinateur qui tient le registre. Une réimpression est une nouvelle commande avec son propre prix : créez-la là-bas.";
 "qcfail.too_heavy" = "C’est plus de filament que cette impression n’a pu en utiliser. Saisissez au plus %@ g.";
 "qcfail.inspector_gone" = "Cet inspecteur ne fait plus partie de l’équipe. Choisissez quelqu’un d’autre.";
+"qcfail.no_part_cost" = "Aucun coût pour %@ : une réimpression payée par le client n’a donc pas encore de prix. Laissez l’atelier la payer, ou touchez « Mettre au rebut » pour enregistrer l’échec et créez la réimpression plus tard sur l’ordinateur de l’atelier, où vous pouvez saisir un prix.";
+"qcfail.saved_no_reprint" = "L’échec est enregistré, mais aucune réimpression n’a été créée : aucun coût pour %@. Créez-la sur l’ordinateur de l’atelier, où vous pouvez saisir un prix.";
 "job.handover_q" = "Comment %@ l’a-t-il reçue ?";
 "job.handover_q.nobody" = "Comment le client l’a-t-il reçue ?";
 "job.handover_body" = "Remise la marque livrée aujourd’hui. Expédier enregistre le transporteur et le numéro de suivi.";
@@ -2065,6 +2067,7 @@
 "reversal.busy" = "Le téléphone se synchronise avec le Mac. Réessayez dans un instant. Rien n’a été modifié.";
 "reversal.undo_failed" = "Le Mac ne l’a pas accepté, et ce téléphone n’a pas pu remettre la commande comme avant. Ne partagez rien pour l’instant : actualisez la commande et vérifiez-la sur le Mac.";
 "reversal.walk_in" = "Client sans rendez-vous";
+"reversal.credit.not_numbered" = "Cette note de crédit n’a pas encore de numéro et le téléphone n’a pas pu lui en donner un ; elle n’est donc pas affichée. Fermez cette page et rouvrez-la.";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Connectez-vous à Khayt Cloud pour voir le Vault de l’atelier.";
@@ -2618,3 +2621,4 @@
 "dup.discard.body.quote" = "Regardez d’abord dans Devis. Si la copie y est et que vous dupliquez à nouveau, il y en aura deux.";
 "dup.discard.keep" = "Garder";
 "dup.discard.yes" = "Ignorer";
+"dup.parts_uncosted" = "Cette commande ne peut pas être copiée depuis le téléphone : aucun coût pour %@. Copiez-la sur l’ordinateur, où vous pouvez ajouter les chiffres ou saisir un prix.";

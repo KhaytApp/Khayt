@@ -1475,6 +1475,8 @@
 "qcfail.reprint_on_computer" = "这会记录在保存账本的电脑上。重新打印是有自己价格的新任务，请在那里创建。";
 "qcfail.too_heavy" = "这超过了本次打印可能用掉的耗材。最多输入 %@ 克。";
 "qcfail.inspector_gone" = "该检验员已不在团队中。请选择其他人。";
+"qcfail.no_part_cost" = "%@没有成本，因此由客户付费的重印还没有价格。可以由工作室承担，或点按“报废”保存这次失败，稍后在工作室的电脑上创建重印，在那里可以输入价格。";
+"qcfail.saved_no_reprint" = "失败已保存，但没有创建重印：%@没有成本。请在工作室的电脑上创建，在那里可以输入价格。";
 "job.handover_q" = "%@ 是如何收到的？";
 "job.handover_q.nobody" = "客户是如何收到的？";
 "job.handover_body" = "“已交付”会将其标记为今天已送达。“发货”会记录承运商和追踪号码。";
@@ -2065,6 +2067,7 @@
 "reversal.busy" = "手机正在与 Mac 同步。请稍后再试。未做任何更改。";
 "reversal.undo_failed" = "Mac 未接受，且此手机无法将订单恢复原状。暂时不要分享任何内容：请刷新订单，并在 Mac 上核对。";
 "reversal.walk_in" = "散客";
+"reversal.credit.not_numbered" = "此贷项通知单还没有编号，手机刚才也无法为它编号，因此未显示。请关闭此页面后重新打开。";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "登录 Khayt Cloud 以查看工坊的 Vault。";
@@ -2618,3 +2621,4 @@
 "dup.discard.body.quote" = "请先查看报价。如果副本已在其中，再次复制就会有两份。";
 "dup.discard.keep" = "保留";
 "dup.discard.yes" = "放弃";
+"dup.parts_uncosted" = "无法在手机上复制此订单：%@没有成本。请在电脑上复制，在那里可以补充数据或输入价格。";

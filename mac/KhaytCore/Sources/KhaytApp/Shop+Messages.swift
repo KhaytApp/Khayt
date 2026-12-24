@@ -516,6 +516,21 @@ extension Shop {
             }
         }
 
+        // NO PRICE FROM LABOUR ALONE. A printed part with neither weight nor time still costs
+        // the shop's labour, and that was saved as a price that looks real. A typed price
+        // saves, and so does an edit that leaves the stored price as it is.
+        var oneFigure: [String] = []
+        if let parts, !priced.isEmpty {
+            let typed: JSONValue = .object(["priceOverride": product.rest["priceOverride"] ?? .null, "parts": .array(parts)])
+            let missing = PartFigures.missing(parts)
+            if PartFigures.labourOnly(typed) {
+                for name in written { ProductPhotos.discard(name, in: build) }
+                moveProblem = words.callIt("pe.no_figures", ["parts": .string(missing.none.joined(separator: ", "))])
+                return
+            }
+            if !PartFigures.typedPrice(typed) { oneFigure = missing.one }
+        }
+
         // ── WRITTEN EVEN WHEN THE LIST IS EMPTY ───────────────────────────
         //
         // Because removing the last tier has to actually remove it. Everything
@@ -566,6 +581,9 @@ extension Shop {
             }
             editingProduct = nil
             Telemetry.feature(.productSaved, in: self)
+            if !oneFigure.isEmpty {
+                moveNotices.append(words.callIt("pe.one_figure", ["parts": .string(oneFigure.joined(separator: ", "))]))
+            }
             await load(source)
             // A price the shop just saved in the product sheet: a live web
             // store may follow it (see `CatalogPublisher.heldPrices`).

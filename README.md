@@ -1,7 +1,7 @@
 # Khayt · خيط
 
 **Free, offline-first production management for 3D printing businesses.**
-Quoting · Kanban · ZATCA e-invoicing · Inventory · Analytics · Customer portal
+Quoting · Kanban · Saudi tax invoices (QR code) · Inventory · Analytics · Customer portal
 
 Built with Electron · Vanilla JS · No cloud · No subscription · Your data never leaves your machine.
 
@@ -34,9 +34,9 @@ Built with Electron · Vanilla JS · No cloud · No subscription · Your data ne
 |:---------------:|:---------:|
 | ![Product catalog — reusable SKUs with quote shortcuts](assets/screenshot-9-catalog.png) | ![Waste log — failure tracking and cost impact](assets/screenshot-10-waste.png) |
 
-| Invoice & ZATCA Settings | Print Portfolio |
-|:------------------------:|:---------------:|
-| ![Settings — ZATCA Phase 2 onboarding and custom SMTP](assets/screenshot-11-settings-invoice.png) | ![Portfolio — finished print gallery from order photos](assets/screenshot-12-portfolio.png) |
+| Print Portfolio |
+|:---------------:|
+| ![Portfolio — finished print gallery from order photos](assets/screenshot-12-portfolio.png) |
 
 Full-resolution PNGs are also attached to each [GitHub Release](https://github.com/khaytapp/Khayt/releases/latest).
 
@@ -100,9 +100,8 @@ Building it: `npm run dist:bedready:*`. Why it is arranged this way:
 - Waiting list funnel with reminder scheduling and conversion tracking
 - Salla & Zid inbound order webhooks (HMAC-verified)
 
-### 🧾 Invoicing (ZATCA Phase 1 & 2)
+### 🧾 Invoicing (ZATCA Phase 1 QR code)
 - Bilingual EN/AR invoices with TLV-encoded QR code (Phase 1)
-- ZATCA Phase 2: cryptographic signing (ECDSA), CSR generation, compliance and production CSID, e-invoice submission to FATOORA
 - Proforma invoices, milestone-based partial invoicing
 - Credit notes and change orders
 - GAZT VAT return export (Box 1/2/3/6/7)
@@ -286,17 +285,13 @@ Full privacy policy: [privacy.html](./privacy.html)
 
 ---
 
-## ZATCA Compliance
+## Saudi tax invoices (ZATCA)
 
 ### Phase 1
-Every invoice includes a TLV-encoded base64 QR code with seller name, VAT number, timestamp, total, and VAT amount. Enable in **Settings → Business → VAT number**.
+With **ZATCA-compliant invoices (Saudi Arabia)** on, invoices carry a TLV-encoded base64 QR code with seller name, VAT number, timestamp, total, and VAT amount. Turn it on in **Settings → Invoices & Payments → Invoice Defaults**, and add your VAT number in **Settings → Pricing & Tax → Tax & Registration**.
 
 ### Phase 2
-Full cryptographic e-invoicing for the Saudi FATOORA platform:
-1. Generate an ECDSA keypair in Settings → ZATCA Phase 2
-2. Generate a CSR and submit to ZATCA for a compliance CSID
-3. Run the compliance check, then obtain a production CSID
-4. All subsequent invoices are signed and submitted automatically
+Not supported yet. Khayt's invoices don't meet ZATCA's Phase 2 rules, so don't rely on Khayt to report invoices to ZATCA.
 
 ---
 

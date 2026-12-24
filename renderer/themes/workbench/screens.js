@@ -149,9 +149,7 @@
         return { tone: 'move', title: t('dash.attn_mismatch', { name: a.name || a.id, paid: a.paidIn, job: a.currency || '?' }), sub: '', action: openJob(a.id) };
       }
       if (a.kind === 'bnpl_unapplied') {
-        const job = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && x.id === a.id);
-        const amount = job && typeof fmtOrderPrice === 'function' ? fmtOrderPrice(a.amount, job) : String(a.amount);
-        return { tone: 'move', title: t('dash.attn_bnpl', { name: a.name || a.id, service: a.provider === 'tamara' ? 'Tamara' : 'Tabby', amount }), sub: '', action: openJob(a.id) };
+        return { tone: 'move', title: bnplAttentionText(a), sub: '', action: openJob(a.id) };
       }
       if (a.kind === 'portal') return { tone: 'move', title: t('dash.attn_portal', { name: a.name || a.id }), sub: '', action: openJob(a.id) };
       // An order past the day it was promised: delivery, not payment.
@@ -287,7 +285,7 @@
       ...(typeof portalMismatchesOf === 'function' ? portalMismatchesOf(log) : [])
         .map((m) => ({ severity: 'warn', kind: 'portal_mismatch', id: m.order.id, name: m.order.project || '', paidIn: m.paidIn || '', currency: m.currency || '' })),
       ...(typeof bnplUnappliedOf === 'function' ? bnplUnappliedOf(log) : [])
-        .map((m) => ({ severity: 'warn', kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount })),
+        .map((m) => ({ severity: 'warn', kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount, currency: m.currency || '', bare: m.bare === true, ...(m.note ? { note: m.note, asked: m.asked } : {}) })),
       ...((typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated) ? KhaytPortalRefresh.pagesNotUpdated(log) : [])
         .filter((o) => o && o.id).map((o) => ({ severity: 'warn', kind: 'portal', id: o.id, name: o.project || '' })),
     ];

@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('./helpers/no-installed-slicer');
 const { mergeOwnStops, layerReach, ownLayerHeights } = require('../lib/swap-pauses');
-const { convert } = require('../lib/mf-convert');
+const { convert, analyzeColorBands } = require('../lib/mf-convert');
 const { encodeSolidPaint } = require('../lib/mf-mesh');
 const { openZip } = require('../lib/zip-read');
 const { writeZip } = require('../lib/zip-write');
@@ -34,7 +34,7 @@ test('the heights a project gives of its own: profile, ranges and an object\'s s
   assert.equal(of([profile, null]), null, 'the host holds the file but didn\'t pass its text');
 });
 
-/** Five colours stacked 10 mm each: one manual swap on four heads, one layer below 40 mm. */
+/** Five colours stacked 10 mm each: one manual swap on four heads, on the first layer above 40 mm. */
 function banded(own, model, more = [], colours = 5) {
   const verts = [], tris = [];
   Array.from({ length: colours }, (_, i) => i + 1).forEach((s, i) => {
@@ -95,27 +95,32 @@ test('another printer\'s typed code still goes, its pause stays', () => {
 });
 
 test('uneven layers: a stop near a swap may share its layer, so it is asked about', () => {
-  const typed = '<layer top_z="39.5" type="4" extruder="1" color="" extra="M117 HI" gcode="M117 HI"/>'; // the swap is at 39.8
+  const typed = '<layer top_z="39.95" type="4" extruder="1" color="" extra="M117 HI" gcode="M117 HI"/>'; // the swap is at about 40.2
   const go = (height) => convert(banded(typed, 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: `object_id=1|0;${height};50;${height}\n` }]), { targetId: 'snapmaker-u1', bandSwap: true });
   assert.equal(go(0.2).ok, true, 'farther than the tallest layer: both stay');
   const tall = go(0.32);
-  assert.deepEqual([tall.ok, tall.code, tall.vars], [false, 'stop_lost_ask', { z: '39.5' }]);
+  assert.deepEqual([tall.ok, tall.code, tall.vars], [false, 'stop_lost_ask', { z: '39.95' }]);
 });
 
-test('layer heights nobody can read: asked before the file\'s own stops are left out', () => {
+test('layer heights nobody can read: no swap by height, also with a single one', () => {
+  for (const own of ['', '<layer top_z="5" type="1" extruder="1" color="" extra="Magnet" gcode="M601"/>']) {
+    const src = banded(own, 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: 'object_id=1|x\n' }]);
+    for (const leaveOutStops of [undefined, true]) {
+      const r = convert(src, { targetId: 'snapmaker-u1', bandSwap: true, leaveOutStops });
+      assert.deepEqual([r.ok, r.code, r.buffer], [false, 'band_heights_unread', undefined]);
+    }
+    for (const heads of [undefined, 1]) assert.equal(analyzeColorBands(src, { heads }).blocked, 'band_heights_unread', 'not offered either');
+    assert.equal(convert(src, { targetId: 'snapmaker-u1' }).ok, true, 'without swaps it converts');
+  }
+});
+
+test('nothing to swap: unread heights only cost the file its own stops, after a question', () => {
   const own = '<layer top_z="5" type="1" extruder="1" color="" extra="Magnet" gcode="M601"/>';
-  const src = banded(own, 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: 'object_id=1|x\n' }]);
+  const src = banded(own, 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: 'object_id=1|x\n' }], 4);
   const ask = convert(src, { targetId: 'snapmaker-u1', bandSwap: true });
   assert.deepEqual([ask.ok, ask.code, ask.buffer], [false, 'stops_unread_ask', undefined]);
   const r = convert(src, { targetId: 'snapmaker-u1', bandSwap: true, leaveOutStops: true });
-  const xml = openZip(r.buffer).file('Metadata/custom_gcode_per_layer.xml').toString('utf8');
-  assert.deepEqual([...xml.matchAll(/top_z="([^"]*)"/g)].map((m) => m[1]), ['39.8'], 'the swap stays');
   assert.ok(r.report.notices.some((n) => n.code === 'stops_left_out'));
-  assert.ok(!r.report.notices.some((n) => n.code === 'swaps_unread'), 'one swap: nothing to share a layer with');
-  // Nine colours: the fifth and the ninth share a head, so two swaps. Nobody can say whether they share a layer: said as that, not as "close together".
-  const two = convert(banded('', 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: 'object_id=1|x\n' }], 9), { targetId: 'snapmaker-u1', bandSwap: true });
-  const said = two.report.notices.map((n) => n.code);
-  assert.deepEqual([two.report.bandSwap, said.includes('swaps_unread'), said.includes('swaps_close')], [true, true, false]);
 });
 
 test('stops in a block that names no plate are left out, and that is said', () => {
@@ -123,4 +128,17 @@ test('stops in a block that names no plate are left out, and that is said', () =
   const r = convert(banded('', 'Snapmaker U1', [{ name: 'Metadata/custom_gcode_per_layer.xml', data: block }]), { targetId: 'snapmaker-u1', bandSwap: true });
   assert.ok(r.report.notices.some((n) => n.code === 'stops_no_plate'));
   assert.doesNotMatch(openZip(r.buffer).file('Metadata/custom_gcode_per_layer.xml').toString('utf8'), /Magnet/);
+});
+
+test('the pause stands on the layers the converted file prints with; uneven ones are said', () => {
+  const r = convert(banded('', 'Bambu Lab X1 Carbon'), { targetId: 'snapmaker-u1', bandSwap: true });
+  const made = JSON.parse(openZip(r.buffer).file('Metadata/project_settings.config').toString('utf8'));
+  const each = parseFloat(made.layer_height), first = parseFloat(made.initial_layer_print_height || each);
+  const z = Number(/top_z="([^"]*)" type="1"/.exec(openZip(r.buffer).file('Metadata/custom_gcode_per_layer.xml').toString('utf8'))[1]);
+  const n = (z - first) / each;
+  assert.ok(Math.abs(n - Math.round(n)) < 1e-6, `${z} is the top of a layer`);
+  assert.ok(z - each / 2 >= 40 && z - each / 2 < 40 + each, `${z} is the first layer above 40`);
+  assert.ok(!r.report.notices.some((x) => x.code === 'swaps_uneven'));
+  const uneven = convert(banded('', 'Snapmaker U1', [{ name: 'Metadata/layer_heights_profile.txt', data: 'object_id=1|0;0.12;50;0.28\n' }]), { targetId: 'snapmaker-u1', bandSwap: true });
+  assert.ok(uneven.report.notices.some((x) => x.code === 'swaps_uneven'));
 });

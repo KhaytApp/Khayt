@@ -18,7 +18,7 @@ test('what each provider status asks of the shop', () => {
   const tam = (s) => B.nextStep('tamara', s);
   assert.equal(tam('new'), 'wait');
   assert.equal(tam('approved'), 'authorise', 'within 72 hours, or Tamara expires it');
-  for (const s of ['authorised', 'partially_captured', 'fully_captured']) assert.equal(tam(s), 'paid', s);
+  for (const s of ['authorised', 'partially_captured', 'fully_captured', 'partially_refunded']) assert.equal(tam(s), 'paid', s);
   for (const s of ['expired', 'declined', 'canceled']) assert.equal(tam(s), 'closed', s);
   const tab = (s) => B.nextStep('tabby', s);
   assert.equal(tab('CREATED'), 'wait');
@@ -83,7 +83,7 @@ test('Tamara: an approved order is authorised, and the key comes from disk', asy
   });
   try {
     const r = await h.check({ provider: 'tamara', id: 'ord-12345678', apiKey: 'from-the-window' });
-    assert.deepEqual(r, { ok: true, state: 'paid', remoteStatus: 'authorised', step: 'authorised' });
+    assert.deepEqual(r, { ok: true, state: 'paid', remoteStatus: 'authorised', step: 'authorised', received: null }, 'Tamara did not say how much');
     assert.deepEqual(calls, ['GET https://api.tamara.co/merchants/orders/ord-12345678',
       'POST https://api.tamara.co/orders/ord-12345678/authorise']);
     assert.deepEqual(h.seenKeys, [''], 'nothing the window sends is used as a credential');
@@ -108,7 +108,7 @@ test('Tabby: an authorised payment is captured at Tabby\'s own amount, idempoten
   });
   try {
     const r = await h.check({ provider: 'tabby', id: 'pay-12345678', currency: 'AED' });
-    assert.deepEqual(r, { ok: true, state: 'paid', remoteStatus: 'CLOSED', step: 'captured' });
+    assert.deepEqual(r, { ok: true, state: 'paid', remoteStatus: 'CLOSED', step: 'captured', received: { amount: 172.5, currency: 'AED' } });
     assert.equal(calls[1].url, 'https://api.tabby.ai/api/v2/payments/pay-12345678/captures');
     assert.deepEqual(calls[1].body, { amount: '172.50', reference_id: 'khayt-capture-pay-12345678' });
   } finally { h.restore(); }

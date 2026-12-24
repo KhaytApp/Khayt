@@ -43,7 +43,7 @@ test('#3147 review: the desktop passes its customers wherever it records a payme
   const of = read('renderer/order-flows.js');
   assert.equal((of.match(/settings, orders: printLog/g) || []).length, 0, 'every order-flows money ctx carries clients');
   assert.ok((of.match(/settings, clients, orders: printLog/g) || []).length >= 6);
-  assert.match(read('renderer/bnpl-watch.js'), /KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),\s*\{ settings, clients: typeof clients !== 'undefined' \? clients : \[\], orders: printLog, overpaidWrites: true \}\)/);
+  assert.match(read('renderer/bnpl-watch.js'), /KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),\s*\{ settings, clients: typeof clients !== 'undefined' \? clients : \[\], orders: printLog, overpaidWrites: true, received: r\.received \}\)/);
   assert.match(read('lib/bnpl-confirm.js'), /\{ today: today \|\| null, settings: c\.settings, clients: c\.clients, orders: c\.orders, received: true \}/);
   assert.match(read('renderer/app-helpers.js'), /rules\.statusOf\(order, \{[^}]*clients: \(typeof clients !== 'undefined'\) \? clients : undefined \}\)/);
   const jp = read('renderer/job-page.js');
@@ -52,7 +52,7 @@ test('#3147 review: the desktop passes its customers wherever it records a payme
   for (const f of ['renderer/analytics.js', 'renderer/logs.js']) {
     assert.doesNotMatch(read(f), /owedBackOf\((o|log), printLog\)/, `${f}: owed back with the ctx`);
   }
-  assert.match(read('lib/bnpl-requests.js'), /M\.orderOwedRaw\(o, \{ settings, clients: c\.clients, orders: c\.orders \}\)/);
+  assert.match(read('lib/bnpl-requests.js'), /const book = \{ settings, clients: c\.clients, orders: c\.orders \};/);
 });
 
 test('#3145 review: payment terms judge paid at the job\'s own digits (its customer\'s currency)', () => {
