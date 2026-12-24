@@ -46,6 +46,75 @@ final class LibraryCopyTests: XCTestCase {
         XCTAssertTrue(back.estimable)
     }
 
+    /// The desktop's cases for a print of several files (#3573): how many, what
+    /// a phone shows, and when no price is given. Read through the phone's own
+    /// cut, so a field the copy drops fails here.
+    func testAPrintOfSeveralFilesIsNotKnownAsTheDesktopSays() async throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let all = try record(String(contentsOf: root.appending(path: "test/fixtures/several-files-vectors.json"), encoding: .utf8))
+        guard case .object(let o) = all, case .array(let cases)? = o["cases"] else { return XCTFail("no cases") }
+        XCTAssertGreaterThanOrEqual(cases.count, 13)
+        let engine = try KhaytEngine()
+        for one in cases {
+            guard case .object(let c) = one, case .string(let name)? = c["name"], let rec = c["rec"],
+                  case .number(let files)? = c["files"], case .object(let phone)? = c["phone"],
+                  case .object(let quote)? = c["quote"], let row = LibraryCopy.slim(rec) else { return XCTFail("a case the test cannot read") }
+            XCTAssertEqual(Double(SeveralFiles.count(row)), files, name)
+            let item = try XCTUnwrap(LibraryCopy.item(row), name)
+            func number(_ v: JSONValue?) -> Double? { if case .number(let n)? = v { return n } else { return nil } }
+            XCTAssertEqual(item.files.map(Double.init), number(phone["files"]), name)
+            XCTAssertEqual(item.printTimeMins, number(phone["printTimeMins"]), name)
+            XCTAssertEqual(item.grams, number(phone["grams"]), name)
+            XCTAssertEqual(Double(item.plates.count), number(phone["plates"]), name)
+            if files > 0 { XCTAssertFalse(item.estimable, name) }
+            let plate = number(c["plate"]).map { Int($0) }
+            let figures = await LibraryCopy.figures(row, plate: plate, engine: engine, settings: [:], orders: [])
+            XCTAssertEqual(figures == nil, quote["ok"] == .bool(false), name)
+            if let figures {
+                XCTAssertEqual(figures.grams, try XCTUnwrap(number(quote["grams"])), accuracy: 0.001, name)
+                XCTAssertEqual(figures.hours, try XCTUnwrap(number(quote["hours"])), accuracy: 0.01, name)
+            }
+        }
+    }
+
+    /// Small, with the figures the apps agreed on, by name: a path, a note or
+    /// a link on a file stays off the phone, however short.
+    func testAFileKeepsItsAgreedFiguresAndNothingElse() throws {
+        let row = try record(#"""
+        {"id":"PF-1","createdAt":1767323045123.5,"swapCount":4,"swapsKnown":true,"files":[
+          {"filename":"head.stl","originalName":"head.stl","size":120000,"ext":"stl","kind":"model",
+           "thumbnail":"data:image/png;base64,\#(String(repeating: "A", count: 90))","notes":["x"]},
+          {"filename":"arm-\#(String(repeating: "b", count: 60)).stl","originalName":"Arm.stl","kind":"model","qty":2,"filamentGrams":12.5,"printTimeMins":31,"figuresFrom":"slicer","filamentType":"PLA",
+           "contentHash":"\#(String(repeating: "c", count: 64))","figuresFor":"\#(String(repeating: "d", count: 64))","notInventedYet":7,"externalPath":"/Volumes/A/b.stl","shareToken":"abc123","note":"for Sara","hidden":true,
+           "parsed":{"printTimeMins":30,"filamentGrams":11,"filamentType":"PLA","plates":[1,2]}},
+          null,{"size":5},"arm.gcode"]}
+        """#)
+        guard case .object(let o)? = LibraryCopy.slim(row) else { return XCTFail("kept nothing") }
+        XCTAssertEqual(o["createdAt"], .number(1767323045123.5), "for Newest first")
+        XCTAssertEqual(o["swapCount"], .number(4))
+        XCTAssertEqual(o["swapsKnown"], .bool(true))
+        XCTAssertEqual(o["files"], .array([
+            .object(["filename": .string("head.stl"), "ext": .string("stl"), "kind": .string("model")]),
+            .object(["filename": .string("arm-\(String(repeating: "b", count: 60)).stl"), "originalName": .string("Arm.stl"),
+                     "kind": .string("model"), "qty": .number(2), "filamentGrams": .number(12.5), "printTimeMins": .number(31),
+                     "figuresFrom": .string("slicer"), "filamentType": .string("PLA"),
+                     "contentHash": .string(String(repeating: "c", count: 64)), "figuresFor": .string(String(repeating: "d", count: 64))]),
+        ]))
+        XCTAssertEqual(LibraryCopy.slim(.object(o)), .object(o), "cut again, the same: a change folds into what is kept")
+        let item = try XCTUnwrap(LibraryCopy.item(.object(o)))
+        XCTAssertEqual(item.swapCount, 4, "the swaps show away from the shop too")
+        for (sent, kept) in [("[2]", JSONValue.bool(false)), (#"{"n":2}"#, .bool(false)), (#""two of these""#, .bool(false)),
+                             ("0", .number(0)), ("2.5", .number(2.5))] {
+            let file = try XCTUnwrap(LibraryCopy.slimFile(try record(#"{"filename":"a.stl","qty":\#(sent)}"#)))
+            XCTAssertEqual(file, .object(["filename": .string("a.stl"), "qty": kept]),
+                           "a wrong quantity must not read as a missing one, which is 1")
+            XCTAssertEqual(LibraryCopy.slimFile(file), file)
+        }
+        // A list that is not one breaks nothing.
+        XCTAssertEqual(SeveralFiles.count(try record(#"{"id":"x","files":{"filename":"a"}}"#)), 0)
+        XCTAssertNotNil(LibraryCopy.item(try XCTUnwrap(LibraryCopy.slim(try record(#"{"id":"x","name":"X","files":"soon"}"#)))))
+    }
+
     func testTheGeometryKeyReadsAsVolumeAndBox() {
         XCTAssertEqual(LibraryCopy.mesh("4295525:3487958.9:1141.57x757.09x207.37"),
                        .init(volume: 3487958.9, x: 1141.57, y: 757.09, z: 207.37))

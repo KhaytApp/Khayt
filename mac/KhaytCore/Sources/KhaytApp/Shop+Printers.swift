@@ -191,6 +191,7 @@ extension Shop {
                     guard case .object(let m) = rows[i],
                           case .string(let id)? = m["id"], id == machineId else { continue }
                     var next = record
+                    MachineIdentity.keepBedClear(was: m, next: &next)
                     StoreWriter.stamp(&next)
                     rows[i] = .object(next)
                 }
@@ -1257,6 +1258,10 @@ extension Shop {
         if edited.refused != nil { throw MachineRefused.needName }
         guard case .object(var fields)? = edited.machine else { return was }
         if let at {
+            // Another printer behind this record: its "Bed is clear" was said of
+            // the old one. Against the finished record, because a picked model
+            // is applied before the shared edit.
+            if let was { MachineIdentity.keepBedClear(was: was, next: &fields) }
             StoreWriter.stamp(&fields)
             floor[at] = .object(fields)
         } else {
@@ -1419,7 +1424,7 @@ extension Shop {
         let encoder = JSONEncoder(), decoder = JSONDecoder()
         var items: [LibraryFile] = [], skipped: [String] = []
         for row in rows {
-            do { items.append(try decoder.decode(LibraryFile.self, from: try encoder.encode(row))) }
+            do { items.append(try LibraryFile.read(try encoder.encode(row), with: decoder)) }
             catch {
                 var id = "(no id)"
                 if case .object(let o) = row, case .string(let s)? = o["id"] { id = s }

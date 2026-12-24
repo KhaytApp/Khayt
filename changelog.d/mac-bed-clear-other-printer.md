@@ -1,0 +1,2 @@
+- **"Bed is clear" no longer carries over to another printer.** When a printer in Khayt gets a new address, another connection or another model, Khayt asks about its bed again before a phone can start a print or a job is sent automatically. Before, the answer given for the old printer still counted. On the desktop, in Bed Ready and on the Mac.
+- **Saving a Bambu or Elegoo printer on the desktop keeps its serial number.** The printer form left it out on Save, which cut the printer off. Changing the connection and then pressing Cancel now changes nothing.

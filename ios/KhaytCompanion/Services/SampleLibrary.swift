@@ -26,62 +26,10 @@ enum SampleLibrary {
         return (try? JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))) ?? []
     }()
 
+    private static let index = LibraryIndex(items)
+
     static func page(query: String, folder: String, offset: Int = 0, limit: Int = 50,
                      filter: LibraryFilter = LibraryFilter()) -> LibraryPage {
-        page(items, query: query, folder: folder, offset: offset, limit: limit, filter: filter)
-    }
-
-    /// Any library held on the phone, paged as the Mac pages it — with the
-    /// two filter menus answered and counted here (`LibraryFilter`), so a
-    /// phone-held library always has them.
-    static func page(_ items: [LibraryItem], query: String, folder: String, offset: Int = 0, limit: Int = 50,
-                     filter: LibraryFilter = LibraryFilter()) -> LibraryPage {
-        let (folders, found) = search(items, query: query, folder: folder, filter: filter)
-        let kept = found.filter(filter.matches)
-        let slice = Array(kept.dropFirst(offset).prefix(limit))
-        // The menus' reach: the search, or this folder and all under it.
-        let reach = query.split(whereSeparator: \.isWhitespace).isEmpty ? subtree(items, folder) : found
-        return LibraryPage(total: kept.count, offset: offset, folders: folders, items: slice,
-                           facets: filter.facets(reach), unfilteredTotal: reach.count,
-                           matchedTotal: reach.filter(filter.matches).count)
-    }
-
-    /// The models filed in `folder` or any folder under it (`""` is all).
-    static func subtree(_ all: [LibraryItem], _ folder: String) -> [LibraryItem] {
-        guard !folder.isEmpty else { return all }
-        return all.filter { ($0.folder ?? "") == folder || ($0.folder ?? "").hasPrefix(folder + "/") }
-    }
-
-    /// Every word must appear in the name, folder, tags or category, ignoring
-    /// case and diacritics. Without words: the models directly in `folder`,
-    /// and its immediate sub-folders with how many models sit under each.
-    /// The folders follow the two menus: each counts the models at or under
-    /// it that pass them, and one with none is left out. `found` is NOT
-    /// narrowed by the menus — the caller counts facets over it.
-    static func search(_ all: [LibraryItem], query: String, folder: String,
-                       filter: LibraryFilter = LibraryFilter()) -> ([LibraryFolder], [LibraryItem]) {
-        func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
-        let words = query.split(whereSeparator: \.isWhitespace).map { fold(String($0)) }
-        let order: (LibraryItem, LibraryItem) -> Bool = { a, b in
-            a.favorite != b.favorite ? a.favorite : a.name.localizedStandardCompare(b.name) == .orderedAscending
-        }
-        if !words.isEmpty {
-            let hits = all.filter { item in
-                let hay = fold(([item.name, item.folder ?? "", item.category ?? ""] + item.tags).joined(separator: " "))
-                return words.allSatisfy { hay.contains($0) }
-            }
-            return ([], hits.sorted(by: order))
-        }
-        let here = all.filter { ($0.folder ?? "") == folder }.sorted(by: order)
-        let prefix = folder.isEmpty ? "" : folder + "/"
-        var counts: [String: Int] = [:]
-        for item in all where filter.matches(item) {
-            guard let f = item.folder, f.hasPrefix(prefix), f != folder else { continue }
-            let child = f.dropFirst(prefix.count).split(separator: "/").first.map(String.init) ?? ""
-            if !child.isEmpty { counts[prefix + child, default: 0] += 1 }
-        }
-        let folders = counts.map { LibraryFolder(path: $0.key, name: String($0.key.dropFirst(prefix.count)), count: $0.value) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        return (folders, here)
+        index.page(query: query, folder: folder, offset: offset, limit: limit, filter: filter)
     }
 }

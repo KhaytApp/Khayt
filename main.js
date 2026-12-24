@@ -2197,6 +2197,8 @@ const printersCommanded = new Map();
 // When this computer last sent to or commanded each printer, {from, to}: its polls step aside then, so
 // that time is not the printer's silence (lib/printer-poll-cache.js mergePollSuccess `held`).
 const printerHolds = require('./lib/main/printer-holds.js').createPrinterHolds();
+// The status cache, kept to the printer each record was when it was asked.
+const printerMemory = require('./lib/main/printer-memory.js').createPrinterMemory(() => printerStatusCache);
 // The phones' printer host lan-server built (lib/phone-printer-send-host.js), for Khayt Cloud's relay.
 let phonePrinterHost = null;
 async function commanding(machine, fn) {
@@ -2241,7 +2243,7 @@ function pollPrinterSoon(machine, tries = 0) {
     try {
       const status = await fetchPrinterStatus(machine);
       if (pollYield.seq(id) !== sent || pollYield.yielding(id, Date.now())) return;
-      const before = printerStatusCache[id];
+      const before = printerMemory.before(machine);
       printerStatusCache[id] = mergePollSuccess(before, status, Date.now(), printerHolds.of(id, Date.now()));
       if (completionIsNew(before, printerStatusCache[id])) persistCompletions().catch(() => {});
       noteHeadActuals(machine, before, printerStatusCache[id]);
@@ -2255,7 +2257,7 @@ async function freshPrinterReading(machine) {
   try {
     const st = await fetchPrinterStatus(machine);
     if (!st || st.ok === false) return null;
-    return mergePollSuccess(printerStatusCache[machine.id], st, Date.now(), printerHolds.of(machine.id, Date.now()));
+    return mergePollSuccess(printerMemory.before(machine), st, Date.now(), printerHolds.of(machine.id, Date.now()));
   } catch (_) { return null; }
 }
 /**
@@ -6996,7 +6998,7 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
       try {
         const status = await fetchPrinterStatus(machine);
         if (pollYield.seq(machine.id) !== sentBefore || pollYield.yielding(machine.id, Date.now())) continue;
-        const before = printerStatusCache[machine.id];
+        const before = printerMemory.before(machine);
         printerStatusCache[machine.id] = mergePollSuccess(before, status, Date.now(), printerHolds.of(machine.id, Date.now()));
         // A job just ended. This is the only moment its figures are true, and
         // now the only moment they are written down.
@@ -7004,7 +7006,7 @@ ipcMain.handle('hub:start-printer-polling', async (_e, machines) => {
         noteHeadActuals(machine, before, printerStatusCache[machine.id]);
       } catch(e) {
         printerStatusCache[machine.id] = mergePollFailure(
-          printerStatusCache[machine.id], e.message, Date.now(), e && e.status, failureCode(e),
+          printerMemory.before(machine), e.message, Date.now(), e && e.status, failureCode(e),
         );
       } finally { printerFullPollOn = null; }
     }
@@ -7042,7 +7044,7 @@ ipcMain.handle('hub:stop-printer-polling', () => {
 ipcMain.handle('hub:probe-printer', async (_e, machine) => {
   const m = machine && typeof machine === 'object' ? machine : null;
   if (!m || !m.printerApi?.type || m.printerApi.type === 'none') return null;
-  const before = printerStatusCache[m.id];
+  const before = printerMemory.peek(m);
   try {
     return mergePollSuccess(before, await fetchPrinterStatus(m), Date.now());
   } catch (e) {

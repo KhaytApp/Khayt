@@ -52,6 +52,8 @@
      "nofile": 1
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": [
     {
      "id": "m8",
@@ -125,6 +127,8 @@
      "nofile": 0
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": []
   }
  },
@@ -172,6 +176,8 @@
      "nofile": 0
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": []
   }
  },
@@ -224,6 +230,8 @@
      "nofile": 0
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": []
   }
  },
@@ -271,6 +279,8 @@
      "nofile": 1
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": [
     {
      "id": "m7",
@@ -334,6 +344,8 @@
      "nofile": 1
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": []
   }
  },
@@ -387,6 +399,8 @@
      "nofile": 0
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": []
   }
  },
@@ -434,6 +448,8 @@
      "nofile": 0
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": []
   }
  },
@@ -475,6 +491,8 @@
      "nofile": 0
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": [
     {
      "id": "m4",
@@ -543,6 +561,8 @@
      "nofile": 0
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": [
     {
      "id": "m5",
@@ -600,6 +620,8 @@
      "nofile": 0
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": [
     {
      "id": "m1",
@@ -676,6 +698,8 @@
      "nofile": 1
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": [
     {
      "id": "m7",
@@ -745,6 +769,8 @@
      "nofile": 1
     }
    },
+   "sort": "name",
+   "deep": false,
    "items": [
     {
      "id": "m8",

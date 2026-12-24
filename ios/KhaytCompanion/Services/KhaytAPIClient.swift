@@ -3011,7 +3011,8 @@ final class KhaytAPIClient: ObservableObject {
         PendingRoutes.clearAll()
         dismissNotKept()
         forgetNotSaved()
-        try? FileManager.default.removeItem(at: book.libraryURL)
+        book.removeLibrary()
+        LibraryShelf.shared.drop()
         // The write that put the new shop's book in place kept the last one as
         // its rollback copy (#3547 F5).
         book.forgetRollback()
@@ -3860,9 +3861,9 @@ final class KhaytAPIClient: ObservableObject {
 
     /// The models behind a job that may not be sold today (`LibraryCopy.saleProblems`).
     /// Empty without a book: unknown is not no.
-    func saleProblems(orderId: String, now: Date = Date()) -> [ModelLicence.SaleProblem] {
+    func saleProblems(orderId: String, now: Date = Date()) async -> [ModelLicence.SaleProblem] {
         guard let book else { return [] }
-        return LibraryCopy.saleProblems(orderId: orderId, book: book, now: now)
+        return await LibraryCopy.saleProblems(orderId: orderId, book: book, now: now)
     }
 
     /// Record a payment — into the book on the owner's phone, by the shop's
@@ -4315,8 +4316,16 @@ final class KhaytAPIClient: ObservableObject {
         var reliable: Bool? = nil
         /// With `not-configured`: what the shop has not set up yet.
         var missing: String? = nil
+        /// With `several-files`: how many files the print is made of.
+        var files: Int? = nil
         /// Worked out on this phone from the library copy, not by the Mac.
         var onPhone: Bool? = nil
+
+        /// No price, said by the phone itself.
+        static func refusedHere(_ reason: String, files: Int? = nil) -> ModelEstimate {
+            ModelEstimate(ok: false, reason: reason, price: nil, currency: nil, qty: nil, grams: nil, hours: nil,
+                          exact: false, files: files, onPhone: true)
+        }
     }
 
     /// The Mac's 32 MB ceiling (`LanServer.maxUpload`), checked here so a big
@@ -4394,11 +4403,11 @@ final class KhaytAPIClient: ObservableObject {
             if Self.isCancellation(error) { throw CancellationError() }
             // Away from the shop: the copy that came with the cloud sync.
             guard Self.isUnreachable(error) || isMissingRoute(error) else { throw error }
-            guard let rows = book?.library() else {
+            guard let book, var page = try await LibraryShelf.shared.page(of: book, query: query, folder: folder,
+                                                                          offset: offset, limit: limit, filter: filter)
+            else {
                 throw Self.isUnreachable(error) ? KhaytAPIError.server(L10n.tr("library.no_copy")) : error
             }
-            var page = SampleLibrary.page(LibraryCopy.items(rows), query: query, folder: folder, offset: offset,
-                                          limit: limit, filter: filter)
             page.fromCopy = true
             // The pictures the Mac already sent, kept on the phone.
             let kept = await thumbShelf.kept(page.items.map(\.id))
@@ -4415,6 +4424,8 @@ final class KhaytAPIClient: ObservableObject {
     private var lastThumbFailed = false
     /// The pause between two pictures while keeping the whole library.
     static var picturePause: Duration = .milliseconds(100)
+    /// The pause between two pages of the list on the same walk.
+    static var folderPause: Duration = .milliseconds(50)
     /// After two failed pictures in a row, the next try is this much later.
     static let picturesRetry: TimeInterval = 600
 
@@ -4425,7 +4436,7 @@ final class KhaytAPIClient: ObservableObject {
 
     private func libraryFromMac(query: String, folder: String, offset: Int, limit: Int,
                                 filter: LibraryFilter = LibraryFilter()) async throws -> LibraryPage {
-        if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.hasLibrary == true {
+        if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.showsLibrary == true {
             throw KhaytAPIError.transport(URLError(.cannotConnectToHost))
         }
         do {
@@ -4508,8 +4519,29 @@ final class KhaytAPIClient: ObservableObject {
     /// so asking for folder "" alone kept the top folder's pictures and no
     /// others. A walk that reaches the end also lets go of every picture the
     /// Mac no longer lists — a model archived, deleted or left without one.
+    ///
+    /// A library bigger than the phone's room for pictures: the walk stops
+    /// fetching when the room is full, and goes on listing to the end. It used
+    /// to fetch them all, push out the first half, and fetch those again
+    /// twelve hours later.
+    ///
+    /// A walk cut short goes on where it stopped: a large library takes longer
+    /// than anyone keeps the app open, and each visit began again at the first
+    /// folder.
     private var keepingPictures = false
     static let picturesKeptAtKey = "khayt.library.picturesKeptAt"
+
+    /// How far a walk has come. In memory only, and for one sign-in.
+    private struct PictureWalk {
+        let shop: Int
+        let began: Date
+        var folders = [""]
+        var walked: Set<String> = []
+        var pictured: Set<String> = []
+        /// The folder being listed, and the model it had come to.
+        var here: (folder: String, offset: Int)?
+    }
+    private var pictureWalk: PictureWalk?
 
     @discardableResult
     func keepAllLibraryPictures(now: Date = Date(), defaults: UserDefaults = .standard) async -> Int {
@@ -4517,41 +4549,54 @@ final class KhaytAPIClient: ObservableObject {
         if let last = defaults.object(forKey: Self.picturesKeptAtKey) as? Date, now.timeIntervalSince(last) < 12 * 3600 { return 0 }
         keepingPictures = true
         defer { keepingPictures = false }
+        let shop = ShopGate.generation
+        var walk = pictureWalk.flatMap { $0.shop == shop && now.timeIntervalSince($0.began) < 12 * 3600 ? $0 : nil }
+            ?? PictureWalk(shop: shop, began: now)
+        pictureWalk = nil
+        var finished = false
+        defer { if !finished, ShopGate.isCurrent(shop) { pictureWalk = walk } }
         var fetched = 0
         var failedInARow = 0
-        var folders = [""], walked: Set<String> = [], pictured: Set<String> = []
-        while let folder = folders.popLast() {
-            guard walked.insert(folder).inserted else { continue }
-            var offset = 0
-            while true {
-                if Task.isCancelled { return fetched }
-                guard let page = try? await libraryPage(query: "", folder: folder, offset: offset, limit: 200) else { return fetched }
-                if offset == 0 { folders += page.folders.map(\.path) }
-                let want = page.items.filter(\.thumb).map(\.id)
-                pictured.formUnion(want)
-                let kept = await thumbShelf.kept(want)
-                for id in want where !kept.contains(id) {
-                    if Task.isCancelled { return fetched }
-                    if await libraryThumb(id: id) != nil { fetched += 1 }
-                    // The Mac stopped answering: try again on the next visit.
-                    if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60 { return fetched }
-                    // Two refusals in a row: the Mac is struggling, so leave
-                    // it be and come back in ten minutes, not on the next poll.
-                    failedInARow = lastThumbFailed ? failedInARow + 1 : 0
-                    if failedInARow >= 2 {
-                        defaults.set(now.addingTimeInterval(Self.picturesRetry - 12 * 3600), forKey: Self.picturesKeptAtKey)
-                        return fetched
-                    }
-                    // A short pause between pictures: a library of hundreds
-                    // was a burst of hundreds of requests on the Mac (U1 run,
-                    // Nov 27: 317 connections in 65 s).
-                    try? await Task.sleep(for: Self.picturePause)
-                }
-                offset += page.items.count
-                if page.items.isEmpty || offset >= page.total { break }
+        while true {
+            if walk.here == nil {
+                guard let folder = walk.folders.popLast() else { break }
+                guard walk.walked.insert(folder).inserted else { continue }
+                walk.here = (folder, 0)
             }
+            guard let (folder, offset) = walk.here else { break }
+            if Task.isCancelled || !ShopGate.isCurrent(shop) { return fetched }
+            guard let page = try? await libraryPage(query: "", folder: folder, offset: offset, limit: 200) else { return fetched }
+            let want = page.items.filter(\.thumb).map(\.id)
+            let kept = await thumbShelf.kept(want)
+            for id in want where !kept.contains(id) {
+                if Task.isCancelled || !ShopGate.isCurrent(shop) { return fetched }
+                guard await thumbShelf.hasRoom else { break }
+                if await libraryThumb(id: id) != nil { fetched += 1 }
+                // The Mac stopped answering: try again on the next visit.
+                if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60 { return fetched }
+                // Two refusals in a row: the Mac is struggling, so leave
+                // it be and come back in ten minutes, not on the next poll.
+                failedInARow = lastThumbFailed ? failedInARow + 1 : 0
+                if failedInARow >= 2 {
+                    defaults.set(now.addingTimeInterval(Self.picturesRetry - 12 * 3600), forKey: Self.picturesKeptAtKey)
+                    return fetched
+                }
+                // A short pause between pictures: a library of hundreds
+                // was a burst of hundreds of requests on the Mac (U1 run,
+                // Nov 27: 317 connections in 65 s).
+                try? await Task.sleep(for: Self.picturePause)
+            }
+            // This page is done: only now is it left behind, so a walk cut
+            // short in the middle of it lists it again.
+            walk.pictured.formUnion(want)
+            if offset == 0 { walk.folders += page.folders.map(\.path) }
+            let next = offset + page.items.count
+            walk.here = page.items.isEmpty || next >= page.total ? nil : (folder, next)
+            // Between folders too: a real shop has 1,511 of them.
+            if walk.here != nil || !walk.folders.isEmpty { try? await Task.sleep(for: Self.folderPause) }
         }
-        await thumbShelf.keepOnly(pictured)
+        finished = true
+        await thumbShelf.keepOnly(walk.pictured)
         defaults.set(now, forKey: Self.picturesKeptAtKey)
         return fetched
     }
@@ -4561,8 +4606,13 @@ final class KhaytAPIClient: ObservableObject {
     func estimate(libraryId id: String, qty: Int, plate: Int?) async throws -> ModelEstimate {
         // No Mac to measure with: the screen offers the calculator instead.
         if settings.isSampleShop { throw KhaytAPIError.server(L10n.tr("library.needs_mac")) }
+        // Before the computer is asked: one not updated yet would answer with
+        // the FIRST file's price. A model the copy does not know is its to say.
+        if let book, let files = try? await LibraryShelf.shared.severalFiles(id, of: book), files > 0 {
+            return .refusedHere("several-files", files: files)
+        }
         do {
-            if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.hasLibrary == true {
+            if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60, book?.showsLibrary == true {
                 throw KhaytAPIError.transport(URLError(.cannotConnectToHost))
             }
             return try await estimateOnMac(libraryId: id, qty: qty, plate: plate)
@@ -4576,15 +4626,13 @@ final class KhaytAPIClient: ObservableObject {
     /// The same question, answered on this phone from the library copy and the
     /// book's spools, rates and margin. Nil when the copy cannot answer it.
     func estimateHere(libraryId id: String, qty: Int, plate: Int?) async -> ModelEstimate? {
-        guard let reader, let rows = book?.library(),
-              let row = rows.first(where: { if case .object(let o) = $0, case .string(let i)? = o["id"] { return i == id } else { return false } }),
+        guard let reader, let book, let row = (try? await LibraryShelf.shared.rows([id], of: book))?.first,
               let store = try? await reader.wholeBook(), let engine = try? await reader.sharedEngine() else { return nil }
         let settings: [String: JSONValue] = { if case .object(let o)? = store["settings"] { return o } else { return [:] } }()
         let orders: [JSONValue] = { if case .array(let r)? = store["printLog"] { return r } else { return [] } }()
-        let refused = { (why: String) in
-            ModelEstimate(ok: false, reason: why, price: nil, currency: nil, qty: nil, grams: nil, hours: nil,
-                          exact: false, onPhone: true)
-        }
+        let refused = { (why: String) in ModelEstimate.refusedHere(why) }
+        let files = SeveralFiles.count(row)
+        if files > 0 { return .refusedHere("several-files", files: files) }
         guard let figures = await LibraryCopy.figures(row, plate: plate, engine: engine, settings: settings, orders: orders)
         else { return refused("no-numbers") }
         let shelf = await reader.shelf(store)

@@ -919,6 +919,7 @@
   "pf.fill_slicer": "weight and time from the slicer",
   "pf.fill_setup": "material and layer height from the setup",
   "pf.fill_missing": "still needs",
+  "pf.several_files": "This print has {n} files, and Khayt can't add them up yet. Enter the weight and time for all of them.",
   "pf.fill_none": "That file has no slicer data and no recorded setup — nothing to fill in yet.",
   "common.unexpected_error": "Something went wrong and this action stopped partway",
   "common.copy": "Copy",

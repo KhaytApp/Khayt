@@ -919,6 +919,7 @@
   "pf.fill_slicer": "peso y tiempo del laminador",
   "pf.fill_setup": "material y altura de capa de la configuración",
   "pf.fill_missing": "aún falta",
+  "pf.several_files": "Esta impresión tiene {n} archivos y Khayt aún no puede sumarlos. Introduce el peso y el tiempo de todos juntos.",
   "pf.fill_none": "Ese archivo no tiene datos del laminador ni configuración registrada: todavía no hay nada que rellenar.",
   "common.unexpected_error": "Algo salió mal y esta acción se detuvo a medias",
   "common.copy": "Copiar",

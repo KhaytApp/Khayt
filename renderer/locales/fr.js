@@ -919,6 +919,7 @@
   "pf.fill_slicer": "poids et temps depuis le trancheur",
   "pf.fill_setup": "matériau et hauteur de couche depuis la configuration",
   "pf.fill_missing": "manque encore",
+  "pf.several_files": "Cette impression comporte {n} fichiers et Khayt ne sait pas encore les additionner. Saisissez le poids et le temps pour l’ensemble.",
   "pf.fill_none": "Ce fichier n’a ni données de trancheur ni configuration enregistrée — rien à remplir pour l’instant.",
   "common.unexpected_error": "Une erreur s’est produite et l’action s’est arrêtée en cours",
   "common.copy": "Copier",

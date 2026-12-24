@@ -918,6 +918,7 @@
 "library.reason.not-found" = "Este modelo ya no está en la biblioteca.";
 "quote.file.unreliable" = "Este modelo queda fuera del rango en que la estimación es fiable. Revisa la cifra antes de enviarla.";
 "library.reason.not-configured" = "Configura primero los presupuestos instantáneos en el ordenador: una impresora y un filamento para la estimación.";
+"library.reason.several-files" = "Esta impresión tiene %d archivos y Khayt aún no puede sumarlos. Introduce el peso y el tiempo de todos juntos.";
 "library.sample" = "El taller de ejemplo no tiene un Mac con el que medir modelos. Ábrelo en la calculadora para ponerle precio con su peso y tiempo registrados.";
 "library.from_copy" = "Fuera del taller: esta es tu biblioteca a fecha de la última sincronización con Khayt Cloud, y los precios se calculan en este iPhone.";
 "library.priced_here" = "Calculado en este iPhone con tus precios. Un modelo de varios colores se calcula con una sola bobina, así que la cifra del Mac puede variar un poco.";
