@@ -52,6 +52,30 @@ struct PackedProfilesTests {
         #expect(!(input.problem ?? "").isEmpty)
     }
 
+    @Test("a profile for another nozzle than the printer's is not sliced with, and both sizes are named")
+    func otherNozzle() async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let machine = s.root.appending(path: "Snapmaker Orca.app/Contents/Resources/profiles/Snapmaker/machine/\(Self.u1).json")
+        var preset = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: machine)) as? [String: Any])
+        preset["nozzle_diameter"] = ["0.4", "0.4", "0.4", "0.4"]
+        try JSONSerialization.data(withJSONObject: preset).write(to: machine)
+        let engine = try KhaytEngine()
+        func run(_ nozzle: NozzleSize) async -> SlicerProject.Prepared {
+            await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: s.model, outDir: s.out,
+                                       jobPrinter: Self.u1, nozzle: nozzle, home: s.home)
+        }
+        let wrong = await run(.known(0.6))
+        #expect(wrong.stops && wrong.key == "slicer.nozzle_differs")
+        #expect(wrong.params == ["printer": .string(Self.u1), "a": .string("0.4"), "b": .string("0.6")])
+        let split = await run(.disagree([0.4, 0.8]))
+        #expect(split.stops && split.key == "slicer.nozzle_differs")
+        for fits in [NozzleSize.known(0.4), .unknown] {
+            let input = await run(fits)
+            #expect(!input.stops, Comment(rawValue: input.problem ?? ""))
+        }
+    }
+
     @Test("the printer is there and no print settings fit it")
     func noProcess() async throws {
         let s = try Self.shop(machine: Self.u1)

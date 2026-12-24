@@ -10,20 +10,43 @@ public enum NozzleSize: Sendable, Equatable {
     /// The printer's report, its name or a typed size contradict each other, or its heads differ.
     case disagree([Double])
 
-    /// `reported`: the sizes the printer itself reports, one per head. `name`: its model as
-    /// stored ("Bambu Lab P1S 0.4 nozzle"). `stored`: the size in its record.
-    public static func of(reported: [Double?], name: String, stored: Double?) -> NozzleSize {
-        let said = Set(reported.compactMap { $0.flatMap(size) })
-        let named = name.firstMatch(of: /(?i)([0-9]+(?:\.[0-9]+)?)\s*(?:mm\s*)?nozzle\b/).flatMap { Double($0.output.1) }.flatMap(size)
-        if let first = said.first {
-            let all = named.map { said.union([$0]) } ?? said
-            return all.count == 1 ? .known(first) : .disagree(all.sorted())
+    /// `reported`: the sizes the printer itself reports, one per head. `name`: its model as stored
+    /// ("Bambu Lab P1S 0.4 nozzle"). `stored`: the size in its record; a 0.4 there alone is what picking a
+    /// model fills in, unless a person said it for this model (`stated`). They all have to agree.
+    public static func of(reported: [Double?], name: String, stored: Double?, stated: Bool = false) -> NozzleSize {
+        var all = Set(reported.compactMap { $0.flatMap(size) })
+        if let named = name.firstMatch(of: /(?i)([0-9]+(?:\.[0-9]+)?)\s*(?:mm\s*)?nozzle\b/)
+            .flatMap({ Double($0.output.1) }).flatMap(size) { all.insert(named) }
+        if let typed = stored.flatMap(size), typed != 0.4 || stated { all.insert(typed) }
+        return all.count > 1 ? .disagree(all.sorted()) : all.first.map { .known($0) } ?? .unknown
+    }
+
+    /// What Khayt knows of a printer in the book. `nozzleSaidFor` (lib/machine-edit.js `nozzleStated`): the
+    /// model a person said the size for.
+    public static func of(machine o: [String: JSONValue], reported: [Double?] = []) -> NozzleSize {
+        func text(_ key: String) -> String {
+            guard case .string(let s)? = o[key] else { return "" }
+            return s.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        // A 0.4 in the record says nothing; any other size somebody typed, perhaps after
-        // changing the nozzle, so it isn't passed over for the name.
-        let typed = stored.flatMap(size).flatMap { $0 == 0.4 ? nil : $0 }
-        if let named, let typed, named != typed { return .disagree([named, typed].sorted()) }
-        return (named ?? typed).map { .known($0) } ?? .unknown
+        func model(_ first: String, _ second: String) -> String { text(first).isEmpty ? text(second) : text(first) }
+        let stored: Double? = { if case .number(let n)? = o["nozzleDiameter"] { return n }
+                                if case .string(let s)? = o["nozzleDiameter"] { return Double(s) }; return nil }()
+        let said = model("printerModelName", "printerModel")
+        return of(reported: reported, name: model("printerModel", "printerModelName"), stored: stored,
+                  stated: !said.isEmpty && text("nozzleSaidFor") == said)
+    }
+
+    /// The sizes in a slicer's printer profile that don't go with this printer: its own heads differ, or its
+    /// size isn't the one known. nil when nothing speaks against it.
+    public func against(profile: JSONValue?) -> [Double]? {
+        if case .disagree(let sizes) = self { return sizes }
+        let given: [JSONValue] = { if case .array(let a)? = profile { return a }; return profile.map { [$0] } ?? [] }()
+        var all = Set(given.compactMap { v -> Double? in
+            switch v { case .number(let n): Self.size(n); case .string(let s): Double(s).flatMap(Self.size); default: nil }
+        })
+        guard !all.isEmpty else { return nil }
+        if case .known(let mine) = self { all.insert(mine) }
+        return all.count > 1 ? all.sorted() : nil
     }
 
     /// To a hundredth of a millimetre; nothing that is no size.

@@ -214,7 +214,7 @@ enum SlicerRun {
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
                            outDir: URL, heads: SlicerProject.HeadTarget? = nil,
-                           jobPrinter: String? = nil,
+                           jobPrinter: String? = nil, nozzle: NozzleSize = .unknown,
                            home: String = FileManager.default.homeDirectoryForCurrentUser.path) async -> SlicerProject.Prepared {
         let asIs = SlicerProject.Prepared(model: model, problem: nil)
         let zipped = model.pathExtension.lowercased() == "3mf" ? (try? Zip.entries(of: model)) : nil
@@ -235,10 +235,27 @@ enum SlicerRun {
                 .map { SlicerProject.Prepared(model: model, problem: nil, stops: true, key: $0.key) }
         }
         if let stop = bambu([]) { return stop }
-        guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
-              (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true,
-              needs
-        else { return asIs }
+        let family = (try? await engine.slicerFamily(path: slicer.path)) ?? ""
+        guard family == "orca",
+              (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
+        else {
+            // Any slicer: never on its built-in defaults (`SlicerOwnSettings`).
+            guard SlicerOwnSettings.missing(family: family, args: template, entries: entries, projectHasSettings: !needs)
+            else { return asIs }
+            let name = slicer.name.isEmpty ? URL(fileURLWithPath: slicer.path).deletingPathExtension().lastPathComponent : slicer.name
+            return SlicerProject.Prepared(model: model, problem: "\(name) has no settings for your printer here. Slice the file in \(name) and send the finished G-code.",
+                                          stops: true, key: "mac.sf_no_settings", params: ["slicer": .string(name)])
+        }
+        guard needs else { return asIs }
+        // The profile Khayt chooses must be for the nozzle that is in the printer.
+        func wrongNozzle(_ sizes: [Double]) -> SlicerProject.Prepared {
+            let a = JSSemantics.string(sizes.first ?? 0), b = JSSemantics.string(sizes.last ?? 0)
+            let printer = jobPrinter ?? ""
+            return SlicerProject.Prepared(model: model, problem: "Khayt has two nozzle sizes for “\(printer)”: \(a) mm and \(b) mm. Correct the printer in Edit printer, then slice again.",
+                                          stops: true, key: "slicer.nozzle_differs",
+                                          params: ["printer": .string(printer), "a": .string(a), "b": .string(b)])
+        }
+        if let sizes = nozzle.against(profile: nil) { return wrongNozzle(sizes) }
         let foreign = (try? await engine.foreignProject(config)) == true
         guard let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
         else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
@@ -309,6 +326,7 @@ enum SlicerRun {
         // slicer (Dev Hub, Nov 29).
         var from: [String: JSONValue] = [:]
         if let jobPrinter, !jobPrinter.isEmpty { from["jobPrinter"] = .string(jobPrinter) }
+        if case .known(let size) = nozzle { from["nozzle"] = .number(size) }
         if let config { from["projectConfig"] = config }
         guard let choice = try? await engine.choosePresets(conf: conf, user: roots.user,
                                                             system: roots.system, bundled: roots.bundled, want: want,
@@ -322,6 +340,8 @@ enum SlicerRun {
            let stop = bambu(["name", "printer_model"].compactMap { if case .string(let name)? = o[$0] { name } else { nil } }) {
             return stop
         }
+        // Whatever chose it, by name or as the last one used.
+        if case .object(let o) = machine, let sizes = nozzle.against(profile: o["nozzle_diameter"]) { return wrongNozzle(sizes) }
         let presets: JSONValue = want != nil ? .array(choice.filaments ?? [filament]) : filament
         var prepared = await SlicerProject.prepare(model, plan: plan, machine: machine, process: process,
                                                    filament: presets, colours: want != nil ? colours : nil,

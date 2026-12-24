@@ -22,8 +22,48 @@ struct NozzleSizeTests {
             case "disagree": .disagree(numbers(row["sizes"]).compactMap { $0 })
             default: .known(number(row["size"]) ?? -1)
             }
-            let answer = NozzleSize.of(reported: numbers(q["reported"]), name: SendRuleVectorTests.text(q["name"]) ?? "", stored: number(q["stored"]))
+            let answer = NozzleSize.of(reported: numbers(q["reported"]), name: SendRuleVectorTests.text(q["name"]) ?? "", stored: number(q["stored"]),
+                                       stated: q["stated"] == .bool(true))
             #expect(answer == want, "\(SendRuleVectorTests.text(row["why"]) ?? "")")
         }
+    }
+
+    @Test("a printer of the book, and a slicer's profile for another nozzle")
+    func machineAndProfile() {
+        func machine(_ more: [String: JSONValue]) -> NozzleSize {
+            .of(machine: ["printerModelName": .string("Snapmaker U1"), "nozzleDiameter": .number(0.4)].merging(more) { _, new in new })
+        }
+        #expect(machine([:]) == .unknown, "what picking the model filled in")
+        #expect(machine(["nozzleSaidFor": .string("Snapmaker U1")]) == .known(0.4))
+        #expect(machine(["nozzleSaidFor": .string("Prusa MK4S")]) == .unknown, "said for the model before")
+        #expect(machine(["nozzleDiameter": .number(0.6)]) == .known(0.6))
+        let list: JSONValue = .array([.string("0.4"), .string("0.4")])
+        #expect(NozzleSize.known(0.6).against(profile: list) == [0.4, 0.6])
+        #expect(NozzleSize.known(0.4).against(profile: list) == nil)
+        #expect(NozzleSize.unknown.against(profile: list) == nil)
+        #expect(NozzleSize.unknown.against(profile: .array([.string("0.4"), .string("0.6")])) == [0.4, 0.6], "heads that differ")
+        #expect(NozzleSize.disagree([0.4, 0.8]).against(profile: nil) == [0.4, 0.8])
+        #expect(NozzleSize.known(0.6).against(profile: nil) == nil)
+    }
+
+    @Test("whose settings a slicer would use")
+    func ownSettings() {
+        for args in ["--export-gcode --load /a/b.ini -o {output} {model}", "--load-settings \"m.json;p.json\" {model}",
+                     "--printer-profile=\"Mine\" {model}", "slice -j def.json -l {model}", "--config x.ini {model}"] {
+            #expect(SlicerOwnSettings.named(in: args), Comment(rawValue: args))
+        }
+        for args in ["", "--export-gcode -o {output} {model}", "--slice 0 --outputdir {outdir} {model}", "--loadless {model}",
+                     "--load-filaments f.json {model}", "--center 100,100 {model}"] {
+            #expect(!SlicerOwnSettings.named(in: args), Comment(rawValue: args))
+        }
+        func missing(_ family: String, _ entries: [String]?, project: Bool = false) -> Bool {
+            SlicerOwnSettings.missing(family: family, args: "--export-gcode -o {output} {model}", entries: entries, projectHasSettings: project)
+        }
+        #expect(missing("prusa", nil))
+        #expect(!missing("prusa", ["3D/3dmodel.model", "Metadata/Slic3r_PE.config"]))
+        #expect(missing("prusa", ["Metadata/project_settings.config"], project: true), "PrusaSlicer passes over it")
+        #expect(missing("other", nil))
+        #expect(missing("orca", nil))
+        #expect(!missing("orca", ["Metadata/project_settings.config"], project: true))
     }
 }

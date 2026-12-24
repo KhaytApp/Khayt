@@ -78,6 +78,12 @@ extension Shop {
         return nil
     }
 
+    /// The nozzle a slice for this printer has to be for, as far as Khayt knows it (`NozzleSize`).
+    func nozzleSize(of machine: Machine) -> NozzleSize {
+        machineRows.first { Shop.asObject($0)?["id"] == .string(machine.id) }
+            .flatMap(Shop.asObject).map { NozzleSize.of(machine: $0) } ?? .unknown
+    }
+
     func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
                       sure: [String]? = nil) async {
         guard let engine else { return }
@@ -124,7 +130,8 @@ extension Shop {
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
                                                model: model, outDir: dir,
                                                heads: headTarget(for: machine, jobId: jobId),
-                                               jobPrinter: jobPrinter(of: machine))
+                                               jobPrinter: jobPrinter(of: machine),
+                                               nozzle: nozzleSize(of: machine))
         // The printer's heads cannot take this job (`KhaytEngine.headCheck`):
         // nothing is sliced or sent, and the shop is told why, in its words.
         if let said = input.said {
