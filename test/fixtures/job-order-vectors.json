@@ -1,5 +1,5 @@
 {
- "about": "One order for open jobs, all apps (Dev Hub, Dec 24 2026). GROUPS: late (due day before today), today, next (due later), noDate. One exception: an urgent job with NO date is in `today`, counted as due today; its row says Urgent, not Today (`want.saysUrgent`). INSIDE a group: urgent, high, normal; then due day; then the older `date`, by its day only, never its time (a job without one after those with one); then id, compared by code unit, never by locale. LEVEL is lib/order-edit.js priorityOf: priorityLevel urgent/high/normal, else priority true = high. A DAY is the day in `zone`: YYYY-MM-DD as written, a full timestamp as the day it falls on there; a due date that is no real day is no date. GROUPS hold every open job (queued, pending, printing, post, qc, on_hold), never quote, split (its pieces are jobs of their own), completed, shipped, delivered, cancelled or voided. A job with no status is pending, as lib/scheduling.js reads it; a status nobody knows is in no group. NEXT for a machine is the first in that order that is pending or queued and given to that machine: by machineId, and by the machine's exact name only when the job has no machineId (old books), and never when two machines share that name: then it counts for neither until someone chooses. None = null. A dragged board position (queuePos, queueCol) is not read.",
+ "about": "One order for open jobs, all apps (Dev Hub, Dec 24 2026). GROUPS: late (due day before today), today, next (due later), noDate. One exception: an urgent job with NO date is in `today`, counted as due today; its row says Urgent, not Today (`want.saysUrgent`). INSIDE a group: urgent, high, normal; then due day; then the older `date`, by its day only, never its time (a job without one after those with one); then id, compared by code unit, never by locale. LEVEL is lib/order-edit.js priorityOf: priorityLevel urgent/high/normal, else priority true = high. A DAY is the day in `zone`: YYYY-MM-DD as written, a time after it is T, HH:MM, then :SS and a fraction or not, then Z or an offset like +03:00: the day that moment falls on there; with neither Z nor offset it is the shop's own clock, so the day as written, whatever zone the computer is in. Anything else, junk after a real day too, is no date: the job stays, among those without one. GROUPS hold every open job (queued, pending, printing, post, qc, on_hold), never quote, split (its pieces are jobs of their own), completed, shipped, delivered, cancelled or voided. A job with no status, or an empty one, is pending; a status nobody knows is in no group. NEXT for a machine is the first in that order that is pending or queued and given to that machine: by machineId, and by the machine's exact name only when the job has no machineId, or an empty one (old books), and never when two machines share that name: then it counts for neither until someone chooses. None = null. A dragged board position (queuePos, queueCol) is not read.",
  "now": "2026-12-28T09:00:00.000Z",
  "zone": "Asia/Riyadh",
  "machines": [
@@ -1268,6 +1268,300 @@
     },
     "next": {
      "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a time without seconds, in UTC and with an offset",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-27T21:30Z"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-27T20:30Z"
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28T23:30+03:00"
+    },
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28T17:30:00-05:00"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "b"
+     ],
+     "today": [
+      "a",
+      "c"
+     ],
+     "next": [
+      "d"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "b",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "a time without a zone is the shop clock: the day as written",
+   "zone": "America/Los_Angeles",
+   "now": "2026-12-28T17:00:00.000Z",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28T23:30"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-28T00:10:00"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [
+      "a",
+      "b"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "junk after a real day is no date, and the job stays",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20Tjunk"
+    },
+    {
+     "id": "b",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T99:99"
+    },
+    {
+     "id": "c",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T10:00:00 PM"
+    },
+    {
+     "id": "d",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T10:00:00.000 UTC"
+    },
+    {
+     "id": "e",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20T"
+    },
+    {
+     "id": "f",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-02-31T10:00:00Z"
+    },
+    {
+     "id": "g",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-30"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "g"
+     ],
+     "noDate": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+     ]
+    },
+    "next": {
+     "m1": "g",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "urgent with a date that is no day counts as today",
+   "jobs": [
+    {
+     "id": "u",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "soon",
+     "priorityLevel": "urgent",
+     "priority": true
+    },
+    {
+     "id": "l",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-20"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [
+      "l"
+     ],
+     "today": [
+      "u"
+     ],
+     "next": [],
+     "noDate": []
+    },
+    "next": {
+     "m1": "l",
+     "m2": null
+    },
+    "saysUrgent": [
+     "u"
+    ]
+   }
+  },
+  {
+   "name": "an empty status is pending",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "",
+     "machineId": "m1",
+     "date": "2026-12-10",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": "a",
+     "m2": null
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "an empty machine id is none: the name decides",
+   "jobs": [
+    {
+     "id": "a",
+     "status": "pending",
+     "machineId": "",
+     "date": "2026-12-10",
+     "machine": "Prusa MK4",
+     "dueDate": "2026-12-29"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [
+      "a"
+     ],
+     "noDate": []
+    },
+    "next": {
+     "m1": null,
+     "m2": "a"
+    },
+    "saysUrgent": []
+   }
+  },
+  {
+   "name": "ids by UTF-16 code unit, as JavaScript compares: 😀 before ～",
+   "jobs": [
+    {
+     "id": "～",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    },
+    {
+     "id": "😀",
+     "status": "pending",
+     "machineId": "m1",
+     "date": "2026-12-10"
+    }
+   ],
+   "want": {
+    "groups": {
+     "late": [],
+     "today": [],
+     "next": [],
+     "noDate": [
+      "😀",
+      "～"
+     ]
+    },
+    "next": {
+     "m1": "😀",
      "m2": null
     },
     "saysUrgent": []

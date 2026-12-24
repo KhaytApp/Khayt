@@ -25,7 +25,7 @@ import Testing
     func cases() throws {
         let root = try Self.root()
         let cases = Self.array(root["cases"]).map(Self.object)
-        #expect(cases.count == 33)
+        #expect(cases.count == 40)
         for c in cases {
             let name = Self.text(c["name"]) ?? "?"
             let zone = try #require(TimeZone(identifier: Self.text(c["zone"]) ?? Self.text(root["zone"]) ?? ""))
