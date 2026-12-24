@@ -1,0 +1,2 @@
+- **The red notices on a job are easier to read.** The title of a notice, such as money paid after an invoice was voided, is now a darker red, and the sentence under it is in the normal text color.
+- **No loose dot after the customer's name on the job page** in a shop that has no operators.
