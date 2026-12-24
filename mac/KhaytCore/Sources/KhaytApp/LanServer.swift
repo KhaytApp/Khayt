@@ -4948,6 +4948,7 @@ extension Shop {
         var result: KhaytEngine.Folded?
         var losses: [SyncLoss] = []
         var settledHere: [String] = []
+        var books: (before: [String: JSONValue], after: [String: JSONValue])?
         let keepAt = SyncLosses.fileURL(for: build.storeURL)
         // lock: system — a paired phone's changes; the LAN server gates them with the owner LAN PIN and the phone-writable allowlist.
         try await StoreWriter.update(
@@ -5015,9 +5016,11 @@ extension Shop {
             try SyncLosses.keep(losses, at: keepAt)
             root = after
             result = folded
+            books = (before, after)
         }
         announceSyncLosses(losses, file: keepAt)
         await load(source)
+        if let books { republishMovedPages(before: books.before, after: books.after) }
         announceVoidedNumbers(settledHere)
         guard let result else { throw CocoaError(.fileWriteUnknown) }
         return result

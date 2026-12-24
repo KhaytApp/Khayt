@@ -489,6 +489,8 @@ public enum InvoiceNumberOwed {
     /// What a phone may never carry about a number (`PHONE_NEVER`, lib/lan-store-deltas.js).
     public static let phoneNever = ["invoiceNumber", "invoiceNum", "numberedOnArrival", "issueDate", "issuedAt",
                                     "numberedBy", "renumberedFrom", "voidedNumbers"]
+    /// Put back like those, and no reason to stamp the job: it is no edit (`PagePublisher`).
+    public static let notStamped = [PagePublisher.key]
 
     /// A PHONE NEVER NUMBERS (Fable L7, `phoneNeverNumbers`): each `printLog` delta's record carries
     /// the book's number fields for that job, or none for a job new to the book. `numberOwed` is
@@ -508,18 +510,19 @@ public enum InvoiceNumberOwed {
             guard case .object(var d) = deltas[i], d["collection"] == .string("printLog"),
                   case .object(var rec)? = d["record"] else { continue }
             let h = idKey(rec).flatMap { held[$0] }
-            var touched = false
-            for k in phoneNever {
+            var touched = false, edited = false
+            for k in phoneNever + notStamped {
                 let want = h?[k]
                 if rec[k] == want { continue }
                 if let want { rec[k] = want } else { rec.removeValue(forKey: k) }
                 touched = true
+                if !notStamped.contains(k) { edited = true }
             }
             if touched {
                 d["record"] = .object(rec)
                 deltas[i] = .object(d)
                 changed = true
-                if let k = idKey(rec), !restored.contains(k) { restored.append(k) }
+                if edited, let k = idKey(rec), !restored.contains(k) { restored.append(k) }
             }
         }
         if changed { payload["deltas"] = .array(deltas) }
@@ -555,7 +558,7 @@ public enum InvoiceNumberOwed {
     /// replaced (`lib/lan-store-deltas.js` fold). Compared whole, nested values included.
     public static func onlyTheNumberDiffers(_ a: JSONValue, _ b: JSONValue) -> Bool {
         guard case .object(var x) = a, case .object(var y) = b else { return false }
-        for k in ["rev", "updatedAt", "numberOwed"] + phoneNever {
+        for k in ["rev", "updatedAt", "numberOwed"] + phoneNever + notStamped {
             x.removeValue(forKey: k); y.removeValue(forKey: k)
         }
         return x == y

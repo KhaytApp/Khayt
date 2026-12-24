@@ -388,6 +388,11 @@ struct JobDetail: View {
                     .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if shop.portalPageLeftToOther(job.id) {
+                Text(shop.words.callIt("jp.portal_other_computer"))
+                    .font(TypeScale.body())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             // Money that came in after the invoice was voided or credited (a
             // pay-later or portal payment already taken): recorded, never

@@ -2856,6 +2856,12 @@ final class Shop {
     private(set) var lanRestBook: [String: JSONValue] = [:]
     /// The messages the last LAN write owes, being sent (`sendLanOutward`).
     @ObservationIgnored var lanOutward: Task<Void, Never>?
+    /// The customer pages a phone's changes owe (`PhonePages`), one write after another.
+    @ObservationIgnored var phonePages: Task<Void, Never>?
+    /// When this Mac first saw another computer's customer page owed, in ms (`PageTurns.swift`),
+    /// and the book it was read beside.
+    var pageWaits: [String: Double] = [:]
+    @ObservationIgnored var pageWaitsFor: URL?
     /// Owed customer messages being sent right now (`drainOwedMessages`), so
     /// two drains never send one twice.
     @ObservationIgnored var owedInFlight: Set<String> = []

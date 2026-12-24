@@ -1,0 +1,1 @@
+- Mac: a payment or another change made on the phone now updates the customer's page too. Before, the Mac saved the change but the page could go on asking for money already paid.
