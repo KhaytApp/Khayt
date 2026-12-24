@@ -157,6 +157,17 @@ struct JobCurrencyAppTests {
                                            "issued": .object(["currencySymbol": .string("KEPTMARK")])])
             let new = try #require(await shop.creditNoteDocument(row: row, note: kept, context: c, engine: engine, reprint: true))
             #expect(new.html.contains("KEPTMARK") && !new.html.contains("OLDMARK"))
+            // Only the symbol was kept: its reprint is still said to be from current details.
+            let says = "cn-reprint-note"
+            #expect(reprinted.html.contains(says) && new.html.contains(says))
+            // A carried note's first print keeps the symbol; one already kept stays.
+            let order: JSONValue = .object(["creditNotes": .array([old, kept])])
+            let first = Shop.keepingSymbol(order, noteId: "n1", symbol: "NEWMARK")
+            guard case .object(let o) = first, case .array(let notes)? = o["creditNotes"], case .object(let n1) = notes[0] else {
+                Issue.record("no notes"); return
+            }
+            #expect(n1["issued"] == .object(["currencySymbol": .string("NEWMARK")]) && notes[1] == kept)
+            #expect(Shop.keepingSymbol(order, noteId: "n2", symbol: "NEWMARK") == order)
         }
     }
 

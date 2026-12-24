@@ -438,10 +438,20 @@ extension Shop {
         // The seller the note KEPT at issue, else the invoice's as issued.
         var kept: [String: JSONValue] = [:]
         var hasSnapshot = false
-        if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k; hasSnapshot = true }
+        var note = note
+        var keptSymbol = ""
+        if case .object(var n) = note, case .object(let k)? = n["issued"] {
+            keptSymbol = Self.plainString(k["currencySymbol"]) ?? ""
+            if k.keys.allSatisfy({ $0 == "currencySymbol" }) {
+                // Only the symbol was kept (a carried note's first print): the rest is as
+                // for a note without a snapshot, and its reprint says so.
+                n["issued"] = nil
+                note = .object(n)
+            } else { kept = k; hasSnapshot = true }
+        }
         let seller = Self.plainString(kept["shopName"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.shopName
         // A note that kept its symbol prints that one; one from before keeps what it was printed with.
-        let symbol = (Self.plainString(kept["currencySymbol"]) ?? "").isEmpty ? (c.symbolAsBefore ?? c.symbol) : c.symbol
+        let symbol = keptSymbol.isEmpty ? (c.symbolAsBefore ?? c.symbol) : keptSymbol
         // A note with NO snapshot (issued before #2977) was printed with the
         // shop's name of the day, and the Mac printed today's: its reprint
         // keeps that name, as the phone's does, not the stamped invoice's
@@ -486,10 +496,27 @@ extension Shop {
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
 
+    /// The note with `issued.currencySymbol`, unless it kept one already.
+    nonisolated static func keepingSymbol(_ order: JSONValue, noteId: String, symbol: String) -> JSONValue {
+        guard !symbol.isEmpty, case .object(var o) = order, case .array(var notes)? = o["creditNotes"],
+              let i = notes.firstIndex(where: { recordId($0) == noteId }), case .object(var note) = notes[i] else { return order }
+        var issued: [String: JSONValue] = [:]
+        if case .object(let kept)? = note["issued"] { issued = kept }
+        guard (plainString(issued["currencySymbol"]) ?? "").isEmpty else { return order }
+        issued["currencySymbol"] = .string(symbol)
+        note["issued"] = .object(issued)
+        notes[i] = .object(note)
+        o["creditNotes"] = .array(notes)
+        return .object(o)
+    }
+
     /// Number a carried credit note in the book (`ensureCreditNoteNumber`),
     /// keeping the counter. → the note as numbered; nil when it could not be.
     func numberCarriedCreditNote(_ id: Order.ID, noteId: String) async -> JSONValue? {
         guard let build = source.build, !noteId.isEmpty else { return nil }
+        // Its first print: the symbol it is printed with is kept, in the same write, as the
+        // phone does, so every reprint shows that one.
+        let symbol = await creditNoteContext(id)?.symbol ?? ""
         let year = Calendar.book.component(.year, from: Date())
         let numbered: JSONValue?
         do {
@@ -501,10 +528,12 @@ extension Shop {
                 // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
                 let out = CreditNotes.ensure(order: target, noteId: noteId, counter: Self.creditCounter(root),
                                              year: year, book: orders)
-                guard out.ok, out.counter != nil, case .object(let job) = out.order else { return nil }
+                guard out.ok, out.counter != nil else { return nil }
+                let order = Self.keepingSymbol(out.order, noteId: noteId, symbol: symbol)
+                guard case .object(let job) = order else { return nil }
                 StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
-                return Self.creditNote(in: out.order, id: noteId)
+                return Self.creditNote(in: order, id: noteId)
             }
             await load(source)
         } catch {
