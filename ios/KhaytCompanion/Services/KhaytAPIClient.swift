@@ -4377,9 +4377,15 @@ final class KhaytAPIClient: ObservableObject {
     /// A job's invoice, built from the book this phone keeps — or why not.
     func invoice(orderId: String, proforma: Bool = false) async -> InvoiceBuild {
         guard let reader, holdsBookOnDisk else { return .refused(.missing) }
-        return (try? await reader.invoice(orderId: orderId, language: L10n.contentLanguage,
-                                          proforma: proforma))
-            ?? .refused(.failed)
+        guard let drawn = try? await reader.drawnInvoice(orderId: orderId, language: L10n.contentLanguage,
+                                                         proforma: proforma) else { return .refused(.failed) }
+        // The tax QR stays with the job, so every later paper carries the same
+        // one. A phone that may not write the book still shows the paper.
+        if case .paper = drawn.build, let keep = drawn.keep, let book = writableBook {
+            try? await OffMain.run { try keep.write(to: book) }
+            Task { await refreshPendingCount(); await deliverPending() }
+        }
+        return drawn.build
     }
 
     // MARK: - The shop's library

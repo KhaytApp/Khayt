@@ -7,6 +7,8 @@ import XCTest
 @MainActor
 final class InvoiceTests: XCTestCase {
     private var dir: URL!
+    /// The book behind the last `reader` made, for a test that writes it.
+    private var madeBook: CompanionBook?
 
     override func setUp() async throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("inv-\(UUID().uuidString)")
@@ -24,6 +26,7 @@ final class InvoiceTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let book = CompanionBook(directory: folder)
         try book.replace(with: store, scope: scope)
+        madeBook = book
         return BookReader(book: book)
     }
 
@@ -161,6 +164,65 @@ final class InvoiceTests: XCTestCase {
         }
         XCTAssertFalse(doc.html.contains("alt=\"ZATCA\""), "no riyal figure, so no QR")
         XCTAssertTrue(doc.html.contains("no saved rate to state it in SAR"), "the reason prints in its place")
+    }
+
+    /// The QR an invoice was first drawn with stays on its job: written once,
+    /// drawn again though the job's rate changed since, and never written over
+    /// a job that changed meanwhile.
+    func testTheTaxQrIsKeptOnTheJobAndDrawnAgain() async throws {
+        func shop(_ more: [String: JSONValue], phase2: Bool = false) throws -> BookReader {
+            try reader { store in
+                guard case .object(var s)? = store["settings"] else { return }
+                s["enableZatca"] = .bool(true); s["vat"] = .string("300000000000003"); s["currency"] = .string("SAR")
+                if phase2 { s["zatcaPhase2"] = .object(["enabled": .bool(true)]) }
+                store["settings"] = .object(s)
+                self.addOrder(&store, ["id": .string("S-4101"), "status": .string("completed"),
+                                       "invoiceNumber": .string("INV-2026-0101"), "currency": .string("EUR"),
+                                       "fxRate": .number(4)].merging(more) { _, b in b })
+            }
+        }
+        func job(_ r: BookReader) async throws -> [String: JSONValue] {
+            guard case .array(let rows)? = try await r.wholeBook()["printLog"] else { return [:] }
+            for case .object(let o) in rows where o["id"] == .string("S-4101") { return o }
+            return [:]
+        }
+        func draw(_ r: BookReader) async throws -> (html: String, keep: InvoiceQrKeep?) {
+            let drawn = try await r.drawnInvoice(orderId: "S-4101", language: "en")
+            guard case .paper(let doc, _) = drawn.build else { return ("", nil) }
+            return (doc.html, drawn.keep)
+        }
+        func image(_ html: String) -> String? {
+            html.range(of: "<img src=\"[^\"]+\" width=\"120\"", options: .regularExpression).map { String(html[$0]) }
+        }
+
+        let r = try shop([:]), book = try XCTUnwrap(madeBook)
+        let first = try await draw(r)
+        let keep = try XCTUnwrap(first.keep)
+        XCTAssertNotNil(image(first.html))
+        let untouched = try await job(r)
+        XCTAssertNil(untouched["invoiceQr"], "a reader writes nothing")
+        try keep.write(to: book)
+        let kept = try await job(r)
+        XCTAssertEqual(kept["invoiceQr"], keep.qr)
+
+        // The rate changed since: the same QR, and nothing more to write.
+        try book.updateRecord(.test, collection: "printLog", id: "S-4101") { $0["fxRate"] = .number(9) }
+        let again = try await draw(r)
+        XCTAssertEqual(image(again.html), image(first.html))
+        XCTAssertNil(again.keep)
+
+        // The job changed between the drawing and the writing: not written.
+        let other = try shop([:]), otherBook = try XCTUnwrap(madeBook)
+        let drawn = try await draw(other)
+        try otherBook.updateRecord(.test, collection: "printLog", id: "S-4101") { $0["price"] = .number(230) }
+        try XCTUnwrap(drawn.keep).write(to: otherBook)
+        let changed = try await job(other)
+        XCTAssertNil(changed["invoiceQr"])
+
+        // Phase 2 signs its own at every print: none kept.
+        let signed = try await draw(try shop([:], phase2: true))
+        XCTAssertNil(signed.keep)
+        XCTAssertNotNil(image(signed.html))
     }
 
     func testAPartialHistoryPrintsNoLoyaltyBadge() async throws {

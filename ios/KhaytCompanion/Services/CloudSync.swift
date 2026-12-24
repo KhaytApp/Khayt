@@ -520,11 +520,17 @@ struct CloudSync {
     /// nothing was written. A job gone since is nothing to settle (true).
     nonisolated static func writeSettle(from before: [String: JSONValue], to after: [String: JSONValue],
                                         id: String, book: CompanionBook) throws -> Bool {
+        try writeUnchanged(from: before, to: after, id: id, book: book, as: BookEdit(.settle, id))
+    }
+
+    /// `writeSettle`'s write, for any change a shop rule makes by itself.
+    nonisolated static func writeUnchanged(from before: [String: JSONValue], to after: [String: JSONValue],
+                                           id: String, book: CompanionBook, as edit: BookEdit) throws -> Bool {
         func content(_ r: [String: JSONValue]) -> [String: JSONValue] {
             var c = r; c["rev"] = nil; c["updatedAt"] = nil; return c
         }
         var moved = false
-        try book.updateRecord(BookEdit(.settle, id), collection: "printLog", id: id) { record in
+        try book.updateRecord(edit, collection: "printLog", id: id) { record in
             guard content(record) == content(before) else { moved = true; return }
             for (key, value) in after where before[key] != value { record[key] = value }
             for key in before.keys where after[key] == nil { record[key] = nil }

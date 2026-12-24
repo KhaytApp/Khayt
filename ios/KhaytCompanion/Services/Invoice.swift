@@ -55,6 +55,22 @@ enum InvoiceRefusal: Equatable {
     }
 }
 
+/// The tax QR an invoice was drawn with, to be written on its job as
+/// `invoiceQr`, and the job it was worked out from.
+struct InvoiceQrKeep: Sendable {
+    let order: [String: JSONValue]
+    let qr: JSONValue
+
+    /// Written only while the job is still the one it was worked out from (its
+    /// `rev` and stamp aside). Changed meanwhile: the next paper keeps its own.
+    func write(to book: CompanionBook) throws {
+        guard case .string(let id)? = order["id"] else { return }
+        var after = order
+        after["invoiceQr"] = qr
+        _ = try CloudSync.writeUnchanged(from: order, to: after, id: id, book: book, as: BookEdit(.invoiceQr, id))
+    }
+}
+
 extension BookReader {
 
     /// The invoice for `orderId`, in `language` — or why there is none.
@@ -66,6 +82,21 @@ extension BookReader {
     /// phone's no-numbering rule is not in its way.
     func invoice(orderId: String, language: String, proforma: Bool = false,
                  milestone: String? = nil) async throws -> InvoiceBuild {
+        try await drawnInvoice(orderId: orderId, language: language, proforma: proforma, milestone: milestone).build
+    }
+
+    /// The same, with the tax QR to keep on the job when there is one to keep:
+    /// a reader writes nothing itself.
+    func drawnInvoice(orderId: String, language: String, proforma: Bool = false,
+                      milestone: String? = nil) async throws -> (build: InvoiceBuild, keep: InvoiceQrKeep?) {
+        var keep: InvoiceQrKeep?
+        let build = try await assembleInvoice(orderId: orderId, language: language, proforma: proforma,
+                                              milestone: milestone, keep: &keep)
+        return (build, keep)
+    }
+
+    private func assembleInvoice(orderId: String, language: String, proforma: Bool, milestone: String?,
+                                 keep: inout InvoiceQrKeep?) async throws -> InvoiceBuild {
         let store = try wholeBook()
         var orders: [JSONValue] = []
         if case .array(let rows)? = store["printLog"] { orders = rows }
@@ -139,25 +170,21 @@ extension BookReader {
         var qrProblem: String?
         if !proforma, case .bool(true)? = settings["enableZatca"] {
             let words = (try? await engine.translations(language: language)) ?? [:]
-            let refusal = (try? await engine.zatcaReadiness(settings: settings, sellerName: sellerName)).flatMap { $0 }
-            // Tags 4 and 5 are RIYALS. A job saved in a client's currency is
-            // converted at the rate stored on it when it was saved; with no
-            // rate there is no honest figure and no QR (`qrAmounts`, shared
-            // with the desktop and the Mac).
-            let riyals = try? await engine.zatcaAmounts(
-                order: row, settings: settings, total: subtotal + taxTotal, vatAmount: taxTotal)
-            if let refusal {
-                qrProblem = Self.zatcaRefusal(refusal, words: words)
-            } else if case .refused(let why)? = riyals {
-                qrProblem = Self.zatcaRefusal(why, words: words)
-            } else if case .amounts(let total, let vat)? = riyals,
-                let payload = try? await engine.zatcaPayload(
-                sellerName: sellerName, vatNumber: Self.text(settings["vat"]) ?? "", timestamp: stamp ?? "",
-                total: Self.amount(total), vatAmount: Self.amount(vat)),
-                let image = Self.qrImage(payload) {
+            // THE QR AS ISSUED (`KhaytZatcaQr.invoiceQr`, one rule for the
+            // three apps): the one kept on the job when the paper still says
+            // the same, else a new one in riyals, or why there is none.
+            let answer = try? await engine.invoiceQr(
+                order: row, settings: settings, clients: clients, sellerName: sellerName, timestamp: stamp ?? "",
+                total: subtotal + taxTotal, vatAmount: taxTotal)
+            if let answer, !answer.ok {
+                qrProblem = answer.missing.map { words[$0] ?? $0 }.joined(separator: " · ")
+            } else if let answer, let image = Self.qrImage(answer.text) {
                 qrSvg = "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
             } else {
                 qrProblem = words["inv.qr_failed"] ?? "inv.qr_failed"
+            }
+            if let qr = answer?.keep, qr != .null, Self.keepsQr(settings: settings, wholeClients: holdsAll("clients")) {
+                keep = InvoiceQrKeep(order: order, qr: qr)
             }
         }
 
@@ -254,11 +281,13 @@ extension BookReader {
         return (cleaned.isEmpty ? "invoice" : cleaned) + ".pdf"
     }
 
-    /// Which ZATCA fields are missing, in the shared catalogue's words.
-    nonisolated static func zatcaRefusal(_ reason: StatusGate.Reason, words: [String: String]) -> String {
-        guard case .array(let missing)? = reason.params["missing"] else { return words["inv.qr_failed"] ?? "inv.qr_failed" }
-        return missing.compactMap { if case .string(let key) = $0 { return words[key] ?? key } else { return nil } }
-            .joined(separator: " · ")
+    /// May the QR this phone drew be kept on the job? Not when the phone holds
+    /// only some of the customers: one it lacks may be who says the job's
+    /// currency. Nor in a shop on ZATCA Phase 2, whose QR is signed anew at
+    /// every print (the desktop keeps none there either).
+    nonisolated static func keepsQr(settings: [String: JSONValue], wholeClients: Bool) -> Bool {
+        if case .object(let phase2)? = settings["zatcaPhase2"], truthy(phase2["enabled"]) { return false }
+        return wholeClients
     }
 
     /// Two decimals, the way an invoice states money.

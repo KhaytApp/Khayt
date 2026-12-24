@@ -1,0 +1,1 @@
+- iPhone: an invoice's tax QR now follows the same rule as the computers. It is kept on the job when you first open the invoice, so every later copy carries the same one, and an amount in another currency is never written as riyals.
