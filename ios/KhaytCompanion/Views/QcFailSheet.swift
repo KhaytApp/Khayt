@@ -120,7 +120,7 @@ struct QcFailSheet: View {
         var parts: [String] = []
         if let c = order.client?.trimmingCharacters(in: .whitespaces), !c.isEmpty { parts.append(c) }
         parts.append(order.reference)
-        if let p = state.price { parts.append(Money.text(p, state.currency)) }
+        if let p = state.price { parts.append(Money.text(p, state.priceCurrency, places: state.pricePlaces)) }
         return parts.joined(separator: " · ")
     }
 
