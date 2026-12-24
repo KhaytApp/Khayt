@@ -7524,6 +7524,10 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
   and questioned afterwards, which is what the Windows and Linux app has always
   done. A camera that redirects now reads as a camera that refused.
 
+### Before you update
+
+- If you use Khayt with Bambu Studio or a Bambu Lab printer, check your slices since version 4.13.0. Khayt could slice a file that has no settings of its own, such as an STL, without your printer's own start and end commands. Don't print those files again: delete them from the printer and slice the model in Bambu Studio. In a quote, the slicer could give no weight. Khayt then filled in the time, kept the old weight and said the estimate was applied. Check the weight, time and price of quotes you sliced with Bambu Studio. Projects you saved in Bambu Studio itself aren't affected.
+
 ## [4.17.1] - 2026-12-24
 
 ### Fixed
