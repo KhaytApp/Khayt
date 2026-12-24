@@ -132,6 +132,11 @@ struct ConnectionBanner: View {
                 // Item 48 option B: a phone still on the PIN, its Mac pairing by
                 // number now. Offered once, never forced.
                 if settings.offerPairByNumber { pairByNumberStrip(required: false) }
+                if SyncInputs(pendingCount: api.pendingCount, waitingForTheMac: api.waitingForTheMac,
+                              cloudNeedsComputer: api.cloudNeedsComputer).saysOpenAComputer {
+                    strip(tint: KhaytDesign.attention, loud: false,
+                          title: L10n.tr("cloud.needs_mac.title"), line: L10n.tr("cloud.needs_mac"), action: false)
+                }
                 if api.waitingForTheMac > 0 {
                     strip(tint: KhaytDesign.note, loud: false,
                           title: L10n.count("cloud.waiting_for_mac", api.waitingForTheMac),

@@ -409,7 +409,8 @@
 "cloud.via_mac" = "%@ über den Mac";
 "cloud.footer.off" = "Hält dieses iPhone aktuell, wenn der Mac nicht im selben WLAN ist. Änderungen gehen weiterhin direkt an den Mac, sobald er antwortet.";
 "cloud.footer.on" = "Das iPhone liest den Shop aus Khayt Cloud und sendet Änderungen an den Mac, sobald er antwortet, andernfalls über die Cloud.";
-"cloud.needs_mac" = "Khayt Cloud nimmt derzeit keine Einzeländerungen an. Sie bleiben auf diesem iPhone; öffne Khayt auf dem Mac, damit synchronisiert wird.";
+"cloud.needs_mac" = "Khayt Cloud kann sie gerade nicht annehmen. Öffnen Sie Khayt auf einem Computer und lassen Sie es synchronisieren. Danach sendet dieses iPhone sie von selbst.";
+"cloud.needs_mac.title" = "Ihre Änderungen warten auf diesem iPhone";
 "cloud.signin.email" = "E-Mail";
 "cloud.signin.password" = "Passwort";
 "cloud.signin.account_footer" = "Das Konto, das der Shop für Khayt Cloud nutzt. Dieses iPhone erhält eine eigene Anmeldung, die sich einzeln abmelden lässt.";

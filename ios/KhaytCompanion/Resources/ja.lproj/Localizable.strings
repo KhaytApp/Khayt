@@ -409,7 +409,8 @@
 "cloud.via_mac" = "Mac経由の%@";
 "cloud.footer.off" = "MacとWi-Fiが異なる場合でもこのiPhoneを最新に保ちます。Macが応答するときは、変更はこれまでどおり直接Macに送られます。";
 "cloud.footer.on" = "iPhoneはKhayt Cloudからお店の情報を読み込みます。変更は、Macが応答するときはMacへ、応答しないときはクラウド経由で送られます。";
-"cloud.needs_mac" = "Khayt Cloudは現在、変更を1件ずつ受け付けていません。変更はこのiPhoneに保持されます。MacでKhaytを開いて同期してください。";
+"cloud.needs_mac" = "Khayt Cloudは現在、変更を受け取れません。パソコンでKhaytを開いて同期してください。その後、このiPhoneから自動で送信されます。";
+"cloud.needs_mac.title" = "変更はこのiPhoneで送信待ちです";
 "cloud.signin.email" = "メール";
 "cloud.signin.password" = "パスワード";
 "cloud.signin.account_footer" = "お店がKhayt Cloudで使用しているアカウントです。このiPhoneには専用のサインインが作成され、個別にサインアウトできます。";
