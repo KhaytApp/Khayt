@@ -7524,6 +7524,10 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
   and questioned afterwards, which is what the Windows and Linux app has always
   done. A camera that redirects now reads as a camera that refused.
 
+### Before you update
+
+- Khayt no longer sends invoices to ZATCA (Phase 2). Khayt's invoices don't meet ZATCA's Phase 2 rules yet, so if you had switched sending on, don't count on them having been reported, and check with ZATCA or your tax adviser. Settings lists the invoices Khayt tried to send. New invoices have the Phase 1 QR code.
+
 ## [4.17.0] - 2026-12-23
 
 ### Before you update

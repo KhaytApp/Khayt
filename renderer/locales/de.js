@@ -7649,5 +7649,10 @@
   "cloud.cam_up_sign_in": "Ihre Anmeldung bei Khayt Cloud ist abgelaufen. Melden Sie sich erneut an, um dies zu ändern.",
   "cloud.cam_up_offline": "Khayt Cloud war nicht erreichbar. Nichts wurde geändert.",
   "cloud.cam_up_failed": "Khayt Cloud hat die Änderung nicht angenommen. Nichts wurde geändert; versuchen Sie es erneut.",
+  "zatca2.off": "Khayt sendet noch keine Rechnungen an ZATCA. Nutzen Sie für Phase 2 den Dienst von ZATCA selbst oder einen anderen Anbieter. Ihre Rechnungen behalten den QR-Code der Phase 1.",
+  "zatca2.kept_title": "Rechnungen, die Khayt zu senden versuchte",
+  "zatca2.off_title": "Khayt sendet keine Rechnungen mehr an ZATCA",
+  "zatca2.off_notice": "Sie hatten das Senden von Rechnungen an ZATCA (Phase 2) eingeschaltet. Die Rechnungen von Khayt erfüllen die Vorgaben der Phase 2 noch nicht. Verlassen Sie sich also nicht darauf, dass sie gemeldet wurden. Bitte klären Sie das mit ZATCA oder Ihrer Steuerberatung.\n\nNeue Rechnungen haben den QR-Code der Phase 1.",
+  "zatca2.off_show": "Rechnungen anzeigen",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
