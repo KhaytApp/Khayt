@@ -796,12 +796,11 @@ extension Shop {
     /// What the order is asked for, whole or not at all (`AskingPrice`). nil for a quote-form
     /// request, which is priced from its model's figures.
     func onlineAsking(_ order: OnlineOrder) async -> AskingPrice.Asked? {
-        guard !order.item.isQuoteForm, let engine, let pricing = await onlinePricing(order) else { return nil }
-        let payload = order.item.payload
-        let saysPaid = (try? await engine.webStoreDecision(payload))?.paid ?? false
+        guard !order.item.isQuoteForm, let pricing = await onlinePricing(order) else { return nil }
         return AskingPrice.of(pricing.lines.map { ($0.unit, $0.total) },
                               anyPaid: order.lines.contains { $0.unitPrice != nil },
-                              paid: AskingPrice.paidTotal(payload, saysPaid: saysPaid))
+                              paid: AskingPrice.paidTotal(order.item.payload,
+                                                          saysPaid: order.decision?.paid ?? false))
     }
 
     /// What `putOnlineOrder` reads off the input: the price waits, and for which lines.
