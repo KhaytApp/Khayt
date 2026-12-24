@@ -167,4 +167,7 @@ extension Shop.PortalDepositDone {
     /// A payment is there and the job doesn't have it: not written, or its amount can't be read. The page must
     /// stay. (One held as a question is kept with everything the answer needs.)
     var isUnwritten: Bool { outcome == nil || outcome == "changed" || outcome == "no_amount" }
+
+    /// The same once the page is gone, or the job went while its payment was being written: it is nowhere now.
+    var isLost: Bool { isUnwritten || outcome == "job_gone" }
 }

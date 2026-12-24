@@ -340,13 +340,20 @@ extension Shop {
             }
         defer { pending.drop() }
         var outcome: ErasedCustomer?
+        var theirs: Set<Order.ID> = []
         do {
             try await StoreWriter.updateAsync(build) { root in
+                theirs = Set(Self.rows(root, "printLog").compactMap {
+                    Self.plainString(Self.asObject($0)?["clientId"]) == clientId ? Self.recordId($0) : nil
+                })
                 outcome = try await Self.applyCustomerErase(to: &root, clientId: clientId, full: full, engine: engine)
             }
             guard let outcome else { return }
             pending.keepUnlessEmpty([outcome])
-            if full { forgetNameOnPages(of: clientId) }
+            if full {
+                forgetNameOnPages(of: clientId)
+                forgetAnswersInQuestions(of: theirs)
+            }
             if customerSelection == clientId { customerSelection = nil }
             customerSelections.remove(clientId)
             await load(source)

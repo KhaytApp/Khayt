@@ -103,10 +103,12 @@ extension Shop {
         let line = words.callIt(news == "paid" ? "mac.deleted_was_paid" : "mac.deleted_was_approved",
                                 ["name": .string(Figure.isolated(pageName(entry)))])
         // lock: system — what the customer did on the page, noted; no person acts here.
-        let wrote: Void? = try? await StoreWriter.updateOffMain(build) { root in
-            Self.appendActivity(&root, text: line, ref: entry.jobId, root: root, action: "portal", actor: nil)
+        do {
+            try await StoreWriter.updateOffMain(build) { root in try Self.notePortalOnce(&root, line, ref: entry.jobId) }
+        } catch {
+            // In the log already is written.
+            guard error is NothingToWrite || gone else { return false }
         }
-        guard wrote != nil || gone else { return false }
         deleteAnswersSaid.insert(key)
         await load(source)
         moveNotices.append(line)
@@ -114,12 +116,46 @@ extension Shop {
     }
 
     /// What was on a page as it came down (`PortalClient.unpublish`): onto its job when that is in the book
-    /// (undone meanwhile), else said. The cloud tells it once, so a payment that couldn't be written is said too.
+    /// (unpublished by hand, or undone meanwhile), else said. The cloud tells it once, so a payment that
+    /// couldn't be written is said too, whatever was paid on that page before.
     func heldAsItWentDown(_ entry: PagesToTakeDown.Entry, held: JSONValue, engine: KhaytEngine, build: StoreReader.Build) async {
         if portalToken(entry.jobId) == entry.token,
            let took = await takeInAnswer(entry.jobId, token: entry.token, items: .array([held]), engine: engine, quiet: true),
-           took.money?.isUnwritten != true { return }
+           !(took.money?.isLost ?? false) { return }
+        // The job is in the book: "was deleted" would be wrong.
+        if portalRecord(entry.jobId) != nil {
+            await sayPaymentNotAdded(entry.jobId, token: entry.token, held: held, build: build)
+            return
+        }
         _ = await sayDeletedAnswer(entry, page: held, build: build, gone: true)
+    }
+
+    /// What was paid on an erased customer's page, onto the job that stays: the payment alone, without the
+    /// customer's words. The page is gone, so one that couldn't be written is said.
+    func takeErasedPayment(_ id: Order.ID, token: String, held: JSONValue, build: StoreReader.Build) async {
+        let done = await recordPortalDepositDetailed(id, items: .array([PortalQuestions.paymentOnly(held)]), token: token, quiet: true)
+        if done.isLost { await sayPaymentNotAdded(id, token: token, held: held, build: build) }
+    }
+
+    /// A payment that is in no job, said and logged with the job's id: its name may be the customer's.
+    private func sayPaymentNotAdded(_ id: Order.ID, token: String, held: JSONValue, build: StoreReader.Build) async {
+        guard case .object(let o) = held, case .object(let payment)? = o["payment"], payment["status"] == .string("paid"),
+              deleteAnswersSaid.insert(token + "|unwritten").inserted else { return }
+        let line = words.callIt("mac.page_payment_not_added", ["job": .string(Figure.isolated(id))])
+        // lock: system — what the customer paid on the page, noted; no person acts here.
+        _ = try? await StoreWriter.updateOffMain(build) { root in try Self.notePortalOnce(&root, line, ref: id) }
+        await load(source)
+        moveNotices.append(line)
+    }
+
+    /// One line in the activity log, once: a restart before the page came down would write it again.
+    nonisolated static func notePortalOnce(_ root: inout [String: JSONValue], _ line: String, ref: String) throws {
+        let had = rows(root, "auditLog").contains {
+            guard let o = asObject($0) else { return false }
+            return o["detail"] == .string(line) && o["ref"] == .string(ref)
+        }
+        if had { throw NothingToWrite() }
+        appendActivity(&root, text: line, ref: ref, root: root, action: "portal", actor: nil)
     }
 
     /// A full erase: the customer's name leaves the list, their pages still come down.

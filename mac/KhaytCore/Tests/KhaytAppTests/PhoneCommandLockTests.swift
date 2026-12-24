@@ -98,6 +98,24 @@ extension LibraryEditPerfTests {
         }
     }
 
+    /// No test may reach a printer, so where the book is asked about again is read from the source.
+    @Test("asked again before the upload is handed over, and once more right before the start")
+    func directSendAsksAgain() throws {
+        let src = MenuCoverageTests.source("Shop+PhonePrinterSend.swift")
+        func at(_ text: String, after: String.Index) throws -> String.Index {
+            try #require(src.range(of: text, range: after..<src.endIndex), Comment(rawValue: text)).lowerBound
+        }
+        let door = try at("if otherCopy() { return Self.refuse(503", after: src.startIndex)
+        let claim = try at("await turn(sending)", after: door)
+        let second = try at("if otherCopy() { return await refuse(503", after: claim)
+        let handed = try at("handedOver = true", after: second)
+        let gate = try at("gate = {", after: handed)
+        let third = try at("if otherCopy() { return Self.otherCopyWhy }", after: gate)
+        let start = try at("start.out = true", after: third)
+        #expect(!src[second..<handed].contains("await turn("))
+        #expect(!src[third..<start].contains("await "))
+    }
+
     @Test("a book taken over between the poll and the command: this copy leaves it to the new owner")
     @MainActor func handOverMidPoll() async throws {
         try await Self.withCommandWaiting { shop, commands, cloud in

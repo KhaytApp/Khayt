@@ -584,6 +584,7 @@
  "mac.pages_list_damaged": "Khayt no pudo leer la lista de páginas de clientes pendientes de retirar. Guardó el archivo como {file}. Es posible que páginas de trabajos eliminados sigan en línea.",
  "mac.delete_page_later": "La página del cliente sigue publicada. Khayt la retirará cuando se pueda conectar con Khayt Cloud.",
  "mac.deleted_was_paid": "{name} se eliminó, pero el cliente había pagado en su página. Comprueba el pago con tu proveedor de pagos.",
+ "mac.page_payment_not_added": "No se pudo añadir al trabajo {job} un pago hecho en su página de cliente. Compruébalo con tu proveedor de pagos.",
  "mac.deleted_was_approved": "{name} se eliminó, pero el cliente lo había aprobado en su página.",
  "mac.delete_product": "Eliminar producto",
  "mac.delete_product_q": "¿Eliminar «{name}»?",

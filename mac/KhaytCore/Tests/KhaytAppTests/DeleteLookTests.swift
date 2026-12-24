@@ -240,6 +240,61 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("a payment that can't be written is said with the job's id once its page is gone, for a job in the book too",
+          arguments: [false, true])
+    @MainActor func heldPayment_notAdded(erased: Bool) async throws {
+        // An earlier payment on the same page, which says nothing about this one.
+        let job = Self.publishedQuote("Q1", ["cloudPublished": .bool(false)])
+        try await withPerfBook(Self.lookBook([job])) { shop, url in
+            let build = try #require(shop.source.build), engine = try #require(shop.engine)
+            let held = Self.page("tokQ1", action: "approve", paid: "?")
+            for _ in 0..<2 {
+                if erased { await shop.takeErasedPayment("Q1", token: "tokQ1", held: held, build: build) }
+                else { await shop.heldAsItWentDown(Self.parked("Q1", paid: true), held: held, engine: engine, build: build) }
+            }
+            let line = shop.words.callIt("mac.page_payment_not_added", ["job": .string(Figure.isolated("Q1"))])
+            #expect(shop.moveNotices.filter { $0 == line }.count == 1)
+            #expect(!shop.moveNotices.contains { $0.contains("deleted") })
+            let (_, root) = try StoreWriter.readBook(url)
+            let logged = Shop.rows(root, "auditLog").compactMap { Shop.asObject($0) }.filter { $0["detail"] == .string(line) }
+            #expect(logged.count == 1 && logged.first?["ref"] == .string("Q1"))
+        }
+    }
+
+    @Test("the activity log says an answer once, a restart in between or not")
+    func portalNoteOnce() throws {
+        var root: [String: JSONValue] = [:]
+        try Shop.notePortalOnce(&root, "paid", ref: "Q1")
+        #expect(throws: NothingToWrite.self) { try Shop.notePortalOnce(&root, "paid", ref: "Q1") }
+        try Shop.notePortalOnce(&root, "paid", ref: "Q2")
+        #expect(Shop.rows(root, "auditLog").count == 2)
+    }
+
+    @Test("a full erase takes what the customer typed out of the waiting questions, and keeps the payment")
+    @MainActor func eraseForgetsAnswers() async throws {
+        try await withPerfBook(Self.lookBook([])) { shop, url in
+            func held(_ job: String) -> PortalQuestions.Entry {
+                let item = Self.page("tok" + job, paid: "300", more: [
+                    "action": .object(["type": .string("approve"), "note": .string("call my wife")]),
+                    "lapsedAction": .object(["note": .string("old words")])])
+                return .init(jobId: job, token: "tok" + job, key: "k" + job, amount: 300, currency: "SAR", day: "2026-12-24",
+                             recordedOn: nil, item: item, askedAt: "2026-12-24T10:00:00Z")
+            }
+            var file = PortalQuestions.load(beside: url)
+            for job in ["A", "B"] { file = PortalQuestions.holding(file, held(job)) }
+            try PortalQuestions.save(file, beside: url)
+            shop.refreshPortalQuestions()
+            shop.forgetAnswersInQuestions(of: ["A"])
+            let left = PortalQuestions.load(beside: url).entries
+            #expect(left.count == 2)
+            for e in left {
+                guard case .object(let o) = e.item else { Issue.record("no item"); return }
+                #expect(o["payment"] != nil)
+                #expect((o["action"] == nil && o["lapsedAction"] == nil) == (e.jobId == "A"))
+            }
+        }
+    }
+
     @Test("a full erase takes the customer's name off the list; the page still comes down")
     @MainActor func deletedPages_erasedName() async throws {
         try await withPerfBook(Self.lookBook([])) { shop, url in

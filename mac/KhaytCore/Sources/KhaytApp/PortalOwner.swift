@@ -258,7 +258,7 @@ extension Shop {
         }
         // Money the customer paid there belongs on the job, erased or not. An approval moves nothing any more.
         for one in pending {
-            if let h = held[one.token] { _ = await recordPortalDepositDetailed(one.id, items: .array([h]), token: one.token, quiet: true) }
+            if let h = held[one.token] { await takeErasedPayment(one.id, token: one.token, held: h, build: build) }
         }
         if !down.isEmpty {
             do {

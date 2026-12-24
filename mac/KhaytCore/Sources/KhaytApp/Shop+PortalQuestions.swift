@@ -49,6 +49,18 @@ extension Shop {
         }
     }
 
+    /// A full erase: what the customer typed leaves the questions about their jobs; the payment stays asked.
+    func forgetAnswersInQuestions(of jobs: Set<Order.ID>) {
+        guard let build = source.build else { return }
+        var file = PortalQuestions.load(beside: build.storeURL)
+        for i in file.entries.indices where jobs.contains(file.entries[i].jobId) {
+            file.entries[i].item = PortalQuestions.paymentOnly(file.entries[i].item)
+        }
+        guard file.entries != portalQuestions else { return }
+        // lock: callers — eraseCustomer
+        if (try? PortalQuestions.save(file, beside: build.storeURL)) != nil { portalQuestions = file.entries }
+    }
+
     /// Is this payment already noted on its job?
     func portalKeyOnJob(jobId: Order.ID, key: String) -> Bool {
         guard case .array(let notes)? = portalRecord(jobId)?["portalPayments"] else { return false }

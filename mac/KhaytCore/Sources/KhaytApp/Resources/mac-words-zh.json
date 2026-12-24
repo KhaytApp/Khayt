@@ -584,6 +584,7 @@
  "mac.pages_list_damaged": "Khayt 无法读取待下线的客户页面列表，已将该文件保留为 {file}。已删除订单的页面可能仍在线。",
  "mac.delete_page_later": "客户页面仍在线。连接到 Khayt Cloud 后，Khayt 会将其撤下。",
  "mac.deleted_was_paid": "{name} 已删除，但客户已在页面上付款。请在支付服务商处核对这笔付款。",
+ "mac.page_payment_not_added": "订单 {job} 的客户页面上有一笔付款未能添加到该订单。请在支付服务商处核对这笔付款。",
  "mac.deleted_was_approved": "{name} 已删除，但客户已在页面上批准。",
  "mac.delete_product": "删除产品",
  "mac.delete_product_q": "要删除“{name}”吗？",

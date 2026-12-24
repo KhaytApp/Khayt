@@ -7005,6 +7005,8 @@ final class Words {
                                    "ar": "ما زالت صفحة العميل منشورة. سيوقفها خيط عند الاتصال بسحابة خيط."],
         "mac.deleted_was_paid": ["en": "{name} was deleted, but the customer had paid on its page. Check the payment with your payment provider.",
                                    "ar": "حُذف {name}، لكن العميل كان قد دفع من صفحته. راجع الدفعة لدى مزوّد الدفع."],
+        "mac.page_payment_not_added": ["en": "A payment on the customer's page of job {job} couldn't be added to the job. Check it with your payment provider.",
+                                   "ar": "تعذّرت إضافة دفعة من صفحة العميل إلى الطلب {job}. راجعها لدى مزوّد الدفع."],
         "mac.deleted_was_approved": ["en": "{name} was deleted, but the customer had approved it on its page.",
                                    "ar": "حُذف {name}، لكن العميل كان قد وافق عليه من صفحته."],
         "mac.customer_has_jobs": ["en": "Has {n} jobs", "ar": "له {n} عملًا"],

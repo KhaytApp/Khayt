@@ -584,6 +584,7 @@
  "mac.pages_list_damaged": "Khayt konnte die Liste der Kundenseiten, die noch entfernt werden sollen, nicht lesen. Die Datei wurde als {file} aufbewahrt. Seiten gelöschter Aufträge sind möglicherweise noch online.",
  "mac.delete_page_later": "Die Seite des Kunden ist noch online. Khayt entfernt sie, sobald Khayt Cloud erreichbar ist.",
  "mac.deleted_was_paid": "{name} wurde gelöscht, aber der Kunde hatte auf der Seite bezahlt. Prüfen Sie die Zahlung bei Ihrem Zahlungsanbieter.",
+ "mac.page_payment_not_added": "Eine Zahlung auf der Kundenseite von Auftrag {job} konnte dem Auftrag nicht hinzugefügt werden. Prüfen Sie sie bei Ihrem Zahlungsanbieter.",
  "mac.deleted_was_approved": "{name} wurde gelöscht, aber der Kunde hatte auf der Seite zugestimmt.",
  "mac.delete_product": "Produkt löschen",
  "mac.delete_product_q": "„{name}“ löschen?",
