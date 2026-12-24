@@ -429,6 +429,7 @@ html.printing-labels #label-print-area {
   color: var(--brand);
   letter-spacing: -0.02em;
 }
+.inv .totals .summary .row .v .unit { margin-inline-start: 4px; }
 .inv .cur { color: var(--ink-mute); font-weight: 500; }
 .inv .totals .summary .row.grand .v .cur { font-size: 12px; letter-spacing: 0; }
 .inv .totals .summary .row.grand .v .unit {

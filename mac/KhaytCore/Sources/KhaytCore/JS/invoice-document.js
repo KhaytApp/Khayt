@@ -934,11 +934,11 @@ function invoiceHtml(order, ctx) {
                                       invCurObj.symbol, escapeHtml);
   /**
    * One written amount: the figure, a space, the currency, each keeping its own direction, so an Arabic
-   * invoice doesn't read "$ 35.00" on a line and "35.00$" on its total. The riyal's drawn sign stays exactly
-   * where it was: `open` and `close` are what stood around it. `sym` is markup already (currencyMarkHtml).
+   * invoice doesn't read "$ 35.00" on a line and "35.00$" on its total. The riyal's drawn sign keeps the
+   * markup it had (`open` and `close` are what stood around it); invoice.css spaces it. `sym` is markup already (currencyMarkHtml).
    */
   const amountIn = (code, sym, figure, open = ' ', close = '') => (String(code).toUpperCase() === 'SAR'
-    ? `${figure}${open}${sym}${close}`
+    ? `${figure.startsWith('−') ? `<bdi dir="ltr">${figure}</bdi>` : figure}${open}${sym}${close}`
     : `<bdi dir="ltr">${figure}</bdi>\u00a0<bdi class="cur">${sym}</bdi>`);
   const amount = (figure, open, close) => amountIn(invCurrencyCode || settings.currency || 'SAR', invCurrSym, figure, open, close);
 
