@@ -1,0 +1,7 @@
+- Tabby, Tamara and Stripe links ask for the right amount when a job is priced in another currency. A 100 USD job used to ask for 100 SAR; it now asks for 375 SAR, at the exchange rate saved on the job. If there is no saved rate, no link is made and Khayt says why.
+- A Tabby or Tamara payment is recorded in the job's own currency. 100 SAR that came in for a 100 USD job used to mark it as paid in full; it now counts as 26.67 USD and the rest stays owed.
+- Links sent by an older version still work: what comes in is counted at its real value, and Khayt says when the old link asked for too little.
+- Payments that an older version recorded in the wrong currency are listed on the job and under what needs attention, so you can check them. Khayt doesn't change them.
+- A payment whose amount or currency can't be read is held for you to check, instead of being guessed.
+- When you give money back for such a payment, Khayt shows the amount in the currency the customer paid in.
+- Stripe links are now right for currencies without cents, such as the yen, and for those with three decimals, such as the Kuwaiti dinar.
