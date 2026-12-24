@@ -1,5 +1,5 @@
 {
- "about": "Left after a payment and the change to give (Dev Hub, Dec 24 2026). A counting help: nothing here is saved, and it never decides what is recorded. In: owed (what the job still owes before this payment, from the shared money rule), payment (This payment), received (cash handed over; null = not typed), places (the job currency's decimals: 0, 2 or 3). All in the job's currency, each turned into whole minor units first by the shared rule (lib/currencies.js toMinor: round half away from zero of |amount| x 10^places on the double, so 1.005 at 2 places is 100), and worked out in those. Out: left = owed less payment, never below 0; over = payment above what is owed (what happens to it is the existing overpaid rule's); change = received less payment, null when nothing was typed or it is short; short = payment less received when the cash is not enough, else 0. A negative figure or one that is no number: all four null. REFUND: money goes out, so there is no received and no change, and what is owed after it is the refund rule's: all four null.",
+ "about": "Left after a payment and the change to give (Dev Hub, Dec 24 2026). A counting help: nothing here is saved, and it never decides what is recorded. In: owed (what the job still owes before this payment, from the shared money rule), payment (This payment), received (cash handed over; null or an empty text = not typed, never 0), places (the job currency's decimals: 0, 2 or 3). All in the job's currency, each turned into whole minor units first by the shared rule (lib/currencies.js toMinor: round half away from zero of |amount| x 10^places on the double, so 1.005 at 2 places is 100), and worked out in those. Out: left = owed less payment, never below 0; over = payment above what is owed (what happens to it is the existing overpaid rule's); change = received less payment, null when nothing was typed or it is short; short = payment less received when the cash is not enough, else 0. A number written as plain text (\"40\") is that number, as toMinor reads it. A negative figure (even one that would round to 0), one that is no number, or one too large to count exactly in minor units (toMinor gives null): all four null, and the screen says why when the box is not empty; a figure is never cut off. REFUND: money goes out, so there is no received and no change, and what is owed after it is the refund rule's: all four null.",
  "cases": [
   {
    "name": "part payment, more cash than it",
@@ -253,6 +253,84 @@
    "owed": 60,
    "payment": "abc",
    "received": 50,
+   "places": 2,
+   "want": {
+    "left": null,
+    "over": null,
+    "change": null,
+    "short": null
+   }
+  },
+  {
+   "name": "a negative that would round to zero is still negative",
+   "owed": 60,
+   "payment": 40,
+   "received": -0.001,
+   "places": 2,
+   "want": {
+    "left": null,
+    "over": null,
+    "change": null,
+    "short": null
+   }
+  },
+  {
+   "name": "a number written as text is that number",
+   "owed": 60,
+   "payment": "40",
+   "received": "50",
+   "places": 2,
+   "want": {
+    "left": 20,
+    "over": 0,
+    "change": 10,
+    "short": 0
+   }
+  },
+  {
+   "name": "text with a space in it is no number",
+   "owed": 60,
+   "payment": 40,
+   "received": " 50 ",
+   "places": 2,
+   "want": {
+    "left": null,
+    "over": null,
+    "change": null,
+    "short": null
+   }
+  },
+  {
+   "name": "an empty received is not typed, not zero",
+   "owed": 60,
+   "payment": 40,
+   "received": "",
+   "places": 2,
+   "want": {
+    "left": 20,
+    "over": 0,
+    "change": null,
+    "short": 0
+   }
+  },
+  {
+   "name": "a half in the last place that rounds up: 1.115 is 1.12",
+   "owed": 1.115,
+   "payment": 1,
+   "received": 2,
+   "places": 2,
+   "want": {
+    "left": 0.12,
+    "over": 0,
+    "change": 1,
+    "short": 0
+   }
+  },
+  {
+   "name": "a figure too large has no answer",
+   "owed": 60,
+   "payment": 40,
+   "received": 1000000000000000,
    "places": 2,
    "want": {
     "left": null,
