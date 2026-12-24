@@ -280,6 +280,7 @@
       owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : ''];
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
+      quote && typeof heldApprovalLine === 'function' && heldApprovalLine(o) ? html`<p class="jp-note jp-pav-excess" role="status">${heldApprovalLine(o)}</p>` : '',
       mismatch, zatcaOld, storeOver, bnplOld, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,

@@ -12,6 +12,12 @@ const quote = { status: 'quote' };
 const item = (action, more) => ({ token: 'T', action, ...more });
 const said = (response, more) => ({ found: true, response, paid: false, advance: false, stale: false, held: '', declinedNew: false, note: '', ...more });
 const line = (key, tone, mark, paidNote) => ({ key: 'cloud.' + key, tone, mark, paidNote: paidNote === true });
+// What the customer saw when they approved, against what the job asks for now. `ctx`: the shop.
+const ctx = { settings: { currency: 'SAR' }, clients: [{ id: 'C', currency: 'USD' }], orders: [] };
+const saw = (amount, code, currency) => item({ type: 'approve', at: 1, priceSeen: { amount, currency: currency === undefined ? code : currency, ...(code ? { code } : {}) } }, { actionStale: false });
+const at = (price, more) => ({ id: 'J', status: 'quote', price, currency: 'SAR', ...more });
+const moves = { want: said('approved', { advance: true }), line: line('portal_approved', 'live', '✓') };
+const waits = { want: said('approved', { held: 'behind' }), line: line('portal_approved_behind', 'wait', '') };
 const cases = [
   { name: 'approved: a quote moves on', item: item({ type: 'approve' }), order: quote,
     want: said('approved', { advance: true }), line: line('portal_approved', 'live', '✓') },
@@ -33,7 +39,7 @@ const cases = [
   { name: 'actionStale that is not true is not stale', item: item({ type: 'approve' }, { actionStale: 'true' }), order: quote,
     want: said('approved', { advance: true }), line: line('portal_approved', 'live', '✓') },
   { name: 'a lapsed approval in the newer shape: no action, and the answer beside it',
-    item: item(null, { actionStale: true, lapsedAction: { type: 'approve', at: 1, amount: '100.00', currency: 'SAR' } }), order: quote,
+    item: item(null, { actionStale: true, lapsedAction: { type: 'approve', at: 1, note: '', quoteSig: 'q1', priceSeen: { amount: '100.00', currency: 'SAR', code: 'SAR' } } }), order: quote,
     want: said('approved', { stale: true }), line: line('portal_approved_earlier', 'wait', '') },
   { name: 'the newer shape without actionStale is a lapsed approval all the same',
     item: item(null, { lapsedAction: { type: 'approve' } }), order: quote,
@@ -63,6 +69,19 @@ const cases = [
     want: said('none'), line: line('portal_no_response', 'muted', '') },
   { name: 'no answer, deposit paid', item: item(null, { payment: { status: 'paid' } }), order: quote,
     want: said('none', { paid: true }), line: line('portal_deposit_paid', 'live', '✓') },
+  { name: 'saw 100, the job is 150 and its page has not caught up, with no mark on the job', item: saw('100.00', 'SAR'), order: at(150), ctx, ...waits },
+  { name: 'saw 100, the job is 100', item: saw('100.00', 'SAR'), order: at(100), ctx, ...moves },
+  { name: 'saw 100, the job is 90', item: saw('100.00', 'SAR'), order: at(90), ctx, ...moves },
+  { name: 'saw 1,250.00 written with a separator', item: saw('1,250.00', 'SAR'), order: at(1250), ctx, ...moves },
+  { name: 'saw 100 riyals, the job is 90 dollars', item: saw('100.00', 'SAR'), order: at(90, { currency: 'USD' }), ctx, ...waits },
+  { name: 'the job is in its customer\'s currency, and so was the page', item: saw('100.00', 'USD', '$'), order: at(100, { currency: undefined, clientId: 'C' }), ctx, ...moves },
+  { name: 'the code is compared whatever its case', item: saw('100.00', 'sar'), order: at(100), ctx, ...moves },
+  { name: 'the customer saw the price with tax: 115 for a job of 100', item: saw('115.00', 'SAR'), order: at(100), ctx: { ...ctx, settings: { currency: 'SAR', tax: { name: 'VAT', mode: 'exclusive', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } } }, ...moves },
+  { name: 'saw 100, and tax on top makes it more', item: saw('100.00', 'SAR'), order: at(100), ctx: { ...ctx, settings: { currency: 'SAR', tax: { name: 'VAT', mode: 'exclusive', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } } }, ...waits },
+  { name: 'thousandths of a dinar', item: saw('10.250', 'KWD'), order: at(10.251, { currency: 'KWD' }), ctx, ...waits },
+  { name: 'a cloud from before priceSeen: as before', item: item({ type: 'approve' }), order: at(150), ctx, ...moves },
+  { name: 'already moved on: nothing is held, whatever was seen', item: saw('100.00', 'SAR'), order: at(150, { status: 'pending' }), ctx,
+    want: said('approved'), line: line('portal_approved', 'live', '✓') },
   { name: 'another link', item: { token: 'OTHER', action: { type: 'approve' } }, order: quote,
     want: { found: false, response: 'none', paid: false, advance: false, stale: false }, line: line('portal_no_response', 'muted', '') },
 ];
