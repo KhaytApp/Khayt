@@ -1,4 +1,4 @@
 - Mac: when none of the slicer's settings fits the printer, Khayt no longer slices the model with the slicer's defaults. It says why. For a Bambu Lab printer, and with Bambu Studio, it slices only a project Bambu Studio saved itself. A customer's quote then uses the estimate from the shape.
 - Mac: a Bambu Lab project whose start code is there but empty is no longer sliced.
-- Mac: PrusaSlicer, Cura and any other slicer that would run on its built-in settings is no longer started, and Khayt says why. Your own "Slice command" counts when it names a profile or a configuration file.
+- Mac: a slicer that would run on its built-in settings is no longer started, and Khayt says why. For OrcaSlicer, Bambu Studio and PrusaSlicer, your own "Slice command" has to name a profile or a configuration file. For a slicer Khayt doesn't know, your own command runs as before, and Khayt says that it can't see the settings.
 - Mac: Khayt no longer slices with a profile for another nozzle size than the one the printer has. It names both sizes.

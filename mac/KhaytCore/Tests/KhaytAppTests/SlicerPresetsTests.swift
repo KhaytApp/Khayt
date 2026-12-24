@@ -187,12 +187,17 @@ struct SlicerPresetsTests {
         #expect(glue == SlicerProject.Prepared(model: URL(fileURLWithPath: "/tmp/m.stl"), problem: nil))
         for (path, args) in [("/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer", ""),
                              ("/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer", "--export-gcode --center 100,100 -o {output} {model}"),
-                             ("/Applications/UltiMaker Cura.app/Contents/MacOS/CuraEngine", "slice -l {model}"),
+                             ("/Applications/UltiMaker Cura.app/Contents/MacOS/CuraEngine", ""),
                              (orca, "--slice 0 --outputdir {outdir} {model}  --arrange 1")] {
             let bare = await SlicerRun.sliceInput(engine: engine, slicer: try SlicerRunTests.slicer(path), template: args,
                                                   model: URL(fileURLWithPath: "/tmp/m.stl"), outDir: t.root)
             #expect(bare.stops && bare.key == "mac.sf_no_settings", Comment(rawValue: path + " " + args))
         }
+        // A slicer Khayt doesn't know, on the shop's own arguments: it runs, and the shop is told.
+        let cura = await SlicerRun.sliceInput(
+            engine: engine, slicer: try SlicerRunTests.slicer("/Applications/UltiMaker Cura.app/Contents/MacOS/CuraEngine"),
+            template: "slice -s layer_height=0.2 -l {model}", model: URL(fileURLWithPath: "/tmp/m.stl"), outDir: t.root)
+        #expect(!cura.stops && cura.unseenSettings)
     }
 
     @Test("a slicer killed by a signal is said to have crashed")

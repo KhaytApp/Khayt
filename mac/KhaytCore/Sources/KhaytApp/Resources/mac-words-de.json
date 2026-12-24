@@ -2935,6 +2935,7 @@
  "mac.sf_no_model": "Für {name} ist in Khayt kein Druckermodell eingetragen. Legen Sie es in den Druckereinstellungen fest, damit Khayt Dateien dafür prüfen kann.",
  "mac.sf_set_model": "Damit Khayt nicht mehr fragt, legen Sie das genaue Druckermodell von {name} in den Druckereinstellungen in Khayt fest.",
  "mac.sf_no_settings": "{slicer} hat hier keine Einstellungen für Ihren Drucker. Slicen Sie die Datei in {slicer} und senden Sie den fertigen G-Code.",
+ "mac.sf_unseen_settings": "Khayt kann nicht sehen, welche Einstellungen dieser Slicer verwendet hat. Sehen Sie sich die Vorschau an.",
  "mac.sf_sure": "Ich habe es geprüft: Diese Datei ist für {name}",
  "mac.sf_convert": "Konvertieren …",
  "mac.sf_start_off": "Der Start ist aus. Schalten Sie ihn nur ein, wenn Sie sicher sind, dass diese Datei für {name} ist.",

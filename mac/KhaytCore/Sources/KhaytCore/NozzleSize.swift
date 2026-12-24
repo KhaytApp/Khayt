@@ -15,8 +15,8 @@ public enum NozzleSize: Sendable, Equatable {
     /// model fills in, unless a person said it for this model (`stated`). They all have to agree.
     public static func of(reported: [Double?], name: String, stored: Double?, stated: Bool = false) -> NozzleSize {
         var all = Set(reported.compactMap { $0.flatMap(size) })
-        if let named = name.firstMatch(of: /(?i)([0-9]+(?:\.[0-9]+)?)\s*(?:mm\s*)?nozzle\b/)
-            .flatMap({ Double($0.output.1) }).flatMap(size) { all.insert(named) }
+        if let named = name.firstMatch(of: /(?i)([0-9]+(?:[.,][0-9]+)?)\s*(?:mm\s*)?nozzle\b/)
+            .flatMap({ Double($0.output.1.replacing(",", with: ".")) }).flatMap(size) { all.insert(named) }
         if let typed = stored.flatMap(size), typed != 0.4 || stated { all.insert(typed) }
         return all.count > 1 ? .disagree(all.sorted()) : all.first.map { .known($0) } ?? .unknown
     }
@@ -36,23 +36,22 @@ public enum NozzleSize: Sendable, Equatable {
                   stated: !said.isEmpty && text("nozzleSaidFor") == said)
     }
 
-    /// The sizes in a slicer's printer profile that don't go with this printer: its own heads differ, or its
-    /// size isn't the one known. nil when nothing speaks against it.
+    /// Two sizes that contradict each other: the printer's own, or its size and a slicer profile's that has
+    /// no such nozzle. A profile for heads of different sizes is right for a printer that has one of them,
+    /// and for one whose size nobody said. nil when nothing speaks against it.
     public func against(profile: JSONValue?) -> [Double]? {
         if case .disagree(let sizes) = self { return sizes }
         let given: [JSONValue] = { if case .array(let a)? = profile { return a }; return profile.map { [$0] } ?? [] }()
-        var all = Set(given.compactMap { v -> Double? in
+        let all = Set(given.compactMap { v -> Double? in
             switch v { case .number(let n): Self.size(n); case .string(let s): Double(s).flatMap(Self.size); default: nil }
         })
-        guard !all.isEmpty else { return nil }
-        if case .known(let mine) = self { all.insert(mine) }
-        return all.count > 1 ? all.sorted() : nil
+        guard case .known(let mine) = self, let other = all.min(), !all.contains(mine) else { return nil }
+        return [mine, other].sorted()
     }
 
-    /// To a hundredth of a millimetre; nothing that is no size.
+    /// To a hundredth of a millimetre; nothing that is no nozzle ("Voron 2.4 nozzle kit").
     private static func size(_ mm: Double) -> Double? {
-        guard mm.isFinite, mm > 0, mm < 100 else { return nil }
-        let r = (mm * 100).rounded() / 100
-        return r > 0 ? r : nil
+        guard mm.isFinite, mm >= 0.1, mm <= 2 else { return nil }
+        return (mm * 100).rounded() / 100
     }
 }

@@ -41,7 +41,12 @@ struct NozzleSizeTests {
         #expect(NozzleSize.known(0.6).against(profile: list) == [0.4, 0.6])
         #expect(NozzleSize.known(0.4).against(profile: list) == nil)
         #expect(NozzleSize.unknown.against(profile: list) == nil)
-        #expect(NozzleSize.unknown.against(profile: .array([.string("0.4"), .string("0.6")])) == [0.4, 0.6], "heads that differ")
+        #expect(NozzleSize.unknown.against(profile: .array([.string("0.4"), .string("0.6")])) == nil, "a machine with two sizes")
+        #expect(NozzleSize.known(0.6).against(profile: .array([.string("0.4"), .string("0.6")])) == nil)
+        #expect(NozzleSize.known(0.8).against(profile: .array([.string("0.4"), .string("0.6")])) == [0.4, 0.8])
+        #expect(NozzleSize.known(0.25).against(profile: .array([.string("0.4"), .string("0.6")])) == [0.25, 0.4])
+        #expect(NozzleSize.of(reported: [], name: "Ender 3, 0,6 nozzle", stored: nil) == .known(0.6), "a decimal comma")
+        #expect(NozzleSize.of(reported: [], name: "Voron 2.4 nozzle kit", stored: nil) == .unknown, "no nozzle is that wide")
         #expect(NozzleSize.disagree([0.4, 0.8]).against(profile: nil) == [0.4, 0.8])
         #expect(NozzleSize.known(0.6).against(profile: nil) == nil)
     }
@@ -56,14 +61,23 @@ struct NozzleSizeTests {
                      "--load-filaments f.json {model}", "--center 100,100 {model}"] {
             #expect(!SlicerOwnSettings.named(in: args), Comment(rawValue: args))
         }
-        func missing(_ family: String, _ entries: [String]?, project: Bool = false) -> Bool {
-            SlicerOwnSettings.missing(family: family, args: "--export-gcode -o {output} {model}", entries: entries, projectHasSettings: project)
+        func missing(_ family: String, _ entries: [String]?, project: Bool = false, own: Bool = false) -> Bool {
+            SlicerOwnSettings.missing(family: family, args: "--export-gcode -o {output} {model}", own: own, entries: entries, projectHasSettings: project)
         }
         #expect(missing("prusa", nil))
         #expect(!missing("prusa", ["3D/3dmodel.model", "Metadata/Slic3r_PE.config"]))
         #expect(missing("prusa", ["Metadata/project_settings.config"], project: true), "PrusaSlicer passes over it")
+        for name in ["PrusaSlicer", "Prusa_Slicer"] { #expect(!missing("prusa", ["Metadata/\(name).config"])) }
         #expect(missing("other", nil))
         #expect(missing("orca", nil))
+        for family in ["orca", "prusa"] {
+            #expect(missing(family, nil, own: true))
+            #expect(!SlicerOwnSettings.unseen(family: family, args: "{model}", own: true))
+        }
+        #expect(!missing("other", nil, own: true), "a slicer Khayt doesn't know, on the shop's own arguments")
+        #expect(SlicerOwnSettings.unseen(family: "other", args: "slice -l {model}", own: true))
+        #expect(!SlicerOwnSettings.unseen(family: "other", args: "slice -j def.json -l {model}", own: true))
+        #expect(!SlicerOwnSettings.unseen(family: "other", args: "", own: false))
         #expect(!missing("orca", ["Metadata/project_settings.config"], project: true))
     }
 }

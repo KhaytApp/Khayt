@@ -2935,6 +2935,7 @@
  "mac.sf_no_model": "{name} no tiene modelo de impresora en Khayt. Indícalo en los ajustes de la impresora para que Khayt pueda comprobar sus archivos.",
  "mac.sf_set_model": "Para que no se te vuelva a preguntar, indica el modelo exacto de {name} en sus ajustes en Khayt.",
  "mac.sf_no_settings": "{slicer} no tiene aquí ajustes para tu impresora. Lamina el archivo en {slicer} y envía el G-code terminado.",
+ "mac.sf_unseen_settings": "Khayt no puede ver qué ajustes usó este laminador. Mira la vista previa.",
  "mac.sf_sure": "Lo he comprobado: este archivo es para {name}",
  "mac.sf_convert": "Convertir…",
  "mac.sf_start_off": "El inicio está desactivado. Actívalo solo si estás seguro de que este archivo es para {name}.",

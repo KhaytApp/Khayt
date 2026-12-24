@@ -217,6 +217,9 @@ extension Shop {
                                 // Nobody is asked between the slice and the send here: sent, not started, and why.
                                 waits: unseen ? words.callIt("sc.objects_unsure") + ". " + words.callIt("sc.objects_unsure_hint")
                                     + " " + words.callIt("mac.sf_label_objects") : nil)
+            if input.unseenSettings, printerProblem[machine.id] == nil, let note = sendNote {
+                sendNote = note + " " + words.callIt("mac.sf_unseen_settings")
+            }
         }
     }
 

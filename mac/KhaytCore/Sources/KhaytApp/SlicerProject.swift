@@ -42,6 +42,8 @@ enum SlicerProject {
         /// Which printer it was sliced for (`printerFor`'s source): "job",
         /// "project" or "last-used". Carried for the choice sheet.
         var printerSource: String? = nil
+        /// Khayt can't see which settings the slicer uses (`SlicerOwnSettings.unseen`): said with the result.
+        var unseenSettings = false
     }
 
     /// Which printer, and what its heads hold, for a slice that has to land on
