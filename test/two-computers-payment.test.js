@@ -326,3 +326,35 @@ test('a payment cleared or lowered on purpose on another computer is quiet here'
     assert.deepEqual(B.said, [], what); assert.deepEqual(A.said, [], what);
   }
 });
+
+// T1 of the ties review (Dec 24): the copy the cloud held changed at the SAME version, so a reopened computer
+// took it for the one it had worked on, and replaced the edit without a word.
+for (const [mine, name] of [[note('mine'), 'a plain edit'], [pay, 'a payment']]) {
+  test(`the loser of a tie was reopened before it synced: ${name} its next copy replaces is said and kept`, async () => {
+    const { A, B, settle } = await two();
+    B.edit(note('theirs')); await B.send();      // version 6 in the cloud
+    A.edit(mine);                                // its own version 6, saved later
+    B.edit(note('theirs 2'));                    // version 7 on B, not sent yet
+    B.restart();
+    await A.send();                              // A wins the tie and sends its copy
+    await settle();
+    assert.deepEqual(A.job(), B.job());
+    assert.equal(A.job().notes, 'theirs 2');
+    assert.equal(B.said.length, 1, JSON.stringify(B.said));
+    assert.equal(B.kept().filter((l) => (name === 'a payment' ? l.record.paidAmount === 40 : l.record.notes === 'mine')).length, 1);
+  });
+}
+
+test('a tie taken, and a computer reopened after it: an edit made on that copy replaces nothing', async () => {
+  const { A, B, settle } = await two();
+  B.edit(note('theirs')); await B.send(); A.edit(note('mine')); await A.send(); await settle();
+  assert.equal(B.job().notes, 'mine');
+  for (const pc of [B, A]) {
+    A.said.length = 0; B.said.length = 0;
+    const kept = [A, B].map((x) => x.kept().length);
+    pc.restart(); pc.edit(note('next ' + (pc === A))); await settle();
+    assert.deepEqual(A.job(), B.job());
+    assert.deepEqual([...A.said, ...B.said], []);
+    assert.deepEqual([A, B].map((x) => x.kept().length), kept);
+  }
+});
