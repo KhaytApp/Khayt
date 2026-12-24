@@ -39,7 +39,7 @@ final class ShopBadgeTests: XCTestCase {
     func testTheBadgeIsTheNeedsYouCount() async throws {
         let (b, api) = try badge(for: SampleShop.book())
         await b.recompute()
-        let queue = try await api.fetchQueue()
+        let queue = NeedsYou.counted(try await api.fetchOpenJobs().jobs)
         let spools = try await api.fetchInventory()
         let waiting = try await api.fetchWaitingList()
         let quotes = try? await api.fetchRecentOrders(limit: 200, status: OrderStatus.quote.rawValue)
@@ -48,6 +48,25 @@ final class ShopBadgeTests: XCTestCase {
         XCTAssertEqual(b.current, expected)
         XCTAssertEqual(shown.last, expected)
         XCTAssertEqual(AlertIndex.badge(in: dir), expected, "the extension shows the same number")
+    }
+
+    /// The icon counts what Today shows: not a voided job left at Pending, nor one on hold; but one
+    /// at a stage this app does not know is late like any other.
+    func testTheBadgeCountsTheJobsTodayShows() async throws {
+        func late(_ id: String, _ status: String, _ more: [String: JSONValue] = [:]) -> JSONValue {
+            .object(["id": .string(id), "project": .string(id), "status": .string(status), "dueDate": .string("2026-01-02")]
+                .merging(more) { _, b in b })
+        }
+        let (b, api) = try badge(for: ["inventory": .array([]), "printLog": .array([
+            late("V", "pending", ["voidedAt": .string("2026-01-03")]), late("H", "on_hold"),
+        ])])
+        defer { _ = api }
+        await b.recompute()
+        XCTAssertEqual(b.current, 0)
+        let (c, api2) = try badge(for: ["inventory": .array([]), "printLog": .array([late("U", "laser")])])
+        defer { _ = api2 }
+        await c.recompute()
+        XCTAssertEqual(c.current, 1)
     }
 
     func testNothingNeedingYouClearsIt() async throws {

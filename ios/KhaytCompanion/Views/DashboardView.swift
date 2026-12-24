@@ -69,10 +69,9 @@ struct DashboardView: View {
 
     private var queue: [QueueOrder] { jobs.jobs }
 
-    /// The kinds the icon's number counts (`ShopBadge` works it out the same way from the queue,
-    /// which holds no job on hold).
+    /// The kinds the icon's number counts, over the same jobs as `ShopBadge.recompute`.
     private var needs: NeedsYou.Summary {
-        NeedsYou.summary(queue: queue.filter { $0.status != OrderStatus.on_hold.rawValue }, spools: spools, waiting: waiting, quotes: quotes)
+        NeedsYou.summary(queue: NeedsYou.counted(queue), spools: spools, waiting: waiting, quotes: quotes)
     }
 
     var body: some View {
@@ -187,7 +186,8 @@ struct DashboardView: View {
                 .padding(.top, 4)
         }
         jobs(L10n.tr("today.late_or_held"), work.lateOrHeld, isLate: work.late > 0) {
-            if work.late > 0 { ordersNav.openOverdue() } else { ordersNav.openOrders() }
+            // The Late filter leaves out the held ones, so only when there are none.
+            if work.late == work.lateOrHeld.count { ordersNav.openOverdue() } else { ordersNav.openOrders() }
         }
         jobs(L10n.tr("orders.group.today"), work.dueToday) { ordersNav.openOrders() }
         atPrinters(work.atPrinters)
