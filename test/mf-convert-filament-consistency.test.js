@@ -212,8 +212,10 @@ test('per-nozzle-variant arrays (n × k) refuse the slot map and the merge inste
   // Several values per filament and nothing that says whose (oneValuePerFilament): refuse.
   const colours = ['#FF0000', '#00FF00', '#0000FF', '#FFFFFF', '#000000', '#888888'];
   const extra = { nozzle_temperature: colours.flatMap((_, i) => [String(200 + i), String(300 + i)]) };
-  const r = convert(bambu(colours.slice(0, 2), [1, 2], { nozzle_temperature: ['200', '300', '201', '301'],
-    filament_self_index: ['1', '1', '2', '2'], filament_extruder_variant: Array(4).fill('Direct Drive Standard') }), { targetId: 'bambu-x1c', slotMap: [1, 0] });
+  const same = { nozzle_temperature: ['200', '300', '201', '301'], filament_self_index: ['1', '1', '2', '2'], filament_extruder_variant: Array(4).fill('Direct Drive Standard') };
+  const swap = (more) => convert(bambu(colours.slice(0, 2), [1, 2], { ...same, ...more }), { targetId: 'bambu-x1c', slotMap: [1, 0] });
+  assert.equal(swap({}).code, 'unclear_filaments');
+  const r = swap({ extruder_variant_list: ['Direct Drive Standard,Direct Drive High Flow'] });
   assert.deepEqual(cfgOf(r.buffer).filament_colour, ['#FF0000', '#00FF00']);
   assert.deepEqual(statesOf(zipText(r.buffer, '3D/3dmodel.model')), [1, 2]);
   assert.ok(r.report.warnings.some((w) => /several values per filament/.test(w)));

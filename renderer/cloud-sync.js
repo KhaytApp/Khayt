@@ -185,7 +185,7 @@
   /** Turn auto-sync off (called on lock / sign-out). */
   function stop(why) {
     // Signed out: the next shop doesn't inherit this one's refused copy, once nothing of it is owed any more.
-    if (why === 'signed-out' && !unwritten.length) someRefused = false;
+    if (why === 'signed-out') { if (unwritten.length) clearLater = true; else someRefused = false; }
     doneNow.clear(); saidNow.clear(); heldBack.clear(); owed = null;
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
@@ -431,6 +431,8 @@
   let writing = null;   // one at a time: a sync and a quit would write the same copy twice
   let merging = null;   // a merge's own write: what the disk refuses of it is owed only when it ends
   let going = false;   // the window is going: sendOwed() has handed everything over, and nothing is written twice
+  const gave = new WeakSet();   // what it handed over: owed again only if the host didn't take it
+  let clearLater = false;   // signed out with copies still owed: `someRefused` ends when they are written
   let someRefused = false;   // one of them is in no file, and never will be: "kept now" would not be true
   function writeOwed() {
     if (merging) return merging.then(writeOwed);
@@ -438,10 +440,11 @@
     writing = writing || (async () => {
       const some = unwritten.slice();
       const { left, refused } = await writeLosses(some);
-      if (refused) someRefused = true;
+      if (refused) { someRefused = true; clearLater = false; }
       unwritten = unwritten.filter((l) => left.has(l) || !some.includes(l));
       // Said that it wasn't kept: so it is said that it is.
       if (!unwritten.length && !someRefused && typeof tellKept === 'function') { try { tellKept(); } catch (e) { /* a notice, never a failure */ } }
+      if (!unwritten.length && clearLater) { someRefused = false; clearLater = false; }
     })().finally(() => { writing = null; });
     return writing;
   }
@@ -450,13 +453,20 @@
     if (!keeper || going) return;
     going = true;
     const rest = [...new Set([...under, ...unwritten])].filter((l) => !handed.has(l));
-    for (let i = 0; i < rest.length; i += A_FILE) { try { Promise.resolve(keeper(rest.slice(i, i + A_FILE))).catch(() => {}); } catch (e) { /* the window is going */ } }
+    for (const l of rest) gave.add(l);
+    unwritten = unwritten.filter((l) => !gave.has(l));
+    for (let i = 0; i < rest.length; i += A_FILE) {
+      const some = rest.slice(i, i + A_FILE), back = () => { for (const l of some) unwritten.push(JSON.parse(JSON.stringify(l))); if (deps) scheduleRetry(); };
+      try { Promise.resolve(keeper(some)).then((r) => { if (!r || !r.ok) back(); }, back); } catch (e) { back(); }
+    }
   }
+  /** The window is shown again after all: it writes its own copies as before. */
+  function shownAgain() { going = false; }
   /** What a merge took from this book, written; of `own` (this book's copies) the ones the disk refused are owed. */
   async function writeMerged(losses, own) {
     const job = writeLosses(losses).then((r) => {
-      for (const l of r.left) if (own.has(l)) unwritten.push(JSON.parse(JSON.stringify(l)));
-      if (r.refused) someRefused = true;
+      for (const l of r.left) if (own.has(l) && !gave.has(l)) unwritten.push(JSON.parse(JSON.stringify(l)));
+      if (r.refused) { someRefused = true; clearLater = false; }
       return r;
     });
     const mine = merging = Promise.all([merging, job]);
@@ -665,7 +675,7 @@
   const api = {
     configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, pullMerge, flush, heldRecords, writeOwed, sendOwed,
+    scheduleSync, syncNow, pullMerge, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 

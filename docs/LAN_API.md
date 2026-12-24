@@ -2155,8 +2155,9 @@ wrong ones per address to a one-minute lockout on its own channel. `{topic}`,
 that machine moves through `lib/order-status.js` (`lib/lan-rest.js printerEvent`).
 Which job: the one that names the file the message carries (`filename`, `file`, `path`,
 OctoPrint's `extra` and `job.file`, Moonraker's `print_stats.filename`), else the only one it
-can be. A start while a job is already printing there changes nothing unless a waiting job
-names the file, and `standby` is no event. When nobody can tell, no job moves, the answer has
+can be, unless both name a file and the names don't fit (one begins with the other, 4 letters at
+least, without the ending). A start of the file a job already printing there names, and any start
+there that no waiting job names, changes nothing, and `standby` is no event. When nobody can tell, no job moves, the answer has
 `"unsure": true`, and Today says so.
 Answers `{ "ok": true, "event", "advanced" }`.
 

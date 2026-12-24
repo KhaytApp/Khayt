@@ -771,6 +771,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { flushSave(); } catch (_) { /* best effort */ }
     try { if (typeof KhaytCloudSync !== 'undefined') KhaytCloudSync.sendOwed(); } catch (_) { /* best effort */ }
   });
+  window.addEventListener('pageshow', () => { if (typeof KhaytCloudSync !== 'undefined') KhaytCloudSync.shownAgain(); });
 
   if (window.hubAPI?.onLanSpoolAdded) {
     window.hubAPI.onLanSpoolAdded(spool => {

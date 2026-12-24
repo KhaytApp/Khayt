@@ -27,6 +27,9 @@ test('two jobs wait: none moves, the machine keeps it once, and the window reads
   // The same again, seconds later: nothing to write.
   const again = R.printerEvent(out.store, 'm1', { state: 'printing', filename: 'Cube.gcode' }, { nowMs: ctx.nowMs + 5000 });
   assert.deepEqual([again.store, again.body.unsure], [undefined, true]);
+  // Ten minutes later it is a new question, on any day: Today shows it again.
+  const later = R.printerEvent(out.store, 'm1', { state: 'printing', filename: 'Cube.gcode' }, { nowMs: ctx.nowMs + 600000 });
+  assert.equal(later.store.machines[0].printUnsure.at, '2026-12-24T10:10:00.000Z');
   // A printer the book doesn't have: nothing at all.
   assert.deepEqual(R.printerEvent(b, 'm9', { state: 'printing' }, ctx), { status: 200, body: { ok: true, event: 'print_started', advanced: null } });
 });
@@ -39,12 +42,31 @@ test('a printer that says "printing" every few seconds starts one job, not one m
   assert.deepEqual(b.printLog.map((o) => o.status), ['printing', 'pending']);
 });
 
+test('the printer\'s own text stays text wherever it is shown', () => {
+  const bad = '<img src=x onerror=alert(1)>.gcode', b = book(); b.printLog = [Object.assign(b.printLog[0], { project: '<b>Lid</b>', parts: [{ fileRef: 'lid.gcode' }] })];
+  const kept = R.printerEvent(b, 'm1', { state: 'printing', filename: bad }, ctx).store;
+  const [item] = require('../lib/attention.js').selectAttention({ machines: kept.machines, orders: kept.printLog, now: ctx.nowMs }).items.filter((i) => i.kind === 'print_unsure');
+  assert.deepEqual([item.jobs, item.job, item.file], [1, '<b>Lid</b>', bad]);
+  // The one place that words it, and every place that shows those words.
+  const files = fs.readdirSync(path.join(__dirname, '../renderer')).filter((f) => f.endsWith('.js')).filter((f) => /printUnsure|print_unsure/.test(fs.readFileSync(path.join(__dirname, '../renderer', f), 'utf8')));
+  assert.deepEqual(files, ['dashboard.js']);
+  const dash = fs.readFileSync(path.join(__dirname, '../renderer/dashboard.js'), 'utf8');
+  const at = dash.indexOf('const reason = (a) => {'), bar = dash.slice(at, dash.indexOf('\nfunction ', at));
+  assert.ok(/html`[^`]*\$\{/.test(bar) && !/\braw\(|innerHTML|safe\(/.test(bar), 'only through html``, which escapes');
+});
+
+test('a sent name is kept whole up to 255 characters, so it can match', () => {
+  const name = 'n'.repeat(240) + '.gcode';
+  assert.equal(require('../lib/print-runs.js').fields({ id: 'A' }, { machineId: 'm1', at: '2026-12-24T10:00:00.000Z', started: true, file: 'x.stl', sentAs: name }).printRuns.at(-1).sentAs, name);
+});
+
 test('Today says it in every language, with the board\'s own word for the stage', () => {
   const dash = fs.readFileSync(path.join(__dirname, '../renderer/dashboard.js'), 'utf8');
   assert.match(dash, /if \(a\.kind === 'print_unsure'\) return t\(/);
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const s = fs.readFileSync(path.join(__dirname, `../renderer/locales/${lang}.js`), 'utf8');
-    for (const [k, words] of [['started', ['{name}', '{n}', '{stage}']], ['done', ['{name}', '{n}']], ['stopped', ['{name}', '{n}', '{stage}']]]) {
+    for (const [k, words] of [['started', ['{name}', '{n}', '{stage}']], ['done', ['{name}', '{n}']], ['stopped', ['{name}', '{n}', '{stage}']],
+      ['started_one', ['{name}', '{file}', '{job}', '{stage}']], ['done_one', ['{name}', '{file}', '{job}']], ['stopped_one', ['{name}', '{file}', '{job}', '{stage}']]]) {
       const line = new RegExp(`"dash\\.attn_print_${k}": "([^"]*)"`).exec(s);
       for (const w of words) assert.ok(line && line[1].includes(w), `${lang} ${k} ${w}`);
     }

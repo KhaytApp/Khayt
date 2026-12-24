@@ -485,8 +485,33 @@ test('quitting, locking or closing the window while a merge still writes its cop
   assert.deepEqual([A.kept().length, A.said.length], [1199, 0]);
   A.sync.stop('signed-out');
   assert.match(fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8'), /async function signOutOfCloud\(\) \{\n[^\n]*KhaytCloudSync\.stop\('signed-out'\)/);
+  // The window was going and is shown again: from then on its copies are written and owed as before, none twice.
+  {
+    const { A, B } = await two();
+    const clash = async (n) => { A.edit(note('mine ' + n)); B.edit(note('one ' + n)); B.edit(note('two ' + n)); await B.pull(); await B.send(); };
+    await clash(1); A.diskFull = true; await A.send(); assert.equal(A.kept().length, 0);
+    A.sync.sendOwed(); await A.owed(); assert.equal(A.kept().length, 0, 'the disk was still full');
+    A.diskFull = false; A.sync.shownAgain(); await A.owed();
+    assert.equal(A.kept().length, 1, 'what the host could not take is owed again');
+    A.sync.sendOwed(); A.sync.shownAgain(); await A.owed(); assert.equal(A.kept().length, 1);
+  }
+  // Signed out with copies still owed: the refused one is forgotten when those are written, not before.
+  {
+    now = START_MS;
+    const server = cloud(), A = computer(server, many), B = computer(server, many);
+    await A.send(); await B.pull(); await B.send();
+    now += 60000; for (const o of A.book.printLog) o.notes = 'mine'; A.stamp();
+    for (const n of ['one', 'two']) { now += 60000; for (const o of B.book.printLog) o.notes = n; B.stamp(); }
+    await B.send();
+    A.refuses = 'first'; A.whileWriting = () => { A.whileWriting = () => { A.whileWriting = null; A.diskFull = true; }; };
+    await A.send(); A.refuses = false; A.said.length = 0;
+    A.sync.stop('signed-out'); A.diskFull = false; await A.owed();
+    assert.deepEqual([A.kept().length, A.said.length], [1199, 0], 'the old shop is not told "kept now"');
+    assert.equal(A.sync.refusedOne(), false, 'and the next shop starts clean');
+  }
   const boot = fs.readFileSync(path.join(ROOT, 'renderer/app-boot.js'), 'utf8'), upd = fs.readFileSync(path.join(ROOT, 'renderer/update-ui.js'), 'utf8');
   assert.match(boot, /'pagehide', \(\) => \{[^}]*flushSave\(\)[\s\S]{0,120}sendOwed\(\)/);
+  assert.match(boot, /'pageshow', \(\) => \{[^\n]*shownAgain\(\)/);
   assert.match(upd, /'flushSave'\);[\s\S]*withTimeout\(KhaytCloudSync\.writeOwed\(\), 10_000[\s\S]*installUpdate/);
 });
 

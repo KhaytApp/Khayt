@@ -1111,13 +1111,18 @@
     return rows(job.printRuns).filter((r) => String(r.machineId || '') === machineId).map((r) => fileLeaf(r.sentAs) || fileLeaf(r.file))
       .concat(rows(job.parts).map((p) => fileLeaf(p.fileRef))).filter(Boolean);
   }
-  const stem = (name) => name.replace(/\.(gcode\.3mf|[a-z0-9]{1,8})$/, '');
+  // Only endings a print file has: "bracket.v2" is a whole name.
+  const stem = (name) => name.replace(/\.(gcode\.3mf|gcode|bgcode|3mf|stl)$/, '');
+  /** A slicer adds to the model's name ("body_0.2mm_PLA.gcode" for "body.stl"): one begins with the other, 4 letters at least. */
+  const nameFits = (a, b) => { const [s, l] = [stem(a), stem(b)].sort((x, y) => x.length - y.length); return s.length >= 4 && l.startsWith(s); };
 
   /**
    * WHICH job a printer's message is about (Dev Hub, Dec 24 2026). It was the first in the book's order, and a
    * repeated "printing" moved one more job each time: the wrong job got the stock and the time.
-   *   1. the one job that names the file; the same name with another ending counts when none has it exactly;
-   *   2. else the only job it can be;
+   *   1. the one job that names the file; the same name with another ending counts when none has it exactly. A start
+   *      of a file that a job already printing there names is a repeat, or a print that goes on: nothing;
+   *   2. else the only job it can be, unless both the message and that job name a file and they don't fit (nameFits):
+   *      a test print is no customer's job;
    *   3. else none, and `unsure` says which it could be (Today asks, lib/attention.js).
    * A start with a job already printing there changes nothing, unless a waiting job names the file.
    * @returns {{ job: object|null, unsure: string[] }}  the ids it could be, when nobody can tell
@@ -1131,11 +1136,16 @@
     const starts = event === 'print_started';
     const could = here.filter((o) => (starts ? !o.status || o.status === 'pending' || o.status === 'queued' : o.status === 'printing'));
     const files = printerEventFiles(body);
-    const by = (same) => could.filter((o) => jobFiles(o, id).some((f) => files.some((x) => same(f, x))));
+    const printing = starts ? here.filter((o) => o.status === 'printing') : [];
+    const by = (same) => could.concat(printing).filter((o) => jobFiles(o, id).some((f) => files.some((x) => same(f, x))));
     const exact = by((a, b) => a === b), alike = exact.length ? exact : by((a, b) => !!stem(a) && stem(a) === stem(b));
+    if (alike.some((o) => printing.includes(o))) return { job: null, unsure: [] };
     if (alike.length === 1) return { job: alike[0], unsure: [] };
-    if (starts && here.some((o) => o.status === 'printing')) return { job: null, unsure: [] };
-    if (could.length === 1) return { job: could[0], unsure: [] };
+    if (printing.length) return { job: null, unsure: [] };
+    if (could.length === 1) {
+      const named = jobFiles(could[0], id);
+      if (!files.length || !named.length || named.some((f) => files.some((x) => nameFits(f, x)))) return { job: could[0], unsure: [] };
+    }
     return { job: null, unsure: (alike.length ? alike : could).map((o) => String(o.id)) };
   }
 
@@ -1159,8 +1169,9 @@
       unsure = found.unsure.length > 0;
       if (unsure && machine) {
         const was = machine.printUnsure, file = printerEventFiles(parsed)[0];
-        // Said once: a printer that repeats itself every few seconds writes nothing new.
-        if (!was || was.event !== event || JSON.stringify(was.jobs) !== JSON.stringify(found.unsure)) {
+        // A printer that repeats itself every few seconds writes nothing new; the same question ten minutes later is a new one.
+        const age = was ? nowOf(ctx) - Date.parse(was.at) : NaN;
+        if (!(age >= 0 && age < 600000) || was.event !== event || JSON.stringify(was.jobs) !== JSON.stringify(found.unsure)) {
           const printUnsure = Object.assign({ event, at: new Date(nowOf(ctx)).toISOString(), jobs: found.unsure }, file ? { file: file.slice(0, 120) } : {});
           store = { ...cur, machines: list(cur, 'machines').map((m) => (m === machine ? { ...m, printUnsure } : m)) };
           emit = { channel: 'lan-book-updated', payload: { collections: ['machines'] } };

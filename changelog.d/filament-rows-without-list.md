@@ -1,0 +1,2 @@
+- A project converted for a Bambu Lab printer that lists several values per filament, without the list Bambu Studio needs to tell them apart, now gets each filament's own standard values. Before, the second filament could print at another one's temperature.
+- When Khayt can't tell which values belong to which filament, it now says to open the original file in its slicer, save it again and convert that.

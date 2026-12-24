@@ -1,5 +1,5 @@
 {
- "about": "What a project converted for a one-nozzle Bambu Lab printer must hold so that Bambu Studio 2.9.2 opens it with its settings (check_project_config, PresetBundle.cpp at v02.09.02.65): filament_self_index and filament_extruder_variant equally long and at least one entry per filament_colour; a missing list counts as one entry. `config` is the source's project_settings.config, `application` its Application value, `orcaTag` its OrcaSlicer value, `object` the settings of its one object (model_settings.config), `part` those of a part in it, `opts` the slots the person chose (assign: source filament -> slot, 0-based). `expect` holds the result's values, null for a key that isn't there, or the error code when the conversion stops. wall/sparse/solid infill filament: a project's value counts only in a Bambu Lab project saved by Bambu Studio 2.4.0 or later, else it becomes 0 before any slot moves; an object's own always stays. The rule is bedready.io's (src/lib/convert.ts).",
+ "about": "What a project converted for a one-nozzle Bambu Lab printer must hold so that Bambu Studio 2.9.2 opens it with its settings (check_project_config, PresetBundle.cpp at v02.09.02.65): filament_self_index and filament_extruder_variant equally long and at least one entry per filament_colour; a missing list counts as one entry. `config` is the source's project_settings.config, `application` its Application value, `orcaTag` its OrcaSlicer value, `object` the settings of its one object (model_settings.config), `opts` the slots the person chose (assign: source filament -> slot, 0-based). `expect` holds the result's values, null for a key that isn't there, or the error code when the conversion stops. wall/sparse/solid infill filament: a project's value counts only in a Bambu Lab project saved by Bambu Studio 2.4.0 or later, else it becomes 0 before any slot moves; an object's own always stays. Studio's window finds a filament's entries through filament_self_index only when the project names extruder_variant_list, otherwise it reads entry N for filament N: so a result without that list has exactly one entry per filament, its own `Direct Drive Standard` one; if that can't be told, the conversion stops. The rule is bedready.io's (src/lib/convert.ts).",
  "cases": [
   {
    "name": "Snapmaker U1, 4 filaments, neither list",
@@ -475,7 +475,7 @@
    }
   },
   {
-   "name": "Bambu Studio 2.x, nothing moved: its own lists stay whole",
+   "name": "Bambu Studio 2.x, nothing moved: one entry per filament, its own standard one",
    "config": {
     "printer_model": "Bambu Lab X1 Carbon",
     "filament_colour": [
@@ -528,25 +528,19 @@
     ],
     "filament_self_index": [
      "1",
-     "1",
-     "2",
      "2",
      "3",
      "4"
     ],
     "filament_extruder_variant": [
      "Direct Drive Standard",
-     "Direct Drive High Flow",
      "Direct Drive Standard",
-     "Direct Drive High Flow",
      "Direct Drive Standard",
      "Direct Drive Standard"
     ],
     "nozzle_temperature": [
      "220",
-     "261",
      "245",
-     "262",
      "230",
      "215"
     ],
@@ -554,6 +548,278 @@
     "sparse_infill_filament": null,
     "solid_infill_filament": null,
     "ooze_prevention": null
+   }
+  },
+  {
+   "name": "an own-named PETG in slot 2 keeps its 245",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PETG"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "SomeBrand PETG"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "245",
+     "250"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "29",
+     "12",
+     "18"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "SomeBrand PETG"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "12"
+    ]
+   }
+  },
+  {
+   "name": "High Flow listed first",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PETG"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "SomeBrand PETG"
+    ],
+    "nozzle_temperature": [
+     "225",
+     "220",
+     "250",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "29",
+     "21",
+     "18",
+     "12"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "SomeBrand PETG"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "12"
+    ]
+   }
+  },
+  {
+   "name": "two-nozzle source, an own-named filament in slot 3, different numbers of hot ends",
+   "config": {
+    "printer_model": "Bambu Lab H2D",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000"
+    ],
+    "filament_type": [
+     "PLA",
+     "PLA",
+     "PETG"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL H2D",
+     "Bambu PLA Basic @BBL H2D",
+     "SomeBrand PETG"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "226",
+     "221",
+     "227",
+     "228",
+     "229",
+     "245",
+     "250"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "29",
+     "30",
+     "22",
+     "31",
+     "32",
+     "33",
+     "12",
+     "18"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "1",
+     "2",
+     "2",
+     "2",
+     "2",
+     "3",
+     "3"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive E3D High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive TPU High Flow",
+     "Direct Drive E3D High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF",
+     "#FF0000"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL H2D",
+     "Bambu PLA Basic @BBL H2D",
+     "SomeBrand PETG"
+    ],
+    "filament_self_index": [
+     "1",
+     "2",
+     "3"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "221",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "22",
+     "12"
+    ]
+   }
+  },
+  {
+   "name": "two entries and none of them the standard hot end's",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PETG"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "250",
+     "251"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive High Flow",
+     "Direct Drive E3D High Flow"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "error": "unclear_filaments"
    }
   },
   {

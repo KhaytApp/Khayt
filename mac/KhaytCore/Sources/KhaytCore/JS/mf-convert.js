@@ -4072,13 +4072,16 @@
       const moves = (Array.isArray(opts.slotMap) && opts.slotMap.some((s, i) => s !== i))
         || ((opts.mergeToSlots || Array.isArray(opts.plateColours)) && target.maxColors >= 1 && count > target.maxColors); // as planMerge
       // A Bambu's slicer reads its own long lists, unless its window would refuse them as they are.
-      const bambu = target.flavour === 'bambu', covered = !!proj && filamentListsCover(proj), keepLists = bambu && !moves && covered;
+      // And unless it can't tell whose each row is: it asks filament_self_index only in a project that names
+      // extruder_variant_list, else its window gave a filament other values than its own (looked at on 2.9.2, Dec 24 2026).
+      const told = !!proj && (Array.isArray(proj.extruder_variant_list) || !(Array.isArray(proj.filament_self_index) && proj.filament_self_index.length > count));
+      const bambu = target.flavour === 'bambu', covered = told && filamentListsCover(proj), keepLists = bambu && !moves && covered;
       // Refused on the file as it came, before anything below changes it.
       if (count && oneValuePerFilament(proj, keepLists).unclear && !(bambu && covered)) {
         return {
           ok: false,
           code: 'unclear_filaments',
-          error: 'This file lists more temperatures than filaments and doesn\u2019t say which belongs to which, so nothing was converted. Open it in the slicer it came from, save it again, and convert the new file.',
+          error: 'This file lists more temperatures than filaments and doesn\u2019t say which belongs to which, so nothing was converted. Open the original file in the slicer it came from, save it again, and convert the new file.',
         };
       }
       if (proj) {
