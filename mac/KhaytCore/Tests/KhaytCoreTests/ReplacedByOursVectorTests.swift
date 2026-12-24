@@ -61,7 +61,7 @@ struct ReplacedByOursVectorTests {
     @Test("this book's copy replaced by another device's (R1), and asked again later")
     func taken() throws {
         let file = try Self.file()
-        #expect(file.taken.count == 10 && file.still.count == 4)
+        #expect(file.taken.count == 13 && file.still.count == 4)
         for c in file.taken {
             let got = ReplacedByOurs.taken(ours: c.ours, theirs: c.theirs)
             #expect(got?.key == c.expect?.key, "\(c.name)")
