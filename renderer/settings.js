@@ -7724,7 +7724,7 @@ async function clearAppDataForReset() {
   machMaintLog = []; consumables = []; suppliers = []; purchaseOrders = []; testPrints = [];
   locations = []; operators = []; waitingList = []; waitingListHistory = [];
   timeEntries = []; shiftLogs = []; giftCards = []; slicerProfiles = []; envLogs = [];
-  inventory = [];
+  inventory = []; otherLists = {};
   settings = defaultSettings();
   settings.firstRun = true;
   settings.firstRunDone = false;
