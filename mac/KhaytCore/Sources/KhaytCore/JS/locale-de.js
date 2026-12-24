@@ -6541,6 +6541,8 @@
   "js.reprice_nothing": "Dieser Auftrag hat keine Teile, es gibt also nichts, woraus neu berechnet werden kann. Der Preis bleibt {price}.",
   "js.reprice_uncosted": "Neu berechnen nicht möglich: Für {parts} gibt es keine Kosten. Bearbeite jedes davon, prüfe Gewicht und Druckzeit und speichere den Auftrag. Berechne danach neu. Der Preis bleibt {price}.",
   "js.labour_only": "Für {parts} fehlen Gewicht und Druckzeit, dieser Preis enthält also vielleicht nur Arbeit.",
+  "job.price_to_set": "Für {project} ist kein Preis festgelegt: Für {parts} gibt es keine Kosten. Geben Sie einen Preis ein, oder ergänzen Sie Gewicht und Druckzeit und berechnen Sie neu. Geben Sie 0 ein, wenn der Auftrag kostenlos ist.",
+  "job.price_to_set_bare": "Für {project} ist kein Preis festgelegt. Geben Sie einen ein, oder 0, wenn der Auftrag kostenlos ist.",
   "js.colour_line": "Farbe: {colour}",
   "js.colour_unset": "Farbe: nicht festgelegt",
   "js.due_suggested": "Aus der Warteschlange vorgeschlagen. Ändern Sie es, wenn ein anderes Datum vereinbart ist.",

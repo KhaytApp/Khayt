@@ -6541,6 +6541,8 @@
   "js.reprice_nothing": "Cette commande n’a aucune pièce, il n’y a donc rien à partir de quoi recalculer. Le prix reste {price}.",
   "js.reprice_uncosted": "Recalcul impossible : aucun coût pour {parts}. Modifiez chacune de ces pièces, vérifiez le poids et le temps d’impression, puis enregistrez la commande. Recalculez ensuite. Le prix reste {price}.",
   "js.labour_only": "Ni poids ni temps d’impression pour {parts} : ce prix ne couvre peut-être que la main-d’œuvre.",
+  "job.price_to_set": "Aucun prix n’est fixé pour {project} : il n’y a pas de coût pour {parts}. Saisissez un prix, ou ajoutez le poids et le temps d’impression puis recalculez. Saisissez 0 si c’est gratuit.",
+  "job.price_to_set_bare": "Aucun prix n’est fixé pour {project}. Saisissez-en un, ou 0 si c’est gratuit.",
   "js.colour_line": "couleur : {colour}",
   "js.colour_unset": "couleur : non définie",
   "js.due_suggested": "Suggérée d’après la file d’attente. Modifiez-la si vous avez convenu d’une autre date.",

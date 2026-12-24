@@ -6541,6 +6541,8 @@
   "js.reprice_nothing": "Bu işte parça yok, bu yüzden yeniden hesaplanacak bir şey yok. Fiyat {price} olarak kalıyor.",
   "js.reprice_uncosted": "Yeniden hesaplanamıyor: maliyeti olmayan parçalar: {parts}. Her birini düzenleyin, ağırlığı ve baskı süresini kontrol edin ve işi kaydedin. Sonra yeniden hesaplayın. Fiyat {price} olarak kalıyor.",
   "js.labour_only": "Ağırlığı ve baskı süresi olmayan parçalar: {parts}. Bu fiyat yalnızca işçilik olabilir.",
+  "job.price_to_set": "{project} için fiyat belirlenmedi: {parts} için maliyet yok. Bir fiyat yazın ya da ağırlığı ve baskı süresini ekleyip yeniden hesaplayın. Ücretsizse 0 yazın.",
+  "job.price_to_set_bare": "{project} için fiyat belirlenmedi. Bir fiyat yazın, ücretsizse 0 yazın.",
   "js.colour_line": "renk: {colour}",
   "js.colour_unset": "renk: belirtilmedi",
   "js.due_suggested": "Kuyruğa göre önerildi. Başka bir tarih kararlaştırdıysanız değiştirin.",

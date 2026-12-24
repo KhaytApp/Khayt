@@ -6542,6 +6542,8 @@
   "js.reprice_nothing": "Este trabalho não tem peças, então não há de onde recalcular. O preço continua {price}.",
   "js.reprice_uncosted": "Não é possível recalcular: não há custo para {parts}. Edite cada peça, confira o peso e o tempo de impressão e salve o trabalho. Depois recalcule. O preço continua {price}.",
   "js.labour_only": "Não há peso nem tempo de impressão para {parts}, então este preço pode ser só mão de obra.",
+  "job.price_to_set": "{project} está sem preço: não há custo para {parts}. Digite um preço, ou adicione o peso e o tempo de impressão e recalcule. Digite 0 se for grátis.",
+  "job.price_to_set_bare": "{project} está sem preço. Digite um, ou 0 se for grátis.",
   "js.colour_line": "cor: {colour}",
   "js.colour_unset": "cor: não definida",
   "js.due_suggested": "Sugerida pela fila. Altere se combinou outra data.",

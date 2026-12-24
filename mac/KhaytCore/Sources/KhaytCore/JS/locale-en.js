@@ -6542,6 +6542,8 @@
   "js.reprice_nothing": "This job has no parts, so there is nothing to recalculate from. The price stays {price}.",
   "js.reprice_uncosted": "Can’t recalculate: there is no cost for {parts}. Edit each of them, check the weight and print time, and save the job. Then recalculate. The price stays {price}.",
   "js.labour_only": "No weight and no print time for {parts}, so this price may be labour only.",
+  "job.price_to_set": "No price is set for {project}: there is no cost for {parts}. Type a price, or add the weight and print time and recalculate. Type 0 if it’s free.",
+  "job.price_to_set_bare": "No price is set for {project}. Type one, or type 0 if it’s free.",
   "js.colour_line": "colour: {colour}",
   "js.colour_unset": "colour: not set",
   "js.due_suggested": "Suggested from the queue. Change it if you agreed another date.",

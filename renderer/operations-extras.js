@@ -208,7 +208,8 @@ function processQuoteFollowUps() {
 
   // With the customers, so a quote whose "looks like" the shop has not
   // answered is never nudged (lib/quote-followup.js contactSuggestionPending).
-  const due = KhaytQuoteFollowUp.selectQuotesDueForFollowUp(printLog, settings, Date.now(), clients);
+  const due = KhaytQuoteFollowUp.selectQuotesDueForFollowUp(printLog, settings, Date.now(), clients)
+    .filter((q) => typeof refuseWithoutPrice !== 'function' || !refuseWithoutPrice(q, { quiet: true })); // no price to follow up on yet
   if (due.length === 0) return;
 
   let sent = 0;

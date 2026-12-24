@@ -6541,6 +6541,8 @@
   "js.reprice_nothing": "此订单没有零件，因此无法重新计算。价格仍为 {price}。",
   "js.reprice_uncosted": "无法重新计算：{parts} 没有成本。请逐一编辑这些零件，检查重量和打印时间，并保存订单，然后再重新计算。价格仍为 {price}。",
   "js.labour_only": "{parts} 没有重量和打印时间，因此该价格可能只包含人工。",
+  "job.price_to_set": "{project} 尚未定价：{parts} 没有成本。请输入价格，或补充重量和打印时间后重新计算。如果免费，请输入 0。",
+  "job.price_to_set_bare": "{project} 尚未定价。请输入价格；如果免费，请输入 0。",
   "js.colour_line": "颜色：{colour}",
   "js.colour_unset": "颜色：未设置",
   "js.due_suggested": "根据队列建议。如已约定其他日期，请修改。",

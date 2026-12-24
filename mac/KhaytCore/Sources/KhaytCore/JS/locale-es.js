@@ -6541,6 +6541,8 @@
   "js.reprice_nothing": "Este trabajo no tiene piezas, así que no hay nada con qué recalcular. El precio sigue en {price}.",
   "js.reprice_uncosted": "No se puede recalcular: no hay coste para {parts}. Edita cada pieza, revisa el peso y el tiempo de impresión y guarda el trabajo. Después recalcula. El precio sigue en {price}.",
   "js.labour_only": "No hay peso ni tiempo de impresión para {parts}, así que este precio puede ser solo mano de obra.",
+  "job.price_to_set": "{project} no tiene precio: no hay coste para {parts}. Escribe un precio, o añade el peso y el tiempo de impresión y recalcula. Escribe 0 si es gratis.",
+  "job.price_to_set_bare": "{project} no tiene precio. Escribe uno, o 0 si es gratis.",
   "js.colour_line": "color: {colour}",
   "js.colour_unset": "color: sin definir",
   "js.due_suggested": "Sugerida según la cola. Cámbiala si acordaste otra fecha.",

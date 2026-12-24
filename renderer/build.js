@@ -585,7 +585,7 @@ function updateGrandTotal() {
   const productPrice = typeof catalogPriceActive === 'function' && catalogPriceActive();
   const fromProductLine = $('#calcFromProductLine');
   if (fromProductLine) {
-    fromProductLine.style.display = productPrice ? 'inline' : 'none';
+    fromProductLine.style.display = productPrice ? 'block' : 'none';
     const clear = $('#calcClearProductPrice');
     if (clear) clear.onclick = () => { clearCatalogPrice(); updateGrandTotal(); };
   }

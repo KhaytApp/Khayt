@@ -594,6 +594,7 @@ async function openBnplModal(orderId) {
   if (!order) return;
   // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
   if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   // Nor for a phone job still waiting for its number: the link's reference would be its long id.
   if (typeof refuseInvoiceWithoutNumber === 'function' && await refuseInvoiceWithoutNumber(order)) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
@@ -1551,6 +1552,7 @@ function portalTrialAllows() {
 async function publishOrderToCloudPortal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   const c = settings.cloud || {};
   if (!(c.enabled && c.shopId)) { toast(t('cloud.portal_need_connect') || 'Connect Khayt Cloud first (Settings)', 'error'); return; }
   const pubToken = order.trackingToken;
@@ -1751,6 +1753,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
 async function openQuoteApprovalLinkModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
 
   const lanInfo = await window.hubAPI?.getLanUrl?.();
   if (!lanInfo?.ok) {
