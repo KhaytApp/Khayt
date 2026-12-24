@@ -238,6 +238,15 @@ test('a machine counts only the jobs its line counts, and keeps the time and the
   assert.ok(run(V.ctx).every((r) => !('ran' in r)));
   assert.equal(V.asked.machines[0].jobs, V.asked.location.rows.reduce((n, r) => n + r.orders, 0), 'the machines and the sites count the same jobs');
 });
+test('margin by month runs from the right in Arabic, as the chart above it', () => {
+  const at = (lang, m) => +drawOther(lang, V.input.orders).margin.match(new RegExp(`<text x="([\\d.]+)"[^>]*>${m}</text>`))[1];
+  assert.ok(at('en', '08') < at('en', '12'));
+  assert.ok(at('ar', '08') > at('ar', '12'));
+});
+test('the VAT list counts no job without a price', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'renderer/expenses.js'), 'utf8');
+  assert.match(src, /const unpriced = KhaytReportNotes\.unpriced\(o\);\n[^\n]*continue;\n[^\n]*monthMap\[month\] = [^\n]*\n\s*if \(!unpriced\) monthMap\[month\]\.orders\+\+;/);
+});
 test('the legend of the sites is beside the drawing, so no word lies on its square in Arabic', () => {
   const h = drawOther('ar', V.input.orders).sites;
   assert.match(h, /<\/svg><div class="an-loc-legend"/);

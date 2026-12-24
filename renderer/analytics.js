@@ -1071,6 +1071,7 @@ function renderProfitMarginChart() {
 
   const maxVal = Math.max(...vals.filter(v => v !== null), 1);
   const H = 120, BAR_W = 40, GAP = 28;
+  const rtl = document.documentElement.getAttribute('dir') === 'rtl';
   const total = months.length;
   const chartW = total * (BAR_W + GAP);
 
@@ -1079,7 +1080,7 @@ function renderProfitMarginChart() {
     if (v === null) return '';
     // 42: the month below the bar and the figure above it; at 30 the tallest bar's own figure was cut off.
     const bh = Math.max(4, Math.round((v / maxVal) * (H - 42)));
-    const x = i * (BAR_W + GAP);
+    const x = rtl ? chartW - BAR_W - i * (BAR_W + GAP) : i * (BAR_W + GAP);   // Arabic: the oldest month on the right
     const y = H - 22 - bh;
     const col = v >= 40 ? '#22c55e' : v >= 20 ? '#f59e0b' : '#ef4444';
     const label = m.slice(5);

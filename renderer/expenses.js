@@ -1068,8 +1068,11 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
     if (!inPeriod(ds)) continue;
     const month = ds.slice(0, 7);
     if (!month) continue;
+    // A job nobody has priced is no sale yet, and the P&L beside this list names it as not counted.
+    const unpriced = KhaytReportNotes.unpriced(o);
+    if (unpriced && !(+o.shippingCost > 0)) continue;
     if (!monthMap[month]) monthMap[month] = { orders: 0, revenue: 0, vatCollected: 0, taxableSales: 0, shipping: 0 };
-    monthMap[month].orders++;
+    if (!unpriced) monthMap[month].orders++;
     monthMap[month].revenue += orderNetRevenueBase(o);
     monthMap[month].shipping += orderToBase(+o.shippingCost || 0, o);
   }

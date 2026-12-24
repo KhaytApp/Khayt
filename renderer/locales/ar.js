@@ -2581,7 +2581,7 @@
   "exec.with_due": "بموعد تسليم",
   "exec.outstanding": "مستحق",
   "exec.top_clients": "أبرز العملاء",
-  "exec.top_products": "أبرز الأعمال",
+  "exec.top_products": "أبرز الطلبات",
   "exec.none": "—",
   "pnl.title": "ملخص الأرباح والخسائر",
   "pnl.item": "البند",
