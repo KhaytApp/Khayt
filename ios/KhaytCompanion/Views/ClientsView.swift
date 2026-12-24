@@ -160,7 +160,7 @@ struct ClientsView: View {
     /// the whole order history did too.
     private var windowLine: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.format("clients.window.count", clients.count.formatted(.number.locale(L10n.locale))))
+            Text(L10n.format("clients.window.count", clients.count))
                 .font(.khayt(12.5, .semibold, relativeTo: .footnote).monospacedDigit())
                 .foregroundStyle(KhaytDesign.ink)
             if totalsByName == nil {

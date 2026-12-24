@@ -2,9 +2,8 @@ import SwiftUI
 
 /// C1 (Figma 454:3, approved Dec 14): ONE money block. Total (incl. VAT), the
 /// VAT inside it, Paid, then Owed as the large figure: amber when it is past
-/// its payment date, green at zero. The job page draws it, and the Record
-/// payment sheet draws the same block with "Owed after this" moving as the
-/// shop types. Words are the desktop's; no money is worked out here.
+/// its payment date, green at zero. The job page draws it; the Record
+/// payment sheet leads with Owed instead (Figma 631:230) and uses its rows. Words are the desktop's; no money is worked out here.
 enum MoneyBlock {
     /// Owed's colour: green once nothing is owed, amber past the payment
     /// date (late red is kept for refusals), else ink.
@@ -13,12 +12,12 @@ enum MoneyBlock {
         return overdue ? KhaytDesign.attention : KhaytDesign.ink
     }
 
-    /// The line under Owed: "Paid in full" at zero, "Overdue by 9d" past
+    /// The line under Owed: "Paid in full" at zero, "Payment overdue by 9 days" past
     /// its payment date (a plan's own dates: "Overdue"), else nothing.
     static func owedNote(owed: Double, overdue: Bool, days: Int?) -> String? {
         if owed <= 0.005 { return L10n.tr("pay.paid_in_full") }
         guard overdue else { return nil }
-        if let days { return L10n.format("job.money.days_overdue", days.formatted(.number.locale(L10n.locale))) }
+        if let days { return L10n.format("job.money.days_overdue", days) }
         return L10n.tr("orders.overdue")
     }
 

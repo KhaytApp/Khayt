@@ -102,7 +102,7 @@ struct SpoolDetailPage: View {
             WriteNFCTagSheet(draft: SpoolDraft.from(spool: spool), spoolId: spool.id)
         }
         .alert(L10n.tr("spool.detail.adjust"), isPresented: $showAdjust) {
-            TextField(L10n.tr("spool.detail.grams"), text: $adjustText)
+            TextField(L10n.tr("spool.detail.grams"), text: $adjustText, prompt: .hint(L10n.tr("spool.detail.grams")))
                 .keyboardType(.numberPad)
             Button(L10n.tr("common.save")) {
                 if let g = PhoneCalculator.wholeNumber(adjustText) {

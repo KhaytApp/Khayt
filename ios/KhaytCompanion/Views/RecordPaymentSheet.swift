@@ -6,8 +6,9 @@ import KhaytCore
 ///
 /// THIS PAYMENT (Turki, Dec 13, every app; Figma iPhone 431:3): the box is
 /// the money in hand today, not the running total. It opens empty; under it
-/// "Paid so far", then a live "Owed after this" (or "Above the bill by");
-/// "Paid in full" fills what is owed. The owner's Save adds it to what the
+/// a live "Owed after this" (or "Above the bill by"); "Paid in full" fills
+/// what is owed. For cash, what was received and the change to give, only to
+/// help with counting (Figma 631:230, Dec 24). The owner's Save adds it to what the
 /// book holds at Save (`BookWriter.recordThisPayment`), refused as `changed`
 /// if the job moved since the sheet read it. "Correct the total paid" keeps
 /// the old box, the TOTAL paid, so a total can still be lowered.
@@ -37,6 +38,8 @@ struct RecordPaymentSheet: View {
     let orderId: String
     let state: BookWriter.PaymentState
     let currency: String?
+    /// Whose money this is, said above it (Figma iPhone 627:6).
+    let job: JobHeading
     /// Opened from the money card's Record refund… (frame D): the refund form
     /// alone, with what the job keeps owed back.
     var refundOnly: Double? = nil
@@ -49,6 +52,10 @@ struct RecordPaymentSheet: View {
 
     @State private var amount = ""
     @State private var method = "cash"
+    /// The cash handed over, for counting the change only: never saved, sent, or a reason to ask
+    /// before closing.
+    @State private var received = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isSaving = false
     @State private var error: String?
     /// Sent before and unanswered: the amount and method it carried.
@@ -99,19 +106,24 @@ struct RecordPaymentSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if let refundDue {
-                    refundForm(refundDue).padding(16)
-                } else if let question {
-                    questionForm(question).padding(16)
-                } else {
-                    paymentForm.padding(16)
+                VStack(alignment: .leading, spacing: 12) {
+                    job
+                    if let refundDue {
+                        refundForm(refundDue)
+                    } else if let question {
+                        questionForm(question)
+                    } else {
+                        paymentForm
+                    }
                 }
+                .padding(16)
             }
             .editsShop()
             .scrollDismissesKeyboard(.interactively)
             .background(KhaytDesign.ground.ignoresSafeArea())
             .navigationTitle(L10n.tr(refundDue != nil ? "pav.refund_save" : "pay.modal_title"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar { more }
             .guardsUnsavedChanges([amount, method, refundMethod] as [AnyHashable], cancel: "common.close")
             .onAppear {
                 if let refundOnly { refundDue = refundOnly; return }
@@ -129,9 +141,12 @@ struct RecordPaymentSheet: View {
                 // nothing is written until the shop taps an answer (re-check MED).
                 if !receivedNow { Task { await openOnTheCutIfAny() } }
                 #if DEBUG
-                // `-KhaytThisPayment typed|above|correct` (OrderDetailPage): Figma 431:3's B–D.
+                // `-KhaytThisPayment typed|cash|above|correct` (OrderDetailPage): Figma 431:3's B–D.
                 switch UserDefaults.standard.string(forKey: "KhaytThisPayment") {
                 case "typed"?: amount = state.typed((state.owed * 2 / 7).rounded())
+                case "cash"?:
+                    amount = state.typed((state.owed * 2 / 3).rounded())
+                    received = state.typed((state.owed * 2 / 3).rounded() + 10)
                 case "above"?: amount = state.typed((state.owed * 8 / 7).rounded())
                 case "correct"?: correcting = true; amount = state.typed(state.paid)
                 default: break
@@ -200,35 +215,9 @@ struct RecordPaymentSheet: View {
 
     private var paymentForm: some View {
         VStack(alignment: .leading, spacing: 12) {
-            V2FieldCard {
-                // C1 (Figma 454:3 · C): the job page's money block, with a box in it.
-                VStack(alignment: .leading, spacing: 4) {
-                    MoneyBlockRow(label: MoneyBlock.totalLabel(hasVat: st.vatLabel != nil), value: st.shown(st.due, currency))
-                    if let vatLabel = st.vatLabel {
-                        MoneyBlockRow(label: vatLabel, value: st.shown(st.vat, currency), indent: true)
-                    }
-                    if thisPayment {
-                        MoneyBlockRow(label: L10n.tr("job.money.paid_so_far"), value: st.shown(st.paidSoFar, currency),
-                                      tone: st.paidSoFar > 0 ? KhaytDesign.done : KhaytDesign.ink)
-                    }
-                }
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
-                V2Field(label: L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far")) {
-                    TextField(L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far"), text: $amount,
-                              prompt: Text(verbatim: st.typed(0)))
-                        .disabled(unanswered != nil)
-                        .keyboardType(.decimalPad)
-                        .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
-                        .accessibilityIdentifier("pay.amount")
-                }
-                V2Field(label: L10n.tr("pay.method"), last: !(thisPayment && unanswered == nil && !alreadySaved)) {
-                    V2Chips(options: BookWriter.paymentMethods, selection: $method) { L10n.tr("pay.method.\($0)") }
-                        .padding(.vertical, 4)
-                        .disabled(unanswered != nil)
-                }
-                if thisPayment, unanswered == nil, !alreadySaved { afterThis }
-            }
+            owedCard
+            amountCard
+            methodCard
             if alreadySaved {
                 V2Note(text: L10n.tr("pay.already_saved"), tone: KhaytDesign.done, symbol: "checkmark.circle.fill")
             } else if let unanswered {
@@ -279,45 +268,199 @@ struct RecordPaymentSheet: View {
                         .disabled(isSaving)
                         .accessibilityIdentifier("pay.cut.keep")
                 }
-                if thisPayment, st.owed > 0 {
-                    // What is owed now (lib manualCap owedNow), always saveable.
-                    V2SecondaryButton(title: L10n.tr("pay.paid_in_full")) { amount = st.typed(st.owed) }
-                        .accessibilityIdentifier("pay.paid_in_full")
-                }
                 CheckingTheJobNote()
-                V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
+                if !ready, amount.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { V2Note(text: L10n.tr("pay.enter_amount")) }
+                V2PrimaryButton(title: saveTitle, busy: isSaving, disabled: !ready) {
                     Task { await save() }
                 }
                 .padding(.top, 4)
-                if !receivedNow {
-                    sheetLink(L10n.tr(correcting ? "pay.back_to_this_payment" : "pay.correct_total")) {
-                        correcting.toggle()
-                        error = nil
-                        // The old box opens on the total paid so far; this payment, empty.
-                        amount = correcting ? st.typed(st.paid) : ""
-                    }
-                    .accessibilityIdentifier("pay.mode")
-                }
             }
         }
     }
 
-    /// Owed after this, live, as the block's large figure (C1 · C); below
-    /// zero, "Above the bill by" in amber.
-    @ViewBuilder private var afterThis: some View {
-        let after = st.owedAfter(typed ?? 0)
-        Group {
-            if after < 0 {
-                MoneyBlockHero(label: L10n.tr("job.money.owed_after"),
-                               note: L10n.format("pay.above_bill_by", st.shown(-after, currency)),
-                               value: st.shown(0, currency), tone: KhaytDesign.attention)
-            } else {
-                MoneyBlockHero(label: L10n.tr("job.money.owed_after"), value: st.shown(after, currency),
-                               tone: after <= 0.005 ? KhaytDesign.done : KhaytDesign.ink)
+    /// What is owed now, large, then the total and what was paid.
+    private var owedCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            caption("job.money.owing")
+            Text(st.shown(st.owed, currency))
+                .font(.khayt(30, .semibold, relativeTo: .title).monospacedDigit())
+                .foregroundStyle(st.owed > 0 ? KhaytDesign.ink : KhaytDesign.done)
+                .fixedSize(horizontal: false, vertical: true)
+            Text([MoneyBlock.totalLabel(hasVat: st.vatLabel != nil) + " " + figure(st.due),
+                  L10n.tr("job.money.paid_so_far") + " " + figure(st.paidSoFar)].joinedLine())
+                .font(.khayt(13, relativeTo: .footnote).monospacedDigit())
+                .foregroundStyle(KhaytDesign.note)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pay.owed")
+    }
+
+    /// The payment (or, correcting, the total paid), "Paid in full" across from it, and what is
+    /// left after it.
+    private var amountCard: some View {
+        let label = thisPayment ? "pay.this_payment" : "pay.total_paid_so_far"
+        return V2FieldCard {
+            VStack(alignment: .leading, spacing: 4) {
+                caption(label)
+                amountRow {
+                    TextField(L10n.tr(label), text: $amount, prompt: .hint(st.typed(0)))
+                        .disabled(unanswered != nil)
+                        .keyboardType(.decimalPad)
+                        .font(.khayt(28, .semibold, relativeTo: .title).monospacedDigit())
+                        .foregroundStyle(KhaytDesign.ink)
+                        .frame(minWidth: 120)
+                        .accessibilityIdentifier("pay.amount")
+                    if thisPayment, st.owed > 0, unanswered == nil, !alreadySaved {
+                        // What is owed now (lib manualCap owedNow), always saveable.
+                        Button { amount = st.typed(st.owed) } label: {
+                            Text([L10n.tr("pay.paid_in_full"), figure(st.owed)].joinedLine())
+                                .font(.khayt(13, .semibold, relativeTo: .subheadline).monospacedDigit())
+                                .foregroundStyle(KhaytDesign.brand)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .frame(minHeight: 44)
+                                .background(KhaytDesign.brand.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("pay.paid_in_full")
+                    }
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            if thisPayment, unanswered == nil, !alreadySaved {
+                hairline
+                afterThis.padding(.horizontal, 14).padding(.vertical, 8)
             }
         }
-        .padding(.horizontal, 16).padding(.bottom, 14)
+    }
+
+    @ViewBuilder private func amountRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8, content: content)
+        } else {
+            HStack(spacing: 12, content: content)
+        }
+    }
+
+    private var methodCard: some View {
+        V2FieldCard {
+            VStack(alignment: .leading, spacing: 8) {
+                caption("pay.method")
+                V2Chips(options: BookWriter.paymentMethods, selection: $method) { L10n.tr("pay.method.\($0)") }
+                    .disabled(unanswered != nil)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if method == "cash", thisPayment, unanswered == nil, !alreadySaved {
+                hairline
+                cash
+            }
+        }
+    }
+
+    /// The cash handed over and the change to give (KhaytCore's `CashChange`). It only helps with
+    /// counting: nothing here is saved, sent, or read by Save.
+    private var cash: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SideOrStacked(alignment: .center) {
+                Text(L10n.tr("pay.cash_received")).font(.khayt(.body)).foregroundStyle(KhaytDesign.ink)
+            } value: {
+                TextField(L10n.tr("pay.cash_received"), text: $received, prompt: .hint(st.typed(0)))
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.khayt(16, .semibold, relativeTo: .body).monospacedDigit())
+                    .foregroundStyle(KhaytDesign.ink)
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 130, maxWidth: typeSize.isAccessibilitySize ? .infinity : 180)
+                    .frame(minHeight: 44)
+                    .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityIdentifier("pay.cash_received")
+            }
+            switch Self.cashHelp(received: received, payment: typed, state: st, receivedNow: receivedNow) {
+            case .change(let n):
+                MoneyBlockRow(label: L10n.tr("pay.cash_change"), value: st.shown(n, currency), tone: KhaytDesign.done)
+                    .accessibilityIdentifier("pay.cash_change")
+            case .short(let n):
+                MoneyBlockRow(label: L10n.tr("pay.cash_short"), value: st.shown(n, currency), tone: KhaytDesign.attention)
+                    .accessibilityIdentifier("pay.cash_short")
+            case .unreadable:
+                V2Note(text: L10n.tr("pay.cash_unreadable"), tone: KhaytDesign.attention)
+            case .nothing:
+                EmptyView()
+            }
+            V2Note(text: L10n.tr("pay.cash_note"))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    enum CashHelp: Equatable { case nothing, change(Double), short(Double), unreadable }
+
+    /// What the cash lines say. Nothing until both figures are typed, and nothing while the payment
+    /// itself can't be saved (above what is owed, which is said on its own, or too small to count).
+    nonisolated static func cashHelp(received: String, payment: Double?, state: BookWriter.PaymentState,
+                                     receivedNow: Bool) -> CashHelp {
+        guard !received.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let payment,
+              state.isPayment(payment), receivedNow || state.owedAfter(payment) >= 0 else { return .nothing }
+        guard let cash = PhoneCalculator.parse(received),
+              let count = CashChange.of(owed: state.owed, payment: payment, received: cash, places: state.places)
+        else { return .unreadable }
+        return count.change.map(CashHelp.change) ?? .short(count.short)
+    }
+
+    /// Owed after this, live; below zero, "Above the bill by" in amber. The same grid as Save's
+    /// (`owedAfter`), so the line and the button never disagree.
+    @ViewBuilder private var afterThis: some View {
+        let after = st.owedAfter(typed ?? 0)
+        VStack(alignment: .leading, spacing: 2) {
+            MoneyBlockRow(label: L10n.tr("job.money.owed_after"), value: st.shown(max(0, after), currency),
+                          tone: after < 0 ? KhaytDesign.attention : after == 0 ? KhaytDesign.done : KhaytDesign.ink)
+            if after < 0 {
+                V2Note(text: L10n.format("pay.above_bill_by", st.shown(-after, currency)), tone: KhaytDesign.attention)
+            }
+        }
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("pay.owed_after")
+    }
+
+    /// "Save payment · 40.00 USD": the button says what it saves. The total (correcting) is said by
+    /// its own box and note.
+    private var saveTitle: String {
+        guard thisPayment, ready, let typed else { return L10n.tr("pay.save") }
+        return [L10n.tr("pay.save"), st.shown(typed, currency)].joinedLine()
+    }
+
+    /// A figure without its currency, for a line that has said it.
+    private func figure(_ n: Double) -> String { Money.figure(n, places: st.shownPlaces(n)) }
+
+    private func caption(_ key: String) -> some View {
+        Text(L10n.tr(key)).font(.khayt(13, .medium, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
+    }
+
+    private var hairline: some View { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+
+    /// Correcting the total is rare, so it is in the page's own menu (owner's phone).
+    @ToolbarContentBuilder private var more: some ToolbarContent {
+        if !receivedNow, refundDue == nil, question == nil, unanswered == nil, !alreadySaved {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button(L10n.tr(correcting ? "pay.back_to_this_payment" : "pay.correct_total")) {
+                        correcting.toggle()
+                        error = nil
+                        received = ""
+                        // The old box opens on the total paid so far; this payment, empty.
+                        amount = correcting ? st.typed(st.paid) : ""
+                    }
+                    .accessibilityIdentifier("pay.mode")
+                } label: {
+                    Label(L10n.tr("job.more"), systemImage: "ellipsis")
+                }
+                .disabled(isSaving)
+            }
+        }
     }
 
     private func save() async {
@@ -580,5 +723,42 @@ struct PaymentCard: View {
             .padding(14)
             .card()
         }
+    }
+}
+
+/// The job a payment belongs to: its name (two lines at most), then its number
+/// and customer. The number and the customer keep their places in Arabic too:
+/// the number is read first in both (`joinedLine`).
+struct JobHeading: View {
+    let title: String
+    let line: String
+
+    init(project: String?, reference: String, client: String?) {
+        func text(_ s: String?) -> String? {
+            guard let t = s?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+            return t
+        }
+        // A job with no name is called by its number, said once.
+        title = text(project) ?? reference
+        line = [text(project) == nil ? nil : reference, text(client)].compactMap { $0 }.joinedLine()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.khayt(20, .semibold, relativeTo: .title3))
+                .foregroundStyle(KhaytDesign.ink)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if !line.isEmpty {
+                Text(line)
+                    .font(.khayt(.footnote))
+                    .foregroundStyle(KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pay.job")
     }
 }

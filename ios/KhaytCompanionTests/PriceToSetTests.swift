@@ -24,7 +24,12 @@ final class PriceToSetTests: XCTestCase {
         XCTAssertEqual(PriceToSet.parts(order(["parts": lid])), ["Lid"])
         XCTAssertNil(PriceToSet.parts(order(["priceToSet": .null])))
         XCTAssertTrue(PriceToSet.sentence(project: "Lantern", parts: ["Lid"]).contains("Lid"))
-        XCTAssertEqual(PriceToSet.sentence(project: "Lantern", parts: []), L10n.format("job.price_to_set_bare", "Lantern"))
+        XCTAssertEqual(PriceToSet.sentence(project: "Lantern", parts: []), L10n.format("job.price_to_set_bare", "\u{2068}Lantern\u{2069}"))
+        // "#1" stays beside its name in an Arabic sentence.
+        let two = PriceToSet.sentence(project: "Lantern", parts: ["Lid #1", "Base #2"])
+        for name in ["Lantern", "Lid #1", "Base #2"] {
+            XCTAssertTrue(two.contains("\u{2068}\(name)\u{2069}"), two)
+        }
     }
 
     /// Edit job: whatever is typed on such a job is sent, 0 included; an

@@ -81,7 +81,7 @@ struct DuplicateJobSheet: View {
                     heldTry(held)
                 } else {
                     Section {
-                        TextField(L10n.tr("dup.project"), text: $project)
+                        TextField(L10n.tr("dup.project"), text: $project, prompt: .hint(L10n.tr("dup.project")))
                     } footer: { Text(L10n.tr((isQuote ? "dup.footer.quote" : "dup.footer.job") + here)) }
                     if !isQuote {
                         Section {
