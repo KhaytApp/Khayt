@@ -624,7 +624,8 @@ struct OrderLogEntry: Codable, Identifiable, Sendable {
     var currency: String? = nil
     /// Its price is still to be set: `price` is then nil, never 0. Put there by
     /// this phone's own reading of its book (`BookReader.recentOrders`).
-    var priceToSet: Bool? = nil
+    /// Any JSON decodes, as `voidedAt`; only a true `true` counts.
+    var priceToSet: Flag? = nil
     /// When the job was voided. Any JSON at all, because no screen prints it
     /// and a stamp in an unexpected shape must never empty History (the way a
     /// boolean `priority` once emptied the queue). Only whether it is there
@@ -643,6 +644,19 @@ struct OrderLogEntry: Codable, Identifiable, Sendable {
 
     var displayClient: String {
         client?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
+    }
+}
+
+/// A yes/no field where any JSON value decodes, so one in an unexpected shape
+/// never empties a list: only a real `true` is on.
+struct Flag: Codable, Equatable, Sendable {
+    let on: Bool
+    init(from decoder: Decoder) throws {
+        on = (try? decoder.singleValueContainer().decode(Bool.self)) ?? false
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(on)
     }
 }
 

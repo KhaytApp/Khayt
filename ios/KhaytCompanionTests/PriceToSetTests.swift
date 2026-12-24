@@ -42,6 +42,33 @@ final class PriceToSetTests: XCTestCase {
         XCTAssertEqual(sent(0), [:], "a price of 0 left as it was")
     }
 
+    /// Read off the wire, a mark in any shape leaves the list standing; only `true` is one.
+    func testAMarkInAnotherShapeNeverEmptiesTheList() throws {
+        for (json, on) in [("true", true), ("false", false), ("1", false), (#""yes""#, false), ("{}", false), ("[]", false)] {
+            let rows = try JSONDecoder().decode([OrderLogEntry].self, from: Data(
+                #"[{"id":"J-1","status":"quote","price":0,"priceToSet":\#(json)},{"id":"J-2","status":"quote"}]"#.utf8))
+            XCTAssertEqual(rows.count, 2, json)
+            XCTAssertEqual(rows[0].priceToSet?.on, on, json)
+            XCTAssertNil(rows[1].priceToSet)
+        }
+    }
+
+    /// No road to the customer page is offered until the price was read and is there: the send
+    /// step and the Customer page card, whose share stamps a quote as sent.
+    func testTheCustomerPageWaitsForThePrice() throws {
+        let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Views")
+        let card = try String(contentsOf: views.appending(path: "PortalCard.swift"), encoding: .utf8)
+        XCTAssertEqual(card.components(separatedBy: "customerLink(token:").count - 1, 1)
+        XCTAssertTrue(card.contains("if canShare, let link = api.customerLink(token: token) {"))
+        let page = try String(contentsOf: views.appending(path: "OrderDetailPage.swift"), encoding: .utf8)
+        XCTAssertEqual(page.components(separatedBy: "PortalCard(token: token, canShare: hasPrice,").count,
+                       page.components(separatedBy: "PortalCard(").count)
+        let load = try XCTUnwrap(page.range(of: "private func loadPayment() async {"))
+        let read = try XCTUnwrap(page.range(of: "priceNeeded = api.priceNeeded(", range: load.upperBound..<page.endIndex))
+        XCTAssertFalse(page[load.upperBound..<read.lowerBound].contains("await"), "read before anything waits")
+    }
+
     func testNothingIsBilledAndNoProformaIsOffered() {
         XCTAssertNil(BookWriter.paymentState(order: order(["shippingCost": .number(5)]), gross: 5, cash: 5))
         XCTAssertFalse(BookReader.offersProforma(order(["price": .number(5)])), "only shipping is in it")

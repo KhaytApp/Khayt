@@ -61,15 +61,15 @@ struct QuoteCard: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    if let price = quote.price {
-                        Text(Money.text(price, quote.currency.flatMap { $0.isEmpty ? nil : $0 } ?? currency))
-                            .font(.khayt(14, .semibold, relativeTo: .subheadline).monospacedDigit())
-                            .foregroundStyle(KhaytDesign.ink)
-                            .lineLimit(1)
-                    } else if quote.priceToSet == true {
+                    if quote.priceToSet?.on == true {
                         Text(L10n.tr("job.price_tbd"))
                             .font(.khayt(12, .semibold, relativeTo: .caption))
                             .foregroundStyle(KhaytDesign.attention)
+                            .lineLimit(1)
+                    } else if let price = quote.price {
+                        Text(Money.text(price, quote.currency.flatMap { $0.isEmpty ? nil : $0 } ?? currency))
+                            .font(.khayt(14, .semibold, relativeTo: .subheadline).monospacedDigit())
+                            .foregroundStyle(KhaytDesign.ink)
                             .lineLimit(1)
                     }
                 }
