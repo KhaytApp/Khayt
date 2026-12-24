@@ -918,6 +918,7 @@
 "library.reason.not-found" = "このモデルはライブラリにありません。";
 "quote.file.unreliable" = "このモデルは見積の精度が保証される範囲外です。送信前に金額を確認してください。";
 "library.reason.not-configured" = "先にコンピュータでインスタント見積を設定してください。見積用のプリンターとフィラメントが必要です。";
+"library.reason.several-files" = "このプリントは%d個のファイルでできており、Khaytはまだ合計できません。全ファイル分の重さと時間を入力してください。";
 "library.sample" = "サンプルショップにはモデルを計測するMacがありません。計算機で開き、記録された重量と時間から価格を計算してください。";
 "library.from_copy" = "お店の外にいます: これは最後のKhayt Cloud同期時点のライブラリで、価格はこのiPhoneで計算されます。";
 "library.priced_here" = "お店の価格を使用してこのiPhoneで計算しました。複数色のモデルは1つのスプールで原価計算されるため、Macの金額と少し異なる場合があります。";

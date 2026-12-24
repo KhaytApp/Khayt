@@ -33,7 +33,40 @@ enum LibraryCopy {
         // For the File type filter (`ModelFileType.type(of:)`): a model in an
         // archive, or linked from a folder, has a file without a `sourceFile`.
         "archiveMember", "externalPath",
+        // When it was added, for "Newest first"; its filament swaps.
+        "createdAt", "swapCount", "swapsKnown",
+        // The files it is made of, each cut down (`slimFile`).
+        "files",
     ]
+
+    /// What a file keeps, by name: what it is called and is, and the figures
+    /// of its own as the apps agreed them (Dec 23 2026; none is sent yet).
+    /// Nothing else, so no path, note or link added to a file later comes to
+    /// rest on the phone without anyone deciding it.
+    private static let fileTexts: Set<String> = [
+        "filename", "originalName", "ext", "kind", "figuresFrom", "filamentType",
+        // Figures whose hash is not the file's do not count.
+        "contentHash", "figuresFor",
+    ]
+    private static let fileNumbers: Set<String> = ["filamentGrams", "printTimeMins"]
+
+    /// One of a print's files, small. Nil for a row that is no file
+    /// (`lib/print-file-parts.js` isFile).
+    static func slimFile(_ row: JSONValue) -> JSONValue? {
+        guard case .object(let f) = row, SeveralFiles.name(row) != nil else { return nil }
+        var out = f.filter { key, value in
+            switch value {
+            case .string: fileTexts.contains(key)
+            case .number: fileNumbers.contains(key)
+            default: false
+            }
+        }
+        // A missing quantity counts as 1 and a wrong one makes the total not
+        // known, so a wrong one is never dropped: it is kept as `false`.
+        if let qty = f["qty"], qty != .null { if case .number = qty { out["qty"] = qty } else { out["qty"] = .bool(false) } }
+        if out["originalName"] == out["filename"] { out["originalName"] = nil }
+        return .object(out)
+    }
 
     /// Every model the Mac's library shows, slimmed. A model put aside on the
     /// Mac (`archivedAt`) is left out, as the Mac's own list and its
@@ -50,16 +83,65 @@ enum LibraryCopy {
     /// (`ModelLicence.saleProblems`), on the job's parts and this copy. Empty
     /// without a book or a copy: unknown is not no. A phone that reaches the
     /// Mac only on Wi-Fi holds no copy, so says nothing here.
-    static func saleProblems(orderId: String, book: CompanionBook, now: Date) -> [ModelLicence.SaleProblem] {
-        guard book.exists, let library = book.library(),
-              case .array(let rows)? = try? book.read()["printLog"],
-              case .object(let order)? = rows.first(where: {
-                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
-                  return false
-              }), case .array(let parts)? = order["parts"] else { return [] }
-        var ids: [String] = []
-        for case .object(let p) in parts { if case .string(let id)? = p["printFileId"] { ids.append(id) } }
-        return ModelLicence.saleProblems(ids, records: library, today: BookWriter.localDay(now))
+    ///
+    /// Only that job's models are read from the copy, and off the main actor.
+    static func saleProblems(orderId: String, book: CompanionBook, now: Date) async -> [ModelLicence.SaleProblem] {
+        let named = try? await OffMain.run { () -> [String] in
+            guard book.exists, book.showsLibrary, case .array(let rows)? = try book.read()["printLog"],
+                  case .object(let order)? = rows.first(where: {
+                      if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                      return false
+                  }), case .array(let parts)? = order["parts"] else { return [] }
+            return parts.compactMap {
+                if case .object(let p) = $0, case .string(let id)? = p["printFileId"] {
+                    return id.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                return nil
+            }
+        }
+        guard let ids = named, let models = try? await LibraryShelf.shared.rows(ids, of: book), !models.isEmpty
+        else { return [] }
+        return ModelLicence.saleProblems(ids, records: models, today: BookWriter.localDay(now))
+    }
+
+    // MARK: - The cloud's changes
+
+    /// The models these changes write or delete.
+    static func touched(_ payloads: [[String: JSONValue]]) -> Set<String> {
+        var ids: Set<String> = []
+        for payload in payloads {
+            if case .array(let rows)? = payload["deltas"] {
+                for case .object(let d) in rows where d["collection"] == .string("printFiles") {
+                    if case .object(let r)? = d["record"], case .string(let id)? = r["id"] { ids.insert(id) }
+                }
+            }
+            if case .array(let rows)? = payload["tombstones"] {
+                for case .object(let t) in rows where t["collection"] == .string("printFiles") {
+                    if case .string(let id)? = t["id"] { ids.insert(id) }
+                }
+            }
+        }
+        return ids
+    }
+
+    /// `rows` with the touched models as they are now: each where it stood,
+    /// the deleted ones gone, the new ones at the end.
+    static func merged(_ rows: [JSONValue], touched: Set<String>, after: [JSONValue]) -> [JSONValue] {
+        var waiting: [String: [JSONValue]] = [:]
+        for row in after.reversed() { if let id = id(row) { waiting[id, default: []].append(row) } }
+        var out: [JSONValue] = []
+        out.reserveCapacity(rows.count + after.count)
+        for row in rows {
+            guard let id = id(row), touched.contains(id) else { out.append(row); continue }
+            if let now = waiting[id]?.popLast() { out.append(now) }
+        }
+        for row in after { if let id = id(row), let now = waiting[id]?.popLast() { out.append(now) } }
+        return out
+    }
+
+    static func id(_ row: JSONValue) -> String? {
+        if case .object(let o) = row, case .string(let id)? = o["id"] { return id }
+        return nil
     }
 
     static func isArchived(_ row: JSONValue) -> Bool {
@@ -74,6 +156,9 @@ enum LibraryCopy {
         // its analysis.
         if case .object(let risk)? = o["riskAnalysis"], case .number(let a)? = risk["totalAreaMm2"], a > 0 {
             out["areaMm2"] = .number(a)
+        }
+        if let files = o["files"] {
+            if case .array(let rows) = files { out["files"] = .array(rows.compactMap(slimFile)) } else { out["files"] = nil }
         }
         return .object(out)
     }
@@ -91,16 +176,34 @@ enum LibraryCopy {
         return Mesh(volume: volume, x: box[0], y: box[1], z: box[2])
     }
 
-    static func items(_ rows: [JSONValue]) -> [LibraryItem] { rows.compactMap(item) }
+    /// The kept models as the screen reads them, many to a decoder: one of
+    /// its own for each model is slow at 18,562 of them.
+    static func items(_ rows: [JSONValue]) -> [LibraryItem] {
+        var out: [LibraryItem] = []
+        out.reserveCapacity(rows.count)
+        for start in stride(from: 0, to: rows.count, by: 1000) {
+            autoreleasepool {
+                let some = rows[start..<min(rows.count, start + 1000)].compactMap(shaped)
+                guard let data = try? JSONEncoder().encode(some),
+                      let read = try? JSONDecoder().decode([Lenient<LibraryItem>].self, from: data) else { return }
+                out += read.compactMap(\.value)
+            }
+        }
+        return out
+    }
+
+    static func item(_ row: JSONValue) -> LibraryItem? { items([row]).first }
 
     /// A kept model in the shape `GET /api/library` sends one, so there is
     /// one decoder for both.
-    static func item(_ row: JSONValue) -> LibraryItem? {
+    private static func shaped(_ row: JSONValue) -> JSONValue? {
         guard case .object(let o) = row else { return nil }
         // A new version the Mac has not measured yet: its figures and its
         // shape are the old file's, and the Mac sends none of them (#2077).
         let stale = figuresStale(row)
-        let parsed: [String: JSONValue] = stale ? [:] : { if case .object(let p)? = o["parsed"] { return p } else { return [:] } }()
+        // Nor the first file's as the whole print's.
+        let files = SeveralFiles.count(row)
+        let parsed: [String: JSONValue] = stale || files > 0 ? [:] : { if case .object(let p)? = o["parsed"] { return p } else { return [:] } }()
         var shaped: [String: JSONValue] = [:]
         for key in ["id", "folder", "category", "tags", "material", "favorite", "timesPrinted", "lastPrinted", "testedNotes"] {
             if let v = o[key] { shaped[key] = v }
@@ -137,10 +240,10 @@ enum LibraryCopy {
         }
         shaped["plates"] = .array(plates)
         let sliced = number(parsed["printTimeMins"]) != nil || number(parsed["filamentGrams"]) != nil
-        shaped["estimable"] = .bool(!stale && (sliced || mesh(text(o["geometryKey"])) != nil))
+        shaped["estimable"] = .bool(!stale && files == 0 && (sliced || mesh(text(o["geometryKey"])) != nil))
+        if files > 0 { shaped["files"] = .number(Double(files)) }
         if stale { shaped["figuresStale"] = .bool(true) }
-        guard let data = try? JSONEncoder().encode(JSONValue.object(shaped)) else { return nil }
-        return try? JSONDecoder().decode(LibraryItem.self, from: data)
+        return .object(shaped)
     }
 
     /// `figuresStaleFor`: the new file's hash, until the Mac re-measures it.
@@ -169,7 +272,7 @@ enum LibraryCopy {
 
     static func figures(_ row: JSONValue, plate: Int?, engine: KhaytEngine,
                         settings: [String: JSONValue], orders: [JSONValue]) async -> Figures? {
-        guard case .object(var o) = row, !figuresStale(row) else { return nil }
+        guard case .object(var o) = row, !figuresStale(row), SeveralFiles.count(row) == 0 else { return nil }
         // One plate: the record as the shared rule reads it, with that plate's
         // own figures in place of the whole file's — the Mac's `modelPart`.
         if let plate {

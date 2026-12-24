@@ -196,14 +196,16 @@ extension Shop {
     /// `productProblem`, rather than arriving as a line that costs nothing.
     func jobFromModels(_ files: [LibraryFile], asQuote: Bool) async -> JobFromModel? {
         var parts: [NewJobSheet.Draft] = []
-        var skipped: [String] = []
+        var skipped: [String] = [], several: [String] = []
         for file in files {
+            if file.severalFiles > 0 { several.append(file.title + ": " + severalFilesText(file.severalFiles)); continue }
             guard let calc = await calculator(for: file, plate: nil),
                   let draft = calc.jobDraft(self) else { skipped.append(file.title); continue }
             parts.append(draft)
         }
-        productProblem = skipped.isEmpty ? nil
-            : words.callIt("mac.quote_model_none", ["names": .string(skipped.joined(separator: ", "))])
+        let left = skipped.isEmpty ? []
+            : [words.callIt("mac.quote_model_none", ["names": .string(skipped.joined(separator: ", "))])]
+        productProblem = (left + several).isEmpty ? nil : (left + several).joined(separator: "\n")
         guard !parts.isEmpty else { return nil }
         return JobFromModel(project: Self.projectName(for: parts.map(\.name)), parts: parts,
                             margin: defaultMargin, asQuote: asQuote)
@@ -248,6 +250,7 @@ extension CalculatorModel {
         guard let made = await shop.modelPart(from: file, plate: plate) else {
             return shop.productProblem ?? shop.words.callIt("mac.calc_model_none")
         }
+        if made.files > 0 { return shop.severalFilesText(made.files) }
         let g = Shop.plainNumber(made.part["printWeight"]) ?? 0
         let h = Shop.plainNumber(made.part["printTime"]) ?? 0
         guard g > 0 || h > 0 else { return shop.words.callIt("mac.calc_model_none") }

@@ -29,26 +29,32 @@ final class LicenceNoteTests: XCTestCase {
         XCTAssertEqual(o["licenceExpires"], .string("2027-01-01"))
     }
 
-    func testAJobFromModelsThatMayNotBeSoldSaysWhichAndWhy() {
-        let problems = LibraryCopy.saleProblems(orderId: "S-1045", book: book, now: now)
+    func testAJobFromModelsThatMayNotBeSoldSaysWhichAndWhy() async {
+        let problems = await LibraryCopy.saleProblems(orderId: "S-1045", book: book, now: now)
         XCTAssertEqual(problems.map(\.id), ["PF-sample-terrain", "PF-sample-tile-base"], "in the job's own order")
         XCTAssertEqual(problems.map(\.reason), ["not-commercial", "expired"])
         XCTAssertEqual(problems.last?.until, "2025-12-31")
         XCTAssertEqual(problems.first?.name, "Dungeon terrain tiles")
     }
 
-    func testUnknownIsNotNo() throws {
-        XCTAssertTrue(LibraryCopy.saleProblems(orderId: "S-1044", book: book, now: now).isEmpty,
+    private func nothing(_ orderId: String, _ why: String = "", line: UInt = #line) async {
+        let problems = await LibraryCopy.saleProblems(orderId: orderId, book: book, now: now)
+        XCTAssertTrue(problems.isEmpty, why, line: line)
+    }
+
+    func testUnknownIsNotNo() async throws {
+        await nothing("S-1044",
                       "a job with no model behind it")
-        XCTAssertTrue(LibraryCopy.saleProblems(orderId: "nope", book: book, now: now).isEmpty)
+        await nothing("nope")
         try FileManager.default.removeItem(at: book.libraryURL)
-        XCTAssertTrue(LibraryCopy.saleProblems(orderId: "S-1045", book: book, now: now).isEmpty,
+        await nothing("S-1045",
                       "no library copy (Wi-Fi only): nothing is known, so nothing is said")
     }
 
-    func testABoughtLicenceIsGoodUntilItsLastDay() {
+    func testABoughtLicenceIsGoodUntilItsLastDay() async {
         let day = ISO8601DateFormatter().date(from: "2025-12-31T09:00:00Z")!
-        XCTAssertEqual(LibraryCopy.saleProblems(orderId: "S-1045", book: book, now: day).map(\.reason),
+        let left = await LibraryCopy.saleProblems(orderId: "S-1045", book: book, now: day)
+        XCTAssertEqual(left.map(\.reason),
                        ["not-commercial"])
     }
 

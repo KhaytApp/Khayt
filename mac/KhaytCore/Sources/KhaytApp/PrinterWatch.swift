@@ -588,7 +588,8 @@ final class PrinterWatch {
     ///
     /// Internal, not private: a test sweeps fake printers.
     func sweep(shop: Shop) async {
-        let forgot = forgetUnwatched(shop: shop)
+        let unwatched = forgetUnwatched(shop: shop)
+        let forgot = forgetOtherPrinters(shop: shop) || unwatched
         // A Bambu deleted, retired or put under service keeps no connection
         // open: its held session hangs up here, on the sweep after.
         await BambuWatch.shared.retain(Set(shop.machines
@@ -666,23 +667,49 @@ final class PrinterWatch {
         ids.formUnion(Set(readings.keys).union(pollCache.keys).union(finishCamera.machineIds)
             .union(shop.liveActivities.running.keys).subtracting(inBook))
         var forgot = false
-        for id in ids {
-            if readings[id] != nil { readings[id] = nil; forgot = true }
-            pollCache[id] = nil
-            silentUntil[id] = nil
-            ourTalkEnded[id] = nil
-            phoneCommandedAt[id] = nil
-            newPrintAt[id] = nil
-            newPrints[id] = nil
-            bedMovedAt[id] = nil
-            finishCamera.forget(id)
-            // The alert module's memory too, or a printer back in service
-            // starts with an offline count or a stall clock from before.
-            previous[id] = nil
-            if case .object(var o) = alertState, o[id] != nil { o[id] = nil; alertState = .object(o) }
-            notices.ledger.forget(id)
-            shop.printerUnwatched(id)
-        }
+        for id in ids where forget(id, shop: shop) { forgot = true }
+        return forgot
+    }
+
+    /// Everything remembered about one machine. True when it had a reading.
+    private func forget(_ id: Machine.ID, shop: Shop) -> Bool {
+        let had = readings[id] != nil
+        readings[id] = nil
+        askedAs[id] = nil
+        pollCache[id] = nil
+        timeLeftAnchors[id] = nil
+        silentUntil[id] = nil
+        ourTalkEnded[id] = nil
+        phoneCommandedAt[id] = nil
+        newPrintAt[id] = nil
+        newPrints[id] = nil
+        bedMovedAt[id] = nil
+        finishCamera.forget(id)
+        // The alert module's memory too, or a printer back in service
+        // starts with an offline count or a stall clock from before.
+        previous[id] = nil
+        if case .object(var o) = alertState, o[id] != nil { o[id] = nil; alertState = .object(o) }
+        notices.ledger.forget(id)
+        shop.printerUnwatched(id)
+        return had
+    }
+
+    /// Which printer each machine was when it last answered or failed to.
+    private var askedAs: [Machine.ID: MachineIdentity] = [:]
+
+    /// A RECORD TURNED INTO ANOTHER PRINTER keeps none of the old one's memory:
+    /// idle A, then idle B, read as "nothing has changed", so a "Bed is clear"
+    /// said of A let a phone start a print on B. The desktop's is
+    /// `lib/main/printer-memory.js`. True when a reading was dropped.
+    @discardableResult
+    func forgetIfOther(_ id: Machine.ID, _ now: MachineIdentity, shop: Shop) -> Bool {
+        guard let was = askedAs[id], !was.isSame(as: now) else { return false }
+        return forget(id, shop: shop)
+    }
+
+    private func forgetOtherPrinters(shop: Shop) -> Bool {
+        var forgot = false
+        for m in shop.machines where forgetIfOther(m.id, m.identity, shop: shop) { forgot = true }
         return forgot
     }
 
@@ -913,6 +940,12 @@ final class PrinterWatch {
     /// Write down what one machine said, and act on it.
     /// `now` is the tests' to say.
     func record(_ machine: Machine, _ answer: Heard, shop: Shop, now: Date = Date()) async {
+        let asked = machine.identity
+        // Asked before the record became another printer: not that one's answer.
+        if let held = shop.machines.first(where: { $0.id == machine.id }),
+           !held.identity.isSame(as: asked) { return }
+        forgetIfOther(machine.id, asked, shop: shop)
+        askedAs[machine.id] = asked.remembering(askedAs[machine.id])
         switch answer {
         case .status(let heard):
             let loadedBefore = readings[machine.id]?.status?.loaded ?? []

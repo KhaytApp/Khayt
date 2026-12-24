@@ -28,6 +28,9 @@ struct Alpha59SnapshotTests {
         await shop.load(.sample)
 
         // ── The calculator, from the two-plate lantern ────────────────────
+        // As ONE file: the sample's has a finial beside its body, and a print
+        // of several files has no figures to draw here.
+        shop.showEdit(["PF-sample-lantern"]) { $0["files"] = nil }
         let lantern = try #require(shop.files.first { $0.id == "PF-sample-lantern" })
         let made = try #require(await shop.partFields(from: lantern, plate: nil))
         let calc = CalculatorModel()

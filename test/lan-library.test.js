@@ -468,3 +468,54 @@ test('an item carries the swap count and whether a slicer counted it, as the rec
   assert.equal('swapCount' in itemOf({ id: 'n', name: 'N', swapCount: -1 }), false);
   assert.equal('swapCount' in itemOf({ id: 'f', name: 'F', swapCount: 2.5 }), false);
 });
+
+test('newest first: the stored cases are what the rule gives', () => {
+  const Gen = require('./fixtures/library-wire/gen.js');
+  const stored = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/library-wire/newest.json'), 'utf8'));
+  assert.deepEqual(stored, JSON.parse(JSON.stringify(Gen.newest())), 'run node test/fixtures/library-wire/gen.js');
+
+  // Written by hand, not generated, so a wrong rule cannot store its own answer.
+  const c = (name) => stored.cases[name].answer;
+  const undated = ['N16', 'n10', 'n11', 'n12', 'n13', 'n14', 'n15', 'n20'];
+  const all = ['n04', 'n05', 'n02', 'n01', 'n03', 'n06', 'n07', 'n08', ...undated];
+  assert.deepEqual(c('newest-all').items, all, 'favourites do not lead, undated last, the archived one not at all');
+  assert.deepEqual([...c('newest-page-1').items, ...c('newest-page-2').items], all.slice(0, 10), 'pages follow on');
+  assert.deepEqual(c('newest-folder').items, ['n04', 'n02', 'n03', 'n11', 'n12']);
+  assert.deepEqual(c('newest-red').items, ['n04', 'n03']);
+  assert.deepEqual(c('newest-search').items, ['n05', 'n02', 'n01']);
+  assert.deepEqual(c('newest-search-deep').items, c('newest-search').items);
+  assert.deepEqual(c('newest-not-deep').items, ['n01', 'n08', 'n10', 'n20'], 'the folder alone, still newest first');
+  assert.equal(c('name-deep').items[0], 'n08', 'by name a favourite leads');
+  assert.equal(c('name-deep').total, 16);
+  assert.equal(stored.at.n01, 1767323045123);
+  assert.equal(stored.at.n03, 1767323045123, 'six decimals cut to ms');
+  assert.equal(stored.at.n05, 1780000000000);
+  assert.equal(stored.at.n06, Date.UTC(2026, 0, 2));
+  assert.equal(stored.at.n07, Date.UTC(2026, 0, 2));
+  for (const id of undated) assert.equal(stored.at[id], null, id);
+});
+
+test('newest first: only the listed models change, and the answer says what was done', () => {
+  const { cases } = require('./fixtures/library-wire/gen.js').newest();
+  const plain = cases.neither.answer;
+  for (const name of ['newest-all', 'newest-not-deep', 'name-deep', 'unknown-values']) {
+    const a = cases[name].answer;
+    for (const k of ['folders', 'facets', 'matchedTotal', 'unfilteredTotal']) assert.deepEqual(a[k], plain[k], `${name} ${k}`);
+  }
+  for (const [name, { opts, answer }] of Object.entries(cases)) {
+    assert.equal(answer.sort, opts.sort === 'newest' ? 'newest' : 'name', name);
+    assert.equal(answer.deep, opts.deep === '1', name);
+    if (answer.deep) assert.equal(answer.total, answer.matchedTotal, name);
+  }
+  assert.deepEqual(cases['unknown-values'].answer, plain);
+});
+
+test('newest first over the LAN: the route passes both parameters on', async () => {
+  const get = async (qs) => (await fetch(`${BASE}/api/library${qs}`, { headers: OWNER })).json();
+  const plain = await get('');
+  assert.deepEqual([plain.sort, plain.deep], ['name', false]);
+  const newest = await get('?sort=newest&deep=1');
+  assert.deepEqual([newest.sort, newest.deep], ['newest', true]);
+  assert.equal(newest.total, newest.matchedTotal);
+  assert.ok(newest.total > plain.total, 'the models in folders are listed too');
+});

@@ -40,7 +40,7 @@ final class LibraryWireParityTests: XCTestCase {
     private func phone(_ items: [KhaytCompanion.LibraryItem], _ opts: [String: Any]) -> LibraryPage {
         let filter = LibraryFilter(colours: LibraryFilter.keys(opts["colour"] as? String, among: LibraryFilter.colourKeys),
                                    types: LibraryFilter.keys(opts["type"] as? String, among: LibraryFilter.typeKeys))
-        return SampleLibrary.page(items, query: (opts["q"] as? String) ?? "", folder: (opts["folder"] as? String) ?? "",
+        return LibraryIndex(items).page(query: (opts["q"] as? String) ?? "", folder: (opts["folder"] as? String) ?? "",
                                   limit: 200, filter: filter)
     }
 
