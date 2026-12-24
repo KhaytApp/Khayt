@@ -4512,6 +4512,8 @@
   "cloud.accept_rollback": "Buluttaki eski kopyaya güven",
   "cloud.accept_rollback_q": "Bundan sonra buluttaki eski kopya kullanılsın mı? Bunu yalnızca bulutu kendiniz geri yüklediyseniz veya sıfırladıysanız yapın. O zamandan beri bu bilgisayarda yapılan değişiklikler kaybolmaz, birleştirilir.",
   "cloud.went_backwards": "Buluttaki kopya, bu bilgisayarın daha önce gördüğü bir kopyadan eski olduğu için uygulanmadı. Bulutu bilerek geri yüklediyseniz eski kopyaya güvenin.",
+  "cloud.merge_failed": "Eşitleme hatası: buluttaki kopya güncellenmiyor",
+  "cloud.merge_failed_why": "Khayt, buluttakileri bu bilgisayarın verileriyle birleştiremedi, bu yüzden şimdilik hiçbir şey göndermiyor. Çalışmanız bu bilgisayarda kayıtlı ve Khayt denemeye devam ediyor. Sorun sürerse Khayt’ı yeniden başlatın.",
   "cloud.restored": "Buluttan geri yüklendi",
   "cloud.snapshots": "Anlık görüntü geçmişi",
   "cloud.snapshots_unavailable": "Anlık görüntü geçmişi kullanılamıyor",

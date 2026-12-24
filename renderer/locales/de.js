@@ -4513,6 +4513,8 @@
   "cloud.accept_rollback": "Ältere Cloud-Kopie übernehmen",
   "cloud.accept_rollback_q": "Ab jetzt die ältere Cloud-Kopie verwenden? Nur tun, wenn Sie die Cloud selbst wiederhergestellt oder zurückgesetzt haben. Änderungen auf diesem Computer seitdem werden zusammengeführt, nicht verworfen.",
   "cloud.went_backwards": "Die Cloud-Kopie ist älter als eine, die dieser Computer schon gesehen hat, und wurde deshalb nicht übernommen. Wenn Sie die Cloud absichtlich wiederhergestellt haben, übernehmen Sie die ältere Kopie.",
+  "cloud.merge_failed": "Sync-Fehler: Die Cloud-Kopie wird nicht aktualisiert",
+  "cloud.merge_failed_why": "Khayt konnte die Daten in der Cloud nicht mit den Daten dieses Computers zusammenführen und sendet deshalb vorerst nichts. Ihre Arbeit ist auf diesem Computer gespeichert, und Khayt versucht es weiter. Wenn das so bleibt, starten Sie Khayt neu.",
   "cloud.restored": "Aus Cloud wiederhergestellt",
   "cloud.snapshots": "Snapshot-Verlauf",
   "cloud.snapshots_unavailable": "Snapshot-Verlauf nicht verfügbar",

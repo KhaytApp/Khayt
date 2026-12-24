@@ -4513,6 +4513,8 @@
   "cloud.accept_rollback": "Confiar na cópia mais antiga da nuvem",
   "cloud.accept_rollback_q": "Usar a cópia mais antiga da nuvem a partir de agora? Faça isso só se você mesmo restaurou ou redefiniu a nuvem. As alterações feitas neste computador desde então são mescladas, não perdidas.",
   "cloud.went_backwards": "A cópia da nuvem é mais antiga do que uma que este computador já viu, por isso não foi aplicada. Se você restaurou a nuvem de propósito, confie na cópia mais antiga.",
+  "cloud.merge_failed": "Erro de sincronização: a cópia da nuvem não está sendo atualizada",
+  "cloud.merge_failed_why": "O Khayt não conseguiu combinar o que está na nuvem com os dados deste computador, por isso não envia nada por enquanto. Seu trabalho está salvo neste computador e o Khayt continua tentando. Se isso não passar, reinicie o Khayt.",
   "cloud.restored": "Restaurado da nuvem",
   "cloud.snapshots": "Histórico de versões",
   "cloud.snapshots_unavailable": "Histórico de versões indisponível",

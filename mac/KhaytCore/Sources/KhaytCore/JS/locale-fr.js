@@ -4512,6 +4512,8 @@
   "cloud.accept_rollback": "Faire confiance à l’ancienne copie du cloud",
   "cloud.accept_rollback_q": "Utiliser désormais l’ancienne copie du cloud ? Faites-le seulement si vous avez vous-même restauré ou réinitialisé le cloud. Les modifications faites sur cet ordinateur depuis sont fusionnées, pas perdues.",
   "cloud.went_backwards": "La copie du cloud est plus ancienne qu’une copie déjà vue par cet ordinateur, elle n’a donc pas été appliquée. Si vous avez restauré le cloud volontairement, faites confiance à l’ancienne copie.",
+  "cloud.merge_failed": "Erreur de synchronisation : la copie du cloud n’est plus mise à jour",
+  "cloud.merge_failed_why": "Khayt n’a pas pu fusionner les données du cloud avec celles de cet ordinateur ; rien n’est donc envoyé pour le moment. Votre travail est enregistré sur cet ordinateur et Khayt continue d’essayer. Si cela persiste, redémarrez Khayt.",
   "cloud.restored": "Restauré depuis le cloud",
   "cloud.snapshots": "Historique des instantanés",
   "cloud.snapshots_unavailable": "Historique des instantanés indisponible",

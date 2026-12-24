@@ -4513,6 +4513,8 @@
   "cloud.accept_rollback": "Trust the cloud's older copy",
   "cloud.accept_rollback_q": "Use the cloud's older copy from now on? Only do this if you restored or reset the cloud yourself. Changes made on this computer since then are merged back in, not lost.",
   "cloud.went_backwards": "The cloud copy is older than one this computer has already seen, so it was not applied. If you restored the cloud on purpose, trust the older copy.",
+  "cloud.merge_failed": "Sync error: the cloud copy isn’t being updated",
+  "cloud.merge_failed_why": "Khayt couldn’t combine what is in the cloud with this computer’s data, so it sends nothing for now. Your work is saved on this computer, and Khayt keeps trying. If this doesn’t go away, restart Khayt.",
   "cloud.restored": "Restored from cloud",
   "cloud.snapshots": "Snapshot history",
   "cloud.snapshots_unavailable": "Snapshot history unavailable",

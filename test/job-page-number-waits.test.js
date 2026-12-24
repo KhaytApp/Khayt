@@ -48,7 +48,8 @@ test('syncing works, or the job waits for nothing: no line', () => {
 test('the line stands with the job\'s number and is drawn again when syncing changes', () => {
   assert.match(page, /jp\.eyebrow', \{ ref \}\)\}<\/div>\s*\$\{numberWaitsHtml\(o\)\}/);
   assert.match(page, /Object\.assign\(global, \{[^}]*paintJobNumberWaits/);
-  assert.match(cut(settingsJs, 'KhaytCloudSync.onStatus((s, detail) => {', 'if (!badge) return;'), /paintJobNumberWaits\(\)/);
+  assert.match(settingsJs, /KhaytCloudSync\.onStatus\(paintCloudSyncStatus\);/);
+  assert.match(cut(settingsJs, 'function paintCloudSyncStatus(s, said) {', 'if (!badge) return;'), /paintJobNumberWaits\(\)/);
 });
 
 test('syncing works, and the computer that is to number it has not for over an hour: named, or "another computer"', () => {
