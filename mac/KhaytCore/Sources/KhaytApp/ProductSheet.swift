@@ -383,6 +383,9 @@ struct ProductSheet: View {
                 if !draft.hasAName {
                     Text(shop.words.callIt("mac.product_need_name"))
                         .font(TypeScale.caption()).foregroundStyle(.secondary)
+                } else if let why = shop.moveProblem {
+                    // Save refused: said here, where the sheet covers the window.
+                    SaveProblem(text: why)
                 }
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { shop.editingProduct = nil }

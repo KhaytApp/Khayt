@@ -91,7 +91,7 @@ function setUp(purpose, ctx) {
       return !!((w.enabled && Object.values(w.events || {}).some((u) => String(u || '').trim()))
         || (ev.enabled && Object.values(ev).some((u) => /^https:\/\//i.test(String(u || '')))));
     }
-    case 'tax-authority': return !!(s.zatcaPhase2 && s.zatcaPhase2.enabled);
+    case 'tax-authority': return typeof KhaytZatcaSubmit !== 'undefined' && KhaytZatcaSubmit.ZATCA_SENDING && !!(s.zatcaPhase2 && s.zatcaPhase2.enabled);
     case 'ai': return !!(s.ai && s.ai.enabled);
     case 'payments': { const b = s.bnpl || {}; return !!((b.tabby && b.tabby.enabled) || (b.tamara && b.tamara.enabled) || (b.stripe && b.stripe.enabled)); }
     case 'messaging': {

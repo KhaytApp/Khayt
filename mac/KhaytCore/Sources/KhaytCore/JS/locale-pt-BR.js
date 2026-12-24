@@ -4799,6 +4799,10 @@
   "bnpl.held": "{service} informa que {amount} foi pago por {project}. O Khayt não sabe quanto isso é na moeda do trabalho, então nada foi registrado. Confira com {service} e registre o pagamento você mesmo.",
   "bnpl.held_amount": "{service} informa que {project} foi pago, mas não quanto, então nada foi registrado. Confira com {service} e registre o pagamento você mesmo.",
   "bnpl.handled": "Já resolvi",
+  "bnpl.note_by_hand": "{service}: {amount} do pagamento de {project} já foram recebidos no portal da {service}, e o pagamento continua aberto lá. O Khayt registra quando a {service} o encerrar. Se você não for receber o restante, encerre-o no portal.",
+  "bnpl.note_part": "{service}: só {amount} de {asked} foram recebidos por {project}, e foi isso que o Khayt registrou. Se receber mais no portal da {service} depois, registre você mesmo.",
+  "bnpl.note_refund": "{service}: após um reembolso, restam {amount} de {asked} por {project}, e foi isso que o Khayt registrou.",
+  "bnpl.note_unfinished": "{service}: o link de pagamento de {project} não foi concluído em 30 dias, então o Khayt não o verifica mais. Se o cliente pagou, o portal da {service} mostra: registre o pagamento você mesmo.",
   "bnpl.asked_short": "Um link antigo da {service} pediu a menos por {project}: entraram {amount} e ainda faltam {owed}.",
   "bnpl.bare_line": "{service} pagou {amount}, mas uma versão antiga registrou como {booked}. Confira quanto o cliente ainda deve.",
   "bnpl.bare_worth": "Pela taxa deste trabalho, são {amount}.",
@@ -7689,5 +7693,10 @@
   "cloud.cam_up_sign_in": "Sua sessão no Khayt Cloud terminou. Entre novamente para mudar isso.",
   "cloud.cam_up_offline": "Não foi possível acessar o Khayt Cloud. Nada mudou.",
   "cloud.cam_up_failed": "O Khayt Cloud não aceitou essa mudança. Nada mudou; tente de novo.",
+  "zatca2.off": "O Khayt ainda não envia faturas à ZATCA. Para a Fase 2, use um sistema que cumpra as regras da Fase 2 da ZATCA. Suas faturas mantêm o código QR da Fase 1.",
+  "zatca2.kept_title": "Faturas que o Khayt tentou enviar",
+  "zatca2.off_title": "O Khayt não envia mais faturas à ZATCA",
+  "zatca2.off_notice": "Você tinha ativado o envio de faturas à ZATCA (Fase 2). As faturas do Khayt ainda não cumprem as regras da Fase 2 da ZATCA, então não conte com que elas tenham sido informadas. Consulte a ZATCA ou seu contador.\n\nAs novas faturas têm o código QR da Fase 1.",
+  "zatca2.off_show": "Mostrar as faturas",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

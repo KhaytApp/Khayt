@@ -325,8 +325,22 @@ extension Shop {
                 return .object(row)
             }
         }
+        // A part the copy can't be priced from comes marked, so the sheet names it and gives
+        // no price until it has a weight or a print time, or a price is typed: a finished job
+        // cannot be edited, so its copy is the only place for them. Any other without figures
+        // (a service) keeps the cost the rule worked out, which the sheet can't work out.
+        let marked = PartFigures.copyMarked(row, costed: parts)
+        var drafts = await jobParts(fromRows: parts)
+        for i in drafts.indices where marked.indices.contains(i) {
+            drafts[i].uncosted = marked[i]
+            if marked[i] {
+                drafts[i].cost = 0; drafts[i].parts = nil; drafts[i].rates = nil
+            } else if !drafts[i].isComplete {
+                drafts[i].cost = (Self.plainNumber(drafts[i].raw["baseCost"]) ?? 0) / Double(max(1, drafts[i].qty))
+            }
+        }
         var seed = JobFromModel(project: Self.plainString(input["project"]) ?? "",
-                                parts: await jobParts(fromRows: parts),
+                                parts: drafts,
                                 margin: defaultMargin,
                                 discountPct: Self.plainNumber(input["discountPct"]) ?? 0,
                                 asQuote: input["asQuote"] == .bool(true))
@@ -368,6 +382,10 @@ extension Shop {
         guard permitted("orders", "create") else { return }
         guard let row = orderRow(id), let seed = await duplicateSeed(of: row) else {
             moveProblem = words.callIt("mac.move_gone"); return
+        }
+        // No part and no component: nothing to price a copy from.
+        if seed.parts.isEmpty, PartFigures.copyRefusal(row, costed: [])?.reason == "nothing_to_price" {
+            moveProblem = words.callIt("oe.dup_nothing"); return
         }
         takeJob(seed)
     }
