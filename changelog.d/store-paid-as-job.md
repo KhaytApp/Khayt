@@ -6,3 +6,6 @@
 - A paid quote that isn't accepted yet no longer goes to your accounting system under its quote number. It is sent by itself once the quote is accepted and has an invoice number, and Khayt says so when you record the payment.
 - In a shop with several computers, only one of them now gives a job its invoice number when the first try failed, and a number already given is never dropped by a newer edit made on another computer.
 - A quote that is cancelled before it has an invoice number is no longer sent to your accounting system.
+- Printing or sharing an invoice, or approving a quote, always gives the invoice number there and then. In a shop with several computers Khayt syncs first, for a few seconds at most, and uses a number another computer already gave.
+- When syncing isn't working and a job has been waiting over an hour for its invoice number, Khayt says so in the cloud settings and in the status bar.
+- If two computers ever gave the same job two invoice numbers, the one already on paper is kept, or else the first one given; the other is listed as void for you to check. This was only done for jobs made on a phone.

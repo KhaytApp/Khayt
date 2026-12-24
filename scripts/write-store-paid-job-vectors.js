@@ -9,7 +9,9 @@
  *   `pays`:  KhaytOrderPayment.recordPayment(order, { amount, method, paidAt: today }, { settings, clients: [], orders: [],
  *            today, now, computer }) → want.filed, want.status, and the effect types in order
  *   `asks`:  KhaytOrderNew.numberTurn(order, computer, now, sync) → want: 'ask', 'claim' (claimNumber), 'date' or ''
- *   `claims`: claimNumber(order, computer, at) → want, the three fields
+ *   `claims`: claimNumber(order, computer, at, syncedAt) → want, the four fields (`pendingNumberSeen` null: not there)
+ *   `elsewhere`: numberHeldElsewhere(order, computer, now): an ask nobody made in person is refused
+ *   `stuck`: numbersStuck([order], settings, now, sync): said where sync trouble is said
  *   `meets`: a waiting job, `ours` in this book and `theirs` in the cloud, `merged` as the merge left it by revision:
  *            keepWaits([merged], [ours], [theirs]) → want, the job after it
  *   `holds`: KhaytAccountingPush.waitsForNumber(order, settings) → want.waits; hold(order, at) → want.mark; released → want.released
@@ -40,6 +42,8 @@ const F = (why, over, filed) => { const order = { ...base, ...over };
   return { why, order, at, today, computer: 'PC-1', want: { filed, owed: filed && !order.invoiceNumber, order: filed
     ? { ...order, status: 'pending', quoteAcceptedAt: today, statusHistory: [...(order.statusHistory || []), { status: 'pending', at }],
       ...(order.invoiceNumber ? {} : { pendingNumber: true, pendingNumberAt: at, pendingNumberBy: 'PC-1' }) } : order } }; };
+// Filed by a device that doesn't know which computer it is: the mark names nobody.
+const unnamed = (row) => { const w = { ...row, want: { ...row.want, order: { ...row.want.order } } }; delete w.computer; delete w.want.order.pendingNumberBy; return w; };
 const files = [
   F('a paid quote', {}, true),
   F('no history yet', { statusHistory: undefined }, true),
@@ -52,6 +56,7 @@ const files = [
   F('a job already', { status: 'printing' }, false),
   F('voided', { voidedAt: at }, false),
   F('numbered already: the number stays', { invoiceNumber: 'INV-2026-0007' }, true),
+  unnamed(F('no computer is known: marked, naming nobody', {}, true)),
 ];
 const Dz = 'Asia/Riyadh';
 const Y = (why, paidAt, filedAt, want, timeZone = Dz) => ({ why, paidAt, filedAt, today, timeZone, want });
@@ -82,7 +87,7 @@ const button = [
 ];
 const out = ['webhook', 'order_webhook', 'email', 'accounting', 'republish_portal'];
 const G = (why, over, amount, status, filed = status === 'pending', settings = none) => ({ why, order: { ...wait, ...over }, amount, today, now: Date.parse(at), computer: 'PC-1', settings,
-  want: { filed, status, ...(filed ? { numberBefore: out } : {}) } });
+  want: { filed, status, ...(filed ? { numberBefore: out } : {}), ...(filed && !(over && over.invoiceNumber) ? { mark: { pendingNumber: true, pendingNumberAt: at, pendingNumberBy: 'PC-1' } } : {}) } });
 const pays = [
   G('paid at the store, now recorded in full', {}, 100, 'pending'),
   G('reserved, now collected', { storePaidReserved: true }, 100, 'pending'),
@@ -94,6 +99,7 @@ const pays = [
   G('an ordinary quote paid in full: a payment is not a yes', { storePaidUnknown: undefined }, 100, 'quote'),
   G('a job already', { status: 'printing' }, 100, 'printing', false),
   G('numbered already', { invoiceNumber: 'INV-2026-0007' }, 100, 'pending'),
+  (() => { const g = G('no computer is known: marked, naming nobody', {}, 100, 'pending'); delete g.computer; delete g.want.mark.pendingNumberBy; return g; })(),
 ];
 const pend = { id: 'QUO-2026-0001', status: 'pending', pendingNumber: true, pendingNumberAt: at, pendingNumberBy: 'PC-1' };
 const H1 = 3600000, atMs = Date.parse(at);
@@ -128,16 +134,49 @@ const asks = [
   K('the one that marked it, its clock set back since', {}, 'PC-1', -24, -25, 'ask'),
   K('claimed, the clock set back since: claimed again', claim, 'PC-2', -24, -25, 'claim'),
   K('claimed, the last sync noted by a clock ahead of now', claim, 'PC-2', 0.01, 48, ''),
+  K('claimed: the only sync since is the one it had seen then, noted by a clock that ran ahead', { ...claim, pendingNumberSeen: iso(2) }, 'PC-2', 3, 2, ''),
+  K('the same, synced since', { ...claim, pendingNumberSeen: iso(2) }, 'PC-2', 3, 2.5, 'ask'),
   K('numbered meanwhile', { invoiceNumber: 'INV-2026-0007' }, 'PC-1', 0, 0, ''),
   K('not marked', { pendingNumber: undefined }, 'PC-1', 0, 0, ''),
 ];
-const J = (why, over, want) => ({ why, order: { ...pend, ...over }, computer: 'PC-2', at: iso(30),
-  want: { pendingNumberBy: 'PC-2', pendingNumberAt: iso(30), pendingNumberClaim: want } });
+// `synced`: this computer's last completed sync, kept with the claim (only another one confirms it).
+const J = (why, over, want, synced) => ({ why, order: { ...pend, ...over }, computer: 'PC-2', at: iso(30), syncedAt: synced || null,
+  want: { pendingNumberBy: 'PC-2', pendingNumberAt: iso(30), pendingNumberClaim: want, pendingNumberSeen: null, ...(synced ? { pendingNumberSeen: synced } : {}) } });
 const claims = [
   J('from the computer that left it', {}, `PC-1|${at}`),
   J('from nobody', nobody, `|${at}`),
   J('no name, no time', { ...nobody, pendingNumberAt: undefined }, '|'),
   J('its own, a day old', { ...claim }, `PC-2|${at}`),
+  J('with a sync seen', {}, `PC-1|${at}`, iso(29)),
+  J('never synced: an earlier claim\'s sync goes', { ...claim, pendingNumberSeen: iso(1) }, `PC-2|${at}`),
+];
+// numberHeldElsewhere(order, computer, now): main refuses an ask nobody made in person.
+const E = (why, over, computer, hours, want) => ({ why, order: { ...pend, ...over }, computer, now: atMs + hours * H1, want });
+const elsewhere = [
+  E('named another computer', {}, 'PC-2', 1, true),
+  E('claimed by another computer', claim, 'PC-1', 1, true),
+  E('just under a day', {}, 'PC-2', 23.99, true),
+  E('a day later', {}, 'PC-2', 24, false),
+  E('dated ahead', {}, 'PC-2', -24, true),
+  E('its own', {}, 'PC-1', 1, false),
+  E('names nobody', nobody, 'PC-2', 1, false),
+  E('this computer doesn\'t know its id', {}, null, 1, true),
+  E('numbered meanwhile', { invoiceNumber: 'INV-2026-0007' }, 'PC-2', 1, false),
+  E('not marked', { pendingNumber: undefined }, 'PC-2', 1, false),
+];
+// numbersStuck([order], settings, now, sync): said where sync trouble is said.
+const X = (why, over, hours, synced, want) => ({ why, order: { ...pend, ...over }, settings: { currency: 'SAR' }, now: atMs + hours * H1,
+  sync: synced === 'off' ? { on: false, syncedAt: null } : { on: true, syncedAt: synced === null ? null : iso(synced) }, want });
+const stuck = [
+  X('waiting over an hour, never synced', {}, 1, null, true),
+  X('under an hour', {}, 0.99, null, false),
+  X('synced within the hour: another computer has it', {}, 5, 4.5, false),
+  X('the last sync over an hour ago', {}, 5, 4, true),
+  X('claimed a moment ago, waiting since long before', claim, 0.1, -2, true),
+  X('no time on it', { pendingNumberAt: undefined }, 0, null, true),
+  X('sync off: asked for at once', {}, 5, 'off', false),
+  X('numbered meanwhile', { invoiceNumber: 'INV-2026-0007' }, 5, null, false),
+  X('cancelled: owed none', { status: 'cancelled' }, 5, null, false),
 ];
 const by = (who, h, from) => ({ pendingNumberBy: who, pendingNumberAt: iso(h), ...(from === undefined ? {} : { pendingNumberClaim: from }) });
 const M = (why, ours, theirs, wantMark, over) => { const o = { ...pend, project: 'ours', ...ours }, t = { ...pend, project: 'theirs', ...theirs };
@@ -175,9 +214,10 @@ const holds = [
   H('cancelled with its number: it goes, a credit note takes it back', { status: 'cancelled', quoteAcceptedAt: today, invoiceNumber: 'INV-2026-0007', ...held }, '', null, true),
   H('cancelled, never a quote: its id is its number', { id: 'INV-2026-0003', status: 'cancelled', statusHistory: [], ...held }, '', null, true),
   H('a phone job cancelled before it had a number', { id: 'MOB-1', status: 'cancelled', statusHistory: [], numberOwed: 'PC-2', ...held }, '', null, false),
+  H('cancelled, not a quote, its id no invoice number', { id: 'ORD-77', status: 'cancelled', statusHistory: [], ...held }, '', null, false),
   H('voided', { status: 'pending', invoiceNumber: 'INV-2026-0007', paymentStatus: 'voided', voidedAt: at, ...held }, '', null, false),
   H('split into parts before it had a number', { status: 'split', splitInto: ['a', 'b'], ...held }, '', null, false),
   H('sent under the quote\'s number by an older version: left as it is', { accountingPushedAt: at, status: 'pending', quoteAcceptedAt: today, invoiceNumber: 'INV-2026-0007' }, '', mark, false),
 ];
-fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'store-paid-job-vectors.json'), JSON.stringify({ comes, files, days, button, pays, asks, claims, meets, holds }, null, 1) + '\n');
+fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'store-paid-job-vectors.json'), JSON.stringify({ comes, files, days, button, pays, asks, claims, elsewhere, stuck, meets, holds }, null, 1) + '\n');
 console.log(`${comes.length} payloads, ${files.length} jobs, ${days.length} days, ${button.length} buttons, ${pays.length} payments, ${asks.length} asks, ${claims.length} claims, ${meets.length} merges, ${holds.length} held`);

@@ -2831,6 +2831,14 @@ function syncHeldText(prefix) {
   const { collection, id, record } = held[0];
   return t(prefix, { job: collection === 'inventory' && typeof _spoolLabel === 'function' ? _spoolLabel(record) : KhaytSync.noticeName(record, id) });
 }
+/** The jobs that wait for an invoice number because this computer's syncing isn't going through (lib/order-new.js numbersStuck), or ''. */
+function numbersStuckText(prefix) {
+  const N = window.KhaytOrderNew;
+  if (!N || typeof N.numbersStuck !== 'function' || typeof numberSync !== 'function' || !Array.isArray(printLog)) return '';
+  const jobs = N.numbersStuck(printLog, settings, Date.now(), numberSync());
+  if (!jobs.length) return '';
+  return jobs.length === 1 ? t(prefix, { job: KhaytSync.noticeName(jobs[0], jobs[0].id) }) : t(prefix + '_many', { n: jobs.length });
+}
 
 function cloudSyncStatusLabel(s) {
   if (s === 'held') return syncHeldText('cloud.status_held');
@@ -2853,6 +2861,8 @@ function wireCloudSyncStatusOnce() {
   if (_cloudStatusWired || !window.KhaytCloudSync) return;
   _cloudStatusWired = true;
   KhaytCloudSync.onStatus((s, detail) => {
+    const waits = document.getElementById('cloudNumbersStuck');
+    if (waits) waits.textContent = numbersStuckText('cloud.numbers_wait');
     const badge = document.getElementById('cloudSyncStatus');
     if (!badge) return;
     badge.textContent = cloudSyncStatusLabel(s);
@@ -3727,6 +3737,7 @@ function renderCloudSettings() {
   const showUnverified = connected && c.email && c.verified === false;
   el.innerHTML = html`
     ${connected ? html`<p style="font-size:var(--fs-meta, 12.5px);margin:0 0 8px;">${t('cloud.signed_in_as') || 'Signed in as'}: <strong>${c.email || c.shopId}</strong> · <span style="color:var(--text-muted);">${c.url || ''}</span> <span id="cloudSyncStatus" style="font-size:var(--fs-meta, 12px);margin-inline-start:6px;color:var(--text-muted);">${syncStatus}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${t('cloud.accept_rollback') || "Trust the cloud's older copy"}</button> <button type="button" id="btnCloudSignInAgain" class="btn primary small" style="${(window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) ? '' : 'display:none;'}">${t('cloud.signin_again')}</button></p>` : ''}
+    ${connected ? html`<p id="cloudNumbersStuck" style="font-size:var(--fs-meta, 12.5px);margin:0 0 8px;color:var(--danger);">${numbersStuckText('cloud.numbers_wait')}</p>` : ''}
     ${showUnverified ? html`<div style="background:color-mix(in srgb, var(--warning,#d97706) 14%, transparent);border:1px solid var(--warning,#d97706);border-radius:var(--r-sm, 6px);padding:8px 10px;margin:0 0 8px;font-size:var(--fs-meta, 12.5px);">⚠ ${t('cloud.unverified') || 'Email not verified.'} <button id="btnCloudVerify" class="btn small" style="margin-inline-start:6px;">${t('cloud.verify_email') || 'Verify email'}</button></div>` : ''}
     ${connected ? html`<p id="cloudPlan" style="font-size:var(--fs-meta, 12.5px);margin:0 0 8px;color:var(--text-muted);"></p>` : ''}
     <label>${t('cloud.url') || 'Server URL'}</label>
@@ -8077,7 +8088,7 @@ function renderNtfySettings() {
     // silently never runs — which is the failure the four names above document.
     reportResurrectedRecords,
     reportReplacedOverWifi,
-    syncHeldText,
+    syncHeldText, numbersStuckText,
     reportDuplicateNumbers,
     openDuplicateNumbers,
     reportLegacyMoneyState,

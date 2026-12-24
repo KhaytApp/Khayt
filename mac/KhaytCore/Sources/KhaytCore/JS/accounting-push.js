@@ -32,15 +32,17 @@
   const orderNew = () => global.KhaytOrderNew || (typeof require === 'function' ? require('./order-new.js') : null);
 
   /**
-   * NO INVOICE, NOW OR LATER (Dev Hub Dec 24): a job that began as a quote, or on a phone, and was cancelled or split
-   * before it had a number. Neither held nor sent, or it would go under its quote's number. One with a number was
-   * invoiced and goes, as before; brought back, it goes or waits again.
+   * NO INVOICE, NOW OR LATER (Dev Hub Dec 24): a job cancelled or split before it had an invoice number: one that
+   * began as a quote, or on a phone, or whose own id is no invoice number. Neither held nor sent, or it would go
+   * under its quote's number or a bare id. One with a number was invoiced and goes, as before, and so does an
+   * older job whose id IS its number; brought back, it goes or waits again.
    */
+  const NUMBER_LIKE = /^.+-\d{4}-\d+/;
   function noInvoice(order, settings) {
     const N = orderNew();
     if (!N || !order || N.hasInvoiceNumber(order)) return false;
     const split = order.status === 'split' && Array.isArray(order.splitInto) && order.splitInto.length > 0;
-    return (order.status === 'cancelled' || split) && (N.owedTo(order) != null || N.beganAsQuote(order, settings));
+    return (order.status === 'cancelled' || split) && (N.owedTo(order) != null || N.beganAsQuote(order, settings) || !NUMBER_LIKE.test(String(order.jobNumber || order.id || '')));
   }
 
   /**

@@ -895,7 +895,7 @@
     },
     {
       "kind": "merge",
-      "name": "a plain job numbered twice (not on arrival) is the renumber case as before: taken as it comes",
+      "name": "a plain job renumbered: taken as it comes",
       "incoming": {
         "id": "PX5",
         "status": "completed",
@@ -904,7 +904,8 @@
         "timestamp": "2026-12-10T09:00:00Z",
         "rev": 3,
         "invoiceNumber": "INV-2026-0011",
-        "invoiceNum": "INV-2026-0011"
+        "invoiceNum": "INV-2026-0011",
+        "renumberedFrom": "INV-2026-0010"
       },
       "held": {
         "id": "PX5",
@@ -922,7 +923,8 @@
         "job": {
           "id": "PX5",
           "invoiceNumber": "INV-2026-0011",
-          "invoiceNum": "INV-2026-0011"
+          "invoiceNum": "INV-2026-0011",
+          "renumberedFrom": "INV-2026-0010"
         }
       }
     },

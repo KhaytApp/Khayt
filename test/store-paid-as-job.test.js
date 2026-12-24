@@ -13,7 +13,7 @@ const P = require('../lib/order-payment.js');
 const A = require('../lib/accounting-push.js');
 const Lan = require('../lib/lan-rest.js');
 const { numbersOp } = require('../lib/main/invoice-numbers.js');
-const { comes, files, days, button, pays, asks, claims, meets, holds } = require('./fixtures/store-paid-job-vectors.json');
+const { comes, files, days, button, pays, asks, claims, elsewhere, stuck, meets, holds } = require('./fixtures/store-paid-job-vectors.json');
 const { products } = require('./fixtures/store-payment-vectors.json');
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -37,9 +37,14 @@ for (const c of pays) test(`a payment recorded: ${c.why}`, () => {
   assert.equal(n >= 0, c.want.filed);
   if (c.want.filed) for (const e of c.want.numberBefore) assert.ok(!types.includes(e) || types.indexOf(e) > n, e);
   assert.equal(o.pendingNumber, c.want.filed && !o.invoiceNumber ? true : undefined);
+  const mark = {}; for (const k of Object.keys(o)) if (k.startsWith('pendingNumber')) mark[k] = o[k];
+  assert.deepEqual(mark, c.want.mark || {});
 });
 for (const c of asks) test(`whose turn to ask for the number: ${c.why}`, () => assert.equal(N.numberTurn(clone(c.order), c.computer, c.now, c.sync), c.want));
-for (const c of claims) test(`a claim on the number: ${c.why}`, () => { const o = clone(c.order); N.claimNumber(o, c.computer, c.at); assert.deepEqual(o, clone({ ...c.order, ...c.want })); });
+for (const c of claims) test(`a claim on the number: ${c.why}`, () => { const o = clone(c.order); N.claimNumber(o, c.computer, c.at, c.syncedAt);
+  const want = clone({ ...c.order, ...c.want }); if (want.pendingNumberSeen === null) delete want.pendingNumberSeen; assert.deepEqual(o, want); });
+for (const c of elsewhere) test(`another computer gives the number: ${c.why}`, () => assert.equal(N.numberHeldElsewhere(clone(c.order), c.computer, c.now), c.want));
+for (const c of stuck) test(`a number waits on syncing: ${c.why}`, () => assert.equal(N.numbersStuck([clone(c.order)], c.settings, c.now, c.sync).length === 1, c.want));
 for (const c of meets) test(`two copies of a waiting job: ${c.why}`, () => {
   const log = [clone(c.merged)], got = N.keepWaits(log, [clone(c.ours)], [clone(c.theirs)]);
   assert.deepEqual(log[0], clone(c.want));
@@ -53,8 +58,8 @@ for (const c of holds) test(`the accounts: ${c.why}`, () => {
 });
 
 test('main numbers a filed job once, and the mark goes with it', () => {
-  const job = clone(files[0].want.order);
-  const r = numbersOp({ settings: { currency: 'SAR' }, printLog: [job], clients: [] }, { op: 'ensure', orderId: job.id });
+  const job = clone(files[0].want.order), at0 = files[0].at;
+  const r = numbersOp({ settings: { currency: 'SAR' }, printLog: [job], clients: [] }, { op: 'ensure', orderId: job.id }, new Date(at0), { computer: 'PC-1' });
   const o = r.book.printLog[0];
   assert.ok(o.invoiceNumber);
   assert.deepEqual([o.pendingNumber, o.pendingNumberAt, o.pendingNumberBy], [undefined, undefined, undefined]);
@@ -226,7 +231,7 @@ test('the window: what is saved first, then the number, then what goes out', asy
 
 test('the numbers and held invoices are looked at again every five minutes', () => {
   assert.match(src('renderer/app-boot.js'), /setInterval\(\(\) => \{\s*if \(typeof sweepUnnumbered[\s\S]{0,200}pushReleasedAccounting\(\);\s*\}, 5 \* 60 \* 1000\);/);
-  assert.match(src('renderer/invoicing.js'), /N\.numberTurn\(o, self, Date\.now\(\), numberSync\(\)\)/);
+  assert.match(src('renderer/invoicing.js'), /N\.numberTurn\(order, self, at\.getTime\(\), sync\)/);
 });
 
 test('a payment on what is still a quote says that it has to be approved', () => {
