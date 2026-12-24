@@ -126,6 +126,13 @@ public enum NumberWait {
         log.filter { if case .object(let o) = $0 { return InvoiceNumberOwed.idKey(o) != nil && waits(o) }; return false }
     }
 
+    /// Owed a number by what the job itself says (`owedByItself`): a phone's, or a quote accepted.
+    static func owedByItself(_ o: [String: JSONValue]) -> Bool {
+        o["status"] != .string("cancelled") && !InvoiceNumberOwed.awaitingApproval(o)
+            && (InvoiceNumberOwed.owedTo(o) != nil || JSSemantics.truthy(o["quoteAcceptedAt"])
+                || JSSemantics.truthy(o["clientApprovedAt"]))
+    }
+
     public struct Kept: Sendable, Equatable {
         /// Jobs that took the number the cloud's copy carried.
         public var numbered: [String] = []
@@ -156,10 +163,15 @@ public enum NumberWait {
                 out.numbered.append(id)
                 continue
             }
-            guard o["pendingNumber"] == .bool(true), r["pendingNumber"] == .bool(true) else { continue }
-            let stands = oursStands(h, r) ? h : r
-            if fields.allSatisfy({ o[$0] == stands[$0] }) { continue }
+            // A copy without the mark (an older phone's) removes it only from a job owed no number: asked of
+            // the job alone, never of a computer's settings, or two computers would undo each other.
+            let dropped = o["pendingNumber"] != .bool(true) && r["pendingNumber"] != .bool(true)
+            if dropped ? !owedByItself(o)
+                : (o["pendingNumber"] != .bool(true) || r["pendingNumber"] != .bool(true)) { continue }
+            let stands = dropped || oursStands(h, r) ? h : r
+            if !dropped, fields.allSatisfy({ o[$0] == stands[$0] }) { continue }
             var next = o
+            next["pendingNumber"] = .bool(true)
             for k in fields { next[k] = stands[k] }
             log[i] = .object(next)
             out.marks.append(id)
