@@ -24,8 +24,9 @@ enum CareWords {
         "\u{2068}" + abs(v).rounded().formatted(.number.locale(L10n.locale).grouping(.never)) + "\u{2069}"
     }
 
-    /// Whole days, as a number: Arabic picks the word by it.
-    static func days(_ v: Double) -> Int { Int(abs(v).rounded()) }
+    /// Whole days, as a number: Arabic picks the word by it. Held to what an
+    /// Int can carry: an absurd interval in the shop's book must not close the app.
+    static func days(_ v: Double) -> Int { v.isFinite ? Int(min(abs(v).rounded(), 9_999_999)) : 0 }
 
     /// "Every 500 h · 90 days".
     static func every(_ t: CareBook.Task) -> String? {

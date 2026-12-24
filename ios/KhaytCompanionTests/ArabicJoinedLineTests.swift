@@ -33,6 +33,14 @@ final class ArabicJoinedLineTests: XCTestCase {
         }
     }
 
+    /// A maintenance interval nobody can mean: a figure is shown, nothing traps.
+    func testAnAbsurdNumberOfDaysIsHeld() {
+        XCTAssertEqual(CareWords.days(90), 90)
+        XCTAssertEqual(CareWords.days(-8.4), 8)
+        for v in [1e300, -1e300] { XCTAssertEqual(CareWords.days(v), 9_999_999) }
+        for v in [Double.infinity, .nan] { XCTAssertEqual(CareWords.days(v), 0) }
+    }
+
     @MainActor private func middle(of part: String, in line: String) throws -> CGFloat {
         let style = NSMutableParagraphStyle(); style.baseWritingDirection = .natural
         let text = NSTextStorage(string: line, attributes: [.font: UIFont.systemFont(ofSize: 13), .paragraphStyle: style])
