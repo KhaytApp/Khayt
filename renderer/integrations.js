@@ -3302,6 +3302,9 @@ function trackShipment(trackingNumber, carrier) {
     // which was always false from outside this IIFE, so that path never
     // delivered a webhook.
     deliverWebhook,
+    // The dashboard and the job page ask for these behind a typeof guard: unexported, the notice never showed.
+    heldApprovalLine,
+    heldApprovalsOf,
   };
   Object.assign(global, api);
   // NOTE: do NOT set global.KhaytIntegrations here — that name is owned by the

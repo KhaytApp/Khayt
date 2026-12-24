@@ -71,6 +71,7 @@
     if (!m) { m = new Map(); indexes.set(key, m); }
     return m;
   }
+  const scopeIndex = indexFor;   // applyDeltas has an indexFor of its own
   function setIndexFor(scope, m) { indexes.set(scope || currentScope, m); }
 
   function getScope() { return currentScope; }
@@ -198,20 +199,49 @@
     e.held = (list || []).concat([k]).slice(-HELD_MAX);
   }
 
-  /** Whether this book once held exactly this copy (its version and time). */
-  function wasHeld(coll, rec, scope) {
+  /**
+   * Whether this book once held exactly this copy: true; false when it held ANOTHER copy under that
+   * version, so this one is somebody else's edit; null when nobody knows (a relaunch forgets).
+   */
+  function heldIn(e, rec) {
+    const k = heldKey(rec);
+    if (!k || !e || !e.held) return null;
+    if (e.held.includes(k)) return true;
+    const v = revOf(rec) + '|';
+    return e.held.some((x) => x.startsWith(v)) ? false : null;
+  }
+  /** A copy with the same content as the one held, saved at another time: known, but not the newest. */
+  function noteAlsoHeld(coll, rec, scope) {
     const e = indexFor(scope).get(coll + ':' + rec.id);
     const k = heldKey(rec);
-    return !!(k && e && e.held && e.held.includes(k));
+    if (e && k && !(e.held || []).includes(k)) { const list = e.held || []; e.held = list.slice(0, -1).concat([k], list.slice(-1)).slice(-HELD_MAX); }
+  }
+  function wasHeld(coll, rec, scope) { return heldIn(indexFor(scope).get(coll + ':' + rec.id), rec); }
+
+  /**
+   * What the index knew of a record DELETED here (its held versions, the version the cloud had), kept in
+   * memory beside the index, the newest GONE_MAX: an edit from another device the delete refuses is told
+   * from the cloud's old copy by it (refusedByDelete).
+   */
+  const GONE_MAX = 500;
+  function noteGone(idx, key, e) {
+    if (!idx.gone) idx.gone = new Map();
+    idx.gone.delete(key);
+    idx.gone.set(key, { held: e.held, syncedRev: e.syncedRev });
+    while (idx.gone.size > GONE_MAX) idx.gone.delete(idx.gone.keys().next().value);
   }
 
   /**
    * Seed the in-memory index from current state WITHOUT bumping anything.
    * Call after load so the next save doesn't see every record as "new".
+   * `opts.fresh`: the book was REPLACED (Restore). What was known of the old one, the versions it held and
+   * the version agreed with the cloud, is dropped: it describes a book that is gone.
    */
-  function seedIndex(snapshot, scope) {
-    const prior = indexFor(scope);
+  function seedIndex(snapshot, scope, opts) {
+    const fresh = !!(opts && opts.fresh === true);
+    const prior = fresh ? null : indexFor(scope);
     const idx = new Map();
+    if (prior && prior.gone) idx.gone = prior.gone;
     for (const coll of arrayCollections(snapshot)) {
       for (const rec of snapshot[coll]) {
         if (!rec || typeof rec !== 'object') continue;
@@ -424,6 +454,7 @@
     const now = nowIso();
     const lastIndex = indexFor(scope);
     const next = new Map();
+    if (lastIndex.gone) next.gone = lastIndex.gone;
     const summary = { created: [], changed: [], deleted: [] };
 
     for (const coll of arrayCollections(snapshot)) {
@@ -460,6 +491,7 @@
         if (prev && typeof prev.syncedRev === 'number') e.syncedRev = prev.syncedRev;
         noteHeld(e, prev, rec);
         next.set(key, e);
+        if (next.gone) next.gone.delete(key);   // deleted, then put back (Undo)
       }
     }
 
@@ -471,6 +503,7 @@
       const id = key.slice(sep + 1);
       if (NEVER_DELETED.includes(coll)) continue;
       summary.deleted.push({ collection: coll, id });
+      noteGone(next, key, lastIndex.get(key));
       if (tomb && !tomb.some((t) => t && t.id === id && t.collection === coll)) {
         // Carry the rev that was deleted. Without it a delete outranks every
         // later edit: a tombstone from rev 2 would remove a record another
@@ -1042,10 +1075,13 @@
    * ONE RULE for a pull and for a send (a host that reads the cloud and sends its higher versions asks it
    * before it overwrites): replacedByOurs(ours, theirs, { collection, base, held }).
    *   `base`: the version both sides last agreed on, null when nobody knows.
-   *   `held`: true when this book once held exactly `theirs` (noteHeld).
+   *   `held`: true when this book once held exactly `theirs` (noteHeld); false when it held ANOTHER copy
+   *   under that version; null when nobody knows.
    * → null when nothing was lost, else { key, money }.
    *   - Same content, or a copy this book held: null.
-   *   - `theirs` at or below `base`: the ordinary old copy the cloud keeps until this book is sent. null.
+   *   - `theirs` at or below `base`: the ordinary old copy the cloud keeps until this book is sent. null,
+   *     unless `held` is false: two devices both made that version (8 sent here, 9 not yet; a phone still
+   *     on 7 sent its own 8), and theirs is somebody else's edit.
    *   - `base` not known: only said when `theirs` holds money ours lacks. An old copy looks the same.
    *   `key` names the edit, so a host says it once however often the cloud sends it.
    *   `money`: payments and refunds on a job that ours does not have (missingMoney). It is a QUESTION for
@@ -1141,21 +1177,66 @@
     const fp = fingerprint(theirs, collection);
     if (fp === fingerprint(ours, collection)) return null;
     const known = typeof base === 'number';
-    if (known && revOf(theirs) <= base) return null;
+    if (known && revOf(theirs) <= base && held !== false) return null;
     const money = collection === 'printLog' ? missingMoney(ours, theirs) : [];
     if (!known && !money.length) return null;
     return { key: `${collection}:${theirs.id}:${revOf(theirs)}:${shortHash(fp)}`, money };
   }
 
   /**
-   * The edits a merge refused because this book's copy is newer, for the host to say:
-   * [{ key, collection, id, name, record, money }]. `record` is the copy that lost.
+   * The same question for a record DELETED here: did the delete take another device's edit along?
+   * refusedByDelete(tombRev, theirs, { collection, base, held }) → null | { key, money }.
+   *   A version above the one the delete saw is an edit, as is one above `base`, or one this book held
+   *   ANOTHER copy of. A copy this book held, or one nobody can place, is the cloud's old copy: null.
+   *   `money`: every payment and refund on that copy, since the deleted job is no longer here to compare.
+   */
+  function refusedByDelete(tombRev, theirs, info) {
+    const { collection, base, held } = info || {};
+    if (!theirs) return null;
+    const rev = revOf(theirs);
+    if (!(rev > tombRev)) {
+      if (held === true) return null;
+      if (held !== false && !(typeof base === 'number' && rev > base)) return null;
+    }
+    const money = collection === 'printLog' ? missingMoney({}, theirs) : [];
+    return { key: `${collection}:${theirs.id}:${rev}:${shortHash(fingerprint(theirs, collection))}`, money };
+  }
+
+  /**
+   * A phone's changes over the shop's Wi-Fi that left no trace: its copy of a job lost to the book's newer
+   * one. `book` is the book AFTER the fold. Only money is said: the main process does not know which
+   * versions the book held, so a push sent twice looks like an old copy.
+   * → [{ key, money, record, collection, id, replacedBy }]
+   */
+  function replacedOverWifi(book, payload) {
+    const jobs = new Map();
+    for (const r of (book && Array.isArray(book.printLog) ? book.printLog : [])) if (r && typeof r.id === 'string' && !jobs.has(r.id)) jobs.set(r.id, r);
+    const out = [];
+    for (const d of (payload && Array.isArray(payload.deltas) ? payload.deltas : [])) {
+      const theirs = d && d.collection === 'printLog' && d.record && typeof d.record === 'object' ? d.record : null;
+      const ours = theirs ? jobs.get(theirs.id) : null;
+      const lost = ours ? replacedByOurs(ours, theirs, { collection: 'printLog', base: null, held: null }) : null;
+      if (lost) out.push({ key: lost.key, money: lost.money, record: theirs, collection: 'printLog', id: theirs.id, replacedBy: ours });
+    }
+    return out;
+  }
+
+  /** What a notice calls a record: its own name, a spool's brand and material, else its id. */
+  function noticeName(r, id) {
+    const x = r || {};
+    const spool = [x.brand, x.material].filter((v) => typeof v === 'string' && v.trim()).join(' ');
+    return String(x.project || x.name || x.title || spool || id || '').slice(0, 40);
+  }
+
+  /**
+   * The edits a merge refused, because this book's copy is newer or because the record was deleted here
+   * (`deleted`), for the host to say: [{ key, collection, id, name, record, money, deleted }]. `record` is
+   * the copy that lost.
    */
   function summarizeReplacedByOurs(conflicts) {
-    return (conflicts || []).filter((c) => c && c.kind === 'ours_over_incoming').map((c) => {
+    return (conflicts || []).filter((c) => c && (c.kind === 'ours_over_incoming' || c.deletedHere === true)).map((c) => {
       const r = c.discarded || {};
-      return { key: c.key, collection: c.collection, id: c.id, record: r, money: c.money || [],
-        name: String(r.project || r.name || r.title || c.id || '').slice(0, 40) };
+      return { key: c.key, collection: c.collection, id: c.id, record: r, money: c.money || [], name: noticeName(r, c.id), deleted: c.deletedHere === true };
     });
   }
 
@@ -1187,6 +1268,24 @@
       const lost = replacedByOurs(ours, theirs, { collection: coll, base, held: wasHeld(coll, theirs, scope) });
       return lost ? { collection: coll, id: theirs.id, kind: 'ours_over_incoming', localRev: revOf(ours), incomingRev: revOf(theirs),
         tookIncoming: false, discarded: theirs, discardedSide: 'incoming', key: lost.key, money: lost.money } : null;
+    };
+
+    // An edit refused by a delete in this book (refusedByDelete). `deletedHere`: the payload does not know of
+    // the delete, or this process saw it made; otherwise it was made on another device.
+    const sentTombs = saysReplaced ? new Set(((payload && payload.tombstones) || []).filter((t) => t && t.collection).map((t) => t.collection + ':' + t.id)) : null;
+    const refusedConflict = (coll, tomb, theirs) => {
+      const plain = { collection: coll, id: theirs.id, kind: 'delete_over_edit',
+        tombRev: revOf(tomb), localRev: revOf(theirs), discarded: theirs,
+        // The record discarded is the OTHER device's edit, refused by a delete made here
+        // (#3071 review f): not a record of this book removed.
+        discardedSide: 'incoming' };
+      if (!saysReplaced) return revOf(theirs) > revOf(tomb) ? plain : null;
+      const k = coll + ':' + theirs.id;
+      const idx = scopeIndex(scope);
+      const gone = (idx.gone && idx.gone.get(k)) || null;
+      const base = baseRevs && typeof baseRevs[k] === 'number' ? baseRevs[k] : (gone ? gone.syncedRev : undefined);
+      const lost = refusedByDelete(revOf(tomb), theirs, { collection: coll, base, held: heldIn(gone, theirs) });
+      return lost ? Object.assign(plain, { key: lost.key, money: lost.money }, gone || !sentTombs.has(k) ? { deletedHere: true } : {}) : null;
     };
 
     // Deletes this side already knows about. The tombstone rule below ("a delete
@@ -1271,17 +1370,11 @@
           // Deleted here. Stay deleted — symmetrical with the incoming-tombstone
           // rule, so both devices converge on "gone" instead of one resurrecting
           // it forever. Announce it only when a real edit is being discarded: an
-          // incoming rev at or below the one the delete saw is just the peer
-          // echoing back a record it has not yet learned is gone.
-          if (revOf(incoming) > revOf(tomb)) {
-            result.conflicts.push({
-              collection: coll, id: incoming.id, kind: 'delete_over_edit',
-              tombRev: revOf(tomb), localRev: revOf(incoming), discarded: incoming,
-              // The record discarded is the OTHER device's edit, refused by a delete made here
-              // (#3071 review f): not a record of this book removed.
-              discardedSide: 'incoming',
-            });
-          }
+          // incoming rev at or below the one the delete saw is usually the peer
+          // echoing back a record it has not yet learned is gone (refusedByDelete
+          // tells the two apart).
+          const refused = refusedConflict(coll, tomb, incoming);
+          if (refused) result.conflicts.push(refused);
           result.skipped++;
           continue;
         }
@@ -1391,6 +1484,9 @@
           arr[i] = keepSecrets(arr[i], incoming); result.applied++; touch(coll, incoming); noteSynced(coll, incoming, scope);
         } else {
           result.skipped++;   // identical content — not a conflict, just a re-send
+          // Held all the same: two devices can give one content two times, and an edit made here next is
+          // made on top of both.
+          noteAlsoHeld(coll, incoming, scope);
         }
       }
       // A frozen credit note is never unfrozen by the copy that won (#3197 re-check), either way round.
@@ -1512,10 +1608,10 @@
    * @returns {{count:number, firstName:string}} count 0 means nothing to show.
    */
   function summarizeDiscardedEdits(conflicts) {
-    const discarded = (conflicts || []).filter((c) => c && c.kind === 'delete_over_edit');
+    const discarded = (conflicts || []).filter((c) => c && c.kind === 'delete_over_edit' && c.deletedHere !== true);
     if (!discarded.length) return { count: 0, firstName: '' };
     const r = discarded[0].discarded || {};
-    const firstName = String(r.project || r.name || r.title || discarded[0].id || '').slice(0, 40);
+    const firstName = noticeName(r, discarded[0].id);
     return { count: discarded.length, firstName };
   }
 
@@ -1533,7 +1629,7 @@
     const lost = (conflicts || []).filter((c) => c && (c.kind === 'remote_over_local_edit' || c.kind === 'tie_over_local_edit'));
     if (!lost.length) return { count: 0, firstName: '' };
     const r = lost[0].discarded || {};
-    const firstName = String(r.project || r.name || r.title || lost[0].id || '').slice(0, 40);
+    const firstName = noticeName(r, lost[0].id);
     return { count: lost.length, firstName };
   }
 
@@ -1558,8 +1654,9 @@
       if (c.kind === 'remote_over_local_edit' || c.kind === 'tie_over_local_edit') {
         out.push({ kind: 'replaced', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: now.get(key) || null });
       } else if (c.kind === 'ours_over_incoming') {
-        // Another device's edit this book's newer copy replaced: `record` is theirs, `replacedBy` ours.
-        out.push({ kind: 'replaced', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: now.get(key) || null });
+        // Another device's edit this book's newer copy replaced: `record` is theirs, `replacedBy` ours, the
+        // other way round from every other 'replaced', and `side` says so.
+        out.push({ kind: 'replaced', side: 'incoming', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: now.get(key) || null });
       } else if (c.kind === 'delete_over_edit' && c.discardedSide === 'incoming' && !now.has(key)) {
         // Another device's edit, refused because the record was deleted here (#3071 review f).
         out.push({ kind: 'edit_refused', collection: c.collection, recordId: c.id, record: c.discarded, replacedBy: null });
@@ -1649,7 +1746,7 @@
     STAMPS_TIES: true,
     markSynced,
     summarizeOverwrittenEdits, lossesFromConflicts,
-    replacedByOurs, missingMoney, summarizeReplacedByOurs,
+    refusedByDelete, replacedOverWifi, replacedByOurs, missingMoney, summarizeReplacedByOurs,
     syncedRevOf,
     summarizeDiscardedEdits,
     maxCursor,
