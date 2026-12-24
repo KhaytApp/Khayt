@@ -130,5 +130,5 @@ test('at most three jobs are named, then "and N more"; a name is text, never mar
 test('Arabic counts one, two and a few in its own words', () => {
   const lone = V.input.orders.find((o) => o.currency === 'USD');
   const n = (k) => text(draw('ar', Array.from({ length: k }, (_, i) => ({ ...lone, id: 'U' + i, project: 'P' + i }))).product);
-  assert.match(n(1), /طلب واحد محسوب/); assert.match(n(2), /طلبان محسوبان/); assert.match(n(4), /4 طلبات محسوبة/);
+  assert.match(n(1), /طلب واحد محسوب/); assert.match(n(2), /طلبان محسوبان/); assert.match(n(4), /4 طلبات محسوبة/); assert.match(n(11), /11 طلبًا محسوبًا/);
 });
