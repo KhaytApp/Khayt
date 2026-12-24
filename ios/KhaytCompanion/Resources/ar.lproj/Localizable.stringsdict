@@ -967,9 +967,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>طلب واحد</string>
+			<string>%d</string>
 			<key>two</key>
-			<string>طلبين</string>
+			<string>%d</string>
 			<key>few</key>
 			<string>%d طلبات</string>
 			<key>many</key>
@@ -1135,7 +1135,7 @@
 	<key>calc.share.each</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>لعدد %1$#@n@ — %2$@ للقطعة</string>
+		<string>%1$#@n@ — %2$@ للقطعة</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1143,15 +1143,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>قطعة واحدة</string>
+			<string>لقطعة واحدة</string>
 			<key>two</key>
-			<string>قطعتين</string>
+			<string>لقطعتين</string>
 			<key>few</key>
-			<string>%d قطع</string>
+			<string>لعدد %d قطع</string>
 			<key>many</key>
-			<string>%d قطعة</string>
+			<string>لعدد %d قطعة</string>
 			<key>other</key>
-			<string>%d قطعة</string>
+			<string>لعدد %d قطعة</string>
 		</dict>
 	</dict>
 	<key>library.printed</key>
@@ -1597,7 +1597,7 @@
 	<key>today.past_payment</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@n@ تاريخ الاستحقاق</string>
+		<string>%#@n@</string>
 		<key>n</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1605,15 +1605,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>واحد تجاوز</string>
+			<string>طلب واحد تجاوز تاريخ الاستحقاق</string>
 			<key>two</key>
-			<string>اثنان تجاوزا</string>
+			<string>طلبان تجاوزا تاريخ الاستحقاق</string>
 			<key>few</key>
-			<string>%d تجاوزت</string>
+			<string>%d طلبات تجاوزت تاريخ الاستحقاق</string>
 			<key>many</key>
-			<string>%d تجاوزت</string>
+			<string>%d طلبًا تجاوز تاريخ الاستحقاق</string>
 			<key>other</key>
-			<string>%d تجاوزت</string>
+			<string>%d طلب تجاوز تاريخ الاستحقاق</string>
 		</dict>
 	</dict>
 </dict>

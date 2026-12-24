@@ -250,7 +250,11 @@ final class LocalizationCompletenessTests: XCTestCase {
              ["90 SAR مستحقة على طلب واحد", "90 SAR مستحقة على طلبين", "90 SAR مستحقة على 3 طلبات",
               "90 SAR مستحقة على 10 طلبات", "90 SAR مستحقة على 11 طلبًا", "90 SAR مستحقة على 100 طلب"]),
             ("window", { L10n.format("orders.window.count", 1, $0) },
-             ["1 / طلب واحد", "1 / طلبين", "1 / 3 طلبات", "1 / 10 طلبات", "1 / 11 طلبًا", "1 / 100 طلب"]),
+             ["1 / 1", "1 / 2", "1 / 3 طلبات", "1 / 10 طلبات", "1 / 11 طلبًا", "1 / 100 طلب"]),
+            ("past payment date", { L10n.format("today.past_payment", $0) },
+             ["طلب واحد تجاوز", "طلبان تجاوزا", "3 طلبات تجاوزت", "10 طلبات تجاوزت", "11 طلبًا تجاوز", "100 طلب تجاوز"].map { $0 + " تاريخ الاستحقاق" }),
+            ("pieces", { L10n.format("calc.share.each", $0, "5 SAR") },
+             ["لقطعة واحدة", "لقطعتين", "لعدد 3 قطع", "لعدد 10 قطع", "لعدد 11 قطعة", "لعدد 100 قطعة"].map { $0 + " — 5 SAR للقطعة" }),
             ("care", { L10n.format("care.days_left", $0) },
              ["باقٍ يوم واحد", "باقٍ يومان", "باقٍ 3 أيام", "باقٍ 10 أيام", "باقٍ 11 يومًا", "باقٍ 100 يوم"]),
             ("held", { L10n.format("move.note.due_extended", $0, "X") },
@@ -261,6 +265,14 @@ final class LocalizationCompletenessTests: XCTestCase {
         // Foundation isolates a ready-made part ("90 SAR") by itself: not looked at.
         let bare = { (s: String) in s.filter { !"\u{2068}\u{2069}".contains($0) } }
         for (name, say, want) in texts { XCTAssertEqual([1, 2, 3, 10, 11, 100].map { bare(say($0)) }, want, name) }
+        // None: the figure and its word, never a blank.
+        XCTAssertEqual(bare(L10n.format("owed.total", "0 SAR", 0)), "0 SAR مستحقة على 0 طلب")
+        XCTAssertEqual(L10n.format("orders.window.count", 0, 0), "0 / 0 طلب")
+        for (key, word) in [("inventory.whole.count", "بكرة"), ("clients.window.count", "عميل"), ("library.found", "نتيجة"),
+                            ("library.swaps", "تبديل"), ("vault.links.used", "تنزيل")] {
+            XCTAssertEqual(L10n.format(key, 0), "0 " + word, key)
+        }
+        XCTAssertEqual(bare(L10n.format("vault.usage", "a", "b", 0)), "a من b · 0 ملف")
     }
 
     /// No Arabic text with a counted word is left with one fixed form. A text
