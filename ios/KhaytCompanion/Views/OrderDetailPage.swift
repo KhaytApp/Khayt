@@ -2200,12 +2200,10 @@ struct JobNextBar<More: View>: View {
                             Text(verb).opacity(isUpdating ? 0 : 1)
                         }
                         .font(.khayt(15.5, .semibold, relativeTo: .body))
-                        .foregroundStyle(KhaytDesign.onBrand)
                         .lineLimit(2).multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
                         .frame(minWidth: 44, maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 50)
-                        .background(KhaytDesign.brand.opacity(canWrite && blocked == nil ? 1 : 0.4),
-                                    in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
+                        .primaryFill(off: !canWrite || blocked != nil)
                         .contentShape(RoundedRectangle(cornerRadius: KhaytDesign.radiusControl, style: .continuous))
                     }
                     .buttonStyle(.plain)

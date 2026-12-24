@@ -191,7 +191,7 @@ struct TodayMachinesCard: View {
 }
 
 /// A figure card: eyebrow, the figure, a line that opens more, and an
-/// optional red line (Owed's "2 past payment date"; hidden at zero).
+/// optional red line (Owed's "2 payments overdue"; hidden at zero).
 struct TodayFigureCard: View {
     let title: String
     let figure: String

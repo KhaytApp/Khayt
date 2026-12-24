@@ -1421,6 +1421,7 @@
 "order.new.hint.client" = "Choisissez ou saisissez un nom";
 "order.new.hint.project" = "Qu’est-ce que c’est ? ex. le nom de la pièce";
 "order.new.hint.material" = "ex. PLA, noir";
+"order.new.needs_project" = "Saisissez d’abord le nom du projet.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Chargement impossible";
@@ -1511,7 +1512,7 @@
 "settings.group.about" = "À propos";
 "settings.appearance" = "Apparence et langue";
 "settings.shop_details" = "Coordonnées de l’atelier";
-"settings.shop.readonly" = "Réglé sur le Mac · lecture seule ici";
+"settings.shop.readonly" = "Lecture seule ici. À modifier sur le Mac.";
 "settings.phones_wifi" = "Téléphones et Wi-Fi";
 "settings.cloud.sub" = "Synchronisation et pages clients";
 "settings.help" = "Aide";
@@ -1606,7 +1607,7 @@
 "needs.calm" = "Aucune commande en retard, l’étagère est pleine et personne n’attend.";
 "needs.late.one" = "%1$@ était dû le %2$@";
 "needs.late.action" = "Ouvrir les retards";
-"needs.low.title" = "L’étagère se vide";
+"needs.low.title" = "Il reste peu de filament";
 "needs.low.left" = "%1$@ reste %2$@";
 "needs.low.action" = "Voir le stock";
 "needs.waiting.action" = "Ouvrir les demandes";
@@ -1754,7 +1755,7 @@
 "floor.printers.banner.viewer" = "Téléphone lecteur : vous voyez tout l’atelier et ne changez rien.";
 "floor.printers.no_controls" = "Ni pause, ni arrêt, ni caméra : un lecteur n’a pas machines:control.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt est configuré pour n’effectuer aucune connexion Internet. Cette action nécessite %@.";
+"outbound.blocked.offline" = "Khayt est configuré pour ne pas se connecter à Internet. Cette action nécessite %@.";
 "outbound.blocked.settings-unknown" = "Khayt démarre. Réessayez dans un instant.";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "des recherches";
@@ -1792,7 +1793,7 @@
 "intake.remind.alert.hidden" = "Une demande client attend votre réponse.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "Utilisation d'Internet";
-"internet.switch" = "Aucune connexion Internet";
+"internet.switch" = "Ne pas se connecter à Internet";
 "internet.state.allowed" = "Autorisé";
 "internet.state.kept" = "Conservé";
 "internet.state.blocked" = "Bloqué";
@@ -1803,7 +1804,7 @@
 "internet.uses" = "Ce que ce téléphone utilise";
 "internet.cloud.kept" = "Conservé sur le Mac : les photos et la synchronisation continuent de fonctionner.";
 "internet.cloud.allowed" = "Connexion, synchronisation et photos des commandes.";
-"internet.cloud.blocked" = "Les photos et la synchronisation attendent que l’atelier autorise de nouveau les appels internet.";
+"internet.cloud.blocked" = "Les photos et la synchronisation attendent que l’atelier autorise de nouveau les connexions à Internet.";
 "internet.lookups" = "Recherches";
 "internet.lookups.sub" = "Recherche du code-barres lors du scan d’une bobine.";
 "internet.lookups.blocked" = "Les recherches de code-barres sont désactivées tant que l’interrupteur est activé.";
@@ -1816,7 +1817,7 @@
 "internet.confirm.off.title" = "Désactiver l’interrupteur pour tout l’atelier ?";
 "internet.confirm.off.body" = "Les mises à jour, Khayt Cloud et les messages reviennent à la normale sur chaque ordinateur et téléphone. Votre Mac signe le changement.";
 "internet.confirm.on.title" = "Activer l’interrupteur pour tout l’atelier ?";
-"internet.confirm.on.body" = "Khayt cesse tout appel internet sur chaque ordinateur et téléphone, sauf ce que l’atelier conserve. Votre Mac signe le changement.";
+"internet.confirm.on.body" = "Khayt cesse de se connecter à Internet sur chaque ordinateur et téléphone, sauf pour ce que l’atelier conserve. Votre Mac signe le changement.";
 "internet.turn_off" = "Désactiver";
 "internet.turn_on" = "Activer";
 "internet.result.changed" = "Quelqu’un l’a modifié entre-temps, donc rien n’a été changé. Voici le réglage actuel.";
@@ -2469,6 +2470,7 @@
 "pay.refund_maybe_twice" = "À vérifier : remboursement de %1$@ sur %2$@. Ce travail affiche déjà le même montant, le même jour et le même mode de paiement depuis un autre appareil. S’il s’agissait de deux remboursements, saisissez le vôtre à nouveau.";
 "pay.not_kept_listed" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Continuer les retire de cette liste. Vérifiez d’abord leurs travaux.";
 "pay.not_kept_count" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Vérifiez d’abord leurs travaux.";
+"pay.enter_amount" = "Saisissez un montant pour enregistrer.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choisir un autre Mac";
@@ -2508,13 +2510,13 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Total (incl.)";
-"job.money.days_overdue" = "%d jours de retard";
+"job.money.days_overdue" = "Paiement en retard de %d jours";
 "job.money.remind" = "Envoyer la relance";
 "job.money.paid_so_far" = "Déjà payé";
 "job.money.owed_after" = "Reste dû après";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "%d ont dépassé la date de paiement";
+"today.past_payment" = "%d paiements en retard";
 "today.next_up" = "À suivre";
 "today.all_jobs" = "Toutes les commandes";
 "today.on_the_floor" = "À l’atelier";

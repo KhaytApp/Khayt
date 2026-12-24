@@ -234,7 +234,7 @@ struct CalculatorView: View {
             VStack(alignment: .leading, spacing: 7) {
                 fieldLabel(model.lines.count > 1 ? L10n.format("calc.colour_n", index + 1) : L10n.tr("quote.weight"))
                 HStack(spacing: 4) {
-                    TextField((model.lines.count > 1 ? L10n.format("calc.colour_n", index + 1) : L10n.tr("quote.weight")), text: gramsBinding(line.id), prompt: Text(verbatim: "0"))
+                    TextField((model.lines.count > 1 ? L10n.format("calc.colour_n", index + 1) : L10n.tr("quote.weight")), text: gramsBinding(line.id), prompt: .hint("0"))
                         .keyboardType(.decimalPad)
                         .font(.khayt(18, .semibold, relativeTo: .body).monospacedDigit())
                         .foregroundStyle(KhaytDesign.ink)
@@ -340,7 +340,7 @@ struct CalculatorView: View {
             Spacer()
             TextField(L10n.tr("calc.rate.\(key)"), text: Binding(get: { model.rates[key] ?? "" },
                                         set: { model.rates[key] = $0 }),
-                      prompt: Text(verbatim: seeded))
+                      prompt: .hint(seeded))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .font(.khayt(15, .medium, relativeTo: .body).monospacedDigit())
@@ -488,7 +488,7 @@ struct CalculatorView: View {
         VStack(alignment: .leading, spacing: 7) {
             fieldLabel(label)
             HStack(spacing: 4) {
-                TextField(label, text: text, prompt: Text(verbatim: "0"))
+                TextField(label, text: text, prompt: .hint("0"))
                     .keyboardType(.decimalPad)
                     .font(.khayt(18, .semibold, relativeTo: .body).monospacedDigit())
                     .foregroundStyle(KhaytDesign.ink)

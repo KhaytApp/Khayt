@@ -524,7 +524,7 @@ struct SettingsTeamInviteCard: View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsPieces.eyebrow(L10n.tr("cloud.team.invite_title"))
             VStack(alignment: .leading, spacing: 12) {
-                TextField(L10n.tr("cloud.team.email"), text: $email)
+                TextField(L10n.tr("cloud.team.email"), text: $email, prompt: .hint(L10n.tr("cloud.team.email")))
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)

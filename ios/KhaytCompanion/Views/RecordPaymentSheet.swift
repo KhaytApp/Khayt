@@ -216,13 +216,13 @@ struct RecordPaymentSheet: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
                 V2Field(label: L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far")) {
                     TextField(L10n.tr(thisPayment ? "pay.this_payment" : "pay.total_paid_so_far"), text: $amount,
-                              prompt: Text(verbatim: st.typed(0)))
+                              prompt: .hint(st.typed(0)))
                         .disabled(unanswered != nil)
                         .keyboardType(.decimalPad)
                         .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                         .accessibilityIdentifier("pay.amount")
                 }
-                V2Field(label: L10n.tr("pay.method"), last: !(thisPayment && unanswered == nil && !alreadySaved)) {
+                V2Field(label: L10n.tr("pay.method"), last: true) {
                     V2Chips(options: BookWriter.paymentMethods, selection: $method) { L10n.tr("pay.method.\($0)") }
                         .padding(.vertical, 4)
                         .disabled(unanswered != nil)
@@ -285,6 +285,7 @@ struct RecordPaymentSheet: View {
                         .accessibilityIdentifier("pay.paid_in_full")
                 }
                 CheckingTheJobNote()
+                if !ready, amount.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { V2Note(text: L10n.tr("pay.enter_amount")) }
                 V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
                     Task { await save() }
                 }

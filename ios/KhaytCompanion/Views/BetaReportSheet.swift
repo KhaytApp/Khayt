@@ -121,7 +121,7 @@ struct BetaReportSheet: View {
                         .padding(.vertical, 4)
                     }
                     V2Field(label: L10n.tr("beta.what"), last: true) {
-                        TextField(L10n.tr("beta.what"), text: $report.text, prompt: Text(L10n.tr("beta.what.prompt")), axis: .vertical)
+                        TextField(L10n.tr("beta.what"), text: $report.text, prompt: .hint(L10n.tr("beta.what.prompt")), axis: .vertical)
                             .lineLimit(4...12)
                             .accessibilityIdentifier("beta.text")
                     }
@@ -191,12 +191,12 @@ struct BetaReportSheet: View {
     private var helpersCard: some View {
         V2FieldCard {
             V2Field(label: L10n.tr("beta.helpers.name")) {
-                TextField(L10n.tr("beta.helpers.name"), text: $report.handle)
+                TextField(L10n.tr("beta.helpers.name"), text: $report.handle, prompt: .hint(L10n.tr("beta.helpers.name")))
                     .textContentType(.name)
                     .autocorrectionDisabled()
             }
             V2Field(label: L10n.tr("beta.github")) {
-                TextField(L10n.tr("beta.github"), text: $report.github, prompt: Text(L10n.tr("beta.optional")))
+                TextField(L10n.tr("beta.github"), text: $report.github, prompt: .hint(L10n.tr("beta.optional")))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.asciiCapable)

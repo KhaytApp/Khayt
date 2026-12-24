@@ -291,10 +291,10 @@ struct ConnectorFieldSheet: View {
             DatePicker(field.label, selection: $day, displayedComponents: .date)
                 .environment(\.calendar, Calendar(identifier: .gregorian))
         case "number":
-            TextField(field.label, text: $text)
+            TextField(field.label, text: $text, prompt: .hint(field.label))
                 .keyboardType(.decimalPad)
         default:
-            TextField(field.label, text: $text, axis: .vertical)
+            TextField(field.label, text: $text, prompt: .hint(field.label), axis: .vertical)
                 .lineLimit(1...4)
         }
     }

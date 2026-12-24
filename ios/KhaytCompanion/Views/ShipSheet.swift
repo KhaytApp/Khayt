@@ -38,7 +38,7 @@ struct ShipSheet: View {
                 }
                 Section {
                     HStack {
-                        TextField(L10n.tr("ship.tracking"), text: $tracking)
+                        TextField(L10n.tr("ship.tracking"), text: $tracking, prompt: .hint(L10n.tr("ship.tracking")))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .environment(\.layoutDirection, .leftToRight)

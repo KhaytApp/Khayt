@@ -90,9 +90,25 @@ enum SampleShop {
         "Bracket v3": "حامل تثبيت v3", "Trophy bases": "قواعد كؤوس",
         "Prototype housing": "غلاف نموذج أولي", "Planter": "أصيص نباتات",
         "Gear housing": "غلاف تروس", "Crown models": "نماذج تيجان أسنان",
-        "Dice tower": "برج نرد", "Dungeon terrain tiles": "بلاطات تضاريس الزنزانة", "Tile base": "قاعدة بلاطة",
+        "Dice tower": "برج نرد", "Dungeon terrain tiles": "بلاطات تضاريس الزنزانة", "Tile base": "قاعدة بلاطة", "Resin": "راتنج",
         "Acme Robotics": "أكمي للروبوتات", "Northside Dental": "عيادة نورث سايد للأسنان",
         "Maya Chen": "مايا تشن", "Tabletop Guild": "نادي ألعاب الطاولة", "Omar Haddad": "عمر حداد",
+    ]
+
+    /// The sample's care tasks in the app's language, by `careTaskId`: the
+    /// names the computer's own care plans use (`maint.t_*` in its language
+    /// files; `SampleShopArabicTests` compares them). A real shop's names are
+    /// its own and are never touched.
+    static let careNames: [String: [String: String]] = [
+        "en": ["carbon_rods": "Clean the carbon rods", "carbon_filter": "Replace the air filter", "plate": "Clean the build plate", "rods": "Clean and lubricate the rods or rails", "ptfe": "Replace the PTFE tube", "fep": "Replace the vat film (FEP)", "ipa": "Change the washing alcohol", "vat": "Clean the resin vat"],
+        "ar": ["carbon_rods": "تنظيف قضبان الكربون", "carbon_filter": "تغيير فلتر الهواء", "plate": "تنظيف لوح الطباعة", "rods": "تنظيف القضبان أو المسارات وتزييتها", "ptfe": "تغيير أنبوب PTFE", "fep": "تغيير غشاء الحوض (FEP)", "ipa": "تغيير كحول الغسيل", "vat": "تنظيف حوض الراتنج"],
+        "de": ["carbon_rods": "Carbonstangen reinigen", "carbon_filter": "Luftfilter wechseln", "plate": "Druckplatte reinigen", "rods": "Stangen oder Schienen reinigen und schmieren", "ptfe": "PTFE-Schlauch wechseln", "fep": "Wannenfolie (FEP) wechseln", "ipa": "Reinigungsalkohol wechseln", "vat": "Harzwanne reinigen"],
+        "es": ["carbon_rods": "Limpiar las varillas de carbono", "carbon_filter": "Cambiar el filtro de aire", "plate": "Limpiar la placa de impresión", "rods": "Limpiar y lubricar varillas o guías", "ptfe": "Cambiar el tubo de PTFE", "fep": "Cambiar la película de la cubeta (FEP)", "ipa": "Cambiar el alcohol de lavado", "vat": "Limpiar la cubeta de resina"],
+        "fr": ["carbon_rods": "Nettoyer les tiges en carbone", "carbon_filter": "Remplacer le filtre à air", "plate": "Nettoyer le plateau", "rods": "Nettoyer et lubrifier les tiges ou rails", "ptfe": "Remplacer le tube PTFE", "fep": "Remplacer le film du bac (FEP)", "ipa": "Changer l’alcool de lavage", "vat": "Nettoyer le bac à résine"],
+        "ja": ["carbon_rods": "カーボンロッドを清掃", "carbon_filter": "エアフィルターの交換", "plate": "ビルドプレートの清掃", "rods": "ロッドまたはレールの清掃と注油", "ptfe": "PTFEチューブの交換", "fep": "バット用フィルム（FEP）の交換", "ipa": "洗浄用アルコールの交換", "vat": "レジンバットの清掃"],
+        "pt-BR": ["carbon_rods": "Limpar as hastes de carbono", "carbon_filter": "Trocar o filtro de ar", "plate": "Limpar a mesa de impressão", "rods": "Limpar e lubrificar as barras ou trilhos", "ptfe": "Trocar o tubo de PTFE", "fep": "Trocar o filme da cuba (FEP)", "ipa": "Trocar o álcool de lavagem", "vat": "Limpar a cuba de resina"],
+        "tr": ["carbon_rods": "Karbon çubukları temizle", "carbon_filter": "Hava filtresini değiştir", "plate": "Baskı tablasını temizle", "rods": "Milleri veya rayları temizle ve yağla", "ptfe": "PTFE borusunu değiştir", "fep": "Hazne filmini (FEP) değiştir", "ipa": "Yıkama alkolünü değiştir", "vat": "Reçine haznesini temizle"],
+        "zh": ["carbon_rods": "清洁碳纤维杆", "carbon_filter": "更换空气过滤器", "plate": "清洁打印板", "rods": "清洁并润滑光轴或导轨", "ptfe": "更换 PTFE 管", "fep": "更换料槽离型膜（FEP）", "ipa": "更换清洗用酒精", "vat": "清洁树脂料槽"],
     ]
 
     static func book(now: Date = Date(), mode: String? = nil,
@@ -120,7 +136,7 @@ enum SampleShop {
             var o: [String: JSONValue] = [
                 "id": .string(id), "status": .string(status), "project": .string(named(project)),
                 "client": .string(named(client)), "clientId": .string(clientId), "date": day(placed),
-                "price": .number(price), "paidAmount": .number(paid), "material": .string(material),
+                "price": .number(price), "paidAmount": .number(paid), "material": .string(named(material)),
                 // A part has a name, or its line on the invoice says nothing.
                 "parts": .array([.object(["name": .string(named(project)), "qty": .number(Double(qty))])]), "priority": .bool(false),
                 "rev": .number(1),
@@ -136,16 +152,17 @@ enum SampleShop {
         }
         let x1c = ("M-X1C", "Bambu X1C"), mk4 = ("M-MK4", "Prusa MK4"), saturn = ("M-SAT", "Elegoo Saturn 4")
 
-        func careTask(_ id: String, _ machine: String, _ name: String, hours: Double = 0, days: Double = 0,
-                      doneDaysAgo: Double, care: String, parts: [(String, Double)] = [],
+        let care = careNames[language] ?? careNames["en"] ?? [:]
+        func careTask(_ id: String, _ machine: String, hours: Double = 0, days: Double = 0,
+                      doneDaysAgo: Double, care task: String, parts: [(String, Double)] = [],
                       extra: [String: JSONValue] = [:]) -> JSONValue {
             var t: [String: JSONValue] = [
-                "id": .string(id), "machineId": .string(machine), "name": .string(name),
+                "id": .string(id), "machineId": .string(machine), "name": .string(care[task] ?? task),
                 "intervalHours": hours > 0 ? .number(hours) : .null,
                 "intervalDays": days > 0 ? .number(days) : .null,
                 "lastDoneHours": .number(0),
                 "lastDoneAt": .string(StoreWriter.iso(now.addingTimeInterval(-doneDaysAgo * 86_400))),
-                "careTaskId": .string(care), "rev": .number(1),
+                "careTaskId": .string(task), "rev": .number(1),
             ]
             if !parts.isEmpty {
                 t["parts"] = .array(parts.map { .object(["id": .string($0.0), "qty": .number($0.1)]) })
@@ -203,20 +220,20 @@ enum SampleShop {
             // coming up, one inspected and pushed out, and parts falling due
             // on several different days.
             "machMaintTasks": .array([
-                careTask("MT-S1", x1c.0, "Lubricate carbon rods", days: 30, doneDaysAgo: 50,
-                         care: "carbon_rods", parts: [("oil", 1)]),
-                careTask("MT-S2", x1c.0, "Replace carbon filter", days: 90, doneDaysAgo: 100,
+                careTask("MT-S1", x1c.0, days: 30, doneDaysAgo: 50,
+                         care: "carbon_rods"),
+                careTask("MT-S2", x1c.0, days: 90, doneDaysAgo: 100,
                          care: "carbon_filter", parts: [("carbon_filter", 1)]),
-                careTask("MT-S3", x1c.0, "Clean build plate", hours: 50, doneDaysAgo: 3, care: "plate"),
-                careTask("MT-S4", mk4.0, "Clean and lubricate rods", days: 60, doneDaysAgo: 56,
+                careTask("MT-S3", x1c.0, hours: 50, doneDaysAgo: 3, care: "plate"),
+                careTask("MT-S4", mk4.0, days: 60, doneDaysAgo: 56,
                          care: "rods", parts: [("grease", 1)]),
-                careTask("MT-S5", mk4.0, "Replace PTFE tube", days: 180, doneDaysAgo: 120,
+                careTask("MT-S5", mk4.0, days: 180, doneDaysAgo: 120,
                          care: "ptfe", parts: [("ptfe_tube", 1)]),
-                careTask("MT-S6", saturn.0, "Replace FEP film", days: 60, doneDaysAgo: 30,
+                careTask("MT-S6", saturn.0, days: 60, doneDaysAgo: 30,
                          care: "fep", parts: [("fep_film", 1)]),
-                careTask("MT-S7", saturn.0, "Change the IPA", days: 14, doneDaysAgo: 10,
+                careTask("MT-S7", saturn.0, days: 14, doneDaysAgo: 10,
                          care: "ipa", parts: [("ipa", 2)]),
-                careTask("MT-S8", saturn.0, "Clean resin vat", days: 7, doneDaysAgo: 9, care: "vat",
+                careTask("MT-S8", saturn.0, days: 7, doneDaysAgo: 9, care: "vat",
                          extra: ["inspectedAt": .string(StoreWriter.iso(now.addingTimeInterval(-86_400))),
                                  "inspectedHours": .number(0),
                                  "deferUntilHours": .null,
@@ -290,7 +307,7 @@ enum SampleShop {
                 spool("SP-203", "Prusament", "PLA", "#E8662A", left: 910, of: 1000, cost: 29.99),
                 spool("SP-204", "eSun", "ABS", "#F2F2F0", left: 120, of: 1000, cost: 18.00,
                       extra: ["supplierId": .string("SUP-2")]),
-                spool("SP-205", "Elegoo", "Resin", "#9AA3AD", left: 150, of: 1000, cost: 35.00,
+                spool("SP-205", "Elegoo", named("Resin"), "#9AA3AD", left: 150, of: 1000, cost: 35.00,
                       extra: ["supplierId": .string("SUP-3"), "reorderQty": .number(2000)]),
                 spool("SP-206", "Polymaker", "Nylon", "#C9B79C", left: 750, of: 750, cost: 42.00),
             ]),
