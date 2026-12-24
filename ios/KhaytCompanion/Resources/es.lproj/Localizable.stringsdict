@@ -674,5 +674,21 @@
 			<string>%d días de retraso</string>
 		</dict>
 	</dict>
+	<key>printer.care.fine</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d tarea más está bien</string>
+			<key>other</key>
+			<string>%d tareas más están bien</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

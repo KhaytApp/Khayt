@@ -548,5 +548,19 @@
 			<string>%d 笔付款已逾期</string>
 		</dict>
 	</dict>
+	<key>printer.care.fine</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>另有 %d 项一切正常</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

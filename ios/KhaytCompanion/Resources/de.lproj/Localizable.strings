@@ -1869,6 +1869,13 @@
 "printer.why.stop_late" = "Der Drucker wurde NICHT gestoppt. Dein Stopp kam zu spät. Wenn er noch anhalten soll, tippe erneut auf „Stopp“.";
 "printer.why.stop_no_answer" = "Keine Antwort. Der Drucker läuft vielleicht noch. Sieh nach oder tippe erneut auf „Stopp“.";
 "printer.why.resume_no_answer" = "Der Drucker hat nicht geantwortet, daher wurde er nicht fortgesetzt.";
+"printer.next.title" = "Als Nächstes auf diesem Drucker";
+"printer.next.none" = "Kein Auftrag wartet auf diesen Drucker.";
+"printer.next.due" = "Fällig %@";
+"printer.loaded.title" = "Geladenes Filament";
+"printer.loaded.note" = "Wie in Khayt für diesen Drucker angegeben, nicht vom Drucker gelesen.";
+"printer.care.all" = "Alle Pflegeaufgaben";
+"printer.success.window" = "Letzte 30 Tage";
 "send.title" = "An Drucker senden";
 "send.printer" = "Drucker";
 "send.file" = "Datei";

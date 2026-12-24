@@ -1869,6 +1869,13 @@
 "printer.why.stop_late" = "L’imprimante n’a PAS été arrêtée. Votre demande est arrivée trop tard. S’il faut encore l’arrêter, touchez « Arrêter » à nouveau.";
 "printer.why.stop_no_answer" = "Pas de réponse. L’imprimante tourne peut-être encore. Vérifiez-la ou touchez « Arrêter » à nouveau.";
 "printer.why.resume_no_answer" = "L’imprimante n’a pas répondu, donc l’impression n’a pas repris.";
+"printer.next.title" = "Ensuite sur cette imprimante";
+"printer.next.none" = "Aucune commande n’attend cette imprimante.";
+"printer.next.due" = "Échéance : %@";
+"printer.loaded.title" = "Filament chargé";
+"printer.loaded.note" = "Selon ce qui est indiqué dans Khayt pour cette imprimante, pas lu sur l’imprimante.";
+"printer.care.all" = "Toutes les tâches d’entretien";
+"printer.success.window" = "30 derniers jours";
 "send.title" = "Envoyer à l’imprimante";
 "send.printer" = "Imprimante";
 "send.file" = "Fichier";

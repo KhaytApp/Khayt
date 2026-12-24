@@ -1059,6 +1059,12 @@ final class KhaytAPIClient: ObservableObject {
         await fromBook { try await $0.orderFacts() } ?? [:]
     }
 
+    /// What the shop says is on this printer; empty on a phone without the book.
+    func loadedFilament(machineId: String) async -> [LoadedFilament] {
+        let lang = L10n.engineLanguage
+        return await fromBook { try await $0.loadedFilament(machineId: machineId, lang: lang) } ?? []
+    }
+
     /// What the book just copied holds, for pairing's last step.
     func fetchPairingSummary() async -> PairingSummary? {
         await fromBook { try await $0.pairingSummary() }

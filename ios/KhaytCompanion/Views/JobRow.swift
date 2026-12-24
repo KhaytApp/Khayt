@@ -164,21 +164,30 @@ struct JobSectionHeader: View {
     let section: JobSection
 
     var body: some View {
-        if let title = section.title {
-            HStack(spacing: 7) {
-                if section.isLate {
-                    Circle().fill(KhaytDesign.late).frame(width: 8, height: 8).accessibilityHidden(true)
-                }
-                Text([L10n.usesArabicLayout ? title : title.uppercased(with: L10n.locale),
-                      section.ids.count.formatted(.number.locale(L10n.locale))].joinedLine())
-                    .font(L10n.usesArabicLayout ? .khayt(12, .bold, relativeTo: .caption2) : .khayt(.eyebrow))
-                    .khaytTracking(0.9)
-                    .foregroundStyle(section.isLate ? KhaytDesign.late : KhaytDesign.note)
+        if let title = section.title { CardHeading(title: title, count: section.ids.count, isLate: section.isLate) }
+    }
+}
+
+/// The small heading above a card, with how many are in it when that says something.
+struct CardHeading: View {
+    let title: String
+    var count: Int? = nil
+    var isLate = false
+
+    var body: some View {
+        HStack(spacing: 7) {
+            if isLate {
+                Circle().fill(KhaytDesign.late).frame(width: 8, height: 8).accessibilityHidden(true)
             }
-            .padding(.horizontal, 4)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+            Text([L10n.usesArabicLayout ? title : title.uppercased(with: L10n.locale),
+                  count?.formatted(.number.locale(L10n.locale))].compactMap { $0 }.joinedLine())
+                .font(L10n.usesArabicLayout ? .khayt(12, .bold, relativeTo: .caption2) : .khayt(.eyebrow))
+                .khaytTracking(0.9)
+                .foregroundStyle(isLate ? KhaytDesign.late : KhaytDesign.note)
         }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

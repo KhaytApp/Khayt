@@ -9,6 +9,9 @@ struct OpenJobs: Sendable {
     /// Each job's place, by id. Nil when the list came from a computer over Wi-Fi: it does not yet
     /// say how urgent a job is or when it was made, so nothing is put in an order it can't know.
     let places: [String: Place]?
+    /// The next job for each machine, by the machine's id (`JobOrder.next`): the first that waits and
+    /// is given to it. A machine not in here has none. Only as true as `places`: nil with it.
+    let next: [String: String]?
 
     struct Place: Equatable, Sendable {
         let group: JobOrder.Group
@@ -18,7 +21,8 @@ struct OpenJobs: Sendable {
         let made: String?
     }
 
-    /// From the book's own records: held jobs too, which `/api/queue` leaves out.
+    /// From the book's own records: held jobs too, which `/api/queue` leaves out. `machines` are all
+    /// the shop's, retired ones too, so a name that two of them share is known.
     init(printLog: [JSONValue], machines: [MachineInfo], now: Date, zone: TimeZone) {
         var records: [String: [String: JSONValue]] = [:]
         let jobs = printLog.compactMap { row -> JobOrder.Job? in
@@ -42,12 +46,16 @@ struct OpenJobs: Sendable {
         places = Dictionary(uniqueKeysWithValues: rows.map {
             ($0.job.id, Place(group: $0.group, saysUrgent: $0.saysUrgent, made: $0.job.made))
         })
+        let all = machines.map { JobOrder.Machine(id: $0.id, name: $0.name) }
+        next = Dictionary(all.compactMap { m in JobOrder.next(on: m, among: all, in: rows).map { (m.id, $0.id) } },
+                          uniquingKeysWith: { a, _ in a })
     }
 
     /// As a computer sent them, untouched.
     init(asSent jobs: [QueueOrder]) {
         self.jobs = jobs
         places = nil
+        next = nil
     }
 }
 

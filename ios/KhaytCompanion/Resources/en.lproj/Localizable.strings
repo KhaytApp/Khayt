@@ -1869,6 +1869,13 @@
 "printer.why.stop_late" = "The printer was NOT stopped. Your Stop came too late. If it still needs to stop, press Stop again.";
 "printer.why.stop_no_answer" = "No answer. The printer may still be running. Check it, or press Stop again.";
 "printer.why.resume_no_answer" = "The printer did not answer, so it was not resumed.";
+"printer.next.title" = "Next on this printer";
+"printer.next.none" = "No job is waiting for this printer.";
+"printer.next.due" = "Due %@";
+"printer.loaded.title" = "Loaded filament";
+"printer.loaded.note" = "As set for this printer in Khayt, not read from the printer.";
+"printer.care.all" = "All care tasks";
+"printer.success.window" = "Last 30 days";
 "send.title" = "Send to printer";
 "send.printer" = "Printer";
 "send.file" = "File";

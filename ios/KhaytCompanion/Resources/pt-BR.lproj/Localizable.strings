@@ -1869,6 +1869,13 @@
 "printer.why.stop_late" = "A impressora NÃO foi parada. Seu comando chegou tarde demais. Se ela ainda precisar parar, toque em “Parar” de novo.";
 "printer.why.stop_no_answer" = "Sem resposta. A impressora ainda pode estar funcionando. Verifique-a ou toque em “Parar” de novo.";
 "printer.why.resume_no_answer" = "A impressora não respondeu, então a impressão não foi retomada.";
+"printer.next.title" = "A seguir nesta impressora";
+"printer.next.none" = "Nenhum trabalho aguarda esta impressora.";
+"printer.next.due" = "Entrega: %@";
+"printer.loaded.title" = "Filamento carregado";
+"printer.loaded.note" = "Conforme definido no Khayt para esta impressora, não lido da impressora.";
+"printer.care.all" = "Todas as tarefas de cuidado";
+"printer.success.window" = "Últimos 30 dias";
 "send.title" = "Enviar para a impressora";
 "send.printer" = "Impressora";
 "send.file" = "Arquivo";

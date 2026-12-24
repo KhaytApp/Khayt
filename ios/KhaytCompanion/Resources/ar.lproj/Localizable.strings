@@ -1869,6 +1869,13 @@
 "printer.why.stop_late" = "لم تتوقف الطابعة. وصل أمر الإيقاف متأخرًا. إن كان يجب إيقافها، فاضغط «إيقاف» مرة أخرى.";
 "printer.why.stop_no_answer" = "لا يوجد رد. ربما ما زالت الطابعة تعمل. تفقّدها، أو اضغط «إيقاف» مرة أخرى.";
 "printer.why.resume_no_answer" = "لم ترد الطابعة، فلم تُستأنف الطباعة.";
+"printer.next.title" = "التالي على هذه الطابعة";
+"printer.next.none" = "لا طلب ينتظر هذه الطابعة.";
+"printer.next.due" = "موعده %@";
+"printer.loaded.title" = "الخيط المركّب";
+"printer.loaded.note" = "كما هو مسجّل لهذه الطابعة في خيط، لا كما تقرؤه الطابعة.";
+"printer.care.all" = "كل مهام العناية";
+"printer.success.window" = "آخر 30 يومًا";
 "send.title" = "إرسال إلى الطابعة";
 "send.printer" = "الطابعة";
 "send.file" = "الملف";

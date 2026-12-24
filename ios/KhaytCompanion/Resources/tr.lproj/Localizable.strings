@@ -1869,6 +1869,13 @@
 "printer.why.stop_late" = "Yazıcı DURDURULMADI. Durdurma komutunuz çok geç ulaştı. Hâlâ durması gerekiyorsa “Durdur” düğmesine yeniden basın.";
 "printer.why.stop_no_answer" = "Yanıt yok. Yazıcı hâlâ çalışıyor olabilir. Kontrol edin veya “Durdur” düğmesine yeniden basın.";
 "printer.why.resume_no_answer" = "Yazıcı yanıt vermedi, bu yüzden sürdürülmedi.";
+"printer.next.title" = "Bu yazıcıda sıradaki";
+"printer.next.none" = "Bu yazıcıyı bekleyen iş yok.";
+"printer.next.due" = "Teslim: %@";
+"printer.loaded.title" = "Takılı filament";
+"printer.loaded.note" = "Khayt’ta bu yazıcı için girilen bilgidir, yazıcıdan okunmamıştır.";
+"printer.care.all" = "Tüm bakım görevleri";
+"printer.success.window" = "Son 30 gün";
 "send.title" = "Yazıcıya gönder";
 "send.printer" = "Yazıcı";
 "send.file" = "Dosya";

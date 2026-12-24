@@ -1869,6 +1869,13 @@
 "printer.why.stop_late" = "La impresora NO se detuvo. Tu orden llegó demasiado tarde. Si aún debe detenerse, pulsa «Detener» de nuevo.";
 "printer.why.stop_no_answer" = "Sin respuesta. Puede que la impresora siga en marcha. Revísala o pulsa «Detener» de nuevo.";
 "printer.why.resume_no_answer" = "La impresora no respondió, así que no se reanudó.";
+"printer.next.title" = "A continuación en esta impresora";
+"printer.next.none" = "Ningún trabajo espera a esta impresora.";
+"printer.next.due" = "Entrega: %@";
+"printer.loaded.title" = "Filamento cargado";
+"printer.loaded.note" = "Según lo indicado en Khayt para esta impresora, no leído de la impresora.";
+"printer.care.all" = "Todas las tareas de cuidado";
+"printer.success.window" = "Últimos 30 días";
 "send.title" = "Enviar a la impresora";
 "send.printer" = "Impresora";
 "send.file" = "Archivo";

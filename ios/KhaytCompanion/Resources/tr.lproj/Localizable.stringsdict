@@ -624,5 +624,21 @@
 			<string>%d ödeme gecikti</string>
 		</dict>
 	</dict>
+	<key>printer.care.fine</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Diğer %d görevde sorun yok</string>
+			<key>other</key>
+			<string>Diğer %d görevde sorun yok</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
