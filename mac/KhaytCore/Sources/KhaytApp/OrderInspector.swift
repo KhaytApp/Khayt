@@ -213,6 +213,13 @@ struct JobDetail: View {
                 Divider()
                 KitSection(shop: shop, job: job)
             }
+            // Said on the job too: its customer accepted, and it still has no invoice number.
+            if let waits = shop.numbersStuckText("cloud.numbers_wait", shop.numbersStuck.filter { Shop.recordId($0) == job.id }) {
+                Divider()
+                Label(waits, systemImage: "exclamationmark.icloud")
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             // Only for an invoice that is actually owed a report. A job
             // still on the bench is not late, and a shop that has not
             // opted into Phase 2 is not subject to any of this — saying

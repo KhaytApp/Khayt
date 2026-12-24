@@ -400,6 +400,7 @@ private struct Provenance: View {
         var lines: [String] = []
         // The line itself has room for "Sign in again" only; the why is here.
         if shop.cloudNeedsSignIn { lines.append(shop.words.callIt("mac.cloud_sign_in_again")) }
+        if let waits = shop.numbersStuckText("cloud.numbers_wait", shop.numbersStuck) { lines.append(waits) }
         lines.append(shop.lastSavedLabel)
         lines.append(shop.words.callIt("mac.book") + " " + shop.bookFileName)
         lines.append(shop.words.callIt("mac.sync_auto_why"))

@@ -106,13 +106,22 @@ extension Shop {
         // COSTED, not just measured — the same call the new-job sheet makes,
         // so a shelf sale carries exactly the cost the catalogue prices with.
         let (parts, once) = await jobFrom(product)
+        let rule = Self.priceRule(of: product)
+        // This sale shows no job sheet, so what the sheet refuses is refused here: a part
+        // nothing can be priced from, and no price typed for the product (0 is one).
+        let missing = rule.override == nil ? NewJobSheet.uncostedNames(parts, unnamed: words.callIt("mac.a_part")) : []
+        guard missing.isEmpty else {
+            writeProblem = words.callIt("calc.no_part_cost", ["parts": .string(missing.joined(separator: ", "))])
+                + " " + words.callIt("mac.sell_set_price")
+            return
+        }
         var input = newJobInput(parts: parts,
                                 project: product.anyName(),
                                 clientId: nil,
                                 margin: product.margin ?? defaultMargin,
                                 discountPct: 0, shippingCost: 0, deposit: 0,
                                 rush: false, asQuote: false, fromProduct: product,
-                                rule: Self.priceRule(of: product), onceCosts: once)
+                                rule: rule, onceCosts: once)
         input["fromStock"] = JSONValue.bool(true)
         let notEnough = words.callIt("mac.not_enough_on_shelf")
 

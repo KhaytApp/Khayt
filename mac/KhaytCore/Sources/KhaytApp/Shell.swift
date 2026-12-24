@@ -501,7 +501,8 @@ struct ShellSidebar: View {
                 // unlocked), and a right-click has every cloud action.
                 noticeLine(line.text, line.symbol,
                            line.tone == .attention ? Role.lateOnNavy : Role.onNavy2,
-                           help: shop.words.callIt("mac.sync_auto_why") + "\n"
+                           help: (shop.numbersStuckText("cloud.numbers_wait", shop.numbersStuck).map { $0 + "\n" } ?? "")
+                               + shop.words.callIt("mac.sync_auto_why") + "\n"
                                + shop.words.callIt("mac.cloud_line_hint"))
                     .contentShape(Rectangle())
                     .onTapGesture {

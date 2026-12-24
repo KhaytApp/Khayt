@@ -82,6 +82,7 @@ extension Shop {
             }
             guard let moved else {
                 if let reprintId { goToJob(reprintId) }
+                if !done.recorded.reprintUncosted.isEmpty { askReprintPrice(id, for: "qc_fail") }
                 return
             }
             // The move's own news, now that it is written with the failure.
@@ -345,6 +346,9 @@ extension Shop {
         /// For the refund sheet: the figure to start at (the price-cut card's Refund, exactly the
         /// difference), never above what is owed back. Nil starts at everything owed back.
         var refundAmount: Double? = nil
+        /// For the reprint sheet: what the reprint is for (`qc_fail`, `rma`) when that is
+        /// already saved and only the reprint waits, for a price. Nil: a manual one.
+        var reprintFor: String? = nil
     }
 
     /// Save a customer — a new one, or changes to one the shop already has.
@@ -880,6 +884,7 @@ extension Shop {
                 let parts: [NewJobSheet.Draft] = built.parts.compactMap { row in
                     guard var draft = NewJobSheet.Draft.from(row), case .object(let o) = row else { return nil }
                     draft.cost = Shop.plainNumber(o["unitCost"]) ?? 0
+                    if PartFigures.figures(row) == .none { draft.uncosted = true; draft.cost = 0 }
                     if let rates = try? JSONDecoder().decode(KhaytEngine.Rates.self, from: JSONEncoder().encode(row)) {
                         draft.rates = rates
                     }
@@ -900,6 +905,7 @@ extension Shop {
             // wear and failure figures it was priced with in the catalogue;
             // costing it from grams and hours alone priced a 35.91 part at
             // 10.57 and opened the job at 15 where the catalogue said 50.
+            draft.uncosted = PartFigures.figures(row) == .none
             if draft.isComplete,
                let costed = await costedPart(spoolId: draft.spoolId,
                                              grams: TypedNumber.parse(draft.grams) ?? 0,

@@ -14,6 +14,8 @@ import KhaytCore
         let id: String
         var book: [String: JSONValue]
         var synced: Date?
+        /// The cloud as this computer last merged it.
+        var last: [String: JSONValue]?
         var sync: NumberWait.Sync { NumberWait.Sync(on: true, syncedAt: synced.map { StoreWriter.iso($0) }) }
         var job: [String: JSONValue] { MacReviewFixesTests.job(book) ?? [:] }
 
@@ -30,12 +32,30 @@ import KhaytCore
             book["printLog"] = .array([.object(next)])
         }
 
-        /// A send: settled against the cloud, then up, and the turn looked at.
+        /// The cloud's copy comes in, as every round's does; nothing goes up.
+        mutating func takeIn(_ cloud: [String: JSONValue], _ engine: KhaytEngine) async throws {
+            let ask = Shop.ReplacedAsk(baseline: SyncBaseline(shopId: "s", revs: [:]), before: last)
+            let keepAt = FileManager.default.temporaryDirectory.appendingPathComponent("claims-" + UUID().uuidString + "/x.json")
+            defer { try? FileManager.default.removeItem(at: keepAt.deletingLastPathComponent()) }
+            _ = try await Shop.mergeFromCloud(into: &book, server: cloud, ask: ask, engine: engine,
+                                              giftSweep: false, today: "2026-12-24", keepAt: keepAt)
+            last = cloud
+        }
+
+        /// What the shared rule would carry up, folded onto the cloud.
+        mutating func up(_ cloud: inout [String: JSONValue], _ engine: KhaytEngine) async throws {
+            let out = try await engine.changesToSend(local: book, server: cloud)
+            guard !out.isEmpty else { return }
+            cloud = try await engine.foldDeltas(base: cloud, deltas: [out.wire]).store
+            last = cloud
+        }
+
+        /// A sync: the cloud's copy in, what is newer here up, and the turn looked at.
         mutating func send(_ cloud: inout [String: JSONValue], _ engine: KhaytEngine, at now: Date) async throws -> [String] {
-            Shop.settleWaits(&book, cloud: cloud)
-            cloud = book
+            try await takeIn(cloud, engine)
+            try await up(&cloud, engine)
             synced = now
-            return try await Shop.tend(&book, engine: engine, synced: true, now: now.addingTimeInterval(1),
+            return try await Shop.tend(&book, engine: engine, synced: cloud, now: now.addingTimeInterval(1),
                                        computer: id, sync: sync).given
         }
     }
@@ -76,7 +96,7 @@ import KhaytCore
         var a = Self.mac("PC-A", next: 12), b = Self.mac("PC-B", next: 40)
         var cloud = MacReviewFixesTests.quoteBook()
         try await a.accepted(engine, at: Self.at(0))
-        Shop.settleWaits(&a.book, cloud: cloud); cloud = a.book      // sent, and then never heard of again
+        try await a.up(&cloud, engine)      // sent, and then never heard of again
         try await b.accepted(engine, at: Self.at(5))
         #expect(try await b.send(&cloud, engine, at: Self.at(10)).isEmpty)
         #expect(try await b.send(&cloud, engine, at: Self.at(86_000)).isEmpty, "not within the day")
@@ -85,6 +105,44 @@ import KhaytCore
         #expect(b.job["pendingNumberBy"] == .string("PC-B"))
         #expect(try await b.send(&cloud, engine, at: Self.at(86_600)) == ["QUO-2026-0007"])
         #expect(b.job["invoiceNumber"] == .string("INV-2026-0040"))
+    }
+
+    /// Fable, Dec 24 (B2): the copy that lost the claim went up at the revision the number was given at, so the
+    /// number never left its computer, and a day later the job got a second one.
+    @Test("the computer that lost the claim sends first: the number still goes up, and there is one")
+    func numberAtTheSameRevision() async throws {
+        let engine = try KhaytEngine()
+        var a = Self.mac("PC-A", next: 12), b = Self.mac("PC-B", next: 40)
+        var cloud = MacReviewFixesTests.quoteBook()
+        try await a.accepted(engine, at: Self.at(0))
+        try await b.accepted(engine, at: Self.at(1))
+        #expect(try await a.send(&cloud, engine, at: Self.at(10)) == ["QUO-2026-0007"])
+        // B's copy, settled to A's claim, is at the revision of A's number, or above it.
+        #expect(try await b.send(&cloud, engine, at: Self.at(12)).isEmpty)
+        while BookRecords.rev(b.job) < BookRecords.rev(a.job) {
+            var o = b.job; o["notes"] = .string("typed on B"); StoreWriter.stamp(&o); b.book["printLog"] = .array([.object(o)])
+        }
+        try await b.up(&cloud, engine)
+        _ = try await a.send(&cloud, engine, at: Self.at(20))
+        #expect(MacReviewFixesTests.job(cloud)?["invoiceNumber"] == .string("INV-2026-0012"))
+        for later in [30.0, 86_500, 86_600, 172_000] {
+            #expect(try await b.send(&cloud, engine, at: Self.at(later)).isEmpty)
+        }
+        #expect(b.job["invoiceNumber"] == .string("INV-2026-0012") && b.job["voidedNumbers"] == nil)
+        #expect(MacReviewFixesTests.counter(b.book) == .number(40), "no number spent")
+    }
+
+    /// Fable, Dec 24 (M1): "a send went through" was taken for "the claim went up".
+    @Test("a claim the cloud's copy doesn't carry is not asked for")
+    func claimThatDidNotArrive() async throws {
+        let engine = try KhaytEngine()
+        var a = Self.mac("PC-A", next: 12)
+        try await a.accepted(engine, at: Self.at(0))
+        let without = MacReviewFixesTests.quoteBook()
+        let sync = NumberWait.Sync(on: true, syncedAt: StoreWriter.iso(Self.at(10)))
+        #expect(try await Shop.tend(&a.book, engine: engine, synced: without, now: Self.at(11), computer: "PC-A", sync: sync).given.isEmpty)
+        #expect(try await Shop.tend(&a.book, engine: engine, synced: a.book, now: Self.at(11), computer: "PC-A", sync: sync).given
+                == ["QUO-2026-0007"])
     }
 
     @Test("a shop that doesn't sync numbers it at once, as before")
@@ -113,9 +171,20 @@ import KhaytCore
     /// The send settles first and confirms last, and somebody comes back for the jobs left waiting.
     @Test func wiring() throws {
         let cloud = try QuoteSheetStatusTests.source("Shop+Cloud.swift")
-        #expect(cloud.contains("let mine = try await bookWithWaitsSettled(build: build, cloud: folded.store)"))
-        #expect(cloud.components(separatedBy: "await numbersSynced(startedAt: startedAt)").count == 3,
-                "both a send and a send with nothing to say confirm the claims")
+        #expect(cloud.components(separatedBy: "await numbersSynced(startedAt: startedAt, cloud: ").count == 4,
+                "a send, a send with nothing to say, and a look with no news confirm the claims")
+        // Every road that merges settles them in its own write.
+        let takeIn = try QuoteSheetStatusTests.source("Shop+CloudTakeIn.swift")
+        #expect(takeIn.contains("settleWaits(&store, held: "))
+        for file in ["Shop+Cloud.swift", "Shop+CloudTakeIn.swift"] {
+            #expect(try QuoteSheetStatusTests.source(file).components(separatedBy: "engine.mergeFromCloud(").count
+                    == (file == "Shop+CloudTakeIn.swift" ? 2 : 1), "one merge, for every road")
+        }
+        // A wait that lasts is said: in the sync line, on hover, and on the job.
+        #expect(try QuoteSheetStatusTests.source("Shop+Money.swift").contains("numbersStuckText(\"workbench.status.no_number\", numbersStuck)"))
+        for file in ["Shell.swift", "Sidebar.swift", "OrderInspector.swift"] {
+            #expect(try QuoteSheetStatusTests.source(file).contains("numbersStuckText(\"cloud.numbers_wait\""), "\(file)")
+        }
         #expect(try QuoteSheetStatusTests.source("Shop+Integrations.swift").contains("await tendWaitingNumbers()"))
     }
 }

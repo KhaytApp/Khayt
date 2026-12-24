@@ -3369,6 +3369,10 @@ final class Shop {
 
     // Stored for "What the cloud held, last time this app looked" (Shop+Cloud.swift).
     var cloudSeen: CloudSeen?
+    /// The cloud's store as this book last MERGED it (Shop+CloudTakeIn.swift).
+    @ObservationIgnored var cloudMerged: CloudMerged?
+    /// When a merge nobody pressed for last took a backup of this book (`mergeBackup`).
+    @ObservationIgnored var lastMergeBackup: (book: URL, at: Date)?
 
     @ObservationIgnored let ephemeralCloudRevisions = CloudReader.RevisionMemory(defaults: nil)
 
@@ -3533,9 +3537,13 @@ final class Shop {
     /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
     /// refused sign-in can be driven without a network. Not in a release build.
     @ObservationIgnored var sendToCloudForTests: ((Shop) async -> Void)?
+    /// TESTS ONLY: what answers `sendToCloud` and `pullFromCloud` in place of Khayt Cloud.
+    @ObservationIgnored var cloudFetchForTests: ((URLRequest) async throws -> (Data, URLResponse))?
     #endif
 
     var syncTask: Task<Void, Never>?
+    /// The next look at the cloud when nothing here changes (`autoSyncNow`).
+    @ObservationIgnored var syncIdleTask: Task<Void, Never>?
     /// How many attempts have failed in a row, for the backoff.
     var syncFailures = 0
     /// A change arrived while a push was in flight — run once more after.
@@ -3684,6 +3692,9 @@ final class Shop {
     /// did not set: held, and shown for review instead (`heldPrices`). Kept
     /// across re-reads of the same book, which `resetWebStore` is not.
     var webStorePriceHold: [WebStorePriceChange] = []
+    /// Products the live store shows that an automatic publish would have taken out of it
+    /// (`leaving`): held, and shown for review. `now` is empty.
+    var webStoreLeaving: [WebStorePriceChange] = []
     var webStoreHoldBook: URL?
     /// Product id → the listed price the shop itself saved (product sheet, or
     /// a reviewed repair) since the store was last published.
@@ -4256,6 +4267,9 @@ final class Shop {
     /// What the last conversion had to say, and whether one is running.
     var convertNote: String?
     var convertProblem: String?
+    /// "Leave this out?", where a conversion would drop one of the file's own stops
+    /// (`runConversion`). A test answers it here; nothing else sets it.
+    @ObservationIgnored var askLeaveOutStops: (String, Words) -> Bool = { Shop.leaveOutStopsAlert($0, $1) }
     /// What finished conversions asked the shop to check (`ConversionWarnings`).
     var convertWarnings: [ConversionWarning] = []
     var converting = false

@@ -113,6 +113,16 @@ public enum NumberWait {
 
     // MARK: - After a merge from the cloud
 
+    /// `o` has its number and the cloud's copy has none.
+    public static func numberMissing(in theirs: [String: JSONValue], of o: [String: JSONValue]) -> Bool {
+        InvoiceNumberOwed.hasNumber(o) && !InvoiceNumberOwed.hasNumber(theirs)
+    }
+
+    /// `o` waits, and the cloud's copy doesn't carry the same mark (or claim).
+    public static func markMissing(in theirs: [String: JSONValue], of o: [String: JSONValue]) -> Bool {
+        waits(o) && (!waits(theirs) || key(theirs) != key(o) || theirs["pendingNumberClaim"] != o["pendingNumberClaim"])
+    }
+
     /// Of two marks on one waiting job, this book's and the cloud's: true when this book's stands.
     static func oursStands(_ ours: [String: JSONValue], _ theirs: [String: JSONValue]) -> Bool {
         if text(theirs["pendingNumberBy"]) == nil { return text(ours["pendingNumberBy"]) != nil }

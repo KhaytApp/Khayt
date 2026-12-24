@@ -7,10 +7,11 @@ import KhaytCore
 /// its number only right after a sync that carried the claim up:
 ///
 ///   1. the door (`askForInvoiceNumber`) writes the mark and the claim, in the write it is in;
-///   2. a send first settles the marks here against the cloud's copy (`settleNumberWaits`),
-///      because this Mac's send does not merge the cloud's jobs into the book: another
-///      computer's earlier claim, or the number it gave, is taken before anything goes up;
-///   3. a send that went through (`numbersSynced`) asks for every job whose turn it now is.
+///   2. every merge settles the marks against the cloud's copy, in its own write
+///      (`Shop.mergeFromCloud`): another computer's earlier claim, or the number it gave, is
+///      taken before anything goes up, and never at the price of what it wrote on the job;
+///   3. a round that reached agreement (`numbersSynced`) asks for every job whose turn it now
+///      is and whose claim the cloud's copy carries.
 ///
 /// A job the door left for another computer is looked at after every send and on the five-minute
 /// pass (`tendWaitingNumbers`), and claimed here once the other has left it for a day.
@@ -34,57 +35,118 @@ extension Shop {
 
     nonisolated static func waitingJobs(_ rows: [JSONValue]) -> [JSONValue] { NumberWait.held(rows) }
 
-    /// The marks of this book against the cloud's copy, in place: ids changed, each stamped so it goes up.
-    @discardableResult
-    nonisolated static func settleWaits(_ book: inout [String: JSONValue], cloud: [String: JSONValue]) -> [String] {
+    /// What numbering writes on a job, and a save's own stamp.
+    nonisolated static let numberWrites = ["pendingNumber", "pendingNumberBy", "pendingNumberAt", "pendingNumberClaim",
+                                           "pendingNumberSeen", "numberOwed", "numberedOnArrival", "invoiceNumber",
+                                           "invoiceNum", "issueDate", "issuedAt", "numberedBy", "rev", "updatedAt"]
+
+    /// A job whose number or claim gave way: as this book had it, and as it went into the merge.
+    struct Yielded { let mine, lowered: [String: JSONValue] }
+
+    /// A NUMBER OR A CLAIM IS NOT AN EDIT. Nobody typed it, so the revision it took must not put this
+    /// computer's copy over a payment another one recorded meanwhile. A job that differs from the copy last
+    /// merged (`last`) only by what numbering writes goes into the merge at that copy's revision: a changed
+    /// copy in the cloud wins, and the number and the claim are put back on it (`keepNumbers`,
+    /// `settleWaits`). The rows that gave way, by id. Without `last` (a first sync since launch) nothing is
+    /// changed here: the revisions decide, and a copy that loses is kept and named.
+    nonisolated static func yieldNumberWrites(_ book: inout [String: JSONValue], server: [String: JSONValue],
+                                              last: [String: JSONValue]?) -> [String: Yielded] {
+        guard let last else { return [:] }
         var log = rows(book, "printLog")
-        let kept = NumberWait.keep(&log, held: NumberWait.held(log), incoming: rows(cloud, "printLog"))
-        let ids = Set(kept.numbered + kept.marks)
-        guard !ids.isEmpty else { return [] }
-        // Above the cloud's own rev, or the two copies would tie and neither would travel.
-        var theirRev: [String: Double] = [:]
-        for case .object(let o) in rows(cloud, "printLog") {
-            if let id = InvoiceNumberOwed.idKey(o), case .number(let r)? = o["rev"] { theirRev[id] = r }
-        }
+        let was = jobsById(last), there = jobsById(server)
+        func bare(_ o: [String: JSONValue]) -> [String: JSONValue] { o.filter { !numberWrites.contains($0.key) } }
+        var own: [String: Yielded] = [:]
         for i in log.indices {
-            guard case .object(var o) = log[i], let id = InvoiceNumberOwed.idKey(o), ids.contains(id) else { continue }
-            if let theirs = theirRev[id] {
-                let ours: Double = { if case .number(let r)? = o["rev"] { return r }; return 0 }()
-                o["rev"] = .number(max(ours, theirs))
-            }
-            StoreWriter.stamp(&o)
+            guard case .object(var o) = log[i], let id = InvoiceNumberOwed.idKey(o), let base = was[id], let theirs = there[id],
+                  theirs != base, BookRecords.rev(o) > BookRecords.rev(base), BookRecords.rev(theirs) >= BookRecords.rev(base),
+                  !InvoiceNumberOwed.hasNumber(base),
+                  ReplacedByOurs.same(bare(o), bare(base), collection: "printLog") else { continue }
+            let mine = o
+            o["rev"] = base["rev"]
+            o["updatedAt"] = base["updatedAt"]
+            own[id] = Yielded(mine: mine, lowered: o)
             log[i] = .object(o)
         }
-        book["printLog"] = .array(log)
-        return ids.sorted()
+        if !own.isEmpty { book["printLog"] = .array(log) }
+        return own
     }
 
-    /// The book to send, its marks settled against `cloud` first. Looked at again after each write:
-    /// a claim written meanwhile must not go up over another computer's earlier one.
-    func bookWithWaitsSettled(build: StoreReader.Build, cloud: [String: JSONValue]) async throws -> [String: JSONValue] {
-        var mine = await Shop.readBookOffMain(build.storeURL)
-        for _ in 0..<3 {
-            var probe = mine
-            if Self.settleWaits(&probe, cloud: cloud).isEmpty { return mine }
-            // lock: system — cloud sync: whose turn it is to number a job, or the number another computer gave it.
-            _ = try await StoreWriter.updateOffMain(build) { root in Self.settleWaits(&root, cloud: cloud) }
-            await load(source)
-            mine = await Shop.readBookOffMain(build.storeURL)
+    nonisolated static func jobsById(_ book: [String: JSONValue]) -> [String: [String: JSONValue]] {
+        var out: [String: [String: JSONValue]] = [:]
+        for case .object(let o) in rows(book, "printLog") { if let id = InvoiceNumberOwed.idKey(o) { out[id] = o } }
+        return out
+    }
+
+    /// AFTER a merge, on the merged book and inside its write: each waiting job (`held`, as this book had
+    /// them) takes the number the cloud's copy carries, and of two claims the one the cloud had first
+    /// stands. The ids changed.
+    ///
+    /// A number or a mark the cloud lacks is stamped above the cloud's revision, or it would never leave
+    /// this computer: a send carries only a HIGHER revision, and another computer's claim can stand at the
+    /// same one (two numbers for one job, a day later).
+    @discardableResult
+    nonisolated static func settleWaits(_ book: inout [String: JSONValue], held: [JSONValue], cloud: [String: JSONValue],
+                                        own: [String: Yielded] = [:]) -> [String] {
+        var log = rows(book, "printLog"), changed: [String] = []
+        // It gave way and nothing came in its place: back as it was.
+        for i in log.indices {
+            guard case .object(let o) = log[i], let id = InvoiceNumberOwed.idKey(o), let y = own[id], o == y.lowered else { continue }
+            log[i] = .object(y.mine)
+            changed.append(id)
         }
-        return mine
+        let kept = NumberWait.keep(&log, held: held, incoming: rows(cloud, "printLog"))
+        let ids = Set(kept.numbered + kept.marks)
+        let there = jobsById(cloud)
+        let waited = Set(held.compactMap { row -> String? in
+            if case .object(let o) = row { return InvoiceNumberOwed.idKey(o) }; return nil
+        })
+        for i in log.indices {
+            guard case .object(var o) = log[i], let id = InvoiceNumberOwed.idKey(o) else { continue }
+            guard let theirs = there[id] else { continue }
+            let ours = BookRecords.rev(o), rev = BookRecords.rev(theirs)
+            let unsent = ours <= rev && (NumberWait.numberMissing(in: theirs, of: o)
+                                         || (waited.contains(id) && NumberWait.markMissing(in: theirs, of: o)))
+            guard ids.contains(id) || unsent else { continue }
+            o["rev"] = .number(max(ours, rev))
+            StoreWriter.stamp(&o)
+            log[i] = .object(o)
+            changed.append(id)
+        }
+        guard !changed.isEmpty else { return [] }
+        book["printLog"] = .array(log)
+        return Set(changed).sorted()
     }
 
-    /// A send went through: what was in the book when it started is in the cloud.
-    func numbersSynced(startedAt: Date) async {
+    /// This book and the cloud agree (`cloud`: what it holds now): on every road out of a send that got there.
+    func numbersSynced(startedAt: Date, cloud: [String: JSONValue]) async {
         if let key = Self.numberSyncKey(settingsDict) {
             UserDefaults.standard.set(StoreWriter.iso(startedAt), forKey: key)
         }
-        await tendWaitingNumbers(synced: true)
+        await tendWaitingNumbers(synced: cloud)
     }
 
-    /// Every waiting job whose turn it is: numbered, claimed or dated, in one write. Without `synced`
-    /// this starts a send, and `numbersSynced` comes back here.
-    func tendWaitingNumbers(synced: Bool = false) async {
+    /// The jobs that have waited over an hour for their number while this Mac's sync isn't going through,
+    /// whatever stops it: no connection, a locked key, a sign-in that ran out.
+    var numbersStuck: [JSONValue] {
+        guard orderRows.contains(where: { if case .object(let o) = $0 { return o["pendingNumber"] == .bool(true) }; return false })
+        else { return [] }
+        return NumberWait.stuck(orderRows, settings: settingsDict, nowMs: Self.nowMs(Date()), sync: Self.numberSync(settingsDict))
+    }
+
+    /// The desktop's sentence for them (`numbersStuckText`): `key` for one job, `key_many` for more.
+    func numbersStuckText(_ key: String, _ jobs: [JSONValue]) -> String? {
+        guard let first = jobs.first, case .object(let o) = first else { return nil }
+        guard jobs.count == 1 else { return words.callIt(key + "_many", ["n": .number(Double(jobs.count))]) }
+        let name = [o["project"], o["id"]].compactMap { v -> String? in
+            if case .string(let s)? = v, !s.isEmpty { return s }; return nil
+        }.first ?? ""
+        return words.callIt(key, ["job": .string(name)])
+    }
+
+    /// Every waiting job whose turn it is: numbered, claimed or dated, in one write. `synced`: the
+    /// cloud's book, right after a round that agreed with it. Without it this starts a send, and
+    /// `numbersSynced` comes back here.
+    func tendWaitingNumbers(synced: [String: JSONValue]? = nil) async {
         guard !Self.waitingJobs(orderRows).isEmpty, canMoveJobs, !restoreInProgress,
               let build = source.build, let engine else { return }
         var given: [Order.ID] = [], wrote = false
@@ -112,18 +174,21 @@ extension Shop {
         // What the accounts were waiting for goes now.
         for id in given { await sendHeldInvoice(id) }
         // A write of this app's is sent on its own (`bookChanged`).
-        if !synced, !wrote, Self.numberSync(settingsDict).on { await autoSyncNow() }
+        if synced == nil, !wrote, Self.numberSync(settingsDict).on { await autoSyncNow() }
     }
 
     /// `tendWaitingNumbers` on a book in memory: oldest first, as numbers are given on arrival.
-    nonisolated static func tend(_ book: inout [String: JSONValue], engine: KhaytEngine, synced: Bool, now: Date,
+    nonisolated static func tend(_ book: inout [String: JSONValue], engine: KhaytEngine, synced cloud: [String: JSONValue]?, now: Date,
                                  computer: String = linkedComputerId(), sync: NumberWait.Sync? = nil)
     async throws -> (given: [String], wrote: Bool) {
         var log = rows(book, "printLog")
         var given: [String] = [], wrote = false
+        let there = cloud.map(jobsById) ?? [:]
         for i in log.indices.reversed() {
             guard case .object(let o) = log[i], o["pendingNumber"] == .bool(true) else { continue }
             let settings = Self.settings(book)
+            // "A send went through" is not "this claim went up": the cloud's own copy says it.
+            let synced = InvoiceNumberOwed.idKey(o).flatMap { there[$0] }.map { !NumberWait.markMissing(in: $0, of: o) } ?? false
             let out = try await askForInvoiceNumber(.waited, order: log[i], settings: settings, orders: log,
                                                     clients: rows(book, "clients"), engine: engine, computer: computer,
                                                     now: now, synced: synced, sync: sync)

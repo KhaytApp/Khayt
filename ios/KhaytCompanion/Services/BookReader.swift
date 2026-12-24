@@ -163,9 +163,17 @@ actor BookReader {
 
     @discardableResult
     func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Set<String> {
+        try await adoptNamingMoney(upstream, scope: scope).lost
+    }
+
+    /// `adopt`, and the payments and refunds that waited here as the book was
+    /// swapped: the swap prunes the journal, so nobody can read them after it
+    /// (Fable, #3597 F1).
+    func adoptNamingMoney(_ upstream: [String: JSONValue],
+                          scope: BookScope.Taken?) async throws -> (lost: Set<String>, money: MoneyWaiting) {
         guard book.exists else {
             try book.replace(with: upstream, scope: scope)
-            return []
+            return ([], MoneyWaiting())
         }
         try await healSyncNotes()
         let baseline: [String: JSONValue]
@@ -192,12 +200,16 @@ actor BookReader {
             // An edit handed to the owner stays as this phone has it, whatever
             // the Mac's copy now says, until the owner's decision clears it.
             merged = ImportHold.keep(merged, local: local, held: held)
+            let gaveWay = Self.qrGivesWay(Self.sentKeys(of: outbox), local: local, baseline: baseline,
+                                          upstream: upstream, held: ImportHold.heldKeys(held))
+            merged = ImportHold.overlay(merged, from: upstream, keys: gaveWay)
             // An unsent edit the fold kept over a DIFFERENT incoming copy at
             // the same rev stays pending (sync audit P1a).
             merged = Self.keepConflicts(merged, upstream: upstream, local: local, edited: Self.sentKeys(of: outbox))
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
             let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
+                .filter { !gaveWay.contains($0.key) }
             // With no baseline every record looks edited: only the records
             // this phone noted as edited are counted (#2914 N1).
             let only = Self.countable(baseline: baseline, held: try book.baseRevs())
@@ -209,9 +221,12 @@ actor BookReader {
             // The notes and the baseline FIRST, then the book (sync audit
             // P2-4), kill-safe: put back if the swap does not land, and at the
             // next sync if the process dies between (`swapWithBaseline`).
+            // The money is read just before: anything written after `local`
+            // was read fails the swap, so these are all of `local`'s.
+            let money = MoneyWaiting.read(book, baseline: baseline)
             if try book.swapWithBaseline(from: local, to: merged, baseline: upstream, notes: revs) {
                 book.writeScope(scope)
-                return lost
+                return (lost, money)
             }
         }
         throw CompanionBook.Failure.busy
@@ -246,6 +261,31 @@ actor BookReader {
             out = ImportHold.overlay(out, from: [collection: .array([.object(mine)])], keys: [key])
         }
         return out
+    }
+
+    /// The phone's whole change to a job is the tax QR it kept: no person
+    /// made it, so when the computer's copy stands instead nothing is said.
+    nonisolated static func onlyTaxQr(_ mine: [String: JSONValue], from was: [String: JSONValue]) -> Bool {
+        func bare(_ r: [String: JSONValue]) -> [String: JSONValue] {
+            var o = r
+            for k in ["rev", "updatedAt", "invoiceQr"] { o[k] = nil }
+            return o
+        }
+        return mine["invoiceQr"] != was["invoiceQr"] && bare(mine) == bare(was)
+    }
+
+    /// The jobs waiting here with only a kept tax QR, whose incoming copy
+    /// changed too: that copy is taken, before `keepConflicts` would hold the
+    /// phone's and have it refused. The next paper shared keeps its QR again.
+    nonisolated static func qrGivesWay(_ edited: Set<String>, local: [String: JSONValue],
+                                       baseline: [String: JSONValue], upstream: [String: JSONValue],
+                                       held: Set<String>) -> Set<String> {
+        edited.subtracting(held).filter { key in
+            guard let mine = ImportHold.row(local, key), let was = ImportHold.row(baseline, key),
+                  onlyTaxQr(mine, from: was), let theirs = ImportHold.row(upstream, key) else { return false }
+            func content(_ r: [String: JSONValue]) -> [String: JSONValue] { var o = r; o["rev"] = nil; o["updatedAt"] = nil; return o }
+            return content(theirs) != content(was)
+        }
     }
 
     nonisolated static func split(_ key: String) -> (String, String)? {
@@ -284,15 +324,17 @@ actor BookReader {
             for case .object(let o) in rows where o["id"] == .string(id) { return o }
             return nil
         }
-        let stamps: Set<String> = ["rev", "updatedAt"]
+        // A tax QR the phone kept is no edit a person made (`onlyTaxQr`).
+        let stamps: Set<String> = ["rev", "updatedAt", "invoiceQr"]
         var lost: Set<String> = []
         for case .object(let d) in outbox.deltas {
             guard case .string(let collection)? = d["collection"], case .object(let sent)? = d["record"],
                   case .string(let id)? = sent["id"] else { continue }
             let key = collection + "/" + id
             if let only, !only.contains(key) { continue }
-            guard let kept = row(result, collection, id) else { lost.insert(key); continue }
             let before = row(baseline, collection, id) ?? [:]
+            if onlyTaxQr(sent, from: before) { continue }
+            guard let kept = row(result, collection, id) else { lost.insert(key); continue }
             let changed = sent.keys.filter { !stamps.contains($0) && sent[$0] != before[$0] }
                 + before.keys.filter { !stamps.contains($0) && sent[$0] == nil }
             if changed.contains(where: { sent[$0] != kept[$0] }) { lost.insert(key) }
@@ -885,6 +927,11 @@ actor BookReader {
                         return !(t["collection"] == .string(collection) && t["id"] == .string(id))
                     })
                 }
+                // Quiet only when the copy replaced, as it is NOW, holds nothing
+                // of a person's either: a payment recorded while the book was
+                // coming down is not in `mine` (Fable, #3595 T1).
+                if let mine, let was = row(baseline), Self.onlyTaxQr(mine, from: was),
+                   now == pulled || now.map({ Self.onlyTaxQr($0, from: was) }) == true { continue }
                 dropped.append(Dropped(key: key, name: Self.recordName(collection, mine ?? pulled ?? row(baseline), id: id),
                                        deleted: gone))
             }
@@ -923,6 +970,8 @@ actor BookReader {
         return parts.isEmpty ? id : parts.joined(separator: " · ")
     }
 
+    /// The rev each edit started from: noted before, else the baseline's. None for a record the
+    /// baseline never had: this phone made it.
     nonisolated static func baseRevs(of outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                      held: [String: Double]) -> [String: Double] {
         var out: [String: Double] = [:]
@@ -932,7 +981,10 @@ actor BookReader {
             if let rev = held[key] { out[key] = rev; continue }
             guard case .array(let rows)? = baseline[collection] else { continue }
             for case .object(let row) in rows where row["id"] == .string(id) {
-                if case .number(let rev)? = row["rev"], rev.isFinite { out[key] = rev }
+                // A record saved before records had a rev is at 0, as `lib/sync.js revOf` reads it. Left
+                // unnoted, its edit took the base from the copy the next pull brought, looked made
+                // from it, and replaced it (a payment the computer took).
+                if case .number(let rev)? = row["rev"], rev.isFinite, rev > 0 { out[key] = rev } else { out[key] = 0 }
                 break
             }
         }

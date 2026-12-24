@@ -594,6 +594,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (navOpBtn) navOpBtn.style.display = settings.operatorLockEnabled ? 'inline-flex' : 'none';
 
   initAppShell();
+  if (typeof maybeShowZatcaOffNotice === 'function') maybeShowZatcaOffNotice().catch((e) => console.error('ZATCA notice:', e));
   // Tracking pages a full customer erase is still taking down: at launch, then
   // every ten minutes, until the cloud has said yes to each (clients.js).
   if (typeof runPortalTakedowns === 'function') {

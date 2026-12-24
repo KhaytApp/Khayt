@@ -78,8 +78,8 @@ extension SyncLosses {
         let done = Set(review.reviewed)
         var notice: SyncLossNotice?
         for file in keptFiles(for: storeURL) where !done.contains(file.lastPathComponent) {
-            guard let kept = read(file), !kept.losses.isEmpty else { continue }
-            notice = (notice ?? SyncLossNotice(files: [], losses: [])).adding(kept.losses, file: file)
+            guard let kept = read(file)?.losses.filter({ $0.quiet != true }), !kept.isEmpty else { continue }
+            notice = (notice ?? SyncLossNotice(files: [], losses: [])).adding(kept, file: file)
         }
         return (notice, Set(review.putBack))
     }
@@ -88,7 +88,7 @@ extension SyncLosses {
 extension SyncLossNotice {
     /// The records in it that have not been put back.
     func outstanding(putBack: Set<String>) -> [SyncLoss] {
-        losses.filter { !putBack.contains($0.id) }
+        losses.filter { $0.kind != .overTheirs && !putBack.contains($0.id) }
     }
 }
 
