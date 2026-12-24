@@ -3719,6 +3719,7 @@
   "inv.twice_toast_many": "{n} trabalhos foram numerados em dois computadores. Confira em Configurações › {where}.",
   "inv.twice_sent_accounts": "{other} já foi enviado à sua contabilidade. Corrija lá.",
   "inv.twice_sent_zatca": "{other} já foi informado à ZATCA. Corrija lá.",
+  "inv.twice_paper": "{other} talvez já esteja em um documento que o cliente tem. Verifique isso antes de pressionar OK.",
   "inv.twice_title": "Números de fatura dados duas vezes",
   "inv.twice_hint": "Dois computadores numeraram o mesmo trabalho. Fica o número já usado ou, se não houver, o emitido primeiro; o outro é anulado e nunca é dado de novo, por isso aparece como uma lacuna. Confira e clique em OK.",
   "inv.twice_row": "{kept} fica · {number} anulado",

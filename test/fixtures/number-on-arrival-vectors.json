@@ -552,7 +552,7 @@
     },
     {
       "kind": "merge",
-      "name": "the copy a renumber came from wins on rev (an undo, or a settle elsewhere): the renumber's 0050 is voided as renumbered, never lost",
+      "name": "the copy a renumber came from wins on rev (an edit made before the new number arrived): the renumber's 0050 stands on it",
       "incoming": {
         "id": "PR7",
         "status": "completed",
@@ -586,25 +586,16 @@
         "kept": [
           "PR7"
         ],
-        "settled": [
-          "PR7"
-        ],
+        "settled": [],
         "job": {
           "id": "PR7",
-          "invoiceNumber": "INV-2026-0042",
-          "invoiceNum": "INV-2026-0042",
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
           "numberedOnArrival": true,
           "issueDate": "2026-12-20",
           "issuedAt": "2026-12-20T08:00:00.000Z",
           "numberedBy": "compB",
-          "voidedNumbers": [
-            {
-              "number": "INV-2026-0050",
-              "reason": "renumbered",
-              "by": "compB",
-              "issuedAt": "2026-12-20T08:00:00.000Z"
-            }
-          ]
+          "renumberedFrom": "INV-2026-0042"
         }
       }
     },
@@ -660,25 +651,16 @@
         "kept": [
           "PR7"
         ],
-        "settled": [
-          "PR7"
-        ],
+        "settled": [],
         "job": {
           "id": "PR7",
-          "invoiceNumber": "INV-2026-0042",
-          "invoiceNum": "INV-2026-0042",
+          "invoiceNumber": "INV-2026-0050",
+          "invoiceNum": "INV-2026-0050",
           "numberedOnArrival": true,
           "issueDate": "2026-12-20",
           "issuedAt": "2026-12-20T08:00:00.000Z",
           "numberedBy": "compB",
-          "voidedNumbers": [
-            {
-              "number": "INV-2026-0050",
-              "reason": "renumbered",
-              "by": "compB",
-              "issuedAt": "2026-12-20T08:00:00.000Z"
-            }
-          ]
+          "renumberedFrom": "INV-2026-0042"
         }
       }
     },

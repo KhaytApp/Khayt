@@ -3719,6 +3719,7 @@
   "inv.twice_toast_many": "{n} Aufträge wurden auf zwei Computern nummeriert. Prüfen Sie sie unter Einstellungen › {where}.",
   "inv.twice_sent_accounts": "{other} wurde bereits an Ihre Buchhaltung gesendet. Korrigieren Sie es dort.",
   "inv.twice_sent_zatca": "{other} wurde bereits an ZATCA gemeldet. Korrigieren Sie es dort.",
+  "inv.twice_paper": "{other} steht vielleicht schon auf einem Beleg, den der Kunde hat. Prüfen Sie das, bevor Sie auf „OK“ drücken.",
   "inv.twice_title": "Rechnungsnummern doppelt vergeben",
   "inv.twice_hint": "Zwei Computer haben denselben Auftrag nummeriert. Es gilt die bereits verwendete Nummer, sonst die zuerst vergebene; die andere ist ungültig und wird nie wieder vergeben, daher erscheint sie als Lücke. Prüfen und dann OK drücken.",
   "inv.twice_row": "{kept} gilt · {number} ungültig",

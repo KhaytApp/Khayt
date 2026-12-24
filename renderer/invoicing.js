@@ -649,7 +649,7 @@ function numberedTwiceText(ids) {
   if (!rows.length) return '';
   const first = rows.length === 1 ? t('inv.twice_toast', { number: rows[0].kept, other: rows[0].number })
     : t('inv.twice_toast_many', { n: new Set(rows.map((r) => String(r.id))).size, where: t('set.inv_num_title') });
-  return [first, ...rows.map(voidedSentText).filter(Boolean).slice(0, 3)].join(' ');
+  return [first, ...rows.map(voidedSentText).filter(Boolean).slice(0, 3), rows.length === 1 ? t('inv.twice_paper', { other: rows[0].number }) : ''].filter(Boolean).join(' ');
 }
 function renderVoidedBlock() {
   const host = typeof document !== 'undefined' ? document.querySelector('#invVoidedBlock') : null;
@@ -662,7 +662,7 @@ function renderVoidedBlock() {
   // The adopt block's look (renderer/css/invoice-adopt.css): the same section, the same rows.
   const rowHtml = rows.map((r, i) => {
     const btn = !refused ? html`<button class="btn small ghost" data-act="inv-voided-ok" data-i="${String(i)}">${t('inv.twice_ok')}</button>` : '';
-    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${t('inv.twice_row', { kept: r.kept, number: r.number })}</div>${voidedSentText(r) ? html`<div class="inv-adopt-sub">${voidedSentText(r)}</div>` : ''}</div>${btn}</div>`;
+    return html`<div class="inv-adopt-row"><div class="inv-adopt-what"><div class="inv-adopt-name">${t('inv.twice_row', { kept: r.kept, number: r.number })}</div><div class="inv-adopt-sub">${[voidedSentText(r), t('inv.twice_paper', { other: r.number })].filter(Boolean).join(' ')}</div></div>${btn}</div>`;
   });
   host.innerHTML = html`
     <div class="inv-adopt">

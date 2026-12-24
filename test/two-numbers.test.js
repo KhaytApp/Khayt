@@ -131,8 +131,28 @@ test('the notice names the number that stands and the void one, and where the vo
   const box = { printLog: [job('A'), job('B', { used: true, accounts: true, zatca: true })], OrderNew: () => require('../lib/order-new.js'),
     t: (k, p) => `${k}(${Object.values(p || {}).join(',')})`, Set };
   vm.runInNewContext(`${cut('function voidedSentText(')}${cut('function numberedTwiceText(')}this.say = (...ids) => numberedTwiceText(new Set(ids));`, box);
-  assert.equal(box.say('A'), 'inv.twice_toast(A-1,A-2)');
-  assert.equal(box.say('B'), 'inv.twice_toast(B-1,B-2) inv.twice_sent_accounts(B-2) inv.twice_sent_zatca(B-2)');
+  assert.equal(box.say('A'), 'inv.twice_toast(A-1,A-2) inv.twice_paper(A-2)');
+  assert.equal(box.say('B'), 'inv.twice_toast(B-1,B-2) inv.twice_sent_accounts(B-2) inv.twice_sent_zatca(B-2) inv.twice_paper(B-2)');
   assert.equal(box.say('A', 'B'), 'inv.twice_toast_many(2,set.inv_num_title()) inv.twice_sent_accounts(B-2) inv.twice_sent_zatca(B-2)');
   assert.equal(box.say('C'), '');
+});
+
+test('a new number undone leaves the withdrawn one voided and seen; a copy that still has it does not bring it back', () => {
+  const settings = { invPrefix: 'INV', invNumPrefix: 'INV', invNumYear: 2026, invNumNext: 12 };
+  const was = { id: 'J', status: 'pending', jobNumber: 'INV-2026-0010', invoiceNumber: 'INV-2026-0010', invoiceNum: 'INV-2026-0010', issuedAt: '2026-12-24T09:00:00.000Z', numberedBy: 'pc-b' };
+  const o = JSON.parse(JSON.stringify(was));
+  const before = N.renumberSnapshot(o, settings);
+  const gave = N.renumber(o, settings, [o], 2026, []);
+  const after = N.renumberSnapshot(o, settings), sentOn = JSON.parse(JSON.stringify(o));
+  assert.notEqual(gave, 'INV-2026-0010');
+  N.undoRenumber(o, settings, before, after);
+  assert.equal(o.invoiceNumber, 'INV-2026-0010');
+  assert.deepEqual(o.voidedNumbers, [{ number: gave, reason: 'renumbered', ok: true }]);
+  for (const [log, held, incoming] of [[[JSON.parse(JSON.stringify(sentOn))], [o], [sentOn]], [[JSON.parse(JSON.stringify(o))], [sentOn], [o]]]) {
+    const settled = [];
+    N.keepNumbers(log, held, { incoming, settled });
+    assert.equal(log[0].invoiceNumber, 'INV-2026-0010');
+    assert.deepEqual(settled, []);
+    assert.equal(N.voidedToCheck(log).length, 0);
+  }
 });

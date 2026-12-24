@@ -3718,6 +3718,7 @@
   "inv.twice_toast_many": "{n} iş iki bilgisayarda numaralandırıldı. Ayarlar › {where} bölümünden kontrol edin.",
   "inv.twice_sent_accounts": "{other} muhasebenize zaten gönderildi. Orada düzeltin.",
   "inv.twice_sent_zatca": "{other} ZATCA’ya zaten bildirildi. Orada düzeltin.",
+  "inv.twice_paper": "{other} müşterinin elindeki bir belgede yer alıyor olabilir. Tamam'a basmadan önce kontrol edin.",
   "inv.twice_title": "İki kez verilen fatura numaraları",
   "inv.twice_hint": "İki bilgisayar aynı işi numaralandırdı. Kullanılmış olan numara, yoksa ilk verilen geçerlidir; diğeri iptal edilir ve bir daha verilmez, bu yüzden boşluk olarak görünür. Kontrol edip Tamam'a basın.",
   "inv.twice_row": "{kept} geçerli · {number} iptal",

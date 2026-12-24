@@ -3718,6 +3718,7 @@
   "inv.twice_toast_many": "{n} trabajos se numeraron en dos ordenadores. Revísalos en Ajustes › {where}.",
   "inv.twice_sent_accounts": "{other} ya se envió a tu contabilidad. Corrígelo allí.",
   "inv.twice_sent_zatca": "{other} ya se comunicó a ZATCA. Corrígelo allí.",
+  "inv.twice_paper": "Puede que {other} ya figure en un documento que tiene el cliente. Compruébelo antes de pulsar «Aceptar».",
   "inv.twice_title": "Números de factura dados dos veces",
   "inv.twice_hint": "Dos ordenadores numeraron el mismo trabajo. Queda el número ya usado o, si no, el emitido primero; el otro se anula y no se vuelve a dar, por eso aparece como un hueco. Revísalo y pulsa Aceptar.",
   "inv.twice_row": "{kept} queda · {number} anulado",
