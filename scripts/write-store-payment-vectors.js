@@ -145,7 +145,8 @@ const answers = [
 const ACTS = ['pay_link', 'reminder', 'webhook', 'invoice', 'auto', 'follow_up', 'auto_follow_up', 'statement'];
 const all = (f) => Object.fromEntries(ACTS.map((a) => [a, f(a)]));
 const free = all(() => ['allow', '']);
-const byState = (state) => all((a) => (['auto', 'auto_follow_up', 'statement'].includes(a) ? ['refuse', 'pay.store_state_' + state] : ['ask', 'store.ask_' + state]));
+const byState = (state) => all((a) => (['auto', 'auto_follow_up', 'statement'].includes(a) ? ['refuse', 'pay.store_state_' + state]
+  : a === 'follow_up' && ['refunded', 'cancelled'].includes(state) ? ['refuse', 'store.follow_up_gone'] : ['ask', 'store.ask_' + state]));
 const waiting = (state) => all((a) => (['auto', 'auto_follow_up', 'statement'].includes(a) ? ['refuse', state === 'paid' ? 'pay.store_unknown' : 'pay.store_reserved']
   : a === 'invoice' ? (state === 'paid' ? ['refuse', 'store.invoice_first'] : ['ask', 'store.ask_reserved'])
     : ['refuse', state === 'paid' ? 'store.paid_hint' : 'store.reserved_hint']));

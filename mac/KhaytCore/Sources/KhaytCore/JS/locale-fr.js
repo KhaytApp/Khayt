@@ -7755,6 +7755,7 @@
   "store.ask_go": "Demander quand même",
   "store.invoice_first": "Enregistrez d’abord ce qui a été payé sur la boutique, puis partagez la facture.",
   "store.follow_up_paid": "Cette commande est déjà payée : il n’y a pas de devis à relancer.",
+  "store.follow_up_gone": "La boutique indique que cette commande a été remboursée ou annulée : il n’y a pas de devis à relancer.",
   "store.batch_left_out": "Laissées de côté, car leur paiement sur la boutique doit d’abord être vérifié : {ids}. Ouvrez chaque commande pour partager sa facture.",
   "store.unknown": "La boutique a donné un état de paiement que Khayt ne connaît pas. Vérifiez-y la commande avant de commencer.",
   "pay.store_state_partly_paid": "Payée en partie sur la boutique",

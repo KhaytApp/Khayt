@@ -7755,6 +7755,7 @@
   "store.ask_go": "Trotzdem verlangen",
   "store.invoice_first": "Erfassen Sie zuerst, was im Shop bezahlt wurde, und geben Sie dann die Rechnung weiter.",
   "store.follow_up_paid": "Dieser Auftrag ist bereits bezahlt, es gibt also kein Angebot nachzufassen.",
+  "store.follow_up_gone": "Laut Shop wurde diese Bestellung erstattet oder storniert, es gibt also kein Angebot nachzufassen.",
   "store.batch_left_out": "Ausgelassen, weil die Zahlung im Shop erst geprüft werden muss: {ids}. Öffnen Sie jeden Auftrag, um seine Rechnung weiterzugeben.",
   "store.unknown": "Der Shop meldet einen Zahlungsstatus, den Khayt nicht kennt. Prüfen Sie die Bestellung dort, bevor Sie anfangen.",
   "pay.store_state_partly_paid": "Im Shop teilweise bezahlt",

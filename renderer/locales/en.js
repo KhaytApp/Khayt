@@ -7756,6 +7756,7 @@
   "store.ask_go": "Ask anyway",
   "store.invoice_first": "Record what was paid at the store first, then share the invoice.",
   "store.follow_up_paid": "This order is already paid, so there’s no quote to follow up on.",
+  "store.follow_up_gone": "The store says this order was refunded or cancelled, so there’s no quote to follow up on.",
   "store.batch_left_out": "Left out, because their payment at the store has to be checked first: {ids}. Open each job to share its invoice.",
   "store.unknown": "The store gave a payment status Khayt doesn’t know. Check the order there before you start it.",
   "pay.store_state_partly_paid": "Partly paid at the store",

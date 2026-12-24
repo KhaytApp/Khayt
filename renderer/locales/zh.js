@@ -7755,6 +7755,7 @@
   "store.ask_go": "仍要收取",
   "store.invoice_first": "请先记录在商店支付的金额，再分享发票。",
   "store.follow_up_paid": "此订单已付款，无需再跟进报价。",
+  "store.follow_up_gone": "商店显示此订单已退款或取消，无需再跟进报价。",
   "store.batch_left_out": "以下订单需先在商店核对付款，因此未导出：{ids}。请逐个打开订单来分享发票。",
   "store.unknown": "商店提供了 Khayt 无法识别的付款状态。开始制作前，请先在商店核对订单。",
   "pay.store_state_partly_paid": "已在商店部分付款",

@@ -3476,8 +3476,8 @@
      "pay.store_state_refunded"
     ],
     "follow_up": [
-     "ask",
-     "store.ask_refunded"
+     "refuse",
+     "store.follow_up_gone"
     ],
     "auto_follow_up": [
      "refuse",
@@ -3528,8 +3528,8 @@
      "pay.store_state_cancelled"
     ],
     "follow_up": [
-     "ask",
-     "store.ask_cancelled"
+     "refuse",
+     "store.follow_up_gone"
     ],
     "auto_follow_up": [
      "refuse",
