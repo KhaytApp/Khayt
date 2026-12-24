@@ -114,6 +114,12 @@ enum NeedsYou {
         Summary(shown: Array(rows.prefix(limit)), more: max(0, rows.count - limit))
     }
 
+    /// The jobs the icon's number counts: every open one but those on hold. Today and `ShopBadge`
+    /// both ask here, or the icon would say 1 over a Today that says nothing.
+    static func counted(_ jobs: [QueueOrder]) -> [QueueOrder] {
+        jobs.filter { $0.status != OrderStatus.on_hold.rawValue }
+    }
+
     static func summary(queue: [QueueOrder], spools: [InventorySpool],
                         waiting: [WaitingListItem], quotes: [OrderLogEntry]? = nil) -> Summary {
         fold(rows(queue: queue, spools: spools, waiting: waiting, quotes: quotes))
