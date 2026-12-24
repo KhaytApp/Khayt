@@ -4609,7 +4609,6 @@
  "mac.rc_new_price": "Nouveau prix",
  "mac.rc_terms": "La remise, l’urgence, la livraison et les frais en plus restent tels quels.",
  "mac.rc_typed_dropped": "Le prix saisi est retiré et la modification est notée dans l’historique du travail.",
- "mac.rc_rates_filled": "Certains tarifs n’étaient pas enregistrés pour {parts} ; les tarifs du jour ont été utilisés.",
  "mac.rc_use": "Utiliser {price}",
  "mac.rc_keep": "Garder {price}",
  "mac.rc_seen_title": "Le client a vu {price}.",

@@ -504,7 +504,7 @@ struct JobSheet: View {
     }
 
     private func readKeptHint() async {
-        guard case .ready(_, let was, let now, let used)? = await shop.previewReprice(subject.id, marginPct: nil),
+        guard case .ready(_, let was, let now, let used, _)? = await shop.previewReprice(subject.id, marginPct: nil),
               let used else { keptHint = nil; return }
         keptHint = shop.words.callIt("mac.rc_kept_hint", [
             "kept": .string(Money.text(was, currency)), "price": .string(Money.text(now, currency)),
@@ -598,9 +598,11 @@ struct JobSheet: View {
                                        printing: job?.status == "printing")
         if partsChanged {
             let costed = await shop.costedPartsForSave(subject.id, drafts: parts,
-                                                       clientId: form.customerId.isEmpty ? nil : form.customerId)
+                                                       clientId: form.customerId.isEmpty ? nil : form.customerId,
+                                                       priceTyped: shop.standsWithoutCosts(subject.id, save.fields))
             save.parts = costed.parts
             save.notCosted = costed.notCosted
+            save.unpricedSpools = costed.unpricedSpools
         }
         save.keepPrice = keepPrice
         save.priceSeenOk = priceSeenOk

@@ -170,10 +170,7 @@ struct ProductSheet: View {
             o["printTime"] = .number(max(0, TypedNumber.parse(hours) ?? 0))
             o["qty"] = .number(Double(max(1, qty)))
             if let spoolId, let spool = spools.first(where: { $0.id == spoolId }) {
-                o["filamentId"] = .string(spool.id)
-                o["material"] = .string(spool.material)
-                o["spoolCost"] = .number(spool.jobCost(reclaimsTax: reclaimsTax))
-                o["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+                CalculatorPart.put(spool.costing(reclaimsTax: reclaimsTax), on: &o, was: raw)
             } else if spoolId == nil, !(Shop.plainString(raw["filamentId"]) ?? "").isEmpty {
                 // The shop took the filament off: the part is not made of it any more.
                 // ONLY then. A part that never named a spool — typed in the
@@ -829,7 +826,11 @@ struct ProductSheet: View {
             // WHY IT COSTS THAT, not just what. A price with no working shown
             // is a number a shop cannot argue with when a customer does.
             if let pricing {
-                if pricing.parts == 0 {
+                if rule.override == nil, let missing = shop.noFilamentPriceLine(
+                    parts: effectiveParts.map { $0.record(spools: shop.spools, reclaimsTax: shop.reclaimsTax) }) {
+                    Text(missing).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if pricing.parts == 0 {
                     Text(shop.words.callIt("mac.no_parts_no_price"))
                         .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
                         .fixedSize(horizontal: false, vertical: true)

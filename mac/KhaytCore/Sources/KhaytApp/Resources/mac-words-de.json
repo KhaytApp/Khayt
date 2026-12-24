@@ -4609,7 +4609,6 @@
  "mac.rc_new_price": "Neuer Preis",
  "mac.rc_terms": "Rabatt, Eilzuschlag, Versand und Zusatzkosten bleiben, wie sie sind.",
  "mac.rc_typed_dropped": "Der eingegebene Preis entfällt, und die Änderung steht im Verlauf des Auftrags.",
- "mac.rc_rates_filled": "Für {parts} waren nicht alle Sätze gespeichert, daher wurden die heutigen Sätze verwendet.",
  "mac.rc_use": "{price} verwenden",
  "mac.rc_keep": "{price} behalten",
  "mac.rc_seen_title": "Der Kunde hat {price} gesehen.",

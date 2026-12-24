@@ -4609,7 +4609,6 @@
  "mac.rc_new_price": "Precio nuevo",
  "mac.rc_terms": "El descuento, la urgencia, el envío y los cargos extra quedan como están.",
  "mac.rc_typed_dropped": "El precio escrito se quita y el cambio queda en el historial del trabajo.",
- "mac.rc_rates_filled": "Faltaban tarifas guardadas para {parts}, así que se usaron las tarifas de hoy.",
  "mac.rc_use": "Usar {price}",
  "mac.rc_keep": "Mantener {price}",
  "mac.rc_seen_title": "El cliente ha visto {price}.",

@@ -37,7 +37,7 @@ struct RecalculateSheet: View {
                 Text(shop.words.callIt("mac.rc_markup_note")).font(TypeScale.caption()).foregroundStyle(.secondary)
             }
             switch preview {
-            case .ready(_, let was, let now, _, let filled)?:
+            case .ready(_, let was, let now, _, let notes)?:
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                     // The repriced job's cost (Figma 174:235) by the shared
                     // rule, in the JOB's currency: `Shop.repriceCost`.
@@ -56,8 +56,9 @@ struct RecalculateSheet: View {
                         Text(Money.text(now, currency)).monospacedDigit().fontWeight(.semibold)
                     }
                 }
-                if !filled.isEmpty {
-                    Text(shop.words.callIt("mac.rc_rates_filled", ["parts": .string(Self.named(filled, words: shop.words))]))
+                ForEach([("js.reprice_rates", notes.ratesFilled), ("js.reprice_kept", notes.costKept)].filter { !$0.1.isEmpty },
+                        id: \.0) { key, parts in
+                    Text(shop.words.callIt(key, ["parts": .string(Self.named(parts, words: shop.words))]))
                         .font(TypeScale.caption()).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(shop.words.callIt("mac.rc_terms")).font(TypeScale.caption()).foregroundStyle(.secondary)

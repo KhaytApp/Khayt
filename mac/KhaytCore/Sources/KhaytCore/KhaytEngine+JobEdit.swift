@@ -76,6 +76,17 @@ extension KhaytEngine {
         public var parts: [String]? = nil
         /// The parts a reprice filled today's rates into: they had none saved.
         public var ratesFilled: [String]? = nil
+        /// The parts a reprice left at their saved cost: no price is known for their filament.
+        public var costKept: [String]? = nil
+    }
+
+    /// What a reprice costs a part again from. Without it nothing is filled in, and an online
+    /// order with pieces off the shelf is refused rather than priced low.
+    public struct RepriceBook: Sendable {
+        public var inventory: [JSONValue], consumables: [JSONValue], products: [JSONValue]
+        public init(inventory: [JSONValue], consumables: [JSONValue], products: [JSONValue]) {
+            self.inventory = inventory; self.consumables = consumables; self.products = products
+        }
     }
 
     /// `applyJobEdit`: customer, name, parts, details and a typed price, ALL
@@ -95,6 +106,7 @@ extension KhaytEngine {
                              milestonesOk: Bool = false,
                              overheadPerHour: Double? = nil,
                              costUncosted: Bool = false,
+                             repriceBook: RepriceBook? = nil,
                              newPartIds: [String] = [], now: Date,
                              editId: String, priceId: String) throws -> JobEditResult {
         try runtime.call2("""
@@ -104,17 +116,20 @@ extension KhaytEngine {
               return { ok: r.ok, reason: r.reason || null, step: r.step || null, changed: !!r.changed, order: o,
                        marginPct: typeof r.marginPct === 'number' ? r.marginPct : null,
                        parts: Array.isArray(r.parts) ? r.parts : null,
-                       ratesFilled: Array.isArray(r.ratesFilled) ? r.ratesFilled : null };
+                       ratesFilled: Array.isArray(r.ratesFilled) ? r.ratesFilled : null,
+                       costKept: Array.isArray(r.costKept) ? r.costKept : null };
             })(ARG0, ARG1, { clients: ARG2, settings: ARG3, keepPrice: ARG4, marginPct: ARG5,
                              ids: ARG6, now: ARG7, id: ARG8, priceId: ARG9, priceSeenOk: ARG10,
                              milestonesOk: ARG11, overheadPerHour: ARG12 === null ? undefined : ARG12,
-                             costUncosted: ARG13 })
+                             costUncosted: ARG13, shelf: ARG14, products: ARG15 })
             """,
             [order, .object(fields), .array(clients), .object(ruleSettings(settings)), .bool(keepPrice),
              marginPct.map(JSONValue.number) ?? .null, .array(newPartIds.map(JSONValue.string)),
              .number(now.timeIntervalSince1970 * 1000), .string(editId), .string(priceId),
              .bool(priceSeenOk), .bool(milestonesOk), overheadPerHour.map(JSONValue.number) ?? .null,
-             .bool(costUncosted)],
+             .bool(costUncosted),
+             repriceBook.map { .object(["inventory": .array($0.inventory), "consumables": .array($0.consumables)]) } ?? .null,
+             repriceBook.map { .array($0.products) } ?? .null],
             as: JobEditResult.self)
     }
 }

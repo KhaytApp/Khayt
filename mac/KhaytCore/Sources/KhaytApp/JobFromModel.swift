@@ -134,8 +134,10 @@ extension CalculatorModel {
     /// costed — there is nothing to quote before then.
     func jobDraft(_ shop: Shop) -> NewJobSheet.Draft? {
         guard let costed, hasInput else { return nil }
-        return Self.jobDraft(input: partInput(shop), costed: costed, qty: qty,
-                             name: filled?.name ?? "", fill: filled, source: figureSource)
+        var draft = Self.jobDraft(input: partInput(shop), costed: costed, qty: qty,
+                                  name: filled?.name ?? "", fill: filled, source: figureSource)
+        if !shop.spoolsWithoutPrice(draft).isEmpty { draft.uncosted = true }
+        return draft
     }
 
     /// The job sheet's opening state for this calculator: its one part, and

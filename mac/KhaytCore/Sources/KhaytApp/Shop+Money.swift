@@ -204,10 +204,7 @@ extension Shop {
                 for (key, value) in rates.fields { row[key] = value }
             }
             if let spoolId = p.spoolId, let spool = spools.first(where: { $0.id == spoolId }) {
-                row["filamentId"] = .string(spool.id)
-                row["material"] = .string(spool.material)
-                row["spoolCost"] = .number(spool.jobCost(reclaimsTax: reclaimsTax))
-                row["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+                CalculatorPart.put(spool.costing(reclaimsTax: reclaimsTax), on: &row, was: p.raw)
             }
             // ── WHAT A PART FROM A MODEL OR THE CALCULATOR BRINGS ─────────
             //
@@ -1308,8 +1305,12 @@ extension Shop {
             : (nil, nil)
         // The new figures beside the old cost would be saved as if they agreed.
         if recost, costed == nil {
-            moveProblem = words.callIt("mac.part_not_costed").replacingOccurrences(
-                of: "{parts}", with: now.name.isEmpty ? words.callIt("mac.a_part") : now.name)
+            let name = now.name.isEmpty ? words.callIt("mac.a_part") : now.name
+            let spools = spoolsWithoutPrice(spoolId: now.spoolId, grams: now.grams,
+                                            raw: rawPart(orderId, partId: partId) ?? [:])
+            moveProblem = spools.isEmpty
+                ? words.callIt("mac.part_not_costed").replacingOccurrences(of: "{parts}", with: name)
+                : noCostText([name], spools: spools)
             return false
         }
 
@@ -1397,6 +1398,7 @@ extension Shop {
          "no_parts": words.callIt("mac.parts_last"),
          "missing": words.callIt("mac.move_gone"),
          "not_costed": words.callIt("mac.part_not_costed"),
+         "no_filament_price": words.callIt("calc.spool_no_price"),
          "unknown": words.callIt("mac.move_refused")]
     }
 
@@ -1533,6 +1535,8 @@ extension Shop {
                       opened: EditPartSheet.Opened?) async -> (spool: Spool?, costed: KhaytEngine.CostedPart?) {
         let spool = Self.partCostSpool(now, opened: opened, raw: raw, spools: spools)
         if let raw, !PartFigures.uncosted([.object(raw)]).isEmpty, !Self.hasFigure(now) { return (spool, nil) }
+        // A spool without a price: no cost, rather than one without the filament.
+        guard spoolsWithoutPrice(spoolId: now.spoolId, grams: now.grams, raw: raw ?? [:]).isEmpty else { return (spool, nil) }
         let costed = await costedPart(spoolId: spool?.id, grams: TypedNumber.parse(now.grams) ?? 0,
                                       hours: TypedNumber.parse(now.hours) ?? 0, qty: now.qty,
                                       extra: raw ?? [:])
@@ -1624,11 +1628,7 @@ extension Shop {
             // choice changed, or a part re-costed at today's price kept the
             // price it was bought at beside a cost that did not use it.
             if let spool {
-                part["filamentId"] = .string(spool.id)
-                part["material"] = .string(spool.material)
-                part["spoolCost"] = .number(spool.jobCost(reclaimsTax: reclaimsTax))
-                // At least one gram: the cost model divides by this.
-                part["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+                CalculatorPart.put(spool.costing(reclaimsTax: reclaimsTax), on: &part, was: part)
             }
             if let costed {
                 // `costed.cost` is ONE piece; `baseCost` is the line, as every
@@ -1666,11 +1666,7 @@ extension Shop {
             part["qty"] = .number(Double(max(1, qty)))
 
             if let spool {
-                part["filamentId"] = .string(spool.id)
-                part["material"] = .string(spool.material)
-                part["spoolCost"] = .number(spool.jobCost(reclaimsTax: reclaimsTax))
-                // At least one gram: the cost model divides by this.
-                part["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+                CalculatorPart.put(spool.costing(reclaimsTax: reclaimsTax), on: &part, was: part)
             }
             if let costed {
                 // `costed.cost` is ONE piece; `baseCost` is the line, as every

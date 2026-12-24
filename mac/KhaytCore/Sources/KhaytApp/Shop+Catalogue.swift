@@ -541,10 +541,7 @@ extension Shop {
         }
         var costedWith: String?
         if part["filamentId"] == nil, let spool = Self.spool(for: part, file: rec, among: spools) {
-            part["filamentId"] = .string(spool.id)
-            part["material"] = .string(spool.material)
-            part["spoolCost"] = .number(spool.jobCost(reclaimsTax: reclaimsTax))
-            part["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+            CalculatorPart.put(spool.costing(reclaimsTax: reclaimsTax), on: &part, was: part)
             costedWith = spool.material
         }
 

@@ -518,6 +518,10 @@ struct NewJobSheet: View {
         rule.override == nil ? Self.uncostedNames(parts + [draft], unnamed: shop.words.callIt("mac.a_part")) : []
     }
 
+    private var withoutCostText: String {
+        shop.noCostText(withoutCost, spools: (parts + [draft]).filter(\.uncosted).flatMap(shop.spoolsWithoutPrice))
+    }
+
     private var cart: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionTitle("mac.parts")
@@ -529,8 +533,7 @@ struct NewJobSheet: View {
                     .foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
             } else if !withoutCost.isEmpty {
-                Text(shop.words.callIt("calc.no_part_cost",
-                                       ["parts": .string(withoutCost.joined(separator: ", "))]))
+                Text(withoutCostText)
                     .font(TypeScale.body())
                     .foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1268,8 +1271,9 @@ struct NewJobSheet: View {
         next.uncosted = false
         next.take(costed)
         // A copied part that still says no price for its filament stays named, not priced without it.
-        if copied, next.cost <= 0 || (!shop.spools.contains { $0.id == next.spoolId }
-            && PartFigures.weighedWithoutFilamentPrice(next.raw.merging(["printWeight": .number(TypedNumber.parse(next.grams) ?? 0)]) { $1 })) {
+        // So does any part made with a spool the book has no price for.
+        if !shop.spoolsWithoutPrice(next).isEmpty || (copied && (next.cost <= 0 || (!shop.spools.contains { $0.id == next.spoolId }
+            && PartFigures.isBare(.object(next.raw.merging(["printWeight": .number(TypedNumber.parse(next.grams) ?? 0)]) { $1 }))))) {
             next.uncosted = true
         }
         // A part added AFTER the customer was chosen takes their agreed price
@@ -1428,7 +1432,7 @@ struct NewJobSheet: View {
         addedOnSave = false
         // No job at the price of the rest, or of labour alone. A typed price is the shop's own.
         guard withoutCost.isEmpty else {
-            problem = shop.words.callIt("calc.no_part_cost", ["parts": .string(withoutCost.joined(separator: ", "))])
+            problem = withoutCostText
             return
         }
         problem = nil

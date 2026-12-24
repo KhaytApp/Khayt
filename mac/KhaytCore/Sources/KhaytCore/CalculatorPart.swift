@@ -78,14 +78,24 @@ public enum CalculatorPart {
         part["printWeight"] = .number(max(0, grams))
         part["printTime"] = .number(max(0, hours))
         part["qty"] = .number(Double(max(1, qty)))
-        if let spool {
-            part["filamentId"] = .string(spool.id)
-            part["material"] = .string(spool.material)
-            part["spoolCost"] = .number(spool.cost ?? 0)
+        if let spool { put(spool, on: &part, was: extra) }
+        return .object(part)
+    }
+
+    /// Choosing `spool` for a part. A spool the book has no price for writes NO filament price: a 0
+    /// there read as free filament, and the part was priced without it. A price the part already says
+    /// for the same spool (`was`, a 0 included) stays then.
+    public static func put(_ spool: Spool, on part: inout [String: JSONValue], was: [String: JSONValue]) {
+        part["filamentId"] = .string(spool.id)
+        part["material"] = .string(spool.material)
+        if let cost = spool.cost, cost.isFinite, cost > 0 {
+            part["spoolCost"] = .number(cost)
             // At least one gram: the cost model divides by this.
             part["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
+        } else {
+            let kept = was["filamentId"] == .string(spool.id) && PartFigures.real(was["spoolCost"]) != nil
+            for key in ["spoolCost", "spoolWeight"] { part[key] = kept ? was[key] : nil }
         }
-        return .object(part)
     }
 
     /// The whole calculator: one line or several, the purge, the pieces.
