@@ -88,7 +88,7 @@ struct SlicerProjectTests {
         let model = dir.appending(path: "part.stl")
         try Self.stl(Self.triangles, at: model)
         let done = await SlicerProject.prepare(model, plan: "stl", machine: Self.machine, process: Self.process,
-                                               filament: Self.filament, engine: engine, outDir: dir)
+                                               filament: Self.filament, plate: "Textured PEI Plate", engine: engine, outDir: dir)
         #expect(done.problem == nil)
         #expect(done.model.lastPathComponent == "khayt-project.3mf")
         let names = try Zip.entries(of: done.model).map(\.name)
@@ -99,6 +99,7 @@ struct SlicerProjectTests {
         #expect(c["from"] == .string("project"))
         #expect(c["printer_settings_id"] == .string("Snapmaker U1 (0.4 nozzle)"))
         #expect(c["layer_height"] == .string("0.2"))
+        #expect(c["curr_bed_type"] == .string("Textured PEI Plate"), "without one the slicer takes its Cool Plate")
         // The mesh is the rule's, for the same triangles as the STL stores them.
         let tris = Self.triangles.map { $0.map { $0.map { Double(Float32($0)) } } }
         let rule = try await engine.slicerProjectModelXml(triangles: tris, centre: [135, 135])
@@ -115,7 +116,7 @@ struct SlicerProjectTests {
                                       ("3D/3dmodel.model", Data("<model/>".utf8)), ("Metadata/plate_1.png", Data([0, 1, 2, 3]))]
         try ZipWrite.archive(kept.map { ZipWrite.Member($0.0, $0.1) }).write(to: plain)
         let done = await SlicerProject.prepare(plain, plan: "add-config", machine: Self.machine, process: Self.process,
-                                               filament: Self.filament, engine: engine, outDir: dir)
+                                               filament: Self.filament, plate: "Textured PEI Plate", engine: engine, outDir: dir)
         #expect(done.problem == nil)
         let entries = try Zip.entries(of: done.model)
         #expect(entries.map(\.name) == kept.map(\.0) + ["Metadata/project_settings.config"])
@@ -136,7 +137,7 @@ struct SlicerProjectTests {
         let obj = dir.appending(path: "p.obj")
         try Data("v 0 0 0".utf8).write(to: obj)
         let said = await SlicerProject.prepare(obj, plan: "unsupported", machine: Self.machine, process: Self.process,
-                                               filament: Self.filament, engine: engine, outDir: dir)
+                                               filament: Self.filament, plate: "Textured PEI Plate", engine: engine, outDir: dir)
         #expect(said.model == obj)
         #expect(said.problem?.contains("STL or a 3MF") == true)
     }
@@ -157,6 +158,39 @@ struct SlicerProjectTests {
         #expect(input.problem == nil, Comment(rawValue: input.problem ?? ""))
         #expect(input.model.lastPathComponent == "khayt-project.3mf")
         print("live project: \(input.model.path)")
+    }
+
+    /// By hand only, as `liveProject`: one project per material for a U1 with that material on head 3,
+    /// and for a U1 that reports no heads, to be sliced by the real slicer.
+    @Test("by hand: each material's project for a U1, with and without heads",
+          .enabled(if: ProcessInfo.processInfo.environment["KHAYT_LIVE_MATERIALS_OUT"] != nil))
+    @MainActor func liveMaterials() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let model = URL(fileURLWithPath: try #require(env["KHAYT_LIVE_SLICE_MODEL"]))
+        let root = URL(fileURLWithPath: try #require(env["KHAYT_LIVE_MATERIALS_OUT"]))
+        let slicer = try SlicerRunTests.slicer("/Applications/Snapmaker Orca.app/Contents/MacOS/Snapmaker_Orca")
+        let engine = try KhaytEngine(), u1 = "Snapmaker U1 (0.4 nozzle)"
+        let words = Words()
+        var templates: [String: String] = [:]
+        for key in KhaytEngine.headCheckKeys { templates[key] = words.callIt(key) }
+        func heads(_ loaded: String, _ job: String) -> SlicerProject.HeadTarget {
+            .init(loaded: [.init(slot: 2, hex: "#FFFFFF", material: loaded)], count: 4, printer: "U1", material: job, lang: "en", templates: templates)
+        }
+        for material in ["PLA", "PETG", "ABS", "ASA", "TPU"] {
+            for (name, target) in [("head", heads(material, material)), ("none", nil)] as [(String, SlicerProject.HeadTarget?)] {
+                let out = root.appending(path: "\(material)-\(name)")
+                try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+                let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: "", model: model, outDir: out,
+                                                       heads: target, jobPrinter: u1, material: material)
+                #expect(!input.stops && input.model.lastPathComponent == "khayt-project.3mf", "\(material) \(name): \(input.key ?? input.said ?? input.problem ?? "")")
+            }
+        }
+        for (job, loaded) in [("PLA", "PETG"), ("Silk", "PLA"), ("Moonstuff", "Moonstuff")] {
+            let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: "", model: model, outDir: root,
+                                                   heads: heads(loaded, job), jobPrinter: u1, material: job)
+            #expect(input.stops)
+            print("live refusal: job \(job), head \(loaded): \(input.said ?? input.key.map { words.callIt($0, input.params) } ?? "-")")
+        }
     }
 
     /// THE GOLDEN TEST. A project is sliced with the plain template, and no

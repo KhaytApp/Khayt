@@ -66,11 +66,16 @@ extension Shop {
                                            ask: ReplacedAsk, engine: KhaytEngine, overridden: [SyncLoss] = [],
                                            giftSweep: Bool, today: String, keepAt: URL) async throws -> CloudMergeOut {
         let before = root
-        let merged = try await engine.mergeFromCloud(local: root, server: server)
-        let losses = overridden + SyncLosses.both(before: before, after: merged.store, server: server,
+        // AGAIN BEFORE EVERY PASS: a merge raises the shared rule's own note of what was agreed to what it just
+        // took. Worked out a second time on the same book, an edit made here no longer counted as one, and
+        // where that pass had anything else to keep, the edit's copy was neither kept nor told (beta.49).
+        let merged = try await engine.mergeFromCloud(local: root, server: server, agreed: ask.baseline.revs)
+        // A model's own readings and a message's reports stay (`ModelReadings`): nobody's work, so neither lost nor told.
+        var store = merged.store
+        ModelReadings.keep(from: before, in: &store)
+        let losses = overridden + SyncLosses.both(before: before, after: store, server: server,
                                                   conflicts: merged.conflicts, ask: ask)
         do { try SyncLosses.keep(losses, at: keepAt) } catch { throw NotKept(losses: losses, why: error) }
-        var store = merged.store
         // INVOICE NUMBERS (Dev Hub, Dec 18; `numberArrivals`): the merge kept every number the
         // book held (write-once); a phone's job naming THIS Mac is numbered here, on arrival,
         // and each kept or given number is stamped so it goes on up to the cloud.
@@ -209,7 +214,7 @@ extension SyncLosses {
                 // Another job under the same id (`id_collision`) is filed beside this one, not lost.
                 if c == "printLog", differentJob(mine, sent) { return }
                 let theirs = ReplacedByOurs.unmasked(sent, with: mine)
-                guard theirs != mine, now[key] != nil else { return }
+                guard theirs != mine, now[key] != nil, !ModelReadings.only(mine, theirs, in: c) else { return }
                 let took = BookRecords.rev(theirs) > BookRecords.rev(mine)
                     || (BookRecords.rev(theirs) == BookRecords.rev(mine)
                         && !ReplacedByOurs.winsTie(ours: mine, theirs: theirs, collection: c))
@@ -289,9 +294,7 @@ extension SyncLosses {
 
     /// The edits whose copies are already on disk. The files ARE the record of what was said.
     static func keptKeys(for storeURL: URL) -> Set<String> {
-        var out = Set<String>()
-        for file in keptFiles(for: storeURL) { for l in read(file)?.losses ?? [] { if let k = l.key { out.insert(k) } } }
-        return out
+        keptFiles(for: storeURL).reduce(into: []) { $0.formUnion(KeptLosses.of($1).keys) }
     }
 }
 

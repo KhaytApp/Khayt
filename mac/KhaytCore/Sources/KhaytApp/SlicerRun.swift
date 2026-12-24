@@ -207,34 +207,48 @@ enum SlicerRun {
     /// Every decision is the shared rule's: which family, whether the default
     /// arguments run, whether the model needs presets, where the slicer keeps
     /// them, which to take, what the project holds. This sequences them and
-    /// does the file I/O. The model itself comes back when nothing is needed or
-    /// nothing can be done (a slice is still attempted), with the reason.
+    /// does the file I/O. The model itself comes back when nothing is needed. When
+    /// settings are needed and none could be put in, it `stops`, with the reason.
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
                            outDir: URL, heads: SlicerProject.HeadTarget? = nil,
-                           jobPrinter: String? = nil) async -> SlicerProject.Prepared {
+                           jobPrinter: String? = nil, material: String? = nil,
+                           home: String = FileManager.default.homeDirectoryForCurrentUser.path) async -> SlicerProject.Prepared {
         let asIs = SlicerProject.Prepared(model: model, problem: nil)
-        guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
-              (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
-        else { return asIs }
         let zipped = model.pathExtension.lowercased() == "3mf" ? (try? Zip.entries(of: model)) : nil
         let entries = zipped?.map(\.name)
         // A project's own settings, to tell one this slicer will refuse
         // (`foreignProject`): a BambuStudio project for a U1 with an H2D process.
         let config = Self.projectConfig(model, entries: zipped)
-        let foreign = (try? await engine.foreignProject(config)) == true
-        guard (try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)) == true,
-              let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
-        else { return asIs }
-        if plan == "unsupported" {
-            return SlicerProject.Prepared(model: model, problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.")
+        // For a Bambu, only a project Bambu Studio saved itself (`BambuSliceStop`), whatever the shop's own
+        // arguments and whoever signed the file. Asked again once the printer is chosen. Settings nobody could
+        // read count as none.
+        let asked = try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)
+        let needs = asked != false || config == nil
+        let application = needs ? "" : zipped.map { Self.application(model, entries: $0) } ?? ""
+        func bambu(_ printers: [String]) -> SlicerProject.Prepared? {
+            BambuSliceStop.reason(slicer: slicer.path, args: template, needsSettings: needs,
+                                  printers: printers + [jobPrinter ?? ""], application: application)
+                .map { SlicerProject.Prepared(model: model, problem: nil, stops: true, key: $0.key) }
         }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        if let stop = bambu([]) { return stop }
+        guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
+              (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
+        else { return asIs }
+        // Settings are needed from here on: without them the slicer would use its own defaults, for no
+        // printer the shop has and on a cool plate. So nothing below slices the bare model (Dec 24).
+        guard asked != false else { return asIs }
+        let foreign = (try? await engine.foreignProject(config)) == true
+        guard let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
+        else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
+        if plan == "unsupported" {
+            return SlicerProject.Prepared(model: model, problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.", stops: true)
+        }
         var isDir: ObjCBool = false
         guard let roots = (try? await engine.presetRoots(slicer: slicer.path, home: home))?
             .first(where: { FileManager.default.fileExists(atPath: $0.dir, isDirectory: &isDir) && isDir.boolValue })
         else {
-            return SlicerProject.Prepared(model: model, problem: "Open the slicer once and pick your printer, so Khayt can use its settings.")
+            return SlicerProject.Prepared(model: model, problem: "Open the slicer once and pick your printer, so Khayt can use its settings.", stops: true, key: "slicer.no_profiles")
         }
         let conf = (try? String(contentsOfFile: roots.confFile, encoding: .utf8)) ?? ""
         // ── EACH FILAMENT ON A HEAD THAT HOLDS IT ────────────────────────
@@ -250,14 +264,14 @@ enum SlicerRun {
         var moved: String? = nil
         if let heads, ["add-config", "replace-config", "stl"].contains(plan) {
             let settingsXml = zipped.flatMap { Self.member(model, entries: $0, name: SlicerProject.modelSettingsMember) }
+            // No settings, or settings that name none: the first filament (`usedFilaments`).
+            let used = (try? await engine.usedFilaments(modelSettings: settingsXml ?? "")) ?? [0]
             var filaments: [KhaytEngine.ProjectFilament] = []
             if plan == "replace-config", let config,
                let all = try? await engine.projectFilaments(config), !all.isEmpty {
-                let used = (try? await engine.usedFilaments(modelSettings: settingsXml ?? "")) ?? [0]
                 filaments = all.filter { used.contains($0.index) }
             }
             if filaments.isEmpty {
-                let used = settingsXml == nil ? [0] : ((try? await engine.usedFilaments(modelSettings: settingsXml ?? "")) ?? [0])
                 filaments = used.map { .init(index: $0, type: heads.material ?? "PLA", colour: "", preset: "") }
             }
             let painted = zipped.map { Self.painted(model, entries: $0) } ?? false
@@ -266,6 +280,13 @@ enum SlicerRun {
                                                           printer: heads.printer)
             else { return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: "") }
             guard check.ok, let map = check.map else {
+                // "Load it, then send again" is no help for a name that says no material ("Silk").
+                if let odd = check.map?.problems.first(where: { $0.code == "no-type" }),
+                   let type = filaments.first(where: { $0.index == odd.index })?.type.trimmingCharacters(in: .whitespaces),
+                   !type.isEmpty, SliceMaterial.kind(type).isEmpty {
+                    return SlicerProject.Prepared(model: model, problem: nil, stops: true, key: "slicer.no_material_profile",
+                                                  params: ["material": .string(type), "printer": .string(heads.printer)])
+                }
                 return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: check.said)
             }
             let slots = (try? await engine.headSlots(map.assign, count: heads.count)) ?? []
@@ -288,6 +309,25 @@ enum SlicerRun {
             }
             moved = xml
         }
+        // ── A PRINTER THAT REPORTS NO HEADS ──────────────────────────────
+        //
+        // The filament last used in the slicer, or the printer's default, came
+        // in whatever the job is made of: PETG went out with PLA's nozzle and
+        // bed (Dec 24). What it is made of is the project's own filament where
+        // its settings are replaced, else the job's; the same rule then picks
+        // for it, or refuses. Nothing known: chosen as before.
+        if want == nil, ["add-config", "replace-config", "stl"].contains(plan) {
+            var own: [KhaytEngine.ProjectFilament] = [], used = [0]
+            if plan == "replace-config", let config {
+                let xml = zipped.flatMap { Self.member(model, entries: $0, name: SlicerProject.modelSettingsMember) }
+                own = (try? await engine.projectFilaments(config)) ?? []
+                used = (try? await engine.usedFilaments(modelSettings: xml ?? "")) ?? [0]
+            }
+            let painted = !own.isEmpty && (zipped.map { Self.painted(model, entries: $0) } ?? false)
+            if let need = SliceMaterial.withoutHeads(plan: plan, filaments: own, used: used, painted: painted, job: material) {
+                want = .object(["filaments": .array([.object(["type": .string(need.type), "preset": .string(need.preset)])])])
+            }
+        }
         // WHICH printer (`printerFor`, the shared rule): the job's machine,
         // then the project's own printer, then the slicer's last one. A U1
         // project was sliced for whatever printer was last picked in the
@@ -298,24 +338,59 @@ enum SlicerRun {
         guard let choice = try? await engine.choosePresets(conf: conf, user: roots.user,
                                                             system: roots.system, bundled: roots.bundled, want: want,
                                                             from: .object(from))
-        else { return asIs }
+        else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
         guard choice.ok, let machine = choice.machine, let process = choice.process,
               let filament = choice.filament else {
-            return SlicerProject.Prepared(model: model, problem: choice.error,
-                                          stops: Self.stops(choice.code) || heads != nil)
+            let said = Self.refusal(choice)
+            return SlicerProject.Prepared(model: model, problem: choice.error, stops: true, key: said.key, params: said.params)
+        }
+        if case .object(let o) = machine,
+           let stop = bambu(["name", "printer_model"].compactMap({ if case .string(let name)? = o[$0] { name } else { nil } })) {
+            return stop
         }
         let presets: JSONValue = want != nil ? .array(choice.filaments ?? [filament]) : filament
+        // The plate, named as the slicer's own window would; and no slice on a cold one (`PlateOnPrinter`).
+        var plate = "", cold: String? = nil
+        if case .object(let o) = machine {
+            plate = PlateOnPrinter.name(machine: o, model: SlicerProject.printerModel(of: o, user: roots.user, system: roots.system, bundled: roots.bundled))
+        }
+        for case .object(let f) in want != nil ? choice.filaments ?? [filament] : [filament] where cold == nil && PlateOnPrinter.staysCold(f, on: plate) {
+            if case .string(let name)? = f["name"] { cold = name } else { cold = "" }
+        }
+        if let cold {
+            return SlicerProject.Prepared(model: model, problem: nil, stops: true, key: "slicer.bed_cold",
+                                          params: ["plate": .string(plate), "filament": .string(cold)])
+        }
         var prepared = await SlicerProject.prepare(model, plan: plan, machine: machine, process: process,
                                                    filament: presets, colours: want != nil ? colours : nil,
-                                                   modelSettings: moved, engine: engine, outDir: outDir)
+                                                   modelSettings: moved, plate: plate, engine: engine, outDir: outDir)
         prepared.printerSource = choice.printerSource
         return prepared
     }
 
-    /// The preset rule's refusals that mean "do not run the slicer": the
-    /// printer's settings are there and unreadable, so its defaults would be
-    /// used instead (`lib/slicer-presets.js`, as main.js stops on it).
-    nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" }
+    /// The preset rule's refusal as a sentence in the shop's language: its own, or by its code. The rule
+    /// names the printer in quotes in its English only.
+    nonisolated static func refusal(_ choice: KhaytEngine.PresetChoice) -> (key: String?, params: [String: JSONValue]) {
+        if let key = choice.key { return (key, choice.params ?? [:]) }
+        let keys = ["printer-missing": "slicer.no_printer_profile", "process-missing": "slicer.no_process_profile",
+                    "filament-missing": "slicer.no_filament_profile", "no-printer": "slicer.no_printer_chosen"]
+        let error = choice.error ?? ""
+        var printer = ""
+        if let a = error.firstIndex(of: "\""), let b = error.lastIndex(of: "\""), a < b { printer = String(error[error.index(after: a)..<b]) }
+        return (keys[choice.code ?? ""], ["printer": .string(printer)])
+    }
+
+    /// The program a 3MF says it was saved by, from the start of its model.
+    static func application(_ model: URL, entries: [Zip.Entry]) -> String {
+        guard let entry = entries.first(where: { $0.name.wholeMatch(of: /(?i)\/?3D\/3dmodel\.model/) != nil }) else { return "" }
+        var start = Data()
+        try? Zip.stream(entry, in: model) { chunk in
+            start.append(contentsOf: chunk)
+            return start.count < 65536
+        }
+        let head = String(decoding: start.prefix(65536), as: UTF8.self)
+        return head.firstMatch(of: /<metadata\s+name="Application"[^>]*>([^<]*)</).map { String($0.output.1) } ?? ""
+    }
 
     /// One text member of a 3MF, capped at 8 MB; nil when absent or unreadable.
     static func member(_ model: URL, entries: [Zip.Entry], name: String) -> String? {

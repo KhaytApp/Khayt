@@ -428,6 +428,12 @@ struct SyncLoss: Codable, Identifiable, Hashable {
         return BookRecords.rev(a) == BookRecords.rev(b)
     }
 
+    /// Copies that differ only in what Khayt read out of a model's file or Meta reported (`ModelReadings`).
+    var onlyReadings: Bool {
+        guard kind == .replaced, case .object(let a) = record, case .object(let b)? = replacedBy else { return false }
+        return ModelReadings.only(a, b, in: collection)
+    }
+
     var id: String { kind.rawValue + ":" + collection + ":" + recordId + (key.map { "#" + $0 } ?? "") }
 
     /// What a person would call it.
@@ -489,8 +495,9 @@ enum SyncLosses {
                 // read from the book as it was.
                 let mine: JSONValue? = kind == nil ? was[key].map(JSONValue.object) : conflict["discarded"]
                 guard let mine else { continue }
-                out.append(SyncLoss(kind: .replaced, collection: c, recordId: id,
-                                    record: mine, replacedBy: now[key].map(JSONValue.object)))
+                let loss = SyncLoss(kind: .replaced, collection: c, recordId: id,
+                                    record: mine, replacedBy: now[key].map(JSONValue.object))
+                if !loss.onlyReadings { out.append(loss) }
                 seen.insert(key)
             }
         }
@@ -528,6 +535,7 @@ enum SyncLosses {
             let key = c + ":" + id
             guard !seen.contains(key), let mine = was[key], let theirs = now[key], mine != theirs else { continue }
             guard case .number(let myRev)? = mine["rev"], myRev > base else { continue }
+            guard !ModelReadings.only(mine, theirs, in: c) else { continue }
             out.append(SyncLoss(kind: .replaced, collection: c, recordId: id,
                                 record: .object(mine), replacedBy: .object(theirs)))
             seen.insert(key)
@@ -554,7 +562,8 @@ enum SyncLosses {
         let folder = url.deletingLastPathComponent()
         try PrivateFile.makeFolder(folder)
         let enc = JSONEncoder()
-        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        // For reading by eye while there are few of them; laid out like that, a large one is half spaces.
+        enc.outputFormatting = losses.count > 200 ? [.sortedKeys] : [.prettyPrinted, .sortedKeys]
         // WHOLE CUSTOMER RECORDS: this user's only.
         try PrivateFile.write(try enc.encode(File(at: StoreWriter.iso(now), losses: losses)), to: url)
         prune(folder: folder, now: now, keep: url)

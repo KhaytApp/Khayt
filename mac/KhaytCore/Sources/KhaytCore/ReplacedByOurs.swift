@@ -209,7 +209,7 @@ public enum ReplacedByOurs {
     /// Is the cloud's copy this book's own, but for what it masks and what a reader derives?
     public static func same(_ ours: Record, _ theirs: Record, collection: String) -> Bool {
         let theirs = unmasked(theirs, with: ours)
-        return theirs == ours || StockLedger.eq(fingerprint(ours, collection), fingerprint(theirs, collection))
+        return theirs == ours || ModelReadings.only(ours, theirs, in: collection) || StockLedger.eq(fingerprint(ours, collection), fingerprint(theirs, collection))
     }
 
     /// `rev:content` of a copy, to know it again.

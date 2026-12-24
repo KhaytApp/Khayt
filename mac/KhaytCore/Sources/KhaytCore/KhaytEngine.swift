@@ -4637,6 +4637,9 @@ public actor KhaytEngine {
         public let ok: Bool
         public let code: String?
         public let error: String?
+        /// The refusal's sentence, when it has one of its own.
+        public let key: String?
+        public let params: [String: JSONValue]?
         public let machine: JSONValue?
         public let process: JSONValue?
         public let filament: JSONValue?
@@ -14107,18 +14110,23 @@ public actor KhaytEngine {
     public func markSynced(_ revs: [String: Double]) throws -> Int {
         guard !revs.isEmpty else { return 0 }
         return Int(try runtime.call2("""
-            (function (revs) {
-              var snap = {};
-              Object.keys(revs).forEach(function (k) {
-                var i = k.indexOf(':');
-                if (i <= 0) return;
-                var c = k.slice(0, i);
-                (snap[c] = snap[c] || []).push({ id: k.slice(i + 1), rev: revs[k] });
-              });
-              return KhaytSync.markSynced(snap);
-            })(ARG0)
+            (\(Self.noteAgreed))(ARG0)
             """, [.object(revs.mapValues { .number($0) })], as: Double.self))
     }
+
+    /// The script behind it, shared with `mergeFromCloud(local:server:agreed:)`.
+    private static let noteAgreed = """
+        function (revs) {
+          var snap = {};
+          Object.keys(revs).forEach(function (k) {
+            var i = k.indexOf(':');
+            if (i <= 0) return;
+            var c = k.slice(0, i);
+            (snap[c] = snap[c] || []).push({ id: k.slice(i + 1), rev: revs[k] });
+          });
+          return KhaytSync.markSynced(snap);
+        }
+        """
 
     /// The baseline the shared rule holds for one record, or nil — for tests.
     public func syncedRev(collection: String, id: String) throws -> Double? {
@@ -14126,10 +14134,13 @@ public actor KhaytEngine {
                           [.string(collection), .string(id)], as: Double?.self)
     }
 
+    /// `agreed` is what `markSynced` takes, noted in the same call just before the merge: a merge raises that
+    /// note to what it took, so one worked out twice on the same book must start from the kept note each time.
     public func mergeFromCloud(local: [String: JSONValue],
-                               server: [String: JSONValue]) throws -> Merged {
-        try runtime.call2("KhaytCloudInbox.merge(ARG0, ARG1)",
-                          [.object(local), .object(server)], as: Merged.self)
+                               server: [String: JSONValue],
+                               agreed: [String: Double] = [:]) throws -> Merged {
+        try runtime.call2("((\(Self.noteAgreed))(ARG2), KhaytCloudInbox.merge(ARG0, ARG1))",
+                          [.object(local), .object(server), .object(agreed.mapValues { .number($0) })], as: Merged.self)
     }
 
     public struct Merged: Decodable, Sendable {
