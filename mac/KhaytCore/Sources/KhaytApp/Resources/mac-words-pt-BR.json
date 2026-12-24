@@ -3964,7 +3964,6 @@
  "mac.webstore_status_sent": "A loja virtual foi informada em que pé estão {n} pedidos.",
  "mac.webstore_wait_no_reference": "Esperando por você: a loja não enviou número de pedido, então o Khayt não consegue distingui-lo de uma repetição.",
  "mac.webstore_wait_payment_unknown": "Esperando por você: a loja não informou se este pedido foi pago.",
- "mac.webstore_wait_unpaid": "Esperando por você: a loja diz que este pedido não foi pago.",
  "mac.weight": "Peso",
  "mac.what_about": "Sobre",
  "mac.what_is_it": "O que é?",

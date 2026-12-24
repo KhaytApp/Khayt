@@ -16130,16 +16130,6 @@ public actor KhaytEngine {
                           as: WebStorePricing.self)
     }
 
-    /// What the platform says the customer paid, or nil when it did not say.
-    ///
-    /// `settings` say whether tax is added on top: a line's price is then the
-    /// pre-tax figure, and the customer paid it plus the tax.
-    public func webStorePaidTotal(_ payload: JSONValue,
-                                  settings: [String: JSONValue] = [:]) throws -> Double? {
-        try runtime.call2("KhaytWebstoreOrder.paidTotal(ARG0, {settings: ARG1})",
-                          [payload, .object(settings)], as: Double?.self)
-    }
-
     /// What the customer is asked to pay for this order, in its own currency —
     /// `orderGrossRaw`: the price, plus the tax on a shop that adds it on top.
     public func grossRaw(order: JSONValue, settings: [String: JSONValue]) throws -> Double {

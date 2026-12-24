@@ -3964,7 +3964,6 @@
  "mac.webstore_status_sent": "已告知网店 {n} 个订单的进展。",
  "mac.webstore_wait_no_reference": "等待你处理：店面未发送订单号，因此 Khayt 无法将其与重复订单区分。",
  "mac.webstore_wait_payment_unknown": "等待你处理：店面未说明此订单是否已付款。",
- "mac.webstore_wait_unpaid": "等待你处理：店面表示此订单尚未付款。",
  "mac.weight": "重量",
  "mac.what_about": "关于",
  "mac.what_is_it": "这是什么？",

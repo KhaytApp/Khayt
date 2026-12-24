@@ -3964,7 +3964,6 @@
  "mac.webstore_status_sent": "Web mağazasına {n} siparişin hangi aşamada olduğu bildirildi.",
  "mac.webstore_wait_no_reference": "Sizi bekliyor: mağaza sipariş numarası göndermedi, bu yüzden Khayt bunu bir tekrardan ayıramıyor.",
  "mac.webstore_wait_payment_unknown": "Sizi bekliyor: mağaza bu siparişin ödenip ödenmediğini belirtmedi.",
- "mac.webstore_wait_unpaid": "Sizi bekliyor: mağaza bu siparişin ödenmediğini söylüyor.",
  "mac.weight": "Ağırlık",
  "mac.what_about": "Konu",
  "mac.what_is_it": "Nedir?",

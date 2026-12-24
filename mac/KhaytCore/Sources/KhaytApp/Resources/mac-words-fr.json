@@ -3964,7 +3964,6 @@
  "mac.webstore_status_sent": "La boutique en ligne a été informée de l’avancement de {n} commandes.",
  "mac.webstore_wait_no_reference": "En attente de votre action : la boutique n’a envoyé aucun numéro de commande ; Khayt ne peut donc pas la distinguer d’un doublon.",
  "mac.webstore_wait_payment_unknown": "En attente de votre action : la boutique n’a pas indiqué si cette commande était payée.",
- "mac.webstore_wait_unpaid": "En attente de votre action : la boutique indique que cette commande n’a pas été payée.",
  "mac.weight": "Poids",
  "mac.what_about": "À propos de",
  "mac.what_is_it": "De quoi s’agit-il ?",

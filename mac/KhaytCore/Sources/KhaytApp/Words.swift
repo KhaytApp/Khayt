@@ -2790,10 +2790,6 @@ final class Words {
         "mac.webstore_became_jobs": ["en": "Became jobs", "ar": "أصبحت طلبات"],
         "mac.webstore_new": ["en": "New", "ar": "جديد"],
         "mac.webstore_paid": ["en": "Paid", "ar": "مدفوع"],
-        "mac.webstore_wait_unpaid": [
-            "en": "Waiting for you: the store says this order has not been paid.",
-            "ar": "بانتظارك: يقول المتجر إن هذا الطلب لم يُدفع.",
-        ],
         "mac.webstore_wait_payment_unknown": [
             "en": "Waiting for you: the store did not say whether this order was paid.",
             "ar": "بانتظارك: لم يذكر المتجر هل دُفع هذا الطلب.",
@@ -7756,6 +7752,8 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // What the store says of an order's payment (Dec 25), in the desktop's words.
+        "store.partly_paid", "store.refunded", "store.cancelled", "store.unpaid", "store.unknown",
         // What the bills charge when the VAT switch says otherwise (Dec 25), in the desktop's words.
         "set.vat_bills_carry", "set.vat_bills_none",
         // Linked models hidden on one computer (Dec 25), in the desktop's words.

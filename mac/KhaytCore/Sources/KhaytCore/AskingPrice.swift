@@ -26,22 +26,13 @@ public enum AskingPrice {
         var saysItsPrice: Bool { unit != nil && ["line", "published", "typed"].contains(source) }
     }
 
-    /// `anyPaid`: a line came with its own price. `paid`: `paidTotal`.
+    /// `anyPaid`: a line came with its own price. `paid`: `StoreOrderPayment.totalPrice`.
     public static func of(_ lines: [Line], anyPaid: Bool, paid: Double?) -> Asked {
         let unpriced = lines.indices.filter { lines[$0].unit == nil }
         // An order that says what was paid for all of it, unless every line says its price.
         if let paid, !anyPaid || lines.contains(where: { !$0.saysItsPrice }) { return Asked(price: paid, unpriced: []) }
         guard !lines.isEmpty, unpriced.isEmpty else { return Asked(price: nil, unpriced: unpriced) }
         return Asked(price: cents(lines.reduce(0) { $0 + $1.total }), unpriced: [])
-    }
-
-    /// The order's own total. A total of 0 is "paid 0" only on an order that says it is paid; else
-    /// nobody has said what it costs.
-    public static func paidTotal(_ payload: JSONValue, saysPaid: Bool) -> Double? {
-        guard case .object(let p) = payload, let raw = p["paidTotal"], raw != .null else { return nil }
-        let said = JSSemantics.number(raw)
-        guard said.isFinite, said > 0 || (said == 0 && saysPaid) else { return nil }
-        return cents(said)
     }
 
     /// A product whose cost would leave something out: no parts, or a part without figures or without

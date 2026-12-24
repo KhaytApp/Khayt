@@ -39,15 +39,17 @@ struct WebStoreOrdersTests {
     }
 
     /// A queue item as khayt-cloud's `mapPlatformOrder` files a Medusa order.
+    /// `received`: what the store says it took for the whole order.
     static func payload(ref: String = "medusa:#1042", qty: Int = 2,
                         contact: String = "nora@example.com", name: String = "Nora Alqahtani",
-                        source: String = "medusa") -> JSONValue {
-        .object([
+                        source: String = "medusa", received: Double? = nil) -> JSONValue {
+        .object((received.map { ["storePayment": .object(["state": .string("paid"), "received": .number($0),
+                                                          "currency": .string("SAR")])] } ?? [:]).merging([
             "name": .string(name), "contact": .string(contact),
             "title": .string("Medusa order — \(ref)"),
             "description": .string("• Flexi Dragon × \(qty)"),
             "qty": .string(String(qty)), "source": .string(source), "ref": .string(ref),
-        ])
+        ]) { $1 })
     }
 
     /// A job input the way `onlineJobInput` hands one over: a priced part.
@@ -97,10 +99,9 @@ struct WebStoreOrdersTests {
             meanwhile(&later)
             try JSONEncoder().encode(later).write(to: scratch.url)
         }
-        let paid = order.decision?.paid ?? false
         var recorded: Shop.Recorded = .alreadyThere
         try await StoreWriter.update(storeURL: scratch.url, owns: { true }, whoHasIt: { nil }) { root in
-            recorded = try await Shop.putOnlineOrder(order, input: input, paid: paid,
+            recorded = try await Shop.putOnlineOrder(order, input: input,
                                                      into: &root, engine: engine, now: now).recorded
         }
         return recorded
@@ -158,17 +159,17 @@ struct WebStoreOrdersTests {
         #expect((Shop.plainNumber(job["paidAmount"]) ?? 0) == 0)
         #expect(job["storePaidUnknown"] == .bool(true), "paid at the store, and the job says nothing: \(job)")
         // One the store priced is recorded as paid, and has nothing left to answer.
-        _ = try await Self.put(Self.payload(ref: "medusa:#1043"), intakeId: "2", into: scratch, engine: engine)
+        _ = try await Self.put(Self.payload(ref: "medusa:#1043", received: 80), intakeId: "2", into: scratch, engine: engine)
         let priced = try #require(Self.jobs(try scratch.read()).first { $0["sourceOrderId"] == .string("medusa:#1043") })
-        #expect((Shop.plainNumber(priced["paidAmount"]) ?? 0) > 0)
+        #expect(Shop.plainNumber(priced["paidAmount"]) == 80)
         #expect(priced["storePaidUnknown"] == nil, "a payment that was recorded still waits for an answer")
     }
 
     @Test("the mark holds with a typed price, until a payment or \"It wasn't paid\"")
     func markHolds() {
-        var job: JSONValue = .object(["id": .string("J"), "price": .number(0), "priceToSet": .bool(true)])
-        Shop.markStorePaid(&job)
-        guard case .object(var o) = job else { return }
+        var o = StoreOrderPayment.mark(["id": .string("J"), "price": .number(0), "priceToSet": .bool(true)],
+                                       .flag(.noAmount), recorded: false, payload: Self.payload())
+        #expect(o["storePaidUnknown"] == .bool(true))
         o["price"] = .number(90); o["priceSource"] = .string("override"); o["priceToSet"] = nil
         #expect(StorePaymentAnswer.of(.object(o), act: .payLink).answer == .refuse)
         #expect(StorePaymentAnswer.of(.object(o), act: .auto).answer == .refuse)
@@ -315,12 +316,13 @@ struct WebStoreOrdersTests {
         let engine = try KhaytEngine()
         let scratch = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: scratch.dir) }
-        let made = try await Self.put(Self.payload(), intakeId: "1", into: scratch, engine: engine)
+        let made = try await Self.put(Self.payload(received: 90), intakeId: "1", into: scratch, engine: engine)
         guard case .made(_, _, _, let paid) = made else { Issue.record("nothing made"); return }
         #expect(paid)
         let job = try #require(Self.jobs(try scratch.read()).first)
         #expect(job["paymentStatus"] == .string("paid"))
-        #expect(Shop.plainNumber(job["paidAmount"]) == Shop.plainNumber(job["price"]))
+        #expect(Shop.plainNumber(job["paidAmount"]) == 90 && Shop.plainNumber(job["price"]) == 90)
+        #expect(job["storePaidFrom"] == nil && job["storePaidUnknown"] == nil)
         #expect(job["sourceOrderId"] == .string("medusa:#1042"))
         #expect(job["intakeId"] == .string("1"))
     }
@@ -344,6 +346,7 @@ struct WebStoreOrdersTests {
         let job = try #require(Self.jobs(try scratch.read()).first)
         #expect(Shop.plainNumber(job["price"]) == 150)
         #expect(Shop.plainNumber(job["paidAmount"]) == 135, "what the customer paid: 3 × 45")
+        #expect(job["storePaidFrom"] == .string("lines"), "added up here, and the job says so")
         #expect(job["paymentStatus"] == .string("partial"),
                 "a job priced above what was paid shows the honest balance")
     }
@@ -363,24 +366,23 @@ struct WebStoreOrdersTests {
         return scratch
     }
 
-    /// On a shop that adds tax on top, the job's price is the pre-tax figure
-    /// and the customer paid it PLUS the tax. Recorded bare, a paid web order
-    /// read short by the tax and could never settle.
-    @Test("tax on top: a paid web order records the price plus the tax, and is settled")
-    func taxOnTopRecordsGross() async throws {
+    /// On a shop that adds tax on top, the job's price is the pre-tax figure and the customer paid it
+    /// PLUS the tax: 108.25 received is a job of 100, billed 108.25, and settled.
+    @Test("tax on top: what the store received is the payment, and the price is that without the tax")
+    func taxOnTopReceived() async throws {
         let engine = try KhaytEngine()
         let scratch = try Self.taxOnTopScratch()
         defer { try? FileManager.default.removeItem(at: scratch.dir) }
-        var priced = Self.input
-        priced["priceOverride"] = .number(100)
-        _ = try await Self.put(Self.payload(), intakeId: "1", input: priced, into: scratch, engine: engine)
+        _ = try await Self.put(Self.payload(received: 108.25), intakeId: "1", into: scratch, engine: engine)
         let job = try #require(Self.jobs(try scratch.read()).first)
         #expect(Shop.plainNumber(job["price"]) == 100)
-        #expect(Shop.plainNumber(job["paidAmount"]) == 108.25, "the bare price was recorded")
+        #expect(Shop.plainNumber(job["paidAmount"]) == 108.25)
         #expect(job["paymentStatus"] == .string("paid"), "a fully paid order could not settle")
     }
 
-    @Test("tax on top: the platform's line prices are grossed up the same way")
+    /// Nothing says whether the store's own prices hold the tax, so nothing is worked out from them, and
+    /// never from the job's own bill (Dev Hub, Dec 24).
+    @Test("tax on top, and no total from the store: asked, not worked out")
     func taxOnTopPlatformLines() async throws {
         let engine = try KhaytEngine()
         let scratch = try Self.taxOnTopScratch()
@@ -394,8 +396,45 @@ struct WebStoreOrdersTests {
         priced["priceOverride"] = .number(100)
         _ = try await Self.put(.object(payload), intakeId: "1", input: priced, into: scratch, engine: engine)
         let job = try #require(Self.jobs(try scratch.read()).first)
-        #expect(Shop.plainNumber(job["paidAmount"]) == 108.25, "2 × 50, plus 8.25% on top")
-        #expect(job["paymentStatus"] == .string("paid"))
+        #expect((Shop.plainNumber(job["paidAmount"]) ?? 0) == 0)
+        #expect(job["storePaidUnknown"] == .bool(true))
+    }
+
+    @Test("a price of ours is never recorded as what the store was paid")
+    func neverTheJobsOwnBill() async throws {
+        let engine = try KhaytEngine()
+        let scratch = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.dir) }
+        var priced = Self.input
+        priced["priceOverride"] = .number(150)
+        let made = try await Self.put(Self.payload(), intakeId: "1", input: priced, into: scratch, engine: engine)
+        guard case .made(_, _, _, let paid) = made else { Issue.record("nothing made"); return }
+        let job = try #require(Self.jobs(try scratch.read()).first)
+        #expect(!paid && Shop.plainNumber(job["price"]) == 150 && (Shop.plainNumber(job["paidAmount"]) ?? 0) == 0)
+        #expect(job["storePaidUnknown"] == .bool(true))
+    }
+
+    @Test("what the store says of the payment is on the job, and a day of its own on the payment")
+    func storeStatesAndDay() async throws {
+        let engine = try KhaytEngine()
+        let scratch = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: scratch.dir) }
+        func put(_ n: Int, _ said: [String: JSONValue]) async throws -> [String: JSONValue] {
+            let ref = "medusa:#\(n)"
+            guard case .object(var payload) = Self.payload(ref: ref) else { return [:] }
+            payload["storePayment"] = .object(said)
+            _ = try await Self.put(.object(payload), intakeId: String(n), into: scratch, engine: engine)
+            return try #require(Self.jobs(try scratch.read()).first { $0["sourceOrderId"] == .string(ref) })
+        }
+        let back = try await put(1, ["state": .string("partly_refunded"), "received": .number(60), "currency": .string("SAR")])
+        #expect(back["storePaymentState"] == .string("partly_refunded") && (Shop.plainNumber(back["paidAmount"]) ?? 0) == 0)
+        let held = try await put(2, ["state": .string("authorized"), "currency": .string("SAR")])
+        #expect(held["storePaidReserved"] == .bool(true) && held["storePaidUnknown"] == .bool(true))
+        let dollars = try await put(3, ["state": .string("paid"), "received": .number(30), "currency": .string("USD")])
+        #expect(dollars["storePaidUnknown"] == .bool(true) && (Shop.plainNumber(dollars["paidAmount"]) ?? 0) == 0)
+        let paid = try await put(4, ["state": .string("paid"), "received": .number(30), "currency": .string("SAR"),
+                                     "paidAt": .string("2026-09-03T12:00:00Z")])
+        #expect(paid["paidAt"] == .string("2026-09-03") || paid["paidAt"] == .string("2026-09-04"), "\(String(describing: paid["paidAt"]))")
     }
 
     @Test("an order the store has not said is paid is left for a person")

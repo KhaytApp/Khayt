@@ -33,10 +33,9 @@ struct AskingPriceVectorTests {
             let lines = V.rows(c["lines"]), payload = c["payload"] ?? .null
             let priced = try await engine.webStoreLinePrices(lines: lines, products: products,
                                                              settings: .object(settings), computed: computed)
-            let saysPaid = try await engine.webStoreDecision(payload).paid
             let got = AskingPrice.of(priced.lines.map { .init(unit: $0.unit, total: $0.total, source: $0.source) },
                                      anyPaid: lines.contains { V.obj($0)["unitPrice"] != nil },
-                                     paid: AskingPrice.paidTotal(payload, saysPaid: saysPaid))
+                                     paid: StoreOrderPayment.totalPrice(payload, settings: settings))
             let want = V.obj(c["want"]), why = V.str(c["why"])
             var price: Double?
             if case .number(let n)? = want["price"] { price = n }

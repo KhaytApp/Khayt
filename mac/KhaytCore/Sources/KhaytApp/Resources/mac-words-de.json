@@ -3964,7 +3964,6 @@
  "mac.webstore_status_sent": "Dem Webshop mitgeteilt, wie weit {n} Bestellungen sind.",
  "mac.webstore_wait_no_reference": "Wartet auf Sie: Der Shop hat keine Bestellnummer gesendet, daher kann Khayt sie nicht von einer Wiederholung unterscheiden.",
  "mac.webstore_wait_payment_unknown": "Wartet auf Sie: Der Shop hat nicht gesagt, ob diese Bestellung bezahlt wurde.",
- "mac.webstore_wait_unpaid": "Wartet auf Sie: Der Shop meldet, dass diese Bestellung nicht bezahlt wurde.",
  "mac.weight": "Gewicht",
  "mac.what_about": "Worum geht es",
  "mac.what_is_it": "Was ist es?",

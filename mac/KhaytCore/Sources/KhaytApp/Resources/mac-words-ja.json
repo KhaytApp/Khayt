@@ -3964,7 +3964,6 @@
  "mac.webstore_status_sent": "{n} 件の注文の進捗を、Webストアに通知しました。",
  "mac.webstore_wait_no_reference": "対応待ち：ストアが注文番号を送信しなかったため、Khaytは重複かどうかを判別できません。",
  "mac.webstore_wait_payment_unknown": "対応待ち：ストアが、この注文が支払い済みかどうかを伝えませんでした。",
- "mac.webstore_wait_unpaid": "対応待ち：ストアによると、この注文は未払いです。",
  "mac.weight": "重量",
  "mac.what_about": "件名",
  "mac.what_is_it": "これは何ですか？",

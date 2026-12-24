@@ -65,13 +65,6 @@ extension Shop {
             return OneOrderEdit(order: .object(StorePaymentAnswer.notPaid(o)), republish: true)
         }
     }
-
-    /// The mark, on a job made from an order its store calls paid when nothing could be recorded.
-    nonisolated static func markStorePaid(_ job: inout JSONValue) {
-        guard case .object(var o) = job else { return }
-        o["storePaidUnknown"] = .bool(true)
-        job = .object(o)
-    }
 }
 
 /// On the job, while the store's word is unanswered: what it said, why nothing is asked for, and the way out.

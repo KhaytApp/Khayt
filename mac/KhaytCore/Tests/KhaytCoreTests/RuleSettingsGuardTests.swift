@@ -124,7 +124,7 @@ struct RuleSettingsGuardTests {
         "recurringOrders", "reminderEmail", "reminderPlan", "restoreDeposit", "shoppingList",
         "smsAccount", "spoolColours", "statusGate", "statusGates", "stockRunway",
         "storefrontCatalog", "storefrontCount", "storefrontHeroPaths", "storefrontReview",
-        "swapMinutes", "taxed", "topLists", "vatReturn", "webStoreLinePrices", "webStorePaidTotal",
+        "swapMinutes", "taxed", "topLists", "vatReturn", "webStoreLinePrices",
         "webhookDeliveries", "webhookRedelivery", "whatsAppCloudMessage", "whatsAppUpdate",
         "zatcaAmounts",
     ]

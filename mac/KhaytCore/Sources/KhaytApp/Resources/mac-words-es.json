@@ -3964,7 +3964,6 @@
  "mac.webstore_status_sent": "Se informó a la tienda web de cómo van {n} pedidos.",
  "mac.webstore_wait_no_reference": "Te espera: la tienda no envió número de pedido, así que Khayt no puede distinguirlo de uno repetido.",
  "mac.webstore_wait_payment_unknown": "Te espera: la tienda no indicó si este pedido estaba pagado.",
- "mac.webstore_wait_unpaid": "Te espera: la tienda indica que este pedido no se ha pagado.",
  "mac.weight": "Peso",
  "mac.what_about": "Sobre",
  "mac.what_is_it": "¿Qué es?",
