@@ -102,6 +102,7 @@ function toast(msg, kind = 'info', ms = 2800, opts = {}) {
     for (const old of c.querySelectorAll('.toast.sticky')) if (old.dataset.msg === msg) old.remove();
     el.classList.add('sticky');
     el.dataset.msg = msg;
+    if (opts.id) el.dataset.id = opts.id;   // so that what put it up can take it down
     Object.assign(el.style, { whiteSpace: 'pre-line', maxWidth: 'min(460px, 90vw)' });
     const btn = document.createElement('button');
     btn.className = 'undo-btn';

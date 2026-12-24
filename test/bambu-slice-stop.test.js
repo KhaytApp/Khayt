@@ -148,3 +148,29 @@ test('a quote whose slice gives no weight changes nothing and never says it was 
   const good = await quote({ ok: true, filamentGrams: 12.34, printTimeMins: 90, slicer: 'OrcaSlicer' });
   assert.deepEqual([good.said, good.weight, good.time], [['slicer.applied'], 12.3, 1.5]);
 });
+
+test('no printer named: a Bambu Lab the slicer last used is refused before anything is asked', async (t) => {
+  const s = shop(t);
+  const stl = s.put('m.stl', STL);
+  s.pick('OrcaSlicer', 'Bambu Lab P1S 0.4 nozzle');
+  // Nobody says the material, and settings no preset is for: each would be a question.
+  for (const o of [{ send: true }, { send: true, material: 'PETG' }, { send: true, material: 'PETG', byHand: { 0: { name: 'PLA @Bambu Lab P1S', sure: true } } }, { material: 'PETG' }]) {
+    const r = await s.slice(Object.assign({ modelPath: stl, slicerPath: s.orca }, o));
+    assert.equal(keys(r), 'slicer.bambu_model', JSON.stringify(o));
+    assert.equal(r.ask, undefined);
+  }
+  // Another printer is asked about as before.
+  s.pick('OrcaSlicer', 'Snapmaker U1 0.4 nozzle');
+  assert.equal((await s.slice({ send: true, modelPath: stl, slicerPath: s.orca })).ask, 'material');
+  assert.equal((await s.slice({ send: true, modelPath: stl, slicerPath: s.orca, material: 'PETG' })).ask, 'filament');
+  assert.equal(s.ran.length, 0);
+});
+
+test('a yes counts only for the materials it was shown for', async (t) => {
+  const s = shop(t), stl = s.put('m.stl', STL);
+  const go = (material, sure) => s.slice({ send: true, modelPath: stl, slicerPath: s.orca, jobPrinter: 'Snapmaker U1 0.4 nozzle', material, byHand: { 0: { name: 'PLA @Snapmaker U1', sure } } });
+  assert.equal((await go('PETG', { job: 'PETG', chosen: 'PLA' })).ok, true);
+  for (const [material, sure] of [['ABS', { job: 'PETG', chosen: 'PLA' }], ['PETG', { job: 'PETG', chosen: 'ABS' }], ['PETG', true], ['PETG', undefined]]) {
+    assert.equal((await go(material, sure)).ask, 'filament', material + JSON.stringify(sure));
+  }
+});

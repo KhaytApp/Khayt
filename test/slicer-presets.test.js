@@ -390,7 +390,7 @@ test('main.js asks printerFor with the job\'s machine and the project\'s setting
   // Since the send checks (Nov 29) both buttons slice through hub:slice-for-send, which passes the machine.
   const forSend = src.slice(src.indexOf("ipcMain.handle('hub:slice-for-send'"), src.indexOf("ipcMain.handle('hub:printer-send-sliced'"));
   // What the printer says is in it is read with its heads, and goes along (Dec 24).
-  assert.match(forSend, /const heads = await headsFor\(machine, material, \{ chosen, substitutes \}, seen\);/);
+  assert.match(forSend, /const heads = await headsFor\(machine, material, \{ chosen, substitutes, saidHeads \}, seen\);/);
   assert.match(forSend, /runSlice\(\{ send: true, modelPath: source, slicerPath, args, material, byHand, jobPrinter: jobPrinterOf\(own, seen\), heads \}\)/);
   assert.equal((src.match(/runSlice\(\{[^}]*\}\)/g) || []).filter((c) => !/jobPrinter/.test(c) && !/modelPath, slicerPath, args, densityGPerCm3/.test(c)).length, 0, 'no send-side slice without the machine');
 });

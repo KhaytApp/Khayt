@@ -383,16 +383,25 @@
     }
     return out;
   }
-  /** Which of `losses` are on disk: a Set of "collection:id". `out`: the host's own answer, for its counts. */
+  /**
+   * `losses` to disk, a file's worth at a time. `on`: what is there now, a Set of "collection:id". `left`: the
+   * losses still to be written, because the disk refused or the host's file was full. A row the host will never
+   * take is in neither.
+   */
+  let keeper = null;   // the host's own, also after a lock or a sign-out
   async function writeLosses(losses) {
-    const on = new Set();
-    let answer = null;
-    try { answer = await deps.keepLosses(losses); } catch (e) { answer = null; }
-    if (answer && answer.ok) {
+    const on = new Set(), left = new Set();
+    if (deps && typeof deps.keepLosses === 'function') keeper = deps.keepLosses;
+    for (let i = 0; i < losses.length; i += A_FILE) {
+      const some = losses.slice(i, i + A_FILE);
+      let answer = null;
+      try { answer = await keeper(some); } catch (e) { answer = null; }
+      if (!answer || !answer.ok) { for (const l of losses.slice(i)) left.add(l); break; }
+      if (answer.more > 0) for (const l of some.slice(-answer.more)) left.add(l);
       if (Array.isArray(answer.rows)) for (const k of answer.rows) on.add(k);
-      else if (!(answer.more > 0)) for (const l of losses) on.add(l.collection + ':' + l.recordId);
+      else for (const l of some) if (!left.has(l)) on.add(l.collection + ':' + l.recordId);
     }
-    return { on, answer };
+    return { on, left };
   }
   async function keepHeldBack() {
     // `own`: this book's copy still stands (see pullMerge); the next pull asks again, so nothing is written here.
@@ -410,13 +419,17 @@
    * the window's own storage would hold customers unsealed. Not cleared by a lock or a sign-out. */
   let unwritten = [];
   const A_FILE = 500;   // lib/sync-losses.js MAX_LOSSES
-  async function writeOwed() {
-    while (unwritten.length) {
-      const some = unwritten.slice(0, A_FILE);
-      const { answer } = await writeLosses(some);
-      if (!answer || !answer.ok) return;
-      unwritten = unwritten.filter((l) => !some.includes(l));
-    }
+  let writing = null;   // one at a time: a sync and a quit would write the same copy twice
+  function writeOwed() {
+    if (!unwritten.length) return Promise.resolve();
+    writing = writing || (async () => {
+      const some = unwritten.slice();
+      const { left } = await writeLosses(some);
+      unwritten = unwritten.filter((l) => left.has(l) || !some.includes(l));
+      // Said that it wasn't kept: so it is said that it is.
+      if (!unwritten.length && deps && typeof deps.onCopiesKept === 'function') { try { deps.onCopiesKept(); } catch (e) { /* a notice, never a failure */ } }
+    })().finally(() => { writing = null; });
+    return writing;
   }
 
   /**
@@ -537,25 +550,22 @@
     } catch (e) { putBack(); throw e; }
     // From here a person may type while the copies are written; a later failure is `owed`.
     if (losses.length) {
-      const { on, answer } = await writeLosses(losses);
+      const { on, left } = await writeLosses(losses);
       const lossOf = new Map(losses.map((l) => [l.record, l]));
-      const failed = !answer || !answer.ok;
       for (const c of merged.conflicts) {
         if (!isEdit(c)) {
-          const mine = failed && lossOf.get(c.discarded);
-          if (mine) { c.notKept = true; unwritten.push(JSON.parse(JSON.stringify(mine))); }
+          const mine = lossOf.get(c.discarded);
+          if (left.has(mine)) { c.notKept = true; unwritten.push(JSON.parse(JSON.stringify(mine))); }
           continue;
         }
         const k = c.collection + ':' + c.id;
         c.kept = on.has(k);
         const loss = lossOf.get(c.discarded);
-        // Not written, or past what one file holds: next round. A row the host will never take is sent.
-        const again = !c.kept && loss && (!answer || !answer.ok || answer.more > 0);
+        // Not written: next round. A row the host will never take is sent.
+        const again = !c.kept && left.has(loss);
         if (c.own === true) { if (again) keepOurs(c, loss, merged, local, r.store); continue; }
         if (again) heldBack.set(k, { key: c.key, loss, theirs: c.discarded, away: c.deletedAway === true });
       }
-      // More than one merge's file holds: counted, and said (#3071 review d).
-      if (answer && answer.more > 0 && typeof deps.onLossesOverflow === 'function') { try { deps.onLossesOverflow(answer.more); } catch (e) { /* a notice, never a failure */ } }
     }
     merged.conflicts = (merged.conflicts || []).filter((c) => !(c && c.stands));
     // A merge can discard a local edit whose record was deleted on another
@@ -625,7 +635,7 @@
   const api = {
     configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, pullMerge, flush, heldRecords,
+    scheduleSync, syncNow, pullMerge, flush, heldRecords, writeOwed,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 

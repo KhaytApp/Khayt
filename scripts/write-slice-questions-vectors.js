@@ -7,6 +7,8 @@
  *   lists      one list per head without a preset, and which choices need the person's yes
  *   holds      the same lists where the printer says what its heads hold: { preset: what is there } for each choice
  *              the send checks would stop, shown and not to be chosen
+ *   yes        whether a yes ({ job, chosen }: the materials it was shown for) is one to this pair
+ *   said       what the heads hold with a person's answer for the ones that say nothing ({ slot: material })
  *   needs      what each head is sliced with: { heads } from forSlice, or { verdict } / { ask }
  *   config     the nozzle Klipper's own settings name (a hint beside the question)
  * Run: node scripts/write-slice-questions-vectors.js
@@ -52,6 +54,22 @@ const holds = [
   ['a printer that reports no heads', [{ slot: 0, material: 'PETG' }], null, [{}]],
 ].map(([why, missing, loaded, want]) => ({ why, choices: shelf, missing, loaded, want }));
 
+const yes = [
+  ['the pair it was shown for', { job: 'PETG', chosen: 'PLA' }, 'PETG', 'PLA', true],
+  ['written another way', { job: 'petg ', chosen: 'PLA' }, 'PETG', 'pla', true],
+  ['the spool was changed since: the job is another material now', { job: 'PPS-CF', chosen: 'PLA' }, 'ABS', 'PLA', false],
+  ['the settings by that name are for another material now', { job: 'PETG', chosen: 'PLA' }, 'PETG', 'ABS', false],
+  ['a bare yes, from an older window', true, 'PETG', 'PLA', false],
+  ['no yes', null, 'PETG', 'PLA', false],
+  ['a yes to nothing named', { job: '', chosen: '' }, '', '', false],
+].map(([why, sure, material, chosen, want]) => ({ why, sure, material, chosen, want }));
+const said = [
+  ['only the head it was asked about', [{ slot: 0, hex: '#112233', material: 'PLA' }, { slot: 1, hex: '#FFFFFF', material: '' }], { 1: 'PETG' }, ['PLA', 'PETG']],
+  ['the printer\'s own word stands', [{ slot: 0, hex: '#112233', material: 'PLA' }], { 0: 'PETG' }, ['PLA']],
+  ['a head the printer doesn\'t list isn\'t made up', [{ slot: 0, hex: '#112233', material: 'PLA' }], { 2: 'PETG' }, ['PLA']],
+  ['no answer', [{ slot: 0, hex: '#112233', material: '' }], null, ['']],
+].map(([why, loaded, answer, want]) => ({ why, loaded, said: answer, want }));
+
 const head = (slot, material, more) => Object.assign({ slot, hex: '#FFFFFF', material }, more);
 const uses = (...n) => `<config><object id="1">${n.map((x) => `<metadata key="extruder" value="${x}"/>`).join('')}</object></config>`;
 const stl = (loaded, more) => Object.assign({ plan: 'stl', settingsXml: null, baseSettings: uses(1), count: loaded.length, loaded }, more);
@@ -61,6 +79,7 @@ const needs = [
   ['nobody named it and another head is chosen: what that head holds, and no substitute', stl([head(0, 'PLA'), head(1, 'PETG')], { chosen: { 0: 1 } }), { heads: [null, need('PETG')], substituted: 0 }],
   ['two of them on one head: no made-up name in the refusal', { plan: 'add-config', settingsXml: uses(1, 2), baseSettings: uses(1, 2), count: 1, loaded: [head(0, 'PETG')] }, { verdict: 'slicer.head_no_head', wanted: [{ colour: '', material: '', n: 2 }] }],
   ['a preset chosen by hand goes to its head only', { plan: 'add-config', settingsXml: uses(1, 2), baseSettings: uses(1, 2), count: 2, loaded: [head(0, ''), head(1, '')], material: 'Moonstuff', byHand: { 1: 'Zed PLA' } }, { heads: [need('Moonstuff'), need('Moonstuff', 'Zed PLA')], substituted: 0 }],
+  ['one head says PLA and the other is answered PETG: each prints as its own', { plan: 'add-config', settingsXml: uses(1, 2), baseSettings: uses(1, 2), count: 2, loaded: H.withSaid([head(0, 'PLA'), head(1, '')], { 1: 'PETG' }) }, { heads: [need('PLA'), need('PETG')], substituted: 0 }],
   ['neither the job nor the head says: asked', stl([head(0, '')]), { ask: 'material' }],
 ].map(([why, input, want]) => ({ why, in: input, want }));
 const without = [
@@ -83,6 +102,8 @@ const run = {
   materials: (x) => P.materialsOf(x.choices),
   lists: (x) => P.handLists(x.choices, x.missing).map((l) => l.choices.filter((y) => y.differs).map((y) => y.name)),
   holds: (x) => P.handLists(x.choices, x.missing, x.loaded).map((l) => Object.fromEntries(l.choices.filter((y) => y.holds).map((y) => [y.name, y.holds]))),
+  yes: (x) => P.yesFor(x.sure, x.material, x.chosen),
+  said: (x) => H.withSaid(x.loaded, x.said).map((h) => h.material),
   needs: (x) => { const r = H.forSlice(x.in); return r.ok ? { heads: r.want.filaments, substituted: r.substituted.length } : r.ask ? { ask: r.ask } : { verdict: r.verdict.key, wanted: r.verdict.wanted }; },
   without: (x) => H.needWithoutHeads(x.in),
   config: (x) => M.configNozzle(x.reply),
@@ -91,7 +112,7 @@ const wanted = (kind, x) => (kind === 'lists' ? x.differs : kind === 'needs' && 
 module.exports = { run, wanted };
 
 if (require.main === module) {
-  const V = { nozzles, materials, lists, holds, needs, without, config };
+  const V = { nozzles, materials, lists, holds, yes, said, needs, without, config };
   for (const kind of Object.keys(V)) for (const x of V[kind]) {
     const got = JSON.stringify(run[kind](x)), want = JSON.stringify(wanted(kind, x));
     if (got !== want) throw new Error(`${kind}: ${x.why}: ${got} not ${want}`);

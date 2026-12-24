@@ -576,6 +576,12 @@
     return !!job && (LC.kind(chosen) || String(chosen || '').trim().toUpperCase()) !== job;
   }
 
+  /** Was the person's yes (`{ job, chosen }`, the pair it was shown for) to this pair? */
+  function yesFor(sure, material, chosen) {
+    const same = (a, b) => typeof a === 'string' && a.trim() !== '' && a.trim().toUpperCase() === String(b || '').trim().toUpperCase();
+    return !!sure && typeof sure === 'object' && same(sure.job, material) && same(sure.chosen, chosen);
+  }
+
   /** What the head in `slot` holds, when the send checks would stop a file sliced as `material` there; else null. */
   function headHolds(material, loaded, slot) {
     const SC = typeof require === 'function' ? require('./send-checks') : global.KhaytSendChecks;
@@ -834,7 +840,7 @@
     return !!printer && fits.indexOf(printer) < 0;
   }
 
-  const api = { specialWord, saysBrand, filamentChoices, handLists, materialsOf, headHolds, handChoiceDiffers, PLATES, plateFor, modelOf, bedStaysCold, presetRoots, needsPresets, foreignProject, nozzleSize, printerFor, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
+  const api = { specialWord, saysBrand, filamentChoices, handLists, materialsOf, headHolds, handChoiceDiffers, yesFor, PLATES, plateFor, modelOf, bedStaysCold, presetRoots, needsPresets, foreignProject, nozzleSize, printerFor, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerPresets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

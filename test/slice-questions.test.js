@@ -62,7 +62,10 @@ test('the material: one head named, several or none not; only for this print', a
   assert.match(p.text(), /loaded in head 2\?.*For this print only/);
   assert.equal(p.$('input:checked'), null);
   p.pick('PETG'); p.go().click();
-  assert.deepEqual(plain(await said), { material: 'PETG' });
+  assert.deepEqual(plain(await said), { heads: { 1: 'PETG' } }, 'what is on that head, not what the job is in');
+  const whole = Q.answer({ ask: 'material', askHeads: [], materials: ['PLA', 'PETG'] }, { machine, order: { id: 'a' } });
+  p.pick('PLA'); p.go().click();
+  assert.deepEqual(plain(await whole), { material: 'PLA' });
   for (const askHeads of [[], [0, 2]]) {
     const html = Q.questionHtml({ ask: 'material', askHeads, materials: ['PLA'] }, { machine });
     assert.match(html, /Which material is loaded\?/);
@@ -89,7 +92,7 @@ test('settings by hand: another material needs its own yes, Enter never gives it
   p.pick('Shop PETG');
   assert.deepEqual([box.hidden, p.go().disabled, p.press('Enter')], [true, false, false]);
   p.pick('Generic PLA'); yes.click(); p.go().click();
-  assert.deepEqual(plain(await said), { byHand: { 0: { name: 'Generic PLA', sure: true } } });
+  assert.deepEqual(plain(await said), { byHand: { 0: { name: 'Generic PLA', sure: { job: 'PETG', chosen: 'PLA' } } } });
 });
 
 test('one list per head, all answered; Escape is no answer', async () => {
@@ -172,8 +175,11 @@ test('settings the send checks would stop for what the head holds: shown greyed 
 
 test('main asks what the head holds again right before the slice, whatever the window answered', () => {
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
-  assert.match(main, /slicerPresets\.headHolds\(type, heads && heads\.loaded, slot\) \? \{ slot, material: n\.type \}/);
-  assert.match(main, /x\.missing, heads && heads\.loaded\)/);
+  assert.match(main, /slicerPresets\.headHolds\(type, heads && heads\.reported, slot\) \? \{ slot, material: n\.type \}/);
+  assert.match(main, /x\.missing, heads && heads\.reported\)/);
+  // The yes is held against the pair it was shown for, not taken as a bare yes.
+  assert.match(main, /handChoiceDiffers\(n\.type, type\) && !slicerPresets\.yesFor\(byHand\[slot\]\.sure, n\.type, type\)/);
+  assert.doesNotMatch(main, /sure: x\.sure === true/);
 });
 
 test('the line about hand-chosen settings stays with this print: no copy, no repeat, no label', () => {

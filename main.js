@@ -1819,7 +1819,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   const unsure = (need || []).map((n, slot) => {
     if (!n || !n.byHand) return null;
     const type = [].concat((r.filaments[slot] || {}).filament_type)[0] || 'PLA';
-    return (byHand[slot].sure !== true && slicerPresets.handChoiceDiffers(n.type, type)) || slicerPresets.headHolds(type, heads && heads.loaded, slot) ? { slot, material: n.type } : null;
+    return (slicerPresets.handChoiceDiffers(n.type, type) && !slicerPresets.yesFor(byHand[slot].sure, n.type, type)) || slicerPresets.headHolds(type, heads && heads.reported, slot) ? { slot, material: n.type } : null;
   }).filter(Boolean);
   if (unsure.length) {
     const params = { material: unsure[0].material, printer: r.machine.name };
@@ -1844,26 +1844,43 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
 
   /** What a person can answer to a refusal (Figma 438:169): the nozzle, the material, or a preset by hand. */
   function questionOf(x) {
-    if (x.ask === 'nozzle') return { ask: 'nozzle', sizes: x.sizes };
+    if (x.ask === 'nozzle') return { ask: 'nozzle', sizes: x.sizes, forPrinter: printerNames(x.params && x.params.printer) };
     if (x.code !== 'material-missing' || !Array.isArray(x.missing)) return {};
-    return { ask: 'filament', lists: slicerPresets.handLists(slicerPresets.filamentChoices(io, presetRoots, x.params.printer), x.missing, heads && heads.loaded) };
+    return { ask: 'filament', lists: slicerPresets.handLists(slicerPresets.filamentChoices(io, presetRoots, x.params.printer), x.missing, heads && heads.reported), forPrinter: printerNames(x.params.printer) };
+  }
+  /** The printer a question is about, by its preset's name and its model's: a Bambu Lab is refused before it is asked (bambuStop). */
+  function printerNames(name) {
+    const m = name ? slicerPresets.resolve(io, presetRoots, 'machine', name) : null;
+    return [name, m && m.printer_model].filter((n) => typeof n === 'string' && n);
   }
   /** `on`: the heads nobody knows the material of; [] for a printer that reports none. */
   function askMaterial(on) {
     const params = { printer: job.name || 'printer', heads: on.map((h) => h + 1).join(', ') };
     const machineName = pick.machine || slicerPresets.lastUsed(slicerPresets.parseAppConfig(conf)).machine;
     const materials = machineName ? slicerPresets.materialsOf(slicerPresets.filamentChoices(io, presetRoots, machineName)) : [];
-    return { key: on.length ? 'slicer.material_unsaid' : 'slicer.material_unsaid_any', params, ask: 'material', askHeads: on, materials,
+    return { key: on.length ? 'slicer.material_unsaid' : 'slicer.material_unsaid_any', params, ask: 'material', askHeads: on, materials, forPrinter: printerNames(machineName),
       error: `Khayt didn't slice this. "${params.printer}" doesn't say which material is loaded${on.length ? ` (head ${params.heads})` : ''}, and the job doesn't name one.` };
   }
 }
-/** The presets chosen by hand, from the window, kept to their shape: { slot: { name, sure } }. */
+/** The pair of materials a yes was shown for, or null. */
+const cleanYes = (y) => (y && typeof y === 'object' && typeof y.job === 'string' && typeof y.chosen === 'string' ? { job: y.job.slice(0, 200), chosen: y.chosen.slice(0, 200) } : null);
+/** What a person said is on a head that doesn't say it itself, kept to its shape: { slot: material }. */
+function cleanSaidHeads(said) {
+  if (!said || typeof said !== 'object' || Array.isArray(said)) return undefined;
+  const out = {};
+  for (const k of Object.keys(said).slice(0, 32)) {
+    const slot = Number(k), m = knownMaterial(said[k]);
+    if (Number.isInteger(slot) && slot >= 0 && slot < 64 && m) out[slot] = m;
+  }
+  return out;
+}
+/** The presets chosen by hand, from the window, kept to their shape: { slot: { name, sure: { job, chosen } } }. */
 function cleanByHand(byHand) {
   if (!byHand || typeof byHand !== 'object' || Array.isArray(byHand)) return undefined;
   const out = {};
   for (const k of Object.keys(byHand).slice(0, 32)) {
     const slot = Number(k), x = byHand[k];
-    if (Number.isInteger(slot) && slot >= 0 && slot < 64 && x && typeof x.name === 'string' && x.name.trim()) out[slot] = { name: x.name.slice(0, 200), sure: x.sure === true };
+    if (Number.isInteger(slot) && slot >= 0 && slot < 64 && x && typeof x.name === 'string' && x.name.trim()) out[slot] = { name: x.name.slice(0, 200), sure: cleanYes(x.sure) };
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -1931,7 +1948,9 @@ function prusaBareDefaults(p, slicerPath, args) {
 function bambuStop(modelPath, slicerPath, args, bare, jobPrinter) {
   const SlicerProject = require('./lib/slicer-project.js');
   const m = (bare && bare.flat && bare.flat.machine) || {};
-  const q = { slicerPath, args, printers: [m.name, m.printer_model, jobPrinter && jobPrinter.name ? jobPrinter.name : jobPrinter], needsSettings: true, application: '' };
+  // No printer named: the project's or the slicer's last one, also while there is still a question to ask about it.
+  const asked = bare ? [].concat(bare.forPrinter || [], (bare.presetError && bare.presetError.forPrinter) || [], (bare.names && bare.names.machine) || []) : [];
+  const q = { slicerPath, args, printers: [m.name, m.printer_model, jobPrinter && jobPrinter.name ? jobPrinter.name : jobPrinter, ...asked], needsSettings: true, application: '' };
   if (!SlicerProject.bambuSliceStop(q)) return null;   // no Bambu, and not Bambu Studio
   if (/\.3mf$/i.test(modelPath)) try {
     const ZipRead = require('./lib/zip-read');
@@ -2592,7 +2611,8 @@ async function headsFor(machine, material, choice, seen) {
   if (seen) seen.nozzleMm = status.nozzleMm;   // what the printer says is in it, for jobPrinterOf
   const t = require('./lib/head-map').target(status);
   const c = choice && typeof choice === 'object' ? choice : {};
-  return t ? Object.assign(t, { material: knownMaterial(material),
+  // `reported`: the printer's own word, which is all the send checks will have. `loaded`: with what the person said.
+  return t ? Object.assign(t, { reported: t.loaded, loaded: require('./lib/head-map').withSaid(t.loaded, cleanSaidHeads(c.saidHeads)), material: knownMaterial(material),
     chosen: cleanChosen(c.chosen), substitutes: cleanSubstitutes(c.substitutes) }) : null;
 }
 
@@ -2621,7 +2641,7 @@ function cleanSubstitutes(subs) {
  * it), with which process, and each filament's proposed head, or why the
  * send would stop. Reads the printer's heads now (GETs); slices nothing.
  */
-ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, substitutes, byHand, sure } = {}) => {
+ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, saidHeads, substitutes, byHand, sure } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   const source = sliceSourceOf({ modelPath, orderFile });
@@ -2633,7 +2653,7 @@ ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, 
     const held = await projectHeld(source, own, sure);
     if (held) return held;
     const seen = {};
-    const heads = await headsFor(machine, material, { substitutes }, seen);
+    const heads = await headsFor(machine, material, { substitutes, saidHeads }, seen);
     let headFacts = null;
     try { headFacts = await readHeadFacts(source); } catch (_) { headFacts = { settingsXml: null, painted: true, objectIds: ['1'] }; }
     const asked = Object.assign({ loaded: [], count: 0, material: knownMaterial(material), substitutes: cleanSubstitutes(substitutes) }, heads || {}, { planOnly: true });
@@ -2645,7 +2665,7 @@ ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, 
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, chosen, substitutes, byHand, sure } = {}) => {
+ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, saidHeads, chosen, substitutes, byHand, sure } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   const source = sliceSourceOf({ modelPath, orderFile });
@@ -2660,7 +2680,7 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     // The machine it is sent to names the printer to slice for, when its model
     // is a slicer printer (lib/slicer-presets.js printerFor, #2776).
     const seen = {};
-    const heads = await headsFor(machine, material, { chosen, substitutes }, seen);
+    const heads = await headsFor(machine, material, { chosen, substitutes, saidHeads }, seen);
     const r = await runSlice({ send: true, modelPath: source, slicerPath, args, material, byHand, jobPrinter: jobPrinterOf(own, seen), heads });
     if (!r.ok) return await withNozzleHint(r, own);
     outDir = r.outDir;

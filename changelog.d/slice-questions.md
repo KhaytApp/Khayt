@@ -4,3 +4,4 @@
 - A slice Khayt can't make for a Bambu Lab printer is refused before you choose anything, not after.
 - Filament settings the printer would refuse, because it reports another material on that head, are shown but can't be chosen. Before, you could say yes, wait for the slice and then not send it.
 - The order label no longer prints lines Khayt wrote in the internal note about how the job prints or how it was paid at the store.
+- When the printer names the material on one head and not on another, your answer is now for the head Khayt asks about, not for the whole job.

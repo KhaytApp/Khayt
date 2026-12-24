@@ -154,9 +154,9 @@ test('what nobody knows is asked: the material for a send, the settings after a 
     assert.deepEqual(no.lists[0].choices.map((c) => [c.name, c.cold, c.differs, c.bed]), [['ABS @Acme', true, true, 0], ['PETG @Acme', false, true, 80], ['PLA @Acme', false, true, 60]]);
     const unsure = await slice(null, send, 'PETG-CF', { 0: { name: 'PETG @Acme' } });
     assert.deepEqual([unsure.ok, unsure.ran, unsure.ask], [false, 0, 'filament'], 'main asks for the yes too');
-    const yes = await slice(null, send, 'PETG-CF', { 0: { name: 'PETG @Acme', sure: true } });
+    const yes = await slice(null, send, 'PETG-CF', { 0: { name: 'PETG @Acme', sure: { job: 'PETG-CF', chosen: 'PETG' } } });
     assert.deepEqual([yes.ok, yes.project.filament_settings_id, yes.presets.byHand], [true, ['PETG @Acme'], ['PETG @Acme']], yes.error);
-    const cold = await slice(null, send, 'PETG-CF', { 0: { name: 'ABS @Acme', sure: true } });
+    const cold = await slice(null, send, 'PETG-CF', { 0: { name: 'ABS @Acme', sure: { job: 'PETG-CF', chosen: 'ABS' } } });
     assert.deepEqual([cold.ran, cold.said[0].key], [0, 'slicer.bed_cold'], 'the cold bed is checked whatever was chosen');
     assert.equal((await slice(null, send, 'Moonstuff', { 0: { name: 'PLA @Acme' } })).ok, true, 'a material Khayt cannot read asks for no yes');
     assert.equal((await slice(null, send, 'PETG-CF', { 0: { name: 'Gone', sure: true } })).ask, 'filament', 'gone since: asked again');

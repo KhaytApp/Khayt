@@ -777,6 +777,142 @@
    ]
   }
  ],
+ "yes": [
+  {
+   "why": "the pair it was shown for",
+   "sure": {
+    "job": "PETG",
+    "chosen": "PLA"
+   },
+   "material": "PETG",
+   "chosen": "PLA",
+   "want": true
+  },
+  {
+   "why": "written another way",
+   "sure": {
+    "job": "petg ",
+    "chosen": "PLA"
+   },
+   "material": "PETG",
+   "chosen": "pla",
+   "want": true
+  },
+  {
+   "why": "the spool was changed since: the job is another material now",
+   "sure": {
+    "job": "PPS-CF",
+    "chosen": "PLA"
+   },
+   "material": "ABS",
+   "chosen": "PLA",
+   "want": false
+  },
+  {
+   "why": "the settings by that name are for another material now",
+   "sure": {
+    "job": "PETG",
+    "chosen": "PLA"
+   },
+   "material": "PETG",
+   "chosen": "ABS",
+   "want": false
+  },
+  {
+   "why": "a bare yes, from an older window",
+   "sure": true,
+   "material": "PETG",
+   "chosen": "PLA",
+   "want": false
+  },
+  {
+   "why": "no yes",
+   "sure": null,
+   "material": "PETG",
+   "chosen": "PLA",
+   "want": false
+  },
+  {
+   "why": "a yes to nothing named",
+   "sure": {
+    "job": "",
+    "chosen": ""
+   },
+   "material": "",
+   "chosen": "",
+   "want": false
+  }
+ ],
+ "said": [
+  {
+   "why": "only the head it was asked about",
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": "PLA"
+    },
+    {
+     "slot": 1,
+     "hex": "#FFFFFF",
+     "material": ""
+    }
+   ],
+   "said": {
+    "1": "PETG"
+   },
+   "want": [
+    "PLA",
+    "PETG"
+   ]
+  },
+  {
+   "why": "the printer's own word stands",
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": "PLA"
+    }
+   ],
+   "said": {
+    "0": "PETG"
+   },
+   "want": [
+    "PLA"
+   ]
+  },
+  {
+   "why": "a head the printer doesn't list isn't made up",
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": "PLA"
+    }
+   ],
+   "said": {
+    "2": "PETG"
+   },
+   "want": [
+    "PLA"
+   ]
+  },
+  {
+   "why": "no answer",
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": ""
+    }
+   ],
+   "said": null,
+   "want": [
+    ""
+   ]
+  }
+ ],
  "needs": [
   {
    "why": "nobody named the material: what the head holds, never PLA",
@@ -896,6 +1032,40 @@
       "type": "Moonstuff",
       "preset": "",
       "byHand": "Zed PLA"
+     }
+    ],
+    "substituted": 0
+   }
+  },
+  {
+   "why": "one head says PLA and the other is answered PETG: each prints as its own",
+   "in": {
+    "plan": "add-config",
+    "settingsXml": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"2\"/></object></config>",
+    "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"2\"/></object></config>",
+    "count": 2,
+    "loaded": [
+     {
+      "slot": 0,
+      "hex": "#FFFFFF",
+      "material": "PLA"
+     },
+     {
+      "slot": 1,
+      "hex": "#FFFFFF",
+      "material": "PETG"
+     }
+    ]
+   },
+   "want": {
+    "heads": [
+     {
+      "type": "PLA",
+      "preset": ""
+     },
+     {
+      "type": "PETG",
+      "preset": ""
      }
     ],
     "substituted": 0

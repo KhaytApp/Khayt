@@ -760,6 +760,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       Promise.resolve()
         .then(() => flushSave())
         .catch((e) => console.error('flushSave on quit failed:', e))
+        // A copy the disk refused earlier: one more try, as it is in memory only.
+        .then(() => (typeof KhaytCloudSync !== 'undefined' && KhaytCloudSync.writeOwed ? KhaytCloudSync.writeOwed() : null))
+        .catch((e) => console.error('writing the kept copies on quit failed:', e))
         .finally(() => { try { window.hubAPI.flushSaveDone(); } catch (_) { /* quitting anyway */ } });
     });
   }

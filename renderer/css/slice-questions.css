@@ -20,3 +20,6 @@
 .sq-differs:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
 /* Whose list this is stays above it while it scrolls. */
 .sq-scroll .sq-label { position: sticky; top: -4px; z-index: 1; padding-block: 4px; background: var(--surface); }
+
+/* The way out under a stop in the send checks (Edit printer). */
+.sc-act { align-self: flex-start; margin-block-start: 6px; }

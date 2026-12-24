@@ -11,7 +11,7 @@
  *   question(r)      the question in an answer of main's (hub:slice-plan, hub:slice-for-send, hub:slice), or null
  *   listState(...)   the filament lists for the choices so far: may it go, and which need a yes (pure; tested)
  *   questionHtml(..) one question's dialog
- *   answer(r, ctx)   asks. { machine } | { material } | { byHand }, null: stopped here, false: nothing to ask
+ *   answer(r, ctx)   asks. { machine } | { material } | { heads: { head: material } } | { byHand }, null: stopped here, false: nothing to ask
  */
 (function (global) {
 
@@ -49,7 +49,8 @@ function listState(q, picked, yes) {
     const c = l.choices.find((x) => x.name === picked[l.slot] && !off(x));
     if (!c) { open++; continue; }
     if (c.differs) { differs[l.slot] = { job: l.material, chosen: c.material }; if (!yes[l.slot]) open++; }
-    byHand[l.slot] = c.differs ? { name: c.name, sure: true } : { name: c.name };
+    // The yes names what it was shown for: main asks again when the job's material or the settings' own is another by then.
+    byHand[l.slot] = c.differs ? { name: c.name, sure: { job: l.material, chosen: c.material } } : { name: c.name };
   }
   return { ready: !open, differs, byHand };
 }
@@ -180,7 +181,7 @@ async function answer(r, ctx) {
   if (q.ask === 'filament' && hopeless(q) && !ctx.order) return false;
   const said = await show(q, ctx);
   if (said === null || said === undefined) return null;
-  if (q.ask === 'material') return { material: said };
+  if (q.ask === 'material') return (q.askHeads || []).length ? { heads: Object.fromEntries(q.askHeads.map((h) => [h, said])) } : { material: said };
   if (q.ask === 'filament') return { byHand: said };
   const machine = await keepNozzle(ctx.machine, Number(said));
   return machine ? { machine } : false;

@@ -56,7 +56,7 @@ function without(src) {
 
 /** A computer with its own book, window code and folders. `diskFull`: the kept copies cannot be written. */
 function computer(server, start, { older = false } = {}) {
-  const pc = { book: clone(start), said: [], dir: temp(), diskFull: false };
+  const pc = { book: clone(start), said: [], asked: [], dir: temp(), diskFull: false };
   const g = { console: { log() {}, warn() {}, error() {}, info() {} }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, Date: FakeDate, URL, TextEncoder, TextDecoder };
   vm.createContext(g); g.window = vm.runInContext('globalThis', g); g.self = g.window;
   const loaded = new Map();
@@ -81,7 +81,7 @@ function computer(server, start, { older = false } = {}) {
     localStorage: { m: {}, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } },
     fmtMoneyIn: (n, c) => `${Number(n).toFixed(2)} ${c}`, orderCurrency: () => 'SAR', clients: [], giftCards: [], REPLACED_MONEY_ONE_BY_ONE: 3,
     buildStoreSnapshot: () => clone(pc.book), applyStoreFromSnapshot: (x) => { pc.book = clone(x); }, saveAll: save, flushSave: async () => true,
-    document: { getElementById: () => null, querySelectorAll: () => [] } });
+    document: { getElementById: () => null, querySelectorAll: (q) => { pc.asked.push(q); return []; } } });
   Object.defineProperty(g, 'printLog', { get: () => pc.book.printLog });
   Object.defineProperty(g, 'settings', { get: () => pc.book.settings });
   const wire = async (f) => { try { return { ok: true, ...(await f()) }; } catch (e) { return { ok: false, error: String(e.message), status: e.status }; } };
@@ -98,7 +98,7 @@ function computer(server, start, { older = false } = {}) {
   sync.configure(vm.runInContext('Object.assign(cloudSyncDeps(), { pullFirst: true })', g));
   Object.assign(pc, {
     job: () => pc.book.printLog[0], stamp: save,
-    send: () => sync.syncNow(), offline: false, pull: () => sync.pullMerge(), status: () => sync.status(),
+    send: () => sync.syncNow(), owed: () => sync.writeOwed(), offline: false, pull: () => sync.pullMerge(), status: () => sync.status(),
     edit(f) { now += 60000; f(pc.job()); save(); },
     kept: () => fs.readdirSync(pc.dir).flatMap((f) => Losses.parse(fs.readFileSync(path.join(pc.dir, f), 'utf8')).losses),
     /** Closed, updated from 4.17.0 and opened again: that version told and kept nothing of a tie. */
@@ -248,7 +248,10 @@ test('the disk is full when an edit without money is replaced: said that no copy
   await A.send(); await A.send();
   assert.equal(about(A, /couldn’t save a copy/), 1, 'said once');
   assert.equal(A.kept().length, 0);
+  assert.equal(about(A, /is saved now/), 0);
   A.diskFull = false; await A.send(); await settle();
+  assert.equal(about(A, /is saved now\. You can close Khayt/), 1, 'said once, when it is');
+  assert.ok(A.asked.some((q) => /copy-not-kept/.test(q)), 'and the notice that asked to leave Khayt open is taken down');
   assert.deepEqual(A.kept().map((l) => [l.kind, l.recordId, l.record.notes, l.replacedBy.notes]), [['replaced', 'J1', 'mine', 'two']]);
   assert.equal(A.status(), 'synced');
   await A.send(); assert.equal(A.kept().length, 1, 'written once');
@@ -424,4 +427,37 @@ test('a newer copy that came without the publisher keeps it here, and the whole 
   for (const again of [1, 2]) { await whole(A); await B.pull(); await B.send(); assert.deepEqual([B.said, B.kept(), sentJob()], [[], [], B.job()], 'round ' + again); }
   A.restart(); await A.pull(); await whole(A); await B.pull();
   assert.deepEqual([B.said, B.kept(), A.job().portalPageBy.id], [[], [], 'pc-a']);
+});
+
+test('quitting tries a copy the disk refused once more, and two tries at once write it once', async () => {
+  const { A, B } = await two();
+  A.edit(note('mine')); B.edit(note('one')); B.edit(note('two')); await B.send();
+  A.diskFull = true; await A.send();
+  assert.equal(A.kept().length, 0);
+  await A.owed(); assert.equal(A.kept().length, 0, 'still full: it stays owed');
+  A.diskFull = false;
+  await Promise.all([A.owed(), A.owed()]);
+  assert.deepEqual(A.kept().map((l) => l.record.notes), ['mine']);
+  await A.owed(); assert.equal(A.kept().length, 1);
+  // The window's quit: after the book, also when the book could not be written, and before it says it is done.
+  const boot = fs.readFileSync(path.join(ROOT, 'renderer/app-boot.js'), 'utf8');
+  assert.match(boot, /\.then\(\(\) => flushSave\(\)\)\s*\.catch\([^\n]*\)[\s\S]{0,200}\.then\(\(\) => \(typeof KhaytCloudSync !== 'undefined' && KhaytCloudSync\.writeOwed \? KhaytCloudSync\.writeOwed\(\)/);
+});
+
+test('more own edits replaced in one merge than one file holds: every one is kept, none only counted', async () => {
+  for (const full of [false, true]) {
+    now = START_MS;
+    const many = { ...BOOK, printLog: Array.from({ length: 1200 }, (_, i) => ({ ...BOOK.printLog[0], id: 'J' + i, project: 'Sign ' + i })) };
+    const server = cloud(), A = computer(server, many), B = computer(server, many);
+    assert.equal((await A.send()).ok, true); await B.pull(); await B.send();
+    now += 60000; for (const o of A.book.printLog) o.notes = 'mine'; A.stamp();
+    for (const n of ['one', 'two']) { now += 60000; for (const o of B.book.printLog) o.notes = n; B.stamp(); }
+    await B.send();
+    A.diskFull = full; await A.send();
+    if (full) { assert.equal(A.kept().length, 0); A.diskFull = false; await A.owed(); }
+    const kept = A.kept();
+    assert.equal(new Set(kept.map((l) => l.recordId)).size, 1200, `disk full first: ${full}`);
+    assert.equal(kept.length, 1200, 'each once');
+    assert.ok(A.book.printLog.every((o) => o.notes === 'two'));
+  }
 });

@@ -55,3 +55,32 @@ test('the printer card has the line, and its button is wired', () => {
   assert.match(read('renderer/machines.js'), /\$\{listedHeightHtml\(m\)\}/);
   assert.match(read('renderer/wire-events.js'), /act === 'listed-height'\) takeListedHeight\(btn\.dataset\.id\)/);
 });
+
+test('a height stop says which height is saved and opens the printer, for whoever may change it', async () => {
+  const { JSDOM } = require('jsdom');
+  const words = {}; new Function('globalThis', 'window', read('renderer/locales/en.js'))(words, words);
+  const en = words.KhaytLocales.en;
+  const page = (more) => {
+    const w = new JSDOM('<!doctype html><div id="m"></div>', { runScripts: 'outside-only' }).window, opened = [];
+    Object.assign(w, { t: (k, v) => String(en[k] || k).replace(/\{(\w+)\}/g, (_, n) => String(v[n])), _escHandlerStack: [], openMachineEditor: (id) => opened.push(id),
+      appendStackedModal: (h) => { const o = w.document.createElement('div'); o.innerHTML = h; w.document.getElementById('m').appendChild(o); return o; } }, more);
+    for (const f of ['lib/print-fit.js', 'lib/printer-catalog.js', 'lib/send-checks.js', 'renderer/send-checks-dialog.js']) w.eval(read(f));
+    return { w, opened, $: (q) => w.document.querySelector(q) };
+  };
+  const machine = { id: 'm1', name: 'Tall one', bed: { x: 300, y: 300, z: 30 } };
+  const facts = (z) => ({ name: 'a.gcode', bounds: { x: 50, y: 50, z, source: 'toolpath' }, read: true, sliced: true });
+  const p = page();
+  const answer = p.w.openSendChecks({ machine, facts: facts(200), route: 'window' });
+  assert.match(p.$('[data-sc-code="bed-height"]').textContent.replace(/\s+/g, ' '), /Khayt has a height of 30 mm saved for Tall one\. If that’s wrong, change it on the printer\. ?Edit Printer/);
+  assert.equal(p.$('[data-act="send"]').disabled, true);
+  p.$('[data-act="edit-printer"]').click();
+  assert.equal(await answer, null, 'nothing is sent');
+  assert.deepEqual(p.opened, ['m1']);
+  const viewer = page({ operatorCan: () => false });
+  viewer.w.openSendChecks({ machine, facts: facts(200), route: 'window' });
+  assert.equal(viewer.$('[data-act="edit-printer"]'), null);
+  assert.match(viewer.$('[data-sc-code="bed-height"]').textContent, /30 mm saved/);
+  const fits = page();
+  fits.w.openSendChecks({ machine, facts: facts(20), route: 'window' });
+  assert.equal(fits.$('[data-act="edit-printer"]'), null);
+});
