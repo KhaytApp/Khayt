@@ -552,6 +552,7 @@
   "jp.cn_send": "Enviar",
   "jp.cn_carried": "Transferida",
   "jp.cn_no_number": "ainda sem número",
+  "jp.cn_cancelled": "cancelada",
   "cn.send_message": "Nota de crédito {number}",
   "cn.share_failed": "Não foi possível abrir o WhatsApp. O PDF foi salvo e a nota não foi marcada como enviada.",
   "cn.counter_stuck": "Não foi possível atribuir um número: não dá para continuar a contagem a partir do contador de notas de crédito ou de um número já usado em uma delas.",

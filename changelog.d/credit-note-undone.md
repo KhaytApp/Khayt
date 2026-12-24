@@ -1,0 +1,1 @@
+- A credit note taken back on one computer no longer comes back from another computer's older copy of the job. Its number stays used, and the job's page lists the note as cancelled.

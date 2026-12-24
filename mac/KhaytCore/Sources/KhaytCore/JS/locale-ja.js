@@ -551,6 +551,7 @@
   "jp.cn_send": "送信",
   "jp.cn_carried": "繰越",
   "jp.cn_no_number": "番号未付与",
+  "jp.cn_cancelled": "取消済み",
   "cn.send_message": "クレジットノート {number}",
   "cn.share_failed": "WhatsApp を開けませんでした。PDF は保存済みで、送信済みにはしていません。",
   "cn.counter_stuck": "番号を付けられませんでした。クレジットノートの連番、またはすでに使われている番号から続けて数えられません。",

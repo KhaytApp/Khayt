@@ -551,6 +551,7 @@
   "jp.cn_send": "Send",
   "jp.cn_carried": "Carried",
   "jp.cn_no_number": "no number yet",
+  "jp.cn_cancelled": "cancelled",
   "cn.send_message": "Credit note {number}",
   "cn.share_failed": "Couldn't open WhatsApp. The credit note's PDF is saved, but the note isn't marked as sent.",
   "cn.counter_stuck": "No number could be given: the credit note counter, or a number already used on a credit note, can’t be counted on from.",

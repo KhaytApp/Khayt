@@ -255,7 +255,9 @@
     // has no number until its first print or send, which gives it one.
     const R = global.KhaytInvoiceReversal;
     const notes = (Array.isArray(o.creditNotes) ? o.creditNotes : []).filter((n) => n && n.id != null);
-    const cnRows = !notes.length || !R ? '' : html`<div class="jp-cn-list">${notes.map((n, i) => {
+    // Taken back (lib/order-new.js keepUndone): its number stays used, so it stays listed.
+    const undone = (Array.isArray(o.creditNotesUndone) ? o.creditNotesUndone : []).filter((n) => n && n.number);
+    const cnRows = !(notes.length || undone.length) || !R ? '' : html`<div class="jp-cn-list">${notes.map((n, i) => {
       const carried = n.carried === true && !(typeof n.number === 'string' && n.number);
       const own = carried ? '' : R.creditNoteNumber(o, n);
       // A note from before notes were numbered prints its job's number, so #n tells several apart.
@@ -266,7 +268,7 @@
       return html`<div class="jp-cn-row"><span class="jp-cn-line">${line}</span>
         <span class="jp-cn-acts"><button type="button" class="btn ghost small" data-jp="cn-print" data-note="${String(n.id)}">${t('jp.cn_print_again')}</button>
         <button type="button" class="btn ghost small" data-jp="cn-send" data-note="${String(n.id)}">${t('jp.cn_send')}</button></span></div>`;
-    })}</div>`;
+    })}${undone.map((n) => html`<div class="jp-cn-row"><span class="jp-cn-line">${[n.number, day(n.at) || '', '\u2212 ' + money(o, +n.amount || 0), t('jp.cn_cancelled')].filter(Boolean).join(' · ')}</span></div>`)}</div>`;
     // THE MONEY BLOCK (C1, Figma 294:151, at the C2 type scale): what is owed is the headline, beside
     // the button that changes it; a bar says how far along the money is; the rows say where the
     // figures come from. Display only: every figure is a lib/ rule's (order-money, order-payment,

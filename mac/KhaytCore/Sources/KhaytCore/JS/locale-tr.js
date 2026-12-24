@@ -551,6 +551,7 @@
   "jp.cn_send": "Gönder",
   "jp.cn_carried": "Aktarılan",
   "jp.cn_no_number": "henüz numara yok",
+  "jp.cn_cancelled": "iptal edildi",
   "cn.send_message": "Alacak dekontu {number}",
   "cn.share_failed": "WhatsApp açılamadı. PDF kaydedildi ve not gönderildi olarak işaretlenmedi.",
   "cn.counter_stuck": "Numara verilemedi: alacak notu sayacından veya bir alacak notunda kullanılmış bir numaradan saymaya devam edilemiyor.",

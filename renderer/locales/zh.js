@@ -551,6 +551,7 @@
   "jp.cn_send": "发送",
   "jp.cn_carried": "结转",
   "jp.cn_no_number": "尚无编号",
+  "jp.cn_cancelled": "已取消",
   "cn.send_message": "贷项通知单 {number}",
   "cn.share_failed": "无法打开 WhatsApp。PDF 已保存，此贷项通知单未标记为已发送。",
   "cn.counter_stuck": "无法分配编号：无法从贷项通知单的计数器或已使用的编号继续计数。",

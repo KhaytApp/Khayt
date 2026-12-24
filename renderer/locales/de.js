@@ -551,6 +551,7 @@
   "jp.cn_send": "Senden",
   "jp.cn_carried": "Übertragen",
   "jp.cn_no_number": "noch ohne Nummer",
+  "jp.cn_cancelled": "storniert",
   "cn.send_message": "Gutschrift {number}",
   "cn.share_failed": "WhatsApp konnte nicht geöffnet werden. Das PDF ist gespeichert, die Gutschrift ist nicht als gesendet markiert.",
   "cn.counter_stuck": "Es konnte keine Nummer vergeben werden: Vom Zähler für Gutschriften oder von einer schon verwendeten Gutschriftnummer lässt sich nicht weiterzählen.",

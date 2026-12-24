@@ -551,6 +551,7 @@
   "jp.cn_send": "Envoyer",
   "jp.cn_carried": "Reportée",
   "jp.cn_no_number": "pas encore de numéro",
+  "jp.cn_cancelled": "annulé",
   "cn.send_message": "Avoir {number}",
   "cn.share_failed": "Impossible d'ouvrir WhatsApp. Le PDF est enregistré et l'avoir n'est pas marqué comme envoyé.",
   "cn.counter_stuck": "Aucun numéro n’a pu être attribué : le compteur des avoirs, ou un numéro déjà utilisé sur un avoir, ne permet pas de continuer.",

@@ -1,0 +1,1513 @@
+{
+ "about": "A credit note taken back stays taken back. undo: lib/order-new.js keepUndone(after, before, { now, currency }).creditNotesUndone (null: not there). merges: keepNumbers with the copy that `stands` kept; `want` has the fields a credit touches, a missing one is not on the job. numbers: lib/invoice-reversal.js allocateCreditNoteNumber. Written by scripts/write-credit-note-undone-vectors.js; do not edit by hand.",
+ "undo": [
+  {
+   "name": "the note goes to the second list",
+   "before": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "after": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": []
+   },
+   "now": "2026-12-25T09:00:00.000Z",
+   "want": [
+    {
+     "id": "cn-1",
+     "number": "CN-2026-0001",
+     "amount": 30,
+     "currency": "SAR",
+     "at": "2026-12-25T09:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "name": "only the one taken back",
+   "before": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     },
+     {
+      "id": "cn-2",
+      "amount": 20,
+      "reason": "r",
+      "issuedAt": "2026-12-22T08:00:00.000Z",
+      "number": "CN-2026-0002"
+     }
+    ]
+   },
+   "after": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "now": "2026-12-25T09:00:00.000Z",
+   "want": [
+    {
+     "id": "cn-2",
+     "number": "CN-2026-0002",
+     "amount": 20,
+     "currency": "SAR",
+     "at": "2026-12-25T09:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "name": "a second undo keeps the first",
+   "before": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-2",
+      "amount": 20,
+      "reason": "r",
+      "issuedAt": "2026-12-22T08:00:00.000Z",
+      "number": "CN-2026-0002"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-24T09:00:00.000Z"
+     }
+    ]
+   },
+   "after": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR"
+   },
+   "now": "2026-12-25T09:00:00.000Z",
+   "want": [
+    {
+     "id": "cn-1",
+     "number": "CN-2026-0001",
+     "amount": 30,
+     "currency": "SAR",
+     "at": "2026-12-24T09:00:00.000Z"
+    },
+    {
+     "id": "cn-2",
+     "number": "CN-2026-0002",
+     "amount": 20,
+     "currency": "SAR",
+     "at": "2026-12-25T09:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "name": "the job has no currency of its own: the one the app gives",
+   "before": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "after": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0
+   },
+   "currency": "EUR",
+   "now": "2026-12-25T09:00:00.000Z",
+   "want": [
+    {
+     "id": "cn-1",
+     "number": "CN-2026-0001",
+     "amount": 30,
+     "currency": "EUR",
+     "at": "2026-12-25T09:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "name": "a carried note without a number",
+   "before": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "carried": true
+     }
+    ]
+   },
+   "after": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR"
+   },
+   "now": "2026-12-25T09:00:00.000Z",
+   "want": [
+    {
+     "id": "cn-1",
+     "amount": 30,
+     "currency": "SAR",
+     "at": "2026-12-25T09:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "name": "nothing taken back: nothing written",
+   "before": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "after": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "now": "2026-12-25T09:00:00.000Z",
+   "want": null
+  }
+ ],
+ "merges": [
+  {
+   "name": "undone here, an older copy still has it: it stays undone",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "the same, and this copy is the one the merge kept",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "held",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "undone on the other computer",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "a new note there, the old one undone here: both answers stand",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     },
+     {
+      "id": "cn-2",
+      "amount": 20,
+      "reason": "r",
+      "issuedAt": "2026-12-22T08:00:00.000Z",
+      "number": "CN-2026-0002"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [
+     {
+      "id": "cn-2",
+      "amount": 20,
+      "reason": "r",
+      "issuedAt": "2026-12-22T08:00:00.000Z",
+      "number": "CN-2026-0002"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "one undone on each computer",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-2",
+      "amount": 20,
+      "reason": "r",
+      "issuedAt": "2026-12-22T08:00:00.000Z",
+      "number": "CN-2026-0002"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-2",
+      "number": "CN-2026-0002",
+      "amount": 20,
+      "currency": "SAR",
+      "at": "2026-12-25T10:00:00.000Z"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     },
+     {
+      "id": "cn-2",
+      "number": "CN-2026-0002",
+      "amount": 20,
+      "currency": "SAR",
+      "at": "2026-12-25T10:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "undone on both, at different times: once, the first time",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T10:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "the same number and amount under another id is another note (two computers offline)",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-9",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [
+     {
+      "id": "cn-9",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "a copy whose note has no id: known by number and amount",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "the same number, another amount: another note",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "amount": 40,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [
+     {
+      "amount": 40,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "one note, its id known to one copy only: once, with its id",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "two notes alike without id or number on one copy stay two",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "amount": 10
+     },
+     {
+      "amount": 10
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "amount": 10
+     },
+     {
+      "amount": 10
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [
+     {
+      "amount": 10
+     },
+     {
+      "amount": 10
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "credited in full on the older copy: no longer",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 100,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 100,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 100,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "creditedAt": "2026-12-21T08:00:00.000Z",
+    "paidAtVoid": 100
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 100,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 100
+   }
+  },
+  {
+   "name": "credited in full by two notes, one of them undone",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 60,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-2",
+      "number": "CN-2026-0002",
+      "amount": 40,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 60,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     },
+     {
+      "id": "cn-2",
+      "amount": 40,
+      "reason": "r",
+      "issuedAt": "2026-12-22T08:00:00.000Z",
+      "number": "CN-2026-0002"
+     }
+    ],
+    "creditedAt": "2026-12-21T08:00:00.000Z"
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 60,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-2",
+      "number": "CN-2026-0002",
+      "amount": 40,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "credited in full by another note: it stays so",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-2",
+      "amount": 100,
+      "reason": "r",
+      "issuedAt": "2026-12-22T08:00:00.000Z",
+      "number": "CN-2026-0002"
+     }
+    ],
+    "creditedAt": "2026-12-21T08:00:00.000Z"
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [
+     {
+      "id": "cn-2",
+      "amount": 100,
+      "reason": "r",
+      "issuedAt": "2026-12-22T08:00:00.000Z",
+      "number": "CN-2026-0002"
+     }
+    ],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "creditedAt": "2026-12-21T08:00:00.000Z",
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "the money the note moved to owed back is paid again",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 100,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 70,
+    "currency": "SAR",
+    "overpaid": {
+     "receipts": [
+      {
+       "key": "credit:cn-1",
+       "at": "2026-12-21",
+       "amount": 30,
+       "method": "cash"
+      }
+     ],
+     "refunds": []
+    },
+    "paymentLog": [
+     {
+      "at": "2026-12-01",
+      "amount": 100,
+      "method": "cash"
+     },
+     {
+      "at": "2026-12-21",
+      "amount": -30,
+      "method": "cash",
+      "why": "credit_note"
+     }
+    ],
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 100,
+    "overpaid": {
+     "receipts": [
+      {
+       "key": "credit:cn-1",
+       "at": "2026-12-21",
+       "amount": 0,
+       "method": "cash",
+       "gross": 30
+      }
+     ],
+     "refunds": [],
+     "reversals": [
+      {
+       "key": "rev:shrunk:credit:cn-1:2026-12-25:30:30",
+       "at": "2026-12-25",
+       "amount": 30,
+       "of": "credit:cn-1",
+       "why": "shrunk"
+      }
+     ]
+    },
+    "paymentLog": [
+     {
+      "at": "2026-12-01",
+      "amount": 100,
+      "method": "cash"
+     },
+     {
+      "at": "2026-12-21",
+      "amount": -30,
+      "method": "cash",
+      "why": "credit_note"
+     },
+     {
+      "at": "2026-12-25",
+      "amount": 30,
+      "method": null,
+      "why": "credit_undone",
+      "key": "undone:cn-1"
+     }
+    ]
+   }
+  },
+  {
+   "name": "some of it was refunded: that money has left, nothing is moved back",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 100,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 70,
+    "currency": "SAR",
+    "overpaid": {
+     "receipts": [
+      {
+       "key": "credit:cn-1",
+       "at": "2026-12-21",
+       "amount": 30,
+       "method": "cash"
+      }
+     ],
+     "refunds": [
+      {
+       "key": "r1",
+       "at": "2026-12-22",
+       "amount": 10
+      }
+     ]
+    },
+    "paymentLog": [
+     {
+      "at": "2026-12-01",
+      "amount": 100,
+      "method": "cash"
+     },
+     {
+      "at": "2026-12-21",
+      "amount": -30,
+      "method": "cash",
+      "why": "credit_note"
+     }
+    ],
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 70,
+    "overpaid": {
+     "receipts": [
+      {
+       "key": "credit:cn-1",
+       "at": "2026-12-21",
+       "amount": 30,
+       "method": "cash"
+      }
+     ],
+     "refunds": [
+      {
+       "key": "r1",
+       "at": "2026-12-22",
+       "amount": 10
+      }
+     ]
+    },
+    "paymentLog": [
+     {
+      "at": "2026-12-01",
+      "amount": 100,
+      "method": "cash"
+     },
+     {
+      "at": "2026-12-21",
+      "amount": -30,
+      "method": "cash",
+      "why": "credit_note"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a voided job stays voided",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "voidedAt": "2026-12-25T09:00:00.000Z"
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "invoiceNumber": "INV-2026-0001",
+    "invoiceNum": "INV-2026-0001",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ],
+    "voidedAt": "2026-12-25T09:00:00.000Z",
+    "paidAtVoid": 50
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAtVoid": 50,
+    "paidAmount": 0
+   }
+  },
+  {
+   "name": "a job never numbered (older, invoiced under its id)",
+   "held": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ]
+   },
+   "incoming": {
+    "id": "INV-2026-0001",
+    "status": "delivered",
+    "price": 100,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "amount": 30,
+      "reason": "r",
+      "issuedAt": "2026-12-21T08:00:00.000Z",
+      "number": "CN-2026-0001"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "creditNotes": [],
+    "creditNotesUndone": [
+     {
+      "id": "cn-1",
+      "number": "CN-2026-0001",
+      "amount": 30,
+      "currency": "SAR",
+      "at": "2026-12-25T09:00:00.000Z"
+     }
+    ],
+    "paidAmount": 0
+   }
+  }
+ ],
+ "numbers": [
+  {
+   "name": "an undone note's number is never given again",
+   "book": [
+    {
+     "id": "INV-2026-0001",
+     "status": "delivered",
+     "invoiceNumber": "INV-2026-0001",
+     "invoiceNum": "INV-2026-0001",
+     "price": 100,
+     "paidAmount": 0,
+     "currency": "SAR",
+     "creditNotes": [
+      {
+       "id": "cn-1",
+       "amount": 30,
+       "reason": "r",
+       "issuedAt": "2026-12-21T08:00:00.000Z",
+       "number": "CN-2026-0001"
+      }
+     ],
+     "creditNotesUndone": [
+      {
+       "id": "cn-7",
+       "number": "CN-2026-0007",
+       "amount": 20,
+       "currency": "SAR",
+       "at": "2026-12-25T09:00:00.000Z"
+      }
+     ]
+    }
+   ],
+   "year": 2026,
+   "want": "CN-2026-0008"
+  },
+  {
+   "name": "the only note of the year, undone",
+   "book": [
+    {
+     "id": "INV-2026-0001",
+     "status": "delivered",
+     "invoiceNumber": "INV-2026-0001",
+     "invoiceNum": "INV-2026-0001",
+     "price": 100,
+     "paidAmount": 0,
+     "currency": "SAR",
+     "creditNotesUndone": [
+      {
+       "id": "cn-1",
+       "number": "CN-2026-0001",
+       "amount": 20,
+       "currency": "SAR",
+       "at": "2026-12-25T09:00:00.000Z"
+      }
+     ]
+    }
+   ],
+   "year": 2026,
+   "want": "CN-2026-0002"
+  }
+ ]
+}
