@@ -42,8 +42,8 @@ test('a price that was sent stays as sent, 0 included, and says nothing new', ()
   }
 });
 
-test('POST /api/orders: a price below 0 is refused with its reason, and nothing is saved', () => {
-  for (const price of [-5, '-5']) {
+test('POST /api/orders: a price below 0 or impossibly high is refused with its reason, and nothing is saved', () => {
+  for (const price of [-5, '-5', 1e308, '1e999', 10000000001]) {
     const r = create({ project: 'Lamp', price });
     assert.deepEqual([r.status, r.body.code, r.store], [400, 'bad_price', undefined]);
     assert.ok(r.body.error);

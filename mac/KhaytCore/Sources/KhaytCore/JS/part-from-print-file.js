@@ -404,14 +404,19 @@
     /**
      * The price a device or a script sent with a new job: the number, or null for none. Text counts when it
      * is plainly a number ("40"). An empty or blank text, false, a list and any other text are no price, never
-     * a 0: a form's empty field used to make a free job. A number below 0 comes back as it is; the caller
-     * refuses it or takes it as none.
+     * a 0: a form's empty field used to make a free job. A number no price can be (`canBePrice`) comes back
+     * too, one past what a number holds as the largest there is; the caller refuses it or takes it as none.
      */
     function givenPrice(v) {
       const n = typeof v === 'number' ? v
         : typeof v === 'string' && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(v.trim()) ? Number(v) : NaN;
-      return Number.isFinite(n) ? n + 0 : null;
+      if (Number.isNaN(n)) return null;
+      return Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, n)) + 0;
     }
+
+    /** From 0 to ten billion, the cloud's own limit for an amount due (lib/cloud-client.js): 1e308 was saved as Infinity. */
+    const PRICE_MAX = 1e10;
+    const canBePrice = (n) => typeof n === 'number' && n >= 0 && n <= PRICE_MAX;
 
     /**
      * A job that has just been made, and what the sender gave as its price (null = nothing): null when it
@@ -429,7 +434,7 @@
       return (real(o.price) || 0) - (real(o.shippingCost) || 0) > 0 ? null : [];
     }
 
-    return { priceNeeded, givenPrice, leftUnpriced, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
+    return { priceNeeded, givenPrice, canBePrice, PRICE_MAX, leftUnpriced, figures, measured, nameOf, uncosted, repriceRefusal, copyRefusal, copyMarked, bareMarked, missing, typedPrice, labourOnly, labourOnlyParts };
   })();
 
   const api = { partPatch, describe, autoFill, severalFiles };

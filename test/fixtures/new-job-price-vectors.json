@@ -276,6 +276,51 @@
     "price": 0,
     "priceToSet": true
    }
+  },
+  {
+   "sent": 10000000000,
+   "given": 10000000000,
+   "posted": {
+    "price": 10000000000,
+    "priceToSet": false
+   },
+   "imported": {
+    "price": 10000000000,
+    "priceToSet": false
+   }
+  },
+  {
+   "sent": 10000000001,
+   "given": 10000000001,
+   "posted": {
+    "refused": "bad_price"
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": 1e+308,
+   "given": 1e+308,
+   "posted": {
+    "refused": "bad_price"
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
+  },
+  {
+   "sent": "1e999",
+   "given": 1.7976931348623157e+308,
+   "posted": {
+    "refused": "bad_price"
+   },
+   "imported": {
+    "price": 0,
+    "priceToSet": true
+   }
   }
  ],
  "webhook": [

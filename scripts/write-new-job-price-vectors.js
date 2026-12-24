@@ -23,9 +23,9 @@ const JOBS = [
   ['nothing given, a part agreed at 0: free on purpose', null, { price: 0, parts: [{ ...lid, agreedPrice: 0 }] }],
   ['nothing given, a service at no cost', null, { price: 0, parts: [{ name: 'Gift', baseCost: 0 }] }],
 ];
-// What was sent as `price`, and the number it means (null = none; POST /api/orders refuses one below 0,
+// What was sent as `price`, and the number it means (null = none; POST /api/orders refuses one below 0 or above ten billion,
 // an import takes it as none).
-const SENT = [null, 0, 40, 12.5, -5, '0', '40', ' 40 ', '12.5', '1e3', '-5', '', ' ', 'abc', '40 SAR', '0x10', '1,5', 'Infinity', false, true, [], [40], {}];
+const SENT = [null, 0, 40, 12.5, -5, '0', '40', ' 40 ', '12.5', '1e3', '-5', '', ' ', 'abc', '40 SAR', '0x10', '1,5', 'Infinity', false, true, [], [40], {}, 1e10, 10000000001, 1e308, '1e999'];
 const REST = require('../lib/lan-rest.js');
 const BUS = require('../lib/webhook-bus.js');
 for (const f of ['tax', 'pricing', 'order-money', 'order-payment', 'part-ids', 'print-rates', 'calculator-cost', 'working-week', 'content-languages', 'order-new', 'order-edit']) require('../lib/' + f + '.js');
