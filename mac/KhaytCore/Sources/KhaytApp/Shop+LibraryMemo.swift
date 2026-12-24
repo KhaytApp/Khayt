@@ -222,6 +222,7 @@ final class LibraryMemo {
     var byId: [LibraryFile.ID: LibraryFile] = [:]
     /// The models deleted on this Mac only, for the parts that name them.
     var hiddenRevision = -1
+    var hiddenList: JSONValue?
     var hidden: [LibraryFile.ID: LibraryFile] = [:]
 
     /// `fileRows` position by record id, for the `fileRowsRevision` it was
@@ -565,14 +566,23 @@ extension Shop {
     /// The model a job's or a product's part NAMES, also when it was deleted on this Mac only
     /// (`forgottenHere`): it is in no list here, but the part keeps its title, picture and file.
     func namedModel(id: LibraryFile.ID) -> LibraryFile? {
-        if let file = libraryFile(id: id) { return file }
-        let memo = libraryMemo
-        if memo.hiddenRevision != libraryRowsRevision {
+        libraryFile(id: id) ?? hiddenModels[id]
+    }
+
+    /// The models of the book this Mac doesn't show (`forgottenHere`), by id.
+    var hiddenModels: [LibraryFile.ID: LibraryFile] {
+        let memo = libraryMemo, list = printLibrarySettings["forgottenHere"]
+        if memo.hiddenRevision != libraryRowsRevision || memo.hiddenList != list {
             memo.hiddenRevision = libraryRowsRevision
+            memo.hiddenList = list
             let hidden = Self.forgottenHere(settingsDict)
             memo.hidden = hidden.isEmpty ? [:] : Self.decoded(hidden, in: libraryRows)
         }
-        return memo.hidden[id]
+        return memo.hidden
+    }
+    private var printLibrarySettings: [String: JSONValue] {
+        if case .object(let library)? = settingsDict["printLibrary"] { return library }
+        return [:]
     }
 
     // ── THUMBNAILS ON DISK ──────────────────────────────────────────────

@@ -949,7 +949,9 @@ extension Shop {
                 if case .array(let a)? = library["notAdopted"] { already = a }
                 let next = Self.notAdoptedAfterDeleting(chosen, roots: remembering, already: already)
                 if !stay.isEmpty {
-                    library["forgottenHere"] = .array(Self.forgottenHere(settings).union(stay).sorted().map(JSONValue.string))
+                    let me = Self.linkedComputerId()
+                    library["forgottenHere"] = .array(LinkedFolderList.hide(Self.forgottenRows(library, computer: me),
+                                                                            Array(stay), computer: me))
                 }
                 if next.count != already.count || next != already || !stay.isEmpty {
                     library["notAdopted"] = .array(next)

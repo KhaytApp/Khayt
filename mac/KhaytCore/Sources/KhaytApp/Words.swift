@@ -4184,7 +4184,6 @@ final class Words {
         "mac.linked_confirm": ["en": "Confirm on this Mac", "ar": "التأكيد على هذا الماك"],
         "mac.linked_unconfirmed": ["en": "Not picked on this Mac: Khayt does not read it until you confirm it here.", "ar": "لم يُختر على هذا الماك: لا يقرأ خيط هذا المجلد حتى تؤكّده هنا."],
         "mac.linked_unlinked": ["en": "Unlinked. {n} models left the library; their files were not touched.", "ar": "فُصل المجلد. خرج {n} من النماذج من المكتبة، ولم تُمسّ ملفاتها."],
-        "mac.linked_unlinked_kept": ["en": "Unlinked on this Mac. Models that stay in the library, because other computers of this shop may use them: {n}. Their files were not touched.", "ar": "أُلغي ربط المجلد على هذا الماك. النماذج التي تبقى في المكتبة لأن أجهزة أخرى في الورشة قد تستخدمها: {n}. لم تُمسّ ملفاتها."],
         "mac.linked_up_to_date": ["en": "The linked folders have nothing new.", "ar": "لا جديد في المجلدات المرتبطة."],
         "mac.linked_scanned": ["en": "Indexed {n} models where they are; {same} were already in the library.", "ar": "فُهرس {n} من النماذج في مكانها؛ و{same} كانت في المكتبة من قبل."],
         // Private share links (VaultShareSheet, VaultLinksSheet).
@@ -7068,7 +7067,7 @@ final class Words {
                                    + "pictures. The files in the folder are not touched.",
                                    "ar": "تخرج نماذجه من المكتبة مع وسومها وملاحظاتها وصورها. "
                                    + "لا تُمسّ الملفات الموجودة في المجلد."],
-        "mac.unlink_folder_note_kept": ["en": "Its models stay in the library, because other computers of this shop may use them. This Mac stops looking in the folder. The files are not touched.", "ar": "تبقى نماذجه في المكتبة لأن أجهزة أخرى في الورشة قد تستخدمها. يتوقف هذا الماك عن قراءة المجلد، ولا تُمسّ الملفات."],
+        "mac.unlink_folder_note_kept": ["en": "This computer forgets the folder and no longer shows its models. They stay in the shop’s library, because your other computers may use them. The files stay where they are. Link the folder again to see them here.", "ar": "ينسى هذا الكمبيوتر المجلد ولا يعرض نماذجه بعد الآن. تبقى في مكتبة الورشة، فقد تستخدمها أجهزة الكمبيوتر الأخرى لديك. وتبقى الملفات في مكانها. اربط المجلد مرة أخرى لتراها هنا."],
         "mac.remove_logo_q":  ["en": "Remove the shop's logo?",
                                "ar": "إزالة شعار الورشة؟"],
         "mac.remove_logo_note": ["en": "Invoices and quotes print without it.",
@@ -7757,6 +7756,8 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // Linked models hidden on one computer (Dec 25), in the desktop's words.
+        "plib.hidden_here", "plib.hidden_show", "plib.linked_unlinked_stay",
         // A connector's maker's own privacy policy and terms (v1.1, Figma
         // 283:221 A/D): the desktop shows the same lines.
         "plg.policy_lead", "plg.policy_privacy", "plg.policy_terms", "plg.policy_none",

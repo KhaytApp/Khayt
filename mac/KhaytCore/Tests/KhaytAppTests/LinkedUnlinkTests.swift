@@ -262,7 +262,7 @@ extension LibraryEditPerfTests {
     }
 
     /// Another computer may link the same place, and no book says so (settings never sync).
-    @Test("in a shop that syncs, an unlink keeps every model of the folder, sends no deletion and says how many stay")
+    @Test("in a shop that syncs, an unlink keeps every model of the folder in the book, only hides them here, and Show again brings them back")
     func unlinkKeepsInAShopThatSyncs() async throws {
         let drive = Self.tempDrive()
         defer { try? FileManager.default.removeItem(at: drive.deletingLastPathComponent()) }
@@ -275,9 +275,37 @@ extension LibraryEditPerfTests {
             #expect(shop.libraryMoveProblem == nil, "\(shop.libraryMoveProblem ?? "")")
             #expect(shop.linkedFolders.isEmpty)
             #expect(Set(try diskIds(url)) == ["PF-a", "PF-b"])
-            #expect(Set(shop.files.map(\.id)) == ["PF-a", "PF-b"])
+            #expect(shop.files.isEmpty)
+            #expect(Set(shop.hiddenModels.keys) == ["PF-a", "PF-b"])
             #expect(try Self.tombstones(url).isEmpty)
-            #expect(shop.libraryMoveNote == shop.words.callIt("mac.linked_unlinked_kept", ["n": .number(2)]))
+            #expect(shop.libraryMoveNote == shop.words.callIt("plib.linked_unlinked_stay", ["n": .number(2)]))
+            let mine: JSONValue = .object(["computer": .string(Shop.linkedComputerId()), "ids": .array([.string("PF-a"), .string("PF-b")])])
+            #expect(try Self.library(url)["forgottenHere"] == .array([mine]))
+            await shop.showHiddenModels()
+            #expect(Set(shop.files.map(\.id)) == ["PF-a", "PF-b"])
+            #expect(shop.hiddenModels.isEmpty)
+            #expect(try Self.library(url)["forgottenHere"] == .array([]))
+        }
+    }
+
+    @Test("another computer's hidden models show here, and its row stays through a delete and Show again")
+    func hiddenOnAnotherComputer() async throws {
+        let drive = Self.tempDrive()
+        defer { try? FileManager.default.removeItem(at: drive.deletingLastPathComponent()) }
+        let a = drive.appending(path: "a.stl"), b = drive.appending(path: "b.stl")
+        try LinkedScanTests.model(a, size: 10)
+        try LinkedScanTests.model(b, size: 12)
+        let theirs: JSONValue = .object(["computer": .string("pc-1"), "ids": .array([.string("PF-a")])])
+        try await Self.withLinkedBook([drive], rows: [Self.linkedRow("PF-a", a), Self.linkedRow("PF-b", b)],
+                                      library: ["forgottenHere": .array([theirs])], cloud: Self.pausedShop) { shop, url in
+            #expect(Set(shop.files.map(\.id)) == ["PF-a", "PF-b"])
+            await shop.deleteLibraryFiles([try #require(shop.files.first { $0.id == "PF-b" })])
+            #expect(shop.files.map(\.id) == ["PF-a"])
+            guard case .array(let rows)? = try Self.library(url)["forgottenHere"] else { Issue.record("no list"); return }
+            #expect(rows.count == 2 && rows.first == theirs)
+            await shop.showHiddenModels()
+            #expect(shop.files.count == 2)
+            #expect(try Self.library(url)["forgottenHere"] == .array([theirs]))
         }
     }
 
@@ -311,8 +339,8 @@ extension LibraryEditPerfTests {
             // An unlink doesn't show it again either; linking the folder does.
             let path = drive.standardizedFileURL.path
             await shop.unlinkFolder(path)
-            #expect(shop.files.map(\.id) == ["PF-b"])
-            #expect(shop.libraryMoveNote == shop.words.callIt("mac.linked_unlinked_kept", ["n": .number(1)]))
+            #expect(shop.files.isEmpty)
+            #expect(shop.libraryMoveNote == shop.words.callIt("plib.linked_unlinked_stay", ["n": .number(1)]))
             await shop.linkFolder(drive)
             #expect(shop.libraryMoveProblem == nil, "\(shop.libraryMoveProblem ?? "")")
             #expect(Set(shop.files.map(\.id)) == ["PF-a", "PF-b"])
