@@ -87,6 +87,9 @@ struct DesignSmallFixesTests {
         #expect(reader(["tax": profile, "enableVat": .bool(false)]).chargesVat, "every bill carries it")
         #expect(!reader(["tax": .object(["rates": .array([])])]).chargesVat)
         #expect(!reader([:]).chargesVat)
+        func rate(_ percent: JSONValue) -> JSONValue { .object(["rates": .array([.object(["percent": percent])])]) }
+        #expect(reader(["tax": rate(.string("15"))]).chargesVat, "a rate kept as text is charged")
+        for none: JSONValue in [.string(""), .null, .string("abc"), .number(-1)] { #expect(!reader(["tax": rate(none)]).chargesVat) }
     }
 
     @Test("VAT switched off in Settings is off on the papers as well, and on again")

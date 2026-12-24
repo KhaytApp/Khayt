@@ -193,6 +193,32 @@ struct ShopSetupTests {
         #expect(s["enableVat"] != .bool(true), "VAT was turned on for an unregistered shop")
     }
 
+    @Test("a registered shop that says it no longer is: no VAT on its bills either, and Settings says so")
+    func noLongerRegistered() async throws {
+        let engine = try KhaytEngine()
+        let rates: JSONValue = .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(15)])])
+        let books: [[String: JSONValue]] = [
+            ["currency": .string("SAR"), "enableVat": .bool(true), "enableZatca": .bool(true), "vatRate": .number(15), "tax": .object(["rates": rates])],
+            // The switch says Off and the bills carry the rate that is listed.
+            ["currency": .string("SAR"), "enableVat": .bool(false), "enableZatca": .bool(false), "tax": .object(["rates": rates])],
+        ]
+        for book in books {
+            #expect(ShopSetup.settingsReading(book).chargesVat)
+            var root: [String: JSONValue] = ["settings": .object(book)]
+            var untouched = ShopSetup()
+            untouched.currency = "SAR"
+            try await ShopSetup.apply(untouched, to: &root, engine: engine, presetName: "Shop rates")
+            #expect(Shop.settings(root) == book, "not asked, not changed")
+            var setup = ShopSetup()
+            setup.currency = "SAR"
+            setup.vatRegisteredSA = false
+            try await ShopSetup.apply(setup, to: &root, engine: engine, presetName: "Shop rates")
+            let s = Shop.settings(root)
+            #expect(ZatcaPaper.chargesNoTax(s) && !SettingsReader(settings: s).chargesVat)
+            #expect(s["enableZatca"] == .bool(false))
+        }
+    }
+
     @Test("a shop in another currency never keeps ZATCA; a new book needs no write to stay off")
     func otherCurrencyNoZatca() async throws {
         let engine = try KhaytEngine()

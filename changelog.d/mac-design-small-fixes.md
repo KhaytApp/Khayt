@@ -4,3 +4,4 @@
 - Mac: "Fetch live rates" says why when you can't use it.
 - Mac: dates in the customers table and in Arabic messages are no longer cut off or turned around.
 - Mac: a credit note without a number yet says so in the job's invoice list. Showing a credit note again always prints the number in the book, also when another computer changed it.
+- Mac: running Set Up Shop again no longer switches ZATCA off when you leave the VAT question alone. Answering that you aren't VAT-registered now takes VAT off your bills too.

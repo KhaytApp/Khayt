@@ -122,6 +122,8 @@ struct ShopSetup: Equatable {
             // that SAYS it is VAT-registered gets ZATCA invoices, and VAT with
             // them; unticked, no ZATCA — whatever an older book assumed.
             if registered != currentlyZatca { form["enableZatca"] = .bool(registered) }
+            // No VAT either: the switch and the rates (`settings-edit` writes both), or the bills keep it.
+            if !registered, currentlyChargesVat { form["enableVat"] = .bool(false) }
             if registered {
                 let rate = vatRate > 0 ? vatRate : 15
                 if !currentlyChargesVat || rate != currentVatRate {
@@ -241,10 +243,9 @@ struct ShopSetup: Equatable {
         -> (currency: String, chargesVat: Bool, vatRate: Double) {
         let currency: String
         if case .string(let c)? = settings["currency"], !c.isEmpty { currency = c } else { currency = "SAR" }
-        let vat: Bool
-        if case .bool(let b)? = settings["enableVat"] { vat = b } else { vat = false }
-        let rate = Shop.plainNumber(settings["vatRate"]) ?? 15
-        return (currency, vat, rate)
+        // As Settings and the papers read it, by the rates the bills are charged with.
+        let read = SettingsReader(settings: settings)
+        return (currency, read.chargesVat, read.profileRate ?? read.number("vatRate", 15))
     }
 
     // MARK: - When to offer it
