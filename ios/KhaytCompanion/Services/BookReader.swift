@@ -319,7 +319,7 @@ actor BookReader {
     /// The same for any record that came back with nothing but a higher rev: a
     /// computer that settles a tie sends the copy it kept one rev up (`lib/sync.js
     /// applyDeltas`, `stampTies`), and an edit made here on that very copy is no
-    /// conflict with it.
+    /// conflict with it. A delete has no copy to move: it is refused and named.
     ///
     /// Only an edit made from the baseline's own copy (`noted`): one already
     /// waiting on a real conflict has an older base, and stays refused however
