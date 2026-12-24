@@ -97,7 +97,7 @@ test('a refund hint is given only when one pay-later payment is on the job', () 
 test('what the provider says it took', () => {
   const tabby = (replies) => R.plan('check', { provider: 'tabby', id: 'pay-12345678', currency: 'SAR' }, replies).result;
   const ok = (data) => ({ ok: true, status: 200, data });
-  assert.deepEqual(tabby([ok({ status: 'CLOSED', amount: '375.00', currency: 'SAR' })]).received, { amount: 375, currency: 'SAR' });
+  assert.equal(tabby([ok({ status: 'CLOSED', amount: '375.00', currency: 'SAR' })]).received, null, 'what was authorised is not what was captured');
   assert.deepEqual(tabby([ok({ status: 'CLOSED', amount: '375.00', currency: 'SAR', captures: [{ amount: '100.10' }, { amount: '49.90' }] })]).received, { amount: 150, currency: 'SAR' }, 'closed after a part was captured');
   assert.equal(tabby([ok({ status: 'CLOSED' })]).received, null);
   assert.equal('received' in tabby([ok({ status: 'CREATED', amount: '375.00', currency: 'SAR' })]), false, 'nothing came in yet');

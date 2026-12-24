@@ -48,6 +48,11 @@ struct OrderDetailPage: View {
     @State private var askingMove: String?
     @State private var errorMessage: String?
     @State private var payment: BookWriter.PaymentState?
+    /// The job's price is still to be set (`PriceToSet`), and by which parts.
+    @State private var priceNeeded: [String]?
+    /// `priceNeeded` was read: until then nothing with a price is offered.
+    @State private var priceRead = false
+    private var hasPrice: Bool { priceRead && priceNeeded == nil }
     @State private var margin: BookWriter.JobMargin?
     @State private var currency: String?
     @State private var recordingPayment = false
@@ -180,7 +185,10 @@ struct OrderDetailPage: View {
     }
 
     /// The customer page link for this job, when there is one to send.
+    /// None while the price is still to be set: the customer would read 0
+    /// there, and could accept it.
     private var customerLink: URL? {
+        guard hasPrice else { return nil }
         switch photoAccess {
         case .ready(let token)?, .viewOnly(let token)?: return api.customerLink(token: token)
         default: return nil
@@ -318,6 +326,7 @@ struct OrderDetailPage: View {
             QcFailSheet(order: order, state: state, onDone: { done in
                 // What the move to Pending said (QC reprints off), as any move's.
                 moveNotes = done.notes
+                if let unmade = done.unmade { errorMessage = unmade }
                 Task { await onChanged() }
             }, start: qcFailStart)
                 .presentationDetents([.large])
@@ -634,9 +643,9 @@ struct OrderDetailPage: View {
 
     @ViewBuilder
     private var moneyRegion: some View {
-        if payment != nil || (isQuote && quote != nil) || reversal?.voided == true || reversal?.credits.isEmpty == false {
+        if payment != nil || priceNeeded != nil || (isQuote && quote != nil) || reversal?.voided == true || reversal?.credits.isEmpty == false {
             JobMoneyCard(order: order, payment: payment, quote: isQuote ? quote : nil, currency: currency,
-                         margin: margin,
+                         margin: margin, priceNeeded: priceNeeded,
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
                          onRemind: api.canWrite && !(order.client ?? "").isEmpty ? { Task { await remind() } } : nil,
                          owedBack: owedBack,
@@ -675,7 +684,7 @@ struct OrderDetailPage: View {
                 .buttonStyle(.plain)
         }
         // Accepted, not yet finished: a proforma to ask for payment with.
-        if BookReader.offersProforma(status: order.status), reversal?.voided != true {
+        if hasPrice, BookReader.offersProforma(status: order.status), reversal?.voided != true {
             Button { showingProforma = true } label: { InvoiceCard(proforma: true) }
                 .buttonStyle(.plain)
         }
@@ -725,9 +734,9 @@ struct OrderDetailPage: View {
             if settings.isFloorPhone {
                 // The customer's page is the customer's: not on a floor phone.
             } else if case .ready(let token)? = photoAccess {
-                PortalCard(token: token, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
+                PortalCard(token: token, canShare: hasPrice, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
             } else if case .viewOnly(let token)? = photoAccess {
-                PortalCard(token: token, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
+                PortalCard(token: token, canShare: hasPrice, quoteId: isQuote ? order.id : nil, onQuoteShared: quoteShared)
             }
             // The shop's connectors: their buttons for a job, and their own
             // fields on it (read-only). Nothing is drawn without one.
@@ -837,7 +846,7 @@ struct OrderDetailPage: View {
         if !isQuote, !isCancelled {
             Button { showingInvoice = true } label: { Label(L10n.tr("invoice.open"), systemImage: "doc.text") }
         }
-        if BookReader.offersProforma(status: order.status), reversal?.voided != true {
+        if hasPrice, BookReader.offersProforma(status: order.status), reversal?.voided != true {
             Button { showingProforma = true } label: { Label(L10n.tr("proforma.open"), systemImage: "doc.text.below.ecg") }
             // Offered where a proforma is, as the Mac (`offersMilestones`):
             // owner and manager, with the book on this phone.
@@ -1018,6 +1027,9 @@ struct OrderDetailPage: View {
     }
 
     private func loadPayment() async {
+        // First, before anything waits: the page's offers follow it.
+        priceNeeded = api.priceNeeded(orderId: order.id)
+        priceRead = true
         currency = await api.orderCurrency(orderId: order.id)
         payment = await api.paymentState(orderId: order.id)
         plan = await api.planLine(orderId: order.id)
@@ -1121,6 +1133,7 @@ struct OrderDetailPage: View {
     /// the page read again.
     private func quoteRevised() async {
         quoteState = await api.quoteState(orderId: order.id)
+        priceNeeded = api.priceNeeded(orderId: order.id)
         if let fresh = (try? await api.fetchRecentOrders(limit: 200, status: OrderStatus.quote.rawValue))?
             .first(where: { $0.id == order.id }) { quote = fresh }
         await onChanged()
@@ -1823,6 +1836,8 @@ struct JobMoneyCard: View {
     /// The margin it was priced at (`marginOf`); the last row, after the
     /// money the customer sees. Nil hides the row (no book to read it from).
     var margin: BookWriter.JobMargin? = nil
+    /// Its price is still to be set: said in place of any amount (`PriceToSet`).
+    var priceNeeded: [String]? = nil
     /// Record payment, when the job owes and the phone may write.
     var onRecord: (() -> Void)? = nil
     /// Send reminder (C1): the customer's WhatsApp, with what is owed.
@@ -1855,8 +1870,16 @@ struct JobMoneyCard: View {
         VStack(alignment: .leading, spacing: 0) {
             JobRegionTitle(text: L10n.tr("job.section.money"))
                 .padding(.horizontal, 14).padding(.vertical, 12)
+            if let priceNeeded {
+                line(L10n.tr("job.money.price")) { Text(L10n.tr("job.price_tbd")).foregroundStyle(KhaytDesign.attention) }
+                Text(PriceToSet.sentence(project: order.displayTitle, parts: priceNeeded))
+                    .font(.khayt(12.5, relativeTo: .caption))
+                    .foregroundStyle(KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14).padding(.bottom, 12)
+            }
             if let quote {
-                if let price = quote.price {
+                if priceNeeded == nil, let price = quote.price {
                     line(L10n.tr("job.money.price")) { Text(Money.text(price, currency)).foregroundStyle(KhaytDesign.ink) }
                 }
                 if let made = DueDateParser.display(quote.date) {

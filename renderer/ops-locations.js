@@ -683,6 +683,7 @@ function applyOperatorPermissions() {
   const activeOp = settings.activeOperatorId ? operators.find(o => o.id === settings.activeOperatorId) : null;
   const badge = $('#operatorNavBadge');
   if (badge) badge.textContent = activeOp ? activeOp.name : '';
+  if (activeOp && typeof maybeShowZatcaOffNotice === 'function') maybeShowZatcaOffNotice().catch((e) => console.error('ZATCA notice:', e));
 }
 
 

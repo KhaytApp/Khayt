@@ -220,12 +220,13 @@ function selectAttention(input) {
 
   // ── Tabby/Tamara payments held off a job that was already paid (#3141; the caller opts in) ──
   // `inp.bnplUnapplied`: [{ order, provider, amount, currency?, bare? }] (lib/bnpl-confirm.js unappliedLinks;
-  // `bare`: bookedBare, one an older Khayt booked at the bare number).
+  // `bare`: bookedBare, one an older Khayt booked at the bare number;
+  // `note`, `asked`: linkNotices, something left to do at the provider).
   for (const m of Array.isArray(inp.bnplUnapplied) ? inp.bnplUnapplied : []) {
     const o = m && m.order;
     if (!o || !o.id) continue;
     items.push({ severity: 'warn', kind: 'bnpl_unapplied', id: o.id, name: o.project || '', provider: m.provider || 'tabby', amount: m.amount,
-      ...(m.currency ? { currency: m.currency } : {}), ...(m.bare ? { bare: true } : {}) });
+      ...(m.currency ? { currency: m.currency } : {}), ...(m.bare ? { bare: true } : {}), ...(m.note ? { note: m.note, asked: m.asked } : {}) });
   }
 
   // ── Customer pages the cloud refused to take (desktop only: the caller opts in) ──

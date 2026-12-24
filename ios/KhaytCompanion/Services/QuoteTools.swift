@@ -31,6 +31,8 @@ extension KhaytAPIClient {
         var invoiceNotes = ""
         var discountPct = 0.0
         var shippingCost = 0.0
+        /// Its price is still to be set (`PriceToSet`): never shown as 0.
+        var priceToSet = false
     }
 
     private func quoteRow(_ orderId: String) -> JSONValue? {
@@ -62,7 +64,7 @@ extension KhaytAPIClient {
                           followUpSentAt: sentAt, price: number(o["price"]), notes: notes,
                           revisions: (try? await engine.quoteRevisions(order: row)) ?? [],
                           invoiceNotes: invoiceNotes, discountPct: number(o["discountPct"]),
-                          shippingCost: number(o["shippingCost"]))
+                          shippingCost: number(o["shippingCost"]), priceToSet: PriceToSet.isNeeded(o))
     }
 
     /// Revise a quote from the book (`BookWriter.reviseQuote`), and send it on.
@@ -89,18 +91,21 @@ extension KhaytAPIClient {
     func followUpText(orderId: String) async -> String? {
         guard let row = quoteRow(orderId), case .object(let o) = row, let reader,
               let engine = try? await reader.sharedEngine(),
-              let template = (try? await engine.translations(language: L10n.contentLanguage))?["quote.followup_msg"]
+              let words = try? await engine.translations(language: L10n.contentLanguage),
+              let template = words["quote.followup_msg"]
         else { return nil }
         let code = (try? await reader.orderCurrency(orderId: orderId)) ?? nil
         return Self.followUpMessage(template: template, order: o,
-                                    customerName: customer(orderId: orderId)?.displayName, currency: code)
+                                    customerName: customer(orderId: orderId)?.displayName, currency: code,
+                                    noPrice: words["job.price_tbd"] ?? L10n.tr("job.price_tbd"))
     }
 
     /// The template filled in: the customer, the job's READABLE reference
     /// (never its raw id), the project, the total with the currency's code,
     /// and the last day as the book has it.
     nonisolated static func followUpMessage(template: String, order o: [String: JSONValue],
-                                            customerName: String?, currency: String?) -> String {
+                                            customerName: String?, currency: String?,
+                                            noPrice: String = "") -> String {
         func text(_ v: JSONValue?) -> String {
             if case .string(let s)? = v { return s.trimmingCharacters(in: .whitespacesAndNewlines) }
             return ""
@@ -110,7 +115,9 @@ extension KhaytAPIClient {
         let name = customerName.flatMap { $0.isEmpty ? nil : $0 } ?? (text(o["client"]).isEmpty ? project : text(o["client"]))
         var price = 0.0
         if case .number(let n)? = o["price"], n.isFinite { price = n }
-        let total = [Money.figure(price, places: CurrencyDigits.minor(currency ?? "")), currency ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+        // Never a 0 nobody offered (`PriceToSet`).
+        let total = PriceToSet.isNeeded(o) ? noPrice
+            : [Money.figure(price, places: CurrencyDigits.minor(currency ?? "")), currency ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
         let values = ["name": name, "id": reference, "project": project, "total": total,
                       "expires": text(o["quoteExpiresAt"])]
         var out = template

@@ -35,7 +35,7 @@ try {
     settings.qc = { enabled: true, requireInspector: false, warrantyDays: 30, requirePhotoOnFail: false };
     const mk = (id, status, extra) => Object.assign({
       id, status, project: id, date: '2026-07-19', timestamp: '2026-07-19T00:00:00Z',
-      material: 'PLA', price: 100, parts: [{ id: id + '-p', material: 'PLA', printWeight: 40, baseCost: 5, qty: 1 }],
+      material: 'PLA', price: 100, parts: [{ id: id + '-p', material: 'PLA', printWeight: 40, spoolCost: 80, spoolWeight: 1000, baseCost: 5, qty: 1 }],
       statusHistory: [{ status, at: '2026-07-19T00:00:00Z' }], materialDeducted: false,
     }, extra || {});
     printLog.unshift(mk('QC-PASS-1', 'qc'));

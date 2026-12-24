@@ -151,7 +151,7 @@ enum DuplicateAsk {
             }
             func s(_ k: String) -> String? { if case .string(let v)? = order[k] { return v }; return nil }
             var price: Double?
-            if case .number(let n)? = order["price"] { price = n }
+            if case .number(let n)? = order["price"], order["priceToSet"] != .bool(true) { price = n }
             return .made(Made(id: id, project: s("project"), status: s("status"), price: price,
                               duplicateOf: text("duplicateOf")))
         case 503 where code == "busy":
@@ -179,6 +179,11 @@ enum DuplicateAsk {
         case "gone", "Order not found": return L10n.tr("dup.gone")
         case "voided": return L10n.tr("dup.voided")
         case "no_parts": return L10n.tr("dup.no_parts")
+        case "parts_uncosted":
+            struct Uncosted: Decodable { let parts: [String]? }
+            let names = (try? JSONDecoder().decode(Uncosted.self, from: body))?.parts ?? []
+            guard !names.isEmpty else { return L10n.tr("dup.refused") }
+            return L10n.format("dup.parts_uncosted", QcFailPhone.list(names))
         case "bad_project": return Problem.badProject.message
         case "bad_due": return Problem.badDue.message
         case "quote_has_no_due": return Problem.quoteHasNoDue.message

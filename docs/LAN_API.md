@@ -1348,6 +1348,14 @@ calculator makes: numbered from the shop's counter (`INV-2026-0042-…`, `QUO-20
 with its invoice number, an estimated due date when none is sent, and every field a job
 has. `price` is taken as the job's total.
 
+**Without a `price`** (absent or `null`) the job's price is **still to be set**: it is saved at 0 with
+`priceToSet: true`, the answer's `order` says `priceToSet: true` and `uncosted: []`, and nothing goes out
+for it (invoice, quote link, a connector's amount) until somebody types a price. A `0` you send is a
+price: the job is free. Text counts when it is plainly a number (`"40"`); an empty or blank text, `false`
+or a list is no price. A price below 0 or above 10,000,000,000 is `400 { code: 'bad_price' }`. The shop's own `order_created`
+webhook carries `priceToSet: true` beside `price: 0` for such a job. (`lib/part-from-print-file.js givenPrice`, `leftUnpriced`, cases in
+`test/fixtures/new-job-price-vectors.json`.)
+
 `currency` (optional, a code such as `"SAR"`; the iPhone sends it from Dec 2026) is the
 currency `price` was **typed in**, not the job's. For a customer kept in another one, the
 computer converts at save, as the owner's phone does in its own book: 100 with `"SAR"` for
@@ -1993,7 +2001,7 @@ A **signed, enrolled phone only**: the PIN alone, an API token, or a token besid
 What is carried: the parts (their run and delivery removed), customer — dropped when the book no longer has them (a walk-in) — reference, product, currency (back through today's rate), notes, components, discount, shipping, extra lines (a percentage line priced again), a once-job's labour and packaging. Charged as a new job is: the shop's overhead per print hour (`lib/public-quote.js` `overheadPerHourFor`, the figure both desks' sheets add). Never: payments, invoice number, dates, shipping state, archive, tags, priority, a typed or rounded price, rush, deposit, "from stock", photos and files. A quote still waiting (on hold too) copies as a quote; a voided original copies like any other (the desk's "New invoice" after a void is this copy).
 
 - `201 { ok, order: { id, project, client, status, price, material, dueDate, quoteExpiresAt }, duplicateOf }`, and `lan-order-created` to the window.
-- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries). `409 { code: 'parts_uncosted', parts: [names] }` when a part has nothing to price it from (`lib/part-from-print-file.js`): the copy would open at 0, at labour alone, or below what the original's cost made it. Nothing is written. **Windows/Linux only for now**: the Mac still makes that copy, until its `DuplicateJob.swift` is ported (`test/fixtures/part-figures-vectors.json` `copies`). Do not send the person to edit the job: a finished one cannot be edited. The desk's own Duplicate opens the copy in its calculator instead.
+- `404 { error: 'Order not found', code: 'gone' }`; `409 { code: 'no_parts' }` for a job with no parts (priced by a typed figure, which a copy never carries). `409 { code: 'parts_uncosted', parts: [names] }` when a part has nothing to price it from (`lib/part-from-print-file.js`): the copy would open at 0, at labour alone, or below what the original's cost made it. Nothing is written. The Mac answers the same (`PartFigures.swift`, held to `test/fixtures/part-figures-vectors.json`). Do not send the person to edit the job: a finished one cannot be edited. The desk's own Duplicate opens the copy in its calculator instead.
 - `503 { ok: false, reason: 'busy' }` with `Retry-After` while the book is not read yet; never kept for the `Idempotency-Key`.
 - Role: `orders:write`; a copy of a quote still waiting is `quote:write`.
 - Every answer is signed (`x-khayt-reply-mac`), the idempotency layer's replay and refusals included, over the retry's own nonce. `GET /api/devices/self` lists `"duplicate-job"` in `can` when the phone's role holds `orders:write`.

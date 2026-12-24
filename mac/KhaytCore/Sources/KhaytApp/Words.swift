@@ -453,6 +453,14 @@ final class Words {
         "mac.void_waste_amount": ["en": "{grams} g {material}", "ar": "{grams} غ {material}"],
         "mac.rma_refund_hint": ["en": "A refund is written as a credit note, which opens next.",
                                 "ar": "يُسجَّل الاسترداد كإشعار دائن، وسيُفتح بعد الحفظ."],
+        "mac.reprint_waits": ["en": "Saved, but the reprint isn’t made yet. You can also make it later from this job.",
+                 "ar": "تم الحفظ، لكن إعادة الطباعة لم تُنشأ بعد. يمكنك أيضًا إنشاؤها لاحقًا من هذا الطلب."],
+        "mac.reprint_no_cost": ["en": "No cost is known for {parts}, so Khayt can’t work out a price. Type one.",
+                 "ar": "لا توجد تكلفة معروفة لـ {parts}، فلا يستطيع خيط حساب السعر. اكتب سعرًا."],
+        "mac.reprint_was": ["en": "The original’s total: {price}",
+                 "ar": "إجمالي الأصلي: {price}"],
+        "mac.reprint_price": ["en": "Total for the whole job ({currency})",
+                 "ar": "إجمالي الطلب كاملًا ({currency})"],
         "mac.reprint_hint": ["en": "A new job is made with the same parts and linked to this one. Its price can be changed afterwards.",
                              "ar": "يُنشأ طلب جديد بالقطع نفسها ومرتبط بهذا الطلب. يمكن تعديل سعره بعد ذلك."],
         "mac.timeline_current": ["en": "now", "ar": "الآن"],
@@ -1494,6 +1502,8 @@ final class Words {
         "mac.spool_repair_apply": ["en": "Re-price {n} products", "ar": "إعادة تسعير {n} منتجات"],
         "mac.spool_repair_apply_one": ["en": "Re-price {n} product", "ar": "إعادة تسعير منتج واحد"],
         "mac.spool_repair_apply_two": ["en": "Re-price {n} products", "ar": "إعادة تسعير منتجَين"],
+        "mac.ws_leaving": ["en": "Products would leave your store — review before publishing", "ar": "ستختفي منتجات من متجرك — راجعها قبل النشر"],
+        "mac.ws_leaving_hint": ["en": "Your live store was not updated, because this would take {products} out of it. Give each one a price, or type 0 to give it away. Publish if they should go.", "ar": "لم يُحدَّث متجرك لأن التحديث سيزيل منه {products}. حدّد سعرًا لكل منها، أو اكتب 0 لتقديمه مجانًا. انشر إن كنت تريد إزالتها."],
         "mac.ws_prices_held": ["en": "Prices changed — review before publishing", "ar": "تغيّرت الأسعار — راجعها قبل النشر"],
         "mac.plg_awaiting_yes_one": ["en": "{n} connector event waits for this Mac's OK", "ar": "حدث موصل واحد ينتظر موافقة هذا الماك"],
         "mac.plg_awaiting_yes_two": ["en": "{n} connector events wait for this Mac's OK", "ar": "حدثا موصل ينتظران موافقة هذا الماك"],
@@ -2784,6 +2794,10 @@ final class Words {
         "mac.sold_from_shelf": ["en": "Sold from the shelf", "ar": "بيع من الرف"],
         "mac.sell_from_shelf_q": ["en": "Sell one {name} from the shelf?",
                                   "ar": "بيع قطعة {name} من الرف؟"],
+        "mac.sell_set_price": ["en": "To sell it from the shelf, set a price on the product first.",
+            "ar": "لبيعه من الرف، حدِّد سعراً للمنتج أولاً."],
+        "mac.online_no_price": ["en": "No price is known for {products}. Type the job’s price.",
+            "ar": "لا يوجد سعر معروف لـ {products}. اكتب سعر الطلب."],
         "mac.not_enough_on_shelf": ["en": "There are not that many on the shelf.",
                                     "ar": "لا يوجد هذا العدد على الرف."],
         "mac.sell_from_shelf_hint": [
@@ -7876,6 +7890,11 @@ final class Words {
         "waiting.remind_msg", "waiting.remind_phone", "waiting.decline", "waiting.untitled",
         "waiting.project_required", "waiting.funnel_total", "waiting.funnel_active", "waiting.funnel_converted",
         "waiting.funnel_declined", "waiting.funnel_pipeline", "common.more", "common.edit", "inv.walk_in",
+        // The store review's words for a price of 0 nobody typed, and labour alone.
+        "store.zero_out", "store.issue_zero_unconfirmed", "store.issue_labour_only",
+        // A part with nothing to price it from: Recalculate, a copy, the product sheet.
+        "js.reprice_nothing", "js.reprice_uncosted", "calc.no_part_cost", "oe.dup_nothing",
+        "pe.no_figures", "pe.one_figure",
         // Slice-and-send and the converter sheet, in the desktop's own words
         // (`renderer/machines.js`, `renderer/converter.js`, `converter-spools.js`).
         "slicer.no_config", "slicer.fail", "slicer.sending", "slicer.send_title",

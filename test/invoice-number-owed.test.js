@@ -179,7 +179,7 @@ test('an offline job is marked only on the phone\'s say, and never a quote', () 
 });
 
 test('a phone\'s offline reprint carries the mark through', () => {
-  const log = [{ id: 'INV-2026-0004-ab12', status: 'qc', client: 'A', invoiceNumber: 'INV-2026-0004', project: 'Job', parts: [{ name: 'a', material: 'PLA', baseCost: 100, printTime: 4, qty: 1 }] }];
+  const log = [{ id: 'INV-2026-0004-ab12', status: 'qc', client: 'A', invoiceNumber: 'INV-2026-0004', project: 'Job', parts: [{ name: 'a', material: 'PLA', baseCost: 100, printTime: 4, wearRate: 25, qty: 1 }] }];
   const base = { settings: { invNumNext: 5, invNumYear: 2026 }, now: new Date('2026-12-18T09:00:00Z'), tokens: { id: new Uint8Array(8).fill(9) }, offline: true };
   assert.equal(Reprint.create('INV-2026-0004-ab12', log, Object.assign({ numberOwed: OWN }, base)).order.numberOwed, OWN);
   assert.equal(Reprint.create('INV-2026-0004-ab12', log, base).order.numberOwed, undefined);

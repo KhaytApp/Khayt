@@ -970,6 +970,8 @@
 "invoice.refused.cancelled" = "Une tâche annulée n’a pas de facture.";
 "invoice.refused.not_numbered" = "Cette facture reçoit son numéro de l’ordinateur de l’atelier dès qu’il a cette tâche. Partagez-la ou imprimez-la ensuite.";
 "invoice.refused.failed" = "La facture n’a pas pu être créée. Réessayez ou ouvrez-la sur le Mac ou le PC.";
+"invoice.qr_not_kept" = "Le code QR fiscal n’a pas pu être enregistré avec ce travail. Une copie ultérieure pourrait en porter un autre.";
+"invoice.qr_customer_missing" = "Le client de ce travail n’est pas encore sur cet iPhone : le code QR fiscal ne peut pas être établi ici. Ouvrez la facture sur l’ordinateur de l’atelier.";
 
 "api.request_failed" = "Échec de la requête (HTTP %lld)";
 "order.untitled" = "Demande %@";
@@ -1474,6 +1476,8 @@
 "qcfail.reprint_on_computer" = "Ceci est enregistré sur l’ordinateur qui tient le registre. Une réimpression est une nouvelle commande avec son propre prix : créez-la là-bas.";
 "qcfail.too_heavy" = "C’est plus de filament que cette impression n’a pu en utiliser. Saisissez au plus %@ g.";
 "qcfail.inspector_gone" = "Cet inspecteur ne fait plus partie de l’équipe. Choisissez quelqu’un d’autre.";
+"qcfail.no_part_cost" = "Aucun coût pour %@ : une réimpression payée par le client n’a donc pas encore de prix. Laissez l’atelier la payer, ou touchez « Mettre au rebut » pour enregistrer l’échec et créez la réimpression plus tard sur l’ordinateur de l’atelier, où vous pouvez saisir un prix.";
+"qcfail.saved_no_reprint" = "L’échec est enregistré, mais aucune réimpression n’a été créée : aucun coût pour %@. Créez-la sur l’ordinateur de l’atelier, où vous pouvez saisir un prix.";
 "job.handover_q" = "Comment %@ l’a-t-il reçue ?";
 "job.handover_q.nobody" = "Comment le client l’a-t-il reçue ?";
 "job.handover_body" = "Remise la marque livrée aujourd’hui. Expédier enregistre le transporteur et le numéro de suivi.";
@@ -2457,6 +2461,14 @@
 "pay.total_paid_so_far" = "Total payé à ce jour";
 "pay.back_to_this_payment" = "Enregistrer plutôt un nouveau paiement";
 "pay.over_owed_now" = "C'est plus que ce qui est dû (%@).";
+"pay.checking" = "Vérification du travail sur l’ordinateur de l’atelier…";
+"pay.checking_slow" = "L’ordinateur de l’atelier envoie encore sa copie de ce travail. Rien n’a été enregistré. Réessayez dans un instant.";
+"pay.payment_not_kept" = "Non enregistré : paiement de %1$@ sur %2$@. Ce travail avait changé sur un autre appareil. Vérifiez le travail et saisissez à nouveau le paiement s’il manque.";
+"pay.refund_not_kept" = "Non enregistré : remboursement de %1$@ sur %2$@. Ce travail avait changé sur un autre appareil. Vérifiez le travail et saisissez à nouveau le remboursement s’il manque.";
+"pay.payment_maybe_twice" = "À vérifier : paiement de %1$@ sur %2$@. Ce travail affiche déjà le même montant, le même jour et le même mode de paiement depuis un autre appareil. S’il s’agissait de deux paiements, saisissez le vôtre à nouveau.";
+"pay.refund_maybe_twice" = "À vérifier : remboursement de %1$@ sur %2$@. Ce travail affiche déjà le même montant, le même jour et le même mode de paiement depuis un autre appareil. S’il s’agissait de deux remboursements, saisissez le vôtre à nouveau.";
+"pay.not_kept_listed" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Continuer les retire de cette liste. Vérifiez d’abord leurs travaux.";
+"pay.not_kept_count" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Vérifiez d’abord leurs travaux.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choisir un autre Mac";
@@ -2511,6 +2523,11 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copier la référence";
+"job.price_tbd" = "prix à définir";
+"job.price_to_set" = "Aucun prix n’est fixé pour %1$@ : il n’y a pas de coût pour %2$@. Saisissez un prix, ou 0 si c’est gratuit.";
+"job.price_to_set_bare" = "Aucun prix n’est fixé pour %@. Saisissez-en un, ou 0 si c’est gratuit.";
+"job.price_not_set" = "Ce travail n’a pas encore de prix. Modifiez-le et saisissez-en un, ou 0 si c’est gratuit.";
+"job.blocked.price_to_set" = "Ce devis n’a pas encore de prix.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
 "waiting.section" = "En attente · %d";
@@ -2618,3 +2635,4 @@
 "dup.discard.body.quote" = "Regardez d’abord dans Devis. Si la copie y est et que vous dupliquez à nouveau, il y en aura deux.";
 "dup.discard.keep" = "Garder";
 "dup.discard.yes" = "Ignorer";
+"dup.parts_uncosted" = "Cette commande ne peut pas être copiée depuis le téléphone : aucun coût pour %@. Copiez-la sur l’ordinateur, où vous pouvez ajouter les chiffres ou saisir un prix.";

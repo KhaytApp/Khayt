@@ -970,6 +970,8 @@
 "invoice.refused.cancelled" = "已取消的作业没有发票。";
 "invoice.refused.not_numbered" = "此发票会在店铺的电脑收到这项作业后由其编号。之后再共享或打印。";
 "invoice.refused.failed" = "无法生成发票。请重试，或在 Mac 或 PC 上打开。";
+"invoice.qr_not_kept" = "无法将税务二维码保存到此订单，之后的副本可能会带有不同的二维码。";
+"invoice.qr_customer_missing" = "此订单的客户尚未同步到这部 iPhone，因此无法在此生成税务二维码。请在店铺的电脑上打开发票。";
 
 "api.request_failed" = "请求失败（HTTP %lld）";
 "order.untitled" = "请求 %@";
@@ -1474,6 +1476,8 @@
 "qcfail.reprint_on_computer" = "这会记录在保存账本的电脑上。重新打印是有自己价格的新任务，请在那里创建。";
 "qcfail.too_heavy" = "这超过了本次打印可能用掉的耗材。最多输入 %@ 克。";
 "qcfail.inspector_gone" = "该检验员已不在团队中。请选择其他人。";
+"qcfail.no_part_cost" = "%@没有成本，因此由客户付费的重印还没有价格。可以由工作室承担，或点按“报废”保存这次失败，稍后在工作室的电脑上创建重印，在那里可以输入价格。";
+"qcfail.saved_no_reprint" = "失败已保存，但没有创建重印：%@没有成本。请在工作室的电脑上创建，在那里可以输入价格。";
 "job.handover_q" = "%@ 是如何收到的？";
 "job.handover_q.nobody" = "客户是如何收到的？";
 "job.handover_body" = "“已交付”会将其标记为今天已送达。“发货”会记录承运商和追踪号码。";
@@ -2457,6 +2461,14 @@
 "pay.total_paid_so_far" = "累计已付";
 "pay.back_to_this_payment" = "改为记录一笔新付款";
 "pay.over_owed_now" = "超过了应付金额（%@）。";
+"pay.checking" = "正在工坊电脑上核对此工作…";
+"pay.checking_slow" = "工坊电脑仍在发送此工作的副本。未记录任何内容，请稍后再试。";
+"pay.payment_not_kept" = "未保存：%2$@ 的付款 %1$@。此工作已在另一台设备上更改。请核对此工作，如缺少此付款请重新录入。";
+"pay.refund_not_kept" = "未保存：%2$@ 的退款 %1$@。此工作已在另一台设备上更改。请核对此工作，如缺少此退款请重新录入。";
+"pay.payment_maybe_twice" = "请核对：%2$@ 的付款 %1$@。此工作已有来自另一台设备的相同金额、日期和付款方式。如果是两笔付款，请重新录入您的这一笔。";
+"pay.refund_maybe_twice" = "请核对：%2$@ 的退款 %1$@。此工作已有来自另一台设备的相同金额、日期和付款方式。如果是两笔退款，请重新录入您的这一笔。";
+"pay.not_kept_listed" = "仍列为未保存的付款和退款：%d。继续操作会将其从列表中移除。请先核对相关工作。";
+"pay.not_kept_count" = "仍列为未保存的付款和退款：%d。请先核对相关工作。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "选择其他 Mac";
@@ -2511,6 +2523,11 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "复制编号";
+"job.price_tbd" = "价格待定";
+"job.price_to_set" = "%1$@ 尚未定价：%2$@ 没有成本。请输入价格；如果免费，请输入 0。";
+"job.price_to_set_bare" = "%@ 尚未定价。请输入价格；如果免费，请输入 0。";
+"job.price_not_set" = "此工作尚未定价。请编辑并输入价格；如果免费，请输入 0。";
+"job.blocked.price_to_set" = "此报价尚未设定价格。";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
 "waiting.section" = "等待发送 · %d";
@@ -2618,3 +2635,4 @@
 "dup.discard.body.quote" = "请先查看报价。如果副本已在其中，再次复制就会有两份。";
 "dup.discard.keep" = "保留";
 "dup.discard.yes" = "放弃";
+"dup.parts_uncosted" = "无法在手机上复制此订单：%@没有成本。请在电脑上复制，在那里可以补充数据或输入价格。";

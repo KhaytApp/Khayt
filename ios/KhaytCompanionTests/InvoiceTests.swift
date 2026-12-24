@@ -7,6 +7,8 @@ import XCTest
 @MainActor
 final class InvoiceTests: XCTestCase {
     private var dir: URL!
+    /// The book behind the last `reader` made, for a test that writes it.
+    private var madeBook: CompanionBook?
 
     override func setUp() async throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("inv-\(UUID().uuidString)")
@@ -24,6 +26,7 @@ final class InvoiceTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let book = CompanionBook(directory: folder)
         try book.replace(with: store, scope: scope)
+        madeBook = book
         return BookReader(book: book)
     }
 
@@ -133,6 +136,28 @@ final class InvoiceTests: XCTestCase {
         }
     }
 
+    /// Nobody has set its price: no paper says 0 (#3596). A price of 0 that
+    /// somebody typed still has its invoice.
+    func testAJobWithNoPriceSetGetsNoPaper() async throws {
+        let r = try reader { store in
+            self.addOrder(&store, ["id": .string("S-5001"), "status": .string("completed"), "price": .number(0),
+                                   "priceToSet": .bool(true)])
+            self.addOrder(&store, ["id": .string("S-5002"), "status": .string("printing"), "price": .number(5),
+                                   "priceToSet": .bool(true)])
+            self.addOrder(&store, ["id": .string("S-5003"), "status": .string("completed"), "price": .number(0)])
+        }
+        for (id, proforma) in [("S-5001", false), ("S-5002", false), ("S-5002", true)] {
+            let build = try await r.invoice(orderId: id, language: "en", proforma: proforma)
+            guard case .refused(.priceToSet) = build else { return XCTFail("\(id): \(build)") }
+        }
+        guard case .paper = try await r.invoice(orderId: "S-5003", language: "en") else { return XCTFail("a free job") }
+        let rows = try await r.recentOrders()
+        XCTAssertEqual(rows.first { $0.id == "S-5001" }?.priceToSet?.on, true)
+        XCTAssertNil(rows.first { $0.id == "S-5002" }?.price ?? nil, "never the shipping alone")
+        XCTAssertNil(rows.first { $0.id == "S-5003" }?.priceToSet)
+        XCTAssertEqual(rows.first { $0.id == "S-5003" }?.price, 0)
+    }
+
     /// The ZATCA QR's total and VAT are riyals: a scanner reads the bare
     /// number as SAR. A job saved in a client's currency is converted at the
     /// rate stored on it; with no stored rate there is no QR, and the paper
@@ -161,6 +186,144 @@ final class InvoiceTests: XCTestCase {
         }
         XCTAssertFalse(doc.html.contains("alt=\"ZATCA\""), "no riyal figure, so no QR")
         XCTAssertTrue(doc.html.contains("no saved rate to state it in SAR"), "the reason prints in its place")
+    }
+
+    /// The QR an invoice was first drawn with stays on its job: written once,
+    /// drawn again though the job's rate changed since, and never written over
+    /// a job that changed meanwhile.
+    func testTheTaxQrIsKeptOnTheJobAndDrawnAgain() async throws {
+        func shop(_ more: [String: JSONValue], scope: BookScope.Taken? = SampleShop.scope()) throws -> BookReader {
+            try reader(scope: scope) { store in
+                guard case .object(var s)? = store["settings"] else { return }
+                s["enableZatca"] = .bool(true); s["vat"] = .string("300000000000003"); s["currency"] = .string("SAR")
+                store["settings"] = .object(s)
+                self.addOrder(&store, ["id": .string("S-4101"), "status": .string("completed"),
+                                       "invoiceNumber": .string("INV-2026-0101"), "currency": .string("EUR"),
+                                       "fxRate": .number(4)].merging(more) { _, b in b })
+            }
+        }
+        func job(_ r: BookReader) async throws -> [String: JSONValue] {
+            guard case .array(let rows)? = try await r.wholeBook()["printLog"] else { return [:] }
+            for case .object(let o) in rows where o["id"] == .string("S-4101") { return o }
+            return [:]
+        }
+        func draw(_ r: BookReader) async throws -> (html: String, keep: InvoiceQrKeep?, customerMissing: Bool) {
+            let drawn = try await r.drawnInvoice(orderId: "S-4101", language: "en")
+            guard case .paper(let doc, _) = drawn.build else { return ("", nil, false) }
+            return (doc.html, drawn.keep, drawn.customerMissing)
+        }
+        func image(_ html: String) -> String? {
+            html.range(of: "<img src=\"[^\"]+\" width=\"120\"", options: .regularExpression).map { String(html[$0]) }
+        }
+
+        let r = try shop([:]), book = try XCTUnwrap(madeBook)
+        let first = try await draw(r)
+        let keep = try XCTUnwrap(first.keep)
+        XCTAssertNotNil(image(first.html))
+        let untouched = try await job(r)
+        XCTAssertNil(untouched["invoiceQr"], "a reader writes nothing")
+        XCTAssertTrue(try keep.write(to: book))
+        let kept = try await job(r)
+        XCTAssertEqual(kept["invoiceQr"], keep.qr)
+
+        // The rate changed since: the same QR, and nothing more to write.
+        try book.updateRecord(.test, collection: "printLog", id: "S-4101") { $0["fxRate"] = .number(9) }
+        let again = try await draw(r)
+        XCTAssertEqual(image(again.html), image(first.html))
+        XCTAssertNil(again.keep)
+
+        // Another device's QR arrived between the drawing and the writing: it
+        // stays, and the paper drawn again carries it.
+        let two = try shop([:]), twoBook = try XCTUnwrap(madeBook)
+        let mine = try await draw(two)
+        guard case .object(var theirs) = keep.qr else { return XCTFail() }
+        theirs["text"] = .string(try await otherSellersQr())
+        try twoBook.updateRecord(.test, collection: "printLog", id: "S-4101") { $0["invoiceQr"] = .object(theirs) }
+        XCTAssertFalse(try XCTUnwrap(mine.keep).write(to: twoBook))
+        let redrawn = try await draw(two)
+        XCTAssertNil(redrawn.keep)
+        XCTAssertNotEqual(image(redrawn.html), image(mine.html))
+        let theirJob = try await job(two)
+        XCTAssertEqual(theirJob["invoiceQr"], .object(theirs))
+
+        // The job changed between the drawing and the writing: not written.
+        let other = try shop([:]), otherBook = try XCTUnwrap(madeBook)
+        let drawn = try await draw(other)
+        try otherBook.updateRecord(.test, collection: "printLog", id: "S-4101") { $0["price"] = .number(230) }
+        XCTAssertFalse(try XCTUnwrap(drawn.keep).write(to: otherBook), "it says so, and the paper is drawn again")
+        let changed = try await job(other)
+        XCTAssertNil(changed["invoiceQr"])
+
+        // Only some of the customers here. The job's own is one of them, or the
+        // job says its currency: as ever. Neither: no QR, and why.
+        let base = SampleShop.scope()
+        var held = base.collections
+        held["clients"] = .init(whole: false, sent: 1, available: 9_000)
+        let some = BookScope.Taken(collections: held, omitted: base.omitted, takenAt: base.takenAt)
+        for known: [String: JSONValue] in [["currency": .null], ["clientId": .string("C-away")]] {
+            let drawn = try await draw(try shop(known, scope: some))
+            XCTAssertNotNil(drawn.keep)
+            XCTAssertNotNil(image(drawn.html))
+        }
+        let away: [String: JSONValue] = ["currency": .null, "clientId": .string("C-away")]
+        let unknown = try await draw(try shop(away, scope: some))
+        XCTAssertNil(unknown.keep)
+        XCTAssertNil(image(unknown.html))
+        XCTAssertTrue(unknown.customerMissing)
+        XCTAssertFalse(unknown.html.contains("on this iPhone"), "said to the shop, not on the customer's paper")
+        XCTAssertFalse(first.customerMissing)
+        // Every customer is here, so that one was deleted: the shop's currency, as the computers say.
+        let gone = try await draw(try shop(away))
+        XCTAssertNotNil(image(gone.html))
+    }
+
+    /// The same invoice's QR as a device that names the shop otherwise made it.
+    private func otherSellersQr() async throws -> String {
+        try await KhaytEngine().zatcaPayload(sellerName: "Another device", vatNumber: "300000000000003",
+                                             timestamp: "2026-10-20", total: "460.00", vatAmount: "0.00")
+    }
+
+    /// Looking at an invoice writes nothing. Sharing it keeps its QR: on the
+    /// job, stamped, waiting to go to the shop's computer. Shared again,
+    /// nothing is written.
+    func testSharingTheInvoiceKeepsItsTaxQrForTheComputer() async throws {
+        _ = try reader { store in
+            guard case .object(var s)? = store["settings"] else { return }
+            s["enableZatca"] = .bool(true); s["vat"] = .string("300000000000003"); s["currency"] = .string("SAR")
+            store["settings"] = .object(s)
+            self.addOrder(&store, ["id": .string("S-4102"), "status": .string("completed"),
+                                   "invoiceNumber": .string("INV-2026-0102")])
+        }
+        let book = try XCTUnwrap(madeBook)
+        try book.markSynced(try book.read())
+        let settings = ConnectionSettings()
+        let saved = (settings.host, settings.pin, settings.isPaired, settings.isSampleShop, settings.pairedByCode)
+        defer { (settings.host, settings.pin, settings.isPaired, settings.isSampleShop, settings.pairedByCode) = saved }
+        settings.host = ""; settings.pin = ""; settings.isPaired = true; settings.isSampleShop = true; settings.pairedByCode = false
+        let api = KhaytAPIClient(settings: settings, book: book)
+        func job() throws -> [String: JSONValue] {
+            guard case .array(let rows)? = try book.read()["printLog"] else { return [:] }
+            for case .object(let o) in rows where o["id"] == .string("S-4102") { return o }
+            return [:]
+        }
+        let asIs = try job()
+        guard case .paper(let seen, _) = await api.invoice(orderId: "S-4102").build else { return XCTFail("no paper") }
+        XCTAssertEqual(try job(), asIs, "looking is no edit")
+        let made = await api.invoiceToShare(orderId: "S-4102")
+        guard case .paper(let shared, _) = made.build else { return XCTFail("no paper") }
+        XCTAssertFalse(made.qrNotKept)
+        XCTAssertEqual(shared.html, seen.html)
+        let kept = try job()
+        guard case .object(let qr)? = kept["invoiceQr"], case .string(let text)? = qr["text"] else {
+            return XCTFail("the QR is not on the job")
+        }
+        XCTAssertFalse(text.isEmpty)
+        XCTAssertEqual(kept["rev"], .number(2), "stamped as an edit")
+        let waiting = try await BookReader(book: book).pendingChanges()
+        XCTAssertEqual(waiting?.count, 1, "it goes to the shop's computer")
+        let again = await api.invoiceToShare(orderId: "S-4102")
+        guard case .paper = again.build else { return XCTFail("no paper") }
+        XCTAssertEqual(try job(), kept)
     }
 
     func testAPartialHistoryPrintsNoLoyaltyBadge() async throws {

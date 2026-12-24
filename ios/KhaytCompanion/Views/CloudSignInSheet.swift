@@ -113,7 +113,7 @@ struct CloudSignInSheet: View {
                 Button(Self.adoptLabel(unsent: unsentAtAdopt), role: .destructive) { Task { await adoptThisShop() } }
                 Button(L10n.tr("common.cancel"), role: .cancel) {}
             } message: {
-                Text(Self.adoptMessage(unsent: unsentAtAdopt, held: api.heldAtSignOut))
+                Text(Self.adoptMessage(unsent: unsentAtAdopt, held: api.heldAtSignOut) + api.moneyListedLine)
             }
     }
 
