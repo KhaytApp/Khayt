@@ -53,7 +53,7 @@ enum Invoice {
         let live = ZatcaPaper.settings(shop.settingsDict, for: proforma ? .object([:]) : row)
         let issued = proforma ? nil : InvoiceTaxStamp.issuedSettings(order: row, settings: live)
         let drawn = issued ?? live
-        let percent = await shop.taxPercent(settings: drawn)
+        let percent: Double = await shop.taxPercent(settings: drawn)
         // The tax split, by the rule the invoice is drawn with. A shop with no
         // tax registration has nothing to split: the whole price is what it
         // keeps, and the document prints no tax line.
