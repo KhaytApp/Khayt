@@ -186,12 +186,33 @@ test('an organisation\'s late line keeps its figures bold and joins them as mark
 test('ZATCA: a step done is coloured by a style attribute, not by its text', async () => {
   const p = page({ settings: { zatcaPhase2: hostile({ cn: 'shop', csid: '', pcsid: '' }) } });
   try {
+    // The steps are drawn only by a build that sends (lib/zatca-submit.js ZATCA_SENDING).
+    globalThis.KhaytZatcaSubmit.ZATCA_SENDING = true;
     p.S.renderZatcaPhase2Settings();
     const el = p.doc.getElementById('zatcaPhase2Section');
     const done = [...el.querySelectorAll('span')].find((s) => s.getAttribute('style') === 'color:var(--success)');
     assert.ok(done, 'the first step is marked done by its style');
     clean(el, 'zatca');
-  } finally { await p.done(); }
+  } finally { globalThis.KhaytZatcaSubmit.ZATCA_SENDING = false; await p.done(); }
+});
+
+test('ZATCA while nothing is sent: the sentence, no switch, and the kept results open their jobs', async () => {
+  const p = page({ settings: { zatcaPhase2: hostile({ enabled: true, cn: 'shop' }) },
+    state: { printLog: [{ id: 'O1' + H, status: 'completed', zatcaSubmission: { status: 'rejected', at: '2026-12-01T10:00:00Z', invoiceNumber: 'INV-1' + H } }, { id: 'O2', status: 'completed' }] } });
+  const opened = [];
+  const before = globalThis.window.openJobPage;
+  try {
+    globalThis.invoiceDocNumber = globalThis.invoiceDocNumber || ((o) => o.id);
+    globalThis.window.openJobPage = (id) => opened.push(id);
+    p.S.renderZatcaPhase2Settings();
+    const el = p.doc.getElementById('zatcaPhase2Section');
+    clean(el, 'zatca off');
+    assert.equal(el.querySelector('#z2_enabled'), null);
+    const rows = [...el.querySelectorAll('[data-zatca-job]')];
+    assert.equal(rows.length, 1);
+    rows[0].click();
+    assert.deepEqual(opened, ['O1' + H]);
+  } finally { globalThis.window.openJobPage = before; await p.done(); }
 });
 
 test('the per-language fields: Arabic is right to left, each value reads as written', async () => {
