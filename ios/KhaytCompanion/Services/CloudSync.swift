@@ -641,9 +641,10 @@ struct CloudSync {
         // name it would pass for whole, with the files of no print in it.
         guard !ids.isEmpty, book.hasLibrary, let rows = try await OffMain.run({ book.library() }) else { return }
         let before = rows.filter { LibraryCopy.id($0).map(ids.contains) ?? false }
-        let folded = try await engine.foldDeltas(base: ["printFiles": .array(LibraryCopy.givingWay(before, to: payloads)),
+        let changes = LibraryCopy.withoutOlderReadings(payloads.map { within(["printFiles"], $0) }, than: before)
+        let folded = try await engine.foldDeltas(base: ["printFiles": .array(LibraryCopy.givingWay(before, to: changes)),
                                                         "tombstones": .array([])],
-                                                 deltas: payloads.map { within(["printFiles"], $0) })
+                                                 deltas: changes)
         let after = LibraryCopy.slimAll(folded.store["printFiles"])
         guard after != before else { return }
         try await OffMain.run { try book.replaceLibrary(LibraryCopy.merged(rows, touched: ids, after: after)) }

@@ -35,6 +35,8 @@ enum LibraryCopy {
         "archiveMember", "externalPath",
         // When it was added, for "Newest first"; its filament swaps.
         "createdAt", "swapCount", "swapsKnown",
+        // Which reader worked its colours and shape out (`lib/sync.js` derivedWins).
+        "coloursReader", "geometryReader",
         // The files it is made of, each cut down (`slimFile`).
         "files",
     ]
@@ -128,7 +130,8 @@ enum LibraryCopy {
     /// here. A computer that reads a model's colours again sends it at the same
     /// revision. The sync's rule sees that as a re-read only between two whole
     /// records: beside this cut-down one it is a tie, and the old colours could
-    /// win. Nothing is edited here, so the incoming record is always the one.
+    /// win. Nothing is edited here, so the incoming record is the one, unless an
+    /// older reader made it (`withoutOlderReadings`).
     static func givingWay(_ rows: [JSONValue], to payloads: [[String: JSONValue]]) -> [JSONValue] {
         var incoming: [String: Set<Double>] = [:]
         for payload in payloads {
@@ -143,6 +146,39 @@ enum LibraryCopy {
             guard case .object(let held) = $0, let id = id($0) else { return true }
             return incoming[id]?.contains(BookReader.rev(held)) != true
         }
+    }
+
+    /// The changes without a model read by an OLDER reader than the one that
+    /// read the copy held here, at the same revision (`lib/sync.js` derivedWins).
+    /// Two computers of one shop can be on different versions, and the older
+    /// one still sends its old reading. The change is left out, not only the
+    /// held row kept: beside a cut-down row the sync's rule compares texts, and
+    /// the old reading could still win there.
+    static func withoutOlderReadings(_ payloads: [[String: JSONValue]], than rows: [JSONValue]) -> [[String: JSONValue]] {
+        var held: [String: [String: JSONValue]] = [:]
+        for case .object(let o) in rows { if case .string(let id)? = o["id"] { held[id] = o } }
+        return payloads.map { payload in
+            guard case .array(let deltas)? = payload["deltas"] else { return payload }
+            var out = payload
+            out["deltas"] = .array(deltas.filter {
+                guard case .object(let d) = $0, d["collection"] == .string("printFiles"),
+                      case .object(let r)? = d["record"], case .string(let id)? = r["id"],
+                      let mine = held[id], BookReader.rev(mine) == BookReader.rev(r) else { return true }
+                return !readBetter(mine, than: r)
+            })
+            return out
+        }
+    }
+
+    /// The colour reader decides, then the shape's.
+    private static func readBetter(_ a: [String: JSONValue], than b: [String: JSONValue]) -> Bool {
+        func reader(_ r: [String: JSONValue], _ key: String) -> Double {
+            if case .number(let n)? = r[key], n.isFinite { return n } else { return 0 }
+        }
+        for key in ["coloursReader", "geometryReader"] where reader(a, key) != reader(b, key) {
+            return reader(a, key) > reader(b, key)
+        }
+        return false
     }
 
     /// `rows` with the touched models as they are now: each where it stood,

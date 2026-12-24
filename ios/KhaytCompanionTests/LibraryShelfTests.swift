@@ -211,6 +211,34 @@ final class LibraryShelfTests: XCTestCase {
         XCTAssertEqual(now, LibraryCopy.slimAll(.array([Self.row(1, name: "Ours", rev: 5)])))
     }
 
+    /// A computer on an older version sends its old reading again after the new
+    /// one: the better reading stays, whichever way the texts compare. An edit
+    /// made there raises the revision and is taken.
+    func testAnOlderReaderArrivingLastDoesNotWin() async throws {
+        let engine = try KhaytEngine()
+        func model(_ colour: String, rev: Int = 5, colours: Int, shape: Int = 1) -> String {
+            #"{"id":"PF-1","rev":\#(rev),"name":"Vase","colors":["\#(colour)"],"coloursReader":\#(colours),"geometryReader":\#(shape)}"#
+        }
+        func fold(_ records: String...) async throws -> JSONValue? {
+            let deltas = records.map { #"{"collection":"printFiles","record":\#($0)}"# }.joined(separator: ",")
+            try await CloudSync.foldLibrary([try payload(#"{"deltas":[\#(deltas)]}"#)], into: book, engine: engine)
+            guard let rows = book.library(), rows.count == 1, case .object(let o) = rows[0] else { return nil }
+            return o["colors"]
+        }
+        for (good, bad) in [("#111111", "#EEEEEE"), ("#EEEEEE", "#111111")] {
+            for (mine, theirs) in [((2, 1), (1, 9)), ((2, 2), (2, 1))] {
+                try book.replaceLibrary(LibraryCopy.slimAll(.array([.object(try payload(model(good, colours: mine.0, shape: mine.1)))])))
+                let old = model(bad, colours: theirs.0, shape: theirs.1)
+                var now = try await fold(old)
+                XCTAssertEqual(now, .array([.string(good)]), "the older reading alone")
+                now = try await fold(old, model(good, colours: mine.0, shape: mine.1))
+                XCTAssertEqual(now, .array([.string(good)]), "both in one pull")
+                now = try await fold(model(bad, rev: 6, colours: theirs.0, shape: theirs.1))
+                XCTAssertEqual(now, .array([.string(bad)]), "a later edit counts")
+            }
+        }
+    }
+
     // MARK: - A new version of the copy
 
     /// The copy the last version wrote, under its own name.
