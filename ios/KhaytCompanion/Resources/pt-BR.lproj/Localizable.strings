@@ -1431,6 +1431,8 @@
 "store.ask_unknown" = "A loja deu a este pedido um status de pagamento que o Khayt não conhece. Confira lá quanto falta pagar. Pedir %@ ao cliente mesmo assim?";
 "store.ask_reserved" = "O valor deste pedido está reservado na loja, mas ainda não foi cobrado. Confira lá quanto falta pagar. Pedir %@ ao cliente mesmo assim?";
 "store.ask_go" = "Pedir mesmo assim";
+"store.message_price" = "A loja informa que este pedido foi pago, mas não o valor. Tire o preço da mensagem para enviá-la ou registre primeiro o pagamento.";
+"store.message_price_reserved" = "A loja informa que o valor está reservado no cartão do cliente, mas ainda não foi cobrado. Tire o preço da mensagem para enviá-la ou registre primeiro o pagamento.";
 "order.new.hint.client" = "Escolha ou digite um nome";
 "order.new.hint.project" = "O que é? ex.: o nome da peça";
 "order.new.hint.material" = "ex.: PLA, preto";

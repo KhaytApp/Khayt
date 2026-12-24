@@ -1431,6 +1431,8 @@
 "store.ask_unknown" = "商店为此订单提供了 Khayt 无法识别的付款状态。请先在商店核对还欠多少。仍要向客户收取 %@ 吗？";
 "store.ask_reserved" = "此订单的款项已在商店预授权，但尚未收取。请先在商店核对还欠多少。仍要向客户收取 %@ 吗？";
 "store.ask_go" = "仍要收取";
+"store.message_price" = "商店显示此订单已付款，但未说明金额。请从消息中删去价格后再发送，或先记录付款。";
+"store.message_price_reserved" = "商店显示款项已在客户的卡上预授权，但尚未收取。请从消息中删去价格后再发送，或先记录付款。";
 "order.new.hint.client" = "选择或输入名称";
 "order.new.hint.project" = "做什么？例如零件名称";
 "order.new.hint.material" = "例如 PLA，黑色";

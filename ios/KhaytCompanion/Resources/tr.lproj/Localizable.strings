@@ -1431,6 +1431,8 @@
 "store.ask_unknown" = "Mağaza bu sipariş için Khayt’ın bilmediği bir ödeme durumu bildirdi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
 "store.ask_reserved" = "Bu siparişin tutarı mağazada bloke edildi, ancak henüz tahsil edilmedi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
 "store.ask_go" = "Yine de iste";
+"store.message_price" = "Mağaza bu siparişin ödendiğini bildiriyor ama tutarı belirtmiyor. Göndermek için fiyatı mesajdan çıkarın ya da önce ödemeyi kaydedin.";
+"store.message_price_reserved" = "Mağaza, tutarın müşterinin kartında bloke edildiğini ama henüz tahsil edilmediğini bildiriyor. Göndermek için fiyatı mesajdan çıkarın ya da önce ödemeyi kaydedin.";
 "order.new.hint.client" = "Seçin ya da bir ad yazın";
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";

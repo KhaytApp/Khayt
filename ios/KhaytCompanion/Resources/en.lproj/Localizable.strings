@@ -1431,6 +1431,8 @@
 "store.ask_unknown" = "The store gave this order a payment status Khayt doesn’t know. Check there what’s still owed. Ask the customer for %@ anyway?";
 "store.ask_reserved" = "The money for this order is reserved at the store, but not collected yet. Check there what’s still owed. Ask the customer for %@ anyway?";
 "store.ask_go" = "Ask anyway";
+"store.message_price" = "The store says this order was paid, but not how much. Take the price out of the message to send it, or record the payment first.";
+"store.message_price_reserved" = "The store says the money is held on the customer’s card but not collected yet. Take the price out of the message to send it, or record the payment first.";
 "order.new.hint.client" = "Choose or type a name";
 "order.new.hint.project" = "What is it? e.g. a part name";
 "order.new.hint.material" = "e.g. PLA, black";

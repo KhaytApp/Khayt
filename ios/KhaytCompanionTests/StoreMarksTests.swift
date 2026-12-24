@@ -76,6 +76,24 @@ final class StoreMarksTests: XCTestCase {
         guard case .ask = await api.storeGate(orderId: "J-1", message: "Ready. Total \(price) SAR") else { return XCTFail("asks") }
     }
 
+    /// Paid or reserved at the store: the text is refused for its price, and
+    /// the sheet says that it can go without it. Elsewhere the hints stay.
+    func testARefusedMessageSaysItCanGoWithoutThePrice() async throws {
+        let paid: [String: JSONValue] = ["storePaidUnknown": .bool(true)]
+        for (marks, key) in [(paid, "store.message_price"),
+                             (paid.merging(["storePaidReserved": .bool(true)]) { $1 }, "store.message_price_reserved")] {
+            let api = try api(job(marks))
+            let price = try XCTUnwrap(api.values("J-1")?["price"])
+            let refused = await api.storeGate(orderId: "J-1", message: "Ready. Total \(price) SAR")
+            XCTAssertEqual(refused, .refuse(L10n.tr(key)))
+            XCTAssertNotEqual(L10n.tr(key), key, "a sentence, not its key")
+            let without = await api.storeGate(orderId: "J-1", message: "Your lantern is ready.")
+            XCTAssertEqual(without, .allow)
+            let reminder = await api.storeGate(orderId: "J-1", act: .reminder)
+            XCTAssertNotEqual(reminder, refused)
+        }
+    }
+
     /// "Your order is ready" with another figure in it is not refused.
     func testThePriceIsFoundOnlyAsAFigureOfItsOwn() {
         for text in ["Total 5.00 SAR", "5.00", "(5.00)", "Pay 5.00.", "115.00 before, now 5.00", "المبلغ 5.00 ريال"] {

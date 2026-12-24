@@ -1431,6 +1431,8 @@
 "store.ask_unknown" = "La boutique a donné à cette commande un état de paiement que Khayt ne connaît pas. Vérifiez-y ce qui reste dû. Demander quand même %@ au client ?";
 "store.ask_reserved" = "Le montant de cette commande est réservé sur la boutique, mais pas encore encaissé. Vérifiez-y ce qui reste dû. Demander quand même %@ au client ?";
 "store.ask_go" = "Demander quand même";
+"store.message_price" = "La boutique indique que cette commande est payée, mais pas le montant. Retirez le prix du message pour l’envoyer, ou enregistrez d’abord le paiement.";
+"store.message_price_reserved" = "La boutique indique que la somme est réservée sur la carte du client, mais pas encore encaissée. Retirez le prix du message pour l’envoyer, ou enregistrez d’abord le paiement.";
 "order.new.hint.client" = "Choisissez ou saisissez un nom";
 "order.new.hint.project" = "Qu’est-ce que c’est ? ex. le nom de la pièce";
 "order.new.hint.material" = "ex. PLA, noir";

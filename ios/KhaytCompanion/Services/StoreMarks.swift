@@ -80,6 +80,13 @@ extension KhaytAPIClient {
     /// price is "115.00", goes out without a question: accepted (Dev Hub, Dec 24).
     func storeGate(orderId: String, message: String) async -> StoreGate {
         guard let price = values(orderId)?["price"], Self.names(message, figure: price) else { return .allow }
+        // Refused only for its price: the same text can go without it, so say so.
+        if let order = storeOrder(orderId) {
+            let answer = StorePaymentAnswer.of(.object(order), act: .reminder)
+            if answer.answer == .refuse {
+                return .refuse(L10n.tr(answer.state == "reserved" ? "store.message_price_reserved" : "store.message_price"))
+            }
+        }
         return await storeGate(orderId: orderId, act: .reminder)
     }
 
