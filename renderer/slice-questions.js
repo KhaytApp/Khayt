@@ -107,7 +107,7 @@ function questionHtml(q, ctx) {
     none ? '' : q.lists.map((l) => `<div class="sq-differs" data-differs="${l.slot}" hidden><div class="scs-banner scs-warn" data-says></div>${view().tickHtml('yes' + l.slot, say('slice.by_hand_anyway'))}</div>`).join(''), none ? '' : c.quote ? tr('fwn.continue') : tr('scs.slice_check'));
 }
 
-function set(go, on) { go.disabled = !on; go.setAttribute('aria-disabled', String(!on)); }
+function goOn(go, on) { go.disabled = !on; go.setAttribute('aria-disabled', String(!on)); }
 
 /** A line above and below the list while part of it is out of sight. */
 const edges = (overlay) => { const s = overlay.querySelector('.sq-scroll'); if (s) s.classList.toggle('is-cut', s.scrollHeight > s.clientHeight + 1); };
@@ -120,7 +120,7 @@ function show(q, ctx) {
     edges(overlay);
     if (q.ask !== 'filament') {
       const on = () => (overlay.querySelector('input[type="radio"]:checked') || {}).value;
-      overlay.addEventListener('change', () => set(go, !!on()));
+      overlay.addEventListener('change', () => goOn(go, !!on()));
       go.addEventListener('click', () => { if (on()) done(on()); });
       return go;
     }
@@ -138,7 +138,7 @@ function show(q, ctx) {
         }
         box.querySelector('input').checked = !!yes[l.slot];
       }
-      set(go, st.ready);
+      goOn(go, st.ready);
       edges(overlay);
       return st;
     };
