@@ -176,7 +176,7 @@ final class MoneyNotKeptTests: XCTestCase {
         StaleMac.replies = [(409, Self.stale)]
         let here = book!
         StaleMac.whilePulling = {
-            try? here.updateRecord(.test, collection: "printLog", id: "J-1") {
+            try? here.updateRecord(BookEdit(.payment, "J-1"), collection: "printLog", id: "J-1") {
                 $0["paidAmount"] = .number(65)
                 $0["paymentLog"] = .array([.object(["at": .string("2026-12-24"), "amount": .number(65), "method": .string("cash")])])
             }
@@ -285,7 +285,7 @@ final class MoneyNotKeptTests: XCTestCase {
         let once = Once()
         sync.fetch = { request in
             if once.first() {
-                try here.updateRecord(.test, collection: "printLog", id: "J-1") {
+                try here.updateRecord(BookEdit(.payment, "J-1"), collection: "printLog", id: "J-1") {
                     $0["paidAmount"] = .number(65)
                     $0["paymentLog"] = .array([.object(["at": .string("2026-12-24"), "amount": .number(65), "method": .string("cash")])])
                 }
