@@ -38,8 +38,9 @@ for (const v of V.cases) {
     const { text, refused, ...made } = r.keep;
     assert.deepEqual(made, v.want.keep);
     assert.deepEqual(v.want.refused ? refused : text, v.want.refused || r.text);
-    // Written on the job, the reprint is the same paper, whatever the rate or the customer is by then.
-    o.invoiceQr = copy(r.keep); o.fxRate = 99;
+    // Written on the job, a QR's reprint is the same paper, whatever the rate or the customer is by then.
+    // A refusal says the same while nothing changed (with a rate it is judged again: its own vector).
+    o.invoiceQr = copy(r.keep); if (r.ok) o.fxRate = 99;
     const again = Q.invoiceQr(o, Object.assign({}, ctx, { sellerName: 'Another name' }));
     assert.deepEqual([again.ok, again.text, again.missing, again.keep], [r.ok, r.text, r.missing, null]);
   });

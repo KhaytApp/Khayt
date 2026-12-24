@@ -253,7 +253,33 @@
       }
     },
     {
-      "name": "refused at issue: the reprint says why, never the old rule",
+      "name": "refused at issue, and still no rate: the reprint says why, never the old rule",
+      "job": {
+        "id": "J",
+        "invoiceNumber": "INV-2026-0001",
+        "date": "2026-12-24",
+        "clientId": "KW",
+        "invoiceQr": {
+          "total": 10,
+          "vatAmount": 1.3,
+          "currency": "KWD",
+          "vatNumber": "300000000000003",
+          "refused": [
+            "inv.qr_foreign_currency"
+          ]
+        }
+      },
+      "total": 10,
+      "vatAmount": 1.3,
+      "want": {
+        "refused": [
+          "inv.qr_foreign_currency"
+        ],
+        "keep": null
+      }
+    },
+    {
+      "name": "refused at issue, and the job has a rate since: the QR appears and is kept",
       "job": {
         "id": "J",
         "invoiceNumber": "INV-2026-0001",
@@ -274,10 +300,14 @@
       "total": 10,
       "vatAmount": 1.3,
       "want": {
-        "refused": [
-          "inv.qr_foreign_currency"
-        ],
-        "keep": null
+        "total": "122.00",
+        "vatAmount": "15.86",
+        "keep": {
+          "total": 10,
+          "vatAmount": 1.3,
+          "currency": "KWD",
+          "vatNumber": "300000000000003"
+        }
       }
     },
     {
