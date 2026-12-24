@@ -7748,6 +7748,9 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // A Salla or Zid order that may be billed with the tax twice (Dec 25), in the desktop's words.
+        "store.over_line", "store.over_check", "store.over_invoiced", "dash.attn_store_over", "dash.attn_store_over_inv",
+        "secret.area.salla", "secret.area.zid", "bnpl.checked",
         // What the store says of an order's payment (Dec 25), in the desktop's words.
         "store.partly_paid", "store.refunded", "store.cancelled", "store.unpaid", "store.unknown",
         // A credit note taken back stays listed (Dec 25), in the desktop's word.

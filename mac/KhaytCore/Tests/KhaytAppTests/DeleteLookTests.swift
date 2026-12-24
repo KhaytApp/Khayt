@@ -97,6 +97,30 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("a Salla order that may have the tax twice is said on Today, until the shop has checked it")
+    @MainActor func storeOver_todayAndChecked() async throws {
+        var order = Self.publishedQuote("S1", ["source": .string("salla"), "status": .string("pending"), "price": .number(115)])
+        order["cloudPublished"] = nil
+        var book = Self.lookBook([order])
+        var settings = Shop.settings(book)
+        settings["tax"] = .object(["name": .string("Tax"), "mode": .string("exclusive"), "rates": .array([
+            .object(["id": .string("t"), "label": .string("Tax"), "percent": .number(15)])])])
+        book["settings"] = .object(settings)
+        try await withPerfBook(book) { shop, url in
+            let over = try #require(shop.storeOver["S1"])
+            #expect(over.reported == 115 && over.billed == 132.25)
+            let line = try #require(shop.attention?.items.first { $0.kind == "store_over" })
+            #expect(line.id == "S1")
+            #expect(line.variant?.contains("132.25") == true && line.variant?.contains("{") == false)
+            await shop.storeTotalChecked("S1")
+            #expect(shop.storeOver.isEmpty)
+            #expect(shop.attention?.items.contains { $0.kind == "store_over" } == false)
+            let saved = try DepositsAndRemindersTests.onDisk(url, "S1")
+            #expect(saved["price"] == .number(115), "nothing but the mark changed")
+            #expect(saved[StoreBilledOver.checkedKey] != nil)
+        }
+    }
+
     @Test("the customer has just paid: the payment is recorded and the job stays")
     @MainActor func look_paid() async throws {
         try await withPerfBook(Self.lookBook([Self.publishedQuote("Q1", ["cloudDeposit": .number(300)])])) { shop, url in

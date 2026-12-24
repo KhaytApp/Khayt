@@ -262,6 +262,8 @@ final class Shop {
     /// Not `invoicesToChase`, which is who is due a reminder MESSAGE (its grace days, cooldown, count
     /// and switch), and not the toolbar's "{n} late", which is unfinished work past its delivery date.
     private(set) var pastPaymentDateIds: Set<Order.ID> = []
+    /// Store orders that may have the tax twice (`resolveStoreOver`).
+    private(set) var storeOver: [Order.ID: StoreBilledOver.Found] = [:]
     private(set) var quotesToChase: [Chase] = []
     /// This month's revenue, whatever period the tiles are showing.
     ///
@@ -325,10 +327,18 @@ final class Shop {
             item.variant = line
             return item
         }
-        guard !portal.isEmpty || !held.isEmpty || !approved.isEmpty else { return attn }
+        // Store orders that may be billed with the tax twice: the rule's `store_over`, before `approval_held`.
+        let taxed = storeOver.isEmpty ? [] : orders.compactMap { job -> DashboardFacts.Item? in
+            guard let over = storeOver[job.id] else { return nil }
+            var item = DashboardFacts.Item(severity: "warn", kind: "store_over", id: job.id, name: job.project)
+            item.variant = words.callIt(over.invoiced ? "dash.attn_store_over_inv" : "dash.attn_store_over",
+                                        storeOverParams(job, over))
+            return item
+        }
+        guard !portal.isEmpty || !held.isEmpty || !approved.isEmpty || !taxed.isEmpty else { return attn }
         var items = attn.items
         let at = items.firstIndex { $0.kind == "order" } ?? items.count
-        let added = held + approved + portal
+        let added = held + taxed + approved + portal
         items.insert(contentsOf: added, at: at)
         return DashboardFacts.Attention(count: attn.count + added.count, items: items)
     }
@@ -2173,6 +2183,33 @@ final class Shop {
         }
         // Set only on a change: an Observable setter redraws whatever reads it.
         if ids != pastPaymentDateIds { pastPaymentDateIds = ids }
+        resolveStoreOver()
+    }
+
+    /// The Salla and Zid orders that may be billed with the tax twice
+    /// (`StoreBilledOver`), worked out with each load: a pass over the book
+    /// that stops at once on every job that didn't come from those stores.
+    /// None in a book that doesn't sell.
+    private func resolveStoreOver() {
+        var found: [Order.ID: StoreBilledOver.Found] = [:]
+        if keepsPrices {
+            let settings = settingsDict
+            for row in orderRows {
+                guard case .object(let order) = row, StoreBilledOver.mayBe(order), let id = Self.rowId(order["id"]),
+                      let over = StoreBilledOver.found(order, settings: settings, orders: orderRows) else { continue }
+                found[id] = over
+            }
+        }
+        if found != storeOver { storeOver = found }
+    }
+
+    /// The words' figures for one of them, in the job's own currency.
+    func storeOverParams(_ job: Order, _ over: StoreBilledOver.Found) -> [String: JSONValue] {
+        let code = PortalPaymentQuestion.jobCurrency(orderRow(job.id) ?? .null, settings: settingsDict, clients: clientRows)
+        func money(_ amount: Double) -> JSONValue { .string(Self.bnplPaidText(amount, code)) }
+        return ["name": .string(job.project.isEmpty ? job.reference : job.project),
+                "service": .string(words.callIt("secret.area." + over.platform)),
+                "billed": money(over.billed), "total": money(over.reported), "over": money(over.over)]
     }
 
     /// A row's id as `Order.id` holds it: hex strings, and a number in an old book.
