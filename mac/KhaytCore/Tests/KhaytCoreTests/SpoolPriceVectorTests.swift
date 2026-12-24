@@ -67,6 +67,13 @@ struct SpoolPriceVectorTests {
         var part = had
         CalculatorPart.put(priced, on: &part, was: had)
         #expect(part["spoolCost"] == .number(90) && part["spoolWeight"] == .number(1000))
+        // The desktop's first-colour price stays with its spool, and goes with another.
+        let main = had.merging(["mainSpoolCost": .number(70), "mainSpoolWeight": .number(500)]) { $1 }
+        part = main
+        CalculatorPart.put(priced, on: &part, was: main)
+        #expect(part["mainSpoolCost"] == .number(70))
+        CalculatorPart.put(bare, on: &part, was: main)
+        #expect(part["mainSpoolCost"] == nil && part["mainSpoolWeight"] == nil)
         let free: [String: JSONValue] = ["filamentId": .string("B"), "spoolCost": .number(0), "spoolWeight": .number(1000)]
         part = free
         CalculatorPart.put(bare, on: &part, was: free)

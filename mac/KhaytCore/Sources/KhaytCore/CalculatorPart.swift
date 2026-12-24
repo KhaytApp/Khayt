@@ -86,6 +86,8 @@ public enum CalculatorPart {
     /// there read as free filament, and the part was priced without it. A price the part already says
     /// for the same spool (`was`, a 0 included) stays then.
     public static func put(_ spool: Spool, on part: inout [String: JSONValue], was: [String: JSONValue]) {
+        // The desktop's note of a several-colour part's first spool price says nothing about another spool.
+        if was["filamentId"] != .string(spool.id) { for key in ["mainSpoolCost", "mainSpoolWeight"] { part[key] = nil } }
         part["filamentId"] = .string(spool.id)
         part["material"] = .string(spool.material)
         if let cost = spool.cost, cost.isFinite, cost > 0 {

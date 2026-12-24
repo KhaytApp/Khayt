@@ -256,7 +256,9 @@ extension Shop {
     /// The arrival banner: how many came in by themselves, and how many of those wait for a price.
     func webStoreArrivedText(_ arrived: [WebStoreArrival]) -> String {
         let ids = Set(arrived.map(\.jobId))
-        let waiting = orders.filter { ids.contains($0.id) && $0.needsPrice }.count
+        let waiting = orderRows.filter { row in
+            Self.recordId(row).map(ids.contains) == true && PartFigures.priceNeeded(row) != nil
+        }.count
         return [words.callIt("mac.webstore_arrived", ["n": .number(Double(arrived.count))]),
                 waiting == 0 ? "" : words.callIt("mac.webstore_price_to_set", ["n": .number(Double(waiting))])]
             .filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")

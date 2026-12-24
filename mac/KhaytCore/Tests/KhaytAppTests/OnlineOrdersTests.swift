@@ -249,7 +249,6 @@ struct OnlineOrderReadingTests {
         #expect(decoded.needsPrice)
         #expect(MoneyBlock.state(of: decoded) == .toSet, "never Paid in full at 0")
         shop.orderRows = [row]
-        shop.orders = [decoded]
         #expect(shop.webStoreJobs().first?.needsPrice == true)
         let banner = shop.webStoreArrivedText([WebStoreArrival(intakeId: "77", reference: "medusa:#77", jobId: id,
                                                                customer: "Nora", automatic: true)])
