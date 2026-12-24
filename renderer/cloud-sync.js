@@ -416,13 +416,14 @@
   async function pullMerge() {
     // A MERGE THAT FAILS IS NOT "OFFLINE": the cloud answered, and trying again gives the same. Shown as a sync
     // error with its reason, and tried again; nothing is sent over a copy that was never merged (needsPull).
-    const at = { merging: false };
+    const at = { merging: false, putBack: null };
     try {
       const r = await pullAndMerge(at);
       if (r.ok) needsPull = false;   // merged, or nothing there: an answer alone is not enough
       return r;
     } catch (e) {
       if (!at.merging) throw e;
+      if (at.putBack) at.putBack();
       console.error('cloud sync: the merge failed:', e);
       return { ok: false, error: String(e && e.message || e), status: null, code: 'MERGE_FAILED' };
     }
@@ -466,6 +467,15 @@
     // no longer consulted: the list is the module's, which is the only way two
     // hosts cannot disagree about which collections are ledgers.
     // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
+    // UNTIL THE LOST COPIES ARE HANDED OVER, A FAILURE PUTS EVERYTHING BACK (Dev Hub, Dec 24): the merge works on
+    // the window's own lists, and an ordinary save would write the cloud's copy over an edit nobody was told of.
+    const book = global.KhaytCloudInbox.holdBook(local), was = { owed, held: [...heldBack] };
+    at.putBack = () => {
+      book();
+      if (global.KhaytCloudInbox.takeBack()) owed = was.owed;   // else what it found stays owed
+      heldBack.clear();
+      for (const [k, h] of was.held) heldBack.set(k, h);
+    };
     const merged = withOwed(global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true, winnerSends: true },
       r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {})));
     // Stock records from another device the ledger door left out (Mac audit M3, #3220 review): the rest
@@ -495,6 +505,7 @@
     if (merged.conflicts && merged.conflicts.length && typeof deps.keepLosses === 'function' && global.KhaytSync.lossesFromConflicts) {
       const losses = global.KhaytSync.lossesFromConflicts(merged.conflicts, local);
       if (losses.length) {
+        at.putBack = null;   // from here a person may type while the copies are written; a later failure is `owed`
         const { on, answer } = await writeLosses(losses);
         for (const c of merged.conflicts) {
           if (!isEdit(c)) continue;
@@ -510,6 +521,7 @@
         if (answer && answer.more > 0 && typeof deps.onLossesOverflow === 'function') { try { deps.onLossesOverflow(answer.more); } catch (e) { /* a notice, never a failure */ } }
       }
     }
+    at.putBack = null;
     merged.conflicts = (merged.conflicts || []).filter((c) => !(c && c.stands));
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it

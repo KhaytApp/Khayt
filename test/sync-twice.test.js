@@ -81,3 +81,44 @@ for (const live of [true, false]) for (const at of ['losses', 'apply', 'save']) 
     }
   });
 }
+
+/** The merge ran, and the step before the lost copies are written fails. An ordinary save now writes `state`. */
+for (const live of [true, false]) test(`a failure before the lost copy is written leaves the person's own edit in the window (${live ? 'live lists' : 'copies'})`, async () => {
+  for (const c of V.cases.filter((x) => x.want.length)) {
+    sync.stop();
+    const scope = 'quit-' + Math.random();
+    S.setScope(scope);
+    S.seedIndex(clone(c.synced)); S.markSynced(clone(c.synced)); S.seedIndex(clone(c.book));
+    const memory = clone([...S.markIndex().was]);
+    const state = clone(c.book), said = [], kept = []; let saved = 0;
+    const real = S.lossesFromConflicts, log = console.error;
+    const deps = { retryBaseMs: 1e6, retryMaxMs: 1e6, buildSnapshot: () => (live ? Object.assign({}, state) : clone(state)),
+      applySnapshot: () => { saved++; }, save: () => { saved++; },
+      pull: async () => ({ ok: true, rev: 9, store: clone(c.server) }), push: async () => ({ ok: true, rev: 10 }),
+      keepLosses: async (l) => { kept.push(...l); return { ok: true }; },
+      onConflicts: (l) => said.push(...l.map((x) => ({ collection: x.collection, id: x.id, kind: x.kind || 'tie' }))) };
+    sync.configure(deps);
+    S.lossesFromConflicts = () => { throw new Error('broken'); }; console.error = () => {};
+    try { for (let i = 0; i < 2; i++) assert.equal((await sync.pullMerge()).code, 'MERGE_FAILED'); } finally { S.lossesFromConflicts = real; console.error = log; }
+    assert.deepEqual([state, said, kept, saved], [c.book, [], [], 0], c.why);
+    assert.deepEqual(clone([...S.markIndex().was]), memory, c.why);
+    // Quit and opened again: nothing of the failed round is remembered, and the edit is still named and kept.
+    sync.stop(); sync.configure(deps);
+    assert.equal((await sync.pullMerge()).ok, true, c.why);
+    assert.deepEqual([c.why, said], [c.why, c.want]);
+    assert.ok(kept.length >= 1, c.why);
+  }
+});
+test('what a person types while the lost copy is being written is not taken back', async () => {
+  const c = V.cases.find((x) => x.want.length);
+  sync.stop(); S.setScope('typed-' + Math.random());
+  S.seedIndex(clone(c.synced)); S.markSynced(clone(c.synced)); S.seedIndex(clone(c.book));
+  const state = clone(c.book), log = console.error;
+  state.clients = state.clients || [];
+  sync.configure({ retryBaseMs: 1e6, retryMaxMs: 1e6, buildSnapshot: () => Object.assign({}, state), applySnapshot: () => { throw new Error('broken'); }, save() {},
+    pull: async () => ({ ok: true, rev: 9, store: clone(c.server) }), push: async () => ({ ok: true, rev: 10 }), onConflicts() {},
+    keepLosses: async () => { state.clients.push({ id: 'typed', nameEn: 'New' }); return { ok: true }; } });
+  console.error = () => {};
+  try { await sync.pullMerge(); } finally { console.error = log; }
+  assert.ok(state.clients.some((x) => x.id === 'typed'));
+});
