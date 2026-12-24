@@ -1440,6 +1440,7 @@
   "cat.revenue": "revenu",
   "cat.quote": "Devis",
   "cat.no_photo": "Aucune photo",
+  "cat.no_material_price": "Coût inconnu : il manque le prix du filament pour {parts}.",
   "pe.new_title": "Nouveau produit",
   "pe.edit_title": "Modifier le produit",
   "pe.photo": "Photo",

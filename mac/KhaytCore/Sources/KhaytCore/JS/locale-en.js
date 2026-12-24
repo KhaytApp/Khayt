@@ -1440,6 +1440,7 @@
   "cat.revenue": "revenue",
   "cat.quote": "Quote this",
   "cat.no_photo": "No photo",
+  "cat.no_material_price": "Cost not known: no filament price for {parts}.",
   "pe.new_title": "New Product",
   "pe.edit_title": "Edit Product",
   "pe.photo": "Photo",

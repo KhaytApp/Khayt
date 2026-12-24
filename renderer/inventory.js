@@ -3089,6 +3089,11 @@ function renderCatalog() {
             <span>${printedLabel}</span>
             ${lastLabel ? html`<span class="sep">·</span><span>${lastLabel}</span>` : ''}
           </div>
+          ${(() => {
+            // Its cost would leave the filament out: a job from it waits for a price (bareMarked).
+            const names = KhaytPartFromPrintFile.typedPrice(p) ? [] : KhaytPartFromPrintFile.withoutMaterialPrice(p.parts);
+            return names.length ? html`<div class="product-meta"><span style="color: var(--warning);">${t('cat.no_material_price', { parts: names.join(', ') })}</span></div>` : '';
+          })()}
           ${stats.revenue > 0 ? html`<div class="product-meta"><span style="color: var(--success);">${fmtPrice(stats.revenue)} ${t('cat.revenue')}</span></div>` : ''}
           ${(() => {
             /* Where it is filed and what it is — as buttons that FILTER, the

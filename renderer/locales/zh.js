@@ -1440,6 +1440,7 @@
   "cat.revenue": "收入",
   "cat.quote": "报价",
   "cat.no_photo": "无图片",
+  "cat.no_material_price": "成本未知：{parts} 没有耗材价格。",
   "pe.new_title": "新建产品",
   "pe.edit_title": "编辑产品",
   "pe.photo": "图片",

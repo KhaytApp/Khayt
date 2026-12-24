@@ -1102,6 +1102,17 @@
    "needed": null
   },
   {
+   "why": "a job without parts, saved without a price",
+   "job": {
+    "price": 0,
+    "priceToSet": true,
+    "parts": []
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
    "why": "a store order: the lines nothing could price are named",
    "job": {
     "price": 0,

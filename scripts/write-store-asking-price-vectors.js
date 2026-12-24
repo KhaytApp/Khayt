@@ -12,7 +12,9 @@ const dragon = { id: 'P2', nameEn: 'Dragon', priceOverride: 40, parts: [] };
 const vase = { id: 'P3', nameEn: 'Vase', parts: [{ id: 'B', name: 'Vase', qty: 1, printFileId: 'F1' }] };
 const empty = { id: 'P4', nameEn: 'Bowl', parts: [] };
 const gift = { id: 'P5', nameEn: 'Gift', priceOverride: 0, parts: [] };
-const products = [lantern, dragon, vase, empty, gift];
+const { spoolCost, spoolWeight, ...noPrice } = rates;
+const shade = { id: 'P6', nameEn: 'Shade', parts: [{ id: 'C', name: 'Shade', qty: 1, printWeight: 50, printTime: 3, ...noPrice }] };
+const products = [lantern, dragon, vase, empty, gift, shade];
 
 const L = (name, qty, productId, x = {}) => ({ name, qty, productId, onShelf: 0, fromShelf: 0, toPrint: qty, ...x });
 const C = (why, lines, price, unpriced = [], payload = {}) => ({ why, lines, payload, want: { price, unpriced } });
@@ -26,6 +28,7 @@ const cases = [
   C('a product without figures or price beside a priced one: never the other\'s price alone', [L('Dragon', 1, 'P2'), L('Vase', 1, 'P3')], null, [1]),
   C('the same when the other line came with its price', [L('Dragon', 1, 'P2', { unitPrice: 45 }), L('Vase', 1, 'P3')], null, [1]),
   C('a product without parts or price', [L('Bowl', 1, 'P4')], null, [0]),
+  C('a product with a weight and no price for its filament', [L('Dragon', 1, 'P2'), L('Shade', 1, 'P6')], null, [1]),
   C('a line that is no product of this shop', [L('Lantern', 1, 'P1'), L('Mystery', 2, null)], null, [1]),
   C('a line that is no product, with its own price', [L('Lantern', 1, 'P1'), L('Mystery', 2, null, { unitPrice: 10 })], 29.1),
   C('a price of 0 typed on the product is a price', [L('Gift', 1, 'P5')], 0),

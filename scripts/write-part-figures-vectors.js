@@ -73,6 +73,7 @@ const NEEDED = [
   ['the mark, a total above 0 typed by an app that does not know it', { price: 80, priceSource: 'override', priceOverride: 80, priceToSet: true, parts: [link] }],
   ['the mark, only shipping in the price', { price: 5, shippingCost: 5, priceToSet: true, parts: [link] }],
   ['a mark that is not true is none', { price: 0, priceToSet: 'yes', parts: [link] }],
+  ['a job without parts, saved without a price', { price: 0, priceToSet: true, parts: [] }],
   ['a store order: the lines nothing could price are named', { price: 0, priceToSet: true, storeLines: [{ name: 'Dragon', qty: 1 }, { name: 'Vase', qty: 1, unpriced: true }], parts: [link] }],
   ['not a record', null],
 ];

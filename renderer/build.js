@@ -1032,7 +1032,11 @@ function formHasPendingPart() {
 function uncostedInForm() {
   const btn = $('#btnAddPart');
   return !!(btn && btn.dataset && btn.dataset.editing && btn.dataset.editingUncosted === '1')
-    && !(formHasPendingPart() && (calculateLivePartCost() > 0 || !!KhaytPricing.activePriceTier(currentPriceTiers, Math.max(1, num($('#partQty')?.value, 1)))));
+    && !(formHasPendingPart() && ((calculateLivePartCost() > 0 && !filamentPriceBlank()) || !!KhaytPricing.activePriceTier(currentPriceTiers, Math.max(1, num($('#partQty')?.value, 1)))));
+}
+/** A weight in the form and nothing typed for what its filament costs (0 is something). */
+function filamentPriceBlank() {
+  return clampPositive($('#printWeight')?.value) > 0 && String($('#spoolCost')?.value ?? '').trim() === '';
 }
 
 /**
@@ -1056,7 +1060,7 @@ function addPart() {
     return;
   }
   const part = snapshotPartFromForm();
-  if (stillUncosted) { part.uncosted = true; delete part.unitCost; delete part.baseCost; }
+  if (stillUncosted) { part.uncosted = true; delete part.unitCost; delete part.baseCost; if (filamentPriceBlank()) delete part.spoolCost; }
   // Its once-costs mark and group, as it had them (editingOnce).
   // Marked as it was costed (formPartMarked); an edited part keeps its group.
   const once = editingOnce();

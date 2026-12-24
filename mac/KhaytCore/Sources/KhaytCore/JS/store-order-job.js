@@ -346,7 +346,7 @@
    * In order: every line at its price (its own, else its product's published or typed one); else the
    * order's own `paidTotal`; else each line without a price at its product's cost for EVERY piece, labour,
    * packaging and components in it, through `priceOf(cost)` (the host's margin). A line nothing can price
-   * (no product, or a printed part with neither weight nor print time) leaves `price` null, and `unpriced`
+   * (no product, or a part bareMarked marks: neither weight nor print time, or no price for its filament) leaves `price` null, and `unpriced`
    * holds the places of those lines.
    */
   function askingPrice(reading, payload, book, priceOf) {

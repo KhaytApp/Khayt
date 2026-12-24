@@ -1440,6 +1440,7 @@
   "cat.revenue": "収益",
   "cat.quote": "見積する",
   "cat.no_photo": "写真なし",
+  "cat.no_material_price": "原価不明：{parts} のフィラメント価格がありません。",
   "pe.new_title": "新規製品",
   "pe.edit_title": "製品を編集",
   "pe.photo": "写真",

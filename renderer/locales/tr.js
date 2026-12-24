@@ -1440,6 +1440,7 @@
   "cat.revenue": "gelir",
   "cat.quote": "Bunu teklif et",
   "cat.no_photo": "Fotoğraf yok",
+  "cat.no_material_price": "Maliyet bilinmiyor: filament fiyatı olmayan parçalar: {parts}.",
   "pe.new_title": "Yeni Ürün",
   "pe.edit_title": "Ürünü Düzenle",
   "pe.photo": "Fotoğraf",

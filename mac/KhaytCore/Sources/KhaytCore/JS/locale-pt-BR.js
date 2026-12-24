@@ -1441,6 +1441,7 @@
   "cat.revenue": "receita",
   "cat.quote": "Orçar este",
   "cat.no_photo": "Sem foto",
+  "cat.no_material_price": "Custo desconhecido: falta o preço do filamento de {parts}.",
   "pe.new_title": "Novo produto",
   "pe.edit_title": "Editar produto",
   "pe.photo": "Foto",
