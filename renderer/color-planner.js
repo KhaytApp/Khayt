@@ -31,7 +31,7 @@
     const s = size || 18;
     return html`<span class="cs-swatch" style="background:${safeCssColor(hex, '#888')};width:${s}px;height:${s}px;"></span>`;
   }
-  const costPerGram = (it) => CP().costPerGram(it);
+  const costPerGram = (it) => CP().costPerGram(it, settings);
   const money = (n) => (typeof fmtMoney === 'function' ? fmtMoney(n) : (Math.round(n * 100) / 100).toFixed(2));
 
   // Which print-file records can be planned (more than one colour).
@@ -108,7 +108,7 @@
       saveLabel: t('plan.add_to_calc') || 'Add to calculator',
       onMount: (modal) => {
         const recompute = () => {
-          const sum = CP().summarise(plan, cands);
+          const sum = CP().summarise(plan, cands, settings);
           const totG = sum.totalGrams, totC = sum.totalCost;
           sum.rows.forEach((r, i) => {
             const costEl = modal.querySelector(`[data-cost="${i}"]`);

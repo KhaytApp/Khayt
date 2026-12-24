@@ -4,5 +4,6 @@
 - A job sent through the API or taken from the waiting list without a price, and a Salla or Zid order that names none, also waits for a price instead of standing at 0. A price of 0 that was sent stays 0.
 - A catalogue product whose part has a weight but no filament price was costed without its material. The catalogue now says that its cost isn't known and names the part, and a new job or order from it waits for a price. A filament price of 0 counts as a price.
 - Choosing a spool that has no price in your inventory counted its filament as free. The calculator, the job window, the product editor, the colour planner and requests from the quote form now leave the price open and name the part and the spool. Give the spool a price, type a price, or type 0 if it's free. Parts already saved don't change.
+- In the job window, a part with a weight and no spool chosen no longer counts its filament as free either. Khayt names the part and waits for a spool or a price.
 - Choosing another spool for a product's part now takes that spool's price. The part kept the price of the spool before it.
 - A phone's job without parts and without a price now waits for a price too. An online order with a total of 0 counts as free only when the order says it is paid. A job whose price is still to be set isn't sent to ZATCA.

@@ -139,6 +139,10 @@
     return o;
   }
 
+  /** One gram of a spool, the one rule: lib/print-rates.js gramPrice. */
+  const gramPrice = (spool, settings) => (global.KhaytPrintRates
+    || (typeof require === 'function' ? require('./print-rates.js') : null)).gramPrice(spool, settings);
+
   /**
    * `opts.labour === false`: the part WITHOUT its labour, and
    * `opts.packaging === false` without the shop's packaging: a product with
@@ -187,10 +191,7 @@
     for (const em of part.extraMaterials || []) {
       if (!em.material || !em.weight) continue;
       const invItem = inventory.find((i) => i.material === em.material);
-      if (invItem && invItem.cost > 0 && invItem.weight > 0) {
-        const pricePerKg = (invItem.cost / invItem.weight) * 1000;
-        extraMatCost += (em.weight / 1000) * pricePerKg;
-      }
+      extraMatCost += em.weight * gramPrice(invItem, settings);
     }
     const packagingCost = withPackaging
       ? packagingShare(part, settings) : 0;
@@ -239,10 +240,7 @@
     for (const em of part.extraMaterials || []) {
       if (!em.material || !em.weight) continue;
       const invItem = inventory.find((i) => i.material === em.material);
-      if (invItem && invItem.cost > 0 && invItem.weight > 0) {
-        const pricePerKg = (invItem.cost / invItem.weight) * 1000;
-        extraMatCost += (em.weight / 1000) * pricePerKg;
-      }
+      extraMatCost += em.weight * gramPrice(invItem, settings);
     }
     const packagingCost = withPackaging
       ? packagingShare(part, settings) : 0;

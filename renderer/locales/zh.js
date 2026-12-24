@@ -2811,6 +2811,7 @@
   "calc.no_rate_for_currency": "设置 ▸ 货币 中没有 {code} 的汇率，因此此作业以 {base} 保存",
   "calc.no_part_cost": "尚无价格：{parts} 没有成本。请逐一编辑，检查重量、打印时间和费率，或直接输入价格。",
   "calc.spool_no_price": "尚无价格：耗材库存中的 {spools} 没有价格，因此 {parts} 的成本未知。请在那里填写线盘价格，或在此输入价格。如果免费，请输入 0。",
+  "js.no_spool_price": "尚无价格：未为 {parts} 选择线盘，因此耗材成本未知。请选择线盘，或为订单输入价格。如果免费，请输入 0。",
   "calc.price_from_product": "价格来自产品",
   "calc.price_from_product_clear": "使用计算出的价格",
   "calc.price_product_ended": "购物车已更改，因此产品价格不再适用。这是计算出的价格。",

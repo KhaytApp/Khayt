@@ -982,6 +982,468 @@
    ]
   },
   {
+   "why": "10% off, two off the shelf",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "shelf": {
+    "inventory": [],
+    "consumables": []
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "pending",
+    "price": 0,
+    "marginPct": 30,
+    "parts": [
+     {
+      "id": "O-L1-P1",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 15.9075,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ],
+    "priceToSet": true,
+    "storeLines": [
+     {
+      "name": "Lantern",
+      "qty": 3,
+      "productId": "P1",
+      "matchedBy": "name"
+     }
+    ],
+    "shelfTaken": 2,
+    "discountPct": 10
+   },
+   "want": {
+    "price": 55.84,
+    "costs": [
+     15.9075
+    ],
+    "filled": null
+   },
+   "products": [
+    {
+     "id": "P1",
+     "nameEn": "Lantern",
+     "defaultMargin": 30,
+     "parts": [
+      {
+       "id": "A",
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 50,
+       "printTime": 3,
+       "spoolCost": 80,
+       "spoolWeight": 1000,
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "why": "10% off, none off the shelf: the same price",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "shelf": {
+    "inventory": [],
+    "consumables": []
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "pending",
+    "price": 0,
+    "marginPct": 30,
+    "parts": [
+     {
+      "id": "O-L1-P1",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 3,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 47.7225,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ],
+    "priceToSet": true,
+    "storeLines": [
+     {
+      "name": "Lantern",
+      "qty": 3,
+      "productId": "P1",
+      "matchedBy": "name"
+     }
+    ],
+    "discountPct": 10
+   },
+   "want": {
+    "price": 55.84,
+    "costs": [
+     47.722500000000004
+    ],
+    "filled": null
+   },
+   "products": [
+    {
+     "id": "P1",
+     "nameEn": "Lantern",
+     "defaultMargin": 30,
+     "parts": [
+      {
+       "id": "A",
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 50,
+       "printTime": 3,
+       "spoolCost": 80,
+       "spoolWeight": 1000,
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "why": "two at the price typed on the product, one off the shelf",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "shelf": {
+    "inventory": [],
+    "consumables": []
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "pending",
+    "price": 0,
+    "marginPct": 30,
+    "parts": [
+     {
+      "id": "O-L1-P1",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 15.9075,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ],
+    "priceToSet": true,
+    "storeLines": [
+     {
+      "name": "Lantern",
+      "qty": 2,
+      "productId": "P1",
+      "matchedBy": "name"
+     }
+    ],
+    "shelfTaken": 1
+   },
+   "want": {
+    "price": 80,
+    "costs": [
+     15.9075
+    ],
+    "filled": null
+   },
+   "products": [
+    {
+     "id": "P1",
+     "nameEn": "Lantern",
+     "defaultMargin": 30,
+     "parts": [
+      {
+       "id": "A",
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 50,
+       "printTime": 3,
+       "spoolCost": 80,
+       "spoolWeight": 1000,
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      }
+     ],
+     "priceOverride": 40
+    }
+   ]
+  },
+  {
+   "why": "two at the price typed on the product, none off the shelf: the same price",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "shelf": {
+    "inventory": [],
+    "consumables": []
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "pending",
+    "price": 0,
+    "marginPct": 30,
+    "parts": [
+     {
+      "id": "O-L1-P1",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 2,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 31.815,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ],
+    "priceToSet": true,
+    "storeLines": [
+     {
+      "name": "Lantern",
+      "qty": 2,
+      "productId": "P1",
+      "matchedBy": "name"
+     }
+    ]
+   },
+   "want": {
+    "price": 80,
+    "costs": [
+     31.815
+    ],
+    "filled": null
+   },
+   "products": [
+    {
+     "id": "P1",
+     "nameEn": "Lantern",
+     "defaultMargin": 30,
+     "parts": [
+      {
+       "id": "A",
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 50,
+       "printTime": 3,
+       "spoolCost": 80,
+       "spoolWeight": 1000,
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      }
+     ],
+     "priceOverride": 40
+    }
+   ]
+  },
+  {
+   "why": "printed whole, its number changed by the shop: from the parts",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "shelf": {
+    "inventory": [],
+    "consumables": []
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "pending",
+    "price": 0,
+    "marginPct": 30,
+    "parts": [
+     {
+      "id": "O-L1-P1",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 2,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 31.815,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ],
+    "priceToSet": true,
+    "storeLines": [
+     {
+      "name": "Lantern",
+      "qty": 1,
+      "productId": "P1",
+      "matchedBy": "name"
+     }
+    ]
+   },
+   "want": {
+    "price": 41.36,
+    "costs": [
+     31.815
+    ],
+    "filled": null
+   },
+   "products": [
+    {
+     "id": "P1",
+     "nameEn": "Lantern",
+     "defaultMargin": 30,
+     "parts": [
+      {
+       "id": "A",
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 50,
+       "printTime": 3,
+       "spoolCost": 80,
+       "spoolWeight": 1000,
+       "wearRate": 1,
+       "powerDraw": 100,
+       "elecRate": 0.5,
+       "prepTime": 0.1,
+       "postTime": 0.1,
+       "laborRate": 40,
+       "failureRate": 5
+      }
+     ],
+     "priceOverride": 40
+    }
+   ]
+  },
+  {
+   "why": "printed whole, its product gone from the book: from the parts",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30
+   },
+   "shelf": {
+    "inventory": [],
+    "consumables": []
+   },
+   "order": {
+    "id": "O",
+    "project": "Lantern",
+    "status": "pending",
+    "price": 0,
+    "marginPct": 30,
+    "parts": [
+     {
+      "id": "O-L1-P1",
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 2,
+      "printWeight": 50,
+      "printTime": 3,
+      "spoolCost": 80,
+      "spoolWeight": 1000,
+      "baseCost": 31.815,
+      "wearRate": 1,
+      "powerDraw": 100,
+      "elecRate": 0.5,
+      "prepTime": 0.1,
+      "postTime": 0.1,
+      "laborRate": 40,
+      "failureRate": 5
+     }
+    ],
+    "priceToSet": true,
+    "storeLines": [
+     {
+      "name": "Lantern",
+      "qty": 2,
+      "productId": "P1",
+      "matchedBy": "name"
+     }
+    ]
+   },
+   "want": {
+    "price": 41.36,
+    "costs": [
+     31.815
+    ],
+    "filled": null
+   },
+   "products": []
+  },
+  {
    "why": "the same with a part the shop added",
    "settings": {
     "currency": "SAR",

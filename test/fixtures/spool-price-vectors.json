@@ -1,5 +1,12 @@
 {
- "about": "lib/print-rates.js. spools: spoolPrice(spool, settings), what choosing the spool writes on a part; {} when the book has no price for it, never 0. parts: unpricedSpools(parts, { inventory, settings: {} }), the names for the message. A 0 saved on a part was typed and names no spool. Written by hand.",
+ "about": "lib/print-rates.js. spools: spoolPrice(spool, settings), what choosing the spool writes on a part; {} when the book has no price for it, never 0. parts: unpricedSpools(parts, { inventory, settings: {} }), the names for the message. grams: gramPrice(spool, settings), what one gram costs a job, for every colour and material alike. A 0 saved on a part was typed and names no spool. Written by hand.",
+ "grams": [
+  { "why": "over the spool's size, never what is left on it", "spool": { "id": "S", "cost": 92, "weight": 50, "spoolWeight": 1000 }, "settings": {}, "want": 0.092 },
+  { "why": "without the tax the shop gets back", "spool": { "id": "S", "cost": 92, "vatAmount": 12, "weight": 50, "spoolWeight": 1000 }, "settings": { "enableVat": true, "vatRate": 15 }, "want": 0.08 },
+  { "why": "a shop that gets none back pays it", "spool": { "id": "S", "cost": 92, "vatAmount": 12, "spoolWeight": 1000 }, "settings": {}, "want": 0.092 },
+  { "why": "no size on record: a kilo", "spool": { "id": "S", "cost": 50, "weight": 20 }, "settings": {}, "want": 0.05 },
+  { "why": "no price", "spool": { "id": "S", "weight": 20, "spoolWeight": 1000 }, "settings": {}, "want": 0 }
+ ],
  "inventory": [
   { "id": "P", "material": "PLA priced", "cost": 100, "spoolWeight": 1000 },
   { "id": "N", "material": "PLA unpriced", "cost": 0, "spoolWeight": 1000 },
