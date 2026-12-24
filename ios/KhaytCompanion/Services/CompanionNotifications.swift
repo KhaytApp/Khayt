@@ -14,10 +14,6 @@ final class CompanionNotifications: ObservableObject {
     private var lastLowStock: Int?
 
     func requestAuthorizationIfNeeded() async {
-        #if DEBUG
-        // Launched for a screenshot (`-KhaytSampleShop YES`): no system prompt over it.
-        if UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["KhaytSampleShop"] != nil { return }
-        #endif
         // Skip the system permission prompt during automated screenshot runs.
         if ProcessInfo.processInfo.environment["KHAYT_SCREENSHOT"] != nil { return }
         #if DEBUG

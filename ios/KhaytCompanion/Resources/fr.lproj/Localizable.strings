@@ -2461,8 +2461,8 @@
 "pay.over_owed_now" = "C'est plus que ce qui est dû (%@).";
 "pay.checking" = "Vérification du travail sur l’ordinateur de l’atelier…";
 "pay.checking_slow" = "L’ordinateur de l’atelier envoie encore sa copie de ce travail. Rien n’a été enregistré. Réessayez dans un instant.";
-"pay.payment_not_kept" = "Le paiement de %1$@ sur %2$@ n’a pas été enregistré, car ce travail avait changé sur un autre appareil. Vérifiez le travail et saisissez-le à nouveau s’il manque.";
-"pay.refund_not_kept" = "Le remboursement de %1$@ sur %2$@ n’a pas été enregistré, car ce travail avait changé sur un autre appareil. Vérifiez le travail et saisissez-le à nouveau s’il manque.";
+"pay.payment_not_kept" = "Non enregistré : paiement de %1$@ sur %2$@. Ce travail avait changé sur un autre appareil. Vérifiez le travail et saisissez à nouveau le paiement s’il manque.";
+"pay.refund_not_kept" = "Non enregistré : remboursement de %1$@ sur %2$@. Ce travail avait changé sur un autre appareil. Vérifiez le travail et saisissez à nouveau le remboursement s’il manque.";
 "pay.payment_maybe_twice" = "Paiement de %1$@ sur %2$@ : ce travail affiche déjà le même montant, le même jour et le même mode de paiement depuis un autre appareil. S’il s’agissait de deux paiements, saisissez le vôtre à nouveau.";
 "pay.refund_maybe_twice" = "Remboursement de %1$@ sur %2$@ : ce travail affiche déjà le même montant, le même jour et le même mode de paiement depuis un autre appareil. S’il s’agissait de deux remboursements, saisissez le vôtre à nouveau.";
 "pay.not_kept_listed" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Continuer les retire de cette liste. Vérifiez d’abord leurs travaux.";

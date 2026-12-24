@@ -2461,8 +2461,8 @@
 "pay.over_owed_now" = "É mais do que o devido (%@).";
 "pay.checking" = "Verificando o trabalho no computador da oficina…";
 "pay.checking_slow" = "O computador da oficina ainda está enviando a cópia deste trabalho. Nada foi registrado. Tente de novo em instantes.";
-"pay.payment_not_kept" = "O pagamento de %1$@ em %2$@ não foi salvo porque o trabalho tinha mudado em outro dispositivo. Confira o trabalho e registre de novo se estiver faltando.";
-"pay.refund_not_kept" = "O reembolso de %1$@ em %2$@ não foi salvo porque o trabalho tinha mudado em outro dispositivo. Confira o trabalho e registre de novo se estiver faltando.";
+"pay.payment_not_kept" = "Não salvo: pagamento de %1$@ em %2$@. O trabalho tinha mudado em outro dispositivo. Confira o trabalho e registre o pagamento de novo se estiver faltando.";
+"pay.refund_not_kept" = "Não salvo: reembolso de %1$@ em %2$@. O trabalho tinha mudado em outro dispositivo. Confira o trabalho e registre o reembolso de novo se estiver faltando.";
 "pay.payment_maybe_twice" = "Pagamento de %1$@ em %2$@: o trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois pagamentos, registre o seu de novo.";
 "pay.refund_maybe_twice" = "Reembolso de %1$@ em %2$@: o trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois reembolsos, registre o seu de novo.";
 "pay.not_kept_listed" = "Pagamentos e reembolsos ainda listados como não salvos: %d. Continuar os remove desta lista. Confira antes os trabalhos deles.";
