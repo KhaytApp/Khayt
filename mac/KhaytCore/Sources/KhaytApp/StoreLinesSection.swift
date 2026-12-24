@@ -58,6 +58,13 @@ struct ReprintLinks: View {
             if let of = job.reprintOf {
                 link(shop.words.callIt("qc.reprint_of"), of)
             }
+            // The shop pays for it, so nothing was refused; its cost in the reports is short.
+            let uncosted = shop.shopReprintUncosted(job)
+            if !uncosted.isEmpty {
+                Text(shop.words.callIt("mac.reprint_shop_no_cost", ["parts": .string(uncosted.joined(separator: ", "))]))
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             ForEach(job.reprintedInto, id: \.self) { id in
                 link(shop.words.callIt("qc.reprinted_as"), id)
             }

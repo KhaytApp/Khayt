@@ -146,7 +146,7 @@ struct QuoteHistorySheet: View {
         NavigationStack {
             List {
                 Section {
-                    row(version: state.version, day: nil, price: state.price, parts: nil, notes: state.notes,
+                    row(version: state.version, day: nil, price: state.priceToSet ? nil : state.price, parts: nil, notes: state.notes,
                         current: true)
                 }
                 Section {
@@ -168,7 +168,7 @@ struct QuoteHistorySheet: View {
         }
     }
 
-    private func row(version: Int, day: String?, price: Double, parts: Int?, notes: String,
+    private func row(version: Int, day: String?, price: Double?, parts: Int?, notes: String,
                      current: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
@@ -183,7 +183,7 @@ struct QuoteHistorySheet: View {
                         .background(KhaytDesign.done.opacity(0.14), in: Capsule())
                 }
                 Spacer()
-                Text(Money.text(price, currency))
+                Text(price.map { Money.text($0, currency) } ?? L10n.tr("job.price_tbd"))
                     .font(.khayt(13.5, .medium, relativeTo: .subheadline).monospacedDigit())
                     .foregroundStyle(KhaytDesign.ink)
             }

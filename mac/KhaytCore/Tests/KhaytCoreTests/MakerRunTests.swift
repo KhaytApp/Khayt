@@ -464,7 +464,7 @@ struct ColourPlanEngineTests {
     static let shelf: [JSONValue] = [
         .object(["id": .string("red"), "color": .string("#E01010"), "cost": .number(100), "weight": .number(1000)]),
         .object(["id": .string("blue"), "color": .string("#1030D0"), "cost": .number(80), "weight": .number(1000)]),
-        .object(["id": .string("white"), "color": .string("#FAFAFA"), "cost": .number(60), "weight": .number(500)]),
+        .object(["id": .string("white"), "color": .string("#FAFAFA"), "cost": .number(60), "weight": .number(500), "spoolWeight": .number(500)]),
     ]
 
     @Test("the plan opens as lib/color-plan.js opens it on the desktop")
@@ -478,11 +478,19 @@ struct ColourPlanEngineTests {
             KhaytEngine.ColourPlanRow(hex: "#FF0000", label: "#1", grams: 12, filamentId: "red"),
             KhaytEngine.ColourPlanRow(hex: "#0000FF", label: "Sky", grams: 7, filamentId: "white"),
         ])
-        let s = try await engine.summariseColourPlan(plan, inventory: Self.shelf)
+        let s = try await engine.summariseColourPlan(plan, inventory: Self.shelf, settings: [:])
         #expect(abs((s.rows[0].cost ?? 0) - 1.2) < 1e-9)
         #expect(abs(s.totalCost - (1.2 + 0.84)) < 1e-9)
         #expect(s.slots == ["red", "white"])
         #expect(s.overflow == 0)
+        // The tax the shop gets back is not in it, and what is left on the spool doesn't matter.
+        let spool: JSONValue = .object(["id": .string("red"), "color": .string("#FF0000"), "cost": .number(92),
+                                        "vatAmount": .number(12), "weight": .number(50), "spoolWeight": .number(1000)])
+        let one = [KhaytEngine.ColourPlanRow(hex: "#FF0000", label: "#1", grams: 20, filamentId: "red")]
+        let back = try await engine.summariseColourPlan(one, inventory: [spool], settings: ["enableVat": .bool(true), "vatRate": .number(15)])
+        #expect(abs(back.totalCost - 1.6) < 1e-9)
+        let paid = try await engine.summariseColourPlan(one, inventory: [spool], settings: [:])
+        #expect(abs(paid.totalCost - 1.84) < 1e-9)
         #expect(try await engine.amsSlots() == 4)
         #expect(try await engine.colourCloseness(2) == "good")
         #expect(try await engine.colourCloseness(nil) == "")

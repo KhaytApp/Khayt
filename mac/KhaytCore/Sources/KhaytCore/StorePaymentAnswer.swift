@@ -58,6 +58,16 @@ public struct StorePaymentAnswer: Equatable, Sendable {
         order["storePaidUnknown"] == .bool(true) && stands(order)
     }
 
+    /// "It wasn't paid": the shop answers the store's mark (`storeNotPaid`). The mark goes, paid or reserved,
+    /// and nothing else changes; a job with nothing waiting comes back as it was. Ask `paidWaits` first to
+    /// know whether there is anything to save, and publish the customer's page again after it is.
+    public static func notPaid(_ order: [String: JSONValue]) -> [String: JSONValue] {
+        guard paidWaits(order) else { return order }
+        var out = order
+        for field in ["storePaidUnknown", "storePaidReserved", "storePaidAt"] { out[field] = nil }
+        return out
+    }
+
     /// The state the store gave, while it still matters, else empty (`storeAsksFirst`). One this
     /// Khayt does not know is `unknown`.
     public static func asksFirst(_ order: [String: JSONValue]) -> String {

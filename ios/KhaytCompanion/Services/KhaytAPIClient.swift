@@ -2199,8 +2199,9 @@ final class KhaytAPIClient: ObservableObject {
         var dropped: [BookReader.Dropped] = []
         if !staleOnly.isEmpty {
             let named = Dictionary(staleOnly.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-            dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
-            sayMoneyNotKept(Set(dropped.map(\.key)), before: money)
+            let judged = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+            dropped = judged.dropped
+            sayMoneyNotKept(judged.landed.union(dropped.map(\.key)), before: money)
             let said = try await keepWhole(in: book, reader: reader).said
             dropped.removeAll { said.contains($0.key) }
             noteNotKept(dropped)
@@ -2242,8 +2243,9 @@ final class KhaytAPIClient: ObservableObject {
         // The Mac's word on each: gone means its rev is null; a record left out
         // of the pull may still be there, newer (#3013 review).
         let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-        var dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
-        sayMoneyNotKept(Set(dropped.map(\.key)), before: money)
+        let judged = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+        var dropped = judged.dropped
+        sayMoneyNotKept(judged.landed.union(dropped.map(\.key)), before: money)
         taken()
         let said = try await keepWhole(in: book, reader: reader).said
         dropped.removeAll { said.contains($0.key) }
@@ -3589,6 +3591,9 @@ final class KhaytAPIClient: ObservableObject {
         var price: Double
         /// The decimal places this job's money is written in (KWD has three).
         var places = 2
+        /// Nobody has set its price (`PriceToSet`): the box opens empty, and
+        /// whatever is typed is sent, 0 included.
+        var priceToSet = false
     }
 
     func editState(orderId: String) async -> OrderEditState? {
@@ -3609,7 +3614,8 @@ final class KhaytAPIClient: ObservableObject {
         var clients: [JSONValue] = []
         if case .array(let c)? = store["clients"] { clients = c }
         return OrderEditState(dueDate: due, priorityLevel: level, price: price,
-                              places: BookWriter.moneyPlaces(order: o, settings: settings, clients: clients))
+                              places: BookWriter.moneyPlaces(order: o, settings: settings, clients: clients),
+                              priceToSet: PriceToSet.isNeeded(o))
     }
 
     /// An edit to a job — `lib/order-edit.js` `applyJobEdit` through
@@ -5217,7 +5223,8 @@ final class KhaytAPIClient: ObservableObject {
         if !material.isEmpty { payload["material"] = InputLimits.clamp(material, max: InputLimits.maxMaterial) }
         // The same reading of the price as the offline path — a comma or an
         // Arabic keypad's digits are a price, not nothing.
-        if let price = SpoolDraft.price(draft.price) {
+        // 0 is a price; left empty, no price is sent and it is still to be set.
+        if let price = PriceToSet.typed(draft.price) {
             payload["price"] = price
             if let priceIn, !priceIn.isEmpty { payload["currency"] = priceIn }
         }

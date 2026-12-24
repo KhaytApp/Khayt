@@ -45,4 +45,22 @@ struct PastPaymentDateTests {
         #expect(!PastPaymentDate.isPast(order, owed: .nan, client: nil, today: "2026-12-15", places: 2))
         #expect(!PastPaymentDate.isPast(order, owed: 10, client: nil, today: "not a day", places: 2))
     }
+
+    @Test("paid or reserved at the store and not answered yet: never past, on a plan either; answered, it is again")
+    func storePaidWaits() {
+        let plain: [String: JSONValue] = ["id": .string("J1"), "status": .string("completed"), "date": .string("2026-11-01")]
+        let row: JSONValue = .object(["amount": .number(10), "dueDate": .string("2026-11-10")])
+        for job in [plain, plain.merging(["instalments": .array([row]), "instalmentBase": .number(0)]) { $1 }] {
+            func past(_ o: [String: JSONValue]) -> Bool {
+                PastPaymentDate.isPast(o, owed: 10, client: nil, today: "2026-12-24", places: 2)
+            }
+            #expect(past(job))
+            for reserved in [true, false] {
+                let marked = job.merging(["storePaidUnknown": .bool(true), "storePaidReserved": .bool(reserved)]) { $1 }
+                #expect(!past(marked))
+                #expect(past(StorePaymentAnswer.notPaid(marked)))
+                #expect(past(marked.merging(["paidAmount": .number(5)]) { $1 }), "part of it recorded: the rest is late again")
+            }
+        }
+    }
 }

@@ -2641,7 +2641,7 @@ function trackShipment(trackingNumber, carrier) {
       const part = PR.withRates({
         id: uid('PRT'), name, qty,
         printWeight: ok(grams) ? +grams : 0, supportWeight: 0, printTime: ok(hours) ? +hours : 0,
-        spoolCost: spool.spoolCost, spoolWeight: spool.spoolWeight,
+        ...(spool.spoolCost > 0 ? { spoolCost: spool.spoolCost } : {}), spoolWeight: spool.spoolWeight,
         filamentId: spool.item ? spool.item.id : '',
         material: spool.item ? (spool.item.material || '') : '',
         extraMaterials: [],
@@ -2650,7 +2650,8 @@ function trackShipment(trackingNumber, carrier) {
       // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
       // A file with neither figure: labour alone would be its cost. It has none,
       // so the quote has no price (intakeQuotePrice) until the shop fills it in.
-      if (!ok(grams) && !ok(hours)) return part;
+      // Nor one with a weight and no price for its filament.
+      if ((!ok(grams) && !ok(hours)) || KhaytPartFromPrintFile.withoutMaterialPrice([part]).length) return part;
       part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
       return part;
     };
@@ -3070,20 +3071,23 @@ function trackShipment(trackingNumber, carrier) {
       source: 'online',
       trackingToken: (() => { const b = new Uint8Array(16); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); })(),
     };
+    let priced = order.price > 0;
     if (storeJob && storeJob.storeLines.length) {
       const J = global.KhaytStoreOrderJob;
       Object.assign(order, J.apply(order, storeJob));
-      // AT THE MONEY THAT MOVED: each line at the price it came with (else
-      // its product's catalogue price), or the order's own total — the rule
-      // the Mac's queue prices with. Cost plus margin only when the order
-      // carried no price at all.
-      const paid = J.orderPrice(storeJob.reading, p,
-        { products: (typeof products !== 'undefined' && Array.isArray(products)) ? products : [], settings });
-      if (paid !== null) order.price = paid;
-      else if (storeJob.parts.length && !(global.KhaytPartFromPrintFile && global.KhaytPartFromPrintFile.bareMarked(storeJob.parts).some((x) => x && x.uncosted))) {
-        order.price = intakeQuotePrice({ baseCost: storeJob.parts.reduce((s2, x) => s2 + (+x.baseCost || 0), 0) });
-      }
+      // AT THE MONEY THAT MOVED, whole or not at all (lib/store-order-job.js askingPrice): a line nothing
+      // can price is named, and the price waits, instead of the other lines' total standing for it.
+      const ask = J.askingPrice(storeJob.reading, p, {
+        products: (typeof products !== 'undefined' && Array.isArray(products)) ? products : [],
+        inventory: (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [],
+        consumables: (typeof consumables !== 'undefined' && Array.isArray(consumables)) ? consumables : [],
+        settings,
+      }, (cost) => intakeQuotePrice({ baseCost: cost }));
+      order.price = ask.price === null ? 0 : ask.price;
+      priced = ask.price !== null;
+      order.storeLines = order.storeLines.map((l, i) => (ask.unpriced.includes(i) ? { ...l, unpriced: true } : l));
     }
+    if (!priced) order.priceToSet = true;   // lib/part-from-print-file.js priceNeeded: no invoice, link or approval at 0
     // What came off the shelf: the count goes down (and is re-dated, because
     // a count carries the date it is current as of), and an order the shelf
     // covers whole is a SALE — recorded completed from stock, nothing queued.
@@ -3129,10 +3133,14 @@ function trackShipment(trackingNumber, carrier) {
     // and the request waits in the list, where Import finds the quote and only
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
+    // A sale, or an order for this shop's products, whose price waits: say which lines, now.
+    if (!priced && (soldFromShelf || (storeJob && storeJob.parts.length)) && typeof priceNeededText === 'function') {
+      toast(priceNeededText(order, global.KhaytPartFromPrintFile.priceNeeded(order)), 'warning', 9000);
+    }
     rememberImported(it);
     // Every file is saved with the quote, so the request (and its files on the cloud) may go: a
     // several-file request at level 4, which only this path sends (khayt-cloud #237).
-    return { ok: true, jobId: order.id, soldFromShelf, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
+    return { ok: true, jobId: order.id, soldFromShelf, priceToSet: !priced, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
   }
 
   /**

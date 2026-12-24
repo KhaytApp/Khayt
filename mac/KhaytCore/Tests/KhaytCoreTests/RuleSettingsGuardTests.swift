@@ -66,7 +66,9 @@ struct RuleSettingsGuardTests {
         // orderCurrency, the last again), and returns no settings.
         "invoiceQr", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderNextSteps", "overhead",
-        "owedBackInBase", "owedByOrder", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
+        "owedBackInBase", "owedByOrder", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers",
+        // summariseColourPlan: lib/color-plan.js reads the tax profile (print-rates spoolPrice) and nothing else.
+        "summariseColourPlan", "taxProfile",
         "tradeRevenue",
     ]
 

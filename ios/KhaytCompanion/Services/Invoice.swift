@@ -42,6 +42,8 @@ enum InvoiceRefusal: Equatable {
     case failed
     /// A proforma is for priced work accepted and not yet finished.
     case noProforma
+    /// Nobody has set its price yet: a paper would say 0.
+    case priceToSet
     /// A carried credit note that could not be given its number just now.
     case creditNotNumbered
 
@@ -53,6 +55,7 @@ enum InvoiceRefusal: Equatable {
         case .notNumbered: return L10n.tr("invoice.refused.not_numbered")
         case .failed: return L10n.tr("invoice.refused.failed")
         case .noProforma: return L10n.tr("proforma.refused")
+        case .priceToSet: return L10n.tr("job.price_not_set")
         case .creditNotNumbered: return L10n.tr("reversal.credit.not_numbered")
         }
     }
@@ -137,8 +140,11 @@ extension BookReader {
             part = found
         }
         if proforma {
+            if PriceToSet.isNeeded(order) { return .refused(.priceToSet) }
             guard Self.offersProforma(order) else { return .refused(.noProforma) }
         } else if let refusal = Self.invoiceRefusal(order) { return .refused(refusal) }
+        // After the above: a quote or a cancelled job is told that first.
+        if PriceToSet.isNeeded(order) { return .refused(.priceToSet) }
 
         var settings = Self.settings(store)
         let engine = try sharedEngine()
@@ -275,7 +281,7 @@ extension BookReader {
     /// priced, accepted and not yet finished. A quote already is the paper for
     /// asking; a finished job gets its invoice.
     nonisolated static func offersProforma(_ order: [String: JSONValue]) -> Bool {
-        guard number(order["price"]) > 0 else { return false }
+        guard number(order["price"]) > 0, !PriceToSet.isNeeded(order) else { return false }
         // Owed its number: no paper at all until the computer numbers it (Fable, #3493 PR C LOW 8).
         if InvoiceOwner.owesNumber(order) { return false }
         return offersProforma(status: text(order["status"]) ?? "")

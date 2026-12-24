@@ -612,7 +612,9 @@ struct JobDetail: View {
             if job.status == "quote", shop.canMoveJobs {
                 Button(shop.words.callIt("mac.copy_quote_link")) {
                     Task {
-                        if let link = await shop.quoteLink(for: job.id) {
+                        if let why = shop.priceNotSet(job.id) {
+                            shop.quoteLinkNote = why
+                        } else if let link = await shop.quoteLink(for: job.id) {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(link, forType: .string)
                             shop.quoteLinkNote = shop.words.callIt("mac.quote_link_copied")

@@ -566,6 +566,21 @@ final class Shop {
     func pretendPresets(_ rows: [JSONValue]) {
         presetRows = rows
     }
+
+    /// Make a sample job a paid web order nobody has priced, for the review pictures only.
+    /// The book on disk is not touched, and loading any book puts it back.
+    func pretendWebOrderWithoutPrice(_ id: Order.ID, reference: String) {
+        guard let at = orderRows.firstIndex(where: { Self.recordId($0) == id }),
+              case .object(var o) = orderRows[at], let place = orders.firstIndex(where: { $0.id == id }) else { return }
+        o["price"] = .number(0)
+        o["priceToSet"] = .bool(true)
+        o["priceSource"] = nil
+        o["sourceOrderId"] = .string(reference)
+        guard let data = try? JSONEncoder().encode(JSONValue.object(o)),
+              let made = try? JSONDecoder().decode(Order.self, from: data) else { return }
+        orderRows[at] = .object(o)
+        orders[place] = made
+    }
     #endif
 
     /// Empty the book's jobs, customers, shelf and catalogue, for the capture

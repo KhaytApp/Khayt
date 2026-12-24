@@ -107,7 +107,7 @@ final class ConnectorLaunchGateTests: XCTestCase {
             .appending(path: "KhaytCompanion/Services/Connectors.swift")
         let text = try String(contentsOf: src, encoding: .utf8)
         for head in ["func connectors() async -> [Connector] {",
-                     "func runConnector(_ c: Connector, action: Connector.Action, at place: ConnectorPlace) async -> ConnectorOutcome {",
+                     "func runConnector(_ c: Connector, action: Connector.Action, at place: ConnectorPlace,\n                      asked: Bool = false) async -> ConnectorOutcome {",
                      "func setConnectorFields(_ c: Connector, at place: ConnectorPlace, values: [String: JSONValue]) async throws {"] {
             let start = try XCTUnwrap(text.range(of: head), head)
             let firstLine = text[start.upperBound...].split(separator: "\n", maxSplits: 2)[0]

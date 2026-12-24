@@ -136,6 +136,28 @@ final class InvoiceTests: XCTestCase {
         }
     }
 
+    /// Nobody has set its price: no paper says 0 (#3596). A price of 0 that
+    /// somebody typed still has its invoice.
+    func testAJobWithNoPriceSetGetsNoPaper() async throws {
+        let r = try reader { store in
+            self.addOrder(&store, ["id": .string("S-5001"), "status": .string("completed"), "price": .number(0),
+                                   "priceToSet": .bool(true)])
+            self.addOrder(&store, ["id": .string("S-5002"), "status": .string("printing"), "price": .number(5),
+                                   "priceToSet": .bool(true)])
+            self.addOrder(&store, ["id": .string("S-5003"), "status": .string("completed"), "price": .number(0)])
+        }
+        for (id, proforma) in [("S-5001", false), ("S-5002", false), ("S-5002", true)] {
+            let build = try await r.invoice(orderId: id, language: "en", proforma: proforma)
+            guard case .refused(.priceToSet) = build else { return XCTFail("\(id): \(build)") }
+        }
+        guard case .paper = try await r.invoice(orderId: "S-5003", language: "en") else { return XCTFail("a free job") }
+        let rows = try await r.recentOrders()
+        XCTAssertEqual(rows.first { $0.id == "S-5001" }?.priceToSet?.on, true)
+        XCTAssertNil(rows.first { $0.id == "S-5002" }?.price ?? nil, "never the shipping alone")
+        XCTAssertNil(rows.first { $0.id == "S-5003" }?.priceToSet)
+        XCTAssertEqual(rows.first { $0.id == "S-5003" }?.price, 0)
+    }
+
     /// The ZATCA QR's total and VAT are riyals: a scanner reads the bare
     /// number as SAR. A job saved in a client's currency is converted at the
     /// rate stored on it; with no stored rate there is no QR, and the paper

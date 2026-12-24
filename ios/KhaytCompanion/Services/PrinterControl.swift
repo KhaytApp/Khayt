@@ -91,9 +91,26 @@ final class PrinterReplies {
               let blob = try? JSONDecoder().decode(SyncCrypto.Blob.self, from: ciphertext),
               let plain = try? SyncCrypto.openStore(blob, dek: dek) else { return }
         struct Tagged: Decodable { let id: String }
+        if let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id, patient.contains(id),
+           (try? JSONDecoder().decode(PrinterSend.Answer.self, from: plain))?.staysOpen == true {
+            heldRaw[id] = plain
+            return
+        }
         if let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id,
            let raw = waitingRaw.removeValue(forKey: id) {
+            // Any other first answer ends the send's listening: a refusal for
+            // the bed stays, whatever a second computer says.
+            if let send = openSends[id],
+               (try? JSONDecoder().decode(PrinterSend.Answer.self, from: plain))?.staysOpen != true { closeSend(send) }
+            patient.remove(id)
+            heldRaw[id] = nil
             raw.resume(returning: plain)
+            return
+        }
+        if let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id, let send = openSends[id] {
+            guard let a = try? JSONDecoder().decode(PrinterSend.Answer.self, from: plain), a.ok, !a.staysOpen else { return }
+            closeSend(send)
+            if let hoping = hoping.removeValue(forKey: send) { hoping.go.resume(returning: a) } else { better[send] = a }
             return
         }
         guard let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id,
@@ -117,9 +134,15 @@ final class PrinterReplies {
     // so they are handed over as the opened JSON.
     private var waitingRaw: [String: CheckedContinuation<Data?, Never>] = [:]
 
+    /// Questions how a send is doing, where an answer that `staysOpen` waits
+    /// for the computer that has the send; and that answer, for the end.
+    private var patient: Set<String> = []
+    private var heldRaw: [String: Data] = [:]
+
     /// Wait for the opened answer to `id`, or nil after `seconds`.
-    func waitRaw(for id: String, seconds: Double) async -> Data? {
+    func waitRaw(for id: String, seconds: Double, patient: Bool = false) async -> Data? {
         await withCheckedContinuation { c in
+            if patient { self.patient.insert(id) }
             waitingRaw[id] = c
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(seconds))
@@ -128,8 +151,62 @@ final class PrinterReplies {
         }
     }
 
-    /// End a raw wait with no answer.
-    func settleRaw(_ id: String) { waitingRaw.removeValue(forKey: id)?.resume(returning: nil) }
+    /// End a raw wait: with no answer, or the one a patient wait held.
+    func settleRaw(_ id: String) {
+        guard let raw = waitingRaw.removeValue(forKey: id) else { return }
+        openSends[id] = nil
+        patient.remove(id)
+        raw.resume(returning: heldRaw.removeValue(forKey: id))
+    }
+
+    // Two computers with one copied id both answer a send, and the one that is
+    // busy can be first while the other is sending. Such an answer is shown at
+    // once and leaves the send open (`PrinterSend.Answer.staysOpen`): a later
+    // yes to the SAME command replaces it.
+
+    /// Commands still open to a better answer, with the send each one is for.
+    private var openSends: [String: String] = [:]
+    /// One that came before anybody asked for it, by send.
+    private var better: [String: PrinterSend.Answer] = [:]
+    private var hoping: [String: (token: UUID, go: CheckedContinuation<PrinterSend.Answer?, Never>)] = [:]
+    /// Both computers ignore a command said more than two minutes ago, and
+    /// look every 15 s or so.
+    static let sendOpenFor: Double = 150
+
+    /// This command asks for `send`; said before it goes out.
+    func openSend(_ send: String, command id: String, seconds: Double = sendOpenFor) {
+        better[send] = nil
+        openSends[id] = send
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard self.openSends.removeValue(forKey: id) != nil, !self.openSends.values.contains(send) else { return }
+            self.hoping.removeValue(forKey: send)?.go.resume(returning: nil)
+        }
+    }
+
+    private func closeSend(_ send: String) {
+        openSends = openSends.filter { $0.value != send }
+        better[send] = nil
+    }
+
+    /// The yes that came after an answer that left the send open, or nil when
+    /// there is none to wait for, none came, or the wait was cancelled.
+    func betterAnswer(to send: String) async -> PrinterSend.Answer? {
+        if let a = better.removeValue(forKey: send) { return a }
+        guard openSends.values.contains(send) else { return nil }
+        let token = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { c in
+                hoping.removeValue(forKey: send)?.go.resume(returning: nil)
+                hoping[send] = (token, c)
+            }
+        } onCancel: {
+            Task { @MainActor in
+                guard self.hoping[send]?.token == token else { return }
+                self.hoping.removeValue(forKey: send)?.go.resume(returning: nil)
+            }
+        }
+    }
 
     /// End a wait early — the command never left the phone.
     func settle(_ id: String, _ reply: PrinterReply) {

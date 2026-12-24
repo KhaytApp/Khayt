@@ -7,7 +7,7 @@ const path = require('path');
 for (const f of ['tax', 'pricing', 'order-money', 'order-payment', 'part-ids', 'print-rates', 'calculator-cost', 'part-from-print-file', 'order-new', 'reprint']) require('../lib/' + f + '.js');
 const R = globalThis.KhaytReprint, F = globalThis.KhaytPartFromPrintFile;
 const settings = { currency: 'SAR', defaultMargin: 30, invNumNext: 8, invNumYear: 2026 };
-const full = { name: 'Lantern', printFileId: 'PF1', qty: 1, printWeight: 100, printTime: 2, spoolCost: 90, spoolWeight: 1000, wearRate: 1, baseCost: 11 };
+const full = { name: 'Lantern', printFileId: 'PF1', qty: 1, printWeight: 100, printTime: 2, spoolCost: 90, spoolWeight: 1000, wearRate: 1, powerDraw: 0, elecRate: 0, prepTime: 0, postTime: 0, laborRate: 0, failureRate: 0, baseCost: 11 };
 const bare = { name: 'Hook', printFileId: 'PF2', qty: 1 };
 const labour = { ...bare, laborRate: 90, prepTime: 0.25, postTime: 0.5 };
 const job = (parts, more) => ({ id: 'INV-2026-0007', project: 'Lamp', status: 'completed', price: 120, parts, ...more });
@@ -35,7 +35,11 @@ const reprints = CASES.map(([why, original, cost, price]) => {
 });
 const carts = [
   ['a product\'s parts, one without figures', [{ ...full, unitCost: 11 }, { ...labour, baseCost: 67.5, unitCost: 67.5 }]],
-  ['weight only is enough', [{ name: 'a', printWeight: 5, baseCost: 1 }]],
+  ['weight only is enough, with the price of its filament', [{ name: 'a', printWeight: 5, spoolCost: 80, spoolWeight: 1000, baseCost: 1 }]],
+  ['a weight and no price for its filament', [{ name: 'a', printWeight: 5, printTime: 1, laborRate: 90, baseCost: 1 }]],
+  ['its filament priced at 0 is a price', [{ name: 'a', printWeight: 5, spoolCost: 0, baseCost: 1 }]],
+  ['no filament price, but agreed with the customer', [{ name: 'a', printWeight: 5, agreedPrice: 9, baseCost: 1 }]],
+  ['a time only', [{ name: 'a', printTime: 2, wearRate: 1, baseCost: 2 }]],
   ['a service is not printed', [{ name: 'Painting', laborRate: 90, baseCost: 45 }]],
   ['an agreed price needs neither', [{ ...bare, agreedPrice: 0, baseCost: 3 }]],
 ].map(([why, parts]) => ({ why, parts, want: F.bareMarked(parts) }));
