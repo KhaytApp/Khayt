@@ -57,12 +57,29 @@ extension Shop {
     /// restored backup gives another Mac the same one: both would then take
     /// the other's reading for their own. It stays as it is, or that Mac would
     /// lose its linked folders. This one mixes in the hardware's own id, by a
-    /// one-way hash: the hardware id itself is neither kept nor sent.
-    nonisolated static func linkedReaderId(_ computer: String = linkedComputerId(), hardware: String = hardwareId) -> String {
+    /// one-way hash: the hardware id itself is neither kept nor sent, and
+    /// cannot be tried out against the hash, because the salt in it is a long
+    /// random one that never leaves this Mac's preferences. (The id above
+    /// would not do: it stands in the book.)
+    nonisolated static func linkedReaderId(_ computer: String = linkedComputerId(), hardware: String = hardwareId,
+                                           salt: String = linkedReaderSalt()) -> String {
         guard !hardware.isEmpty else { return computer }
-        let mix = SHA256.hash(data: Data("khayt-linked-reader|\(computer)|\(hardware)".utf8))
+        let mix = SHA256.hash(data: Data("khayt-linked-reader|\(salt)|\(computer)|\(hardware)".utf8))
         return "mac-" + mix.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
+
+    nonisolated static let linkedReaderSaltKey = "khayt.linkedFolders.readerSalt"
+
+    nonisolated static func linkedReaderSalt(_ defaults: UserDefaults = .standard) -> String {
+        saltTurn.withLock {
+            if let salt = defaults.string(forKey: linkedReaderSaltKey), salt.count >= 32 { return salt }
+            let salt = SymmetricKey(size: .bits256).withUnsafeBytes { $0.map { String(format: "%02x", $0) }.joined() }
+            defaults.set(salt, forKey: linkedReaderSaltKey)
+            return salt
+        }
+    }
+    /// Readings run off the main actor: two first ones must not make two salts.
+    nonisolated private static let saltTurn = NSLock()
 
     nonisolated static let hardwareId: String = {
         var id: uuid_t = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

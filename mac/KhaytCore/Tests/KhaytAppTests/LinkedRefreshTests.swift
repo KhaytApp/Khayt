@@ -282,6 +282,11 @@ extension LibraryEditPerfTests {
         #expect(Shop.linkedReaderId("mac-a", hardware: "H1") != Shop.linkedReaderId("mac-a", hardware: "H2"))
         #expect(Shop.linkedReaderId("mac-a", hardware: "H1") != Shop.linkedReaderId("mac-b", hardware: "H1"))
         #expect(Shop.linkedReaderId("mac-a", hardware: "") == "mac-a")
+        #expect(Shop.linkedReaderId("mac-a", hardware: "H1", salt: "s1") != Shop.linkedReaderId("mac-a", hardware: "H1", salt: "s2"))
+        let suite = "khayt-salt-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let salt = Shop.linkedReaderSalt(defaults)
+        #expect(salt.count == 64 && Shop.linkedReaderSalt(defaults) == salt, "made once")
         #expect(!Shop.linkedReaderId().contains(Shop.hardwareId.prefix(8).lowercased()))
         let folder = FileManager.default.temporaryDirectory.appending(path: "khayt-seen-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
