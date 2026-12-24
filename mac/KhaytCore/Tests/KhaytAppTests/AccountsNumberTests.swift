@@ -25,6 +25,8 @@ extension LibraryEditPerfTests {
                                            "accountingPushError": .string(Shop.noInvoiceNumberYet)]),
             Self.paidJob("QUO-2026-0011", ["status": .string("split"), "splitInto": .array([.string("a"), .string("b")]),
                                            "quoteAcceptedAt": .string("2026-12-02T09:00:00.000Z")]),
+            Self.paidJob("ORD-77", ["status": .string("cancelled")]),
+            Self.paidJob("INV-2026-0004", ["status": .string("cancelled")]),
             Self.paidJob("QUO-2026-0010", ["status": .string("cancelled"), "invoiceNumber": .string("INV-2026-0002")]),
         ])
         try await withPerfBook(root) { shop, _ in
@@ -52,6 +54,8 @@ extension LibraryEditPerfTests {
             #expect(field("QUO-2026-0009", "invoiceNumber").isEmpty, "a cancelled quote spends no number")
             #expect(await shop.orderForAccounts("QUO-2026-0011") == nil, "its parts are invoiced, not the job they came from")
             #expect(field("QUO-2026-0011", "invoiceNumber").isEmpty)
+            #expect(await shop.orderForAccounts("ORD-77") == nil, "its id is no invoice number")
+            #expect(await shop.orderForAccounts("INV-2026-0004") != nil, "its id is its number, so it was invoiced")
             #expect(await shop.orderForAccounts("QUO-2026-0010") != nil, "one whose invoice exists still goes")
 
             // A job that never was a quote is its own number.

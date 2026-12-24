@@ -68,15 +68,18 @@ public enum InvoiceNumberOwed {
         return (awaitingApproval(o) && !hasNumber(o)) || owed(order, settings: settings)
     }
 
-    /// A job that began as a quote (or on a phone) and was cancelled, or split into parts, before
-    /// it had an invoice number: it has no invoice, so the accounts never get it. It is neither
-    /// waiting nor sent. The desktop's `noInvoice` (lib/accounting-push.js).
+    /// A job cancelled, or split into parts, before it had an invoice number: one that began as a
+    /// quote or on a phone, or whose own id is no invoice number. It has no invoice, so the
+    /// accounts never get it: neither waiting nor sent. An older job whose id IS its number still
+    /// goes. The desktop's `noInvoice` (lib/accounting-push.js).
     public static func hasNoInvoiceForAccounts(_ order: JSONValue, settings: [String: JSONValue]) -> Bool {
         guard case .object(let o) = order, !hasNumber(o) else { return false }
         var split = false
         if o["status"] == .string("split"), case .array(let parts)? = o["splitInto"] { split = !parts.isEmpty }
         guard split || o["status"] == .string("cancelled") else { return false }
-        return owedTo(o) != nil || beganAsQuote(o, settings: settings)
+        if owedTo(o) != nil || beganAsQuote(o, settings: settings) { return true }
+        let own = JSSemantics.truthy(o["jobNumber"]) ? o["jobNumber"] : o["id"]
+        return JSSemantics.text(own).firstMatch(of: /^.+-[0-9]{4}-[0-9]+/) == nil
     }
 
     // MARK: - On arrival
