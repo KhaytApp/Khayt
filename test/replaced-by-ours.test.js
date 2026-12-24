@@ -217,6 +217,58 @@ test('deleted here with a payment on it: only money it did not have here is name
   assert.equal(r.conflicts[0].money.reduce((s, m) => s + m.amount, 0), 40);
 });
 
+/** This computer's own edit at 8, another device's at 10 with a payment, and a third one's delete at 9, in one pull. */
+function threeWay(theirs = PAID, own = { status: 'printing' }) {
+  const mine = job(8, T2, own);
+  agreedAt7(mine);
+  const b = book(mine);
+  const pulled = { ...book(job(10, T3, theirs)), tombstones: [{ id: 'J1', collection: 'printLog', rev: 9, deletedAt: T3 }] };
+  return { b, pulled };
+}
+
+test('our edit, another device\'s payment and a third one\'s delete in one merge: both copies kept, the payment named', () => {
+  let { b, pulled } = threeWay();
+  let r = Inbox.merge(b, pulled, {});
+  assert.deepEqual(b.printLog, []);
+  let losses = S.lossesFromConflicts(r.conflicts, b);
+  assert.deepEqual(losses.map((l) => [l.kind, l.record.status, l.record.paidAmount]), [['replaced', 'printing', 0], ['edit_refused', 'pending', 40]]);
+  assert.equal(Losses.cleanLosses(losses).length, 2);
+  let said = S.summarizeReplacedByOurs(r.conflicts);
+  assert.deepEqual(said.map((x) => [x.away, x.deleted, x.money.map((m) => m.amount)]), [[true, false, [40]]]);
+  assert.equal(S.summarizeDiscardedEdits(r.conflicts).count, 0, 'not said a second time without the money');
+  assert.equal(S.summarizeOverwrittenEdits(r.conflicts).count, 1, 'our own edit, as before');
+  // Money ours held too is no news; the copy is kept all the same, and the old notice says it.
+  S._resetIndex();
+  ({ b, pulled } = threeWay({ ...PAID, notes: 'call' }, { ...PAID, status: 'printing' }));
+  r = Inbox.merge(b, pulled, {});
+  losses = S.lossesFromConflicts(r.conflicts, b);
+  assert.equal(losses.length, 2);
+  assert.deepEqual(S.summarizeReplacedByOurs(r.conflicts), []);
+  assert.equal(S.summarizeDiscardedEdits(r.conflicts).count, 1);
+  // No edit of our own: one copy, theirs, with its payment.
+  S._resetIndex(); agreedAt7(job(7, T1));
+  b = book(job(7, T1));
+  r = Inbox.merge(b, threeWay().pulled, {});
+  assert.deepEqual(S.lossesFromConflicts(r.conflicts, b).map((l) => l.record.paidAmount), [40]);
+  assert.equal(S.summarizeReplacedByOurs(r.conflicts).length, 1);
+});
+
+test('that copy could not be kept: the cloud goes on holding it, and the delete stays', async () => {
+  const { b, pulled } = threeWay();
+  let state = b, first = true, ok = false;
+  const sent = [], said = [];
+  sync.configure({ debounceMs: 5, buildSnapshot: () => clone(state), applySnapshot: (s) => { state = clone(s); }, save() {},
+    pull: async () => ({ ok: true, rev: 10, store: clone(pulled), baseRevs: { 'printLog:J1': 7 } }),
+    push: async (snap) => { if (first) { first = false; return { ok: true, conflict: true }; } sent.push(clone(snap)); return { ok: true, rev: 11 }; },
+    keepLosses: async (l) => { if (!ok) throw new Error('disk full'); return { ok: true, kept: l.length, more: 0 }; }, onConflicts: (c) => said.push(...clone(c)) });
+  await sync.syncNow();
+  assert.deepEqual([sent[0].printLog.map((x) => x.paidAmount), sent[0].tombstones.length, sync.status()], [[40], 1, 'held']);
+  ok = true;
+  await sync.syncNow();
+  assert.deepEqual([sent[1].printLog, sent[1].tombstones.length, sync.status()], [[], 1, 'synced']);
+  assert.equal(said.filter((c) => c.deletedAway).length, 1, 'said once');
+});
+
 /** The controller with a send that is refused `refusals` times after the pull. */
 function shop({ gone = false, refusals = 0, keep = async (l) => ({ ok: true, kept: l.length, more: 0 }), told } = {}) {
   const mine = job(9, T3, { status: 'printing' });
@@ -327,6 +379,10 @@ test('payments on jobs deleted here are counted apart from those on jobs still h
   assert.match(both[0].m, /^4 payments .*“A”, “B”, “C” and 1 more\. Check these jobs/);
   assert.equal(both[1].m, '4 payments or refunds recorded on another device were on jobs you deleted here: “xA”, “xB”, “xC” and 1 more. Check whether you still owe these customers anything.');
   assert.equal(both[1].o.sticky, true);
+  // And apart from those on jobs another device deleted.
+  const away = { kind: 'delete_over_edit', discardedSide: 'incoming', deletedAway: true };
+  assert.match(notices([c('A', {}, [pay(40)], away)])[0].m, /^“Desk sign” was deleted on another device, and a payment of SAR 40 recorded on another device went with it\. If you received/);
+  assert.match(notices(names.map((n) => c(n, { project: n }, [pay(1)], away)))[0].m, /^4 payments or refunds .* were on jobs since deleted on another device: /);
   // Three of each: a notice each, never "more than three".
   assert.equal(notices(names.slice(1).map((n) => c(n, { project: n }, [pay(1)])).concat(names.slice(1).map((n) => c('x' + n, { project: 'x' + n }, [pay(1)], gone)))).length, 6);
 });

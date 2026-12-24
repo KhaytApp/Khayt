@@ -336,7 +336,7 @@
   /* A COPY THAT COULD NOT BE KEPT IS NOT REPLACED YET. Sending this book's record would take the other
    * device's edit out of the cloud, the last place that holds it. So the record is left out of the send:
    * the cloud's own copy goes in its place, which sends nothing for it, and the write is tried again before
-   * every send until it lands. "collection:id" → { key, loss, theirs }. */
+   * every send until it lands. "collection:id" → { key, loss, theirs, away }. */
   const heldBack = new Map();
   /** What is held back now, as the cloud has it: [{ collection, id, record }]. */
   function heldRecords() { return [...heldBack.values()].map((h) => ({ collection: h.loss.collection, id: h.loss.recordId, record: h.theirs })); }
@@ -350,7 +350,8 @@
       const rows = Array.isArray(out[coll]) ? out[coll] : [];
       const at = rows.findIndex((x) => x && x.id === id);
       out[coll] = at === -1 ? rows.concat([h.theirs]) : rows.map((x, i) => (i === at ? h.theirs : x));
-      if (Array.isArray(out.tombstones)) out.tombstones = out.tombstones.filter((t) => !(t && t.collection + ':' + t.id === k));
+      // A delete made on another device is in the cloud beside that copy: it stays.
+      if (!h.away && Array.isArray(out.tombstones)) out.tombstones = out.tombstones.filter((t) => !(t && t.collection + ':' + t.id === k));
     }
     return out;
   }
@@ -438,9 +439,9 @@
           if (!isEdit(c)) continue;
           const k = c.collection + ':' + c.id;
           c.kept = on.has(k);
-          const loss = losses.find((l) => l.collection === c.collection && l.recordId === c.id);
+          const loss = losses.find((l) => l.record === c.discarded);
           // Not written, or past what one file holds: next round. A row the host will never take is sent.
-          if (!c.kept && loss && (!answer || !answer.ok || answer.more > 0)) heldBack.set(k, { key: c.key, loss, theirs: c.discarded });
+          if (!c.kept && loss && (!answer || !answer.ok || answer.more > 0)) heldBack.set(k, { key: c.key, loss, theirs: c.discarded, away: c.deletedAway === true });
         }
         // More than one merge's file holds: counted, and said (#3071 review d).
         if (answer && answer.more > 0 && typeof deps.onLossesOverflow === 'function') { try { deps.onLossesOverflow(answer.more); } catch (e) { /* a notice, never a failure */ } }
