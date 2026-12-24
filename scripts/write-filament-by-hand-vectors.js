@@ -3,7 +3,7 @@
  * test/fixtures/filament-by-hand-vectors.json, shared with the Mac: which filament presets Khayt takes by
  * itself, and what a person may choose when it takes none (Dev Hub, Dec 24 2026).
  *   words    a preset's name → 'fast', the word that makes it special, or '' for a plain one
- *   picks    profile folders, what each head or the job asks for, and the preset (or the refusal)
+ *   picks    profile folders, the preset used last in the slicer (`last`), what each head or the job asks for, and the preset (or the refusal)
  *   choices  the list a person chooses from: name, material, nozzle and bed temperature
  *   confirm  the job's material, the chosen preset's → must the person confirm it once
  * Run: node scripts/write-filament-by-hand-vectors.js
@@ -61,7 +61,19 @@ const picks = [
   ['chosen by hand and gone since: refused, nothing in its place', { [at + 'Zed PLA.json']: mine('PLA') }, [ask('PLA', 'Gone PLA')], no('PLA', [])],
   ['several heads: each head without one is named', { [at + 'Zed PLA.json']: mine('PLA') }, [ask('Silk'), ask('PLA'), null, ask('Moonstuff')], no('Silk', [], [{ slot: 0, material: 'Silk' }, { slot: 3, material: 'Moonstuff' }])],
   ['several heads, one chosen by hand: the other keeps its own', { [at + 'Zed PLA.json']: mine('PLA'), [at + 'Zed PETG.json']: mine('PETG') }, [ask('Silk', 'Zed PLA'), ask('PETG')], ['Zed PLA', 'Zed PETG']],
-].map(([why, files, heads, want]) => { const more = files.default || {}; const f = Object.assign(machine(more), files); delete f.default; return { why, files: f, machine: K, heads, want }; });
+  ['a silk one used last in the slicer: not for a job that says only PLA', { last: ['A PLA Silk'], [at + 'A PLA Silk.json']: mine('PLA'), [at + 'Zed PLA.json']: mine('PLA') }, [ask('PLA')], ['Zed PLA']],
+  ['nor a high-speed one used last', { last: ['Zed PETG HF'], [at + 'Zed PETG HF.json']: mine('PETG'), [at + 'Zed PETG.json']: mine('PETG') }, [ask('PETG')], ['Zed PETG']],
+  ['the high-speed one used last when no plain one fits', { last: ['Zed PETG HF'], [at + 'Zed PETG HF.json']: mine('PETG') }, [ask('PETG')], ['Zed PETG HF']],
+  ['a plain one used last goes before "Generic"', { last: ['Zed PLA'], [at + 'Zed PLA.json']: mine('PLA'), [at + 'Zed Generic PLA.json']: mine('PLA') }, [ask('PLA')], ['Zed PLA']],
+  ['the job says silk and one silk one fits: before the default and the one used last', { default: { default_filament_profile: ['Zed PLA'] }, last: ['Zed PLA'], [at + 'A PLA Silk.json']: mine('PLA'), [at + 'Zed PLA.json']: mine('PLA') }, [ask('Silk PLA')], ['A PLA Silk']],
+  ['the job says silk and two fit: the usual order, here the plain one used last', { last: ['Zed PLA'], [at + 'A PLA Silk.json']: mine('PLA'), [at + 'B PLA Silk.json']: mine('PLA'), [at + 'Zed PLA.json']: mine('PLA') }, [ask('Silk PLA')], ['Zed PLA']],
+  ['the job says silk, two fit and one of them was used last: that one', { last: ['B PLA Silk'], [at + 'A PLA Silk.json']: mine('PLA'), [at + 'B PLA Silk.json']: mine('PLA'), [at + 'Zed PLA.json']: mine('PLA') }, [ask('Silk PLA')], ['B PLA Silk']],
+  ['the job says silk, one is for this printer and one is general: the printer\'s', { [at + 'A PLA Silk.json']: mine('PLA'), [any + 'Generic PLA Silk @System.json']: all('PLA'), [at + 'Zed PLA.json']: mine('PLA') }, [ask('Silk PLA')], ['A PLA Silk']],
+].map(([why, files, heads, want]) => {
+  const f = Object.assign(machine(files.default), files), last = files.last;
+  delete f.default; delete f.last;
+  return Object.assign({ why, files: f, machine: K }, last ? { last } : {}, { heads, want });
+});
 
 const choices = [
   ['the maker\'s and the person\'s own first, then the general ones, by material; temperatures for this printer\'s plate', {
@@ -79,7 +91,7 @@ const confirm = [
 
 const io = (files) => memIo(Object.fromEntries(Object.entries(files).map(([p, v]) => [p, JSON.stringify(v)])));
 function pick(c) {
-  const r = P.choosePresets(io(c.files), { conf: JSON.stringify({ presets: { machine: c.machine } }), bundled: 'app/profiles' }, { filaments: c.heads });
+  const r = P.choosePresets(io(c.files), { conf: JSON.stringify({ presets: Object.assign({ machine: c.machine }, c.last ? { filaments: c.last } : {}) }), bundled: 'app/profiles' }, { filaments: c.heads });
   return r.ok ? r.filaments.filter((_, i) => c.heads[i]).map((f) => f.name) : { key: r.key, params: r.params, special: r.special, missing: r.missing };
 }
 const list = (c) => P.filamentChoices(io(c.files), { conf: '{}', bundled: 'app/profiles' }, c.machine);

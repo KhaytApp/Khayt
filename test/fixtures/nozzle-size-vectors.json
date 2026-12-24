@@ -1,8 +1,8 @@
 {
- "about": "Which nozzle size Khayt may choose a slicer profile by (Dev Hub, Dec 24 2026). reported: the sizes the printer itself reports, one per head, millimetres; name: the printer's model as stored; stored: the size in its record. Order: the report, the size in the name, a stored size other than 0.4. A stored 0.4 alone is the form's default, a guess: stop \"unknown\", unless `stated`: a person said it for this model (printer-nozzle-vectors.json). A report and a name that disagree, a stored size other than 0.4 against the name (without a report), or heads that report different sizes: stop \"disagree\", with the sizes to say, smallest first. Asked only where Khayt chooses the profile; a project with settings of its own isn't asked. Synthetic.",
+ "about": "Which nozzle size Khayt may choose a slicer profile by (Dev Hub, Dec 24 2026). reported: the sizes the printer itself reports, one per head, millimetres; name: the printer's model as stored; stored: the size in its record. The report, the size in the name and a stored size other than 0.4 have to agree. A stored 0.4 alone is the form's default, a guess: stop \"unknown\", unless `stated`: a person said it for this model (printer-nozzle-vectors.json). Two of them that disagree, or heads that report different sizes: stop \"disagree\", with the sizes to say, smallest first. Asked only where Khayt chooses the profile; a project with settings of its own isn't asked. Synthetic.",
  "cases": [
   { "why": "the printer reports it", "in": { "reported": [0.6], "name": "Bambu Lab P1S", "stored": 0.4 }, "size": 0.6 },
-  { "why": "a report also wins over a size somebody typed", "in": { "reported": [0.4], "name": "Bambu Lab P1S", "stored": 0.8 }, "size": 0.4 },
+  { "why": "a report against a size somebody typed: PrusaLink's is only the menu setting", "in": { "reported": [0.4], "name": "Bambu Lab P1S", "stored": 0.8 }, "stop": "disagree", "sizes": [0.4, 0.8] },
   { "why": "report and full name agree", "in": { "reported": [0.4], "name": "Bambu Lab P1S 0.4 nozzle", "stored": 0.4 }, "size": 0.4 },
   { "why": "report and full name disagree", "in": { "reported": [0.6], "name": "Bambu Lab P1S 0.4 nozzle", "stored": 0.4 }, "stop": "disagree", "sizes": [0.4, 0.6] },
   { "why": "four heads, one size", "in": { "reported": [0.4, 0.4, 0.4, 0.4], "name": "Snapmaker U1", "stored": 0.4 }, "size": 0.4 },
@@ -23,7 +23,8 @@
   { "why": "nonsense in the record", "in": { "reported": [-1], "name": "0 nozzle", "stored": 0 }, "stop": "unknown" },
   { "why": "a report a hair off is the same size", "in": { "reported": [0.4000001], "name": "Bambu Lab P1S 0.4 nozzle" }, "size": 0.4 },
   { "why": "a person said 0.4 for this model", "in": { "reported": [], "name": "Snapmaker U1", "stored": 0.4, "stated": true }, "size": 0.4 },
-  { "why": "the printer's own report wins over what a person said", "in": { "reported": [0.6], "name": "Bambu Lab P1S", "stored": 0.4, "stated": true }, "size": 0.6 },
+  { "why": "a report against a 0.4 a person said", "in": { "reported": [0.6], "name": "Bambu Lab P1S", "stored": 0.4, "stated": true }, "stop": "disagree", "sizes": [0.4, 0.6] },
+  { "why": "a report and a person say the same", "in": { "reported": [0.6], "name": "Prusa MK4S", "stored": 0.6, "stated": true }, "size": 0.6 },
   { "why": "a person said 0.4 against another size in the name", "in": { "name": "Bambu Lab A1 0.6 nozzle", "stored": 0.4, "stated": true }, "stop": "disagree", "sizes": [0.4, 0.6] },
   { "why": "said, but no size is stored", "in": { "name": "Snapmaker U1", "stated": true }, "stop": "unknown" }
  ]
