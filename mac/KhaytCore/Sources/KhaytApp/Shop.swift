@@ -3549,13 +3549,13 @@ final class Shop {
     /// A 401 past the remembered deletion date, and the deletion check refused too: the shop seems to
     /// have been deleted. Syncing stops; the book stays. Sign in again stays the first choice.
     var cloudShopSeemsDeleted = false
-    #if DEBUG
-    /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
-    /// refused sign-in can be driven without a network. Not in a release build.
-    /// A test's answer to "ask the customer anyway?" (`storeRefuses`), in place of the alert.
-    @ObservationIgnored var storeQuestionForTests: ((String) -> Bool)?
     /// The job a person has just agreed to ask about: the next step does not ask again.
     @ObservationIgnored var storeAgreed: Order.ID?
+    #if DEBUG
+    /// A test's answer to "ask the customer anyway?" (`storeRefuses`), in place of the alert.
+    @ObservationIgnored var storeQuestionForTests: ((String) -> Bool)?
+    /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
+    /// refused sign-in can be driven without a network. Not in a release build.
     @ObservationIgnored var sendToCloudForTests: ((Shop) async -> Void)?
     #endif
 

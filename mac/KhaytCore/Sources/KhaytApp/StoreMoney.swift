@@ -47,7 +47,9 @@ extension Shop {
     }
 
     private func askStore(_ question: String) async -> Bool {
+        #if DEBUG
         if let storeQuestionForTests { return storeQuestionForTests(question) }
+        #endif
         let alert = NSAlert()
         alert.messageText = question
         // Cancel answers Return: asking is the choice to make on purpose.
