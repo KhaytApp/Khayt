@@ -7706,5 +7706,10 @@
   "cloud.cam_up_sign_in": "Votre connexion à Khayt Cloud a expiré. Reconnectez-vous pour modifier ceci.",
   "cloud.cam_up_offline": "Khayt Cloud est injoignable. Rien n’a changé.",
   "cloud.cam_up_failed": "Khayt Cloud n’a pas accepté cette modification. Rien n’a changé ; réessayez.",
+  "zatca2.off": "Khayt n’envoie pas encore de factures à ZATCA. Pour la phase 2, utilisez un système qui respecte les règles de la phase 2 de ZATCA. Vos factures gardent le code QR de la phase 1.",
+  "zatca2.kept_title": "Factures que Khayt a essayé d’envoyer",
+  "zatca2.off_title": "Khayt n’envoie plus de factures à ZATCA",
+  "zatca2.off_notice": "Vous aviez activé l’envoi des factures à ZATCA (phase 2). Les factures de Khayt ne respectent pas encore les règles de la phase 2 de ZATCA : ne partez donc pas du principe qu’elles ont été déclarées. Voyez avec ZATCA ou votre conseiller fiscal.\n\nLes nouvelles factures portent le code QR de la phase 1.",
+  "zatca2.off_show": "Afficher les factures",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

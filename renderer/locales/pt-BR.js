@@ -7707,5 +7707,10 @@
   "cloud.cam_up_sign_in": "Sua sessão no Khayt Cloud terminou. Entre novamente para mudar isso.",
   "cloud.cam_up_offline": "Não foi possível acessar o Khayt Cloud. Nada mudou.",
   "cloud.cam_up_failed": "O Khayt Cloud não aceitou essa mudança. Nada mudou; tente de novo.",
+  "zatca2.off": "O Khayt ainda não envia faturas à ZATCA. Para a Fase 2, use um sistema que cumpra as regras da Fase 2 da ZATCA. Suas faturas mantêm o código QR da Fase 1.",
+  "zatca2.kept_title": "Faturas que o Khayt tentou enviar",
+  "zatca2.off_title": "O Khayt não envia mais faturas à ZATCA",
+  "zatca2.off_notice": "Você tinha ativado o envio de faturas à ZATCA (Fase 2). As faturas do Khayt ainda não cumprem as regras da Fase 2 da ZATCA, então não conte com que elas tenham sido informadas. Consulte a ZATCA ou seu contador.\n\nAs novas faturas têm o código QR da Fase 1.",
+  "zatca2.off_show": "Mostrar as faturas",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
