@@ -49,7 +49,6 @@ struct TypedNumberRatchetTests {
         // What a file, a server or the system wrote.
         "Mesh.swift": (4, "coordinates in a model file"),
         "LibraryFile.swift": (1, "a figure cached from a model file"),
-        "PlateOnPrinter.swift": (1, "a temperature in a slicer's own profile"),
         "ModelInfo.swift": (1, "a slicer's comment in a print file"),
         "LibraryInspector.swift": (1, "a slot number from a print file"),
         "RiyalMark.swift": (1, "the app's own SVG path"),
