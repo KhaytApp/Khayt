@@ -1433,6 +1433,9 @@
 "store.ask_go" = "Pedir mesmo assim";
 "store.message_price" = "A loja informa que este pedido foi pago, mas não o valor. Tire o preço da mensagem para enviá-la ou registre primeiro o pagamento.";
 "store.message_price_reserved" = "A loja informa que o valor está reservado no cartão do cliente, mas ainda não foi cobrado. Tire o preço da mensagem para enviá-la ou registre primeiro o pagamento.";
+"store.paid_not" = "Não foi pago";
+"store.paid_not_q" = "Informar que este pedido não foi pago?";
+"store.paid_not_body" = "O Khayt tratará o trabalho como não pago e voltará a oferecer lembretes, o link de pagamento e a fatura.";
 "order.new.hint.client" = "Escolha ou digite um nome";
 "order.new.hint.project" = "O que é? ex.: o nome da peça";
 "order.new.hint.material" = "ex.: PLA, preto";

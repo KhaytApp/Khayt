@@ -1433,6 +1433,9 @@
 "store.ask_go" = "Ask anyway";
 "store.message_price" = "The store says this order was paid, but not how much. Take the price out of the message to send it, or record the payment first.";
 "store.message_price_reserved" = "The store says the money is held on the customer’s card but not collected yet. Take the price out of the message to send it, or record the payment first.";
+"store.paid_not" = "It wasn’t paid";
+"store.paid_not_q" = "Say this order wasn’t paid?";
+"store.paid_not_body" = "Khayt will treat the job as unpaid, and offer reminders, the payment link and the invoice again.";
 "order.new.hint.client" = "Choose or type a name";
 "order.new.hint.project" = "What is it? e.g. a part name";
 "order.new.hint.material" = "e.g. PLA, black";

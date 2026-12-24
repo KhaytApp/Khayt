@@ -1433,6 +1433,9 @@
 "store.ask_go" = "Trotzdem verlangen";
 "store.message_price" = "Laut Shop ist diese Bestellung bezahlt, aber der Betrag fehlt. Nehmen Sie den Preis aus der Nachricht, um sie zu senden, oder erfassen Sie zuerst die Zahlung.";
 "store.message_price_reserved" = "Laut Shop ist der Betrag auf der Karte des Kunden reserviert, aber noch nicht eingezogen. Nehmen Sie den Preis aus der Nachricht, um sie zu senden, oder erfassen Sie zuerst die Zahlung.";
+"store.paid_not" = "Nicht bezahlt";
+"store.paid_not_q" = "Diese Bestellung als nicht bezahlt angeben?";
+"store.paid_not_body" = "Khayt behandelt den Auftrag als unbezahlt und bietet Erinnerungen, den Zahlungslink und die Rechnung wieder an.";
 "order.new.hint.client" = "Auswählen oder Namen eingeben";
 "order.new.hint.project" = "Was ist es? z. B. ein Teilename";
 "order.new.hint.material" = "z. B. PLA, schwarz";
