@@ -218,14 +218,41 @@
    * 105.58, Dec 24). What it says, a 0 included, stays. A part with neither weight nor print time is
    * left as it is: rates would make a labour-only cost of it, and it is NAMED instead
    * (lib/part-from-print-file.js copyRefusal). The caller keeps the result on the new job's part.
+   *
+   * `opts.preset`: the rates a new job in the calling app would get, when it has others than Khayt's
+   * with the shop's tariff. This rule never picks one itself. `opts.inventory`: a part that says no
+   * price for its filament gets the one its spool has in the book.
    */
   function forCopy(part, opts) {
     const p = part && typeof part === 'object' ? part : {};
     const said = (v) => (numeric(v) || 0) > 0;
-    return said(p.printWeight) || said(p.printTime) ? withRates(p, opts) : Object.assign({}, p);
+    if (!said(p.printWeight) && !said(p.printTime)) return Object.assign({}, p);
+    return Object.assign(withRates(p, opts), numeric(p.spoolCost) === null ? shelfPrice(p, opts) : {});
   }
 
-  const api = { DEFAULTS, MAX_ELEC_RATE, ratesFor, defaultsFor, shopTariff, withRates, forCopy };
+  /** `{ spoolCost, spoolWeight }` from the part's spool in the book, as the job sheet reads it (without a tax the shop gets back), or {}. */
+  function shelfPrice(part, opts) {
+    const o = opts || {};
+    const spool = part.filamentId && Array.isArray(o.inventory) ? o.inventory.find((s) => s && s.id === part.filamentId) : null;
+    if (!spool) return {};
+    const req = (name, file) => global[name] || (typeof require === 'function' ? require(file) : null);
+    const SE = req('KhaytSpoolEdit', './spool-edit.js'), T = req('KhaytTax', './tax.js');
+    if (!SE) return {};
+    const tax = T ? T.profileFromSettings(o.settings || {}) : null;
+    const price = SE.netCost(spool, !!(tax && tax.rates && tax.rates.length));
+    return price > 0 ? { spoolCost: price, spoolWeight: Math.max(1, +spool.spoolWeight || 1000) } : {};
+  }
+
+  /** Is one of the seven rates not said on the part? */
+  const missing = (part) => Object.keys(DEFAULTS).some((key) => numeric((part || {})[key]) === null);
+
+  /**
+   * A line for a new job's edit history: which parts were costed at today's rates because they said
+   * none. For a job made where nobody sees the cart (a phone's import, a reprint without the window).
+   */
+  const filledEntry = (names, id, at) => ({ id: id || null, at, fields: { ratesFilled: { from: null, to: names.join(', ') } } });
+
+  const api = { DEFAULTS, MAX_ELEC_RATE, ratesFor, defaultsFor, shopTariff, withRates, forCopy, missing, filledEntry };
   Object.assign(global, { KhaytPrintRates: api });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

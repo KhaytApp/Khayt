@@ -6540,6 +6540,7 @@
   "js.reprice_ms": "已开具的形式发票要求的金额（{issued}）高于新价格。仍要重新计算吗？已开具的形式发票保持原样。",
   "js.reprice_ok": "重新计算",
   "js.reprice_same": "零件得出的价格相同。",
+  "js.reprice_rates": "{parts} 有部分费率未保存，因此使用了当前费率。",
   "js.reprice_nothing": "此订单没有零件，因此无法重新计算。价格仍为 {price}。",
   "js.reprice_uncosted": "无法重新计算：{parts} 没有成本。请逐一编辑这些零件，检查重量和打印时间，并保存订单，然后再重新计算。价格仍为 {price}。",
   "js.labour_only": "{parts} 没有重量和打印时间，因此该价格可能只包含人工。",

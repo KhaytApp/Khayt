@@ -3255,7 +3255,7 @@ function createLinkedReprint(original, reason, costMode) {
     ? { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0, groups: { JOB: { labourCost: +srcJob.labourCost || 0, packagingCost: +srcJob.packagingCost || 0 } } }
     : { labourCost: 0, packagingCost: 0 };
   const costed = (shop.parts || []).filter(p => p && typeof p === 'object' && !Array.isArray(p)).map(p => {
-    const copy = { ...KhaytPrintRates.forCopy(p, { settings }), id: uid('PRT') };   // as lib/reprint.js input
+    const copy = { ...KhaytPrintRates.forCopy(p, { settings, inventory }), id: uid('PRT') };   // as lib/reprint.js input
     // baseCost is a LINE total (unit cost x qty), matching what the calculator stores
     // when the part is first added. Using the per-unit cost here re-quoted a duplicated
     // or reprinted order at 1/qty of its real cost while still printing every unit.
@@ -3735,8 +3735,9 @@ function openEditHistoryModal(orderId) {
         <tbody>${[...history].reverse().map(h => {
           const d = new Date(h.at);
           const dateStr = d.toLocaleDateString(localeTag(), { day:'2-digit', month:'short', year:'numeric' }) + ' ' + d.toTimeString().slice(0,5);
-          const fieldRows = Object.entries(h.fields).map(([k, v]) =>
-            `<div style="margin-bottom:2px;"><strong>${escapeHtml(k)}:</strong> <span style="color:var(--danger);">${escapeHtml(String(v.from ?? ''))}</span> → <span style="color:var(--success);">${escapeHtml(String(v.to ?? ''))}</span></div>`
+          const fieldRows = Object.entries(h.fields).map(([k, v]) => k === 'ratesFilled'
+            ? `<div style="margin-bottom:2px;">${escapeHtml(t('js.reprice_rates', { parts: String(v.to ?? '') }))}</div>`
+            : `<div style="margin-bottom:2px;"><strong>${escapeHtml(k)}:</strong> <span style="color:var(--danger);">${escapeHtml(String(v.from ?? ''))}</span> → <span style="color:var(--success);">${escapeHtml(String(v.to ?? ''))}</span></div>`
           ).join('');
           return `<tr>
             <td style="white-space:nowrap; color:var(--text-dim); vertical-align:top;">${escapeHtml(dateStr)}</td>

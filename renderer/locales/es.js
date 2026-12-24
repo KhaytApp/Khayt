@@ -6540,6 +6540,7 @@
   "js.reprice_ms": "Una proforma emitida pide más ({issued}) que el nuevo precio. ¿Recalcular de todos modos? La proforma emitida queda como se envió.",
   "js.reprice_ok": "Recalcular",
   "js.reprice_same": "Las piezas dan el mismo precio.",
+  "js.reprice_rates": "Faltaban tarifas guardadas para {parts}, así que se usaron las tarifas de hoy.",
   "js.reprice_nothing": "Este trabajo no tiene piezas, así que no hay nada con qué recalcular. El precio sigue en {price}.",
   "js.reprice_uncosted": "No se puede recalcular: no hay coste para {parts}. Edita cada pieza, revisa el peso y el tiempo de impresión y guarda el trabajo. Después recalcula. El precio sigue en {price}.",
   "js.labour_only": "No hay peso ni tiempo de impresión para {parts}, así que este precio puede ser solo mano de obra.",
