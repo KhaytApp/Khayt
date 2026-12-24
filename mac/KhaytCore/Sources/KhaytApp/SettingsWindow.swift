@@ -219,8 +219,9 @@ struct SettingsReader {
     func onUnlessOff(_ key: String) -> Bool { Shop.plainBool(settings[key]) ?? true }
     func flag(_ key: String) -> Bool { Shop.plainBool(settings[key]) ?? false }
     /// Whether the shop charges VAT. A book with a tax profile and no `enableVat` is charged by the
-    /// profile (`profileFromSettings`), so it is read here too: the switch said Off over papers with VAT.
-    var chargesVat: Bool { Shop.plainBool(settings["enableVat"]) ?? ((profileRate ?? 0) > 0) }
+    /// profile (`profileFromSettings`), and so is one that lists a rate beside a switch that says Off: read
+    /// as the papers read it (`ZatcaPaper`), or the switch says Off over invoices with VAT.
+    var chargesVat: Bool { !ZatcaPaper.chargesNoTax(settings) }
     /// The first rate of the tax profile, when there is one.
     var profileRate: Double? {
         guard case .array(let rates)? = object("tax")["rates"], case .object(let first)? = rates.first else { return nil }
@@ -608,7 +609,7 @@ struct PricingPane: View {
                 currency: r.text("currency", "SAR"),
                 taxCountry: Shop.taxCountry(settings),
                 enableVat: r.chargesVat,
-                vatRate: r.number("vatRate", r.profileRate ?? 15),
+                vatRate: r.profileRate ?? r.number("vatRate", 15),
                 taxMode: Shop.taxMode(settings),
                 vatFilingFrequency: r.text("vatFilingFrequency", "quarterly") == "monthly" ? "monthly" : "quarterly",
                 enableZatca: ShopSetup.zatcaReading(settings),

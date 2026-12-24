@@ -84,9 +84,21 @@ struct DesignSmallFixesTests {
         let profile: JSONValue = .object(["rates": .array([.object(["percent": .number(5)])])])
         #expect(reader(["tax": profile]).chargesVat)
         #expect(reader(["tax": profile]).profileRate == 5)
-        #expect(!reader(["tax": profile, "enableVat": .bool(false)]).chargesVat, "the switch's own word wins")
+        #expect(reader(["tax": profile, "enableVat": .bool(false)]).chargesVat, "every bill carries it")
         #expect(!reader(["tax": .object(["rates": .array([])])]).chargesVat)
         #expect(!reader([:]).chargesVat)
+    }
+
+    @Test("VAT switched off in Settings is off on the papers as well, and on again")
+    func switchedOffEverywhere() async throws {
+        let engine = try KhaytEngine()
+        var settings: [String: JSONValue] = ["enableZatca": .bool(true), "enableVat": .bool(true), "vatRate": .number(15),
+                                             "tax": .object(["mode": .string("inclusive"), "rates": .array([.object(["percent": .number(15)])])])]
+        for on in [false, true] {
+            settings = try await engine.applySettings(settings, form: ["enableVat": .bool(on), "vatRate": .number(15)], year: 2026)
+            #expect(SettingsReader(settings: settings).chargesVat == on)
+            #expect(ZatcaPaper.prints(order: .object([:]), settings: settings) == on)
+        }
     }
 
     @Test("a board card says what its amount is: owed, or a quote's total")
