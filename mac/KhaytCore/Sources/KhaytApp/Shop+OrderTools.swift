@@ -173,17 +173,12 @@ extension Shop {
 
     // MARK: - Credit notes
 
-    /// The most a new credit note on this job can be for.
-    func creditRoom(_ id: Order.ID) async -> Double {
-        guard let engine, let row = orderRow(id) else { return 0 }
-        return (try? await engine.creditRoom(row)) ?? 0
-    }
-
     /// Issue a credit note, then show it to save or print.
-    @discardableResult
     /// `seenRoom`: the "up to" the sheet showed; if the job moved since, nothing is issued (`cn.room_changed`).
+    /// `seenPlaces`: the places it showed it at, so the rule judges it exactly, with no cent of grace.
+    @discardableResult
     func issueCreditNote(_ id: Order.ID, amount: Double, reason: String, full: Bool = false,
-                         seenRoom: Double? = nil) async -> Bool {
+                         seenRoom: Double? = nil, seenPlaces: Int? = nil) async -> Bool {
         moveProblem = nil
         guard permitted("invoicing", "edit") else { return false }
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return false }
@@ -191,9 +186,9 @@ extension Shop {
         let nothing = words.callIt("cn.nothing_left")
         let noAmount = words.callIt("cn.no_amount")
         let gone = words.callIt("mac.move_gone")
-        let code = orders.first { $0.id == id }.map(jobMoneyCode) ?? currency
+        let cur = creditCurrency(of: id)
         let roomChanged: (Double) -> String = { [words] now in
-            words.callIt("cn.room_changed", ["amount": .string(Money.text(now, code))])
+            words.callIt("cn.room_changed", ["amount": .string(Money.text(now, cur.code, digits: cur.places))])
         }
         var undo: [ChangedRecord] = []
         var issued: JSONValue?
@@ -216,7 +211,8 @@ extension Shop {
                 let out = try await Self.applyCredit(&root, id: id, amount: amount, reason: reason,
                                                      engine: engine, now: Date(), noteId: Self.creditNoteId(),
                                                      nothing: nothing, gone: gone, noAmount: noAmount, full: full,
-                                                     seenRoom: seenRoom, changed: roomChanged,
+                                                     seenRoom: seenRoom, seenPlaces: seenPlaces,
+                                                     changed: roomChanged,
                                                      issued: snapshot, language: language, republish: owes,
                                                      unreturned: unreturned, today: Self.localDay())
                 undo = out.undo
@@ -246,7 +242,8 @@ extension Shop {
     static func applyCredit(_ root: inout [String: JSONValue], id: String, amount: Double, reason: String,
                             engine: KhaytEngine, now: Date, noteId: String,
                             nothing: String, gone: String, noAmount: String? = nil, full: Bool = false,
-                            seenRoom: Double? = nil, changed: ((Double) -> String)? = nil,
+                            seenRoom: Double? = nil, seenPlaces: Int? = nil,
+                            changed: ((Double) -> String)? = nil,
                             issued: [String: String]? = nil, language: String = "en",
                             republish: Flag? = nil, year: Int? = nil, unreturned: GiftUnreturned? = nil,
                             today: String? = nil)
@@ -283,7 +280,10 @@ extension Shop {
                                               issued: kept, settings: ZatcaPaper.settings(live, for: target), language: language,
                                               counter: creditCounter(root), year: shopYear, book: orders,
                                               tax: tax, stampInvoice: true, liveTax: liveTax, full: full,
-                                              seenRoom: seenRoom)
+                                              seenRoom: seenRoom,
+                                              // The customers ON DISK: a job with no currency of its
+                                              // own is credited at its customer's places.
+                                              clients: rows(root, "clients"), seenPlaces: seenPlaces)
         // What the sheet showed is no longer what is left (#3317, as the desktop and the phone): nothing
         // is issued, and the sentence names the room now, so a typed figure is never quietly held to it.
         if !out.ok, out.error == "changed" {
@@ -535,7 +535,8 @@ extension Shop {
             invoiceNumber: c.invoiceNumber,
             jobRef: c.jobRef, clientName: c.clientName,
             clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint,
-            tax: c.tax, digits: digits, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else { return nil }
+            tax: c.tax, digits: digits, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask,
+            clients: clientRows) else { return nil }
         guard doc.html.contains(CreditNotePrint.qrMarker) else { return doc }
         var image = ""
         if let f = doc.creditNote?.qr.fields,

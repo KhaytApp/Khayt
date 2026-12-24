@@ -10003,7 +10003,7 @@ public actor KhaytEngine {
           // What the sheet showed as "up to" (#3317): lib refuses `changed`, with the room now, if it moved.
           + " if (ARG16 != null) opts.seenRoom = ARG16;"
           // A sheet that showed the job's own places says so (`seenPlaces`): judged exactly, no cent of
-          // grace. The phone's sheet shows them (`creditPlaces`); the Mac's still rounds to the cent and leaves it out.
+          // grace. The Mac's and the phone's sheets both show them (`creditPlaces`).
           + " if (ARG18 != null) opts.seenPlaces = ARG18;"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
@@ -10056,7 +10056,8 @@ public actor KhaytEngine {
                                tax: TaxProfile? = nil, digits: Int? = nil, qr: CreditNoteQr? = nil,
                                qrSvg: String = "", qrProblem: String? = nil,
                                vatNumber: String = "", shopAddress: String = "",
-                               facts: CreditNoteFactsAsk? = nil) throws -> InvoiceDocument {
+                               facts: CreditNoteFactsAsk? = nil,
+                               clients: [JSONValue] = []) throws -> InvoiceDocument {
         ensureLocale(language)
         if case .string(let second)? = settings["invoiceSecondLang"] { ensureLocale(second) }
         // The second language a note KEPT at issue may not be today's.
@@ -10073,7 +10074,7 @@ public actor KhaytEngine {
                       "qr": try qr.map(Self.json) ?? .null, "qrSvg": .string(qrSvg),
                       "qrProblem": qrProblem.map(JSONValue.string) ?? .null,
                       "vatNumber": .string(vatNumber), "shopAddress": .string(shopAddress),
-                      "facts": try facts.map(Self.json) ?? .null])],
+                      "facts": try facts.map(Self.json) ?? .null, "clients": .array(clients)])],
             as: InvoiceDocument.self)
     }
 
@@ -18706,7 +18707,9 @@ private let CREDIT_NOTE_SCRIPT = """
     taxProfile: tax, digits: x.digits == null ? undefined : x.digits,
     qr: qr, qrSvg: qrSvg, qrProblem: qrProblem,
     // The seller as the invoice names them, for a note that kept no snapshot of its own.
-    vatNumber: vatNumber, shopAddress: shopAddress
+    vatNumber: vatNumber, shopAddress: shopAddress,
+    // The customers: a job with no currency of its own prints at its customer's places.
+    clients: x.clients || []
   });
   if (facts) doc.creditNote = facts;
   return doc;
