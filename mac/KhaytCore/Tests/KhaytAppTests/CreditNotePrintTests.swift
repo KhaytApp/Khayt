@@ -72,7 +72,8 @@ extension LibraryEditPerfTests {
     @Test("a split's share says it has no number yet; a note from before numbering keeps its own")
     func whichNotesWait() throws {
         func note(_ book: [String: JSONValue]) throws -> JSONValue {
-            try #require(Shop.creditNote(in: try #require(Shop.rows(book, "printLog").first), id: "cn-a"))
+            let row = try #require(Shop.rows(book, "printLog").first)
+            return try #require(Shop.creditNote(in: row, id: "cn-a"))
         }
         #expect(Shop.awaitsNumber(try note(Self.noteBook())))
         #expect(!Shop.awaitsNumber(try note(Self.noteBook(number: "CN-2026-0001"))))
