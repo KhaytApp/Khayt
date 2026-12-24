@@ -186,7 +186,9 @@ struct OnlineOrderReadingTests {
         guard case .object(var p) = shop.productRows[at] else { Issue.record("shape"); return }
         for key in ["basePrice", "priceOverride"] { p.removeValue(forKey: key) }
         p["price"] = .number(0)
-        shop.productRows[at] = .object(p)
+        var rows = shop.productRows
+        rows[at] = .object(p)
+        shop.pretendProducts(rows)
         // This Mac has not read the store.
         shop.webStoreHeld = nil
         let unread = try #require(await shop.onlinePricing(order))
