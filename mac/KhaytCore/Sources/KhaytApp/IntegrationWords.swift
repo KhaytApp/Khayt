@@ -96,6 +96,8 @@ enum IntegrationWords {
                   "ar": "فتح طلب إرجاع"],
         "mac.hook_ev_ping": ["en": "Test ping",
                   "ar": "اختبار"],
+        "mac.acct_no_number": ["en": "It has no invoice number yet.",
+                               "ar": "ليس له رقم فاتورة بعد."],
         "mac.acct_https_only": ["en": "The accounting webhook needs an https:// address: it carries your secret.",
                   "ar": "يحتاج ويب هوك المحاسبة إلى عنوان https://: فهو يحمل سرّك."],
         "mac.acct_stuck": ["en": "Not in your books yet ({n})",

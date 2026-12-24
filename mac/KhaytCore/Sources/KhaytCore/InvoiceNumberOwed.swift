@@ -61,6 +61,13 @@ public enum InvoiceNumberOwed {
         return owedTo(o) != nil || beganAsQuote(o, settings: settings)
     }
 
+    /// Whether the accounts must not get this job yet: a quote still waiting, or a job whose
+    /// invoice has no number. Sent now, it would arrive under the quote's number.
+    public static func accountsWait(_ order: JSONValue, settings: [String: JSONValue]) -> Bool {
+        guard case .object(let o) = order else { return false }
+        return (awaitingApproval(o) && !hasNumber(o)) || owed(order, settings: settings)
+    }
+
     // MARK: - On arrival
 
     /// What gives one job its number: `KhaytOrderNew.ensureInvoiceNumber` with this

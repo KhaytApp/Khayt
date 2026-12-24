@@ -4167,6 +4167,7 @@
  "mac.hook_ev_rma_opened": "返品受付",
  "mac.hook_ev_ping": "テスト送信",
  "mac.acct_https_only": "会計 Webhook には https:// のアドレスが必要です（シークレットを送るため）。",
+ "mac.acct_no_number": "請求書番号がまだありません。",
  "mac.acct_stuck": "まだ会計に未反映（{n}）",
  "mac.acct_retry": "今すぐ再試行",
  "mac.summary_title": "メールのまとめ",

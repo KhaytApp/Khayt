@@ -4167,6 +4167,7 @@
  "mac.hook_ev_rma_opened": "已开启退货",
  "mac.hook_ev_ping": "测试 ping",
  "mac.acct_https_only": "会计 Webhook 需要 https:// 地址：它会携带你的密钥。",
+ "mac.acct_no_number": "尚无发票编号。",
  "mac.acct_stuck": "尚未进入你的账簿（{n}）",
  "mac.acct_retry": "立即重试",
  "mac.summary_title": "邮件摘要",

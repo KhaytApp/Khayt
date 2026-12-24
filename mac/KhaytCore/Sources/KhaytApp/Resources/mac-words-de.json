@@ -4167,6 +4167,7 @@
  "mac.hook_ev_rma_opened": "Reklamation eröffnet",
  "mac.hook_ev_ping": "Testping",
  "mac.acct_https_only": "Der Buchhaltungs-Webhook braucht eine https://-Adresse: Er überträgt Ihr Geheimnis.",
+ "mac.acct_no_number": "Hat noch keine Rechnungsnummer.",
  "mac.acct_stuck": "Noch nicht in Ihrer Buchhaltung ({n})",
  "mac.acct_retry": "Jetzt erneut versuchen",
  "mac.summary_title": "E-Mail-Zusammenfassung",

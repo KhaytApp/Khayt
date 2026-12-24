@@ -1,0 +1,1 @@
+- **Mac: a paid job is sent to your accounting system under its invoice number, never its quote number.** A quote you had accepted could be paid before its invoice was first opened, and then it went out as the quote. Khayt now gives it its number first. A quote that isn't accepted yet waits, and Settings says why.

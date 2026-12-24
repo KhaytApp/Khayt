@@ -699,22 +699,47 @@ extension Shop {
 
     /// One push, and the order's record of it. Nil when the system took it.
     private func pushAccounting(_ id: Order.ID) async -> String? {
-        guard let engine, let build = source.build, let order = orderRow(id) else { return nil }
+        guard let engine, let asked = orderRow(id) else { return nil }
         guard !accountingPushing.contains(id) else { return nil }
         accountingPushing.insert(id)
         defer { accountingPushing.remove(id) }
         // Asked again, on the order as it is now: a push the last pass made
         // while this one waited is not made twice.
-        guard let decision = try? await engine.accountingWouldPush(order: order, settings: settingsDict),
-              decision.push else { return nil }
+        guard let decision = try? await engine.accountingWouldPush(order: asked, settings: settingsDict),
+              decision.push, let order = await orderForAccounts(id) else { return nil }
         guard let payload = try? await engine.accountingPayload(
             order: order, settings: settingsDict, clients: clientRows, language: words.language,
             currencies: Invoice.currencyTable(self)) else { return nil }
         let problem = await postAccounting(payload)
-        let at = ISO8601DateFormatter().string(from: Date())
-        guard let outcome = try? await engine.accountingOutcome(ok: problem == nil, at: at, error: problem) else {
-            return problem
+        await recordAccountingPush(id, problem: problem)
+        return problem
+    }
+
+    /// The job as the accounts may have it, or nil while it must wait.
+    ///
+    /// NEVER UNDER A QUOTE'S NUMBER: a job still owed its invoice number is given it first.
+    /// When it can't be, or the quote is not accepted yet, the push is marked as failed so
+    /// the next pass (`retryFailedAccountingPushes`) sends it. As the desktop does.
+    func orderForAccounts(_ id: Order.ID) async -> JSONValue? {
+        guard let order = orderRow(id) else { return nil }
+        guard InvoiceNumberOwed.accountsWait(order, settings: settingsDict) else { return order }
+        await issueInvoiceNumberIfOwed(id)
+        guard let now = orderRow(id) else { return nil }
+        guard InvoiceNumberOwed.accountsWait(now, settings: settingsDict) else { return now }
+        // Said once: each launch would write the same mark again.
+        if Self.plainString(Self.asObject(now)?["accountingPushError"]) != Self.noInvoiceNumberYet {
+            await recordAccountingPush(id, problem: Self.noInvoiceNumberYet)
         }
+        return nil
+    }
+
+    /// The desktop's own mark in the book; `stuckAccountingPushes` says it in the shop's language.
+    nonisolated static let noInvoiceNumberYet = "no invoice number yet"
+
+    private func recordAccountingPush(_ id: Order.ID, problem: String?) async {
+        guard let engine, let build = source.build else { return }
+        let at = ISO8601DateFormatter().string(from: Date())
+        guard let outcome = try? await engine.accountingOutcome(ok: problem == nil, at: at, error: problem) else { return }
         do {
             // lock: system — records a push already made; the payment that owed it asked the lock
             try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id, forceStamp: true) { r in
@@ -726,7 +751,6 @@ extension Shop {
             // The system has the invoice; the stamp is what is missing, and
             // the idempotency key makes the next attempt harmless.
         }
-        return problem
     }
 
     /// Post one payload to the shop's accounting webhook, its secret opened
@@ -780,7 +804,9 @@ extension Shop {
                   Self.plainString(o["paymentStatus"]) == "paid",
                   (Self.plainString(o["accountingPushedAt"]) ?? "").isEmpty,
                   let failed = Self.plainString(o["accountingPushFailedAt"]), !failed.isEmpty else { return nil }
-            return StuckInvoice(id: id, failedAt: failed, error: Self.plainString(o["accountingPushError"]) ?? "")
+            let error = Self.plainString(o["accountingPushError"]) ?? ""
+            return StuckInvoice(id: id, failedAt: failed,
+                                error: error == Self.noInvoiceNumberYet ? words.callIt("mac.acct_no_number") : error)
         }
     }
 
