@@ -33,6 +33,7 @@ permissions:
 jobs:
   build:
     name: Build, sign, notarise
+    if: github.ref == 'refs/heads/main'   # a tested release branch ships by mac/release-local.sh only
     runs-on: macos-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
@@ -301,7 +302,8 @@ jobs:
           # lib/release-gates.json: this release's "Before you update" items,
           # which a Mac on an older version reads before it downloads this
           # one (UpdateGate.swift). mac/release-local.sh attaches it too.
-          gh release create "$TAG" dist/*.zip lib/release-gates.json \
+          echo "$GITHUB_SHA" > commit.txt   # what it was built from (scripts/check-release-branch.js)
+          gh release create "$TAG" dist/*.zip lib/release-gates.json commit.txt \
             --repo KhaytApp/khayt-mac \
             --title "Khayt for macOS $VERSION" \
             --notes-file "$NOTES" \
