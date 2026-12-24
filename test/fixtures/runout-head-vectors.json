@@ -1,0 +1,650 @@
+{
+ "sensorHeads": [
+  {
+   "name": "a U1 says it itself",
+   "config": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "filament_motion_sensor e0_filament": {
+         "extruder": "extruder",
+         "pause_on_runout": true
+        },
+        "filament_motion_sensor e1_filament": {
+         "extruder": "extruder1",
+         "pause_on_runout": true
+        },
+        "filament_motion_sensor e2_filament": {
+         "extruder": "extruder2",
+         "pause_on_runout": true
+        },
+        "filament_motion_sensor e3_filament": {
+         "extruder": "extruder3",
+         "pause_on_runout": true
+        }
+       }
+      }
+     }
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor e0_filament",
+    "filament_motion_sensor e1_filament",
+    "filament_motion_sensor e2_filament",
+    "filament_motion_sensor e3_filament"
+   ],
+   "want": {
+    "filament_motion_sensor e0_filament": "extruder",
+    "filament_motion_sensor e1_filament": "extruder1",
+    "filament_motion_sensor e2_filament": "extruder2",
+    "filament_motion_sensor e3_filament": "extruder3"
+   }
+  },
+  {
+   "name": "another make's names",
+   "config": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "filament_motion_sensor lane_a": {
+         "extruder": "extruder"
+        },
+        "filament_motion_sensor lane_b": {
+         "extruder": "extruder1"
+        },
+        "filament_motion_sensor lane_c": {
+         "extruder": "extruder2"
+        }
+       }
+      }
+     }
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_b",
+    "filament_motion_sensor lane_c"
+   ],
+   "want": {
+    "filament_motion_sensor lane_a": "extruder",
+    "filament_motion_sensor lane_b": "extruder1",
+    "filament_motion_sensor lane_c": "extruder2"
+   }
+  },
+  {
+   "name": "a switch sensor names no head",
+   "config": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "filament_switch_sensor spool_1": {
+         "switch_pin": "PA1"
+        },
+        "filament_motion_sensor lane_a": {
+         "extruder": "extruder"
+        },
+        "filament_motion_sensor lane_b": {
+         "extruder": "extruder1"
+        },
+        "filament_motion_sensor lane_c": {
+         "extruder": "extruder2"
+        }
+       }
+      }
+     }
+    }
+   },
+   "sensors": [
+    "filament_switch_sensor spool_1",
+    "filament_motion_sensor lane_b"
+   ],
+   "want": {
+    "filament_motion_sensor lane_b": "extruder1"
+   }
+  },
+  {
+   "name": "a section written in other letters",
+   "config": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "filament_motion_sensor lane_b": {
+         "extruder": "extruder1"
+        }
+       }
+      }
+     }
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor Lane_B"
+   ],
+   "want": {
+    "filament_motion_sensor Lane_B": "extruder1"
+   }
+  },
+  {
+   "name": "an empty or odd extruder is not one",
+   "config": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "filament_motion_sensor lane_a": {
+         "extruder": " "
+        },
+        "filament_motion_sensor lane_b": {
+         "extruder": 3
+        }
+       }
+      }
+     }
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_b",
+    "filament_motion_sensor lane_c"
+   ],
+   "want": {}
+  },
+  {
+   "name": "no settings in the reply",
+   "config": {
+    "result": {
+     "status": {}
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_b",
+    "filament_motion_sensor lane_c"
+   ],
+   "want": {}
+  },
+  {
+   "name": "nothing",
+   "config": null,
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_b",
+    "filament_motion_sensor lane_c"
+   ],
+   "want": {}
+  }
+ ],
+ "needsHeads": [
+  {
+   "sensors": 0,
+   "heads": 4,
+   "want": false
+  },
+  {
+   "sensors": 1,
+   "heads": 1,
+   "want": false
+  },
+  {
+   "sensors": 1,
+   "heads": null,
+   "want": false
+  },
+  {
+   "sensors": 1,
+   "heads": 4,
+   "want": true
+  },
+  {
+   "sensors": 2,
+   "heads": 1,
+   "want": true
+  },
+  {
+   "sensors": 2,
+   "heads": null,
+   "want": true
+  },
+  {
+   "sensors": 4,
+   "heads": 4,
+   "want": true
+  }
+ ],
+ "runout": [
+  {
+   "name": "the printing head's own sensor says no",
+   "status": {
+    "filament_motion_sensor lane_a": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor lane_b": {
+     "filament_detected": false,
+     "enabled": true
+    },
+    "filament_motion_sensor lane_c": {
+     "filament_detected": true,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_b",
+    "filament_motion_sensor lane_c"
+   ],
+   "active": "extruder1",
+   "sensorHeads": {
+    "filament_motion_sensor lane_a": "extruder",
+    "filament_motion_sensor lane_b": "extruder1",
+    "filament_motion_sensor lane_c": "extruder2"
+   },
+   "heads": 3,
+   "out": true,
+   "sensor": "filament_motion_sensor lane_b"
+  },
+  {
+   "name": "a parked head is empty, whatever the sensors are called",
+   "status": {
+    "filament_motion_sensor lane_a": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor lane_b": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor lane_c": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_b",
+    "filament_motion_sensor lane_c"
+   ],
+   "active": "extruder1",
+   "sensorHeads": {
+    "filament_motion_sensor lane_a": "extruder",
+    "filament_motion_sensor lane_b": "extruder1",
+    "filament_motion_sensor lane_c": "extruder2"
+   },
+   "heads": 3,
+   "out": false,
+   "sensor": "filament_motion_sensor lane_b"
+  },
+  {
+   "name": "every parked head is empty",
+   "status": {
+    "filament_motion_sensor lane_a": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor lane_b": {
+     "filament_detected": false,
+     "enabled": true
+    },
+    "filament_motion_sensor lane_c": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_b",
+    "filament_motion_sensor lane_c"
+   ],
+   "active": "extruder",
+   "sensorHeads": {
+    "filament_motion_sensor lane_a": "extruder",
+    "filament_motion_sensor lane_b": "extruder1",
+    "filament_motion_sensor lane_c": "extruder2"
+   },
+   "heads": 3,
+   "out": false,
+   "sensor": "filament_motion_sensor lane_a"
+  },
+  {
+   "name": "the printer's word beats the name",
+   "status": {
+    "filament_motion_sensor e0_filament": {
+     "filament_detected": false,
+     "enabled": true
+    },
+    "filament_motion_sensor e1_filament": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor e2_filament": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor e3_filament": {
+     "filament_detected": true,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor e0_filament",
+    "filament_motion_sensor e1_filament",
+    "filament_motion_sensor e2_filament",
+    "filament_motion_sensor e3_filament"
+   ],
+   "active": "extruder",
+   "sensorHeads": {
+    "filament_motion_sensor e0_filament": "extruder1",
+    "filament_motion_sensor e1_filament": "extruder",
+    "filament_motion_sensor e2_filament": "extruder2",
+    "filament_motion_sensor e3_filament": "extruder3"
+   },
+   "heads": 4,
+   "out": false,
+   "sensor": "filament_motion_sensor e1_filament"
+  },
+  {
+   "name": "a U1 whose printing head's sensor is off, another head empty",
+   "status": {
+    "filament_motion_sensor e0_filament": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor e1_filament": {
+     "filament_detected": true,
+     "enabled": false
+    },
+    "filament_motion_sensor e2_filament": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor e3_filament": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor e0_filament",
+    "filament_motion_sensor e1_filament",
+    "filament_motion_sensor e2_filament",
+    "filament_motion_sensor e3_filament"
+   ],
+   "active": "extruder1",
+   "sensorHeads": {
+    "filament_motion_sensor e0_filament": "extruder",
+    "filament_motion_sensor e1_filament": "extruder1",
+    "filament_motion_sensor e2_filament": "extruder2",
+    "filament_motion_sensor e3_filament": "extruder3"
+   },
+   "heads": 4,
+   "out": null,
+   "sensor": null
+  },
+  {
+   "name": "the same without the configuration",
+   "status": {
+    "filament_motion_sensor e0_filament": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor e1_filament": {
+     "filament_detected": true,
+     "enabled": false
+    },
+    "filament_motion_sensor e2_filament": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor e3_filament": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor e0_filament",
+    "filament_motion_sensor e1_filament",
+    "filament_motion_sensor e2_filament",
+    "filament_motion_sensor e3_filament"
+   ],
+   "active": "extruder1",
+   "sensorHeads": null,
+   "heads": 4,
+   "out": null,
+   "sensor": null
+  },
+  {
+   "name": "a U1 without the configuration",
+   "status": {
+    "filament_motion_sensor e0_filament": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor e1_filament": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor e2_filament": {
+     "filament_detected": false,
+     "enabled": true
+    },
+    "filament_motion_sensor e3_filament": {
+     "filament_detected": true,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor e0_filament",
+    "filament_motion_sensor e1_filament",
+    "filament_motion_sensor e2_filament",
+    "filament_motion_sensor e3_filament"
+   ],
+   "active": "extruder2",
+   "sensorHeads": null,
+   "heads": 4,
+   "out": true,
+   "sensor": "filament_motion_sensor e2_filament"
+  },
+  {
+   "name": "no pairing, several heads, one says no: cannot tell whose",
+   "status": {
+    "filament_switch_sensor spool_1": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_switch_sensor spool_2": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_switch_sensor spool_3": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_switch_sensor spool_1",
+    "filament_switch_sensor spool_2",
+    "filament_switch_sensor spool_3"
+   ],
+   "active": "extruder1",
+   "sensorHeads": null,
+   "heads": 3,
+   "out": null,
+   "sensor": null
+  },
+  {
+   "name": "no pairing, several heads, all say no",
+   "status": {
+    "filament_switch_sensor spool_1": {
+     "filament_detected": false,
+     "enabled": true
+    },
+    "filament_switch_sensor spool_2": {
+     "filament_detected": false,
+     "enabled": true
+    },
+    "filament_switch_sensor spool_3": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_switch_sensor spool_1",
+    "filament_switch_sensor spool_2",
+    "filament_switch_sensor spool_3"
+   ],
+   "active": "extruder1",
+   "sensorHeads": null,
+   "heads": 3,
+   "out": true,
+   "sensor": "filament_switch_sensor spool_1"
+  },
+  {
+   "name": "no pairing, several heads, all loaded",
+   "status": {
+    "filament_switch_sensor spool_1": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_switch_sensor spool_2": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_switch_sensor spool_3": {
+     "filament_detected": true,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_switch_sensor spool_1",
+    "filament_switch_sensor spool_2",
+    "filament_switch_sensor spool_3"
+   ],
+   "active": "extruder1",
+   "sensorHeads": null,
+   "heads": 3,
+   "out": false,
+   "sensor": null
+  },
+  {
+   "name": "one shared sensor before the changer",
+   "status": {
+    "filament_switch_sensor spool_1": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_switch_sensor spool_1"
+   ],
+   "active": "extruder4",
+   "sensorHeads": null,
+   "heads": 7,
+   "out": true,
+   "sensor": "filament_switch_sensor spool_1"
+  },
+  {
+   "name": "one head, two sensors on its path, one says no",
+   "status": {
+    "filament_switch_sensor spool_1": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_switch_sensor spool_2": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_switch_sensor spool_1",
+    "filament_switch_sensor spool_2"
+   ],
+   "active": "extruder",
+   "sensorHeads": null,
+   "heads": 1,
+   "out": true,
+   "sensor": "filament_switch_sensor spool_2"
+  },
+  {
+   "name": "a head with a switch and a motion sensor, the second says no",
+   "status": {
+    "filament_motion_sensor lane_a": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_motion_sensor lane_a2": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_a2"
+   ],
+   "active": "extruder",
+   "sensorHeads": {
+    "filament_motion_sensor lane_a": "extruder",
+    "filament_motion_sensor lane_a2": "extruder"
+   },
+   "heads": 2,
+   "out": true,
+   "sensor": "filament_motion_sensor lane_a2"
+  },
+  {
+   "name": "one head paired, the shared sensor says no",
+   "status": {
+    "filament_motion_sensor lane_b": {
+     "filament_detected": true,
+     "enabled": true
+    },
+    "filament_switch_sensor spool_1": {
+     "filament_detected": false,
+     "enabled": true
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_b",
+    "filament_switch_sensor spool_1"
+   ],
+   "active": "extruder",
+   "sensorHeads": {
+    "filament_motion_sensor lane_b": "extruder1"
+   },
+   "heads": 2,
+   "out": true,
+   "sensor": "filament_switch_sensor spool_1"
+  },
+  {
+   "name": "all switched off",
+   "status": {
+    "filament_motion_sensor lane_a": {
+     "filament_detected": false,
+     "enabled": false
+    },
+    "filament_motion_sensor lane_b": {
+     "filament_detected": false,
+     "enabled": false
+    },
+    "filament_motion_sensor lane_c": {
+     "filament_detected": false,
+     "enabled": false
+    }
+   },
+   "sensors": [
+    "filament_motion_sensor lane_a",
+    "filament_motion_sensor lane_b",
+    "filament_motion_sensor lane_c"
+   ],
+   "active": "extruder",
+   "sensorHeads": {
+    "filament_motion_sensor lane_a": "extruder",
+    "filament_motion_sensor lane_b": "extruder1",
+    "filament_motion_sensor lane_c": "extruder2"
+   },
+   "heads": 3,
+   "out": null,
+   "sensor": null
+  }
+ ]
+}
