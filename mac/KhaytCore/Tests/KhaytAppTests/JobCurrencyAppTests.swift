@@ -162,12 +162,43 @@ struct JobCurrencyAppTests {
             #expect(reprinted.html.contains(says) && new.html.contains(says))
             // A carried note's first print keeps the symbol; one already kept stays.
             let order: JSONValue = .object(["creditNotes": .array([old, kept])])
-            let first = Shop.keepingSymbol(order, noteId: "n1", symbol: "NEWMARK")
+            let first = Shop.keepingCurrency(order, noteId: "n1", symbol: "NEWMARK", digits: "3")
             guard case .object(let o) = first, case .array(let notes)? = o["creditNotes"], case .object(let n1) = notes[0] else {
                 Issue.record("no notes"); return
             }
-            #expect(n1["issued"] == .object(["currencySymbol": .string("NEWMARK")]) && notes[1] == kept)
-            #expect(Shop.keepingSymbol(order, noteId: "n2", symbol: "NEWMARK") == order)
+            #expect(n1["issued"] == .object(["currencySymbol": .string("NEWMARK"), "digits": .string("3")]) && notes[1] == kept)
+            #expect(Shop.keepingCurrency(order, noteId: "n2", symbol: "NEWMARK", digits: "3") == order)
+        }
+    }
+
+    /// Decided Dec 24: a paper already given does not change, its decimals included.
+    @Test("a credit note is printed at the decimals it was issued with; none kept: two")
+    func creditNoteDecimals() async throws {
+        #expect(Shop.keptDigits([:]) == 2 && Shop.keptDigits(["digits": .string("x")]) == 2 && Shop.keptDigits(["digits": .string("9")]) == 2)
+        #expect(Shop.keptDigits(["digits": .string("0")]) == 0)
+        var root = PerfBook.synthesize(models: 1)
+        root["settings"] = .object(["bizEn": .string("Athar"), "currency": .string("JPY")])
+        root["printLog"] = .array([.object(["id": .string("a1b2c3"), "project": .string("Hook"), "price": .number(5000), "currency": .string("JPY"),
+                                            "status": .string("completed"), "date": .string("2026-11-28")])])
+        let engine = try KhaytEngine()
+        let out = try await Shop.applyCredit(&root, id: "a1b2c3", amount: 1500, reason: "x", engine: engine, now: Date(), noteId: "n1",
+                                             nothing: "none", gone: "gone", issued: ["currencySymbol": "JPY", "digits": "0", "clientName": "Ann"],
+                                             language: "en", year: 2026)
+        guard case .object(let note)? = out.note, case .object(let kept)? = note["issued"] else { Issue.record("no note"); return }
+        #expect(kept["digits"] == .string("0") && kept["currencySymbol"] == .string("JPY") && kept["clientName"] == .string("Ann"))
+        try await withPerfBook(root) { shop, _ in
+            let row = try #require(shop.orderRow("a1b2c3"))
+            let c = try #require(await shop.creditNoteContext("a1b2c3"))
+            let engine = try #require(shop.engine)
+            #expect(c.places == 0 && c.snapshot["digits"] == "0")
+            let new = try #require(await shop.creditNoteDocument(row: row, note: .object(note), context: c, engine: engine, reprint: true))
+            #expect(new.html.contains("1,500") && !new.html.contains("1,500.00"))
+            var before = kept
+            before["digits"] = nil
+            var old = note
+            old["issued"] = .object(before)
+            let paper = try #require(await shop.creditNoteDocument(row: row, note: .object(old), context: c, engine: engine, reprint: true))
+            #expect(paper.html.contains("1,500.00"))
         }
     }
 
