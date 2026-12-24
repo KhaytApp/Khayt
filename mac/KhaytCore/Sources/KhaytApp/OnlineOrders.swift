@@ -533,13 +533,28 @@ extension Shop {
         // name, and a line it could not place is noted and left for the shop
         // to pick in the job inspector. A quote-form request is one model, not
         // a basket, and is left as it was.
+        var toSet: [Int]?
+        if case .array(let places)? = input[Self.unpricedKey] {
+            toSet = places.compactMap { Self.plainNumber($0).map { Int($0) } }
+        }
         if !order.item.isQuoteForm, let lines = try? await engine.storeOrderLines(reading: fresh.reading),
            case .array(let rows) = lines.storeLines, !rows.isEmpty {
-            record["storeLines"] = lines.storeLines
+            record["storeLines"] = .array(rows.enumerated().map { place, row in
+                guard toSet?.contains(place) == true, case .object(var line) = row else { return row }
+                line["unpriced"] = .bool(true)
+                return .object(line)
+            })
             if !lines.notes.isEmpty {
                 let was = Shop.plainString(record["notes"]) ?? ""
                 record["notes"] = .string(([was] + lines.notes).filter { !$0.isEmpty }.joined(separator: "\n"))
             }
+        }
+        // NOBODY HAS PRICED IT: no invoice, link or approval goes out at 0 until somebody does
+        // (`PartFigures.priceNeeded`). A request without a cost is the same.
+        if toSet != nil || (order.item.isQuoteForm && (Self.plainNumber(record["price"]) ?? 0) <= 0) {
+            record["price"] = .number(0)
+            record["priceToSet"] = .bool(true)
+            for key in ["priceSource", "priceOverride"] { record.removeValue(forKey: key) }
         }
         if allFromShelf {
             // Nothing about this waits on a machine. A shelf sale under
@@ -721,7 +736,9 @@ extension Shop {
         // product the storefront was never given a price for. Only a real
         // figure: a product with nothing to price it is not free.
         var computed: [String: Double] = [:]
-        for row in catalogueRows where row.final > 0 && computed[row.id] == nil {
+        // Nor one whose cost would leave its filament or its figures out.
+        let unknown = Set(productRows.filter(AskingPrice.costUnknown).compactMap(Self.recordId))
+        for row in catalogueRows where row.final > 0 && computed[row.id] == nil && !unknown.contains(row.id) {
             computed[row.id] = row.final
         }
         // A price of 0 nobody typed has no published price any more, but the store that sent
@@ -776,7 +793,21 @@ extension Shop {
         await onlineJob(order).input
     }
 
-    /// `onlineJobInput`, and the products on the order no price is known for.
+    /// What the order is asked for, whole or not at all (`AskingPrice`). nil for a quote-form
+    /// request, which is priced from its model's figures.
+    func onlineAsking(_ order: OnlineOrder) async -> AskingPrice.Asked? {
+        guard !order.item.isQuoteForm, let engine, let pricing = await onlinePricing(order) else { return nil }
+        let payload = order.item.payload
+        let saysPaid = (try? await engine.webStoreDecision(payload))?.paid ?? false
+        return AskingPrice.of(pricing.lines.map { ($0.unit, $0.total) },
+                              anyPaid: order.lines.contains { $0.unitPrice != nil },
+                              paid: AskingPrice.paidTotal(payload, saysPaid: saysPaid))
+    }
+
+    /// What `putOnlineOrder` reads off the input: the price waits, and for which lines.
+    static let unpricedKey = "unpricedLines"
+
+    /// `onlineJobInput`, and the lines on the order no price is known for.
     func onlineJob(_ order: OnlineOrder) async -> (input: [String: JSONValue], unpriced: [String]) {
         var drafts: [NewJobSheet.Draft] = []
         var onceCosts = ProductOnceCosts.none
@@ -877,10 +908,10 @@ extension Shop {
         // job's typed price so nothing re-derives it from a margin.
         var rule = onlyProduct.map(Self.priceRule(of:)) ?? PriceRule()
         var unpriced: [String] = []
-        if let pricing = await onlinePricing(order) {
-            unpriced = zip(order.lines, pricing.lines)
-                .filter { $0.productId != nil && $1.unit == nil }.map { line, _ in line.name }
-            if pricing.priced || !unpriced.isEmpty { rule = PriceRule(override: pricing.total) }
+        let asked = await onlineAsking(order)
+        if let asked {
+            unpriced = asked.unpriced.filter(order.lines.indices.contains).map { order.lines[$0].name }
+            rule = PriceRule(override: asked.price ?? 0)
         }
         let noPrice = unpriced.isEmpty ? "" : onlineNoPrice(unpriced)
 
@@ -909,6 +940,9 @@ extension Shop {
             }
         }
 
+        if let asked, asked.price == nil {
+            input[Self.unpricedKey] = .array(asked.unpriced.map { .number(Double($0)) })
+        }
         input["source"] = .string(order.source.isEmpty ? "online" : order.source)
         // WHAT THE CUSTOMER CHOSE, where the person at the printer reads. A
         // product's parts say what to print; only the order says it was the

@@ -205,6 +205,17 @@ struct OnlineOrderReadingTests {
         let job = await shop.onlineJob(order)
         #expect(job.unpriced == [order.lines[0].name])
         #expect(Shop.plainString(job.input["notes"])?.contains(order.lines[0].name) == true)
+        // Recorded, never refused: the job waits for its price, and says for which line.
+        var root: [String: JSONValue] = ["settings": .object(shop.settingsDict), "products": .array(shop.productRows),
+                                         "printLog": .array([]), "clients": .array([])]
+        let put = try await Shop.putOnlineOrder(order, input: job.input, paid: false, into: &root,
+                                                engine: engine, now: Date())
+        #expect(put.recorded != .alreadyThere)
+        let made = try #require(Shop.rows(root, "printLog").compactMap(Shop.asObject)
+            .first { $0["intakeId"] == .string(order.id) })
+        #expect(made["priceToSet"] == .bool(true) && made["price"] == .number(0))
+        #expect(made["priceSource"] == nil && made["priceOverride"] == nil)
+        #expect(PartFigures.priceNeeded(.object(made)) == [order.lines[0].name])
     }
 
     @Test("a line that carries the price the customer paid is priced at it")
