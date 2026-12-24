@@ -142,6 +142,9 @@ final class WhatsAppUpdateTests: XCTestCase {
         let new = try await paper(.object(["currencySymbol": .string(kwd), "digits": .string("3")]))
         XCTAssertTrue(new.contains("2.345"))
         XCTAssertFalse(new.contains("2.350"), "never rounded first and then given a third digit")
+        // The code it kept decides, whatever its symbol looks like today.
+        let coded = try await paper(.object(["currencySymbol": .string("KD"), "currency": .string("KWD"), "digits": .string("3")]))
+        XCTAssertTrue(coded.contains("2.345"))
         let bare = try await paper(nil)
         XCTAssertFalse(bare.contains("2.345"), "kept nothing: as given too")
         // Only its currency kept (a carried note): the rest prints as for a note that kept nothing.
