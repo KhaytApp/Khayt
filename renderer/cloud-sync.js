@@ -163,8 +163,14 @@
   }
 
   /** Turn auto-sync on with the live I/O deps (called after unlock). */
+  // NOTHING IS SENT BEFORE ONE PULL OF THIS SESSION HAS BEEN MERGED (deps.pullFirst). When the first pull
+  // fails (offline at launch) and the cloud has not moved, it takes a send as it comes: a copy of the job
+  // this book tied with before the launch, and the payment on it, went with nothing said. Not asked for by
+  // a restored snapshot, which is meant to replace what the cloud holds.
+  let needsPull = false;
   function configure(d) {
     deps = d || null;
+    needsPull = !!(deps && deps.pullFirst === true);
     signInNeeded = false;
     shopDeleted = false;
     clearResume();
@@ -268,7 +274,7 @@
     try {
       await keepHeldBack();
       // A newer copy waits for ours to be written down: only a pull brings it again.
-      let r = [...heldBack.values()].some((h) => h.own) ? { conflict: true } : await deps.push(snapshotToSend());
+      let r = needsPull || [...heldBack.values()].some((h) => h.own) ? { conflict: true } : await deps.push(snapshotToSend());
       if (r && r.conflict) {
         const merged = await pullMerge();
         if (!merged.ok) {
@@ -412,6 +418,7 @@
     const r = await deps.pull();
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
     try { noteAccepted(); } catch (e) { /* a read the cloud answered: no deletion stands */ }
+    needsPull = false;
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
     const local = deps.buildSnapshot();
     // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period
