@@ -34,6 +34,9 @@
  * exactly what they were.
  */
 (function (global) {
+
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
   // Siblings, reached at CALL time: in the Mac's one JavaScriptCore context
   // they are globals loaded in whatever order the bundle lists them, so a
   // lookup at load time would find nothing for a module listed after this one.
@@ -174,7 +177,7 @@
     orders = orders.slice(0, limit);
     return orders.filter((o) => o && typeof o === 'object').map((o) => ({
       id: o.id, project: o.project, client: o.client, status: o.status,
-      material: o.material, price: o.price, dueDate: o.dueDate, date: o.date,
+      material: shownMaterial(o.material), price: o.price, dueDate: o.dueDate, date: o.date,
       paymentStatus: o.paymentStatus,
       quoteExpiresAt: o.quoteExpiresAt,
       quoteAcceptedAt: o.quoteAcceptedAt,
@@ -354,7 +357,7 @@
         ok: true,
         order: {
           id: order.id, project: order.project, client: order.client,
-          status: order.status, price: order.price, material: order.material || null,
+          status: order.status, price: order.price, material: shownMaterial(order.material) || null,
           dueDate: order.dueDate, quoteExpiresAt: order.quoteExpiresAt,
           ...(unpriced ? { priceToSet: true, uncosted: unpriced } : {}),
         },
@@ -473,7 +476,7 @@
         ok: true,
         order: {
           id: order.id, project: order.project, client: order.client,
-          status: order.status, price: order.price, material: order.material || null,
+          status: order.status, price: order.price, material: shownMaterial(order.material) || null,
           dueDate: order.dueDate, quoteExpiresAt: order.quoteExpiresAt,
         },
         duplicateOf: original.id,

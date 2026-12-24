@@ -511,14 +511,14 @@ function renderStudioKanbanCard(b) {
   const clientLine = biz ? (client ? localName(client) : (log.client || '')) : '';
   const part0 = (log.parts || [])[0];
   let swatchHex = '#6b7280';
-  let swatchLabel = part0?.colour || part0?.material || '';
+  let swatchLabel = part0?.colour || shownMaterial(part0?.material) || '';
   if (part0?.filamentId) {
     const inv = inventory.find(i => i.id === part0.filamentId);
     if (inv?.color) swatchHex = inv.color;
     // The spool's colour by name when the part names none (never its code).
     if (!part0?.colour && inv && typeof spoolColourWord === 'function') {
       const word = spoolColourWord(inv);
-      if (word) swatchLabel = [part0?.material || inv.material, word].filter(Boolean).join(' ');
+      if (word) swatchLabel = [shownMaterial(part0?.material) || inv.material, word].filter(Boolean).join(' ');
     }
     if (!swatchLabel) swatchLabel = inv?.material || '';
   }
@@ -1353,7 +1353,7 @@ function nextUpLastMaterial() {
     seen[o.machineId] = { at: done, material };
   }
   const out = {};
-  for (const id in seen) out[id] = seen[id].material;
+  for (const id in seen) out[id] = shownMaterial(seen[id].material);
   return out;
 }
 
@@ -1471,7 +1471,7 @@ function renderMachineQueues() {
           ${progressRingHtml}
           <div style="flex:1;min-width:0;">
             <div style="font-size:var(--fs-meta, 12px);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(activeOrder.project || activeOrder.id)}</div>
-            <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(activeOrder.material || '')} · ${escapeHtml(t('board.hours', { h: (+activeOrder.printTime || 0).toFixed(1) }))}</div>
+            <div style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${escapeHtml(shownMaterial(activeOrder.material) || '')} · ${escapeHtml(t('board.hours', { h: (+activeOrder.printTime || 0).toFixed(1) }))}</div>
           </div>
         </div>`
       : `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);padding:6px 0;margin-bottom:8px;">— ${t('queue.idle') || 'Idle'} —</div>`;

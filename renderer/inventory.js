@@ -1726,7 +1726,7 @@ function renderInventory() {
       const totalGrams = scopedInventory.reduce((s, item) => s + Math.max(0, +item.weight || 0), 0);
       const lowCount = scopedInventory.filter(isLowStock).length;
       valEl.innerHTML = html`
-        <span>${t('inv.total_value')}: <strong style="color:var(--success);">${fmtMoney(totalValue)}</strong></span>
+        <span>${t('inv.total_value')}: <strong style="color:var(--success);">${fmtPrice(totalValue)}</strong></span>
         <span style="margin-inline-start:16px;">${t('inv.total_stock')}: <strong>${fmtCount(Math.round(totalGrams))}g</strong></span>
         ${lowCount > 0 ? html`<span style="margin-inline-start:16px; color:var(--low-stock);">${_iIcoL('alert', '⚠')}${t(lowCount === 1 ? 'inv.low_stock_count_one' : 'inv.low_stock_count_many', { n: lowCount })}</span>` : ''}
       `;
@@ -2694,8 +2694,8 @@ function renderSupplierReorderList() {
       return html`<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--bg-elev);border-radius:var(--radius-sm);margin-bottom:4px;">
         ${/* vouched: app-helpers.js colourSwatchHtml, a safeCssColor swatch */ rawHtml(colourSwatchHtml(item.color, 10))}
         <span style="flex:1;font-size:var(--fs-meta, 12.5px);">${[item.material, spoolColourWord(item)].filter(Boolean).join(' · ')}${item.brand ? ` — ${item.brand}` : ''}</span>
-        <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${Math.round(item.weight)}g left</span>
-        <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);white-space:nowrap;">need ~${Math.round(needed)}g</span>
+        <span style="font-size:var(--fs-meta, 11.5px);color:var(--danger);white-space:nowrap;">${t('fm.low_left', { g: Math.round(item.weight) })}</span>
+        <span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);white-space:nowrap;">${t('inv.need_about', { g: Math.round(needed) })}</span>
         <button class="btn small primary" data-act="reorder-item" data-id="${item.id}" style="font-size:var(--fs-eyebrow, 11px);padding:2px 8px;">${t('inv.reorder') || 'Order'}</button>
       </div>`;
     });
@@ -2703,7 +2703,7 @@ function renderSupplierReorderList() {
     return html`<div style="margin-bottom:10px;">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
         <span style="font-size:var(--fs-meta, 12px);font-weight:700;color:var(--text);display:inline-flex;align-items:center;">${_iIcoL('factory', '🏭')}${supName}</span>
-        ${sup?.leadDays ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${sup.leadDays}d lead time</span>` : ''}
+        ${sup?.leadDays ? html`<span style="font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);">${t('sup.lead_time')}: ${countPhrase('maint.days_n', +sup.leadDays)}</span>` : ''}
         ${phoneBtn}${webBtn}
       </div>
       ${itemRows}

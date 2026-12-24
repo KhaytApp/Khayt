@@ -4152,13 +4152,15 @@
         <label style="margin-top:10px;">${escapeHtml(t('plib.photo') || 'Photo (optional)')}</label>
         <div style="display:flex;align-items:center;gap:10px;">
           <img id="pfPhotoPrev" src="${rec.userPhoto ? safeImageSrc(rec.userPhoto) : ''}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;${rec.userPhoto ? '' : 'display:none;'}background:var(--bg-elev);">
-          <input type="file" id="pfPhoto" accept="image/*">
+          <input type="file" id="pfPhoto" accept="image/*" hidden>
+          <button type="button" class="btn small" id="pfPhotoPick">${escapeHtml(t('oe.add_photo'))}</button>
           ${rec.userPhoto ? `<button type="button" class="btn small ghost" id="pfPhotoClear">${escapeHtml(t('common.remove') || 'Remove')}</button>` : ''}
         </div>
         <!-- How it prints: what the file itself says (lib/print-facts.js; Figma 190:151). Read-only. -->
         <div id="pfFacts" class="pf-facts" hidden></div>`,
       onMount(modal) {
         fillPrintFacts(modal.querySelector('#pfFacts'), rec);
+        modal.querySelector('#pfPhotoPick').addEventListener('click', () => modal.querySelector('#pfPhoto').click());
         /* Clicking a chip edits the text box rather than a hidden model, so what
          * you see in the field is always what will be saved — and a tag typed by
          * hand and one added by chip end up in the same place. */

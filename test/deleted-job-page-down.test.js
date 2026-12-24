@@ -174,8 +174,15 @@ function asking(o, items, over = {}) {
       if (pay) order.portalPayments = [{ key: PO.portalPaymentQuestion(list, token, { ...order, portalPayments: [] }, {}) && 'k', amount: pay.amount }];
     },
   }, over);
+  Object.assign(w, { payStatus: () => 'unpaid', orderOwedBase: () => 10, fmtPrice: (n) => `${n} SAR`, fmtCount: String, buildExportPayload: () => ({ printLog: w.printLog }) });
+  s.backups = [];
+  s.counters = [];
+  w.numbersFromMain = async (req) => { s.counters.push([req.op, req.orders.length]); return { ok: true }; };
+  w.$ = () => null;
+  w.hubAPI.writeBackup = async (json, o) => { s.backups.push([JSON.parse(json).printLog.length, plain(o)]); return '/b/pre-wipe-1.json'; };
   w.hubAPI.cloudPublishedList = async () => { s.looks += 1; return typeof items === 'function' ? items(s) : { ok: true, items }; };
-  vm.runInContext(answers + cutFn(intJs, 'clearAllLogs'), w);
+  w.jobRef = String;
+  vm.runInContext(answers + ['clearAllCounts', 'clearAllAnswer', 'drawClearAll', 'clearAllLogs'].map((f) => cutFn(intJs, f)).join('\n'), w);
   return s;
 }
 
@@ -241,7 +248,7 @@ test('no page, or not signed in: the cloud is not asked', async () => {
   await out.w.deleteLog('Q1');
   assert.deepEqual([none.looks, out.looks, none.w.printLog.length, out.w.printLog.length], [0, 0, 0, 0]);
 });
-for (const how of ['pruneArchivedOrders', 'clearAllLogs']) {
+for (const how of ['pruneArchivedOrders']) {
   test(`${how}: one look for all; the answered jobs stay and are counted, the other pages come down`, async () => {
     const list = ['A', 'B', 'C', 'D'].map((id) => quote({ id, archived: true, trackingToken: 'tok' + id }));
     const s = asking({ orders: list }, [{ token: 'tokA', action: APPROVED }, { token: 'tokB', payment: PAID }, { token: 'tokC' }]);
@@ -249,7 +256,7 @@ for (const how of ['pruneArchivedOrders', 'clearAllLogs']) {
     assert.equal(s.looks, 1);
     assert.deepEqual(s.w.printLog.map((o) => o.id), ['A', 'B']);
     assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokC', 'tokD']);
-    assert.equal(s.said.at(-1), 'oe.kept_answered:2');
+    assert.ok(s.said.includes('oe.kept_answered:2'));
   });
   test(`${how}: the look failed: jobs without a page go, the published ones stay and are named`, async () => {
     const list = ['A', 'B', 'C', 'D', 'E'].map((id) => quote({ id, archived: true, trackingToken: 'tok' + id, cloudPublished: id !== 'B', project: 'Job ' + id }));
@@ -261,13 +268,6 @@ for (const how of ['pruneArchivedOrders', 'clearAllLogs']) {
     assert.deepEqual(told, [['sync.and_more', 'Job A · Job C · Job D', 1], ['oe.kept_unchecked', 'sync.and_more', undefined]]);
   });
 }
-test('"Clear all" takes every page down, and leaves a job that came in meanwhile', async () => {
-  const s = asking({ orders: [quote()] }, (x) => { x.w.printLog.push(quote({ id: 'NEW', trackingToken: 'tokN' })); return { ok: true, items: [] }; });
-  await s.w.clearAllLogs(); await tick();
-  assert.deepEqual(s.w.printLog.map((o) => o.id), ['NEW']);
-  assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokQ1']);
-  assert.equal(s.said.at(-1), 'log.cleared');
-});
 test('"Prune archived jobs": a job sync changed or un-archived while the cloud was asked stays, page and all', async () => {
   const list = ['A', 'B', 'C'].map((id) => quote({ id, archived: true, trackingToken: 'tok' + id }));
   const s = asking({ orders: list }, (x) => {
@@ -279,6 +279,73 @@ test('"Prune archived jobs": a job sync changed or un-archived while the cloud w
   assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokC']);
 });
 
+test('"Delete all jobs" says what goes, saves and checks a backup first, and names it', async () => {
+  const s = asking({ orders: [quote({ status: 'pending', invoiceNumber: 'INV-1', paymentLog: [{ amount: 5 }, { amount: -5 }] }), quote({ id: 'Q2' })], cloud: {} }, []);
+  let asked = null, words = [];
+  s.w.confirmModal = async (m, o) => { asked = [m, plain(o)]; return true; };
+  s.w.t = (k, v) => { words.push([k, plain(v || null)]); return k; };
+  await s.w.clearAllLogs(); await tick();
+  assert.equal(asked[0], 'log.clear_q\n\nlog.clear_counts\n\nlog.clear_backup_first');
+  assert.equal(asked[1].focusCancel, true);
+  assert.deepEqual(words.find((x) => x[0] === 'log.clear_counts')[1], { jobs: '2', invoices: '1', payments: '1', unpaid: '10 SAR (1)' });
+  assert.deepEqual(s.backups, [[2, { kind: 'pre-clear', jobs: 2 }]]);
+  assert.deepEqual(words.at(-1), ['log.cleared', { file: '/b/pre-wipe-1.json' }]);
+  assert.equal(s.w.printLog.length, 0);
+});
+for (const [why, answer] of [['refused', async () => ({ ok: false, error: 'disk_low' })], ['an old copy kept', async () => ({ ok: true, kept: true, path: '/b/x' })], ['thrown', async () => { throw new Error('x'); }], ['no answer', async () => undefined]]) {
+  test(`"Delete all jobs", the backup ${why}: nothing is deleted, no page comes down`, async () => {
+    const s = asking({ orders: [quote()], cloud: {} }, []);
+    s.w.hubAPI.writeBackup = answer;
+    await s.w.clearAllLogs(); await tick();
+    assert.deepEqual([s.w.printLog.length, s.asked.length, s.w.saves, s.said.at(-1)], [1, 0, 0, 'log.clear_failed']);
+  });
+}
+test('"Delete all jobs": the owner only, and a job that changed while the backup was written stays', async () => {
+  const s = asking({ orders: [quote()], cloud: {} }, [], { currentOperatorRoleKey: () => 'manager' });
+  await s.w.clearAllLogs();
+  assert.deepEqual([s.w.printLog.length, s.backups.length, s.said.at(-1)], [1, 0, 'log.clear_owner_only']);
+  const c = asking({ orders: [quote(), quote({ id: 'Q2' })], cloud: {} }, []);
+  c.w.hubAPI.writeBackup = async () => { c.w.printLog[1].notes = 'edited'; return '/b/1.json'; };
+  await c.w.clearAllLogs();
+  assert.deepEqual(c.w.printLog.map((o) => o.id), ['Q2']);
+  assert.equal(c.said.at(-1), 'log.cleared_some', 'never "all jobs deleted" when one stayed');
+});
+test('"Delete all jobs" in a shop linked to Khayt Cloud, signed in or out: refused before anything is asked, and the button is grey', async () => {
+  for (const cloud of [{ enabled: true, url: 'https://c', shopId: 's1' }, { enabled: false, url: 'https://c', shopId: 's1' }]) {
+    const s = asking({ orders: [quote()], cloud }, []);
+    const b = { disabled: false }, why = { hidden: true };
+    let asked = 0;
+    Object.assign(s.w, { $: (q) => (q === '#btnClearLogs' ? b : why), confirmModal: async () => { asked += 1; return true; } });
+    await s.w.clearAllLogs(); await tick();
+    assert.deepEqual([s.w.printLog.length, asked, s.backups.length, s.counters.length, s.w.saves, s.said.at(-1), b.disabled, why.hidden], [1, 0, 0, 0, 0, 'log.clear_linked', true, false]);
+    s.w.settings.cloud = {};
+    s.w.drawClearAll();
+    assert.deepEqual([b.disabled, why.hidden], [false, true]);
+  }
+});
+test('"Delete all jobs": linked to the cloud while the backup was written: nothing goes', async () => {
+  const s = asking({ orders: [quote()], cloud: {} }, []);
+  s.w.hubAPI.writeBackup = async () => { s.w.settings.cloud = { enabled: true, shopId: 's1' }; return '/b/1.json'; };
+  await s.w.clearAllLogs();
+  assert.deepEqual([s.w.printLog.length, s.w.saves, s.said.at(-1)], [1, 0, 'log.clear_linked']);
+});
+test('"Delete all jobs": the counters go past the book first; if that fails nothing is deleted', async () => {
+  const s = asking({ orders: [quote(), quote({ id: 'Q2' })], cloud: {} }, []);
+  await s.w.clearAllLogs();
+  assert.deepEqual([s.counters, s.w.printLog.length], [[['pastBook', 2]], 0]);
+  const f = asking({ orders: [quote()], cloud: {} }, []);
+  f.w.console = { warn() {} };
+  f.w.numbersFromMain = async () => { throw new Error('x'); };
+  await f.w.clearAllLogs();
+  assert.deepEqual([f.w.printLog.length, f.backups.length, f.w.saves, f.said.at(-1)], [1, 0, 0, 'log.clear_numbers_failed']);
+});
+test('the backup before it is read back and never rotated away, and the button is in Settings\' Data card', () => {
+  const main = read('main.js'), page = read('renderer/index.html');
+  assert.match(main, /kind === 'pre-clear' \? \{ filename: upgradeBackup\.preWipeBackupName\(/);
+  assert.match(main, /if \(kind === 'pre-clear' && !\(Number\.isInteger\(opts\.jobs\) && backupJobCount\(fullPath\) === opts\.jobs\)\) return \{ ok: false/);
+  assert.equal(page.split('id="btnClearLogs"').length, 2);
+  assert.ok(page.indexOf('id="btnClearLogs"') > page.indexOf('data-i18n="set.data_section"') && page.indexOf('id="btnClearLogs"') < page.indexOf('id="btnReset"'));
+});
 test('the cloud answering without its list is a failed look, not "no pages"', async () => {
   const CC = require('../lib/cloud-client.js');
   for (const [body, want] of [['{}', null], ['{"items":null}', null], ['{"items":[]}', []]]) {

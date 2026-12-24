@@ -467,6 +467,67 @@
      "My ABS"
     ]
    ]
+  },
+  {
+   "why": "the job's own material first, another one's after it, each in the order they came",
+   "choices": [
+    {
+     "name": "Zed ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My PETG",
+     "material": "PETG",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 0,
+     "material": "PETG"
+    }
+   ],
+   "differs": [
+    [
+     "Zed ABS",
+     "Zed PLA"
+    ]
+   ],
+   "order": [
+    [
+     "Zed PETG",
+     "My PETG",
+     "Zed ABS",
+     "Zed PLA"
+    ]
+   ]
   }
  ],
  "holds": [

@@ -1879,14 +1879,15 @@ async function openStorefrontModal() {
  * copy still has that record, so replacing this book with it would bring it back). True when it
  * cannot tell: the safe answer, since it only decides whether to suggest replacing this book.
  */
-function hasUnsentChanges() {
-  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return true;
+function hasUnsentChanges() { return unsentChanges() > 0; }
+/** How many records this computer has changed or deleted since the cloud last had them. Not known (no change index): 1. */
+function unsentChanges() {
+  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return 1;
   const snap = buildStoreSnapshot();
-  let since = null;
+  let since = null, n = 0;
   try { since = localStorage.getItem(syncedAtKey()); } catch (e) { since = null; }
   for (const tomb of (Array.isArray(snap.tombstones) ? snap.tombstones : [])) {
-    if (!tomb) continue;
-    if (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since) return true;
+    if (tomb && (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since)) n++;
   }
   for (const coll of Object.keys(snap)) {
     if (coll === 'settings' || coll === 'tombstones' || coll === 'meta' || !Array.isArray(snap[coll])) continue;
@@ -1894,10 +1895,10 @@ function hasUnsentChanges() {
       if (!rec || typeof rec.id !== 'string') continue;
       const synced = KhaytSync.syncedRevOf(coll, rec.id);
       const rev = (typeof rec.rev === 'number' && rec.rev > 0) ? rec.rev : 0;
-      if (synced === null || rev > synced) return true;
+      if (synced === null || rev > synced) n++;
     }
   }
-  return false;
+  return n;
 }
 
 /**
@@ -3781,6 +3782,7 @@ function renderCloudSettings() {
   const el = $('#cloudSettingsSection');
   if (!el) return;
   wireCloudSyncStatusOnce();
+  if (typeof drawClearAll === 'function') drawClearAll();
   const c = settings.cloud || {};
   const connected = !!(c.enabled && c.shopId);
   const syncStatus = (connected && window.KhaytCloudSync) ? cloudSyncStatusLabel(KhaytCloudSync.status()) : '';
@@ -7718,6 +7720,10 @@ async function showRestoredBook(json) {
 }
 
 async function clearAppDataForReset() {
+  // THIS COMPUTER ONLY. Sync is stopped and signed out before a list is emptied, and nothing is written down as deleted:
+  // the empty book is a new one. It used to go out as one deletion per record, and a deletion wins on every device.
+  if (window.KhaytCloudSync) window.KhaytCloudSync.stop('signed-out');
+  if (window.hubAPI && window.hubAPI.cloudLock) await window.hubAPI.cloudLock();
   printLog = []; templates = []; products = []; clients = []; printers = [];
   expenses = []; machines = []; waTemplates = defaultWaTemplates(); wasteLog = [];
   machMaintLog = []; consumables = []; suppliers = []; purchaseOrders = []; testPrints = [];
@@ -7727,15 +7733,29 @@ async function clearAppDataForReset() {
   settings = defaultSettings();
   settings.firstRun = true;
   settings.firstRunDone = false;
+  tombstones = [];
+  syncScopeToShop();
+  if (window.KhaytSync && KhaytSync.seedIndex) KhaytSync.seedIndex(collectStoreCollections(), undefined, { fresh: true });
   await giveReplacedBookAnId();   // a reset is a new book: no connector yes carries over
   saveAll();
 }
 
+/** What the reset leaves alone, and what is lost with it, in a shop linked to Khayt Cloud. */
+async function resetQuestion() {
+  const lines = [t('set.reset_q')];
+  if ((settings.cloud || {}).shopId) {
+    await flushSave();   // the last edit has its version, so it is counted
+    const n = unsentChanges();
+    lines.push(t('set.reset_cloud_stays'));
+    if (n) lines.push(t('set.reset_unsent', { n: fmtCount(n) }));
+  }
+  return lines.join('\n\n');
+}
 async function resetAllData() {
   const ok = await verifyDestructiveGate({
     phrase: 'RESET',
     title: t('set.reset'),
-    message: t('set.reset_q'),
+    message: await resetQuestion(),
     requireSecurity: securityIsEnabled(),
   });
   if (!ok) return;

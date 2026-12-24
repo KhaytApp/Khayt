@@ -1001,7 +1001,7 @@ function snapshotPartFromFormRaw() {
     name:          $('#partName').value.trim() || t('calc.part.name_ph'),
     colour:        ($('#partColour')?.value || '').trim(),
     partNote:      ($('#partNote')?.value || '').trim(),
-    material:      opt?.text || '',
+    material:      opt?.dataset?.material ?? (opt?.text || ''),   // not the text: that carries the low-stock sign
     filamentId:    filamentSelect.value,
     spoolCost:     clampPositive($('#spoolCost').value),
     spoolWeight:   Math.max(1, num($('#spoolWeight').value, 1)),
@@ -1335,7 +1335,7 @@ function renderBuild() {
           ${tierBadge}
           ${(part.agreedPrice !== undefined && part.agreedPrice !== null && part.agreedPrice !== '' && Number.isFinite(+part.agreedPrice))
             ? `<span class="tier-applied-badge">${escapeHtml(t('ce.pl_autofill'))} · ${fmtMoney(+part.agreedPrice)}</span>` : ''}
-          <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(part.material)}</div>
+          <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(shownMaterial(part.material))}</div>
           ${(part.extraMaterials || []).filter(m => m.material).map(m =>
             `<div style="font-size:11px; color:var(--text-muted); margin-inline-start:8px;">+ ${escapeHtml(m.material)} ${m.weight ? m.weight + 'g' : ''}</div>`
           ).join('')}
@@ -2066,7 +2066,7 @@ function populateFilamentDropdown() {
    * valued every partly-used spool at full purchase cost") and
    * lib/po-audit.js:64. This dropdown was the one feeding it the wrong number. */
   select.innerHTML = inventory.map(item => `
-    <option value="${item.id}" data-cost="${spoolCostBasis(item) || ''}" data-weight="${Math.max(1, +item.spoolWeight || 1000)}" data-color="${escapeHtml(item.color || '#888888')}">
+    <option value="${item.id}" data-cost="${spoolCostBasis(item) || ''}" data-weight="${Math.max(1, +item.spoolWeight || 1000)}" data-color="${escapeHtml(item.color || '#888888')}" data-material="${escapeHtml(item.material || '')}">
       ${escapeHtml(item.material)}${item.weight <= (item.reorderPoint ?? settings.lowStockThreshold) ? '  ⚠' : ''}
     </option>`).join('');
   if (inventory.find(i => i.id === previous)) {

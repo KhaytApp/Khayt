@@ -603,14 +603,14 @@ function renderDashboard() {
     </div>` : ''}
 
     ${biz && settings.monthlyGoal > 0 ? (() => {
-      const pct = Math.min(100, (monthlyRev / settings.monthlyGoal) * 100);
+      const earned = (monthlyRev / settings.monthlyGoal) * 100, pct = Math.min(100, earned);
       const monthName = today.toLocaleDateString(localeTag(), { month: 'long' });
       const col = pct >= 100 ? 'var(--success)' : pct >= 60 ? 'var(--primary)' : 'var(--warning)';
       return html`
         <div class="dash-goal">
           <div class="dash-goal-top">
             <span class="dash-goal-label">${monthName} ${t('dash.goal')}</span>
-            <span class="dash-goal-nums">${fmtMoney(monthlyRev)}${revDeltaHtml}${forecastHtml} / ${fmtPrice(settings.monthlyGoal)} · ${Math.round(pct)}%</span>
+            <span class="dash-goal-nums">${fmtMoney(monthlyRev)}${revDeltaHtml}${forecastHtml} / ${fmtPrice(settings.monthlyGoal)} · ${Math.round(earned)}%</span>
           </div>
           <div class="dash-goal-bar"><div class="dash-goal-fill" style="width:${pct}%; background:${col};"></div></div>
           ${sparkHtml}

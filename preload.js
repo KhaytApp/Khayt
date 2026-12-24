@@ -117,7 +117,7 @@ const hubAPI = {
 
   // Backups (local)
   // opts.kind: 'daily' (default; keeps the day's first good copy) or 'manual' (always a new file).
-  writeBackup:        (json, opts) => ipcRenderer.invoke('hub:write-backup', json, opts && typeof opts === 'object' ? { kind: String(opts.kind || 'daily') } : undefined),
+  writeBackup:        (json, opts) => ipcRenderer.invoke('hub:write-backup', json, opts && typeof opts === 'object' ? { kind: String(opts.kind || 'daily'), ...(Number.isInteger(opts.jobs) ? { jobs: opts.jobs } : {}) } : undefined),
   lastBackupDate:     () => ipcRenderer.invoke('hub:last-backup-date'),
   revealBackupsFolder:() => ipcRenderer.invoke('hub:reveal-backups-folder'),
   listBackups:        () => ipcRenderer.invoke('hub:list-backups'),

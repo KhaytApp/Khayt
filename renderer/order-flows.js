@@ -2212,7 +2212,7 @@ function openOrderEditor(orderId) {
       const isCompat = mach.compatMaterials.some(m => order.material.toLowerCase().includes(m.toLowerCase()));
       if (isCompat) return '';
       return `<div style="background:rgba(245,166,35,0.12);border:1px solid rgba(245,166,35,0.4);border-radius:var(--r-sm, 6px);padding:8px 12px;font-size:var(--fs-meta, 12.5px);color:var(--warning);margin-bottom:8px;">
-        ⚠ ${escapeHtml(order.material)} ${escapeHtml(t('mach.compat_warn'))} <em>${escapeHtml(mach.name)}</em> (supports: ${escapeHtml(mach.compatMaterials.join(', '))})
+        ⚠ ${escapeHtml(shownMaterial(order.material))} ${escapeHtml(t('mach.compat_warn'))} <em>${escapeHtml(mach.name)}</em> (supports: ${escapeHtml(mach.compatMaterials.join(', '))})
       </div>`;
     })()}
     ${/* A non-commercial model, or one whose bought licence ran out, printed
@@ -3019,7 +3019,7 @@ function openBatchPlannerModal() {
   const rowsHtml = candidates.map(o => {
     const totalWeight = (o.parts || []).reduce((s, p) => s + (+p.printWeight || 0) * (+p.qty || 1), 0);
     const machine = o.machineId ? (machines || []).find(m => m.id === o.machineId) : null;
-    const matNames = [...new Set((o.parts || []).map(p => p.material).filter(Boolean))].join(', ');
+    const matNames = [...new Set((o.parts || []).map(p => shownMaterial(p.material)).filter(Boolean))].join(', ');
     return `<label style="display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;border:1px solid transparent;transition:background .1s;" class="batch-row">
       <input type="checkbox" class="batch-cb" data-id="${o.id}" data-time="${+o.printTime || 0}" data-weight="${totalWeight.toFixed(1)}" data-mat="${escapeHtml(matNames)}" style="margin-top:2px;width:auto;flex-shrink:0;">
       <div style="flex:1;">
@@ -3114,7 +3114,7 @@ function openBatchPlannerModal() {
       const jobs = candidates.filter(o => !ids || ids.has(o.id)).map(o => ({
         id: o.id, project: o.project || jobRef(o), hours: +o.printTime || 0,
         grams: (o.parts || []).reduce((s, p) => s + (+p.printWeight || 0) * (+p.qty || 1), 0),
-        material: [...new Set((o.parts || []).map(p => p.material).filter(Boolean))][0] || o.material || '',
+        material: [...new Set((o.parts || []).map(p => shownMaterial(p.material)).filter(Boolean))][0] || o.material || '',
       }));
       const maxHours = Math.max(1, num(document.getElementById('batchMaxHours')?.value, 24));
       const maxGrams = Math.max(1, num(document.getElementById('batchMaxGrams')?.value, 1000));
@@ -3123,7 +3123,7 @@ function openBatchPlannerModal() {
       out.innerHTML = `<div style="font-size:var(--fs-meta, 12px);color:var(--text-muted);margin-bottom:6px;">${escapeHtml((t('batch.plates_n', { n: plates.length }) || `${plates.length} suggested plate(s)`))}</div>`
         + plates.map((p, i) => `
         <div style="border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;margin-bottom:8px;${p.oversize ? 'border-color:var(--warning,#d97706);' : ''}">
-          <div style="font-size:var(--fs-meta, 12.5px);font-weight:600;margin-bottom:4px;">${escapeHtml(t('batch.plate') || 'Plate')} ${i + 1}${p.material ? ' · ' + escapeHtml(p.material) : ''} <span style="color:var(--text-muted);font-weight:400;">· ${p.hours}h · ${p.grams}g${p.oversize ? ' · ⚠ ' + escapeHtml(t('batch.oversize') || 'oversize') : ''}</span></div>
+          <div style="font-size:var(--fs-meta, 12.5px);font-weight:600;margin-bottom:4px;">${escapeHtml(t('batch.plate') || 'Plate')} ${i + 1}${p.material ? ' · ' + escapeHtml(shownMaterial(p.material)) : ''} <span style="color:var(--text-muted);font-weight:400;">· ${p.hours}h · ${p.grams}g${p.oversize ? ' · ⚠ ' + escapeHtml(t('batch.oversize') || 'oversize') : ''}</span></div>
           <div style="font-size:var(--fs-meta, 12px);color:var(--text-soft,#c8ccd2);">${p.jobs.map(j => escapeHtml(j.project)).join(' · ')}</div>
         </div>`).join('');
     });
@@ -3456,7 +3456,7 @@ async function generateOrderLabel(orderId) {
   const totalParts = (order.parts || []).length;
   const totalWeight = (order.parts || []).reduce((s, p) => s + (+p.printWeight || 0), 0);
   const weightStr = totalWeight > 0 ? `${Math.round(totalWeight)}g` : '';
-  const materialStr = order.material || (order.parts?.[0]?.material) || '';
+  const materialStr = shownMaterial(order.material || (order.parts?.[0]?.material)) || '';
   // The label can go on a parcel: a person's notes, without the lines Khayt wrote about the payment or the print.
   const ownNotes = window.KhaytRecordDuplicate.withoutStoreNotes(order.internalNotes);
 
@@ -3588,7 +3588,7 @@ function openPartialDeliveryModal(orderId) {
           <input type="checkbox" class="pd-part-cb" data-pi="${i}" style="width:auto; margin:0;" ${p.delivered ? 'checked' : ''}>
           <span style="flex:1;">
             <strong>${escapeHtml(p.name || 'Part ' + (i + 1))}</strong>
-            ${p.material ? `<span style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(p.material)}</span>` : ''}
+            ${p.material ? `<span style="font-size:var(--fs-eyebrow, 11px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(shownMaterial(p.material))}</span>` : ''}
           </span>
           ${p.delivered ? `<span style="font-size:var(--fs-eyebrow, 10px); color:var(--success);">✓ delivered</span>` : ''}
         </label>`).join('')}
@@ -3628,7 +3628,7 @@ function openSpoolSwitchModal(orderId) {
     ? parts.map((p, i) => `
         <div style="padding:10px 0; border-bottom:1px solid var(--border-soft);">
           <strong>${escapeHtml(p.name || 'Part ' + (i + 1))}</strong>
-          ${p.material ? `<span style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(p.material)}</span>` : ''}
+          ${p.material ? `<span style="font-size:var(--fs-meta, 11.5px); color:var(--text-muted); margin-inline-start:6px;">${escapeHtml(shownMaterial(p.material))}</span>` : ''}
           ${(p.additionalSpools || []).length > 0 ? `
             <div style="font-size:var(--fs-meta, 11.5px); color:var(--primary); margin-top:4px;">
               ${p.additionalSpools.map(s => {

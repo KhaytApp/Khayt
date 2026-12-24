@@ -147,6 +147,7 @@
   }
 
   function setStatus(s, detail) {
+    if (!deps && s !== 'off') return;   // stopped meanwhile: a round that ends now says nothing
     statusVal = s;
     if (detail && detail.error) lastError = detail.error;
     // Why the last attempt was refused, when there is a code for it; cleared by

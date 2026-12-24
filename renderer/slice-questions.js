@@ -107,7 +107,7 @@ function questionHtml(q, ctx) {
   return frame(c.quote ? esc(tr('slicer.slice_btn')) : say('scs.title', { printer: bdi(printer) }), (file ? `<div class="sc-file">${file}</div>` : '')
     + `<div class="scs-banner scs-warn">${stop}${none ? ' ' + say('slice.by_hand_none') : ''}</div>`,
     (none ? '' : q.lists.map((l) => `<div class="sq-label" id="sqHead${l.slot}">${many ? say('slice.by_hand_head', { n: bdi(l.slot + 1), material: bdi(held(l)) }) : say('slice.by_hand')}</div>
-      <div class="sq-opts" role="radiogroup" aria-labelledby="sqHead${l.slot}" data-slot="${l.slot}">${l.choices.map((x) => option('sq' + l.slot, x.name, bdi(x.name), presetLine(x), off(x))).join('')}</div>`).join('') + (c.order ? note(say('slice.by_hand_foot')) : '')),
+      <div class="sq-opts" role="radiogroup" aria-labelledby="sqHead${l.slot}" data-slot="${l.slot}">${l.choices.map((x, i) => (x.differs && i && !l.choices[i - 1].differs ? `<div class="sq-other">${say('slice.other_material')}</div>` : '') + option('sq' + l.slot, x.name, bdi(x.name), presetLine(x), off(x))).join('')}</div>`).join('') + (c.order ? note(say('slice.by_hand_foot')) : '')),
     none ? '' : q.lists.map((l) => `<div class="sq-differs" data-differs="${l.slot}" hidden><div class="scs-banner scs-warn" data-says></div>${view().tickHtml('yes' + l.slot, say('slice.by_hand_anyway'))}</div>`).join(''), none ? '' : c.quote ? tr('fwn.continue') : tr('scs.slice_check'));
 }
 

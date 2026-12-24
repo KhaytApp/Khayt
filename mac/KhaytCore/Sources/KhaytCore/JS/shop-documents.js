@@ -39,6 +39,9 @@
  */
 (function (global) {
 
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
+
   /*
    * ONE RULE FOR AN IMAGE DATA URL, everywhere a picture from the book is written into src="…": these
    * documents, the credit note (lib/invoice-reversal.js) and the window (renderer/util.js safeImageSrc,
@@ -119,7 +122,7 @@
       const wt = Math.round((+p.printWeight || 0) * qty);
       return `<tr>
       <td>${escapeHtml(p.name || order.project || '—')}</td>
-      <td>${escapeHtml(p.material || order.material || '—')}</td>
+      <td>${escapeHtml(shownMaterial(p.material || order.material) || '—')}</td>
       <td>${escapeHtml(p.color || p.colour || '—')}</td>
       <td style="text-align:center;">${qty}</td>
       <td style="text-align:right;">${wt > 0 ? wt + 'g' : '—'}</td>
@@ -387,7 +390,7 @@
         <tbody>
           ${lines.map(p => {
             const invItem = p.filamentId ? inventory.find(f => f.id === p.filamentId) : null;
-            const filamentName = invItem?.material || (p.material || '');
+            const filamentName = invItem?.material || (shownMaterial(p.material) || '');
             // Feature 4: Include spool print settings in work order
             const printSettingsStr = invItem && (invItem.printTemp || invItem.bedTemp)
               ? [

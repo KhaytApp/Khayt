@@ -1,6 +1,9 @@
 'use strict';
 
 (function (global) {
+
+  /** A material as it is shown: without the low-stock sign older versions saved with it (lib/invoice-document.js shownMaterial). */
+  const shownMaterial = (m) => { const D = global.KhaytInvoiceDocument || (typeof require === 'function' ? require('./invoice-document.js') : null); return D ? D.shownMaterial(m) : m; };
 /**
  * One order, flattened into the row a report is built from.
  *
@@ -90,7 +93,7 @@ function reportRecords(orders, deps = {}) {
         // Completed box quietly returned those jobs too. The report now says
         // what the board says.
         status: stageRules().stageOf(o) || o.status,
-        material: o.material || '',
+        material: shownMaterial(o.material) || '',
         printTime: +o.printTime || 0,
         machine: machine ? (machine.name || '') : '',
         // Rounded to whole units, as the renderer has always shown them: a

@@ -172,7 +172,7 @@
     const asQuoteFirst = isNew && !!(opts && opts.asQuote);
     const fromSlicer = isNew && opts && opts.fromSlicer && typeof opts.fromSlicer === 'object' ? opts.fromSlicer : null;
     if (isNew && opts && opts.part && typeof opts.part === 'object') {
-      const want = String(opts.part.material || '').trim().toLowerCase();
+      const want = String(shownMaterial(opts.part.material) || '').trim().toLowerCase();
       const spool = (want && list('inventory').find((i) => String(i.material || '').trim().toLowerCase() === want)) || list('inventory')[0];
       const p = { name: String(opts.part.name || '').slice(0, 200) || t('calc.part.name_ph'), printWeight: Math.max(0, num(opts.part.grams)),
         printTime: Math.max(0, num(opts.part.hours)), qty: 1, labourPerLine: true };
@@ -449,7 +449,7 @@
       q('parts').innerHTML = st.parts.length ? st.parts.map((p, i) => {
         const g = +p.printWeight || 0;
         const colour = String(p.colour || '').trim();
-        const sub = [`×${Math.max(1, +p.qty || 1)}`, p.material || '', colour ? t('js.colour_line', { colour }) : t('js.colour_unset'), g ? `${Math.round(g)} g` : '', hrs(p.printTime)].filter(Boolean).join(' · ');
+        const sub = [`×${Math.max(1, +p.qty || 1)}`, shownMaterial(p.material) || '', colour ? t('js.colour_line', { colour }) : t('js.colour_unset'), g ? `${Math.round(g)} g` : '', hrs(p.printTime)].filter(Boolean).join(' · ');
         const delivered = p.delivered === true;
         return `<div class="js-part${st.editing === i ? ' is-editing' : ''}" data-i="${i}">
           <div><div class="js-part-name">${escapeHtml(p.name || '—')}</div><div class="js-hint">${escapeHtml(sub)}</div></div>

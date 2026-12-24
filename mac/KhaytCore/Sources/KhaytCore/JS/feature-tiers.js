@@ -64,7 +64,8 @@ const BUSINESS_FEATURES = [
 /** Professional-only — unlocked in Professional mode (each maps to .pro-only UI). */
 const PRO_FEATURES = [
   { key: 'analytics',     label: { en: 'Full analytics & forecasting', ar: 'تحليلات وتوقّعات كاملة' } },
-  { key: 'zatca',         label: { en: 'ZATCA Phase 2 e-invoicing', ar: 'فوترة هيئة الزكاة (المرحلة الثانية)' } },
+  // Gated, and not in the comparison: Khayt sends nothing to ZATCA yet, so the plan can't promise it (Dev Hub, Dec 24 2026).
+  { key: 'zatca',         unlisted: true, label: { en: 'ZATCA Phase 2 e-invoicing', ar: 'فوترة هيئة الزكاة (المرحلة الثانية)' } },
   { key: 'proforma',      label: { en: 'Proforma & milestone invoices, credit notes', ar: 'فواتير مبدئية ومراحل وإشعارات دائنة' } },
   { key: 'purchasing',    label: { en: 'Purchase orders & accounts payable', ar: 'أوامر الشراء والذمم الدائنة' } },
   { key: 'multiLocation', label: { en: 'Multiple locations & print-farm view', ar: 'فروع متعددة وعرض مزرعة الطباعة' } },
@@ -301,7 +302,7 @@ function isFeatureEnabled(key, mode) {
 /** Localized rows for the tier-comparison UI (three columns). */
 function tierComparison(lang) {
   const L = (o) => (o && (o[lang] || o.en)) || '';
-  const map = (arr) => arr.map((f) => ({ key: f.key, label: L(f.label) }));
+  const map = (arr) => arr.filter((f) => !f.unlisted).map((f) => ({ key: f.key, label: L(f.label) }));
   // Columns are additive: each lists only what it ADDS over the tier to its left
   // (enthusiast = personal core; simple adds business basics; pro adds depth).
   return {

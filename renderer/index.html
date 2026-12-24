@@ -922,7 +922,6 @@
           <button class="btn small ghost" id="btnSaveFilterPreset" title="Save current filter as a preset" data-i18n-title="flt.save_preset_hint" data-i18n="flt.save_preset">Save filter</button>
           <button class="btn small" id="btnExportCsv" data-i18n="log.export_csv">Export CSV</button>
           <button class="btn small ghost pro-only" id="btnExportAccounting" title="Export accounting journal (CSV)" data-i18n-title="an.accounting_title"><span data-i18n="an.accounting_btn">Accounting</span></button>
-          <button class="btn danger small" id="btnClearLogs" data-i18n="log.clear">Clear all records</button>
         </div>
         <!-- Round 12: Saved filter presets bar -->
         <div id="savedFiltersBar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 10px;"></div>
@@ -2754,9 +2753,11 @@
           <button class="btn" id="btnLoadSample" data-i18n="set.sample_load">Load demo data</button>
           <button class="btn" id="btnClearSample" data-i18n="set.sample_clear">Remove demo data</button>
           <button class="btn" id="btnPruneArchived" data-i18n="prune.btn">Prune archived orders…</button>
+          <button class="btn danger" id="btnClearLogs" aria-describedby="clearLogsWhy" data-i18n="log.clear">Delete all jobs…</button>
           <button class="btn danger" id="btnReset" data-i18n="set.reset">Reset all data…</button>
           <button class="btn danger" id="btnFullWipe" data-i18n="set.full_wipe">Full wipe…</button>
         </div>
+        <p id="clearLogsWhy" data-i18n="log.clear_linked" style="margin:10px 0 0;font-size:var(--fs-meta, 12px);color:var(--text-muted);" hidden>This shop is linked to Khayt Cloud.</p>
         <!-- Pay link v2: reset the shop's signing keys (lost keys). Owner only, with the emailed code; drawn by renderer/quote-pay-link.js only when KHAYT_PAYLINK_V2=1. -->
         <div id="qlkResetHost" hidden></div>
         </div>

@@ -1986,19 +1986,53 @@ async function openQuoteApprovalLinkModal(orderId) {
   });
 }
 
+/** What "Delete all jobs" is about to take: shown in its question. */
+function clearAllCounts() {
+  const jobs = printLog.filter((o) => o && typeof o === 'object'), rows = jobs.flatMap((o) => (Array.isArray(o.paymentLog) ? o.paymentLog : []));
+  const owed = jobs.filter((o) => !o.voidedAt && o.status !== 'quote' && payStatus(o) !== 'paid').map((o) => orderOwedBase(o)).filter((n) => n > 0);
+  return { jobs: fmtCount(jobs.length), invoices: fmtCount(jobs.filter((o) => o.invoiceNumber).length), payments: fmtCount(rows.filter((p) => p && +p.amount > 0).length),
+    unpaid: `${fmtPrice(owed.reduce((a, b) => a + b, 0))} (${fmtCount(owed.length)})` };
+}
+
+/**
+ * Linked to Khayt Cloud, now or before (signing out keeps the shop's id): the deletions would go to every device, at the
+ * latest at the next sign-in, and a deletion always wins there, so no backup could bring a job back (review of Dec 25).
+ */
+function clearAllAnswer() { return (settings.cloud || {}).shopId ? 'linked' : 'ok'; }
+/** The button in Settings, Data: grey, with the reason under it, in such a shop. */
+function drawClearAll() {
+  const b = $('#btnClearLogs'), why = $('#clearLogsWhy');
+  if (!b || !why) return;
+  const no = clearAllAnswer() !== 'ok';
+  b.disabled = no;
+  why.hidden = !no;
+}
+
+/**
+ * Settings, Data: every job goes. Not in a shop that syncs (clearAllAnswer). The owner only (Dev Hub, Dec 24 2026). A backup of the
+ * book as it is now is written and read back FIRST; without it nothing is deleted. A job that isn't in it as it stands stays.
+ */
 async function clearAllLogs() {
-  const ok = await confirmModal(t('log.clear_q'), { danger: true });
+  if (typeof currentOperatorRoleKey === 'function' && currentOperatorRoleKey() !== 'owner') { toast(t('log.clear_owner_only'), 'error', 7000); return; }
+  if (clearAllAnswer() !== 'ok') { drawClearAll(); toast(t('log.clear_linked'), 'error', 9000); return; }
+  const biz = typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode), n = clearAllCounts();
+  const ok = await confirmModal([t('log.clear_q'), t(biz ? 'log.clear_counts' : 'log.clear_counts_jobs', n), t('log.clear_backup_first')].join('\n\n'), { danger: true, okText: t('log.clear_yes'), focusCancel: true });
   if (!ok) return;
-  const asked = new Set(printLog.map((o) => o && o.id));
-  const kept = await answersBeforeDelete(printLog);
-  // A job that came in while the cloud was asked is not one the shop said to clear.
-  const stays = (o) => !!o && (kept.has(o.id) || !asked.has(o.id));
+  const saved = new Map(printLog.map((o) => [o && o.id, JSON.stringify(o)]));
+  // The counters read the highest number in the book: past it first, or the next invoice would get a used one.
+  try { await numbersFromMain({ op: 'pastBook', orders: printLog }); } catch (e) { console.warn('delete all jobs: the counters:', e); toast(t('log.clear_numbers_failed'), 'error', 9000); return; }
+  let file = null;
+  try { file = await window.hubAPI.writeBackup(JSON.stringify(buildExportPayload({ redactSecrets: false })), { kind: 'pre-clear', jobs: printLog.length }); } catch (_) { file = null; }
+  if (typeof file !== 'string' || !file) { toast(t('log.clear_failed'), 'error', 9000); return; }
+  // A job that came in or changed while the backup was written is not one the shop said to clear.
+  if (clearAllAnswer() !== 'ok') { drawClearAll(); toast(t('log.clear_linked'), 'error', 9000); return; }   // signed in meanwhile
+  const stays = (o) => !!o && saved.get(o.id) !== JSON.stringify(o);
   const gone = printLog.filter((o) => !stays(o));
   printLog = printLog.filter(stays);
   saveAll();
   takeDownDeletedPages(gone);
   renderLogs(); renderKanban(); renderAnalytics();
-  if (kept.size) saidKept(kept); else toast(t('log.cleared'), 'success');
+  toast(printLog.length ? t('log.cleared_some', { gone: fmtCount(gone.length), left: fmtCount(printLog.length), file }) : t('log.cleared', { file }), 'success', 0, { sticky: true });
 }
 
 const CARRIER_TRACKING_URLS = {
@@ -2516,7 +2550,7 @@ function trackShipment(trackingNumber, carrier) {
     const when = it.createdAt ? new Date(it.createdAt).toLocaleString() : '';
     const meta = [
       p.qty ? `× ${escapeHtml(p.qty)}` : '',
-      p.material ? `🧵 ${escapeHtml(p.material)}` : '',
+      p.material ? `🧵 ${escapeHtml(shownMaterial(p.material))}` : '',
       // Several files (khayt-cloud #237): how many came with it; each is listed below.
       Array.isArray(p.files) && p.files.length > 1 ? `📎 ${escapeHtml(t('intake.file_count', { n: p.files.length }))}` : '',
       p.name ? `👤 ${escapeHtml(p.name)}` : '',
@@ -3191,7 +3225,7 @@ function trackShipment(trackingNumber, carrier) {
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
-      p.material ? `Material: ${p.material}` : '',
+      p.material ? `Material: ${shownMaterial(p.material)}` : '',
       p.link ? `Model: ${p.link}` : '',
       p.contact ? `Contact: ${p.contact}` : '',
       ...goneNames.map((name) => t('intake.file_gone_note', { name })),
@@ -3457,7 +3491,7 @@ function trackShipment(trackingNumber, carrier) {
     publishedPages, republishMovedPages,
     openPortalMessages,
     openQuoteApprovalLinkModal,
-    clearAllLogs,
+    clearAllLogs, drawClearAll,
     answersBeforeDelete,
     saidKept,
     sendTelegramForOrder,
