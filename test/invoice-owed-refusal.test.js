@@ -107,6 +107,7 @@ function renderer(refused) {
     calls: [], area,
     document: { querySelector: (s) => (s === '#invoice-print-area' ? area : null) },
     refuseInvoiceWithoutNumber: async (o, opts) => { ctx.calls.push([o.id, opts]); return refused; },
+    refuseWithoutPrice: () => false, // its own rule: test/price-to-set.test.js
     settings: {},
     InvoiceDocument: () => { throw new Error('drawn'); },
     KhaytTax: { profileFromSettings: () => { throw new Error('drawn'); } },

@@ -55,6 +55,7 @@
   const QcFailure = () => { try { return req('KhaytQcFailure', './qc-failure.js'); } catch (_) { return null; } };
   const PrintedOutside = () => { try { return req('KhaytPrintedOutside', './printed-outside.js'); } catch (_) { return null; } };
   const OrderPayment = () => { try { return req('KhaytOrderPayment', './order-payment.js'); } catch (_) { return null; } };
+  const PartFigures = () => req('KhaytPartFromPrintFile', './part-from-print-file.js');
   const OrderEdit = () => { try { return req('KhaytOrderEdit', './order-edit.js'); } catch (_) { return null; } };
   const Shipment = () => { try { return req('KhaytShipment', './shipment.js'); } catch (_) { return null; } };
   const Maintenance = () => { try { return req('KhaytMaintenance', './maintenance.js'); } catch (_) { return null; } };
@@ -247,6 +248,9 @@
   function orderQuoteUrl(store, orderId, base, ctx) {
     const order = list(store, 'printLog').find((o) => o && o.id === orderId);
     if (!order) return err(404, 'Order not found');
+    // No link to a quote whose price nobody has set: the customer would read 0 and could accept it.
+    const needed = PartFigures().priceNeeded(order);
+    if (needed) return { status: 409, body: { error: 'This job has no price yet.', code: 'price_to_set', parts: needed.parts } };
     const expired = QuotePage().isQuoteExpired(order, ctx && ctx.today);
     const canApprove = order.status === 'quote' || (order.status === 'on_hold' && order.hasQuote);
     return {
@@ -550,6 +554,10 @@
         now: nowOf(ctx), id: `${id}-import`, priceId: `${id}-import`, ids: [] });
       if (!r.ok) return { status: 400, body: { error: 'The parts of this job were refused.', code: r.reason || 'bad_part' } };
     }
+    // No price given, and a part no cost can be made of: the price is still to be set, never a 0 that
+    // reads as free, nor the price of the other parts (lib/part-from-print-file.js priceNeeded).
+    const noCost = num(p.price) === null ? PartFigures().uncosted(order.parts) : [];
+    if (noCost.length) Object.assign(order, { price: 0, priceToSet: true });
     order.id = id;
     order.client = client ? (ContentLanguages().read(client, 'name', settings.lang || 'en', settings) || null) : null;
     order.machine = machine ? machine.name : null;
@@ -573,7 +581,8 @@
     if (!asQuote && typeof p.dueDate === 'string' && p.dueDate.trim()) order.dueDate = p.dueDate.trim().slice(0, 32);
     return {
       status: 201,
-      body: { ok: true, order: { id: order.id, status: order.status, jobNumber: order.jobNumber } },
+      body: { ok: true, order: Object.assign({ id: order.id, status: order.status, jobNumber: order.jobNumber },
+        noCost.length ? { priceToSet: true, uncosted: noCost } : {}) },
       store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
       emit: { channel: 'lan-order-created', payload: { order, settingsChanged: changedKeys((cur && cur.settings) || {}, settings) } },
     };
