@@ -1948,7 +1948,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return bambuWhy === 'project'
       ? { ok: false, error: 'Bambu Studio would ignore this project\'s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there.', said: [{ key: 'slicer.bambu_project' }] }
-      : { ok: false, error: 'Khayt can\'t slice this model for a Bambu Lab printer. Slice it in Bambu Studio.', said: [{ key: 'slicer.bambu_model' }] };
+      : { ok: false, error: 'Khayt can\'t slice this model with Bambu Studio or for a Bambu Lab printer. Slice it in Bambu Studio.', said: [{ key: 'slicer.bambu_model' }] };
   }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).

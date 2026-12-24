@@ -5179,7 +5179,7 @@
   "slicer.not_set_up": "尚未设置切片软件。",
   "slicer.no_model": "找不到该模型文件。",
   "slicer.no_start_code": "此项目缺少其打印机的起始代码，因此 Khayt 无法安全切片。请在切片软件中打开，选择您的打印机，然后在那里切片。",
-  "slicer.bambu_model": "Khayt 无法为 Bambu Lab 打印机切片此模型。请在 Bambu Studio 中切片。你可以从那里发送，或保存切片后的文件，再从 Khayt 发送。",
+  "slicer.bambu_model": "Khayt 无法使用 Bambu Studio 或为 Bambu Lab 打印机切片此模型。请在 Bambu Studio 中切片。你可以从那里发送，或保存切片后的文件，再从 Khayt 发送。",
   "slicer.bambu_project": "此项目由其他软件保存，因此 Bambu Studio 会忽略其中的设置。请在 Bambu Studio 中打开，选择打印机，然后在那里切片。你可以从那里发送，或保存切片后的文件，再从 Khayt 发送。",
   "slicer.no_weight": "切片软件没有给出重量，因此 Khayt 没有更改任何内容。请在切片软件中切片此文件，然后输入重量和时间。",
   "slicer.no_settings": "{slicer} 在这里没有您打印机的设置。请在 {slicer} 中切片，然后发送生成的 G-code。或者在 设置 → 切片软件 的“切片命令”中加入您导出的设置：--load /path/to/profile.ini",
