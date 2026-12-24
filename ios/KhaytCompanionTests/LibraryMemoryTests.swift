@@ -19,9 +19,30 @@ final class LibraryMemoryTests: XCTestCase {
         ThumbMac.reset()
     }
 
-    /// 1,500 models: 614 MB if every picture stayed. (5,000 by hand, for the figure.)
-    func testScrollingThroughALargeLibraryDoesNotKeepEveryPicture() async throws {
-        let count = 1_500
+    /// The two thirds of the way after the first may add this much, however
+    /// long the library is. A ceiling would not do: 250 MB at 1,500 models can
+    /// still be 1.6 GB at 10,000.
+    private static let flat = 40_000_000.0
+
+    /// `TEST_RUNNER_KHAYT_LIBRARY_MODELS=5000 xcodebuild test …` for a longer one.
+    func testScrollingOnDoesNotKeepThePicturesPassed() async throws {
+        let count = ProcessInfo.processInfo.environment["KHAYT_LIBRARY_MODELS"].flatMap { Int($0) } ?? 1_500
+        let run = try await scrolled(count, "grid") { LibraryGrid(items: $0) }
+        XCTAssertLessThan(run.end - run.third, Self.flat, "the grid keeps the pictures it has passed")
+    }
+
+    /// The same scroll over tiles that do keep every decoded picture. Were
+    /// this flat too, the figure above would say nothing.
+    func testTheMeasureSeesPicturesThatAreKept() async throws {
+        let keeper = Keeper()
+        let run = try await scrolled(1_500, "control") { KeepingGrid(items: $0, keeper: keeper) }
+        XCTAssertGreaterThan(keeper.images.count, 1_350, "the control kept its pictures")
+        XCTAssertGreaterThan(run.end - run.third, 300_000_000, "about 1,000 pictures of 0.4 MB are not seen by the measure")
+    }
+
+    /// Scrolls `grid` to its end in a window in front, and gives the app's
+    /// memory after a third of the pictures and at the end.
+    private func scrolled(_ count: Int, _ name: String, _ grid: ([LibraryItem]) -> some View) async throws -> (third: Double, end: Double) {
         let s = ConnectionSettings()
         let saved = (s.host, s.port, s.isPaired, s.isSampleShop)
         defer { s.host = saved.0; s.port = saved.1; s.isPaired = saved.2; s.isSampleShop = saved.3 }
@@ -35,35 +56,56 @@ final class LibraryMemoryTests: XCTestCase {
         let items = try JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))
         XCTAssertEqual(items.count, count)
 
+        // Behind another app nothing is drawn, and the memory is flat for that
+        // reason alone: no result then, which is a failure here.
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for _ in 0..<100 where scene.activationState != .foregroundActive { try await Task.sleep(for: .milliseconds(100)) }
+        try inFront(scene)
+        let old = scene.keyWindow
         let window = UIWindow(windowScene: scene)
+        window.windowLevel = .alert + 1
         window.frame = CGRect(x: 0, y: 0, width: 393, height: 800)
         // The page's own shape: the grid inside a lazy column.
         window.rootViewController = UIHostingController(rootView: NavigationStack {
-            ScrollView { LazyVStack { LibraryGrid(items: items) } }
+            ScrollView { LazyVStack { grid(items) } }
         }.environmentObject(api))
-        window.isHidden = false
-        defer { window.isHidden = true; window.rootViewController = nil }
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil; old?.makeKey() }
         try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(window.isKeyWindow, "the window is not in front")
         let scroll = try XCTUnwrap(Self.scrollView(in: window))
 
         let before = Self.footprint()
-        var most = before
-        var steps = 0
-        while steps < 2_000 {
+        var third: Double?
+        for _ in 0..<(count + 100) {
             await picturesSettle()
-            most = max(most, Self.footprint())
+            if third == nil, Set(ThumbMac.picturesAsked).count >= count / 3 { third = await rested() }
             let end = scroll.contentSize.height - scroll.bounds.height
             guard scroll.contentOffset.y < end - 1 else { break }
             scroll.setContentOffset(CGPoint(x: 0, y: min(end, scroll.contentOffset.y + 600)), animated: false)
-            steps += 1
         }
+        let atEnd = await rested()
+        try inFront(scene)
         let seen = Set(ThumbMac.picturesAsked).count
-        let grew = Double(most) - Double(before)
-        print("LIBRARY MEMORY: \(seen) of \(count) pictures, \(steps) steps, \(Int(Double(before) / 1e6)) MB before, \(Int(Double(most) / 1e6)) MB at most, \(Int(Double(Self.footprint()) / 1e6)) MB at the end")
-        // Without this a page that never scrolled would pass.
-        XCTAssertGreaterThan(seen, count * 9 / 10, "the end was reached, and the pictures on the way were drawn")
-        XCTAssertLessThan(grew, 250_000_000, "scrolling keeps the pictures it has passed")
+        let atThird = try XCTUnwrap(third, "never got a third of the way")
+        func mb(_ x: Double) -> Int { Int(x / 1e6) }
+        print("LIBRARY MEMORY \(name): \(seen) of \(count) pictures; \(mb(before)) MB before, \(mb(atThird)) MB after a third, \(mb(atEnd)) MB at the end")
+        XCTAssertGreaterThan(seen, count * 9 / 10, "the end was not reached with its pictures")
+        return (atThird, atEnd)
+    }
+
+    private struct NotInFront: Error {}
+    private func inFront(_ scene: UIWindowScene) throws {
+        guard scene.activationState == .foregroundActive else {
+            XCTFail("the app is not in front: nothing is drawn, so nothing is measured")
+            throw NotInFront()
+        }
+    }
+
+    /// The memory once it has had a second to come down.
+    private func rested() async -> Double {
+        try? await Task.sleep(for: .seconds(1))
+        return Self.footprint()
     }
 
     /// Until no picture has been asked for in a tenth of a second.
@@ -93,12 +135,49 @@ final class LibraryMemoryTests: XCTestCase {
     }
 
     /// What iOS counts against the app.
-    private static func footprint() -> UInt64 {
+    private static func footprint() -> Double {
         var info = task_vm_info_data_t()
         var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let r = withUnsafeMutablePointer(to: &info) {
             $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) }
         }
-        return r == KERN_SUCCESS ? info.phys_footprint : 0
+        return r == KERN_SUCCESS ? Double(info.phys_footprint) : 0
+    }
+}
+
+/// What the control keeps.
+@MainActor
+private final class Keeper { var images: [String: UIImage] = [:] }
+
+/// The library's grid with tiles that never let go of a decoded picture.
+private struct KeepingGrid: View {
+    let items: [LibraryItem]
+    let keeper: Keeper
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10, alignment: .top)], spacing: 14) {
+            ForEach(items) { KeepingTile(item: $0, keeper: keeper) }
+        }
+    }
+}
+
+private struct KeepingTile: View {
+    let item: LibraryItem
+    let keeper: Keeper
+    @EnvironmentObject private var api: KhaytAPIClient
+    @State private var image: UIImage?
+
+    var body: some View {
+        VStack {
+            Color.clear.aspectRatio(1, contentMode: .fit)
+                .overlay { if let image { Image(uiImage: image).resizable() } }
+            Text(item.name).lineLimit(2)
+        }
+        .task(id: item.id) {
+            guard let data = await api.libraryThumb(id: item.id),
+                  let drawn = UIImage(data: data)?.preparingForDisplay() else { return }
+            keeper.images[item.id] = drawn
+            image = drawn
+        }
     }
 }
