@@ -39,11 +39,16 @@ enum PriceToSet {
     /// What to say of a typed figure no price can be. Nil for a price and an
     /// empty box; a figure below 0 must not pass for an empty one.
     static func rangeProblem(_ text: String) -> String? {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        // The keypad's reader knows no sign: "-5" is nothing to it.
-        let below = t.first.map { "-−".contains($0) } == true
-        guard let v = PhoneCalculator.parse(below ? String(t.dropFirst()) : t), below ? v > 0 : v > largest else { return nil }
+        guard let v = signed(text), v < 0 || v > largest else { return nil }
         return L10n.format("job.price_range", largest.formatted(.number.locale(L10n.locale)))
+    }
+
+    /// A figure with its sign: the keypad's reader knows none, and "-5" is
+    /// nothing to it.
+    static func signed(_ text: String) -> Double? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let sign = t.first, "-−".contains(sign) else { return PhoneCalculator.parse(t) }
+        return PhoneCalculator.parse(String(t.dropFirst())).map { -$0 }
     }
 
     /// Whether a connector sends or shows the job's amount. The whole

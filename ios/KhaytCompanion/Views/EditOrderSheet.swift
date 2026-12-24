@@ -252,6 +252,16 @@ struct EditOrderSheet: View {
         return abs(typed - opened) > 0.000_001 && abs(typed - start) > 0.000_001
     }
 
+    /// What to say of the price typed here. Nothing while the box still shows
+    /// what it opened with: an old job may hold a figure no price can be now
+    /// (a credit line below 0), and its due date is still changed.
+    static func priceProblem(start: KhaytAPIClient.OrderEditState, typed: String) -> String? {
+        guard let why = PriceToSet.rangeProblem(typed), let now = PriceToSet.signed(typed) else { return nil }
+        guard !start.priceToSet else { return why }
+        let opened = PriceToSet.signed(Money.figure(start.price, places: start.places)) ?? start.price
+        return abs(now - opened) > 0.000_001 && abs(now - start.price) > 0.000_001 ? why : nil
+    }
+
     /// Only the fields that moved: a key left out is left alone by the rule.
     static func fields(start: KhaytAPIClient.OrderEditState, due: String?, level: String,
                        price: Double?) -> [String: JSONValue] {
@@ -284,7 +294,7 @@ struct EditOrderSheet: View {
     }
 
     private func save(priceSeenOk: Bool = false) async {
-        if let why = PriceToSet.rangeProblem(price) {
+        if let why = Self.priceProblem(start: start, typed: price) {
             problem = why
             CompanionHaptics.warning()
             return

@@ -118,4 +118,31 @@ final class PriceToSetTests: XCTestCase {
         } catch { XCTAssertEqual(ErrorWords.say(error), "Type a price from 0 to 10,000,000,000.") }
         XCTAssertEqual(try book.read()["printLog"], .array([]))
     }
+
+    /// A credit line from before the limits: its due date still moves, with the
+    /// price left as it is; a new figure below 0 is refused.
+    func testAnOldJobsPriceOutsideTheLimitsStopsNoOtherChange() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "price-old-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "clients": .array([]), "inventory": .array([]),
+                                "printLog": .array([.object(["id": .string("J-1"), "project": .string("Credit"), "status": .string("pending"),
+                                                             "date": .string("2026-12-01"), "price": .number(-50), "parts": .array([])])])], scope: nil)
+        let start = KhaytAPIClient.OrderEditState(dueDate: nil, priorityLevel: "normal", price: -50)
+        let shown = Money.figure(start.price, places: start.places)
+        XCTAssertNil(EditOrderSheet.priceProblem(start: start, typed: shown), shown)
+        let fields = EditOrderSheet.fields(start: start, due: "2026-12-30", level: "normal", price: SpoolDraft.price(shown))
+        XCTAssertEqual(fields, ["dueDate": .string("2026-12-30")])
+        try await KhaytAPIClient(settings: ConnectionSettings(), book: book).editOrder(orderId: "J-1", fields: fields)
+        let job = try XCTUnwrap(ImportHold.row(try book.read(), "printLog/J-1"))
+        XCTAssertEqual(job["dueDate"], .string("2026-12-30"))
+        XCTAssertEqual(job["price"], .number(-50))
+
+        XCTAssertEqual(EditOrderSheet.priceProblem(start: start, typed: "-60"), "Type a price from 0 to 10,000,000,000.")
+        XCTAssertNil(EditOrderSheet.priceProblem(start: start, typed: "40"))
+        // Shown to two places, kept to more: still not a change.
+        let finer = KhaytAPIClient.OrderEditState(dueDate: nil, priorityLevel: "normal", price: -50.1254)
+        XCTAssertNil(EditOrderSheet.priceProblem(start: finer, typed: Money.figure(finer.price, places: finer.places)))
+    }
 }
