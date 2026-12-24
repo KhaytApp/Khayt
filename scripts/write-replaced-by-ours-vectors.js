@@ -84,6 +84,12 @@ const WIFI = [
   ['a customer, and a job that is not in the book', { book: { printLog: [] }, payload: { deltas: [{ collection: 'clients', record: { id: 'C1', rev: 3, updatedAt: T2 } }, { collection: 'printLog', record: job(8, T2, paid([row(40)])) }] } }],
 ];
 
+// A payment cleared (0) or lowered on purpose, by the real functions, on the next version of the job.
+const takenBack = (o, to) => {
+  const ctx = { settings: { currency: 'SAR' }, clients: [], orders: [], today: DAY, now: T3 };
+  if (to) Pay.recordPayment(o, to, ctx); else Pay.clearPayment(o, ctx);
+  return Object.assign(o, { rev: 7, updatedAt: T3 });
+};
 // This book's copy (`ours`) replaced by another device's (`theirs`): the money that goes with it (moneyTaken).
 const TAKEN = [
   ['a payment here, a newer copy without it', { ours: job(6, T2, paid([row(40)])), theirs: job(7, T3, { notes: 'two' }) }],
@@ -95,6 +101,9 @@ const TAKEN = [
   ['a payment taken off here, still on the newer copy: no money went back', { ours: cleared(6, T2), theirs: job(7, T3, paid([row(40)])) }],
   ['a total with no rows, grown in the newer copy', { ours: job(6, T2, { paidAmount: 40, paidAt: DAY }), theirs: job(7, T3, { paidAmount: 60, paidAt: DAY }) }],
   ['a total with no rows, smaller in the newer copy', { ours: job(6, T2, { paidAmount: 40, paidAt: DAY }), theirs: job(7, T3, { paidAmount: 25, paidAt: DAY }) }],
+  ['cleared on another device, from a copy that had it', { ours: job(6, T2, paid([row(40)])), theirs: takenBack(job(6, T2, paid([row(40)])), 0) }],
+  ['the same, a job with a total and no rows', { ours: job(6, T2, { paidAmount: 40, paidAt: DAY }), theirs: takenBack(job(6, T2, { paidAmount: 40, paidAt: DAY }), 0) }],
+  ['lowered on another device, from a copy that had it', { ours: job(6, T2, paid([row(40)])), theirs: takenBack(job(6, T2, paid([row(40)])), 25) }],
   ['no money here', { ours: job(6, T2, { notes: 'mine' }), theirs: job(7, T3, { notes: 'two' }) }],
 ];
 // What is still to be said when the notice is shown: `now` is the job as it is then (stillTaken).

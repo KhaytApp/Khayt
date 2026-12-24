@@ -3902,7 +3902,9 @@ function renderCloudSettings() {
     }
     // Configure auto-sync but DON'T auto-pull on a new device — let the user
     // click "Restore from cloud" (full replace) to populate, then it stays synced.
-    if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps());
+    // Its first send pulls and merges first all the same: signed out and in again, this computer still has its
+    // copy of what the cloud held, and would send straight over another device's.
+    if (window.KhaytCloudSync) KhaytCloudSync.configure(Object.assign(cloudSyncDeps(), { pullFirst: true }));
     renderCloudSettings();
     // "Restore from cloud" REPLACES this computer's book: never suggested to a computer holding
     // changes the cloud has not had (they sync on the next save instead).
@@ -3930,7 +3932,7 @@ function renderCloudSettings() {
         const un = await window.hubAPI.cloudUnlock({ url: f.url, shopId: r.shopId, token: r.token, keyset: r.keyset, passphrase: f.pass });
         renderCloudSettings();
         if (!un.ok) { toast(t('cloud.wrong_pass') || 'Wrong shared sync passphrase', 'error'); return true; }
-        if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps());
+        if (window.KhaytCloudSync) KhaytCloudSync.configure(Object.assign(cloudSyncDeps(), { pullFirst: true }));
         toast(t('team.joined') || 'Joined the team — use “Restore from cloud” to pull data', 'success');
         return true;
       },

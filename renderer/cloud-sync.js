@@ -414,12 +414,25 @@
    * persists. Returns {ok, rev, empty?} | {ok:false, error}.
    */
   async function pullMerge() {
+    // A MERGE THAT FAILS IS NOT "OFFLINE": the cloud answered, and trying again gives the same. Shown as a sync
+    // error with its reason, and tried again; nothing is sent over a copy that was never merged (needsPull).
+    const at = { merging: false };
+    try {
+      const r = await pullAndMerge(at);
+      if (r.ok) needsPull = false;   // merged, or nothing there: an answer alone is not enough
+      return r;
+    } catch (e) {
+      if (!at.merging) throw e;
+      return { ok: false, error: String(e && e.message || e), status: null, code: 'MERGE_FAILED' };
+    }
+  }
+  async function pullAndMerge(at) {
     if (!deps) return { ok: false, error: 'off' };
     const r = await deps.pull();
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null, reason: (r && r.reason) || null, deleteAfter: (r && r.deleteAfter) || null };
     try { noteAccepted(); } catch (e) { /* a read the cloud answered: no deletion stands */ }
-    needsPull = false;
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
+    at.merging = true;
     const local = deps.buildSnapshot();
     // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period
     // change would replace (lib/sync.js staleOnPull, filedOnPull, keepOnPull). Only when the host says

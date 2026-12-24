@@ -92,6 +92,10 @@ function computer(server, start) {
     /** Closed, updated from 4.17.0 and opened again: that version told and kept nothing of a tie. */
     updated() { sync.stop(); pc.said.length = 0; g.localStorage.m = {}; for (const f of fs.readdirSync(pc.dir)) fs.rmSync(path.join(pc.dir, f)); pc.restart(); },
     /** Closed and opened again; `forget`: its copy of what the cloud held is gone too. */
+    /** Signed out and in again to the same shop, by the nth sign-in road in settings.js that does not pull by itself. */
+    signInAgain(road) { const roads = [...src.matchAll(/^    (?:    )?if \(window\.KhaytCloudSync\) KhaytCloudSync\.configure\((.*)\);$/gm)].map((m) => m[1]);
+      assert.equal(roads.length, 2, 'log in, join a team'); sync.stop(); S._resetIndex(); S.seedIndex(pc.book); backend = make(); sync.configure(vm.runInContext(roads[road], g)); },
+    failMerge(on) { const I = g.KhaytCloudInbox; if (on) { pc.merge = I.merge; I.merge = () => { throw new Error('a record it cannot read'); }; } else I.merge = pc.merge; },
     restart(forget) { S._resetIndex(); S.seedIndex(pc.book); if (forget) for (const f of fs.readdirSync(views)) fs.rmSync(path.join(views, f), { recursive: true }); backend = make();
       sync.configure(vm.runInContext('Object.assign(cloudSyncDeps(), { pullFirst: true })', g)); },
   });
@@ -235,4 +239,54 @@ test('an old tie, the first pull after the update fails, and the job is edited: 
   assert.equal(B.job().notes, 'mine 2');
   assert.equal(about(A, THEIRS), 1, JSON.stringify(A.said));
   assert.equal(keptPaid(A), 1);
+});
+
+for (const [road, name] of [[0, 'log in'], [1, 'join a team']]) {
+  test(`signed in again (${name}): the kept copy of the cloud is no reason to send before a pull was merged`, async () => {
+    const { A, B, settle } = await two();
+    B.edit(pay); await B.send(); A.edit(note('mine')); await A.send();
+    A.updated(); A.signInAgain(road);
+    A.edit(note('mine 2')); await A.send(); await settle();
+    assert.equal(B.job().notes, 'mine 2');
+    assert.equal(about(A, THEIRS), 1, JSON.stringify(A.said));
+    assert.equal(keptPaid(A), 1);
+  });
+}
+
+test('a merge that keeps failing: nothing is sent over the cloud, it is shown as a sync error (not "offline"), and it goes on once it works', async () => {
+  const { A, B, settle } = await two();
+  B.edit(pay); B.edit(note('two')); await B.send();
+  A.restart(); A.failMerge(true);
+  A.edit(note('mine'));
+  for (let i = 0; i < 3; i++) {
+    const r = await A.send();
+    assert.equal(r.ok, false); assert.match(r.error, /cannot read/);
+    assert.equal(A.status(), 'error');
+  }
+  await B.pull();
+  assert.equal(B.job().paidAmount, 40, 'the payment is still in the cloud');
+  A.failMerge(false);
+  assert.equal((await A.send()).ok, true); await settle();
+  assert.deepEqual(A.job(), B.job());
+  assert.equal(A.job().paidAmount, 40);
+});
+
+// Dev Hub, Dec 24: said as "a payment was replaced", it could be entered a second time.
+test('a payment cleared or lowered on purpose on another computer is quiet here', async () => {
+  const P = require('../lib/order-payment.js');
+  const ctx = { settings: { currency: 'SAR' }, clients: [], orders: [], today: '2026-12-24', now: '2026-12-24T12:00:00.000Z' };
+  const acts = { cleared: (o) => { P.clearPayment(o, ctx); }, lowered: (o) => { P.recordPayment(o, 25, ctx); } };
+  const jobs = { 'with its rows': pay, 'an older job, a total and no rows': (o) => { pay(o); delete o.paymentLog; } };
+  for (const [job, made] of Object.entries(jobs)) for (const [act, change] of Object.entries(acts)) for (const base of ['known', 'known after a restart', 'none']) {
+    const { A, B, settle } = await two();
+    A.edit(made); await settle();
+    assert.equal(B.job().paidAmount, 40);
+    A.said.length = 0; B.said.length = 0;
+    if (base !== 'known') B.restart(base === 'none');
+    A.edit(change); assert.notEqual(A.job().paidAmount, 40, act);
+    await settle();
+    const what = `${job}, ${act}, base ${base}`;
+    assert.deepEqual(A.job(), B.job(), what);
+    assert.deepEqual(B.said, [], what); assert.deepEqual(A.said, [], what);
+  }
 });
