@@ -27,11 +27,11 @@ struct PriceToSetAfterAnOldVersionTests {
         #expect(PartFigures.priceNeeded(priced) == nil)
     }
 
-    /// The safe direction: beta.49 worked 40 out from the parts and left the
-    /// mark on, so this version asks somebody to confirm it by typing it.
-    @Test("a price beta.49 worked out from the parts is asked about, never sent out as agreed")
+    /// beta.49 worked 40 out from the parts, wrote both in one line of the edit history, and left the
+    /// mark on. Somebody saw that price when they saved the parts: it isn't asked for again.
+    @Test("a price beta.49 worked out from the parts is a price here")
     func workedOut() throws {
-        let parts = try Self.job(#""price":40,"parts":[{"id":"p1","name":"Shade","qty":1,"printTime":2,"printWeight":50,"baseCost":40}]"#)
-        #expect(PartFigures.priceNeeded(parts) == [])
+        let parts = try Self.job(#""price":40,"parts":[{"id":"p1","name":"Shade","qty":1,"printTime":2,"printWeight":50,"baseCost":40}],"editHistory":[{"id":"e1","fields":{"parts":{"from":"Shade ×1","to":"Shade ×1"},"price":{"from":0,"to":40}}}]"#)
+        #expect(PartFigures.priceNeeded(parts) == nil)
     }
 }

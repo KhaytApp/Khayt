@@ -11,7 +11,7 @@ struct PriceNeededVectorTests {
     func needed() throws {
         let data = try Data(contentsOf: CrossAppFixtureTests.fixture("price-needed-vectors.json"))
         let cases = V.rows(V.obj(try JSONDecoder().decode(JSONValue.self, from: data))["needed"]).map { V.obj($0) }
-        #expect(cases.count >= 9)
+        #expect(cases.count >= 16)
         for c in cases {
             let got = PartFigures.priceNeeded(c["job"] ?? .null)
             let want = V.obj(c["needed"])["parts"].map { V.rows($0).map { V.str($0) } }

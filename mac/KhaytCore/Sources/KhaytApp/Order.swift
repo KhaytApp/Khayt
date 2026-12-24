@@ -286,7 +286,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
         case nonBusiness
-        case priceToSet, priceSource
+        case priceToSet, priceSource, editHistory
         case voidedAt, creditedAt, paidAfterVoid
         case overpaid, portalPayments, bnplLinks
         case instalments, instalmentBase
@@ -457,8 +457,16 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             mismatches = PortalMismatches.unresolved(.object(o))
         }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
-        let typed = ((try? c.decodeIfPresent(String.self, forKey: .priceSource)) ?? nil) == "override" && price > 0
-        needsPrice = ((try? c.decodeIfPresent(Bool.self, forKey: .priceToSet)) ?? nil) == true && !typed
+        // The shared rule (`PartFigures.priceNeeded`) over just the fields it reads, for the few jobs marked.
+        if ((try? c.decodeIfPresent(Bool.self, forKey: .priceToSet)) ?? nil) == true {
+            var marked: [String: JSONValue] = ["priceToSet": .bool(true), "price": .number(price)]
+            for key in [CodingKeys.priceSource, .storeLines, .parts, .editHistory] {
+                marked[key.rawValue] = (try? c.decodeIfPresent(JSONValue.self, forKey: key)) ?? nil
+            }
+            needsPrice = PartFigures.priceNeeded(.object(marked)) != nil
+        } else {
+            needsPrice = false
+        }
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0
         costBasis = try c.decodeIfPresent(Double.self, forKey: .costBasis) ?? 0
         // Lenient and finite: a stray value must not take the job list down,

@@ -206,6 +206,19 @@ public enum PartFigures {
         let lines = list(o["storeLines"]).compactMap(object).filter { $0["unpriced"] == .bool(true) }
             .map { JSSemantics.truthy($0["name"]) ? DuplicateJob.trimJS(JSSemantics.text($0["name"])) : "" }
             .filter { !$0.isEmpty }
-        return lines.isEmpty ? uncosted(list(o["parts"])) : lines
+        let parts = lines.isEmpty ? uncosted(list(o["parts"])) : lines
+        return parts.isEmpty && workedOutElsewhere(o) ? nil : parts
+    }
+
+    /// A price an older version worked out from the job's parts, keeping the mark it doesn't know
+    /// (4.0.0-beta.49): its edit history has the parts and a price above 0 in one entry. An added
+    /// charge or shipping leaves no such entry, and is still no price.
+    private static func workedOutElsewhere(_ o: [String: JSONValue]) -> Bool {
+        guard above0(o["price"]), !list(o["parts"]).isEmpty else { return false }
+        return list(o["editHistory"]).contains { entry in
+            guard let fields = object(object(entry)?["fields"]), object(fields["parts"]) != nil,
+                  let price = object(fields["price"]) else { return false }
+            return above0(price["to"])
+        }
     }
 }
