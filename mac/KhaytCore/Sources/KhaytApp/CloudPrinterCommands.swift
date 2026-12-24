@@ -455,6 +455,10 @@ final class CloudPrinterCommands {
               case .store(let build) = shop.source,
               let connection = try? CloudReader.connection(shop.settingsDict) else { return }
         if let lastPoll, now.timeIntervalSince(lastPoll) < Self.interval { return }
+        // Two copies of Khayt can be open on one book, and both answered a phone. Only the
+        // one that owns the book asks, read fresh from the file: a hand-over writes no other
+        // sign. The other copy finds the command itself, on its own next poll.
+        guard StoreLock.weOwnIt(build) else { return }
         inFlight = true
         defer { inFlight = false }
         lastPoll = now
@@ -493,11 +497,18 @@ final class CloudPrinterCommands {
             if case .control(let verb) = command.action,
                (answers[command.id] ?? []).contains(where: { Self.settled(verb, by: $0) }) { continue }
             let carry: @MainActor () async -> Void = { [self] in
+                // Asked again as it starts: the book may have been taken over since the poll.
+                // Nothing was done, so it is not remembered as done; the new owner runs it.
+                guard StoreLock.weOwnIt(build) else {
+                    handled[command.id] = nil
+                    remember()
+                    return
+                }
                 // The server's clock moved on while this waited its turn.
                 let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))
                 let held: @MainActor (Duration) async -> Bool = { [self] wait in
                     try? await Task.sleep(for: wait)
-                    guard shop.cloudRoleCanWrite, shop.cloudDek == dek else { return false }
+                    guard shop.cloudRoleCanWrite, shop.cloudDek == dek, StoreLock.weOwnIt(build) else { return false }
                     return await !doneElsewhere(command, connection: connection, token: token, dek: dek)
                 }
                 await Self.run(command, shop: shop, now: at, dek: dek, held: held) { [self] reply, id in
