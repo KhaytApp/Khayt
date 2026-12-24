@@ -8,8 +8,9 @@ import Foundation
 /// - INSIDE a group: urgent, high, normal; then the due day; then the older job by its day, one
 ///   without a day last; then the id, by code unit and never by locale, so that Swift and
 ///   JavaScript give the same answer.
-/// - The jobs: queued, pending, printing, post, QC and on hold. Never a quote, a split job (its
-///   pieces are jobs of their own), a finished or a voided one. No status reads as pending.
+/// - The jobs: every one but a quote, a split job (its pieces are jobs of their own), a finished,
+///   cancelled or voided one. No status reads as pending. A job whose status nobody knows stays
+///   in its group, so that it is seen, and is never next.
 /// - NEXT on a printer: the first in that order that waits (pending or queued) and is given to
 ///   that printer. Never one on hold or in QC. A job with only a printer's name (an old book)
 ///   counts for the printer of that name, unless two share it: then for neither.
@@ -17,7 +18,7 @@ import Foundation
 /// A day is the shop's own: "2026-12-28" as written, a full timestamp as the day it falls on in
 /// the shop's zone. After the "T": HH:MM, seconds and their fraction or not, then "Z", an offset
 /// like +03:00, or nothing, which is the shop's own clock. Anything else, and a day that does not
-/// exist ("2026-02-31"), is no date.
+/// exist ("2026-02-31"), is no date. So are hour 24 and second 60.
 public enum JobOrder {
 
     public enum Group: String, Sendable, Equatable, CaseIterable { case late, today, next, noDate }
@@ -97,7 +98,7 @@ public enum JobOrder {
         public let saysUrgent: Bool
     }
 
-    static let open: Set<String> = ["queued", "pending", "printing", "post", "qc", "on_hold"]
+    static let closed: Set<String> = ["quote", "split", "completed", "shipped", "delivered", "cancelled", "canceled"]
     static let waiting: Set<String> = ["queued", "pending"]
 
     /// The open jobs among `jobs`, in the one order: late first, then today, next and no date.
@@ -112,7 +113,7 @@ public enum JobOrder {
         // Each job's days and id are read once, not once per comparison.
         struct Key { let row: Row; let due: Int; let made: Int; let id: [UInt16]; let at: Int }
         let keys = jobs.enumerated().compactMap { at, job -> Key? in
-            if openOnly { guard !job.voided, open.contains(job.status ?? "pending") else { return nil } }
+            if openOnly { guard !job.voided, !closed.contains(job.status ?? "pending") else { return nil } }
             let written = day(job.due, calendar)
             let saysUrgent = written == nil && job.level == .urgent
             let due = written ?? (saysUrgent ? today : nil)
