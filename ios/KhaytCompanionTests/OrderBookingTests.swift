@@ -79,6 +79,18 @@ final class OrderBookingTests: XCTestCase {
         XCTAssertEqual(first["status"], .string("pending"))
     }
 
+    /// The price left empty is still to be set; a typed 0 is a price (#3596).
+    func testAnEmptyPriceIsMarkedAndATypedZeroIsNot() throws {
+        func made(_ price: String) throws -> [String: JSONValue] {
+            try BookWriter.orderRecord(from: draft { $0.price = price }, settings: [:], machines: machines,
+                                       existing: [], now: Date(), zone: riyadh)
+        }
+        XCTAssertEqual(try made("")["priceToSet"], .bool(true))
+        XCTAssertEqual(try made("")["price"], .number(0))
+        XCTAssertNil(try made("0")["priceToSet"])
+        XCTAssertNil(try made("120,5")["priceToSet"])
+    }
+
     func testAQuoteTakesTheQuotePrefixAndTheShopsValidity() throws {
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-09-23T09:00:00Z"))
         let q = try BookWriter.orderRecord(from: draft { $0.isQuote = true },

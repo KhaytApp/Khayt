@@ -136,10 +136,12 @@ extension BookReader {
             }
             part = found
         }
-        if PriceToSet.isNeeded(order) { return .refused(.priceToSet) }
         if proforma {
+            if PriceToSet.isNeeded(order) { return .refused(.priceToSet) }
             guard Self.offersProforma(order) else { return .refused(.noProforma) }
         } else if let refusal = Self.invoiceRefusal(order) { return .refused(refusal) }
+        // After the above: a quote or a cancelled job is told that first.
+        if PriceToSet.isNeeded(order) { return .refused(.priceToSet) }
 
         var settings = Self.settings(store)
         let engine = try sharedEngine()
