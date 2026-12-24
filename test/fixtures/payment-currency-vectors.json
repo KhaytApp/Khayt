@@ -1,0 +1,1240 @@
+{
+  "note": "Written by scripts/write-payment-currency-vectors.js. Do not edit by hand.",
+  "settings": {
+    "currency": "SAR",
+    "bnpl": {
+      "tabby": {
+        "currency": "SAR"
+      },
+      "tamara": {
+        "currency": "SAR"
+      }
+    }
+  },
+  "today": "2026-12-24",
+  "ask": [
+    {
+      "name": "a 100 USD job at 3.75 asks 375 SAR",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "SAR",
+      "expect": {
+        "amount": 375,
+        "currency": "SAR",
+        "jobAmount": 100,
+        "jobCurrency": "USD",
+        "rate": 3.75
+      }
+    },
+    {
+      "name": "only what is still owed",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 60,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "SAR",
+      "expect": {
+        "amount": 150,
+        "currency": "SAR",
+        "jobAmount": 40,
+        "jobCurrency": "USD",
+        "rate": 3.75
+      }
+    },
+    {
+      "name": "the job in the shop's currency: as before",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "SAR",
+        "fxRate": 1,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "SAR",
+      "expect": {
+        "amount": 100,
+        "currency": "SAR",
+        "jobAmount": 100,
+        "jobCurrency": "SAR",
+        "rate": 1
+      }
+    },
+    {
+      "name": "the provider takes the job's own currency: no rate needed",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "usd",
+      "expect": {
+        "amount": 100,
+        "currency": "USD",
+        "jobAmount": 100,
+        "jobCurrency": "USD",
+        "rate": 1
+      }
+    },
+    {
+      "name": "the job's saved rate, never today's",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        },
+        "exchangeRates": {
+          "USD": 4
+        }
+      },
+      "currency": "SAR",
+      "expect": {
+        "amount": 375,
+        "currency": "SAR",
+        "jobAmount": 100,
+        "jobCurrency": "USD",
+        "rate": 3.75
+      }
+    },
+    {
+      "name": "a dinar job keeps its fils in jobAmount",
+      "job": {
+        "id": "J",
+        "price": 10.345,
+        "currency": "KWD",
+        "fxRate": 12.2,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "SAR",
+      "expect": {
+        "amount": 126.21,
+        "currency": "SAR",
+        "jobAmount": 10.345,
+        "jobCurrency": "KWD",
+        "rate": 12.2
+      }
+    },
+    {
+      "name": "no saved rate: no link",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "SAR",
+      "expect": {
+        "refused": "no_rate",
+        "jobCurrency": "USD",
+        "currency": "SAR"
+      }
+    },
+    {
+      "name": "a provider in neither the job's nor the shop's currency: no link",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "AED",
+      "expect": {
+        "refused": "no_rate",
+        "jobCurrency": "USD",
+        "currency": "AED"
+      }
+    },
+    {
+      "name": "nothing owed",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 100,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "SAR",
+      "expect": {
+        "refused": "nothing_owed"
+      }
+    },
+    {
+      "name": "a voided invoice",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "voidedAt": "2026-12-02"
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "currency": "SAR",
+      "expect": {
+        "refused": "voided"
+      }
+    }
+  ],
+  "book": [
+    {
+      "name": "the asked 375 SAR closes the 100 USD job exactly",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 375,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 100,
+        "owedBack": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "a rate that does not divide evenly closes it exactly too",
+      "job": {
+        "id": "J",
+        "price": 33.33,
+        "currency": "USD",
+        "fxRate": 3.7567,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 33.33,
+        "currency": "SAR",
+        "askedAmount": 125.21,
+        "jobCurrency": "USD",
+        "rate": 3.7567,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 125.21,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 33.33,
+        "owedBack": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "part of what was asked: at the link's rate",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 150,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 40,
+        "owedBack": 0,
+        "owed": 60
+      }
+    },
+    {
+      "name": "the job's rate changed after the link was made: the link's rate counts",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 4,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 150,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 40,
+        "owedBack": 0,
+        "owed": 60
+      }
+    },
+    {
+      "name": "the price was cut after the link was made: the rest is owed back",
+      "job": {
+        "id": "J",
+        "price": 80,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 375,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 80,
+        "owedBack": 20,
+        "owed": 0
+      }
+    },
+    {
+      "name": "another payment came in after the link was made",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 30,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 375,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 100,
+        "owedBack": 30,
+        "owed": 0
+      }
+    },
+    {
+      "name": "the price went up after the link was made",
+      "job": {
+        "id": "J",
+        "price": 120,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 375,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 100,
+        "owedBack": 0,
+        "owed": 20
+      }
+    },
+    {
+      "name": "a link for a deposit only",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 40,
+        "currency": "SAR",
+        "askedAmount": 150,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 150,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 40,
+        "owedBack": 0,
+        "owed": 60
+      }
+    },
+    {
+      "name": "two links open, both paid: the second is held, not booked",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 375,
+        "currency": "SAR"
+      },
+      "second": {
+        "provider": "tamara",
+        "id": "pay_2",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "fully_captured"
+      },
+      "expect": {
+        "paid": 100,
+        "owedBack": 0,
+        "owed": 0,
+        "secondUnapplied": true
+      }
+    },
+    {
+      "name": "the same payment said twice: once",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 150,
+        "currency": "SAR"
+      },
+      "twice": true,
+      "expect": {
+        "paid": 40,
+        "owedBack": 0,
+        "owed": 60
+      }
+    },
+    {
+      "name": "an old link (100 SAR for a 100 USD job): what arrived, the rest still owed",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 100,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 26.67,
+        "owedBack": 0,
+        "owed": 73.33,
+        "askedShort": true
+      }
+    },
+    {
+      "name": "an old link, the amount not passed on by the host: what the link asked",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "expect": {
+        "paid": 26.67,
+        "owedBack": 0,
+        "owed": 73.33,
+        "askedShort": true
+      }
+    },
+    {
+      "name": "an old link on a job in the shop's currency: as before",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "SAR",
+        "fxRate": 1,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 100,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 100,
+        "owedBack": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "an old link and no saved rate: held",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 100,
+        "currency": "SAR"
+      },
+      "expect": {
+        "paid": 0,
+        "owedBack": 0,
+        "owed": 100,
+        "heldFor": "no_rate"
+      }
+    },
+    {
+      "name": "an old link in neither currency: held",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "AED",
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 100,
+        "currency": "AED"
+      },
+      "expect": {
+        "paid": 0,
+        "owedBack": 0,
+        "owed": 100,
+        "heldFor": "no_rate"
+      }
+    },
+    {
+      "name": "a payment without a readable currency: held",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": {
+        "amount": 375,
+        "currency": ""
+      },
+      "expect": {
+        "paid": 0,
+        "owedBack": 0,
+        "owed": 100,
+        "heldFor": "currency"
+      }
+    },
+    {
+      "name": "Tamara did not say how much, only authorised: held",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tamara",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "authorised"
+      },
+      "received": null,
+      "expect": {
+        "paid": 0,
+        "owedBack": 0,
+        "owed": 100,
+        "heldFor": "amount"
+      }
+    },
+    {
+      "name": "Tamara did not say how much, but took all of it: the asked amount",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tamara",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "fully_captured"
+      },
+      "received": null,
+      "expect": {
+        "paid": 100,
+        "owedBack": 0,
+        "owed": 0
+      }
+    },
+    {
+      "name": "Tabby did not say how much: held, for a payment closed with nothing captured is closed too",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tabby",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "CLOSED"
+      },
+      "received": null,
+      "expect": {
+        "paid": 0,
+        "owedBack": 0,
+        "owed": 100,
+        "heldFor": "amount"
+      }
+    },
+    {
+      "name": "a part captured, and an app that does not pass on how much: held",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 0,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01"
+      },
+      "link": {
+        "provider": "tamara",
+        "id": "pay_1",
+        "amount": 100,
+        "currency": "SAR",
+        "askedAmount": 375,
+        "jobCurrency": "USD",
+        "rate": 3.75,
+        "state": "paid",
+        "remoteStatus": "partially_captured"
+      },
+      "expect": {
+        "paid": 0,
+        "owedBack": 0,
+        "owed": 100,
+        "heldFor": "amount"
+      }
+    }
+  ],
+  "refund": [
+    {
+      "name": "all of it: exactly what came in",
+      "link": {
+        "received": {
+          "amount": 125.21,
+          "currency": "SAR"
+        },
+        "recordedAmount": 33.33,
+        "recordedRate": 3.7567
+      },
+      "amount": 33.33,
+      "expect": {
+        "amount": 125.21,
+        "currency": "SAR"
+      }
+    },
+    {
+      "name": "part of it",
+      "link": {
+        "received": {
+          "amount": 375,
+          "currency": "SAR"
+        },
+        "recordedAmount": 100,
+        "recordedRate": 3.75
+      },
+      "amount": 20,
+      "expect": {
+        "amount": 75,
+        "currency": "SAR"
+      }
+    },
+    {
+      "name": "the same currency: nothing to say",
+      "link": {
+        "received": {
+          "amount": 375,
+          "currency": "SAR"
+        },
+        "recordedAmount": 375,
+        "recordedRate": 1
+      },
+      "amount": 20,
+      "expect": null
+    }
+  ],
+  "bare": [
+    {
+      "name": "100 SAR booked as 100 USD",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 100,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "bnplLinks": [
+          {
+            "provider": "tabby",
+            "id": "pay_1",
+            "amount": 100,
+            "currency": "SAR",
+            "state": "paid",
+            "remoteStatus": "CLOSED",
+            "recordedAt": "2026-12-02",
+            "recordedAmount": 100
+          }
+        ]
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "expect": [
+        {
+          "got": {
+            "amount": 100,
+            "currency": "SAR"
+          },
+          "booked": {
+            "amount": 100,
+            "currency": "USD"
+          },
+          "worth": 26.67
+        }
+      ]
+    },
+    {
+      "name": "without a saved rate its worth is not known",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "paidAmount": 100,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "bnplLinks": [
+          {
+            "provider": "tabby",
+            "id": "pay_1",
+            "amount": 100,
+            "currency": "SAR",
+            "state": "paid",
+            "remoteStatus": "CLOSED",
+            "recordedAt": "2026-12-02",
+            "recordedAmount": 100
+          }
+        ]
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "expect": [
+        {
+          "got": {
+            "amount": 100,
+            "currency": "SAR"
+          },
+          "booked": {
+            "amount": 100,
+            "currency": "USD"
+          },
+          "worth": null
+        }
+      ]
+    },
+    {
+      "name": "checked by the shop",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 100,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "bnplLinks": [
+          {
+            "provider": "tabby",
+            "id": "pay_1",
+            "amount": 100,
+            "currency": "SAR",
+            "state": "paid",
+            "remoteStatus": "CLOSED",
+            "recordedAt": "2026-12-02",
+            "recordedAmount": 100,
+            "reviewedAt": "2026-12-24"
+          }
+        ]
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "expect": []
+    },
+    {
+      "name": "the job in the shop's currency",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "SAR",
+        "fxRate": 1,
+        "paidAmount": 100,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "bnplLinks": [
+          {
+            "provider": "tabby",
+            "id": "pay_1",
+            "amount": 100,
+            "currency": "SAR",
+            "state": "paid",
+            "remoteStatus": "CLOSED",
+            "recordedAt": "2026-12-02",
+            "recordedAmount": 100
+          }
+        ]
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "expect": []
+    },
+    {
+      "name": "booked by this version",
+      "job": {
+        "id": "J",
+        "price": 100,
+        "currency": "USD",
+        "fxRate": 3.75,
+        "paidAmount": 26.67,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-12-01",
+        "bnplLinks": [
+          {
+            "provider": "tabby",
+            "id": "pay_1",
+            "amount": 100,
+            "currency": "SAR",
+            "state": "paid",
+            "remoteStatus": "CLOSED",
+            "recordedAt": "2026-12-24",
+            "recordedAmount": 26.67,
+            "recordedRate": 3.75,
+            "received": {
+              "amount": 100,
+              "currency": "SAR"
+            }
+          }
+        ]
+      },
+      "settings": {
+        "currency": "SAR",
+        "bnpl": {
+          "tabby": {
+            "currency": "SAR"
+          },
+          "tamara": {
+            "currency": "SAR"
+          }
+        }
+      },
+      "expect": []
+    }
+  ]
+}

@@ -54,6 +54,20 @@ enum QcFailPhone {
     struct Done: Equatable {
         var reprintId: String?
         var notes: [String]
+        /// The failure is saved and the reprint asked for was not made: these
+        /// parts have no cost to price it from. The sheet asks first
+        /// (`reprintUncosted`), so only when it could not foresee it.
+        var uncosted: [String] = []
+
+        /// What to say about it, or nil. It stays until read, unlike `notes`.
+        var unmade: String? {
+            uncosted.isEmpty ? nil : L10n.format("qcfail.saved_no_reprint", QcFailPhone.list(uncosted))
+        }
+    }
+
+    /// Part names in a sentence, in the app's language.
+    static func list(_ names: [String]) -> String {
+        names.map(PrintedOutside.isolated).formatted(.list(type: .and).locale(L10n.locale))
     }
 
     /// The true cost of the failure, as the waste row will carry it.
@@ -74,6 +88,9 @@ enum QcFailPhone {
         var currency: String?
         /// The job's price, for the subject line ("Acme · S-1042 · 164.04 SAR").
         var price: Double?
+        /// What `price` is in: the job's own currency. The true cost is the shop's.
+        var priceCurrency: String?
+        var pricePlaces = 2
         /// Sent to the computer that holds the book (`POST /api/orders/:id/qc-fail`,
         /// QF·7): with QC on, Scrap only, since a reprint is a new priced job
         /// that the computer makes.
@@ -110,13 +127,19 @@ enum QcFailPhone {
         }
         let currency: String? = { if case .string(let c)? = settings["currency"], !c.isEmpty { return c }; return nil }()
         var price: Double?
+        var priceCurrency = currency, pricePlaces = 2
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
         if case .array(let jobs)? = store["printLog"] {
             for case .object(let o) in jobs where o["id"] == .string(orderId) {
                 if case .number(let p)? = o["price"], p.isFinite { price = p }
+                priceCurrency = BookWriter.jobCurrency(order: o, settings: settings, clients: clients)
+                pricePlaces = BookWriter.moneyPlaces(order: o, settings: settings, clients: clients)
             }
         }
         return State(reprintFlow: qc["enabled"] == .bool(true), inspectors: people,
-                     requireInspector: qc["requireInspector"] == .bool(true), currency: currency, price: price)
+                     requireInspector: qc["requireInspector"] == .bool(true), currency: currency, price: price,
+                     priceCurrency: priceCurrency, pricePlaces: pricePlaces)
     }
 
     /// Why this failure may not be written on `store`, as a string key; nil
@@ -169,7 +192,7 @@ enum QcFailPhone {
 
 extension KhaytAPIClient {
     #if DEBUG
-    /// `-KhaytQcFailShot on|off|required|route` with the sample shop: QC switched on
+    /// `-KhaytQcFailShot on|off|required|route|uncosted` with the sample shop: QC switched on
     /// or off (or an inspector required, or QF·7's Scrap only by the route), Sara on the staff, and the QC job's
     /// page opens the sheet filled as the frames are (531:3), for the
     /// screenshots. Debug builds only.
@@ -263,6 +286,23 @@ extension KhaytAPIClient {
         return QcFailPhone.cost(of: row)
     }
 
+    /// The parts a reprint the customer pays for has no cost for, by name, asked
+    /// of the shared rule before anything is written. None: it can be priced.
+    func reprintUncosted(orderId: String) async -> [String] {
+        #if DEBUG
+        if Self.debugQcFailShotMode == "uncosted" { return [Self.debugArabic ? "الخطّاف" : "Hook"] }
+        #endif
+        guard let book = writableBook, let reader, let store = try? book.read(),
+              case .array(let jobs)? = store["printLog"],
+              let job = jobs.first(where: { if case .object(let o) = $0 { return o["id"] == .string(orderId) }; return false }),
+              let engine = try? await reader.sharedEngine() else { return [] }
+        func rows(_ key: String) -> [JSONValue] { if case .array(let r)? = store[key] { return r }; return [] }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = store["settings"] { settings = s }
+        return (try? await engine.reprintUncosted(job, settings: settings, inventory: rows("inventory"),
+                                                  consumables: rows("consumables"))) ?? []
+    }
+
     /// Record the failure. `next`: `.scrap` or `.reprint(cost:)` with QC on;
     /// nil with QC off, when the job goes back to Pending in the same write.
     /// Returns the reprint's id when one was made, and what the move said.
@@ -307,7 +347,8 @@ extension KhaytAPIClient {
             if try book.swap(from: store, to: copy, as: BookEdit(.qcFailure, orderId)) {
                 await refreshPendingCount()
                 await deliverPending()
-                return QcFailPhone.Done(reprintId: made.reprintId, notes: notices.map(BookWriter.sentence(for:)))
+                return QcFailPhone.Done(reprintId: made.reprintId, notes: notices.map(BookWriter.sentence(for:)),
+                                        uncosted: made.reprintUncosted)
             }
         }
         throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")

@@ -594,6 +594,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (navOpBtn) navOpBtn.style.display = settings.operatorLockEnabled ? 'inline-flex' : 'none';
 
   initAppShell();
+  if (typeof maybeShowZatcaOffNotice === 'function') maybeShowZatcaOffNotice().catch((e) => console.error('ZATCA notice:', e));
   // Tracking pages a full customer erase is still taking down: at launch, then
   // every ten minutes, until the cloud has said yes to each (clients.js).
   if (typeof runPortalTakedowns === 'function') {
@@ -603,6 +604,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Feature 2 (new batch): Start live printer polling for connected machines
   const apiMachines = activeMachines().filter(m => m.printerApi?.type && m.printerApi.type !== 'none');
+  if (typeof notePrinterPolling === 'function') notePrinterPolling();
   if (apiMachines.length > 0 && window.hubAPI?.startPrinterPolling) {
     window.hubAPI.startPrinterPolling(apiMachines).then(cache => {
       machineStatusCache = cache || {};

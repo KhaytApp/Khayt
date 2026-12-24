@@ -1,0 +1,490 @@
+{
+ "about": "lib/product-price.js jobPrice(products, fx): `add` names the products put into an empty job, one for each piece. want.typed: the price typed for the job, in its own currency (null: none, cost plus margin). price, currency, source: the job of lib/order-new.js. subtotal and total: its tax at `settings` with the case's own on top. Written by scripts/write-product-job-price-vectors.js; do not edit by hand.",
+ "settings": {
+  "currency": "SAR",
+  "defaultMargin": 30,
+  "exchangeRates": {
+   "USD": 3.75
+  },
+  "enableVat": true,
+  "vatRate": 15
+ },
+ "cases": [
+  {
+   "why": "one piece",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "want": {
+    "typed": 50,
+    "price": 50,
+    "source": "override",
+    "subtotal": 43.48,
+    "total": 50
+   }
+  },
+  {
+   "why": "two pieces: twice the price",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A",
+    "A"
+   ],
+   "want": {
+    "typed": 100,
+    "price": 100,
+    "source": "override",
+    "subtotal": 86.96,
+    "total": 100
+   }
+  },
+  {
+   "why": "a part printed three times for one piece: still one price",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 3,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "want": {
+    "typed": 50,
+    "price": 50,
+    "source": "override",
+    "subtotal": 43.48,
+    "total": 50
+   }
+  },
+  {
+   "why": "two products add up",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    },
+    {
+     "id": "B",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 20.5
+    }
+   ],
+   "add": [
+    "A",
+    "B"
+   ],
+   "want": {
+    "typed": 70.5,
+    "price": 70.5,
+    "source": "override",
+    "subtotal": 61.3,
+    "total": 70.5
+   }
+  },
+  {
+   "why": "one of them without a typed price: worked out",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    },
+    {
+     "id": "C",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ]
+    }
+   ],
+   "add": [
+    "A",
+    "C"
+   ],
+   "want": {
+    "typed": null,
+    "price": 224.66,
+    "source": "base",
+    "subtotal": 195.36,
+    "total": 224.66
+   }
+  },
+  {
+   "why": "no typed price: worked out",
+   "products": [
+    {
+     "id": "C",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ]
+    }
+   ],
+   "add": [
+    "C"
+   ],
+   "want": {
+    "typed": null,
+    "price": 112.33,
+    "source": "base",
+    "subtotal": 97.68,
+    "total": 112.33
+   }
+  },
+  {
+   "why": "a typed 0",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 0
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "want": {
+    "typed": 0,
+    "price": 0,
+    "source": "override",
+    "subtotal": 0,
+    "total": 0
+   }
+  },
+  {
+   "why": "the job in dollars",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "currency": "USD",
+   "want": {
+    "typed": 13.33,
+    "price": 13.33,
+    "currency": "USD",
+    "source": "override",
+    "subtotal": 11.59,
+    "total": 13.33
+   }
+  },
+  {
+   "why": "a customer kept in dollars",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "clientId": "CL",
+   "clients": [
+    {
+     "id": "CL",
+     "nameEn": "Ann",
+     "currency": "USD"
+    }
+   ],
+   "want": {
+    "typed": 13.33,
+    "price": 13.33,
+    "currency": "USD",
+    "source": "override",
+    "subtotal": 11.59,
+    "total": 13.33
+   }
+  },
+  {
+   "why": "VAT is in the price",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "settings": {
+    "tax": {
+     "mode": "inclusive",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "want": {
+    "typed": 50,
+    "price": 50,
+    "source": "override",
+    "subtotal": 43.48,
+    "total": 50
+   }
+  },
+  {
+   "why": "VAT is added to the price",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "settings": {
+    "tax": {
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "want": {
+    "typed": 50,
+    "price": 50,
+    "source": "override",
+    "subtotal": 50,
+    "total": 57.5
+   }
+  },
+  {
+   "why": "no VAT",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "settings": {
+    "enableVat": false
+   },
+   "want": {
+    "typed": 50,
+    "price": 50,
+    "source": "override",
+    "subtotal": 50,
+    "total": 50
+   }
+  },
+  {
+   "why": "a discount and shipping do not move a typed price",
+   "products": [
+    {
+     "id": "A",
+     "parts": [
+      {
+       "name": "Lantern",
+       "printFileId": "PF1",
+       "qty": 1,
+       "printWeight": 100,
+       "printTime": 2,
+       "spoolCost": 90,
+       "spoolWeight": 1000,
+       "wearRate": 1
+      }
+     ],
+     "priceOverride": 50
+    }
+   ],
+   "add": [
+    "A"
+   ],
+   "discountPct": 10,
+   "shippingCost": 20,
+   "want": {
+    "typed": 50,
+    "price": 50,
+    "source": "override",
+    "subtotal": 43.48,
+    "total": 50
+   }
+  }
+ ]
+}

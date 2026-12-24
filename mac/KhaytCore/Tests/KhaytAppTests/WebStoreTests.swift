@@ -286,10 +286,31 @@ struct WebStoreTests {
         let sheet = try QuoteSheetStatusTests.source("ProductSheet.swift")
         #expect(sheet.contains("$draft.onWebStore"))
         #expect(sheet.contains("$draft.category"))
-        let words = try QuoteSheetStatusTests.source("Words.swift")
-        for issue in ["no_price", "no_photo", "no_description", "no_category", "second_language", "file_name"] {
-            #expect(words.contains("\"mac.ws_issue_\(issue)\""), "\(issue) has no words")
+        // The keys come from the rule itself: a list typed here missed two of them (#3581).
+        let repo = (0..<5).reduce(URL(filePath: #filePath)) { u, _ in u.deletingLastPathComponent() }
+        let rule = try String(contentsOf: repo.appending(path: "lib/storefront-catalog.js"), encoding: .utf8)
+        let keys = Set(rule.matches(of: /issues\.push\('([a-z_]+)'\)/).map { String($0.1) })
+        #expect(keys.isSuperset(of: ["no_price", "zero_unconfirmed", "labour_only"]))
+        let words = Words()
+        for lang in ["en", "ar", "de"] {
+            await words.load(lang, engine: engine)
+            for key in keys.map(WebStoreSheet.issueKey) + ["store.zero_out"] {
+                #expect(words.callIt(key) != key, "\(lang): \(key) has no words")
+            }
         }
+    }
+
+    @Test("a product at 0 nobody confirmed is counted, and read before the rest")
+    func leavingIsReadFirst() async throws {
+        let engine = try KhaytEngine()
+        let review = try await engine.storefrontReview(
+            products: [.object(["id": .string("A"), "nameEn": .string("Lamp"), "price": .number(20)]),
+                       .object(["id": .string("Z"), "nameEn": .string("Vase"), "price": .number(0)]),
+                       .object(["id": .string("F"), "nameEn": .string("Gift"), "price": .number(0), "priceOverride": .number(0)])],
+            settings: .object([:]), lang: "en")
+        #expect(review.held == 1, "a typed 0 is a price")
+        #expect(review.leavingFirst.first?.id == "Z")
+        #expect(review.leavingFirst.count == review.listings.count)
     }
 
 

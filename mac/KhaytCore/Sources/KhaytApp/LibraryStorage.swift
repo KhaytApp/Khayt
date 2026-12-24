@@ -777,10 +777,13 @@ extension Shop {
         let size: Int
         let designer: String?
         let licence: String?
+        /// The file's own date when it was read (`contentDate`).
+        var mtimeMs: Double? = nil
     }
 
     static func readDownloaded(file: URL, pictures: URL?, engine: KhaytEngine) async throws -> DownloadedRead {
         let ext = file.pathExtension.lowercased()
+        let dated = await LibraryImport.offMain { Shop.linkedStat(file.path)?.mtimeMs } ?? nil
         let hash = await LibraryImport.offMain { try? LibraryImport.contentHash(of: file) } ?? nil
         // NOT READ, NOTHING WRITTEN. A drive that is offline, or refuses the
         // download, fails the read — and writing anyway took `indexedOnline`
@@ -795,7 +798,8 @@ extension Shop {
         return DownloadedRead(hash: hash, key: a.key, reader: a.reader, colours: a.colours, swapCount: a.swapCount,
                               coloursReader: a.coloursReader, swapsKnown: a.swapsKnown, thumbFile: a.thumbFile, parsed: a.parsed, size: a.size,
                               designer: a.provenance?.designer,
-                              licence: a.provenance.flatMap { ModelLicence.fromFile($0.licence)?.id })
+                              licence: a.provenance.flatMap { ModelLicence.fromFile($0.licence)?.id },
+                              mtimeMs: dated)
     }
 
     /// The reads, written onto their records. Returns, by record id, the
@@ -835,6 +839,9 @@ extension Shop {
             if empty("parsed") { o["parsed"] = .object(read.parsed) }
             if empty("source"), let designer = read.designer { o["source"] = .string(designer) }
             if empty("licence"), let licence = read.licence { o["licence"] = .string(licence) }
+            if case .string(let at)? = o["externalPath"], !at.isEmpty {
+                Self.saidByFile(&o, designer: read.designer, licence: read.licence, mtimeMs: read.mtimeMs)
+            }
             if case .object(var sf)? = o["sourceFile"] { sf["size"] = .number(Double(read.size)); o["sourceFile"] = .object(sf) }
             // Read now: no longer a record of what the drive listed.
             o.removeValue(forKey: "indexedOnline")

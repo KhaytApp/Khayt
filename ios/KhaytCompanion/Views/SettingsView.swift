@@ -688,7 +688,7 @@ struct SettingsMacPage: View {
         .confirmationDialog(L10n.tr("settings.unpair.title"), isPresented: $confirmUnpair, titleVisibility: .visible) {
             Button(Self.signOutLabel(unsent: unsentAtSignOut), role: .destructive) { api.unpair() }
         } message: {
-            Text(Self.signOutMessage(unsent: unsentAtSignOut, held: api.heldAtSignOut))
+            Text(Self.signOutMessage(unsent: unsentAtSignOut, held: api.heldAtSignOut) + api.moneyListedLine)
         }
         #if DEBUG
         .onAppear {
@@ -966,7 +966,7 @@ struct SettingsCloudPage: View {
         .confirmationDialog(L10n.tr("cloud.leave.title"), isPresented: $confirmLeave, titleVisibility: .visible) {
             Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud(saidItWipes: true) }
         } message: {
-            Text(Self.leaveMessage(unsent: unsentAtLeave, held: api.heldAtSignOut))
+            Text(Self.leaveMessage(unsent: unsentAtLeave, held: api.heldAtSignOut) + api.moneyListedLine)
         }
         #if DEBUG
         .onAppear {

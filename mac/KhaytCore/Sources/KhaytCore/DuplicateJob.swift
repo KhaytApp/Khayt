@@ -164,7 +164,10 @@ public enum DuplicateJob {
     public static func jobInput(_ order: JSONValue, book: Book, money: Money) async throws -> [String: JSONValue] {
         let o = object(order) ?? [:]
         // 1. Back into the shop's currency, at today's rate.
-        let shop = try await money.inShopCurrency(.object(o), book.settings)
+        // A damaged entry in `parts` is no part: it was copied as one, costed at labour alone.
+        var clean = o
+        clean["parts"] = .array(rows(o["parts"]).filter { object($0) != nil })
+        let shop = try await money.inShopCurrency(.object(clean), book.settings)
         var source = o
         source["shippingCost"] = shop["shippingCost"] ?? .null
         source["extraLines"] = .array(rows(shop["extraLines"]))
@@ -307,6 +310,14 @@ public enum DuplicateJob {
         guard !rows(input["parts"]).isEmpty else {
             return Outcome(status: 409, body: .object(["error": .string("A job with no parts cannot be priced again"),
                                                        "code": .string("no_parts")]),
+                           order: nil, settings: nil, input: input)
+        }
+        // Nor one whose parts say nothing to price it from: the copy would open at 0, at
+        // labour alone, or below what the original's cost made it.
+        if let refused = PartFigures.copyRefusal(original, costed: rows(input["parts"])) {
+            return Outcome(status: 409, body: .object(["error": .string("These parts have no cost to price a copy from"),
+                                                       "code": .string("parts_uncosted"),
+                                                       "parts": .array(refused.parts.map(JSONValue.string))]),
                            order: nil, settings: nil, input: input)
         }
         let full = input

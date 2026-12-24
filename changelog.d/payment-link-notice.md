@@ -1,0 +1,1 @@
+- **Tabby and Tamara: Khayt says when a payment link leaves something for you to do.** The job and the dashboard say when a part was collected by hand and the payment is still open at Tabby, when only a part was collected and recorded (or a part was refunded), and when a customer had started paying but the link wasn't finished in 30 days. "I've taken care of it" removes the line.

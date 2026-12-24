@@ -38,6 +38,10 @@ struct QcFailSheet: View {
         self.start = start
     }
     @State private var reprintCost = "shop"
+    /// The parts a reprint the customer pays for has no cost for.
+    @State private var uncosted: [String] = []
+    /// Such a reprint would be refused: the shop pays, or it waits.
+    private var reprintWaits: Bool { reprintCost != "shop" && !uncosted.isEmpty }
     @State private var cost: QcFailPhone.Cost?
     @State private var busy = false
     /// What it opened on is in place: the unsaved-changes baseline.
@@ -82,8 +86,15 @@ struct QcFailSheet: View {
                                   ready: started, cancel: "common.cancel")
             // The cost follows what is typed: the grams change the filament line.
             .task(id: form) { cost = await api.previewQcFailure(orderId: order.id, form: form) }
+            .task(id: reprintCost) {
+                guard state.offersReprint else { return }
+                uncosted = await api.reprintUncosted(orderId: order.id)
+            }
             .onAppear {
                 defer { started = true }
+                #if DEBUG
+                if KhaytAPIClient.debugQcFailShotMode == "uncosted" { reprintCost = "billable" }
+                #endif
                 guard let start else { return }
                 form = start
                 grams = start.grams > 0 ? String(format: "%g", start.grams) : ""
@@ -109,7 +120,7 @@ struct QcFailSheet: View {
         var parts: [String] = []
         if let c = order.client?.trimmingCharacters(in: .whitespaces), !c.isEmpty { parts.append(c) }
         parts.append(order.reference)
-        if let p = state.price { parts.append(Money.text(p, state.currency)) }
+        if let p = state.price { parts.append(Money.text(p, state.priceCurrency, places: state.pricePlaces)) }
         return parts.joined(separator: " · ")
     }
 
@@ -229,6 +240,10 @@ struct QcFailSheet: View {
             Text(L10n.tr("qcfail.who_pays")).font(.khayt(15, relativeTo: .body)).foregroundStyle(KhaytDesign.ink)
             radio("shop", "qcfail.cost_shop")
             radio("billable", "qcfail.cost_billable")
+            if reprintWaits {
+                V2Note(text: L10n.format("qcfail.no_part_cost", QcFailPhone.list(uncosted)),
+                       tone: KhaytDesign.attention, symbol: "exclamationmark.circle")
+            }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,7 +280,7 @@ struct QcFailSheet: View {
     private var buttons: some View {
         if state.reprintFlow {
             if state.offersReprint {
-                V2PrimaryButton(title: L10n.tr("qcfail.reprint"), busy: busy, disabled: missing) {
+                V2PrimaryButton(title: L10n.tr("qcfail.reprint"), busy: busy, disabled: missing || reprintWaits) {
                     Task { await commit(.reprint(cost: reprintCost)) }
                 }
             }

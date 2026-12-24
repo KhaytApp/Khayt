@@ -971,6 +971,8 @@
 "invoice.refused.cancelled" = "Ein stornierter Auftrag hat keine Rechnung.";
 "invoice.refused.not_numbered" = "Diese Rechnung bekommt ihre Nummer vom Computer des Shops, sobald er diesen Auftrag hat. Teile oder drucke sie danach.";
 "invoice.refused.failed" = "Die Rechnung konnte nicht erstellt werden. Versuche es erneut oder öffne sie auf dem Mac oder PC.";
+"invoice.qr_not_kept" = "Der Steuer-QR-Code konnte nicht beim Auftrag gespeichert werden. Eine spätere Kopie kann einen anderen tragen.";
+"invoice.qr_customer_missing" = "Der Kunde dieses Auftrags ist noch nicht auf diesem iPhone, daher kann der Steuer-QR-Code hier nicht erstellt werden. Öffne die Rechnung auf dem Computer der Werkstatt.";
 
 "api.request_failed" = "Anfrage fehlgeschlagen (HTTP %lld)";
 "order.untitled" = "Anfrage %@";
@@ -1475,6 +1477,8 @@
 "qcfail.reprint_on_computer" = "Das wird auf dem Computer erfasst, der das Buch führt. Ein Neudruck ist ein neuer Auftrag mit eigenem Preis, also lege ihn dort an.";
 "qcfail.too_heavy" = "Das ist mehr Filament, als dieser Druck verbraucht haben kann. Gib höchstens %@ g ein.";
 "qcfail.inspector_gone" = "Dieser Prüfer ist nicht mehr im Team. Wähl jemand anderen aus.";
+"qcfail.no_part_cost" = "Für %@ gibt es keine Kosten, deshalb hat ein Nachdruck auf Kosten des Kunden noch keinen Preis. Lass die Werkstatt zahlen, oder tippe auf „Verwerfen“, um den Fehler zu speichern, und lege den Nachdruck später am Computer der Werkstatt an. Dort kannst du einen Preis eingeben.";
+"qcfail.saved_no_reprint" = "Der Fehler ist gespeichert, aber es wurde kein Nachdruck angelegt: Für %@ gibt es keine Kosten. Lege ihn am Computer der Werkstatt an. Dort kannst du einen Preis eingeben.";
 "job.handover_q" = "Wie hat %@ es bekommen?";
 "job.handover_q.nobody" = "Wie hat der Kunde es bekommen?";
 "job.handover_body" = "Übergeben markiert ihn heute als geliefert. Versenden erfasst Versanddienst und Sendungsnummer.";
@@ -2065,6 +2069,7 @@
 "reversal.busy" = "Das iPhone gleicht gerade mit dem Mac ab. Versuche es gleich noch einmal. Nichts wurde geändert.";
 "reversal.undo_failed" = "Der Mac hat es nicht übernommen, und dieses iPhone konnte den Auftrag nicht zurücksetzen. Teile noch nichts: Aktualisiere den Auftrag und prüfe ihn auf dem Mac.";
 "reversal.walk_in" = "Laufkunde";
+"reversal.credit.not_numbered" = "Diese Gutschrift hat noch keine Nummer, und das iPhone konnte ihr gerade keine geben. Deshalb wird sie nicht angezeigt. Schließe diese Seite und öffne sie erneut.";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Melde dich bei Khayt Cloud an, um den Vault der Werkstatt zu sehen.";
@@ -2457,6 +2462,14 @@
 "pay.total_paid_so_far" = "Bisher insgesamt bezahlt";
 "pay.back_to_this_payment" = "Stattdessen neue Zahlung erfassen";
 "pay.over_owed_now" = "Das ist mehr als offen ist (%@).";
+"pay.checking" = "Der Auftrag wird auf dem Computer der Werkstatt geprüft …";
+"pay.checking_slow" = "Der Computer der Werkstatt sendet seine Kopie dieses Auftrags noch. Es wurde nichts verbucht. Versuche es gleich noch einmal.";
+"pay.payment_not_kept" = "Nicht gespeichert: Zahlung von %1$@ zu %2$@. Der Auftrag wurde auf einem anderen Gerät geändert. Prüfe den Auftrag und gib die Zahlung erneut ein, falls sie fehlt.";
+"pay.refund_not_kept" = "Nicht gespeichert: Erstattung von %1$@ zu %2$@. Der Auftrag wurde auf einem anderen Gerät geändert. Prüfe den Auftrag und gib die Erstattung erneut ein, falls sie fehlt.";
+"pay.payment_maybe_twice" = "Bitte prüfen: Zahlung von %1$@ zu %2$@. Der Auftrag zeigt bereits denselben Betrag, Tag und dieselbe Zahlungsart von einem anderen Gerät. Falls es zwei Zahlungen waren, gib deine erneut ein.";
+"pay.refund_maybe_twice" = "Bitte prüfen: Erstattung von %1$@ zu %2$@. Der Auftrag zeigt bereits denselben Betrag, Tag und dieselbe Zahlungsart von einem anderen Gerät. Falls es zwei Erstattungen waren, gib deine erneut ein.";
+"pay.not_kept_listed" = "Zahlungen und Erstattungen, die noch als nicht gespeichert aufgeführt sind: %d. Wenn du fortfährst, verschwinden sie aus dieser Liste. Prüfe zuerst ihre Aufträge.";
+"pay.not_kept_count" = "Zahlungen und Erstattungen, die noch als nicht gespeichert aufgeführt sind: %d. Prüfe zuerst ihre Aufträge.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Anderen Mac wählen";
@@ -2618,3 +2631,4 @@
 "dup.discard.body.quote" = "Sieh zuerst unter Angebote nach. Ist die Kopie dort und du duplizierst erneut, gibt es zwei.";
 "dup.discard.keep" = "Behalten";
 "dup.discard.yes" = "Verwerfen";
+"dup.parts_uncosted" = "Dieser Auftrag lässt sich nicht vom Handy aus kopieren: Für %@ gibt es keine Kosten. Kopiere ihn am Computer. Dort kannst du die Angaben ergänzen oder einen Preis eingeben.";

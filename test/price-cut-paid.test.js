@@ -69,12 +69,12 @@ test('review 7: a payment plan\'s floor is at the currency\'s digits', () => {
 
 test('#3139: the BNPL watch records through recordPaid, keeping what is above the bill as owed back', () => {
   const w = read('renderer/bnpl-watch.js');
-  assert.match(w, /const out = KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),\s*\{ settings, clients: typeof clients !== 'undefined' \? clients : \[\], orders: printLog, overpaidWrites: true \}\);/);
+  assert.match(w, /const out = KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),\s*\{ settings, clients: typeof clients !== 'undefined' \? clients : \[\], orders: printLog, overpaidWrites: true, received: r\.received \}\);/);
   assert.match(w, /if \(out\.overpaid > 0\) toast\(t\('pay\.overpaid'/);
   assert.doesNotMatch(w, /recordPayment\(order,\s*KhaytBnplConfirm\.paymentFor/, 'the old path that cut the excess is gone');
   const B = require('../lib/bnpl-confirm.js');
   const job = { id: 'J', price: 1000, paidAmount: 0, paidGross: true, status: 'completed', date: '2026-12-01' };
-  const out = B.recordPaid(job, { provider: 'tamara', id: 'ord_1', amount: 1150 }, '2026-12-08', { settings: { currency: 'SAR' }, orders: [job], overpaidWrites: true });
+  const out = B.recordPaid(job, { provider: 'tamara', id: 'ord_1', amount: 1150, currency: 'SAR' }, '2026-12-08', { settings: { currency: 'SAR' }, orders: [job], overpaidWrites: true });
   assert.equal(job.paidAmount, 1000);
   assert.equal(out.overpaid, 150);
   assert.equal(P.owedBackOf(job, [job], { settings: { currency: 'SAR' } }), 150);
@@ -102,7 +102,7 @@ test('#3141 review: the same link confirmed on two computers converges, and a sy
 
 test('#3141 review: a job already paid in full moves no money and tells the shop, in every language', () => {
   const w = read('renderer/bnpl-watch.js');
-  assert.match(w, /if \(out\.unapplied\) toast\(t\('bnpl\.already_paid', \{ service:/);
+  assert.match(w, /else if \(out\.unapplied\) toast\(t\('bnpl\.already_paid', said\)/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
     const v = g.KhaytLocales[l]['bnpl.already_paid'];
@@ -135,13 +135,16 @@ test('#3141 re-check: a held payment is a lasting review item: the job page, the
   }
 });
 
-test('#3141 re-check: a link with no currency is worked to the job\'s currency, not two places', () => {
+test('#3141 re-check: a payment in the job\'s own currency is worked to its places, not two; one with no currency is held', () => {
   require('../lib/order-money.js');
   const B = require('../lib/bnpl-confirm.js');
   const job = { id: 'K', price: 10, currency: 'KWD', paidAmount: 0, paidGross: true, status: 'completed', date: '2026-12-01',
-    bnplLinks: [{ provider: 'tabby', id: 'pay_k', amount: 10.345, state: 'open' }] };
+    bnplLinks: [{ provider: 'tabby', id: 'pay_k', amount: 10.345, currency: 'KWD', state: 'open' }] };
   B.recordPaid(job, job.bnplLinks[0], '2026-12-08', { settings: { currency: 'KWD' }, orders: [job], overpaidWrites: true });
   assert.equal(P.owedBackOf(job, [job], { settings: { currency: 'KWD' } }), 0.345);
+  const bare = { id: 'B', price: 10, currency: 'KWD', paidAmount: 0, bnplLinks: [{ provider: 'tabby', id: 'pay_b', amount: 10, state: 'open' }] };
+  assert.equal(B.recordPaid(bare, bare.bnplLinks[0], '2026-12-08', { settings: { currency: 'KWD' }, orders: [bare], overpaidWrites: true }).heldFor, 'currency');
+  assert.equal(bare.paidAmount, 0, 'never guessed');
 });
 
 test('#3141 re-check: confirming or applying a Tabby/Tamara payment never lowers what the job holds, and loses nothing', () => {

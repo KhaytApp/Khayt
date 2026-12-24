@@ -971,6 +971,8 @@
 "invoice.refused.cancelled" = "İptal edilen işin faturası olmaz.";
 "invoice.refused.not_numbered" = "Bu fatura, dükkânın bilgisayarı bu işi aldığında numarasını alır. Sonra paylaşın veya yazdırın.";
 "invoice.refused.failed" = "Fatura oluşturulamadı. Yeniden deneyin veya Mac ya da PC’de açın.";
+"invoice.qr_not_kept" = "Vergi QR kodu bu işe kaydedilemedi. Sonraki bir kopyada farklı bir kod olabilir.";
+"invoice.qr_customer_missing" = "Bu işin müşterisi henüz bu iPhone'da yok, bu yüzden vergi QR kodu burada oluşturulamıyor. Faturayı atölyenin bilgisayarında açın.";
 
 "api.request_failed" = "İstek başarısız (HTTP %lld)";
 "order.untitled" = "Talep %@";
@@ -1475,6 +1477,8 @@
 "qcfail.reprint_on_computer" = "Bu, defteri tutan bilgisayarda kaydedilir. Yeniden baskı kendi fiyatı olan yeni bir iştir, onu orada oluşturun.";
 "qcfail.too_heavy" = "Bu, bu baskının kullanabileceğinden fazla filament. En fazla %@ g girin.";
 "qcfail.inspector_gone" = "Bu denetçi artık ekipte değil. Başka birini seçin.";
+"qcfail.no_part_cost" = "%@ için maliyet yok, bu yüzden müşterinin ödeyeceği yeniden baskının henüz fiyatı yok. Atölye ödesin ya da hatayı kaydetmek için “Hurdaya ayır”a dokunun ve yeniden baskıyı daha sonra atölyenin bilgisayarında oluşturun; orada fiyat yazabilirsiniz.";
+"qcfail.saved_no_reprint" = "Hata kaydedildi ama yeniden baskı oluşturulmadı: %@ için maliyet yok. Atölyenin bilgisayarında oluşturun; orada fiyat yazabilirsiniz.";
 "job.handover_q" = "%@ nasıl teslim aldı?";
 "job.handover_q.nobody" = "Müşteri nasıl teslim aldı?";
 "job.handover_body" = "Teslim edildi, bugün teslim edildi olarak işaretler. Gönder, kargo firmasını ve takip numarasını kaydeder.";
@@ -2065,6 +2069,7 @@
 "reversal.busy" = "Telefon Mac ile eşitleniyor. Birazdan yeniden deneyin. Hiçbir şey değişmedi.";
 "reversal.undo_failed" = "Mac bunu almadı ve bu telefon işi eski haline getiremedi. Henüz hiçbir şey paylaşmayın: işi yenileyin ve Mac’te kontrol edin.";
 "reversal.walk_in" = "Gelen müşteri";
+"reversal.credit.not_numbered" = "Bu alacak dekontunun henüz numarası yok ve telefon şu anda numara veremedi, bu yüzden gösterilmiyor. Bu sayfayı kapatıp yeniden açın.";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Atölyenin Vault'unu görmek için Khayt Cloud'da oturum açın.";
@@ -2457,6 +2462,14 @@
 "pay.total_paid_so_far" = "Şimdiye kadar ödenen toplam";
 "pay.back_to_this_payment" = "Bunun yerine yeni ödeme kaydet";
 "pay.over_owed_now" = "Bu, borçtan fazla (%@).";
+"pay.checking" = "İş, atölyenin bilgisayarında kontrol ediliyor…";
+"pay.checking_slow" = "Atölyenin bilgisayarı bu işin kopyasını hâlâ gönderiyor. Hiçbir şey kaydedilmedi. Birazdan yeniden deneyin.";
+"pay.payment_not_kept" = "Kaydedilmedi: %2$@ için %1$@ tutarındaki ödeme. İş başka bir cihazda değişmişti. İşi kontrol edin; ödeme yoksa yeniden girin.";
+"pay.refund_not_kept" = "Kaydedilmedi: %2$@ için %1$@ tutarındaki iade. İş başka bir cihazda değişmişti. İşi kontrol edin; iade yoksa yeniden girin.";
+"pay.payment_maybe_twice" = "Kontrol edin: %2$@ için %1$@ tutarındaki ödeme. İş, başka bir cihazdan aynı tutarı, günü ve yöntemi zaten gösteriyor. Bunlar iki ayrı ödemeyse sizinkini yeniden girin.";
+"pay.refund_maybe_twice" = "Kontrol edin: %2$@ için %1$@ tutarındaki iade. İş, başka bir cihazdan aynı tutarı, günü ve yöntemi zaten gösteriyor. Bunlar iki ayrı iadeyse sizinkini yeniden girin.";
+"pay.not_kept_listed" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Devam etmek bunları listeden kaldırır. Önce işlerini kontrol edin.";
+"pay.not_kept_count" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Önce işlerini kontrol edin.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Başka bir Mac seç";
@@ -2618,3 +2631,4 @@
 "dup.discard.body.quote" = "Önce Teklifler'e bakın. Kopya oradaysa ve yeniden çoğaltırsanız iki tane olur.";
 "dup.discard.keep" = "Tut";
 "dup.discard.yes" = "Yok say";
+"dup.parts_uncosted" = "Bu iş telefondan kopyalanamaz: %@ için maliyet yok. Bilgisayarda kopyalayın; orada rakamları ekleyebilir ya da fiyat yazabilirsiniz.";

@@ -83,10 +83,10 @@ test('a EUR job saved today puts its riyal value in tags 4 and 5', () => {
   assert.equal(back.receipt.vatAmount, 15);
 });
 
-test('both apps build the QR from qrAmounts, not from the job-currency figures', () => {
+test('both apps build the QR from riyals, not from the job-currency figures', () => {
   const inv = read('renderer/invoicing.js');
-  assert.match(inv, /ZatcaQr\(\)\.qrAmounts\(order, S, \{ total: _tax\.total, vatAmount: vatAmt \}\)/);
-  assert.match(inv, /total: fmtMoney\(qrMoney\.total\), vatAmount: fmtMoney\(qrMoney\.vatAmount\)/);
+  // The desktop through lib/zatca-qr.js invoiceQr (test/invoice-qr.test.js), which asks qrAmounts.
+  assert.match(inv, /ZatcaQr\(\)\.invoiceQr\(order, \{[\s\S]{0,160}total: _tax\.total, vatAmount: vatAmt \}\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/Invoice.swift');
   assert.match(mac, /engine\.zatcaAmounts\(/);
   assert.match(mac, /total: Self\.amount\(total\),\s+vatAmount: Self\.amount\(vat\)\)/);
@@ -212,7 +212,7 @@ test('Phase 2 refuses a job that is not in SAR; SAR passes', () => {
   assert.deepEqual(QR.phase2Currency({ currency: 'EUR', fxRate: 4 }, { currency: 'SAR' }),
     { ok: false, missing: ['inv.qr_phase2_foreign_currency'] });
   const inv = read('renderer/invoicing.js');
-  assert.match(inv, /const z2cur = z2on \? ZatcaQr\(\)\.phase2Currency\(order, S\)/);
+  assert.match(inv, /const z2cur = z2on \? ZatcaQr\(\)\.phase2Currency\(order, S, book\)/);
   // The refusal joins the readiness check that throws before the Phase 2 build.
   const at = inv.indexOf('const z2cur');
   assert.ok(at > 0 && at < inv.indexOf("throw new Error('zatca-qr-not-ready')"));
@@ -225,7 +225,7 @@ test('the reminder, the credit-note reference and the change-price dialog wear t
   assert.match(inv, /<strong>\$\{escapeHtml\(jobRef\(order\)\)\}<\/strong> · \$\{fmtOrderPrice\(order\.price, order\)\}\n/);
   assert.match(inv, /cn\.credit_amount'\)\)\} \(\$\{escapeHtml\(orderCurrencySymbol\(order\)\)\}\)/);
   assert.match(read('renderer/order-flows.js'), /Current Price:<\/strong> \$\{fmtOrderPrice\(order\.price, order\)\}/);
-  assert.match(read('renderer/app-state.js'), /currency: \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
+  assert.match(read('renderer/app-state.js'), /currency: unpriced \? '' : \(typeof orderCurrencySymbol === 'function' \? orderCurrencySymbol\(order\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/WhatsApp.swift');
   assert.match(mac, /"currency": job\.currency\.isEmpty \? currency : job\.currency/);
   assert.match(read('mac/KhaytCore/Sources/KhaytApp/EditJobSheet.swift'),

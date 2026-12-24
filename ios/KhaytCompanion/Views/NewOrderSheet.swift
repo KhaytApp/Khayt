@@ -284,7 +284,7 @@ struct NewOrderSheet: View {
             draft.dueDate = ""
         }
         do {
-            try await api.createOrder(draft, form: form)
+            try await api.createOrder(draft, form: form, priceIn: currency)
             CompanionHaptics.success()
             onCreated()
             dismiss()

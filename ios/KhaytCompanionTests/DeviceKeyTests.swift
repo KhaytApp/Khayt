@@ -705,6 +705,34 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertTrue(s.signedOutByMac)
     }
 
+    /// The owner removes the phone on the Mac, and the shop stays on it (by
+    /// Khayt Cloud, or because a lost payment is listed): the line stays in
+    /// sight until its Done (#3597 D1).
+    func testALostPaymentStaysListedWhenTheMacRemovesThePhone() async throws {
+        for cloud in [true, false] {
+            StubMac.revoked = false
+            let s = pairedSettings()
+            let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+            defer { api.setCloudForTesting(nil); api.forgetNotSaved() }
+            api.forgetNotSaved()
+            api.setCloudForTesting(cloud ? CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                                        dek: Data(repeating: 7, count: 32), role: "owner", seenRev: nil) : nil)
+            _ = await api.enrolDevice(name: "Test iPhone")
+            XCTAssertNotEqual(s.macIdentityKey, "")
+            let made = MoneyMade(id: "m1", key: "printLog/J-1", refund: false, list: "paymentLog", index: 0, amount: 65,
+                                 currency: "SAR", places: 2, day: "2026-12-24", method: "cash", project: "Signage", number: "1042")
+            api.addNotSaved([.init(line: made.line, record: nil, shop: s.macIdentityKey, money: made)])
+            XCTAssertEqual(api.moneyNotKept, made.line)
+            StubMac.revoked = true
+            StubMac.revokeSignature = .genuine
+            do { _ = try await api.lanRequest(path: "/api/queue", method: "GET"); XCTFail("a revoked phone was let in") } catch {}
+            XCTAssertEqual(s.macIdentityKey, "", "cloud \(cloud)")
+            XCTAssertEqual(api.moneyNotKept, made.line, "cloud \(cloud)")
+            api.dismissMoneyNotKept()
+            XCTAssertEqual(api.moneyListed, 0)
+        }
+    }
+
     /// The owner signed this phone out, and it has no Khayt Cloud: the shop
     /// leaves the phone as Sign out takes it, unless changes here never
     /// reached the Mac (review of Dec 22, M7).

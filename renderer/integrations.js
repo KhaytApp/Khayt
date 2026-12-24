@@ -594,6 +594,7 @@ async function openBnplModal(orderId) {
   if (!order) return;
   // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
   if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   // Nor for a phone job still waiting for its number: the link's reference would be its long id.
   if (typeof refuseInvoiceWithoutNumber === 'function' && await refuseInvoiceWithoutNumber(order)) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
@@ -603,8 +604,10 @@ async function openBnplModal(orderId) {
   // pay-later sheet builds its checkout from too. It used to be order.price: a
   // job with a deposit was asked for the whole price again.
   const bnplCtx = { settings, clients, orders: printLog, buyerName: buyer.name };
-  const owedArgs = KhaytBnplRequests.checkoutArgs(order, 'tabby', bnplCtx);
-  const amount = owedArgs.refused ? 0 : owedArgs.amount;
+  // Shown in the JOB's currency, which is what is owed; each service asks in its own (lib/bnpl-requests.js asked).
+  const owedCode = orderCurrency(order);
+  const owedAsk = KhaytBnplRequests.asked(order, owedCode, bnplCtx);
+  const amount = owedAsk.refused ? 0 : owedAsk.jobAmount;
   const b      = settings.bnpl || {};
 
   const apiSvcs = BNPL_CATALOG.filter(s => s.hasApi && b[s.id]?.enabled && b[s.id]?.apiKey);
@@ -632,7 +635,7 @@ async function openBnplModal(orderId) {
     title: `${t('bnpl.payment_modal')} — ${escapeHtml(order.project || jobRef(order))}`,
     fields: [],
     extraHtml: `
-      <div style="margin-bottom:6px;font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('bnpl.amount_label')}: <strong>${fmtPrice(amount)} ${currencySymbol()}</strong></div>
+      <div style="margin-bottom:6px;font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('bnpl.amount_label')}: <strong>${escapeHtml(fmtMoneyMinor(amount, owedCode))}</strong></div>
       <h4 style="font-size:var(--fs-body, 13px);margin-bottom:8px;">${t('bnpl.integrated')}</h4>
       ${svcRows}
       <details style="margin-top:12px;">
@@ -650,10 +653,13 @@ async function openBnplModal(orderId) {
       if (btn) { btn.disabled = true; btn.textContent = t('bnpl.generating'); }
       let result;
       const cfg = b[svc.id];
-      const commonArgs = { amount, currency: cfg.currency || 'SAR', description: order.project || jobRef(order), buyer, orderId: KhaytInvoiceDocument.documentNumber(order, settings), itemName: order.project || jobRef(order) };
+      const ask = KhaytBnplRequests.asked(order, cfg.currency, bnplCtx);
+      const commonArgs = { amount: ask.amount, currency: ask.currency, description: order.project || jobRef(order), buyer, orderId: KhaytInvoiceDocument.documentNumber(order, settings), itemName: order.project || jobRef(order) };
       // Nothing owed: no link for nothing (the same refusal the Mac gives).
       const bnplArgs = (svc.id === 'tabby' || svc.id === 'tamara') ? KhaytBnplRequests.checkoutArgs(order, svc.id, bnplCtx) : null;
-      if ((bnplArgs && bnplArgs.refused) || !(amount > 0)) result = { ok: false, error: t('inst.nothing_owed') };
+      // No rate between the job's currency and the service's: no link, and why (never the bare number).
+      if (ask.refused === 'no_rate') result = { ok: false, error: t('bnpl.no_rate', { job: ask.jobCurrency, currency: ask.currency, service: svc.name }) };
+      else if ((bnplArgs && bnplArgs.refused) || ask.refused) result = { ok: false, error: t('inst.nothing_owed') };
       else if (svc.id === 'tabby')  result = await window.hubAPI?.bnplTabby?.({ ...bnplArgs, apiKey: cfg.apiKey });
       else if (svc.id === 'tamara') result = await window.hubAPI?.bnplTamara?.({ ...bnplArgs, apiKey: cfg.apiKey });
       else if (svc.id === 'stripe') result = await window.hubAPI?.bnplStripe?.({ ...commonArgs, apiKey: cfg.apiKey, successUrl: cfg.successUrl, cancelUrl: cfg.cancelUrl, customerEmail: buyer.email });
@@ -663,7 +669,8 @@ async function openBnplModal(orderId) {
         // Remember the link on its job, so the app can finish the payment once the
         // customer has paid — Tamara's authorise, Tabby's capture (renderer/bnpl-watch.js).
         if ((svc.id === 'tabby' || svc.id === 'tamara') && typeof KhaytBnplConfirm !== 'undefined') {
-          const link = KhaytBnplConfirm.linkRecord(svc.id, result, { amount: bnplArgs.amount, currency: bnplArgs.currency });
+          const link = KhaytBnplConfirm.linkRecord(svc.id, result, { amount: bnplArgs.amount, currency: bnplArgs.currency,
+            jobAmount: bnplArgs.jobAmount, jobCurrency: bnplArgs.jobCurrency, rate: bnplArgs.rate });
           if (link) { KhaytBnplConfirm.addLink(order, link); saveAll(); }
         }
         // Generate QR for the link
@@ -681,6 +688,13 @@ async function openBnplModal(orderId) {
               </div>
             </div>
           </div>`;
+        // What the customer is asked for, when it isn't the figure at the top.
+        if (ask.currency !== ask.jobCurrency) {
+          const line = document.createElement('div');
+          line.style.marginBottom = '6px';
+          line.textContent = t('bnpl.asks', { amount: fmtMoneyMinor(ask.amount, ask.currency) });
+          res_el.prepend(line);
+        }
         res_el.querySelectorAll('.bnpl-open-link').forEach(a => {
           a.addEventListener('click', e => { e.preventDefault(); window.hubAPI?.openExternal?.(a.dataset.url); });
         });
@@ -1551,6 +1565,7 @@ function portalTrialAllows() {
 async function publishOrderToCloudPortal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   const c = settings.cloud || {};
   if (!(c.enabled && c.shopId)) { toast(t('cloud.portal_need_connect') || 'Connect Khayt Cloud first (Settings)', 'error'); return; }
   const pubToken = order.trackingToken;
@@ -1751,6 +1766,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
 async function openQuoteApprovalLinkModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
 
   const lanInfo = await window.hubAPI?.getLanUrl?.();
   if (!lanInfo?.ok) {
@@ -2604,8 +2620,8 @@ function trackShipment(trackingNumber, carrier) {
 
   /**
    * The request's parts: ONE PER FILE the cloud measured (khayt-cloud #237 `quote.files[]`, each its
-   * own grams and hours per piece; a file it could not price is still a part, at 0, for the shop to
-   * fill), else the one part of a request from before (`quote.grams` / `quote.hours`). [] when the
+   * own grams and hours per piece; a file it could not price is still a part, without a cost, for the
+   * shop to fill), else the one part of a request from before (`quote.grams` / `quote.hours`). [] when the
    * quote is not verified or carries nothing to cost.
    */
   function intakeQuoteParts(p) {
@@ -2632,6 +2648,9 @@ function trackShipment(trackingNumber, carrier) {
         labourPerLine: true,   // a new part: prep once, post per piece
       }, { settings, preset });
       // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
+      // A file with neither figure: labour alone would be its cost. It has none,
+      // so the quote has no price (intakeQuotePrice) until the shop fills it in.
+      if (!ok(grams) && !ok(hours)) return part;
       part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
       return part;
     };
@@ -3022,7 +3041,7 @@ function trackShipment(trackingNumber, carrier) {
       material: (quotedPart && quotedPart.material) || p.material || '',
       // Per piece, as lib/order-new.js sums a job's parts.
       printTime: quotedParts.length ? +quotedParts.reduce((s, x) => s + (+x.printTime || 0), 0).toFixed(1) : 0,
-      price: intakeQuotePrice(quotedParts.length ? { baseCost: quotedParts.reduce((s, x) => s + (+x.baseCost || 0), 0) } : null),
+      price: intakeQuotePrice(quotedParts.length && quotedParts.every((x) => x.baseCost !== undefined) ? { baseCost: quotedParts.reduce((s, x) => s + (+x.baseCost || 0), 0) } : null),
       status: 'quote',
       statusHistory: [{ status: 'quote', at: now.toISOString() }],
       paymentStatus: 'unpaid',
@@ -3061,7 +3080,7 @@ function trackShipment(trackingNumber, carrier) {
       const paid = J.orderPrice(storeJob.reading, p,
         { products: (typeof products !== 'undefined' && Array.isArray(products)) ? products : [], settings });
       if (paid !== null) order.price = paid;
-      else if (storeJob.parts.length) {
+      else if (storeJob.parts.length && !(global.KhaytPartFromPrintFile && global.KhaytPartFromPrintFile.bareMarked(storeJob.parts).some((x) => x && x.uncosted))) {
         order.price = intakeQuotePrice({ baseCost: storeJob.parts.reduce((s2, x) => s2 + (+x.baseCost || 0), 0) });
       }
     }

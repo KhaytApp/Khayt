@@ -1831,18 +1831,23 @@ async function openStorefrontModal() {
         const rv = SC.review(products, settings, sfLang);
         if (rv.listings.length) {
           const label = {
+            zero_unconfirmed: t('store.issue_zero_unconfirmed'), labour_only: t('store.issue_labour_only'),
             no_price: t('store.issue_no_price'), no_photo: t('store.issue_no_photo'),
             no_description: t('store.issue_no_description'), no_category: t('store.issue_no_category'),
             second_language: t('store.issue_second_language'), file_name: t('store.issue_file_name'),
           };
-          const lines = rv.listings.slice(0, 12).map((l) => `• ${l.name || l.id}: ${l.issues.map((k) => label[k] || k).join(', ')}`);
-          if (rv.listings.length > 12) lines.push(`… +${rv.listings.length - 12}`);
+          // What leaves the store is read first, and never falls past the twelfth line.
+          const out = (l) => l.issues.includes('zero_unconfirmed');
+          const listings = rv.listings.filter(out).concat(rv.listings.filter((l) => !out(l)));
+          const lines = listings.slice(0, Math.max(12, rv.held)).map((l) => `• ${l.name || l.id}: ${l.issues.map((k) => label[k] || k).join(', ')}`);
+          if (listings.length > lines.length) lines.push(`… +${listings.length - lines.length}`);
+          if (rv.held) lines.unshift(t('store.zero_out', { n: String(rv.held) }), '');
           if (rv.hidden) lines.push(t('store.hidden_n', { n: String(rv.hidden) }));
           if (!(await confirmModal(`${t('store.review_q')}\n\n${lines.join('\n')}`))) { setRes('', true); return; }
         }
         setRes(t('store.publishing') || 'Publishing…', true);
         const cat = await buildCatalog(modal.querySelector('#storePhotos').checked, { captured: true });
-        if (!cat.items.length) { setRes('✗ ' + (t('store.no_products') || 'Add products to your catalog first'), false); return; }
+        if (!cat.items.length) { setRes('✗ ' + ((rv.held && t('store.zero_out', { n: String(rv.held) })) || t('store.no_products') || 'Add products to your catalog first'), false); return; }
         try {
           const r = await window.hubAPI.cloudCatalogPublish({ url: c.url, shopId: c.shopId, token: c.token, catalog: cat });
           if (r.ok) setRes('✓ ' + (t('store.published') || 'Storefront is live') + ` — ${cat.items.length}`, true);
@@ -5186,9 +5191,41 @@ function renderLanApiSettings() {
   });
 }
 
+/** lib/zatca-submit.js, or null in Bed Ready, which invoices nobody and does not load it. */
+const zatcaRules = () => (typeof KhaytZatcaSubmit !== 'undefined' ? KhaytZatcaSubmit : null);
+
+/** Phase 2 while Khayt sends nothing (lib/zatca-submit.js): what to do instead, and the results it holds. */
+function renderZatcaOff(el) {
+  const rows = zatcaRules().zatcaResults(printLog);
+  const said = { accepted: 'zatca2.status_accepted', rejected: 'zatca2.status_rejected', error: 'zatca2.status_error' };
+  el.innerHTML = html`<p style="margin:0;">${t('zatca2.off')}</p>
+    ${rows.length ? html`<h4 id="zatcaKeptTitle" style="margin:14px 0 6px;font-size:var(--fs-body, 13px);">${t('zatca2.kept_title')}</h4>
+    <div style="max-height:220px;overflow:auto;" role="group" aria-labelledby="zatcaKeptTitle">${rows.map((x) => ({ ...x, number: x.invoiceNumber || invoiceDocNumber(printLog.find((o) => o.id === x.id)) })).map((r) => html`
+      <button type="button" class="btn ghost small" data-zatca-job="${r.id}" style="display:flex;gap:12px;width:100%;justify-content:space-between;">
+        <span>${r.at.slice(0, 10)}</span><span><bdi>${r.number}</bdi></span><span>${t(said[r.status] || 'zatca2.status_pending')}</span>
+      </button>`)}</div>` : ''}`;
+  el.querySelectorAll('[data-zatca-job]').forEach((b) => b.addEventListener('click', () => window.openJobPage?.(b.dataset.zatcaJob)));
+}
+
+/** Once per shop: it had sending ticked, so it may believe its invoices were reported. */
+let _zatcaNoticeOpen = false;
+async function maybeShowZatcaOffNotice() {
+  if (_zatcaNoticeOpen || !zatcaRules()?.zatcaOffNoticeDue(settings)) return;
+  // Said to someone who may act on it: with the operator lock on, it waits for them to sign in.
+  if (typeof operatorCan === 'function' && !operatorCan('settings', 'edit')) return;
+  _zatcaNoticeOpen = true;
+  const show = await confirmModal(t('zatca2.off_notice'), { title: t('zatca2.off_title'), okText: t('zatca2.off_show'), cancelText: t('common.close') });
+  _zatcaNoticeOpen = false;
+  settings.zatcaPhase2 = { ...settings.zatcaPhase2, offNoticeAt: new Date().toISOString() };
+  saveAll();
+  if (!show) return;
+  openSettingsSection('invoices');
+  $('#zatcaPhase2Section')?.scrollIntoView({ block: 'center' });
+}
+
 function renderZatcaPhase2Settings() {
   const el = $('#zatcaPhase2Section');
-  if (!el) return;
+  if (!el || !zatcaRules()) return;
   // ZATCA Phase 2 (cryptographic e-invoicing) is a Professional-only feature —
   // don't render its onboarding UI in Simple mode (nav pane is .biz-only, but
   // this Pro block sits inside it). CSS .pro-only hides it too; this skips work.
@@ -5196,6 +5233,7 @@ function renderZatcaPhase2Settings() {
     ? KhaytTiers.isProMode(settings.mode)
     : ((settings.mode || 'professional') === 'professional');
   if (!pro) { el.innerHTML = ''; return; }
+  if (!zatcaRules().ZATCA_SENDING) { renderZatcaOff(el); return; }
   const z2 = settings.zatcaPhase2 || {};
   const hasKey = !!(z2.cn); // crude check — replaced by IPC status
   const hasCsid  = !!z2.csid;
@@ -7944,6 +7982,7 @@ function renderNtfySettings() {
     renderEstimatorSettings,
     saveEstimatorSettingsFromForm,
     renderZatcaPhase2Settings,
+    maybeShowZatcaOffNotice,
     renderExchangeRatesSettings,
     renderBnplSettings,
     renderSavedFilterPresets,

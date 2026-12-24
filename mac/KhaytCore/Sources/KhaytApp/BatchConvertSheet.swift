@@ -20,6 +20,8 @@ struct BatchConvertSheet: View {
     @State private var targetId = ""
     @State private var colourMode = "merge"
     @State private var status: [String: Bool] = [:]
+    /// Why a file was not converted, by its id.
+    @State private var reasons: [String: String] = [:]
     @State private var running = false
     @State private var finished = false
     @State private var started = false
@@ -71,6 +73,8 @@ struct BatchConvertSheet: View {
                         Spacer()
                         if status[file.id] == false {
                             Text(words.callIt("conv.batch_fail")).font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                                .help(reasons[file.id] ?? "")
+                                .accessibilityHint(reasons[file.id] ?? "")
                         }
                     }
                     .font(TypeScale.body())
@@ -110,8 +114,9 @@ struct BatchConvertSheet: View {
         let id = targetId.isEmpty ? nil : targetId
         let mode = colourCapable ? colourMode : ""
         Task {
-            _ = await shop.convertBatch(files, targetId: id, colourMode: mode, into: folder) { fileId, ok in
-                status[fileId] = ok
+            _ = await shop.convertBatch(files, targetId: id, colourMode: mode, into: folder) { fileId, whyNot in
+                status[fileId] = whyNot == nil
+                reasons[fileId] = whyNot
             }
             running = false
             finished = true

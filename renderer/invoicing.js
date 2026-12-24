@@ -195,6 +195,21 @@ async function refuseInvoiceWithoutNumber(order, { quiet = false } = {}) {
   return true;
 }
 
+/**
+ * A job whose price nobody has set (lib/part-from-print-file.js priceNeeded) sends no invoice, link or
+ * quote: true when refused, and the shop is told which parts have no cost.
+ */
+function refuseWithoutPrice(order, { quiet = false } = {}) {
+  const needed = typeof KhaytPartFromPrintFile !== 'undefined' ? KhaytPartFromPrintFile.priceNeeded(order) : null;
+  if (!needed) return false;
+  if (!quiet && typeof toast === 'function') toast(priceNeededText(order, needed), 'warning', 9000);
+  return true;
+}
+function priceNeededText(order, needed) {
+  const project = order.project || jobRef(order);
+  return needed.parts.length ? t('job.price_to_set', { project, parts: needed.parts.join(', ') }) : t('job.price_to_set_bare', { project });
+}
+
 function stampIssuedInvoice(order) {
   if (!order) return;
   // lib/order-new.js stampIssued: the buyer only from a customer FOUND, never an empty one that would
@@ -349,7 +364,7 @@ function approveQuote(orderId) {
   const order = printLog.find(o => o.id === orderId);
   // Only a quote is approved: a repeat (a double click, a stale button) on
   // a job that already moved on changes nothing.
-  if (!order || order.status !== 'quote') return;
+  if (!order || order.status !== 'quote' || refuseWithoutPrice(order)) return;
   order.status = 'pending';
   order.quoteAcceptedAt = localDateStr();
   // Numbered by main once this approval is saved (ensureNumberOnDisk, #3166 review); without main, here.
@@ -898,6 +913,7 @@ function reminderMessage(order, client) {
 async function sendQuoteFollowUp(orderId, opts = {}) {
   const order = printLog.find(o => o.id === orderId);
   if (!order || order.status !== 'quote') return false;
+  if (refuseWithoutPrice(order, { quiet: opts.silent === true })) return false;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const phone = (client?.phone || '').replace(/\D/g, '');
   if (!phone) {
@@ -1023,6 +1039,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   if (!order) return { ok: false, error: 'Order not found' };
   if (order.voidedAt) return { ok: false, error: 'Invoice voided' };
   if (invoiceWaitsForNumber(order)) return { ok: false, error: 'Invoice number not issued yet' };
+  if (!ZatcaSubmit().ZATCA_SENDING) return { ok: false, skipped: true, error: t('zatca2.off') };
   if (!zatcaPhase2Ready()) return { ok: false, error: 'ZATCA Phase 2 not configured' };
   // `orderEligibleForZatcaSubmit` is the same two conditions, named — and the
   // named one is what the tests exercise. The messages stay separate so a shop
@@ -1032,6 +1049,14 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   }
   if (order.zatcaSubmission?.status === 'accepted' && !manual) {
     return { ok: true, skipped: true };
+  }
+  // The signed XML states the job's own figures as riyals, so a job in another currency (its own, or its
+  // customer's) is never reported; only its QR was refused before (lib/zatca-qr.js phase2Currency).
+  const cur = ZatcaQr().phase2Currency(order, settings, typeof clients !== 'undefined' ? clients : []);
+  if (!cur.ok) {
+    const why = cur.missing.map((k) => t(k)).join(' · ');
+    if (!silent) toast(`${t('zatca2.submit_failed')}: ${why}`, 'error', 9000);
+    return { ok: false, error: why };
   }
 
   try {
@@ -1099,7 +1124,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
 
 function maybeAutoSubmitZatca(order) {
   const z2 = settings.zatcaPhase2 || {};
-  if (!zatcaPhase2Ready() || z2.autoSubmit === false) return;
+  if (!ZatcaSubmit().ZATCA_SENDING || !zatcaPhase2Ready() || z2.autoSubmit === false) return;
   if (order.voidedAt || order.status === 'quote') return;
   if (order.status !== 'completed' && order.status !== 'delivered') return;
   if (order.zatcaSubmission?.status === 'accepted') return;
@@ -1130,6 +1155,11 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // single tax invoice stays the job's; a milestone never takes an invoice
   // number or a ZATCA QR. lib/invoice-document.js prints it as one line.
   const milestone = proforma && opts.milestone ? opts.milestone : null;
+  if (refuseWithoutPrice(order, { quiet: opts.quiet === true })) {
+    const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
+    if (area) area.innerHTML = '';
+    return false;
+  }
   if (!proforma && await refuseInvoiceWithoutNumber(order, { quiet: opts.quiet === true })) {
     const area = typeof document !== 'undefined' ? document.querySelector('#invoice-print-area') : null;
     if (area) area.innerHTML = '';
@@ -1181,19 +1211,24 @@ async function renderInvoiceForOrder(order, opts = {}) {
   if (S.enableZatca && !proforma && window.hubAPI?.generateQR) {
     // A QR missing a required tag SCANS and is invalid, which is worse than an
     // empty box: a code that reads invites no question. Refuse to draw one.
-    const ready = zatcaQrReadiness(S, sellerName());
-    // Tags 4 and 5 are riyals. A job saved in a client's currency is converted
-    // at the rate stored on it; with none, there is no honest figure to state
-    // and the QR is refused like a missing VAT number (lib/zatca-qr.js qrAmounts).
-    const qrMoney = ZatcaQr().qrAmounts(order, S, { total: _tax.total, vatAmount: vatAmt });
-    if (!qrMoney.ok) ready.missing = ready.missing.concat(qrMoney.missing);
-    ready.ok = ready.ok && qrMoney.ok;
+    // The shared rule (lib/zatca-qr.js invoiceQr): riyals at the rate stored on the job, refused without
+    // one, and AS ISSUED: the QR or the refusal its first paper had, kept on the job.
+    const book = typeof clients !== 'undefined' ? clients : [];
+    const ready = ZatcaQr().invoiceQr(order, { settings: S, clients: book, sellerName: sellerName(), timestamp: ts,
+      total: _tax.total, vatAmount: vatAmt });
     // Phase 2 signs the job's own figures into the XML and the QR. Converting
     // the whole document belongs with the Phase 2 work, so until then a job in
     // another currency gets no Phase 2 QR rather than a EUR figure signed as
     // riyals (lib/zatca-qr.js phase2Currency).
-    const z2on = !!(S.zatcaPhase2?.enabled && (S.zatcaPhase2.csid || S.zatcaPhase2.pcsid));
-    const z2cur = z2on ? ZatcaQr().phase2Currency(order, S) : { ok: true, missing: [] };
+    // Only while Khayt sends (lib/zatca-submit.js): otherwise every invoice has the Phase 1 QR.
+    const z2on = ZatcaSubmit().zatcaPhase2InUse(S);
+    const z2cur = z2on ? ZatcaQr().phase2Currency(order, S, book) : { ok: true, missing: [] };
+    // Phase 1's is the one kept: Phase 2 signs its own at every print.
+    if (ready.keep && !z2on) {
+      order.invoiceQr = ready.keep;
+      const live = printLog.find((o) => o.id === order.id);
+      if (live) { live.invoiceQr = ready.keep; saveAll(); }
+    }
     if (!z2cur.ok) { ready.missing = ready.missing.concat(z2cur.missing); ready.ok = false; }
     if (!ready.ok) {
       qrProblem = ready.missing.map((k) => t(k)).join(' · ');
@@ -1203,7 +1238,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
       if (!ready.ok) throw new Error('zatca-qr-not-ready');
       const z2 = S.zatcaPhase2;
       let tlvB64;
-      if (z2?.enabled && (z2.csid || z2.pcsid)) {
+      if (z2on) {
         // Phase 2: generate UBL XML (the one builder the submission uses too), sign it, build TLV with tags 1–8
         const xml = buildZatcaInvoiceXml(zatcaInvoiceXmlFields(order, {
           uuid: order.zatcaUuid || order.id, invoiceCounter: (z2.invoiceCounter || 0) + 1 }));
@@ -1211,7 +1246,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
           sellerName: sellerName() || '',
           vatNumber:  S.vat || '',
           timestamp:  ts,
-          total, vatAmount,
+          total: fmtMoneyPlain(_tax.total), vatAmount: fmtMoneyPlain(vatAmt),
           canonicalData: xml,
         });
         // Store the UUID on the order for future reference
@@ -1222,8 +1257,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
         }
       } else {
         // Phase 1 fallback
-        tlvB64 = buildZatcaTLV({ sellerName: sellerName() || '', vatNumber: S.vat || '', timestamp: ts,
-          total: fmtMoney(qrMoney.total), vatAmount: fmtMoney(qrMoney.vatAmount) });
+        tlvB64 = ready.text;
       }
       qrSvg = await window.hubAPI.generateQR(tlvB64, { width: 140, margin: 1 });
     } catch (e) {
@@ -1269,7 +1303,7 @@ async function generateProformaInvoice(orderId) {
   // job's id under "No." — the same paper the Mac prints. This used to render
   // a full tax invoice and then patch its DOM, which left the ZATCA QR and the
   // invoice number on a document that is neither.
-  await renderInvoiceForOrder(order, { proforma: true });
+  if (await renderInvoiceForOrder(order, { proforma: true }) === false) return;
   window.print();
 }
 
@@ -1698,6 +1732,7 @@ function creditNoteIssuedNow(order, S, R, linkedClient) {
     invoiceNumber: invoiceDocNumber(order) || '',
     jobRef: jobRef(order) || '',
     currencySymbol: String(orderCurrencySymbol(order) || ''),
+    currency: String(orderCurrency(order) || ''),
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
     shopName: String(sellerField('biz') || ''),
@@ -1875,7 +1910,7 @@ async function renderCreditNotePaper(order, note, { R, S, taxProfile, digits, is
   }
   const area = $('#invoice-print-area');
   const doc = R.creditNoteHtml(order, note, {
-    t, i18n, escapeHtml, formatPrintDate, settings: S,
+    t, i18n, escapeHtml, formatPrintDate, settings: S, clients: typeof clients !== 'undefined' ? clients : [],
     // At the job's currency's own digits (a Kuwaiti dinar has three), as the figures were worked out.
     fmtMoney: (n) => R.roundAt(n, digits).toFixed(digits),
     shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,
@@ -1979,7 +2014,7 @@ function generateDeliveryNote(id) {
 /* --- extracted 18489-18502 --- */
 async function generateMilestoneInvoice(orderId, milestone) {
   const order = printLog.find(o => o.id === orderId);
-  if (!order || !milestone) return;
+  if (!order || !milestone || refuseWithoutPrice(order)) return;
   // A PROFORMA, one line (Turki, Nov 2026). This printed a tax invoice under
   // the job's own number, listing every part at full price above the smaller
   // milestone total, with a ZATCA QR for an amount that was never the
@@ -2124,6 +2159,8 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     openQuoteRevisionsModal,
     exportInvoicePDF,
     refuseInvoiceWithoutNumber,
+    refuseWithoutPrice,
+    priceNeededText,
     shareInvoiceWhatsApp,
     sendStatusWhatsApp,
     sendPaymentReminder,

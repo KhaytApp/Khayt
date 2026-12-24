@@ -65,10 +65,69 @@
   const docs = () => (global && global.KhaytInvoiceDocument)
     || (typeof require === 'function' ? require('./invoice-document.js') : null);
 
+  // ── the amount, in the currency the provider takes ──────────────────────
+
+  /** A currency's minor digits (lib/currencies.js); 2 when it cannot be told. */
+  function digitsOf(code) {
+    const Cur = (global && global.KhaytCurrencies) || (typeof require === 'function' ? require('./currencies.js') : null);
+    const d = Cur && typeof Cur.minorDigits === 'function' ? Cur.minorDigits(code) : 2;
+    return Number.isInteger(d) && d >= 0 ? d : 2;
+  }
+  const codeOf = (v) => String(v || '').trim().toUpperCase();
+
+  /**
+   * What a payment link asks for this job in `currency`, the provider's:
+   * `{ amount, currency, jobAmount, jobCurrency, rate }`, or `{ refused }`.
+   *
+   * WHAT IS OWED IS IN THE JOB'S CURRENCY; a provider charges in its own. A 100 USD job (saved at 3.75)
+   * asked its customer for 100 SAR. It is converted at the rate the JOB was saved at (`order.fxRate`,
+   * 1 job unit = fxRate shop units, as lib/payment-reminder.js payLinkFor), never at today's. No saved
+   * rate, or a provider currency that is neither the job's nor the shop's: `no_rate`, no link.
+   *
+   * `jobAmount` and `rate` (provider units for 1 job unit) go onto the link (linkRecord), so the payment is booked
+   * at what was asked, exactly (lib/bnpl-confirm.js recordPaid).
+   */
+  function asked(order, currency, ctx) {
+    const o = order || {};
+    const c = ctx || {};
+    const settings = c.settings || {};
+    if (o.voidedAt || o.creditedAt) return { refused: 'voided' };
+    const M = money();
+    const book = { settings, clients: c.clients, orders: c.orders };
+    const cur = codeOf(currency) || 'SAR';
+    const base = codeOf(settings.currency) || 'SAR';
+    const jobCurrency = codeOf(M ? M.orderCurrency(o, book) : o.currency) || base;
+    const grid = (v, code, most) => { const u = Math.pow(10, Math.min(digitsOf(code), most)); return Math.round((v + Number.EPSILON) * u) / u; };
+    const jobAmount = grid(M ? M.orderOwedRaw(o, book) : 0, jobCurrency, 3);
+    if (!(jobAmount > 0)) return { refused: 'nothing_owed' };
+    let rate = 1;
+    if (cur !== jobCurrency) {
+      rate = Number(o.fxRate);
+      if (cur !== base || !(Number.isFinite(rate) && rate > 0)) return { refused: 'no_rate', jobCurrency, currency: cur };
+    }
+    const amount = grid(jobAmount * rate, cur, 2);
+    if (!(amount > 0)) return { refused: 'nothing_owed' };
+    return { amount, currency: cur, jobAmount, jobCurrency, rate };
+  }
+
+  // Stripe takes a whole count of a currency's smallest unit, by its own list (docs.stripe.com/currencies).
+  const STRIPE_WHOLE = ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'];
+  const STRIPE_THOUSANDS = ['BHD', 'JOD', 'KWD', 'OMR', 'TND'];
+  /** `amount` as Stripe's `unit_amount`. Of three decimals Stripe wants the last to be 0. */
+  function stripeUnits(amount, currency) {
+    const cur = codeOf(currency);
+    const v = +amount || 0;
+    if (STRIPE_WHOLE.includes(cur)) return Math.round(v);
+    if (STRIPE_THOUSANDS.includes(cur)) return Math.round(v * 100) * 10;
+    return Math.round(v * 100);
+  }
+
   // ── what a checkout for a job asks for ──────────────────────────────────
 
   /**
-   * The 'checkout' arguments for one job, or `{ refused: 'nothing_owed' }`.
+   * The 'checkout' arguments for one job, or `{ refused: 'nothing_owed' }`
+   * (also 'voided', 'unknown_provider', 'no_rate'). The amount is in the
+   * provider's currency (`asked` above).
    *
    * THE AMOUNT IS WHAT IS STILL OWED — `KhaytOrderMoney.orderOwedRaw`, the
    * rule the invoice's balance line and a payment plan read: the bill (price +
@@ -90,18 +149,20 @@
     // A voided or fully credited invoice is not one to pay: no link, said as such (the Mac hides the
     // button too). It also owes nothing, but 'nothing_owed' told the shop the wrong reason.
     if (o.voidedAt || o.creditedAt) return { refused: 'voided' };
-    const M = money();
-    const owed = Math.round((M ? M.orderOwedRaw(o, { settings, clients: c.clients, orders: c.orders }) : 0) * 100) / 100;
-    if (!(owed > 0)) return { refused: 'nothing_owed' };
     const cfg = ((settings.bnpl || {})[provider]) || {};
+    const ask = asked(o, cfg.currency, c);
+    if (ask.refused) return ask;
     const client = o.clientId ? (c.clients || []).find((x) => x && x.id === o.clientId) : null;
     const ref = String((typeof o.jobNumber === 'string' && o.jobNumber) || o.id || '');
     const label = o.project || ref;
     const D = docs();
     const args = {
       provider,
-      amount: owed,
-      currency: cfg.currency || 'SAR',
+      amount: ask.amount,
+      currency: ask.currency,
+      jobAmount: ask.jobAmount,
+      jobCurrency: ask.jobCurrency,
+      rate: ask.rate,
       description: label,
       buyer: {
         name: client ? String(c.buyerName || '') : String(o.client || ''),
@@ -259,6 +320,47 @@
 
   // ── check: finish a payment the customer completed ──────────────────────
 
+  /**
+   * WHAT THE SHOP HAS OF A PAYMENT, in the provider's own figures: `{ amount, currency }`, 0 when it has
+   * none of it, or null when the provider doesn't say; then it is held (lib/bnpl-confirm.js cameIn),
+   * never taken as the whole amount. An amount with no currency beside it is in the one the link asked in.
+   *
+   * Tabby (docs.tabby.ai, Payment statuses): CLOSED is reached by a capture OR by closing with nothing
+   * captured, which cancels the payment, and a refunded payment stays CLOSED. So: `captures` less
+   * `refunds`; never the payment's own `amount`, which is what was authorised.
+   *
+   * Tamara (docs.tamara.co, Get Order Details): authorised is paid, and all of it is captured when the
+   * job goes out: the total, less what was cancelled. Captured in part: `captured_amount`. Refunded in
+   * part: null, for the docs don't say whether `captured_amount` still counts what went back.
+   */
+  function receivedOf(provider, data, asked) {
+    const d = data || {};
+    const cents = (v) => Math.round(v * 1000) / 1000;
+    const said = (amount, code) => {
+      const currency = codeOf(code) || codeOf(asked);
+      return Number.isFinite(amount) && amount >= 0 && /^[A-Z]{3}$/.test(currency) ? { amount: cents(amount), currency } : null;
+    };
+    if (provider === 'tamara') {
+      const part = (v) => (v && Number(v.amount) > 0 ? Number(v.amount) : 0);
+      const total = d.total_amount || {};
+      const s = String(d.status || '').toLowerCase();
+      if (s === 'partially_refunded') return null;
+      const got = part(d.captured_amount);
+      if (s === 'partially_captured') return got ? said(got, d.captured_amount.currency) : null;
+      if (s === 'fully_captured' && got) return said(got, d.captured_amount.currency);
+      return part(total) ? said(Math.max(0, part(total) - part(d.canceled_amount)), total.currency) : null;
+    }
+    if (!Array.isArray(d.captures)) return null;
+    const sum = (list) => (Array.isArray(list) ? list : []).reduce((n, x) => n + Number(x && x.amount), 0);
+    return said(Math.max(0, sum(d.captures) - sum(d.refunds)), d.currency);
+  }
+
+  /** The result of a payment the provider calls done: `closed` when the shop has none of the money. */
+  function doneWith(received, extra) {
+    if (received && received.amount === 0) return { result: Object.assign({ ok: true, state: 'closed' }, extra) };
+    return { result: Object.assign({ ok: true, state: 'paid' }, extra, { received }) };
+  }
+
   const stateOf = (step) => (step === 'paid' ? 'paid' : step === 'closed' ? 'closed' : 'open');
 
   function planCheck(a, replies) {
@@ -273,12 +375,14 @@
       if (!got.ok) return { result: { ok: false, status: got.status, error: gd.message || `HTTP ${got.status}` } };
       const remote = gd.status;
       const step = R.nextStep('tamara', remote);
+      const received = receivedOf('tamara', gd, a.currency);
+      if (step === 'paid') return doneWith(received, { remoteStatus: remote });
       if (step !== 'authorise') return { result: { ok: true, state: stateOf(step), remoteStatus: remote } };
       if (replies.length === 1) return { request: { method: 'POST', url: `${TAMARA}/orders/${id}/authorise`, timeoutMs: CALL_MS } };
       const auth = replies[1];
       const ad = auth.data || {};
       if (!auth.ok) return { result: { ok: false, status: auth.status, remoteStatus: remote, error: ad.message || `Authorise failed (HTTP ${auth.status})` } };
-      return { result: { ok: true, state: 'paid', remoteStatus: ad.status || 'authorised', step: 'authorised' } };
+      return { result: { ok: true, state: 'paid', remoteStatus: ad.status || 'authorised', step: 'authorised', received } };
     }
     // Tabby — the same host the checkout was made on, by the link's currency.
     const base = R.tabbyBase(a.currency || 'SAR');
@@ -288,6 +392,14 @@
     if (!got.ok) return { result: { ok: false, status: got.status, error: gd.error || `HTTP ${got.status}` } };
     const remote = gd.status;
     const step = R.nextStep('tabby', remote);
+    if (step === 'paid') {
+      const back = (Array.isArray(gd.refunds) ? gd.refunds : []).some((x) => Number(x && x.amount) > 0);
+      return doneWith(receivedOf('tabby', gd, a.currency), Object.assign({ remoteStatus: remote }, back ? { refunded: true } : {}));
+    }
+    // Authorised with a part captured already: someone in the shop is capturing it by hand at Tabby.
+    // Khayt captures nothing more, and books what was captured once the payment is closed. `takenSoFar`: said meanwhile.
+    const byHand = step === 'capture' && replies.length === 1 && Array.isArray(gd.captures) && gd.captures.length > 0;
+    if (byHand) return { result: { ok: true, state: 'open', remoteStatus: remote, takenSoFar: receivedOf('tabby', gd, a.currency) } };
     if (step !== 'capture') return { result: { ok: true, state: stateOf(step), remoteStatus: remote } };
     // Capture what Tabby authorised — its own figure, not the window's. reference_id is
     // Tabby's idempotency key, so a check that runs twice cannot capture twice.
@@ -299,7 +411,7 @@
     const cap = replies[1];
     const cd = cap.data || {};
     if (!cap.ok) return { result: { ok: false, status: cap.status, remoteStatus: remote, error: cd.error || `Capture failed (HTTP ${cap.status})` } };
-    return { result: { ok: true, state: 'paid', remoteStatus: cd.status || 'CLOSED', step: 'captured' } };
+    return { result: { ok: true, state: 'paid', remoteStatus: cd.status || 'CLOSED', step: 'captured', received: receivedOf('tabby', { captures: [{ amount }], currency: gd.currency }, a.currency) } };
   }
 
   // ── capture: Tamara, once the job has gone out ──────────────────────────
@@ -346,7 +458,7 @@
     return { result: { ok: false, error: 'Unknown flow' } };
   }
 
-  const api = { plan, checkoutArgs, SAFE_ID };
+  const api = { plan, checkoutArgs, asked, stripeUnits, SAFE_ID };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (global) global.KhaytBnplRequests = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

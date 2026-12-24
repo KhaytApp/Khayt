@@ -58,10 +58,16 @@
      * their storefront entries (the desktop's Storefront dialog): a product
      * hidden on one device must stay visible there, or nobody could un-hide it.
      * Hidden ones then count toward the cap, as they did before hiding existed.
-     * build() never passes it. */
+     * build() never passes it.
+     *
+     * A price of 0 nobody typed is not published either (unconfirmedZero), and
+     * takes no slot: `{ includeUnpriced: true }` keeps those in, for review().
+     * `opts.storefront`: the store's entries where they aren't `settings`'. */
     const withHidden = !!(opts && opts.includeHidden);
+    const withZero = withHidden || !!(opts && opts.includeUnpriced);
+    const sf = (opts && opts.storefront) || settings;
     return (Array.isArray(products) ? products : [])
-      .filter((p) => p && (withHidden || !p.storefrontHidden))
+      .filter((p) => p && (withHidden || !p.storefrontHidden) && (withZero || !unconfirmedZero(p, sf)))
       .slice(0, MAX_PRODUCTS).filter((p) =>
         String(p.nameEn || CL.read(p, 'name', lang || 'en', settings || null) || '').trim());
   }
@@ -75,6 +81,10 @@
    * website. These are the questions a shop owner would ask of a listing by
    * eye; each answer is a key the host translates.
    *
+   *   zero_unconfirmed  its price is 0 and nobody typed that: NOT published,
+   *                   so it leaves a store that shows it. Typing 0 confirms it.
+   *   labour_only     its price was worked out from labour alone, a printed
+   *                   part having neither weight nor time (lib/part-from-print-file.js)
    *   no_price        nothing to charge (no catalogue or storefront price)
    *   no_photo        no picture a customer can see
    *   no_description  nothing to read in the shop's first language
@@ -83,8 +93,9 @@
    *   file_name       a name that reads like a file (underscores, "+", an
    *                   extension, or a run of words with no spaces)
    *
-   * @returns {{hidden: number, listings: Array<{id, name, issues: string[]}>}}
-   *          only listings with at least one issue, in book order
+   * @returns {{hidden: number, held: number, listings: Array<{id, name, issues: string[]}>}}
+   *          only listings with at least one issue, in book order;
+   *          held: how many are left out for their unconfirmed 0
    */
   function review(products, settings, lang) {
     const CL = need('KhaytContentLanguages', './content-languages.js');
@@ -101,10 +112,13 @@
       return !/\s/.test(n) && /[a-z][A-Z]/.test(n) && n.length > 10;
     };
     const listings = [];
-    for (const p of publishable(all, settings, lang)) {
+    let held = 0;
+    for (const p of publishable(all, settings, lang, { includeUnpriced: true })) {
       const issues = [];
       const price = publishedPrice(p, sf);
-      if (price == null || String(price).trim() === '') issues.push('no_price');
+      if (unconfirmedZero(p, sf)) { held++; issues.push('zero_unconfirmed'); }
+      else if (price == null || String(price).trim() === '') issues.push('no_price');
+      else if (!storePriceSaid(p, sf) && need('KhaytPartFromPrintFile', './part-from-print-file.js').labourOnly(p)) issues.push('labour_only');
       const seen = IMG.normalise(p).images.some((img) =>
         typeof img.thumbnail === 'string' && /^data:image\//.test(img.thumbnail));
       if (!seen) issues.push('no_photo');
@@ -122,7 +136,7 @@
         listings.push({ id: p.id, name: CL.read(p, 'name', langs[0], settings).trim(), issues });
       }
     }
-    return { hidden: all.filter((p) => p && p.storefrontHidden).length, listings };
+    return { hidden: all.filter((p) => p && p.storefrontHidden).length, held, listings };
   }
 
   /**
@@ -130,7 +144,7 @@
    * storefront's own entry (`settings.storefront.prices[id]`) where the shop
    * set one, else the product's `price`, else its `basePrice`. Returned as the
    * record holds it (a string or a number) — `build` publishes it as a string —
-   * or null when none of the three says anything.
+   * or null when none of the three says anything, or only a 0 nobody typed.
    *
    * ONE rule, because the order that comes BACK from the store has to be priced
    * at the figure the customer was shown. A second copy of this precedence in
@@ -141,6 +155,30 @@
    * are accepted, because the callers hold one or the other.
    */
   function publishedPrice(product, storefront) {
+    if (unconfirmedZero(product, storefront)) return null;
+    return recordedPrice(product, storefront);
+  }
+
+  /** The store's own price entry for a product, when the shop typed one ("0" is one). */
+  function storePriceSaid(product, storefront) {
+    const holder = storefront || {};
+    const sf = (holder.storefront && typeof holder.storefront === 'object') ? holder.storefront : holder;
+    const v = product && product.id != null && sf.prices && typeof sf.prices === 'object' ? sf.prices[product.id] : undefined;
+    return v != null && String(v).trim() !== '';
+  }
+
+  /**
+   * The price is 0 and nobody typed it: not in the store's own field, not on
+   * the product (`priceOverride`). A product saved from a file without figures
+   * holds one, and it was published as free (Dev Hub, Dec 23).
+   */
+  function unconfirmedZero(product, storefront) {
+    if (!product || storePriceSaid(product, storefront)) return false;
+    const v = recordedPrice(product, storefront);
+    return v != null && +v === 0 && !need('KhaytPartFromPrintFile', './part-from-print-file.js').typedPrice(product);
+  }
+
+  function recordedPrice(product, storefront) {
     const p = product || {};
     const holder = storefront || {};
     const sf = (holder.storefront && typeof holder.storefront === 'object') ? holder.storefront : holder;
@@ -205,7 +243,7 @@
       shipping: sf.shipping || [],
       payUrl: /^https?:\/\//i.test(sf.payUrl || '') ? sf.payUrl : '',
       promos: sf.promos || [],
-      items: publishable(o.products, settings, lang).map((p) => {
+      items: publishable(o.products, settings, lang, { storefront: sf }).map((p) => {
         /* Read through the content-language model rather than the two
          * hard-coded fields: a shop writing Turkish or German published a
          * blank name and no description at all, because the storefront only
@@ -274,7 +312,7 @@
     return payload;
   }
 
-  const api = { build, publishable, review, parseOptionGroups, publishedPrice, MAX_PRODUCTS };
+  const api = { build, publishable, review, parseOptionGroups, publishedPrice, unconfirmedZero, MAX_PRODUCTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytStorefrontCatalog = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

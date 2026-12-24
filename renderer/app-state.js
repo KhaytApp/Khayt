@@ -489,11 +489,13 @@ let kanbanSortByPriority = false;
  */
 function fillWaTemplate(body, order, client) {
   const name = client ? localName(client) : (order.project || '');
+  // No price set yet (lib/part-from-print-file.js priceNeeded): said, never "0".
+  const unpriced = typeof KhaytPartFromPrintFile !== 'undefined' && !!KhaytPartFromPrintFile.priceNeeded(order);
   return KhaytWaTemplate.fillTemplate(body, {
     client:   name,
     id:       order.id,
-    price:    fmtMoney(order.price),
-    currency: (typeof orderCurrencySymbol === 'function' ? orderCurrencySymbol(order) : currencySymbol()),
+    price:    unpriced ? t('job.price_tbd') : fmtMoney(order.price),
+    currency: unpriced ? '' : (typeof orderCurrencySymbol === 'function' ? orderCurrencySymbol(order) : currencySymbol()),
     due:      order.dueDate,
     status:   t('queue.' + order.status),
   });
@@ -808,6 +810,8 @@ function applyStoreFromSnapshot(store) {
       }
     }
   }
+  // A printer given another address on another computer is polled there, not at the old one (machines.js).
+  if (store.machines && typeof printerPollingMayHaveChanged === 'function') printerPollingMayHaveChanged();
 }
 
 /** Write the store snapshot to disk; serializes concurrent saves (last snapshot wins). */

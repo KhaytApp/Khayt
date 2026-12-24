@@ -1356,6 +1356,10 @@ function openMachineEditor(machineId = null) {
     // one must stay as it was, for Cancel and for keepBedClear.
     ? { ...existing, ...(existing.printerApi ? { printerApi: { ...existing.printerApi } } : {}) }
     : { id: uid('MACH'), name: '', color: MACHINE_COLORS[machines.length % MACHINE_COLORS.length] };
+  // The printer the form's code, key and network card belong to: the stored one, then each one
+  // picked from a scan. What is typed does not move it. Null for a new printer.
+  let formPrinter = existing?.printerApi?.host ? { ...existing.printerApi } : null;
+  const sameWord = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
   openFormModal({
     title: existing ? t('mach.edit') : t('mach.add'),
@@ -1679,7 +1683,8 @@ function openMachineEditor(machineId = null) {
           const resultsEl = modal.querySelector('#machScanResults');
           if (!btn || !window.hubAPI?.discoverPrinters) { if (btn) btn.style.display = 'none'; return; }
 
-          const applyFound = (p) => {
+          const applyFound = (p, isMoved) => {
+            let needsCode = false;
             // Specs first (via the catalog, when the advertised model matched one)…
             if (p.catalogId && PC) { draft.catalogId = p.catalogId; fillSpecs(PC.toMachineSpecs(p.catalogId), p.name); renderMachineAccessories(modal, draft); }
             const pmEl = modal.querySelector('#machPrinterModel');
@@ -1696,6 +1701,16 @@ function openMachineEditor(machineId = null) {
               if (typeEl) { typeEl.value = p.connection; typeEl.dispatchEvent(new Event('change')); }
               if (hostEl) hostEl.value = p.host;
               if (portEl && p.port) portEl.value = p.port;
+              // Another serial is another printer, and so is another address with no serial to
+              // compare: the old one's serial, network card, access code and key go with it, or
+              // Khayt would offer them to this one at every poll.
+              const was = formPrinter || draft.printerApi || {};
+              const other = !isMoved && (p.serial && was.serial ? !sameWord(p.serial, was.serial)
+                : !!formPrinter && !sameWord(p.host, was.host));
+              const serial = p.serial || (other ? '' : draft.printerApi?.serial) || '';
+              // Save reads the serial from its field, so it is put there, where it can also be seen.
+              const serialEl = modal.querySelector('#machApiSerial');
+              if (serialEl) serialEl.value = serial;
               draft.printerApi = Object.assign({}, draft.printerApi, {
                 type: p.connection, host: p.host, port: p.port || undefined,
                 // The serial is the one thing about a printer a DHCP lease cannot
@@ -1704,10 +1719,20 @@ function openMachineEditor(machineId = null) {
                 // provable — once the printer has moved, its announcement no
                 // longer matches the address on file and the best available match
                 // has already dropped to a guess. See lib/printer-relocate.js.
-                serial: p.serial || draft.printerApi?.serial || undefined,
+                serial: serial || undefined,
               });
+              if (other) {
+                delete draft.printerApi.mac;
+                needsCode = !!(draft.printerApi.accessCode || draft.printerApi.apiKey);
+                for (const [field, id] of [['accessCode', '#machApiAccessCode'], ['apiKey', '#machApiKey']]) {
+                  draft.printerApi[field] = '';
+                  const el = modal.querySelector(id);
+                  if (el) { el.value = ''; el.placeholder = ''; }
+                }
+              }
+              formPrinter = { ...draft.printerApi };
             }
-            if (statusEl) statusEl.textContent = t('mach.scan_applied') || '';
+            if (statusEl) statusEl.textContent = t('mach.scan_applied') + (needsCode ? ' ' + t('mach.code_needed') : '');
             if (resultsEl) resultsEl.style.display = 'none';
           };
 
@@ -1781,7 +1806,7 @@ function openMachineEditor(machineId = null) {
               </div>`;
             })}`;
             resultsEl.querySelectorAll('[data-scan-pick]').forEach(el => {
-              el.addEventListener('click', () => applyFound(ordered[+el.dataset.scanPick]));
+              el.addEventListener('click', () => { const p = ordered[+el.dataset.scanPick]; applyFound(p, !!moved && p.host === moved.to); });
             });
           });
         })();
@@ -2035,10 +2060,14 @@ function openMachineEditor(machineId = null) {
     async onSave() {
       if (!draft.name.trim()) { toast(t('mach.need_name'), 'error'); return false; }
       draft.downtimeBlocks = (draft.downtimeBlocks || []).filter(b => b.from && b.to);
+      let codeNeeded = false;
       // Feature 2 (new batch): Persist printer API config from modal
       const apiTypeFinal = document.getElementById('machApiType');
       if (apiTypeFinal) {
         draft.printerApi = {
+          // What the form has no field for (the network card the Mac app records) is carried, as
+          // the shared edit does (lib/machine-edit.js).
+          ...draft.printerApi,
           type:         apiTypeFinal.value || 'none',
           host:         document.getElementById('machApiHost')?.value.trim() || '',
           port:         document.getElementById('machApiPort')?.value ? parseInt(document.getElementById('machApiPort').value) : null,
@@ -2050,6 +2079,18 @@ function openMachineEditor(machineId = null) {
           serial:       document.getElementById('machApiSerial')?.value.trim() || '',
           printerSlug:  document.getElementById('machApiSlug')?.value.trim() || '',
         };
+        // A typed address: the network card is of whatever answered at the old one, so it goes. The
+        // code and the key stay, since routers hand out new addresses, unless the serial says it is
+        // another printer: then only ones typed for it are kept.
+        const now = draft.printerApi;
+        if (formPrinter && !sameWord(now.host, formPrinter.host)) {
+          delete now.mac;
+          if (formPrinter.serial && !sameWord(now.serial, formPrinter.serial)) {
+            for (const field of ['accessCode', 'apiKey']) {
+              if (now[field] && now[field] === formPrinter[field]) { now[field] = ''; codeNeeded = true; }
+            }
+          }
+        }
       }
       // USB cable (item 103): ticked → { baudRate }; unticked → gone; preview off → kept as it was.
       if (typeof KhaytMarlinUsbUi !== 'undefined') {
@@ -2136,7 +2177,7 @@ function openMachineEditor(machineId = null) {
       // printer added or reconnected afterwards never went live until the app was
       // restarted. Restart it here so a machine works the moment it is saved.
       refreshPrinterPolling();
-      toast(t('mach.saved'), 'success');
+      toast(t('mach.saved') + (codeNeeded ? ' ' + t('mach.code_needed') : ''), codeNeeded ? 'warning' : 'success');
       return true;
     }
   });
@@ -2153,9 +2194,8 @@ function openMachineEditor(machineId = null) {
 function refreshPrinterPolling() {
   try {
     if (!window.hubAPI?.startPrinterPolling) return;
-    // The machines boot polls: active ones (a retired printer is not watched).
-    const pool = typeof activeMachines === 'function' ? activeMachines() : (typeof machines !== 'undefined' ? machines : []);
-    const apiMachines = pool.filter((m) => m && m.printerApi && m.printerApi.type && m.printerApi.type !== 'none');
+    const apiMachines = polledMachines();
+    notePrinterPolling();
     // The last connected printer removed: stop, or it is polled until restart.
     if (!apiMachines.length) { window.hubAPI.stopPrinterPolling?.(); return; }
     window.hubAPI.startPrinterPolling(apiMachines).then((cache) => {
@@ -2171,6 +2211,28 @@ function refreshPrinterPolling() {
       if (typeof renderMachines === 'function') renderMachines();
     }).catch((e) => console.error('startPrinterPolling:', e));
   } catch (e) { console.error('refreshPrinterPolling:', e); }
+}
+
+/** The machines boot polls: active ones (a retired printer is not watched). */
+function polledMachines() {
+  const pool = typeof activeMachines === 'function' ? activeMachines() : (typeof machines !== 'undefined' ? machines : []);
+  return pool.filter((m) => m && m.printerApi && m.printerApi.type && m.printerApi.type !== 'none');
+}
+
+// Which printers the running polls were started with, by what makes one another printer (its
+// connection and its model, lib/machine-edit.js machineIdentity). Null until boot starts them.
+let _polledAs = null;
+const pollingKey = () => JSON.stringify(polledMachines().map((m) => [m.id, m.printerApi, m.printerModelName, m.printerModel]));
+function notePrinterPolling() { _polledAs = pollingKey(); }
+
+/**
+ * The book was read again (a sync, a restore, another shop): when a printer's connection is not
+ * the one being polled, start again. The old address went on being asked until a restart, and
+ * the phone's start was refused each time, as the readings were another printer's.
+ */
+function printerPollingMayHaveChanged() {
+  if (_polledAs === null || _polledAs === pollingKey()) return;
+  refreshPrinterPolling();
 }
 
 function logNozzleChange(machineId) {
@@ -3094,6 +3156,9 @@ function machineWearRate(m) {
     // What a U1's heads' tags said, set as hub:printer-spool-tags would (tests).
     setHeadTags: (id, heads, uids) => { _headTags.set(String(id), { at: Date.now(), heads: Array.isArray(heads) ? heads : [], uids: Array.isArray(uids) ? uids : [] }); },
     updateMachinesLiveStatus,
+    refreshPrinterPolling,
+    notePrinterPolling,
+    printerPollingMayHaveChanged,
     machineRecentHours,
     machineWearRate,
   };

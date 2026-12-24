@@ -312,10 +312,54 @@ final class InvoiceReversalTests: XCTestCase {
         try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now)
         guard case .array(let notes)? = try job("J-1")["creditNotes"], case .object(let n) = notes[0] else { return XCTFail() }
         XCTAssertEqual(n["number"], .string("CN-\(BookWriter.bookYear(now))-0001"))
+        guard case .object(let kept)? = n["issued"], case .string(let symbol)? = kept["currencySymbol"] else {
+            return XCTFail("the currency is kept with the number")
+        }
+        XCTAssertFalse(symbol.isEmpty)
+        XCTAssertEqual(kept["digits"], .string("2"))
+        XCTAssertEqual(kept["currency"], .string("USD"))
         // Printed again: the number it has is kept.
         try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now.addingTimeInterval(60))
         guard case .array(let again)? = try job("J-1")["creditNotes"], case .object(let m) = again[0] else { return XCTFail() }
         XCTAssertEqual(m["number"], n["number"])
+
+        // The shop's settings lost: its currency can't be told, so no number
+        // is written and nothing is drawn. Back, without one: riyals.
+        func carried(settings: [String: JSONValue]) throws {
+            var lost = store
+            lost["settings"] = .object(settings)
+            lost["clients"] = .array([])
+            guard case .array(var r)? = lost["printLog"], case .object(var o) = r[0] else { return XCTFail() }
+            o["currency"] = nil
+            r[0] = .object(o)
+            lost["printLog"] = .array(r)
+            try book.replace(with: lost, scope: nil)
+        }
+        func note() throws -> [String: JSONValue] {
+            guard case .array(let l)? = try job("J-1")["creditNotes"], case .object(let x) = l[0] else { return [:] }
+            return x
+        }
+        try carried(settings: ["settingsLostAt": .string("2026-12-06T09:00:00.000Z")])
+        guard case .refused(let why) = await api.creditNotePaper(orderId: "J-1", noteId: "CN-carried") else {
+            return XCTFail("drawn without a number")
+        }
+        XCTAssertEqual(why, .creditNotNumbered)
+        XCTAssertNil(try note()["number"])
+        // A phone whose role may not number it: refused too, and nothing written.
+        try carried(settings: ["shopName": .string("Ward")])
+        s.isSampleShop = false   // no PIN, no role: it holds the book and may only look
+        XCTAssertFalse(api.mayReverseInvoices(s))
+        guard case .refused(let role) = await api.creditNotePaper(orderId: "J-1", noteId: "CN-carried") else {
+            return XCTFail("drawn without a number")
+        }
+        XCTAssertEqual(role, .creditNotNumbered)
+        XCTAssertNil(try note()["number"])
+        s.isSampleShop = true
+        try carried(settings: ["shopName": .string("Ward")])
+        try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now)
+        XCTAssertNotNil(try note()["number"])
+        guard case .object(let riyals)? = try note()["issued"] else { return XCTFail("no currency kept") }
+        XCTAssertEqual(riyals["currency"], .string("SAR"))
     }
 
     /// Review Dec 2, #2854 MED-2: a change the Mac did not take is put back
