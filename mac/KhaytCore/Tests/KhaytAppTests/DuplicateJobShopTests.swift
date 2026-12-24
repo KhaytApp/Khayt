@@ -14,11 +14,18 @@ extension LibraryEditPerfTests {
         return Shop.rows(root, "printLog")
     }
 
+    /// `jobInput` with a part that has something to price a copy from.
+    @MainActor static func costedInput(_ shop: Shop) async -> [String: JSONValue] {
+        var input = await jobInput(shop)
+        input["parts"] = .array([sold])
+        return input
+    }
+
     @Test("a phone's copy is written first in the log with its own number; a refusal writes nothing")
     @MainActor func phoneCopyIsWritten() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 10)) { shop, url in
             await shop.settleLibraryWrites()
-            await shop.createJob(await Self.jobInput(shop), sheetKey: "dup-original")
+            await shop.createJob(await Self.costedInput(shop), sheetKey: "dup-original")
             let original = try #require(shop.lastCreated)
             let before = try Self.jobs(url)
 
@@ -48,7 +55,7 @@ extension LibraryEditPerfTests {
     @MainActor func sheetMatchesRoute() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 10)) { shop, _ in
             await shop.settleLibraryWrites()
-            await shop.createJob(await Self.jobInput(shop), sheetKey: "dup-price")
+            await shop.createJob(await Self.costedInput(shop), sheetKey: "dup-price")
             let id = try #require(shop.lastCreated)
             let row = try #require(shop.orderRow(id))
             let engine = try #require(shop.engine)

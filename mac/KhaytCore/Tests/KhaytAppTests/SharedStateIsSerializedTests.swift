@@ -31,7 +31,9 @@ struct SharedStateIsSerializedTests {
     ///
     /// `NSGraphicsContext.current` is per-thread by design — AppKit's own
     /// drawing context — so two tests setting it are not writing to one place.
-    static let allowed: Set<String> = ["NSGraphicsContext.current"]
+    /// `KhaytReprint.…` is JavaScript in a string, set inside the one engine a
+    /// test made for itself (MadeUpReprintRefusalKhaytApp.swift).
+    static let allowed: Set<String> = ["NSGraphicsContext.current", "KhaytReprint.create", "KhaytReprint.refusal"]
 
     @Test("every test that writes a shared static runs serially")
     func writersAreSerialized() throws {
