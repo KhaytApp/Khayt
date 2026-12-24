@@ -144,6 +144,11 @@ extension LibraryEditPerfTests {
     }
 
     /// The book as another computer left it: figures read from another copy.
+    /// Another file, larger too: a box is the same number of bytes at any size.
+    static func biggerFile(_ url: URL, size: Double) throws {
+        try MeshTests.binarySTL(MeshTests.boxFacets(size, size, size) + MeshTests.boxFacets(2, 2, 2)).write(to: url)
+    }
+
     static func readElsewhere(_ id: String, date: Double?, by: String? = "mac-other", in url: URL) async throws {
         try await StoreWriter.updateOffMain(storeURL: url, owns: { true }, whoHasIt: { nil }) { b in
             var rows = Shop.rows(b, "printFiles")
@@ -171,7 +176,7 @@ extension LibraryEditPerfTests {
 
             // Nothing remembered, as on a computer that has just been linked.
             LinkedSeen.forget(beside: url)
-            try LinkedScanTests.model(model, size: 20)
+            try Self.biggerFile(model, size: 20)
             try Self.dated(model, 1_700_000_000)
             await shop.rescanLinkedFolders()
             #expect(Shop.bookStamp(url) == at, "never seen here, and not later than the figures")
@@ -197,7 +202,7 @@ extension LibraryEditPerfTests {
             if !remembered {
                 // The first launch, or a restored backup: a replaced file differs in size.
                 LinkedSeen.forget(beside: url)
-                try LinkedScanTests.model(model, size: 30)
+                try Self.biggerFile(model, size: 30)
             }
             await shop.load(.store(.shipped))
             await shop.rescanLinkedFolders()
