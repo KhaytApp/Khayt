@@ -82,16 +82,6 @@ public enum InvoiceNumberOwed {
         return JSSemantics.text(own).firstMatch(of: /^.+-[0-9]{4}-[0-9]+/) == nil
     }
 
-    /// Another computer's name is on a job that waits for its number, for less than a day (or by a
-    /// clock that runs ahead): nothing here numbers it by itself. A person who asks for the invoice
-    /// gets a number. `numberHeldElsewhere`, lib/order-new.js.
-    public static func heldElsewhere(_ order: JSONValue, computer: String?, now: Date) -> Bool {
-        guard case .object(let o) = order, o["pendingNumber"] == .bool(true), !hasNumber(o),
-              case .string(let by)? = o["pendingNumberBy"], !by.isEmpty, by != computer,
-              case .string(let text)? = o["pendingNumberAt"], let at = CameraUpload.date(text) else { return false }
-        return now.timeIntervalSince(at) < 86_400
-    }
-
     // MARK: - On arrival
 
     /// What gives one job its number: `KhaytOrderNew.ensureInvoiceNumber` with this
@@ -535,7 +525,10 @@ public enum InvoiceNumberOwed {
 
     /// What a phone may never carry about a number (`PHONE_NEVER`, lib/lan-store-deltas.js).
     public static let phoneNever = ["invoiceNumber", "invoiceNum", "numberedOnArrival", "issueDate", "issuedAt",
-                                    "numberedBy", "renumberedFrom", "voidedNumbers"]
+                                    "numberedBy", "renumberedFrom", "voidedNumbers",
+                                    // Whose turn it is to number the job (`NumberWait`): a stale copy never undoes a claim.
+                                    "pendingNumber", "pendingNumberBy", "pendingNumberAt", "pendingNumberClaim",
+                                    "pendingNumberSeen"]
 
     /// A PHONE NEVER NUMBERS (Fable L7, `phoneNeverNumbers`): each `printLog` delta's record carries
     /// the book's number fields for that job, or none for a job new to the book. `numberOwed` is

@@ -66,6 +66,7 @@ extension Shop {
         await drainOwedMessages()
         await retryDueConnectorEvents()
         await refreshConnectors()
+        await tendWaitingNumbers()
         await retryFailedAccountingPushes()
         await sendDigestIfDue()
     }

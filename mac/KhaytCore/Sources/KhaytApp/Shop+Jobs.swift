@@ -2008,6 +2008,10 @@ extension Shop {
         guard canMoveJobs, permitted("orders", "edit"),
               let build = source.build, let engine, let row = orderRow(id) else { return }
         guard InvoiceNumberOwed.owed(row, settings: settingsDict) else { return }
+        if !road.byItself {
+            await numberFirstSynced(id)
+            guard let now = orderRow(id), InvoiceNumberOwed.owed(now, settings: settingsDict) else { return }
+        }
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -2020,11 +2024,12 @@ extension Shop {
                 let numbered = try await Self.askForInvoiceNumber(
                     road, order: orders[at], settings: Self.settings(root), orders: orders,
                     clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
-                guard numbered.number != nil, case .object(var o) = numbered.order else { return }
+                // Marked or claimed instead of numbered: written too (`NumberWait`).
+                guard numbered.order != orders[at], case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
                 root["printLog"] = .array(orders)
-                root["settings"] = numbered.settings
+                if numbered.number != nil { root["settings"] = numbered.settings }
             }
             await load(source)
         } catch {
@@ -2896,7 +2901,9 @@ extension Shop {
             let numbered = try await askForInvoiceNumber(
                 road, order: .object(changedOrder), settings: settings, orders: Self.rows(root, "printLog"),
                 clients: Self.rows(root, "clients"), engine: engine, computer: Self.linkedComputerId(), now: now)
-            if numbered.number != nil, case .object(let o) = numbered.order,
+            if numbered.number == nil, case .object(let o) = numbered.order {
+                changedOrder = o   // marked or claimed, to be numbered in its turn (`NumberWait`)
+            } else if case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o
                 root["settings"] = .object(s)

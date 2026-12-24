@@ -5,7 +5,7 @@ import KhaytCore
 
 /// One door to an invoice number (`Shop.askForInvoiceNumber`): who comes through it, and who is
 /// turned away. A road that asks elsewhere can give a job two computers are looking at two numbers.
-struct NumberDoorTests {
+@MainActor struct NumberDoorTests {
 
     static let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -32,7 +32,8 @@ struct NumberDoorTests {
             == ["LanServer.swift: 1",             // the customer accepts on the shop's page
                 "Shop+Jobs.swift: 2",             // a quote accepted here; an invoice drawn, or the accounts
                 "Shop+NumberDoor.swift: 1",       // the door itself
-                "Shop+NumberOnArrival.swift: 1"], // a phone's job arriving, or adopted here
+                "Shop+NumberOnArrival.swift: 1",  // a phone's job arriving, or adopted here
+                "Shop+NumberWait.swift: 1"],      // a job left waiting, looked at again
             "a new road: add it here once it is right that it asks")
         // The engine's own crossing, and the shared Wi-Fi rules. This Mac's Wi-Fi approval does not use
         // the second (LanServer+Rest.swift calls `applyQuoteApproval`).
@@ -45,24 +46,6 @@ struct NumberDoorTests {
         .object(["id": .string("QUO-2026-0001"), "status": .string("pending"), "price": .number(100),
                  "quoteAcceptedAt": .string("2026-12-24"), "pendingNumber": .bool(true),
                  "pendingNumberAt": .string(at), "pendingNumberBy": .string("PC-1")].merging(more) { $1 })
-    }
-
-    /// The desktop's `elsewhere` cases (store-paid-job-vectors.json), until that file is on main.
-    @Test("another computer has the job for a day, or while its clock runs ahead")
-    func heldElsewhere() throws {
-        let start = try #require(CameraUpload.date(Self.at))
-        func held(_ order: JSONValue, _ me: String?, _ hours: Double) -> Bool {
-            InvoiceNumberOwed.heldElsewhere(order, computer: me, now: start.addingTimeInterval(hours * 3600))
-        }
-        #expect(held(Self.waiting(), "PC-2", 1))
-        #expect(held(Self.waiting(), "PC-2", 23.99))
-        #expect(!held(Self.waiting(), "PC-2", 24), "a day later")
-        #expect(held(Self.waiting(), "PC-2", -24), "dated ahead")
-        #expect(!held(Self.waiting(), "PC-1", 1), "its own")
-        #expect(held(Self.waiting(), nil, 1), "this computer doesn't know its id")
-        #expect(!held(Self.waiting(["pendingNumberBy": .null]), "PC-2", 1), "names nobody")
-        #expect(!held(Self.waiting(["invoiceNumber": .string("INV-2026-0007")]), "PC-2", 1), "numbered meanwhile")
-        #expect(!held(Self.waiting(["pendingNumber": .null]), "PC-2", 1), "not marked")
     }
 
     /// A quote another computer marked an hour ago.
