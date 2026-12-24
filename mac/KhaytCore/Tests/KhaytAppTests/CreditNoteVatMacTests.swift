@@ -64,7 +64,9 @@ extension LibraryEditPerfTests {
             let snapshot = Shop.CreditNoteContext(
                 symbol: "", invoiceNumber: "INV-2026-0001", jobRef: "a1b2c3", clientName: "Sara", clientSub: "",
                 project: "Bracket", shopName: Self.cnSeller,
-                vatNumber: Self.str(c["vatNumber"]) ?? "", shopAddress: "King Fahd Rd, Riyadh"
+                vatNumber: Self.str(c["vatNumber"]) ?? "", shopAddress: "King Fahd Rd, Riyadh",
+                // As the Mac keeps it: the currency the note is issued in, never blank.
+                code: Self.str(c["currency"]) ?? "SAR"
             ).snapshot(withSeller: true)
             for (i, amount) in amounts.enumerated() {
                 // The timestamp the vectors' QR states (a note's issuedAt).

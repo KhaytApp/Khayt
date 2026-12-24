@@ -6,6 +6,7 @@ import Testing
 /// test/fixtures/payment-currency-vectors.json through the Mac's own path: what a pay-later link asks
 /// (`bnplCheckoutArgs`), what it leaves on the job (`bnplAddLink`), and what is booked when it is paid
 /// (`bnplApplyCheck`, `bnplApplyHeld`). A 100 USD job asked for 100 SAR, and 100 SAR was booked as 100 USD.
+@Suite(.serialized)
 struct PaymentCurrencyVectorTests {
     typealias Row = [String: JSONValue]
 
