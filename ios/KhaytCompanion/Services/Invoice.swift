@@ -58,6 +58,41 @@ enum InvoiceRefusal: Equatable {
     }
 }
 
+/// An invoice as the page shows it, with what the shop is told above it.
+struct InvoiceShown {
+    let build: InvoiceBuild
+    /// The QR is on this paper and could not be saved on the job.
+    var qrNotKept = false
+    /// No QR: the job's customer is not on this phone.
+    var customerMissing = false
+
+    /// For the shop, never on the paper: that goes to the customer.
+    var warning: String? {
+        if customerMissing { return L10n.tr("invoice.qr_customer_missing") }
+        return qrNotKept ? L10n.tr("invoice.qr_not_kept") : nil
+    }
+}
+
+/// The tax QR an invoice was drawn with, to be written on its job as
+/// `invoiceQr`, and the job it was worked out from.
+struct InvoiceQrKeep: Sendable {
+    let order: [String: JSONValue]
+    let qr: JSONValue
+
+    /// A QR, not the reason there is none.
+    var isQr: Bool { if case .object(let o) = qr, case .string? = o["text"] { return true } else { return false } }
+
+    /// Written only while the job is still the one it was worked out from (its
+    /// `rev` and stamp aside). False: it changed meanwhile, another device's
+    /// QR arriving included, and nothing was written: the paper is drawn again.
+    func write(to book: CompanionBook) throws -> Bool {
+        guard case .string(let id)? = order["id"] else { return true }
+        var after = order
+        after["invoiceQr"] = qr
+        return try CloudSync.writeUnchanged(from: order, to: after, id: id, book: book, as: BookEdit(.invoiceQr, id))
+    }
+}
+
 extension BookReader {
 
     /// The invoice for `orderId`, in `language` — or why there is none.
@@ -69,6 +104,21 @@ extension BookReader {
     /// phone's no-numbering rule is not in its way.
     func invoice(orderId: String, language: String, proforma: Bool = false,
                  milestone: String? = nil) async throws -> InvoiceBuild {
+        try await drawnInvoice(orderId: orderId, language: language, proforma: proforma, milestone: milestone).build
+    }
+
+    /// The same, with the tax QR to keep on the job when there is one to keep:
+    /// a reader writes nothing itself.
+    func drawnInvoice(orderId: String, language: String, proforma: Bool = false,
+                      milestone: String? = nil) async throws -> (build: InvoiceBuild, keep: InvoiceQrKeep?, customerMissing: Bool) {
+        var keep: InvoiceQrKeep?, customerMissing = false
+        let build = try await assembleInvoice(orderId: orderId, language: language, proforma: proforma,
+                                              milestone: milestone, keep: &keep, customerMissing: &customerMissing)
+        return (build, keep, customerMissing)
+    }
+
+    private func assembleInvoice(orderId: String, language: String, proforma: Bool, milestone: String?,
+                                 keep: inout InvoiceQrKeep?, customerMissing: inout Bool) async throws -> InvoiceBuild {
         let store = try wholeBook()
         var orders: [JSONValue] = []
         if case .array(let rows)? = store["printLog"] { orders = rows }
@@ -142,26 +192,26 @@ extension BookReader {
         var qrProblem: String?
         if !proforma, case .bool(true)? = settings["enableZatca"] {
             let words = (try? await engine.translations(language: language)) ?? [:]
-            let refusal = (try? await engine.zatcaReadiness(settings: settings, sellerName: sellerName)).flatMap { $0 }
-            // Tags 4 and 5 are RIYALS. A job saved in a client's currency is
-            // converted at the rate stored on it when it was saved; with no
-            // rate there is no honest figure and no QR (`qrAmounts`, shared
-            // with the desktop and the Mac).
-            let riyals = try? await engine.zatcaAmounts(
-                order: row, settings: settings, total: subtotal + taxTotal, vatAmount: taxTotal)
-            if let refusal {
-                qrProblem = Self.zatcaRefusal(refusal, words: words)
-            } else if case .refused(let why)? = riyals {
-                qrProblem = Self.zatcaRefusal(why, words: words)
-            } else if case .amounts(let total, let vat)? = riyals,
-                let payload = try? await engine.zatcaPayload(
-                sellerName: sellerName, vatNumber: Self.text(settings["vat"]) ?? "", timestamp: stamp ?? "",
-                total: Self.amount(total), vatAmount: Self.amount(vat)),
-                let image = Self.qrImage(payload) {
+            // THE QR AS ISSUED (`KhaytZatcaQr.invoiceQr`, one rule for the
+            // three apps): the one kept on the job when the paper still says
+            // the same, else a new one in riyals, or why there is none.
+            // Not asked when the job's customer is one this phone lacks: the
+            // customer may be who says the job's currency. The paper says only
+            // that the QR could not be made; the page tells the shop why.
+            customerMissing = !holdsAll("clients") && Self.currencyIsUnknown(order, clients: clients)
+            let answer = customerMissing ? nil : try? await engine.invoiceQr(
+                order: row, settings: settings, clients: clients, sellerName: sellerName, timestamp: stamp ?? "",
+                total: subtotal + taxTotal, vatAmount: taxTotal)
+            if customerMissing {
+                qrProblem = words["inv.qr_failed"] ?? "inv.qr_failed"
+            } else if let answer, !answer.ok {
+                qrProblem = answer.missing.map { words[$0] ?? $0 }.joined(separator: " · ")
+            } else if let answer, let image = Self.qrImage(answer.text) {
                 qrSvg = "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
             } else {
                 qrProblem = words["inv.qr_failed"] ?? "inv.qr_failed"
             }
+            if let qr = answer?.keep, qr != .null { keep = InvoiceQrKeep(order: order, qr: qr) }
         }
 
         // The Subtotal row is the ITEMS, so the document reconciles its own
@@ -199,6 +249,13 @@ extension BookReader {
             filename = String(filename.dropLast(4)) + "-" + tail + ".pdf"
         }
         return .paper(doc, filename: filename)
+    }
+
+    /// A job with no currency of its own, for a customer not in `clients`.
+    nonisolated static func currencyIsUnknown(_ order: [String: JSONValue], clients: [JSONValue]) -> Bool {
+        if let own = text(order["currency"]), !own.isEmpty { return false }
+        guard let id = order["clientId"], id != .null, id != .string("") else { return false }
+        return !clients.contains { if case .object(let c) = $0 { return c["id"] == id }; return false }
     }
 
     /// The rules that hold before any engine is asked: a cancelled job and a
@@ -255,13 +312,6 @@ extension BookReader {
             .replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return (cleaned.isEmpty ? "invoice" : cleaned) + ".pdf"
-    }
-
-    /// Which ZATCA fields are missing, in the shared catalogue's words.
-    nonisolated static func zatcaRefusal(_ reason: StatusGate.Reason, words: [String: String]) -> String {
-        guard case .array(let missing)? = reason.params["missing"] else { return words["inv.qr_failed"] ?? "inv.qr_failed" }
-        return missing.compactMap { if case .string(let key) = $0 { return words[key] ?? key } else { return nil } }
-            .joined(separator: " · ")
     }
 
     /// Two decimals, the way an invoice states money.

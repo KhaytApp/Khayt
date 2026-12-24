@@ -46,7 +46,8 @@ struct BookEdit: Equatable, Sendable {
         case careDone, careDeferred, supplier, customerNote
         // Not a person's edit: a shop rule applying itself, or the sample shop's
         // screenshot setup. Written through the same door, never journalled.
-        case settle, sampleShop
+        // `invoiceQr`: the tax QR an invoice was first drawn with, kept on its job.
+        case settle, invoiceQr, sampleShop
         #if DEBUG
         case test
         #endif
@@ -64,7 +65,7 @@ struct BookEdit: Equatable, Sendable {
         /// Made by the person holding the phone, so part b lists it.
         var isPersons: Bool {
             switch self {
-            case .settle, .sampleShop: return false
+            case .settle, .invoiceQr, .sampleShop: return false
             #if DEBUG
             case .test: return false
             #endif

@@ -971,6 +971,8 @@
 "invoice.refused.cancelled" = "İptal edilen işin faturası olmaz.";
 "invoice.refused.not_numbered" = "Bu fatura, dükkânın bilgisayarı bu işi aldığında numarasını alır. Sonra paylaşın veya yazdırın.";
 "invoice.refused.failed" = "Fatura oluşturulamadı. Yeniden deneyin veya Mac ya da PC’de açın.";
+"invoice.qr_not_kept" = "Vergi QR kodu bu işe kaydedilemedi. Sonraki bir kopyada farklı bir kod olabilir.";
+"invoice.qr_customer_missing" = "Bu işin müşterisi henüz bu iPhone'da yok, bu yüzden vergi QR kodu burada oluşturulamıyor. Faturayı atölyenin bilgisayarında açın.";
 
 "api.request_failed" = "İstek başarısız (HTTP %lld)";
 "order.untitled" = "Talep %@";

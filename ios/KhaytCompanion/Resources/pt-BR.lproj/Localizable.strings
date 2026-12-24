@@ -971,6 +971,8 @@
 "invoice.refused.cancelled" = "Um trabalho cancelado não tem fatura.";
 "invoice.refused.not_numbered" = "Esta fatura recebe o número do computador da oficina quando ele tiver este trabalho. Compartilhe ou imprima depois disso.";
 "invoice.refused.failed" = "Não foi possível criar a fatura. Tente novamente ou abra-a no Mac ou PC.";
+"invoice.qr_not_kept" = "Não foi possível salvar o QR fiscal neste trabalho. Uma cópia posterior pode ter um código diferente.";
+"invoice.qr_customer_missing" = "O cliente deste trabalho ainda não está neste iPhone, então o QR fiscal não pode ser gerado aqui. Abra a fatura no computador da oficina.";
 
 "api.request_failed" = "Falha na solicitação (HTTP %lld)";
 "order.untitled" = "Solicitação %@";
