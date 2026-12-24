@@ -4,23 +4,33 @@ import XCTest
 
 /// The line under a job's title in Arabic, which starts with a Latin number.
 final class ArabicJoinedLineTests: XCTestCase {
-    private let parts = ["S-1045", "نادي ألعاب الطاولة", "التسليم 23 ديسمبر"]
-
     func testOnlyArabicGetsMarks() {
         XCTAssertEqual(["S-1045", "Acme", "due Dec 23"].joinedLine(arabic: false), "S-1045 · Acme · due Dec 23")
         XCTAssertEqual([String]().joinedLine(arabic: true), "")
         XCTAssertEqual(["S-1", "PLA"].joinedLine(arabic: true), "\u{200F}\u{2068}S-1\u{2069} · \u{2068}PLA\u{2069}")
     }
 
-    /// Where TextKit really puts each part: the number rightmost, then the
-    /// customer, then the due date.
+    /// Where TextKit really puts each part: the first rightmost, the last
+    /// leftmost, whatever the line starts with.
     @MainActor func testThePartsReadFromTheRight() throws {
-        let line = parts.joinedLine(arabic: true)
-        let x = try parts.map { try middle(of: $0, in: line) }
-        XCTAssertGreaterThan(x[0], x[1]); XCTAssertGreaterThan(x[1], x[2])
-        // The plain join is the fault this is for: the number on the left.
-        let plain = parts.joined(separator: " · ")
-        XCTAssertLessThan(try middle(of: parts[0], in: plain), try middle(of: parts[1], in: plain))
+        for (what, parts) in [
+            ("a job number", ["S-1045", "نادي ألعاب الطاولة", "التسليم 23 ديسمبر"]),
+            ("a Latin name", ["Bambu X1C", "طقم ذراع طائرة مسيّرة", "تنتهي 10:53 ص"]),
+            ("a number alone", ["1045", "Acme Robotics", "التسليم 23 ديسمبر"]),
+            ("Latin all through", ["1045", "Acme Robotics", "PETG"]),
+        ] {
+            let line = parts.joinedLine(arabic: true)
+            let x = try parts.map { try middle(of: $0, in: line) }
+            XCTAssertEqual(x, x.sorted(by: >), "\(what): \(x)")
+        }
+    }
+
+    /// The plain join is the fault this is for: the number at the left end.
+    @MainActor func testThePlainJoinReadsFromTheLeft() throws {
+        for parts in [["S-1045", "نادي ألعاب الطاولة"], ["Bambu X1C", "طقم ذراع طائرة مسيّرة"]] {
+            let plain = parts.joined(separator: " · ")
+            XCTAssertLessThan(try middle(of: parts[0], in: plain), try middle(of: parts[1], in: plain))
+        }
     }
 
     @MainActor private func middle(of part: String, in line: String) throws -> CGFloat {
