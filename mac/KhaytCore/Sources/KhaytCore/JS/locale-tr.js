@@ -7649,7 +7649,7 @@
   "cloud.cam_up_sign_in": "Khayt Cloud oturumunuz sona erdi. Bunu değiştirmek için yeniden oturum açın.",
   "cloud.cam_up_offline": "Khayt Cloud'a ulaşılamadı. Hiçbir şey değişmedi.",
   "cloud.cam_up_failed": "Khayt Cloud bu değişikliği kabul etmedi. Hiçbir şey değişmedi; yeniden deneyin.",
-  "zatca2.off": "Khayt henüz ZATCA’ya fatura göndermiyor. 2. Aşama için ZATCA’nın kendi hizmetini veya başka bir sağlayıcıyı kullanın. Faturalarınızda 1. Aşama QR kodu kalır.",
+  "zatca2.off": "Khayt henüz ZATCA’ya fatura göndermiyor. 2. Aşama için ZATCA’nın 2. Aşama kurallarını karşılayan bir sistem kullanın. Faturalarınızda 1. Aşama QR kodu kalır.",
   "zatca2.kept_title": "Khayt’ın göndermeyi denediği faturalar",
   "zatca2.off_title": "Khayt artık ZATCA’ya fatura göndermiyor",
   "zatca2.off_notice": "ZATCA’ya fatura göndermeyi (2. Aşama) açmıştınız. Khayt’ın faturaları henüz ZATCA’nın 2. Aşama kurallarını karşılamıyor, bu yüzden bildirildiklerine güvenmeyin. Lütfen ZATCA’ya veya mali müşavirinize danışın.\n\nYeni faturalarda 1. Aşama QR kodu bulunur.",
