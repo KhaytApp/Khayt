@@ -5183,6 +5183,7 @@
   "slicer.no_start_code": "Diesem Projekt fehlt der Start-Code für seinen Drucker, deshalb kann Khayt es nicht sicher slicen. Öffnen Sie es im Slicer, wählen Sie Ihren Drucker und slicen Sie es dort.",
   "slicer.bambu_model": "Khayt kann dieses Modell nicht mit Bambu Studio oder für einen Drucker von Bambu Lab slicen. Slicen Sie es in Bambu Studio. Sie können es von dort senden oder die geslicte Datei speichern und mit Khayt senden.",
   "slicer.bed_cold": "Khayt hat das nicht geslict. Mit der Platte „{plate}“ bleibt das Druckbett bei den Einstellungen für {filament} kalt, und dieses Material braucht ein warmes Bett. Slicen Sie die Datei in Ihrem Slicer und wählen Sie dort Ihre Platte.",
+  "slicer.no_material_profile": "Khayt hat das nicht geslict. Ihr Slicer hat kein Profil für {material}, das zu „{printer}“ passt. Slicen Sie die Datei in Ihrem Slicer.",
   "slicer.bambu_project": "Bambu Studio würde die Einstellungen dieses Projekts ignorieren, weil ein anderes Programm es gespeichert hat. Öffnen Sie es in Bambu Studio, wählen Sie Ihren Drucker und slicen Sie es dort. Sie können es von dort senden oder die geslicte Datei speichern und mit Khayt senden.",
   "slicer.bambu_convert": "Ein anderes Programm hat dieses Projekt gespeichert, deshalb würde Bambu Studio seine Einstellungen ignorieren. Möchten Sie es zuerst für Ihren Drucker konvertieren?",
   "slicer.no_weight": "Der Slicer hat kein Gewicht geliefert, deshalb hat Khayt hier nichts geändert. Slicen Sie die Datei in Ihrem Slicer und geben Sie Gewicht und Zeit ein.",

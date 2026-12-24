@@ -5182,6 +5182,7 @@
   "slicer.no_start_code": "Este proyecto no tiene el código de inicio de su impresora, así que Khayt no puede laminarlo de forma segura. Ábrelo en tu laminador, elige tu impresora y lamínalo allí.",
   "slicer.bambu_model": "Khayt no puede laminar este modelo con Bambu Studio ni para una impresora Bambu Lab. Lamínalo en Bambu Studio. Puedes enviarlo desde allí, o guardar el archivo laminado y enviarlo desde Khayt.",
   "slicer.bed_cold": "Khayt no laminó esto. Con la placa «{plate}», los ajustes de {filament} dejan la cama fría, y este material necesita una cama caliente. Lamina el archivo en tu laminador y elige allí tu placa.",
+  "slicer.no_material_profile": "Khayt no laminó esto. Tu laminador no tiene ningún perfil de {material} que sirva para «{printer}». Lamina el archivo en tu laminador.",
   "slicer.bambu_project": "Bambu Studio ignoraría los ajustes de este proyecto, porque lo guardó otro programa. Ábrelo en Bambu Studio, elige tu impresora y lamínalo allí. Puedes enviarlo desde allí, o guardar el archivo laminado y enviarlo desde Khayt.",
   "slicer.bambu_convert": "Otro programa guardó este proyecto, así que Bambu Studio ignoraría sus ajustes. ¿Quieres convertirlo antes para tu impresora?",
   "slicer.no_weight": "El laminador no dio ningún peso, así que Khayt no cambió nada aquí. Lamina el archivo en tu laminador y escribe el peso y el tiempo.",

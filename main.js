@@ -1685,10 +1685,10 @@ const slicerPresets = require('./lib/slicer-presets');
  * filament it accepts, flattened and written into the slice's own temp folder. Returns
  * { presets } or { error } — never throws; a slice without presets is still attempted.
  */
-function bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts) {
+function bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts, material) {
   // "Never throws" is a promise runSlice relies on: it already made outDir, and a throw
   // here skipped the cleanup and left the temp folder behind.
-  try { return bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts); }
+  try { return bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts, material); }
   catch (e) {
     const error = `Could not read the slicer's settings (${String((e && e.message) || e).slice(0, 120)}).`;
     return { stop: true, error };
@@ -1724,7 +1724,7 @@ async function readHeadFacts(modelPath) {
   return { settingsXml: text(SlicerProject.MODEL_SETTINGS_MEMBER), painted, objectIds: SlicerProject.buildObjectIds(text('3D/3dmodel.model')) };
 }
 
-function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts) {
+function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts, material) {
   // The choice sheet's question (hub:slice-plan): what WOULD be sliced, and on
   // which heads. A slicer or project Khayt does not write the settings for
   // is sliced as it is: the sheet says so and maps no heads.
@@ -1776,10 +1776,12 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
       ? require('./lib/head-map').proposal({ plan, projectConfig, settingsXml: hf.settingsXml, painted: hf.painted,
           loaded: heads.loaded, count: heads.count, material: heads.material, substitutes: heads.substitutes })
       : null;
-    const r = pick.ok === false ? pick : slicerPresets.choosePresets(io, presetRoots, pick.machine ? { machine: pick.machine } : undefined);
+    // Without heads, what it will be sliced with is known here already: named on the sheet, or refused.
+    const need = proposal ? null : require('./lib/head-map').needWithoutHeads({ plan, projectConfig, settingsXml: hf.settingsXml, painted: hf.painted, material: heads.material });
+    const r = pick.ok === false ? pick : slicerPresets.choosePresets(io, presetRoots, Object.assign({}, pick.machine ? { machine: pick.machine } : {}, need ? { filaments: need } : {}));
     return { planOnly: true, plan, proposal, painted: !!hf.painted,
-      names: r.ok ? { machine: r.machine.name, process: r.process.name, printerFrom: pick.source } : null,
-      presetError: r.ok ? null : { error: r.error, key: r.key || null, ...(r.params ? { params: r.params } : {}) } };
+      names: r.ok ? Object.assign({ machine: r.machine.name, process: r.process.name, printerFrom: pick.source }, proposal ? {} : { filament: r.filament.name }) : null,
+      presetError: r.ok ? null : { error: r.error, key: r.key || null, params: r.params || {} } };
   }
   // Named and not found, or with a nozzle nobody knows: no slice, and never for the printer used last.
   if (pick.ok === false) return { error: pick.error, code: pick.code, key: pick.key, params: pick.params, stop: true };
@@ -1800,7 +1802,9 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
       chosen: heads.chosen, substitutes: heads.substitutes });
     if (heady && !heady.ok) return { stop: true, verdict: heady.verdict, error: 'The printer\'s heads cannot take this job.' };
   }
-  const want = Object.assign({}, pick.machine ? { machine: pick.machine } : {}, heady ? { filaments: heady.want.filaments } : {});
+  // No heads reported: the job's or the project's own material decides, by the same rule.
+  const need = heady ? heady.want.filaments : require('./lib/head-map').needWithoutHeads(Object.assign({ plan: require('./lib/slicer-project.js').plan(modelPath, entries, foreign === true), projectConfig, material }, headFacts || {}));
+  const want = Object.assign({}, pick.machine ? { machine: pick.machine } : {}, need ? { filaments: need } : {});
   const r = slicerPresets.choosePresets(io, presetRoots, Object.keys(want).length ? want : undefined);
   // No profile that fits is no slice: the slicer's own defaults are for no printer the shop has.
   if (!r.ok) return { error: r.error, code: r.code, key: r.key, params: r.params, stop: true };
@@ -1924,7 +1928,7 @@ function objectsMissing(projectPath, gcode, gcodePath) {
 }
 
 const SLICE_TIMEOUT_MS = 180000;
-async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads, send }) {
+async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads, send, material }) {
   const { spawn } = require('node:child_process');
   const os = require('os');
   // `said`: the same failure as parts the window says in the shop's language
@@ -1942,11 +1946,11 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   // A model with no settings of its own also needs the fork's presets (#1778).
   // The printer's heads (hub:slice-for-send): what the 3MF says about its own.
   let headFacts = null;
-  if (heads) {
+  if (heads || slicerFamily(slicerPath) === 'orca') {
     try { headFacts = await readHeadFacts(modelPath); }
     catch (_) { headFacts = { settingsXml: null, painted: true, objectIds: ['1'] }; }   // unread: never moved
   }
-  const bare = bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts);
+  const bare = bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts, material);
   // For a Bambu, only a project Bambu Studio saved itself. Before anything is written or run,
   // and before a missing profile: fixing that wouldn't help.
   const bambuWhy = bambuStop(modelPath, slicerPath, args, bare, jobPrinter);
@@ -1965,7 +1969,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   // The printer's settings are in OrcaSlicer 2.5's packed profiles, which
   // Khayt cannot read yet (lib/slicer-presets.js). Stop here: slicing the bare
   // model anyway would use the slicer's defaults, not the shop's printer.
-  if (bare && (bare.code === 'packed-profiles' || bare.stop)) {
+  if (bare && (bare.code === 'packed-profiles' || bare.code === 'material-missing' || bare.stop)) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return { ok: false, error: bare.error, said: [bare.key ? { key: bare.key, params: bare.params || {} } : { text: bare.error }] };
   }
@@ -2580,7 +2584,7 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     if (held) return held;
     // The machine it is sent to names the printer to slice for, when its model
     // is a slicer printer (lib/slicer-presets.js printerFor, #2776).
-    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(own), heads: await headsFor(machine, material, { chosen, substitutes }) });
+    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, material, jobPrinter: jobPrinterOf(own), heads: await headsFor(machine, material, { chosen, substitutes }) });
     if (!r.ok) return r;
     outDir = r.outDir;
     // The picture a headless slice leaves out, from the project's own plate

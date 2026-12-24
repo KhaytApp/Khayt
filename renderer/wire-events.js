@@ -803,7 +803,9 @@ function wireEvents() {
       const density = (typeof KhaytStl !== 'undefined' && KhaytStl.fromSettings)
         ? KhaytStl.fromSettings(typeof settings !== 'undefined' ? settings : {}).densityGPerCm3
         : null;
-      const r = await window.hubAPI.slice({ modelPath, slicerPath: sl.path, args: sl.args, densityGPerCm3: density });
+      // The filament chosen in the calculator says which settings: a PETG quote isn't sliced as PLA.
+      const spool = typeof inventory !== 'undefined' && Array.isArray(inventory) ? inventory.find((i) => i && i.id === ($('#filamentSelect') || {}).value) : null;
+      const r = await window.hubAPI.slice({ modelPath, slicerPath: sl.path, args: sl.args, densityGPerCm3: density, material: spool ? spool.material : undefined });
       if (typeof offeredConvert === 'function' && await offeredConvert(r)) return;
       if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
       // No weight is no estimate: the old one stayed in its field beside the new time, and the

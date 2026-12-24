@@ -240,7 +240,7 @@
    * every preset whose name carries the machine's "@tag" (or the machine name). `prefer` ranks
    * the fallback candidates. Never reads the whole tree: a fork ships thousands of presets.
    */
-  function pick(io, roots, kind, machineName, wanted, tag, prefer, lineage) {
+  function pick(io, roots, kind, machineName, wanted, tag, prefer, lineage, accept, near) {
     const names = lineage && lineage.length ? lineage : [machineName];
     const usable = listNames(io, roots, kind)
       .filter((n) => !/^fdm_|_old\b|template|\bbase$/i.test(n))
@@ -257,9 +257,10 @@
     // printer"; an "any printer" one is taken only when nothing names it.
     let loose = null;
     for (const n of order) {
-      const p = resolve(io, roots, kind, n);
+      const p = resolve(io, roots, kind, n, undefined, near);
       if (!p && io.gaps.has(n) && wanted.indexOf(n) >= 0) io.broken = n;
       if (!p || (p.instantiation === 'false' && wanted.indexOf(n) < 0)) continue;
+      if (accept && !accept(p)) continue;
       const f = fit(p, names);
       if (f === 2) return p;
       if (f === 1 && !loose) loose = p;
@@ -409,26 +410,47 @@
       return no('no-process-profile', { printer: machineName }, `No print profile in your slicer fits "${machineName}". Slice this file in your slicer.`);
     }
     const df = asList(machine.default_filament_profile);
-    const filament = pick(io, roots, 'filament', machineName, [w.filament].concat(used.filaments, df), tag,
-      (n) => (/\bpla\b/i.test(n) ? 2 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage);
+    const LC = typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours;
+    const slots = Array.isArray(w.filaments) ? w.filaments : [];
+    const asked = slots.some((x) => x && String(x.type || '').trim());
+    // NEVER ANOTHER MATERIAL'S (Dec 24): the filament last used in the slicer and the printer's default
+    // came first whatever the job or the head held, so a U1 printed PETG with PLA's settings. The
+    // preset's own type decides, not its name; a support filament only when it is asked for by name.
+    // The printer's maker first, then the slicer's general ones: a slicer ships hundreds of PETGs, and only so many are read.
+    const home = lineage.map((n) => find(io, roots, 'machine', n)).filter(Boolean).map((a) => a.dir).find((d) => !(roots.user && d.indexOf(roots.user) === 0));
+    const near = home ? home.replace(/([\\/])machine([\\/][^\\/]*)?$/, '$1filament') : undefined;
+    const makers = new Set(near ? listNames({ listDir: (d) => (d.indexOf(near) === 0 ? io.listDir(d) : near.indexOf(d) === 0 ? io.listDir(d) : []), join: io.join }, roots, 'filament') : []);
+    const pickFor = (type, preset) => {
+      const raw = String(type || '').trim().toUpperCase(), want = LC ? LC.kind(raw) : raw;
+      const fits = (p) => {
+        // A preset that names no type is PLA to the slicer (PrintConfig.cpp).
+        const t = String(asList(p.filament_type)[0] || 'PLA').trim().toUpperCase();
+        return ((want && t === want) || t === raw) && (p.name === preset || String(asList(p.filament_is_support)[0]) !== '1');
+      };
+      const named = new RegExp('(^|[^A-Z])' + (want || raw).replace(/[^A-Z0-9]/g, '.') + '($|[^A-Z-])');
+      const got = pick(io, roots, 'filament', machineName, [preset, w.filament].concat(used.filaments, df), tag,
+        raw ? (n) => (named.test(n.toUpperCase()) ? 4 : 0) + (/generic/i.test(n) ? 1 : /basic/i.test(n) ? 0.5 : 0) + (makers.has(n) ? 3 : /@System$/i.test(n) ? 2 : 0)
+          : (n) => (/\bpla\b/i.test(n) ? 2 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage, raw ? fits : null, near);
+      // An incomplete preset nobody asked for, last used or the default, doesn't stop another material's slice.
+      if (raw && got && io.broken !== preset) io.broken = '';
+      return got;
+    };
+    // One per head slot (P0, Nov 29), or one for a printer that reports no heads
+    // (lib/head-map.js needWithoutHeads). With no material said anywhere: the one last used.
+    const filaments = slots.map((slot) => (slot ? pickFor(slot.type, slot.preset) : null));
+    const none = slots.findIndex((slot, i) => slot && String(slot.type || '').trim() && !filaments[i]);
+    if (none >= 0 && !packed.length && !io.broken) {
+      const params = { material: String(slots[none].type).trim(), printer: machineName };
+      return { ok: false, code: 'material-missing', key: 'slicer.no_material_profile', params,
+        error: `The slicer has no ${params.material} profile that fits "${machineName}".` };
+    }
+    const filament = none >= 0 ? null : asked ? filaments.find(Boolean) : pickFor('', '');
     if (io.broken) return templateMissing(io.broken);
     if (!filament) {
       if (packed.length) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return no('no-filament-profile', { printer: machineName }, `No filament profile in your slicer fits "${machineName}". Slice this file in your slicer.`);
     }
-    if (!Array.isArray(w.filaments) || !w.filaments.length) return { ok: true, machine, process, filament };
-    // One per head slot (P0, Nov 29: a U1 job was sliced for ONE filament on T0
-    // whatever the heads held). Its own preset when it fits this printer, else
-    // the best of its family, else the filament chosen above.
-    const LC = typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours;
-    const famOf = (n) => (LC ? LC.family(n) : '');
-    const filaments = w.filaments.map((slot) => {
-      if (!slot) return null;
-      const fam = famOf(slot.type);
-      return pick(io, roots, 'filament', machineName, [slot.preset].concat(used.filaments, df), tag,
-        (n) => (fam && famOf(n) === fam ? 4 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage) || filament;
-    });
-    if (io.broken) return templateMissing(io.broken);
+    if (!slots.length) return { ok: true, machine, process, filament };
     const first = filaments.find(Boolean) || filament;
     return { ok: true, machine, process, filament: first, filaments: filaments.map((f) => f || first) };
   }

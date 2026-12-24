@@ -5183,6 +5183,7 @@
   "slicer.no_start_code": "Este projeto não tem o código inicial da impressora, por isso o Khayt não pode fatiá-lo com segurança. Abra-o no seu fatiador, escolha a sua impressora e fatie por lá.",
   "slicer.bambu_model": "O Khayt não pode fatiar este modelo com o Bambu Studio nem para uma impressora Bambu Lab. Fatie-o no Bambu Studio. Você pode enviá-lo de lá ou salvar o arquivo fatiado e enviá-lo pelo Khayt.",
   "slicer.bed_cold": "O Khayt não fatiou este arquivo. Com a placa “{plate}”, as configurações de {filament} deixam a mesa fria, e este material precisa de uma mesa quente. Fatie o arquivo no seu fatiador e escolha a sua placa lá.",
+  "slicer.no_material_profile": "O Khayt não fatiou este arquivo. O seu fatiador não tem um perfil de {material} que sirva para “{printer}”. Fatie o arquivo no seu fatiador.",
   "slicer.bambu_project": "O Bambu Studio ignoraria as configurações deste projeto, porque outro programa o salvou. Abra-o no Bambu Studio, escolha a sua impressora e fatie por lá. Você pode enviá-lo de lá ou salvar o arquivo fatiado e enviá-lo pelo Khayt.",
   "slicer.bambu_convert": "Outro programa salvou este projeto, então o Bambu Studio ignoraria as configurações dele. Quer convertê-lo para a sua impressora antes?",
   "slicer.no_weight": "O fatiador não informou o peso, por isso o Khayt não mudou nada aqui. Fatie o arquivo no seu fatiador e digite o peso e o tempo.",

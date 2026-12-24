@@ -41,6 +41,7 @@ test('every key runSlice can say is in all nine languages', () => {
   const keys = new Set([...run.matchAll(/key: '(slicer\.[a-z_]+)'/g)].map((m) => m[1]));
   keys.add('slicer.crashed');          // from lib/slicers.js sliceFailure
   keys.add('slicer.packed_profiles');  // from lib/slicer-presets.js choosePresets
+  keys.add('slicer.no_material_profile');  // from lib/slicer-presets.js choosePresets
   keys.add('slicer.bed_cold');         // from main.js bareModelPresets
   for (const k of ['slicer.not_set_up', 'slicer.not_allowed', 'slicer.no_model', 'slicer.no_gcode', 'slicer.too_long']) assert.ok(keys.has(k), k);
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {

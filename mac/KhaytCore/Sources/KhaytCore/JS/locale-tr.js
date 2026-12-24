@@ -5182,6 +5182,7 @@
   "slicer.no_start_code": "Bu projede yazıcısının başlangıç kodu yok, bu yüzden Khayt onu güvenle dilimleyemez. Dilimleyicinizde açın, yazıcınızı seçin ve orada dilimleyin.",
   "slicer.bambu_model": "Khayt bu modeli Bambu Studio ile ya da bir Bambu Lab yazıcısı için dilimleyemez. Bambu Studio’da dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
   "slicer.bed_cold": "Khayt bunu dilimlemedi. “{plate}” plakasıyla {filament} ayarları tablayı soğuk bırakıyor, oysa bu malzemenin sıcak tablaya ihtiyacı var. Dosyayı dilimleyicinizde dilimleyin ve plakanızı orada seçin.",
+  "slicer.no_material_profile": "Khayt bunu dilimlemedi. Dilimleyicinizde “{printer}” için uygun bir {material} profili yok. Dosyayı dilimleyicinizde dilimleyin.",
   "slicer.bambu_project": "Bu projeyi başka bir program kaydettiği için Bambu Studio ayarlarını yok sayar. Bambu Studio’da açın, yazıcınızı seçin ve orada dilimleyin. Oradan gönderebilir ya da dilimlenmiş dosyayı kaydedip Khayt’tan gönderebilirsiniz.",
   "slicer.bambu_convert": "Bu projeyi başka bir program kaydettiği için Bambu Studio ayarlarını yok sayar. Önce yazıcınız için dönüştürmek ister misiniz?",
   "slicer.no_weight": "Dilimleyici ağırlık vermedi, bu yüzden Khayt burada hiçbir şeyi değiştirmedi. Dosyayı dilimleyicinizde dilimleyin, sonra ağırlığı ve süreyi yazın.",

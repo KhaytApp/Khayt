@@ -42,7 +42,7 @@ function shop(t, { machine = {}, model = null, filaments }) {
   const spawn = (bin, argv, opts) => {
     ran++;
     const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() });
-    fs.writeFileSync(path.join(opts.cwd, 'plate_1.gcode'), '; printer_model = X\nG28\nG1 X1 Y1 E1\n; total filament weight [g] : 2.00\n');
+    fs.writeFileSync(path.join(opts.cwd, 'plate_1.gcode'), '; printer_model = X\nG28\nG1 X1 Y1 E1\n; total filament weight [g] : 2.00\n; machine_start_gcode = G28\\nM104 S200\n');
     setImmediate(() => child.emit('close', 0, null));
     return child;
   };
@@ -53,9 +53,9 @@ function shop(t, { machine = {}, model = null, filaments }) {
   const runSlice = new Function('require', 'fs', 'path', 'process', 'parseGcodeText', `${code}\nreturn runSlice;`)(
     req, fs, path, { platform: process.platform, env }, require('../lib/gcode-parse').parseGcodeText);
   const modelPath = put('a.stl', STL), slicerPath = put('bin/OrcaSlicer', '');
-  return async (heads, send) => {
+  return async (heads, send, material) => {
     ran = 0;
-    const r = await runSlice({ args: '', heads: heads || null, send, modelPath, slicerPath });
+    const r = await runSlice({ args: '', heads: heads || null, send, material, modelPath, slicerPath });
     let project = null;
     if (r.ok) {
       const z = openZip(fs.readFileSync(r.project));
@@ -95,4 +95,42 @@ test('with heads, every filament that goes in is checked, and PETG on a head get
   assert.ok(good.project.textured_plate_temp.includes('80'), JSON.stringify(good.project.textured_plate_temp));
   const bad = await shop(t, { machine: textured, filaments: [PLA, ['PETG @Acme', 'PETG', { hot_plate_temp: ['80'], textured_plate_temp: ['0'] }]] })(heads, true);
   assert.deepEqual([bad.ok, bad.ran, bad.said && bad.said[0].key], [false, 0, 'slicer.bed_cold']);
+});
+
+test('each head gets the preset of its own material, never another\'s (up to 4.17.2 a U1 printed PETG with PLA\'s)', async (t) => {
+  const { answer, agrees, inTree } = require('../scripts/write-filament-for-head-vectors.js');
+  const LC = require('../lib/loaded-colours.js'), H = require('../lib/head-map.js');
+  const v = require('./fixtures/filament-for-head-vectors.json');
+  assert.ok(v.cases.length >= 25 && v.without.length >= 7 && v.agree.length >= 8);
+  for (const c of v.cases) assert.deepEqual(answer(c), c.want, c.why);
+  for (const c of v.trees) assert.deepEqual(inTree(c), c.want, c.why);
+  // A slicer ships hundreds of PETG presets of other makers; only so many are read, this printer's first.
+  const K1 = 'K1 0.4 nozzle', files = { 'app/profiles/Zed/machine/K1 0.4 nozzle.json': { type: 'machine', name: K1 }, 'app/profiles/Zed/process/p.json': { compatible_printers: [K1] },
+    'app/profiles/Zed/filament/Zed PETG.json': { filament_type: ['PETG'], compatible_printers: [K1] } };
+  for (let i = 0; i < 900; i++) files[`app/profiles/Ace/filament/Ace Generic PETG ${i}.json`] = { filament_type: ['PETG'], compatible_printers: ['Ace 1'] };
+  assert.deepEqual(inTree({ files, machine: K1, heads: [{ type: 'PETG', preset: '' }] }), ['Zed PETG']);
+  for (const [name, want] of Object.entries(v.kinds)) assert.equal(LC.kind(name), want, name);
+  for (const c of v.without) assert.deepEqual(H.needWithoutHeads(c.in), c.want, c.why);
+  for (const c of v.agree) assert.equal(agrees(c), c.ok, `${c.job} on ${c.head}`);
+  // Through runSlice, with the printer's default a PLA: the job's material, and the head chosen on the sheet.
+  const machine = { default_filament_profile: ['PLA @Acme'] };
+  const loaded = [{ slot: 0, material: 'PLA', hex: '#000000' }, { slot: 2, material: 'PETG', hex: '#FFFFFF' }];
+  for (const heads of [{ count: 4, loaded: loaded.slice(1), material: 'PETG' }, { count: 4, loaded, material: 'PLA', chosen: { 0: 2 } }]) {
+    const r = await shop(t, { machine, filaments: [PLA, PETG] })(heads, true);
+    assert.equal(r.ok, true, r.error);
+    assert.equal(r.project.filament_settings_id[2], 'PETG @Acme');
+  }
+  // A printer that reports no heads: a send and a quote, by the job's material; none said, the slicer's own choice.
+  for (const send of [true, false]) {
+    const one = shop(t, { machine, filaments: [PLA, PETG] });
+    assert.deepEqual((await one(null, send, 'PETG')).project.filament_settings_id, ['PETG @Acme']);
+    assert.deepEqual((await one(null, send, undefined)).project.filament_settings_id, ['PLA @Acme']);
+    const no = await one(null, send, 'Moonstuff');
+    assert.deepEqual([no.ok, no.ran, no.said[0].key, no.said[0].params.material], [false, 0, 'slicer.no_material_profile', 'Moonstuff']);
+  }
+  // The job and the head disagree: asked, not sliced.
+  const other = await shop(t, { machine, filaments: [PLA, PETG] })({ count: 4, loaded: loaded.slice(1), material: 'PETG-CF' }, true);
+  assert.deepEqual([other.ok, other.ran, other.verdict.key], [false, 0, 'slicer.head_no_type']);
+  const none = await shop(t, { machine, filaments: [PLA] })({ count: 4, loaded: loaded.slice(1), material: 'PETG' }, true);
+  assert.deepEqual([none.ok, none.ran, none.said], [false, 0, [{ key: 'slicer.no_material_profile', params: { material: 'PETG', printer: 'Acme 1 0.4 nozzle' } }]]);
 });

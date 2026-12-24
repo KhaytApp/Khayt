@@ -129,7 +129,8 @@ function openSliceChoiceSheet(opts) {
           <div class="scs-eyebrow">${esc(tr('scs.eyebrow_printer'))}</div>
           ${names ? `<div class="scs-field"><span class="scs-label">${esc(tr('scs.printer'))}</span> <b>${esc(names.machine)}</b></div>
             <div class="scs-source">● ${esc(sourceLine(names.printerFrom))}</div>
-            <div class="scs-field"><span class="scs-label">${esc(tr('scs.process'))}</span> <b>${esc(names.process)}</b></div>` : ''}
+            <div class="scs-field"><span class="scs-label">${esc(tr('scs.process'))}</span> <b>${esc(names.process)}</b></div>${names.filament ? `
+            <div class="scs-field"><span class="scs-label">${esc(tr('calc.part.filament'))}</span> <b>${esc(names.filament)}</b></div>` : ''}` : ''}
           ${plan.presetError ? `<div class="scs-bad">✕ ${esc(plan.presetError.key ? tr(plan.presetError.key, plan.presetError.params) : plan.presetError.error)}</div>` : ''}
           ${st.asIs ? `<div class="scs-note">${esc(tr('scs.as_is'))}</div>` : ''}
           ${loaded.length ? `<div class="scs-eyebrow">${esc(tr('scs.eyebrow_loaded', { printer }))}</div>
