@@ -75,7 +75,7 @@ function computer(server, start) {
   Object.defineProperty(g, 'printLog', { get: () => pc.book.printLog });
   Object.defineProperty(g, 'settings', { get: () => pc.book.settings });
   const wire = async (f) => { try { return { ok: true, ...(await f()) }; } catch (e) { return { ok: false, error: String(e.message), status: e.status }; } };
-  g.hubAPI = { cloudPush: (s) => wire(() => backend.push(clone(s))), cloudPull: () => wire(() => backend.pull()), cloudCommitView: async (i) => backend.commitView(i), cloudDiscardPull: async (i) => backend.discardPull(i),
+  g.hubAPI = { cloudPush: (s) => wire(() => backend.push(clone(s))), cloudPull: () => wire(() => { if (pc.offline) throw new Error('offline'); return backend.pull(); }), cloudCommitView: async (i) => backend.commitView(i), cloudDiscardPull: async (i) => backend.discardPull(i),
     syncKeepLosses: async (l) => { if (pc.diskFull) throw new Error('disk full'); now += 1; return Losses.keepLosses(pc.dir, clone(l), { fs, path, now, seal: null, writePrivateSync: (F, p, b) => F.writeFileSync(p, b) }); } };
   const src = fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8');
   for (const f of src.match(/^(?:async )?function \w+\([\s\S]*?\n\}\n/gm)) if (!/^(async )?function (t|toast|saveAll|flushSave)\(/.test(f)) vm.runInContext(f, g);
@@ -83,14 +83,17 @@ function computer(server, start) {
   assert.ok(at > 0, 'what was told is remembered in settings.js toldReplaced');
   vm.runInContext(src.slice(at, src.indexOf('\n};\n', at) + 4).replace('const ', 'var '), g);
   S.seedIndex(pc.book);
-  sync.configure(vm.runInContext('cloudSyncDeps()', g));
+  sync.configure(vm.runInContext('Object.assign(cloudSyncDeps(), { pullFirst: true })', g));
   Object.assign(pc, {
     job: () => pc.book.printLog[0],
-    send: () => sync.syncNow(), pull: () => sync.pullMerge(), status: () => sync.status(),
+    send: () => sync.syncNow(), offline: false, pull: () => sync.pullMerge(), status: () => sync.status(),
     edit(f) { now += 60000; f(pc.job()); save(); },
     kept: () => fs.readdirSync(pc.dir).flatMap((f) => Losses.parse(fs.readFileSync(path.join(pc.dir, f), 'utf8')).losses),
+    /** Closed, updated from 4.17.0 and opened again: that version told and kept nothing of a tie. */
+    updated() { sync.stop(); pc.said.length = 0; g.localStorage.m = {}; for (const f of fs.readdirSync(pc.dir)) fs.rmSync(path.join(pc.dir, f)); pc.restart(); },
     /** Closed and opened again; `forget`: its copy of what the cloud held is gone too. */
-    restart(forget) { S._resetIndex(); S.seedIndex(pc.book); if (forget) for (const f of fs.readdirSync(views)) fs.rmSync(path.join(views, f), { recursive: true }); backend = make(); },
+    restart(forget) { S._resetIndex(); S.seedIndex(pc.book); if (forget) for (const f of fs.readdirSync(views)) fs.rmSync(path.join(views, f), { recursive: true }); backend = make();
+      sync.configure(vm.runInContext('Object.assign(cloudSyncDeps(), { pullFirst: true })', g)); },
   });
   return pc;
 }
@@ -201,7 +204,7 @@ test('ties an older Khayt left behind are found from what it kept: the later rep
     const { A, B, settle } = await two();
     B.edit(note('one')); await B.send(); A.edit(mine); await A.send(); await settle();
     // Updated: the new version starts with the book and the saved view only, both at the same rev.
-    A.said.length = 0; A.restart();
+    A.updated();
     B.edit(note('two')); await B.send(); await settle();
     assert.equal(A.job().notes, 'two');
     assert.equal(A.said.length, 1, JSON.stringify(A.said));
@@ -217,4 +220,19 @@ test('fields an app version tidied on one computer are not an edit: a later chan
   B.edit(note('two')); await B.send(); await settle();
   assert.equal(A.job().notes, 'two');
   assert.deepEqual(A.said, []);
+});
+
+test('an old tie, the first pull after the update fails, and the job is edited: nothing goes up before a pull', async () => {
+  const { A, B, settle } = await two();
+  B.edit(pay); await B.send(); A.edit(note('mine')); await A.send();
+  A.updated(); A.offline = true;
+  assert.equal((await A.pull()).ok, false);
+  A.edit(note('mine 2'));
+  assert.equal((await A.send()).ok, false);
+  assert.equal(A.status(), 'error');
+  A.offline = false;
+  await A.send(); await settle();
+  assert.equal(B.job().notes, 'mine 2');
+  assert.equal(about(A, THEIRS), 1, JSON.stringify(A.said));
+  assert.equal(keptPaid(A), 1);
 });

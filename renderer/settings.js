@@ -2688,7 +2688,7 @@ function syncedAtKey() {
  *  sign-up (server is empty) so we just push the new shop's data. */
 async function enableCloudAutoSync({ initialPull = true } = {}) {
   if (!window.KhaytCloudSync) return;
-  KhaytCloudSync.configure(cloudSyncDeps());
+  KhaytCloudSync.configure(Object.assign(cloudSyncDeps(), { pullFirst: initialPull }));
   try {
     if (initialPull) await KhaytCloudSync.pullMerge();
     KhaytCloudSync.syncNow();
