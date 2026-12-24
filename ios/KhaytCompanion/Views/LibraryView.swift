@@ -258,7 +258,7 @@ struct LibraryFolderPage: View {
         defer { loading = false }
         do {
             let fresh = try await ask()
-            guard pages.take(fresh, key: key, round: round) else { return }
+            guard pages.take(fresh, key: key, shown: loadKey, round: round) else { return }
             problem = nil
             if query.isEmpty, filter.isEmpty {
                 standing = fresh.deep ? fresh.total : fresh.unfilteredTotal
@@ -266,7 +266,7 @@ struct LibraryFolderPage: View {
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {
         } catch {
-            guard pages.fail(round: round) else { return }
+            guard key == loadKey, pages.fail(round: round) else { return }
             problem = KhaytAPIClient.say(error)
         }
     }

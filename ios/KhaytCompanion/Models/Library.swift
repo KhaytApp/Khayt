@@ -69,6 +69,10 @@ struct LibraryPages: Equatable, Sendable {
     /// Goes up when a list is asked for from the start and when it arrives, so
     /// an answer to an older question is known.
     private var round = 0
+    /// When the first page came in.
+    private var came = Date.distantPast
+    /// How long a place is kept without asking the shop again.
+    static let keptFor: TimeInterval = 600
 
     enum Joined: Equatable { case added, dropped, startAgain }
 
@@ -77,16 +81,20 @@ struct LibraryPages: Equatable, Sendable {
     /// Nothing to load when the page comes back with later pages in it: from
     /// the start, someone three hundred models down would be among the first
     /// again. One page alone is asked again: the place stays, and what was
-    /// added meanwhile shows.
-    func keeps(_ key: String) -> Bool { first != nil && self.key == key && !more.isEmpty }
+    /// added meanwhile shows. Not after ten minutes: what is shown is old by then.
+    func keeps(_ key: String, now: Date = Date()) -> Bool {
+        first != nil && self.key == key && !more.isEmpty && (0..<Self.keptFor).contains(now.timeIntervalSince(came))
+    }
 
     /// A list from the start is asked for. Its answer brings this number back.
     mutating func begin() -> Int { round += 1; return round }
 
-    /// False for the answer to a question that another one replaced.
-    mutating func take(_ page: LibraryPage, key: String, round asked: Int) -> Bool {
-        guard asked == round else { return false }
-        first = page; more = []; self.key = key
+    /// False for the answer to a question that another one replaced, or that is
+    /// no longer the one on screen (`shown`): a letter typed and deleted again
+    /// must not leave its results under an empty search.
+    mutating func take(_ page: LibraryPage, key: String, shown: String, round asked: Int, now: Date = Date()) -> Bool {
+        guard asked == round, key == shown else { return false }
+        first = page; more = []; self.key = key; came = now
         round += 1
         return true
     }
