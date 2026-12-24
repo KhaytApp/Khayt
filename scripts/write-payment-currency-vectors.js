@@ -49,7 +49,8 @@ const book = [
   { name: 'a payment without a readable currency: held', job: job(), link: asked(), received: { amount: 375, currency: '' }, expect: { paid: 0, owedBack: 0, owed: 100, heldFor: 'currency' } },
   { name: 'Tamara did not say how much, only authorised: held', job: job(), link: asked({ provider: 'tamara', remoteStatus: 'authorised' }), received: null, expect: { paid: 0, owedBack: 0, owed: 100, heldFor: 'amount' } },
   { name: 'Tamara did not say how much, but took all of it: the asked amount', job: job(), link: asked({ provider: 'tamara', remoteStatus: 'fully_captured' }), received: null, expect: { paid: 100, owedBack: 0, owed: 0 } },
-  { name: 'Tabby did not say how much, but the payment is closed: the asked amount', job: job(), link: asked(), received: null, expect: { paid: 100, owedBack: 0, owed: 0 } },
+  { name: 'Tabby did not say how much: held, for a payment closed with nothing captured is closed too', job: job(), link: asked(), received: null, expect: { paid: 0, owedBack: 0, owed: 100, heldFor: 'amount' } },
+  { name: 'a part captured, and an app that does not pass on how much: held', job: job(), link: asked({ provider: 'tamara', remoteStatus: 'partially_captured' }), expect: { paid: 0, owedBack: 0, owed: 100, heldFor: 'amount' } },
 ];
 
 // Giving money back, at the rate it came in at. amount: the job's currency.

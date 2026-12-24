@@ -106,13 +106,22 @@ extension Shop {
         // COSTED, not just measured — the same call the new-job sheet makes,
         // so a shelf sale carries exactly the cost the catalogue prices with.
         let (parts, once) = await jobFrom(product)
+        let rule = Self.priceRule(of: product)
+        // This sale shows no job sheet, so what the sheet refuses is refused here: a part
+        // nothing can be priced from, and no price typed for the product (0 is one).
+        let missing = rule.override == nil ? NewJobSheet.uncostedNames(parts, unnamed: words.callIt("mac.a_part")) : []
+        guard missing.isEmpty else {
+            writeProblem = words.callIt("calc.no_part_cost", ["parts": .string(missing.joined(separator: ", "))])
+                + " " + words.callIt("mac.sell_set_price")
+            return
+        }
         var input = newJobInput(parts: parts,
                                 project: product.anyName(),
                                 clientId: nil,
                                 margin: product.margin ?? defaultMargin,
                                 discountPct: 0, shippingCost: 0, deposit: 0,
                                 rush: false, asQuote: false, fromProduct: product,
-                                rule: Self.priceRule(of: product), onceCosts: once)
+                                rule: rule, onceCosts: once)
         input["fromStock"] = JSONValue.bool(true)
         let notEnough = words.callIt("mac.not_enough_on_shelf")
 
@@ -634,9 +643,9 @@ extension Shop {
     /// is a giveaway (review of #3577, F1).
     func addEachToCatalogue(_ files: [LibraryFile]) async {
         productProblem = nil
-        var added = 0, failed: String?
+        var added = 0, failed: String?, untried: [String] = []
         var skipped: [String] = [], several: [String] = []
-        for file in files {
+        for (i, file) in files.enumerated() {
             guard file.severalFiles == 0 else {
                 skipped.append(file.title)
                 several.append(file.title + ": " + severalFilesText(file.severalFiles))
@@ -646,15 +655,21 @@ extension Shop {
                   case .array(let parts)? = product.rest["parts"],
                   await hasCataloguePrice(parts, margin: product.margin) else { skipped.append(file.title); continue }
             await saveProduct(product, parts: parts)
-            if let why = moveProblem { failed = why; break }
+            if let why = moveProblem {
+                failed = why; untried = files[i...].map(\.title)
+                break
+            }
             added += 1
         }
         productNote = nil
-        let said = skipped.isEmpty ? [] : [words.callIt("mac.catalogue_skipped", ["names": .string(Self.namesShown(skipped))])]
-            + several.prefix(Self.namesShownMax)
-        productProblem = said.isEmpty ? nil : said.joined(separator: "\n")
-        // The banner; `productProblem` itself is drawn on the product sheet only.
-        moveProblem = failed.map { why in productProblem.map { why + "\n" + $0 } ?? why } ?? productProblem
+        var said = [failed].compactMap { $0 }
+        if !untried.isEmpty { said.append(words.callIt("mac.catalogue_untried", ["names": .string(Self.namesShown(untried))])) }
+        if !skipped.isEmpty { said.append(words.callIt("mac.catalogue_skipped", ["names": .string(Self.namesShown(skipped))])) }
+        said += several.prefix(3)   // every name is in the line above; three reasons are enough
+        // In the banner only: `productProblem` is drawn on the product sheet,
+        // where it would stand on the next product opened.
+        productProblem = nil
+        moveProblem = said.isEmpty ? nil : said.joined(separator: "\n")
         importNote = added > 0 ? words.callIt("mac.catalogue_added_each", ["n": .number(Double(added))]) : nil
     }
 

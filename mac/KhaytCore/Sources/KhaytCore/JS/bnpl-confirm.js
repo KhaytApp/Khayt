@@ -37,6 +37,10 @@
  *                          the job as it is, and so still books a new link right. Links made before
  *                          Dec 2026 have no askedAmount, and asked for the job's bare number
  *   received  { amount, currency } what came in, once it is recorded or held
+ *   takenByHand { amount, currency } captured at Tabby by hand while the payment is still open there
+ *   refunded  true when a part of what came in had been given back before it was booked
+ *   checkFailedAt  since when the provider can't be asked; gone once a check succeeds
+ *   notedFor  the notice (linkNotices) the shop has taken care of
  *   state     'open' (still being watched) | 'paid' (recorded on the job) | 'closed' (expired, declined…)
  */
 (function (global) {
@@ -108,7 +112,8 @@
     const s = String(status || '').toLowerCase();
     if (provider === 'tamara') {
       if (s === 'approved') return 'authorise';
-      if (s === 'authorised' || s === 'authorized' || s === 'partially_captured' || s === 'fully_captured') return 'paid';
+      if (s === 'authorised' || s === 'authorized' || s === 'partially_captured' || s === 'fully_captured'
+        || s === 'partially_refunded') return 'paid';
       if (s === 'expired' || s === 'declined' || s === 'canceled' || s === 'cancelled'
         || s === 'fully_refunded' || s === 'refunded') return 'closed';
       return 'wait';                                        // new, or anything Tamara adds later
@@ -174,10 +179,10 @@
   }
 
   /** A provider's word that it took the whole amount, when it does not say how much. */
-  const inFull = (link) => {
-    const s = String(link.remoteStatus || '').toLowerCase();
-    return link.provider === 'tamara' ? s === 'fully_captured' : s === 'closed';
-  };
+  // Never Tabby's CLOSED: a payment closed with nothing captured is CLOSED too (docs.tabby.ai).
+  const inFull = (link) => link.provider === 'tamara' && String(link.remoteStatus || '').toLowerCase() === 'fully_captured';
+  /** A status that says itself that not all of the money is the shop's. */
+  const inPart = (link) => /^partially_/i.test(String(link.remoteStatus || ''));
 
   /** What the link's customer was asked for, in the currency they pay in. */
   function askedIn(link) {
@@ -193,7 +198,7 @@
    *
    *  - `c.received`: what the provider said it took. null: it did not say; the asked amount counts only
    *    when its status says all of it was taken, else held ('amount'). Left out (a host that does not
-   *    pass it on): the asked amount.
+   *    pass it on): the asked amount, but held when the status says only a part was taken or kept.
    *  - The asked amount came in, whole: exactly the link's `amount`, so rounding leaves nothing owed or owed back.
    *  - Another amount: at the LINK's rate. A link from before rates were kept (`old`): at the job's saved
    *    rate, when it was asked in the shop's currency.
@@ -201,7 +206,7 @@
    */
   function cameIn(order, link, c) {
     const said = c.received !== undefined ? c.received : link.received;
-    if ((said === null || (said === undefined && link.heldFor === 'amount')) && !inFull(link)) return { held: 'amount', received: null };
+    if ((said === null || (said === undefined && (link.heldFor === 'amount' || inPart(link)))) && !inFull(link)) return { held: 'amount', received: null };
     const got = said || askedIn(link);
     const cur = String(got.currency || '').trim().toUpperCase();
     const received = { amount: num(got.amount), currency: cur };
@@ -438,6 +443,76 @@
   }
 
   /**
+   * What a check says beside the state, kept on the link for `linkNotices`. `r`: the check's answer
+   * (lib/bnpl-requests.js), or a failure. True when the link changed and the book must be saved.
+   */
+  function noteCheck(link, r, at) {
+    if (!link) return false;
+    const before = JSON.stringify([link.checkFailedAt, link.takenByHand, link.refunded]);
+    if (!r || !r.ok) {
+      if (!link.checkFailedAt) link.checkFailedAt = at || new Date().toISOString();
+    } else {
+      delete link.checkFailedAt;
+      if (r.takenSoFar && num(r.takenSoFar.amount) > 0) link.takenByHand = { amount: num(r.takenSoFar.amount), currency: r.takenSoFar.currency };
+      else delete link.takenByHand;
+      if (r.refunded === true) link.refunded = true;
+    }
+    return JSON.stringify([link.checkFailedAt, link.takenByHand, link.refunded]) !== before;
+  }
+
+  /** The customer had approved the payment; `updated` is Tamara's word for one partly cancelled before capture. */
+  const STARTED = { tamara: ['approved', 'authorised', 'authorized', 'updated'], tabby: ['authorized'] };
+
+  /**
+   * What a job's payment links leave for the shop to do at the provider (Dev Hub, Dec 24), one per link:
+   * `[{ link, kind, amount, asked, currency }]`, amounts in the money the customer paid in (null when none).
+   *   'by_hand'     a part was captured by hand and the payment is still open at Tabby
+   *   'part'        only a part came in and was booked; Khayt doesn't pick up a later capture
+   *   'refund'      the same, because the rest was given back
+   *   'unfinished'  not checked any more (WATCH_DAYS) though the customer had started paying, or it isn't
+   *                 known: no check ever succeeded, or the last one failed
+   * None for a cancelled or voided job. 'part', 'refund' and 'unfinished' end once the job owes nothing,
+   * 'unfinished' also once a newer link was paid. A notice taken care of (`notedFor`) isn't listed again.
+   */
+  function linkNotices(order, ctx) {
+    const c = ctx || {};
+    const links = order && Array.isArray(order.bnplLinks) ? order.bnplLinks.filter((l) => l && PROVIDERS.indexOf(l.provider) >= 0) : [];
+    if (!links.length || order.status === 'cancelled' || order.voidedAt || order.creditedAt) return [];
+    const t = c.now ? Date.parse(c.now) : Date.now();
+    const P = global.KhaytOrderPayment;
+    const settled = P && typeof P.manualCap === 'function'
+      ? num(P.manualCap(order, c).owedNow) < 0.5 / unitOf(order, null, c) : order.paymentStatus === 'paid';
+    const made = (l) => Date.parse(l.createdAt || '');
+    const out = [];
+    for (const link of links) {
+      const asked = askedIn(link);
+      let kind = null, money0 = null;
+      if (link.state === 'open') {
+        const age = t - made(link);
+        if (!(age >= 0)) continue;
+        if (age <= WATCH_DAYS * 86400000) { if (link.takenByHand) { kind = 'by_hand'; money0 = link.takenByHand; } }
+        else if (!settled && !links.some((l) => l !== link && l.state === 'paid' && made(l) > made(link))) {
+          const s = String(link.remoteStatus || '').toLowerCase();
+          if (!s || link.checkFailedAt || STARTED[link.provider].indexOf(s) >= 0) kind = 'unfinished';
+        }
+      } else if (link.state === 'paid' && link.recordedAt && !link.unapplied && !link.dismissedAt && !settled && link.received
+        && String(link.received.currency || '').toUpperCase() === asked.currency && num(link.received.amount) < asked.amount - 0.0005) {
+        kind = link.refunded === true ? 'refund' : 'part';
+        money0 = link.received;
+      }
+      if (kind && link.notedFor !== kind) out.push({ link, kind, amount: money0 ? num(money0.amount) : null, asked: asked.amount, currency: money0 ? money0.currency : asked.currency });
+    }
+    return out;
+  }
+  /** "I've taken care of it": that notice is not listed for the link again. No money moves. */
+  function takenCare(order, linkId, kind) {
+    const link = (order && Array.isArray(order.bnplLinks) ? order.bnplLinks : []).find((l) => l && String(l.id) === String(linkId));
+    if (!link || !kind || link.notedFor === kind) return { repeat: true, effects: [] };
+    link.notedFor = String(kind);
+    return { ok: true, effects: [{ type: 'save' }, { type: 'render' }] };
+  }
+
+  /**
    * Tabby's API host for a link. Tabby runs one per region and a merchant must
    * call its own: "Use the base URL that matches the merchant's region for
    * every call"; a KSA key on api.tabby.ai can fail with 404/403
@@ -495,7 +570,7 @@
     return out;
   }
 
-  const api = { WATCH_DAYS, TAMARA_AUTO_CAPTURE_DAYS, linkRecord, addLink, linksToCheck, nextStep, paymentFor, cameIn, paidIn, recordPaid, canApply, bookedBare, reviewBooked, askedShortLinks, refundIn, refundHint, unappliedLinks, applyUnapplied, dismissUnapplied, settle,
+  const api = { WATCH_DAYS, TAMARA_AUTO_CAPTURE_DAYS, linkRecord, addLink, linksToCheck, nextStep, paymentFor, cameIn, paidIn, recordPaid, canApply, bookedBare, reviewBooked, askedShortLinks, refundIn, refundHint, unappliedLinks, applyUnapplied, dismissUnapplied, noteCheck, linkNotices, takenCare, settle,
     tabbyBase, linksToCapture, captureShipping };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (global) global.KhaytBnplConfirm = api;

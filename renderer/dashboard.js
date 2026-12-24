@@ -177,6 +177,10 @@ function bnplUnappliedOf(orders) {
     if (confirm.bookedBare && Array.isArray(o && o.bnplLinks)) {
       for (const x of confirm.bookedBare(o, { settings, clients: typeof clients !== 'undefined' ? clients : [] })) add(x.link, { bare: true });
     }
+    // Something left to do at Tabby or Tamara (linkNotices).
+    if (confirm.linkNotices && Array.isArray(o && o.bnplLinks)) {
+      for (const n of confirm.linkNotices(o, { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: typeof printLog !== 'undefined' ? printLog : orders })) add(n.link, { note: n.kind, amount: n.amount, asked: n.asked, currency: n.currency });
+    }
   }
   return out;
 }
@@ -207,6 +211,7 @@ function storeOverText(a) {
 
 /** One line for a pay-later payment to look at, in the currency it was paid in. */
 function bnplAttentionText(a) {
+  if (a.note) return bnplNoticeText({ ...a, kind: a.note }, a.name || a.id);
   return t(a.bare ? 'dash.attn_bnpl_bare' : 'dash.attn_bnpl', { name: a.name || a.id, service: a.provider === 'tamara' ? 'Tamara' : 'Tabby',
     amount: /^[A-Z]{3}$/.test(String(a.currency || '')) ? fmtMoneyMinor(a.amount, a.currency) : String(a.amount) });
 }

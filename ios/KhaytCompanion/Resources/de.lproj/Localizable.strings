@@ -1475,6 +1475,8 @@
 "qcfail.reprint_on_computer" = "Das wird auf dem Computer erfasst, der das Buch führt. Ein Neudruck ist ein neuer Auftrag mit eigenem Preis, also lege ihn dort an.";
 "qcfail.too_heavy" = "Das ist mehr Filament, als dieser Druck verbraucht haben kann. Gib höchstens %@ g ein.";
 "qcfail.inspector_gone" = "Dieser Prüfer ist nicht mehr im Team. Wähl jemand anderen aus.";
+"qcfail.no_part_cost" = "Für %@ gibt es keine Kosten, deshalb hat ein Nachdruck auf Kosten des Kunden noch keinen Preis. Lass die Werkstatt zahlen, oder tippe auf „Verwerfen“, um den Fehler zu speichern, und lege den Nachdruck später am Computer der Werkstatt an. Dort kannst du einen Preis eingeben.";
+"qcfail.saved_no_reprint" = "Der Fehler ist gespeichert, aber es wurde kein Nachdruck angelegt: Für %@ gibt es keine Kosten. Lege ihn am Computer der Werkstatt an. Dort kannst du einen Preis eingeben.";
 "job.handover_q" = "Wie hat %@ es bekommen?";
 "job.handover_q.nobody" = "Wie hat der Kunde es bekommen?";
 "job.handover_body" = "Übergeben markiert ihn heute als geliefert. Versenden erfasst Versanddienst und Sendungsnummer.";
@@ -2065,6 +2067,7 @@
 "reversal.busy" = "Das iPhone gleicht gerade mit dem Mac ab. Versuche es gleich noch einmal. Nichts wurde geändert.";
 "reversal.undo_failed" = "Der Mac hat es nicht übernommen, und dieses iPhone konnte den Auftrag nicht zurücksetzen. Teile noch nichts: Aktualisiere den Auftrag und prüfe ihn auf dem Mac.";
 "reversal.walk_in" = "Laufkunde";
+"reversal.credit.not_numbered" = "Diese Gutschrift hat noch keine Nummer, und das iPhone konnte ihr gerade keine geben. Deshalb wird sie nicht angezeigt. Schließe diese Seite und öffne sie erneut.";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Melde dich bei Khayt Cloud an, um den Vault der Werkstatt zu sehen.";
@@ -2618,3 +2621,4 @@
 "dup.discard.body.quote" = "Sieh zuerst unter Angebote nach. Ist die Kopie dort und du duplizierst erneut, gibt es zwei.";
 "dup.discard.keep" = "Behalten";
 "dup.discard.yes" = "Verwerfen";
+"dup.parts_uncosted" = "Dieser Auftrag lässt sich nicht vom Handy aus kopieren: Für %@ gibt es keine Kosten. Kopiere ihn am Computer. Dort kannst du die Angaben ergänzen oder einen Preis eingeben.";

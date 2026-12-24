@@ -105,6 +105,13 @@ final class QcFailOnPhoneTests: XCTestCase {
         XCTAssertFalse(state.inspectorMissing("OP-1"))
     }
 
+    func testTheJobsPriceIsInItsOwnCurrencyAndTheCostInTheShops() throws {
+        try book.replace(with: shop(qc: true, j1: ["currency": .string("USD")]), scope: nil)
+        let state = try XCTUnwrap(client().qcFailState(orderId: "J-1"))
+        XCTAssertEqual(state.priceCurrency, "USD")
+        XCTAssertEqual(state.currency, "SAR", "the true cost is the shop's money")
+    }
+
     func testAPhoneWithoutTheBookOffersNoSheetAndWritesNothing() async throws {
         try book.replace(with: shop(qc: true), scope: nil)
         let api = client(byCode: true)
@@ -258,6 +265,53 @@ final class QcFailOnPhoneTests: XCTestCase {
         let free = try job(XCTUnwrap(freeId))
         XCTAssertEqual(free["reprintNoCharge"], .bool(true))
         XCTAssertEqual(free["price"], .number(0))
+    }
+
+    // MARK: - A reprint the customer pays for, with a part that has no cost
+
+    private func refuseBillable(_ api: KhaytAPIClient) async throws {
+        let engine = try await XCTUnwrap(api.reader).sharedEngine()
+        try await engine.madeUpReprintRefusal(true)
+        addTeardownBlock { try await engine.madeUpReprintRefusal(false) }
+    }
+
+    func testThePartWithoutACostIsNamedBeforeAnythingIsWritten() async throws {
+        try book.replace(with: shop(qc: true), scope: nil)
+        let before = try book.read()
+        let api = client()
+        let priced = await api.reprintUncosted(orderId: "J-1")
+        XCTAssertEqual(priced, [], "a job whose parts have figures is not held back")
+        try await refuseBillable(api)
+        let named = await api.reprintUncosted(orderId: "J-1")
+        XCTAssertEqual(named, ["Hook"])
+        let gone = await api.reprintUncosted(orderId: "J-404")
+        XCTAssertEqual(gone, [])
+        XCTAssertEqual(try book.read(), before)
+    }
+
+    /// Not foreseen: the failure is saved all the same, the reprint is not
+    /// made, and the page says so (Dev Hub, Dec 24).
+    func testTheFailureIsSavedWhenItsReprintHasNoPrice() async throws {
+        try book.replace(with: shop(qc: true), scope: nil)
+        let api = client()
+        try await refuseBillable(api)
+        let done = try await api.recordQcFailure(orderId: "J-1", form: form, next: .reprint(cost: "billable"))
+        XCTAssertNil(done.reprintId)
+        XCTAssertEqual(done.uncosted, ["Hook"])
+        XCTAssertTrue(try XCTUnwrap(done.unmade).contains("Hook"))
+        XCTAssertEqual(try job("J-1")["scrapped"], .bool(true))
+        XCTAssertEqual(try job("J-1")["qcStatus"], .string("fail"))
+        XCTAssertEqual(try rows("wasteLog").count, 1)
+        XCTAssertEqual(try rows("printLog").count, 2, "no reprint")
+    }
+
+    func testAReprintTheShopPaysForIsNeverHeldBack() async throws {
+        try book.replace(with: shop(qc: true), scope: nil)
+        let api = client()
+        try await refuseBillable(api)
+        let done = try await api.recordQcFailure(orderId: "J-1", form: form, next: .reprint(cost: "shop"))
+        XCTAssertNotNil(done.reprintId)
+        XCTAssertNil(done.unmade)
     }
 
     func testQcOffTheFailureAndTheMoveToPendingAreOneWrite() async throws {

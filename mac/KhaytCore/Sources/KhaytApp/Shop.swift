@@ -2420,6 +2420,9 @@ final class Shop {
     @ObservationIgnored var syncEngineMaking: Task<KhaytEngine?, Never>?
     /// That pass in flight, so the storage pass can wait its turn.
     var linkedScan: Task<Void, Never>?
+    /// The one more look, a minute after a pass read files (`lookOnceMore`).
+    @ObservationIgnored var linkedOnceMore: Task<Void, Never>?
+    @ObservationIgnored var linkedReadLately: [String: LinkedRefresh.Seen] = [:]
     /// Whether a linked file is kept online only — `LinkedCloud.isOnlineOnly`.
     /// A test hands in its own: a dataless placeholder cannot be made in one,
     /// and a scan of ten thousand "local" files reads every one of them.
@@ -3681,6 +3684,9 @@ final class Shop {
     /// did not set: held, and shown for review instead (`heldPrices`). Kept
     /// across re-reads of the same book, which `resetWebStore` is not.
     var webStorePriceHold: [WebStorePriceChange] = []
+    /// Products the live store shows that an automatic publish would have taken out of it
+    /// (`leaving`): held, and shown for review. `now` is empty.
+    var webStoreLeaving: [WebStorePriceChange] = []
     var webStoreHoldBook: URL?
     /// Product id → the listed price the shop itself saved (product sheet, or
     /// a reviewed repair) since the store was last published.

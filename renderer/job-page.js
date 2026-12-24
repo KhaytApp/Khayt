@@ -239,6 +239,11 @@
       : html`<div class="jp-actions">${storeOffer.amount === null ? '' : html`<button type="button" class="btn small" data-jp="store-paid-record">${t('store.paid_record', { amount: money(o, storeOffer.amount) })}</button>`}
           <button type="button" class="btn small" data-jp="store-paid-not">${t('store.paid_not')}</button></div>`}
       </div>`;
+    // Something left to do at Tabby or Tamara: a part captured by hand, only a part booked, never finished.
+    const bnplNotes = (BC && BC.linkNotices && global.bnplNoticeText ? BC.linkNotices(o, bcCtx) : []).map((n) => html`<div class="jp-pav" role="alert">
+        <b>${global.bnplNoticeText({ ...n, provider: n.link.provider }, project)}</b>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-noted" data-link="${String(n.link.id)}" data-kind="${n.kind}">${t('bnpl.handled')}</button></div>
+      </div>`);
     const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
         <b>${l.heldFor ? t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: svcOf(l), amount: paidText(l), project }) : t('bnpl.unapplied_line', { service: svcOf(l), amount: paidText(l) })}</b>
         <div class="jp-actions">${BC.canApply(o, l, bcCtx) ? html`<button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>` : ''}
@@ -294,7 +299,7 @@
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
       quote && typeof heldApprovalLine === 'function' && heldApprovalLine(o) ? html`<p class="jp-note jp-pav-excess" role="status">${heldApprovalLine(o)}</p>` : '',
-      storePaid, mismatch, zatcaOld, storeOver, bnplOld, bnplHeld, pav,
+      storePaid, zatcaOld, storeOver, mismatch, bnplOld, bnplNotes, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
@@ -921,6 +926,11 @@
       return;
     }
     if (b.dataset.jp === 'store-paid-record' || b.dataset.jp === 'store-paid-not') { answerStorePaid(openId, b.dataset.jp === 'store-paid-record'); return; }
+    if (b.dataset.jp === 'bnpl-noted') {
+      const o = byId(openId);
+      if (o && mayEditInvoicing() && global.KhaytBnplConfirm.takenCare(o, b.dataset.link, b.dataset.kind).ok) { global.saveAll(); render(); }
+      return;
+    }
     if (b.dataset.jp === 'bnpl-apply' || b.dataset.jp === 'bnpl-same') { settleUnapplied(openId, b.dataset.link, b.dataset.jp === 'bnpl-apply'); return; }
     if (b.dataset.jp === 'pav-uncarry') { const j = byId(openId); if (j && mayEditInvoicing()) uncarry(j); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.

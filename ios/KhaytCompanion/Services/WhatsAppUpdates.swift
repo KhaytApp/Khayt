@@ -33,6 +33,9 @@ extension KhaytAPIClient {
         var client: [String: JSONValue]?
         var settings: [String: JSONValue]
         var templates: [JSONValue]
+        /// The job's own, its customer's, else the shop's: what `price` is in.
+        var currency: String?
+        var places: Int
     }
 
     private func rows(for orderId: String) -> Rows? {
@@ -43,7 +46,9 @@ extension KhaytAPIClient {
                   return false
               }) else { return nil }
         var client: [String: JSONValue]?
-        if case .string(let cid)? = order["clientId"], !cid.isEmpty, case .array(let clients)? = store["clients"],
+        var clients: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { clients = c }
+        if case .string(let cid)? = order["clientId"], !cid.isEmpty,
            case .object(let c)? = clients.first(where: {
                if case .object(let o) = $0, o["id"] == .string(cid) { return true }
                return false
@@ -52,7 +57,9 @@ extension KhaytAPIClient {
         if case .object(let s)? = store["settings"] { settings = s }
         var templates: [JSONValue] = []
         if case .array(let t)? = store["waTemplates"] { templates = t }
-        return Rows(order: order, client: client, settings: settings, templates: templates)
+        return Rows(order: order, client: client, settings: settings, templates: templates,
+                    currency: BookWriter.jobCurrency(order: order, settings: settings, clients: clients),
+                    places: BookWriter.moneyPlaces(order: order, settings: settings, clients: clients))
     }
 
     /// The saved customer a job is for, to call or message from the job.
@@ -64,16 +71,16 @@ extension KhaytAPIClient {
     }
 
     /// What only this app formats — the Mac's own split: the price as a figure,
-    /// the currency as its CODE (the riyal sign may not exist on a customer's
+    /// the JOB's currency as its CODE, never the shop's for a job in another (the riyal sign may not exist on a customer's
     /// phone yet), the due date as the book has it.
+    func values(_ orderId: String) -> [String: String]? { rows(for: orderId).map(values) }
+
     private func values(_ r: Rows) -> [String: String] {
         var price = 0.0
         if case .number(let n)? = r.order["price"] { price = n }
-        var currency = ""
-        if case .string(let c)? = r.settings["currency"] { currency = c }
         var due = ""
         if case .string(let d)? = r.order["dueDate"] { due = d }
-        return ["price": Money.figure(price), "currency": currency, "due": due]
+        return ["price": Money.figure(price, places: r.places), "currency": r.currency ?? "", "due": due]
     }
 
     /// The milestone a job owes its customer, and whether it was already sent.
@@ -109,6 +116,17 @@ extension KhaytAPIClient {
             order: .object(r.order), client: r.client.map(JSONValue.object), settings: r.settings,
             templates: r.templates, milestone: nil, lang: lang,
             shopLang: L10n.contentLanguage, values: values(r))
+    }
+
+    /// What a payment reminder from the Owed list says is owed: in the job's
+    /// own currency and its decimals, as the job page's reminder. The list's
+    /// figure (`listed`) is in the shop's currency, so it stands in only for a
+    /// job billed in that. Nil when nothing can be told: the job page shows why.
+    func reminderAmount(orderId: String, listed: Double, shopCurrency: String?) async -> String? {
+        let own = await orderCurrency(orderId: orderId)
+        if let state = await paymentState(orderId: orderId), state.owed > 0 { return state.shown(state.owed, own) }
+        guard (own ?? "") == (shopCurrency ?? "") else { return nil }
+        return Money.text(listed, shopCurrency, places: CurrencyDigits.minor(shopCurrency ?? ""))
     }
 
     /// The `wa.me` link for this text — built AGAIN from the text as it stands,

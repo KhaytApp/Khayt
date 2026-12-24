@@ -1,0 +1,1 @@
+- iPhone: when a job can't be copied because a part has no known cost, Khayt now names the part and says what to do.

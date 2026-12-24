@@ -39,8 +39,9 @@ struct StoreOrdersAndReprintsAppTests {
             "printLog": .array([failed]),
             "settings": .object(["invNumNext": .number(4), "invNumYear": .number(2026)]),
         ]
-        let made = try await Shop.applyQcNext(.reprint(cost: "billable"), failedId: "INV-2026-0003",
+        let (made, uncosted) = try await Shop.applyQcNext(.reprint(cost: "billable"), failedId: "INV-2026-0003",
                                               root: &root, engine: engine, now: Date())
+        #expect(uncosted.isEmpty)
         #expect(made?.hasPrefix("INV-2026-0004-") == true, "the new job's id carries #2210's tag")
         let log = Shop.rows(root, "printLog")
         #expect(log.count == 2)
@@ -53,7 +54,7 @@ struct StoreOrdersAndReprintsAppTests {
         var other: [String: JSONValue] = ["printLog": .array([failed]), "settings": .object([:])]
         let none = try await Shop.applyQcNext(.scrap, failedId: "INV-2026-0003", root: &other,
                                               engine: engine, now: Date())
-        #expect(none == nil)
+        #expect(none.reprintId == nil)
         #expect(Shop.rows(other, "printLog").count == 1)
         #expect(Shop.asObject(Shop.rows(other, "printLog")[0])?["scrapped"] == .bool(true))
     }

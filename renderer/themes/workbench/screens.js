@@ -290,7 +290,7 @@
       ...(typeof portalMismatchesOf === 'function' ? portalMismatchesOf(log) : [])
         .map((m) => ({ severity: 'warn', kind: 'portal_mismatch', id: m.order.id, name: m.order.project || '', paidIn: m.paidIn || '', currency: m.currency || '' })),
       ...(typeof bnplUnappliedOf === 'function' ? bnplUnappliedOf(log) : [])
-        .map((m) => ({ severity: 'warn', kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount, currency: m.currency || '', bare: m.bare === true })),
+        .map((m) => ({ severity: 'warn', kind: 'bnpl_unapplied', id: m.order.id, name: m.order.project || '', provider: m.provider || 'tabby', amount: m.amount, currency: m.currency || '', bare: m.bare === true, ...(m.note ? { note: m.note, asked: m.asked } : {}) })),
       ...(typeof zatcaForeignOf === 'function' ? zatcaForeignOf(log) : [])
         .map((m) => ({ severity: 'warn', kind: 'zatca_currency', id: m.order.id, name: m.order.project || '', currency: m.currency })),
       ...(typeof storeOverOf === 'function' ? storeOverOf(log) : [])

@@ -181,6 +181,25 @@ enum CatalogPublisher {
     }
 }
 
+extension CatalogPublisher {
+    /// The products a live store shows that `catalog` would take out of it although the shop
+    /// still has them and did not hide them: a price that became 0 without anybody typing it
+    /// (`lib/storefront-catalog.js` unconfirmedZero), a name gone blank. One the shop hid or
+    /// deleted is its own choice.
+    nonisolated static func leaving(sending catalog: JSONValue, published: [String: String],
+                                    products: [JSONValue]) -> [String] {
+        var sent: Set<String> = []
+        if case .object(let o) = catalog, case .array(let items)? = o["items"] {
+            for case .object(let item) in items { if case .string(let id)? = item["id"] { sent.insert(id) } }
+        }
+        return products.compactMap { row in
+            guard case .object(let p) = row, case .string(let id)? = p["id"], published[id] != nil,
+                  !sent.contains(id), p["storefrontHidden"] != .bool(true) else { return nil }
+            return id
+        }.sorted()
+    }
+}
+
 /// One price a live store was about to change on its own, held for review.
 struct WebStorePriceChange: Identifiable, Equatable {
     let id: String
@@ -326,6 +345,7 @@ extension Shop {
             // What is listed now is what was just sent: nothing left to hold,
             // and the shop's saved prices are the store's prices.
             webStorePriceHold = []
+            webStoreLeaving = []
             webStoreHoldBook = nil
             webStoreExplicitPrices = [:]
             // Its own failure: the catalogue WAS stored, and a read-back that
@@ -424,7 +444,8 @@ extension Shop {
         case send
         /// The store is no longer live: stop following it.
         case stop
-        /// A price nobody set would change: held for review, nothing sent.
+        /// A price nobody set would change, or a product would drop out of the store: held
+        /// for review, nothing sent.
         case held
         /// Nothing left to list: HELD — an automatic publish never takes the
         /// store offline (`holdEmptyStore`).
@@ -446,7 +467,10 @@ extension Shop {
         // of the book: whatever moved a price — a spool size, a sync, a repair
         // — a customer would see it. Held, and the shop is asked; pressing
         // Publish in the sheet sends it.
-        if holdUnsetPrices(sending: catalog, published: now) { return .held }
+        let repriced = holdUnsetPrices(sending: catalog, published: now)
+        // NOR DOES A PRODUCT VANISH ON ITS OWN (#3581 review, M1): before the empty check,
+        // so the last products to go are named too.
+        if holdLeaving(sending: catalog, published: now) || repriced { return .held }
         // NOTHING LISTABLE. The service refuses an empty catalogue. This used
         // to take the store offline by itself; an automatic publish must never
         // do that (a sync or a repair can empty the list for a moment), so it
@@ -481,6 +505,32 @@ extension Shop {
         if fresh { moveNotices.append(webStoreSaid ?? "") }
         FileHandle.standardError.write(Data("khayt: web store — held \(ids.count) price change(s) the shop did not make\n".utf8))
         return true
+    }
+
+    /// Hold an automatic republish that would take a product out of the store without
+    /// anybody having hidden or deleted it. True when held.
+    func holdLeaving(sending catalog: JSONValue, published: CatalogPublisher.Held) -> Bool {
+        let ids = CatalogPublisher.leaving(sending: catalog, published: published.prices, products: productRows)
+        let hold = ids.map { id in
+            let name = catalogueRows.first { $0.id == id }?.name ?? ""
+            return WebStorePriceChange(id: id, name: name.isEmpty ? id : name, was: published.prices[id] ?? "", now: "")
+        }
+        let fresh = hold != webStoreLeaving
+        webStoreLeaving = hold
+        guard !hold.isEmpty else { return false }
+        webStoreHoldBook = source.build?.storeURL
+        webStoreSaid = words.callIt("mac.ws_leaving")
+        webStoreProblem = true
+        webStoreSaidAt = Date()
+        if fresh { moveNotices.append(webStoreSaid ?? "") }
+        FileHandle.standardError.write(Data("khayt: web store — held: \(ids.count) product(s) would have left it\n".utf8))
+        return true
+    }
+
+    /// The products held in the store for THIS book.
+    var webStoreLeavingHeld: [WebStorePriceChange] {
+        guard let book = webStoreHoldBook, book == source.build?.storeURL else { return [] }
+        return webStoreLeaving
     }
 
     /// An automatic publish found nothing to list: leave the store as it is
@@ -735,6 +785,19 @@ struct WebStoreSheet: View {
         UserDefaults.standard.object(forKey: "webstore.photos") as? Bool ?? true
     }
 
+    /// The words for one of the shared review's issues; the last two are the desktop's own.
+    nonisolated static func issueKey(_ issue: String) -> String {
+        (["zero_unconfirmed", "labour_only"].contains(issue) ? "store.issue_" : "mac.ws_issue_") + issue
+    }
+
+    private func edit(_ id: String) {
+        Task {
+            guard let product = await shop.productForEditing(id) else { return }
+            dismiss()
+            shop.editingProduct = product
+        }
+    }
+
     private var connection: CloudReader.Connection? { try? CloudReader.connection(shop.settingsDict) }
 
     var body: some View {
@@ -783,6 +846,20 @@ struct WebStoreSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                // ── PRODUCTS THAT WOULD LEAVE THE STORE ──────────────────────
+                if !shop.webStoreLeavingHeld.isEmpty {
+                    Section {
+                        ForEach(shop.webStoreLeavingHeld) { gone in
+                            HeldPriceRow(shop: shop, change: gone) { edit(gone.id) }
+                        }
+                        Text(shop.words.callIt("mac.ws_leaving_hint", [
+                            "products": .string(shop.words.counting(shop.webStoreLeavingHeld.count, "mac.ws_products"))]))
+                            .font(TypeScale.caption()).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } header: {
+                        Text(shop.words.callIt("mac.ws_leaving"))
+                    }
+                }
                 // ── PRICES HELD BACK ─────────────────────────────────────────
                 //
                 // A live store follows the catalogue, but not into a price the
@@ -795,11 +872,7 @@ struct WebStoreSheet: View {
                                 // The way to settle it the shop's own way: set
                                 // the price it wants, which a live store then
                                 // follows (`noteExplicitPrice`).
-                                Task {
-                                    guard let product = await shop.productForEditing(change.id) else { return }
-                                    dismiss()
-                                    shop.editingProduct = product
-                                }
+                                edit(change.id)
                             }
                         }
                         Text(shop.words.callIt("mac.ws_prices_held_hint"))
@@ -816,23 +889,23 @@ struct WebStoreSheet: View {
                 // store. `lib/storefront-catalog.js` decides what counts.
                 if let review, !review.listings.isEmpty || review.hidden > 0 {
                     Section(shop.words.callIt("mac.ws_review")) {
-                        ForEach(review.listings) { listing in
+                        if review.held > 0 {
+                            Text(shop.words.callIt("store.zero_out", ["n": .number(Double(review.held))]))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        ForEach(review.leavingFirst) { listing in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Image(systemName: "exclamationmark.circle").foregroundStyle(Khayt.attention)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: listing.name).font(TypeScale.body(weight: .medium))
-                                    Text(listing.issues.map { shop.words.callIt("mac.ws_issue_" + $0) }
+                                    Text(listing.issues.map { shop.words.callIt(Self.issueKey($0)) }
                                             .formatted(.list(type: .and).locale(shop.words.locale)))
                                         .font(TypeScale.caption()).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer(minLength: 8)
                                 Button(shop.words.callIt("mac.edit_product") + "\u{2026}") {
-                                    Task {
-                                        guard let product = await shop.productForEditing(listing.id) else { return }
-                                        dismiss()
-                                        shop.editingProduct = product
-                                    }
+                                    edit(listing.id)
                                 }
                                 .disabled(!shop.canMoveJobs)
                                 Button(shop.words.callIt("mac.ws_hide")) {
@@ -1055,6 +1128,8 @@ struct HeldPriceRow: View {
     /// blank in front of it reads as a fault).
     static func figures(_ change: WebStorePriceChange, currency: String) -> String {
         let now = money(change.now, currency)
+        // Leaving the store: what it is listed at now, and no new figure.
+        if now == nil, let was = money(change.was, currency) { return was }
         guard let was = money(change.was, currency), !change.was.trimmingCharacters(in: .whitespaces).isEmpty else {
             return now ?? change.now
         }
