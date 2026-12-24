@@ -57,7 +57,7 @@ enum JobSteps {
         case "wip_blocked":
             let col = b.params["col"].flatMap { if case .string(let s) = $0 { return s } else { return nil } } ?? ""
             let n = b.params["n"].flatMap { v -> String? in
-                if case .number(let x) = v { return String(Int(x)) }
+                if case .number(let x) = v { return String(Int(held: x)) }
                 if case .string(let s) = v { return s }
                 return nil
             } ?? ""

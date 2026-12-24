@@ -563,7 +563,7 @@ actor BookReader {
                              orderId: order.isEmpty ? nil : order)
             }.sorted { $0.at > $1.at }.prefix(30).map { $0 }
         }()
-        let terms = Int(number(client["paymentTermsDays"]))
+        let terms = Int(held: number(client["paymentTermsDays"]))
         // Owed is `owedByOrder`'s, in the shop's currency.
         let code = text(settings["currency"])
         return CustomerSummary(
@@ -696,7 +696,7 @@ actor BookReader {
             }
             func number(_ v: JSONValue?) -> Int? {
                 switch v {
-                case .number(let n)? where n > 0: return Int(n.rounded())
+                case .number(let n)? where n > 0: return Int(held: n.rounded())
                 case .string(let t)?: return Int(t).flatMap { $0 > 0 ? $0 : nil }
                 default: return nil
                 }

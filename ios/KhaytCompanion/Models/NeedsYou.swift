@@ -83,7 +83,7 @@ enum NeedsYou {
         let low = spools.filter(\.isLowStock)
             .sorted { ($0.remainingGrams ?? 0, $0.id) < ($1.remainingGrams ?? 0, $1.id) }
         if let first = low.first {
-            let grams = L10n.grams(Int((first.remainingGrams ?? 0).rounded()))
+            let grams = L10n.grams(Int(held: (first.remainingGrams ?? 0).rounded()))
             let detail = L10n.count("needs.low.count", low.count) + " · "
                 + L10n.format("needs.low.left", first.displayLabel, grams)
             rows.append(Row(kind: .lowStock, count: low.count, detail: detail))

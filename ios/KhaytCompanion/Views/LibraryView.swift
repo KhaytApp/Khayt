@@ -376,7 +376,7 @@ struct LibraryItemPage: View {
         if let m = item.printTimeMins {
             bits.append(L10n.format("quote.file.hours", (m / 60).formatted(.number.precision(.fractionLength(0...1)).locale(L10n.locale))))
         }
-        if let g = item.grams { bits.append(L10n.grams(Int(g.rounded()))) }
+        if let g = item.grams { bits.append(L10n.grams(Int(held: g.rounded()))) }
         if let material = item.material { bits.append(material) }
         return bits.count > (item.material == nil ? 0 : 1) ? bits.joined(separator: " · ") : nil
     }
@@ -473,7 +473,7 @@ struct EstimateCard: View {
                     .foregroundStyle(KhaytDesign.ink)
             }
             HStack(spacing: 14) {
-                if let g = answer.grams { Text(L10n.grams(Int(g.rounded()))) }
+                if let g = answer.grams { Text(L10n.grams(Int(held: g.rounded()))) }
                 if let h = answer.hours {
                     Text(L10n.format("quote.file.hours", h.formatted(.number.precision(.fractionLength(0...1)).locale(L10n.locale))))
                 }

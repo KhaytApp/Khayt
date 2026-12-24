@@ -33,7 +33,7 @@ extension BookReader {
         if case .object(let front)? = settings["storefront"], case .object(let qty)? = front["stockQty"] { stock = qty }
         let items = rows.map { row -> CatalogueItem in
             var count: Int?
-            if case .number(let n)? = stock[row.id], n.isFinite { count = max(0, Int(n)) }
+            if case .number(let n)? = stock[row.id], n.isFinite { count = max(0, Int(held: n)) }
             return CatalogueItem(row: row, stock: count)
         }
         var currency: String?

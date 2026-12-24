@@ -791,7 +791,7 @@ enum SampleShop {
         func running(_ id: String, _ name: String, _ type: String, cycle: Double, offset: Double,
                      file: String, nozzle: Int, bed: Int) -> MachineLiveStatus {
             let t = (now.timeIntervalSince1970 + offset).truncatingRemainder(dividingBy: cycle)
-            let progress = Int((t / cycle * 100).rounded(.down))
+            let progress = Int(held: (t / cycle * 100).rounded(.down))
             return MachineLiveStatus(id: id, name: name, hasPrinterApi: true, state: "printing",
                                      progress: max(1, progress), filename: file,
                                      timeRemaining: Int(cycle - t), tempNozzle: nozzle, tempBed: bed,
