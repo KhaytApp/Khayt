@@ -1640,6 +1640,7 @@
   "mach.scan_none": "在此网络中未找到打印机。",
   "mach.scan_use": "使用",
   "mach.scan_applied": "已根据发现的打印机填充。",
+  "mach.code_needed": "请输入新打印机的访问码或密钥：旧打印机的已移除。",
   "mach.scan_no_adapter": "已发现，但 Khayt 尚不支持连接此型号",
   "mach.scan_moved": "同一台打印机，新地址",
   "mach.moved_found": "已在 {host} 找到 — 地址已更改",

@@ -1640,6 +1640,7 @@
   "mach.scan_none": "Keine Drucker in diesem Netzwerk gefunden.",
   "mach.scan_use": "Übernehmen",
   "mach.scan_applied": "Aus dem gefundenen Drucker übernommen.",
+  "mach.code_needed": "Gib den Zugangscode oder Schlüssel des neuen Druckers ein: Der des alten Druckers wurde entfernt.",
   "mach.scan_no_adapter": "Gefunden, aber Khayt kann dieses Modell noch nicht verbinden",
   "mach.scan_moved": "Derselbe Drucker, neue Adresse",
   "mach.moved_found": "Gefunden unter {host} — die Adresse hat sich geändert",

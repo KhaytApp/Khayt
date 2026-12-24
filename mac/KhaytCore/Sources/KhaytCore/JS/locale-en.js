@@ -1640,6 +1640,7 @@
   "mach.scan_none": "No printers found on this network.",
   "mach.scan_use": "Use",
   "mach.scan_applied": "Filled from the discovered printer.",
+  "mach.code_needed": "Enter the new printer's access code or key: the old printer's was removed.",
   "mach.scan_no_adapter": "Found, but Khayt cannot connect to this model yet",
   "mach.scan_moved": "Same printer, new address",
   "mach.moved_found": "Found at {host} — the address changed",
