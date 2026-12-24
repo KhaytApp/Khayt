@@ -932,6 +932,15 @@ function invoiceHtml(order, ctx) {
   // site, nor used anywhere a plain string is wanted.
   const invCurrSym = currencyMarkHtml(invCurrencyCode || settings.currency || 'SAR',
                                       invCurObj.symbol, escapeHtml);
+  /**
+   * One written amount: the figure, a space, the currency, each keeping its own direction, so an Arabic
+   * invoice doesn't read "$ 35.00" on a line and "35.00$" on its total. The riyal's drawn sign stays exactly
+   * where it was: `open` and `close` are what stood around it. `sym` is markup already (currencyMarkHtml).
+   */
+  const amountIn = (code, sym, figure, open = ' ', close = '') => (String(code).toUpperCase() === 'SAR'
+    ? `${figure}${open}${sym}${close}`
+    : `<bdi dir="ltr">${figure}</bdi>\u00a0<bdi class="cur">${sym}</bdi>`);
+  const amount = (figure, open, close) => amountIn(invCurrencyCode || settings.currency || 'SAR', invCurrSym, figure, open, close);
 
   // Direction follows the current app language, and the primary label (larger,
   // bolder) matches it.
@@ -1133,7 +1142,7 @@ function invoiceHtml(order, ctx) {
           <div class="meta">${escapeHtml(msMeta)}</div>
         </td>
         <td class="center">${num('1')}</td>
-        <td class="amount">${fmtMoney(msAmount)} <span style="color:var(--ink-mute); font-weight:500;">${invCurrSym}</span></td>
+        <td class="amount">${amount(fmtMoney(msAmount), ' <span style="color:var(--ink-mute); font-weight:500;">', '</span>')}</td>
       </tr>` : lines.map(p => {
     const share = isAgreed(p) ? agreedLine(p)
       : totalBase > 0 ? (p.baseCost / totalBase) * costedPool : costedPool / costedLines.length;
@@ -1152,7 +1161,7 @@ function invoiceHtml(order, ctx) {
           ${meta ? `<div class="meta">${meta}</div>` : ''}
         </td>
         <td class="center">${num(String(p.qty || 1))}</td>
-        <td class="amount">${fmtMoney(share)} <span style="color:var(--ink-mute); font-weight:500;">${invCurrSym}</span></td>
+        <td class="amount">${amount(fmtMoney(share), ' <span style="color:var(--ink-mute); font-weight:500;">', '</span>')}</td>
       </tr>`;
   }).join('');
   // Extra charge lines
@@ -1165,7 +1174,7 @@ function invoiceHtml(order, ctx) {
           (+l.pct > 0) ? ` <span style="color:var(--ink-mute);">(${escapeHtml(String(l.pct))}%)</span>` : ''
         }</div></td>
         <td class="center">1</td>
-        <td class="amount">${fmtMoney(+l.amount || 0)} <span style="color:var(--ink-mute); font-weight:500;">${invCurrSym}</span></td>
+        <td class="amount">${amount(fmtMoney(+l.amount || 0), ' <span style="color:var(--ink-mute); font-weight:500;">', '</span>')}</td>
       </tr>`).join('');
 
   // Compact contact line in the header. Each datum isolated — see `isolate`:
@@ -1301,7 +1310,7 @@ function invoiceHtml(order, ctx) {
               <span class="label-en">${escapeHtml(pairL[0])}</span>
               ${bi ? `<span class="label-ar ${isAr ? 'ltr' : 'ar'}">${escapeHtml(pairL[1])}</span>` : ''}
             </span>
-            <span class="v">${value}<span class="unit">${invCurrSym}</span></span>
+            <span class="v">${amount(value, '<span class="unit">', '</span>')}</span>
           </div>`;
 
   const invTmpl = ['classic', 'modern', 'minimal'].includes(settings.invTemplate) ? settings.invTemplate : 'classic';
@@ -1411,27 +1420,27 @@ function invoiceHtml(order, ctx) {
         <div class="summary">
           <div class="row">
             <span class="label-en">${escapeHtml(L.subtotal[0])}</span>
-            <span class="v">${ms ? fmtMoney(msAmount) : subtotalShown} ${invCurrSym}</span>
+            <span class="v">${amount(ms ? fmtMoney(msAmount) : subtotalShown)}</span>
           </div>
           ${!ms && order.discountPct > 0 ? `
           <div class="row" style="color:#22c55e;">
             <span class="label-en">${escapeHtml(isAr ? `خصم (${order.discountPct}%)` : `Discount (${order.discountPct}%)`)}</span>
-            <span class="v">−${fmtMoney(Math.max(0, (+order.priceBeforeDiscount || 0) * (+order.discountPct || 0) / 100))} ${invCurrSym}</span>
+            <span class="v">${amount(`−${fmtMoney(Math.max(0, (+order.priceBeforeDiscount || 0) * (+order.discountPct || 0) / 100))}`)}</span>
           </div>` : ''}
           ${!ms && (+order.rushFeeAmount || 0) > 0 ? `
           <div class="row">
             <span class="label-en">${escapeHtml(t("doc.rush_fee"))}</span>
-            <span class="v">${fmtMoney(+order.rushFeeAmount)} ${invCurrSym}</span>
+            <span class="v">${amount(fmtMoney(+order.rushFeeAmount))}</span>
           </div>` : ''}
           ${!ms && (+order.shippingCost || 0) > 0 ? `
           <div class="row">
             <span class="label-en">${escapeHtml(t("doc.shipping"))}</span>
-            <span class="v">${fmtMoney(+order.shippingCost)} ${invCurrSym}</span>
+            <span class="v">${amount(fmtMoney(+order.shippingCost))}</span>
           </div>` : ''}
           ${vatRate > 0 ? `
           <div class="row">
             <span class="label-en">${vatLabelHtml}${taxAdded ? '' : ` ${t("doc.incl")}`}</span>
-            <span class="v">${ms ? fmtMoney(msTax.taxTotal) : vatAmount} ${invCurrSym}</span>
+            <span class="v">${amount(ms ? fmtMoney(msTax.taxTotal) : vatAmount)}</span>
           </div>` : ''}
           ${paidRows ? `
           ${moneyRow(L.total, total, 'row total')}
@@ -1442,7 +1451,7 @@ function invoiceHtml(order, ctx) {
               <span class="label-en">${escapeHtml(L.totalDue[0])}</span>
               ${bi ? `<span class="label-ar ${isAr ? 'ltr' : 'ar'}">${escapeHtml(L.totalDue[1])}</span>` : ''}
             </span>
-            <span class="v">${ms ? fmtMoney(msTax.total) : total}<span class="unit">${invCurrSym}</span></span>
+            <span class="v">${amount(ms ? fmtMoney(msTax.total) : total, '<span class="unit">', '</span>')}</span>
           </div>`}
           ${(() => {
             const orderCur = invCurrencyCode;
@@ -1456,9 +1465,9 @@ function invoiceHtml(order, ctx) {
               const convertedAmt = fmtMoney((ms ? msAmount : (+order.price || 0)) * xrate);
               const baseSym = currencyMarkHtml(baseCur,
                                 (CURRENCIES[baseCur] || CURRENCIES.SAR).symbol, escapeHtml);
-              return `<div class="row" style="opacity:0.65;font-size:11px;border-top:1px dashed rgba(0,0,0,0.1);padding-top:4px;margin-top:4px;">
+              return `<div class="row" style="font-size:11px;border-top:1px dashed rgba(0,0,0,0.1);padding-top:4px;margin-top:4px;">
                 <span class="label-en">${escapeHtml(isAr ? `المبلغ بـ ${baseCur}` : `Amount in ${baseCur}`)}</span>
-                <span class="v">${convertedAmt}<span class="unit">${escapeHtml(baseSym)}</span></span>
+                <span class="v">${amountIn(baseCur, baseSym, convertedAmt, '<span class="unit">', '</span>')}</span>
               </div>`;
             }
             return '';
@@ -1493,7 +1502,7 @@ function invoiceHtml(order, ctx) {
             <tr style="border-top:1px solid rgba(0,0,0,.06);">
               <td style="padding:3px 6px;">${i + 1}</td>
               <td style="padding:3px 6px;">${escapeHtml(ins.dueDate ? formatPrintDate(ins.dueDate) : '—')}</td>
-              <td style="padding:3px 6px;text-align:right;">${fmtMoney(+ins.amount || 0)} ${invCurrSym}</td>
+              <td style="padding:3px 6px;text-align:right;">${amount(fmtMoney(+ins.amount || 0))}</td>
               <td style="padding:3px 6px;text-align:center;color:${paid ? 'var(--ink-success,#15803d)' : 'var(--ink-mute)'}">${paid ? (t("doc.paid_check")) : (t("doc.pending"))}</td>
             </tr>`).join('')}
           </tbody>

@@ -65,7 +65,7 @@ html.printing-labels #label-print-area {
 .inv {
   --ink:       #1a1410;
   --ink-soft:  #4a4540;
-  --ink-mute:  #8a857f;
+  --ink-mute:  #6c6761;   /* 4.5:1 or better on every ground the page uses */
   --line:      #e2dcd2;
   --line-soft: #f0ead8;
   --cream:     #faf5ee;
@@ -107,12 +107,14 @@ html.printing-labels #label-print-area {
   border-bottom: 0;
   border-radius: 0 0 10px 10px;
 }
+/* Everything on the band is light, whatever its own rule says: the shop's name was the band's own colour. */
+.inv-tmpl-modern .inv .inv-header > * { --brand: #fff; --ink: #fff; --ink-soft: #fff; --ink-mute: #ece4dc; }
 .inv-tmpl-modern .inv .inv-header,
 .inv-tmpl-modern .inv .inv-header h1,
 .inv-tmpl-modern .inv .inv-header .biz-tagline,
 .inv-tmpl-modern .inv .inv-header .biz-meta p { color: #fff; }
 .inv-tmpl-modern .inv .inv-header .biz-meta { opacity: 0.92; }
-.inv-tmpl-modern .inv .inv-header .mark { background: #fff; border-radius: 8px; padding: 4px; }
+.inv-tmpl-modern .inv .inv-header .mark { background: #fff; color: #1a1410; border-radius: 8px; padding: 4px; }
 
 .inv-tmpl-minimal .inv-top-bar { display: none; }
 .inv-tmpl-minimal .inv { --line: #eee; --line-soft: #f5f5f5; --highlight: #f6f6f6; }
@@ -142,6 +144,7 @@ html.printing-labels #label-print-area {
   align-items: flex-start;
   gap: 18px;
 }
+.inv .inv-header .mark:empty { display: none; }
 .inv .inv-header .mark svg { width: 100%; height: 100%; display: block; }
 .inv .inv-header .biz-name {
   display: flex;
@@ -426,6 +429,8 @@ html.printing-labels #label-print-area {
   color: var(--brand);
   letter-spacing: -0.02em;
 }
+.inv .cur { color: var(--ink-mute); font-weight: 500; }
+.inv .totals .summary .row.grand .v .cur { font-size: 12px; letter-spacing: 0; }
 .inv .totals .summary .row.grand .v .unit {
   font-size: 12px;
   color: var(--ink-mute);

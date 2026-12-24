@@ -35,6 +35,20 @@ const ORDER = {
 const CASES = [
   { name: 'plain-en', order: ORDER, opts: { settings: SHOP } },
   {
+    // Every amount the same way round in Arabic, a minus in front of its figure.
+    name: 'dollars-ar',
+    order: Object.assign({}, ORDER, { currency: 'USD', price: 35, paidAmount: 20, paymentStatus: 'partial', discountPct: 10, priceBeforeDiscount: 38.89, shippingCost: 5 }),
+    opts: { settings: Object.assign({}, SHOP, { currency: 'USD', contentLangs: ['ar', 'en'] }), language: 'ar' },
+    money: { total: '35.00', vatAmount: '4.57', subtotal: '30.43', subtotalShown: '30.43', shipping: 5 },
+  },
+  {
+    // A riyal shop, a customer who pays in dollars: "Amount in SAR" printed the drawn sign's code as text.
+    name: 'foreign-currency',
+    order: Object.assign({}, ORDER, { currency: 'USD', price: 35, fxRate: 3.75 }),
+    opts: { settings: SHOP },
+    money: { total: '35.00', vatAmount: '4.57', subtotal: '30.43', subtotalShown: '30.43' },
+  },
+  {
     name: 'plain-ar',
     order: ORDER,
     opts: { settings: Object.assign({}, SHOP, { contentLangs: ['ar', 'en'] }), language: 'ar' },

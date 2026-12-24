@@ -608,6 +608,7 @@
     for (const raw0 of Array.isArray(p.parts) ? p.parts : []) {
       const part = importPart(raw0);
       if (!part) return { status: 400, body: { error: 'A part of this job cannot be read.', code: 'bad_part' } };
+      if (!part.name) part.name = project;   // its line on the invoice would be blank
       const made = costImported(part, cur, settings, (ctx && ctx.rates) || (KhaytRates() ? KhaytRates().newJobPreset(list(cur, 'printers')) : null));
       const own = part.spoolCost > 0 && part.baseCost > 0;
       if (!own && made.baseCost > 0 && KhaytRates().missing(part)) filled.push(PartFigures().nameOf(part, parts.length));
