@@ -10194,7 +10194,7 @@ app.whenReady().then(() => {
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",  // keep in sync with renderer/index.html meta CSP
             "img-src 'self' data: blob: https://*.supabase.co",  // *.supabase.co: MakerRun library cover thumbnails (Supabase storage) in the Bed Ready flavor
             "font-src 'self' data: https://fonts.gstatic.com",
-            "connect-src 'self' https://api.telegram.org https://api.sendgrid.com https://api.mailgun.net https://api.tabby.ai https://api.tamara.co https://api.stripe.com https://gw-fatoorah.zatca.gov.sa https://gw-apic-gov.gazt.gov.sa",
+            "connect-src 'self' https://api.telegram.org https://api.sendgrid.com https://api.mailgun.net https://api.tabby.ai https://api.tamara.co https://api.stripe.com",
             "media-src 'self' blob:",
             "object-src 'none'",
             "base-uri 'none'",
