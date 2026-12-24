@@ -34,10 +34,21 @@ final class LibraryMemoryTests: XCTestCase {
     /// The same scroll over tiles that do keep every decoded picture. Were
     /// this flat too, the figure above would say nothing.
     func testTheMeasureSeesPicturesThatAreKept() async throws {
-        let keeper = Keeper()
+        let keeper = Keeper(decodes: true)
         let run = try await scrolled(1_500, "control") { KeepingGrid(items: $0, keeper: keeper) }
         XCTAssertGreaterThan(keeper.images.count, 1_350, "the control kept its pictures")
         XCTAssertGreaterThan(run.end - run.third, 300_000_000, "about 1,000 pictures of 0.4 MB are not seen by the measure")
+    }
+
+    /// The pictures kept as the library's own tile makes them, decoded by
+    /// nobody but iOS when it draws them. Either answer is good to know, so
+    /// only the printed figure counts: growth means the measure sees the real
+    /// tile's pictures too, a flat line that iOS lets go of them by itself.
+    func testWhatPicturesKeptUndecodedCost() async throws {
+        let keeper = Keeper(decodes: false)
+        let run = try await scrolled(1_500, "undecoded") { KeepingGrid(items: $0, keeper: keeper) }
+        XCTAssertGreaterThan(keeper.images.count, 1_350, "the control kept its pictures")
+        print("LIBRARY MEMORY undecoded: \(Int((run.end - run.third) / 1e6)) MB more over the last two thirds")
     }
 
     /// Scrolls `grid` to its end in a window in front, and gives the app's
@@ -147,9 +158,14 @@ final class LibraryMemoryTests: XCTestCase {
 
 /// What the control keeps.
 @MainActor
-private final class Keeper { var images: [String: UIImage] = [:] }
+private final class Keeper {
+    /// Decoded here, or left to iOS as the library's tile does.
+    let decodes: Bool
+    var images: [String: UIImage] = [:]
+    init(decodes: Bool) { self.decodes = decodes }
+}
 
-/// The library's grid with tiles that never let go of a decoded picture.
+/// The library's grid with tiles that never let go of a picture.
 private struct KeepingGrid: View {
     let items: [LibraryItem]
     let keeper: Keeper
@@ -170,14 +186,14 @@ private struct KeepingTile: View {
     var body: some View {
         VStack {
             Color.clear.aspectRatio(1, contentMode: .fit)
-                .overlay { if let image { Image(uiImage: image).resizable() } }
+                .overlay { if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) } }
             Text(item.name).lineLimit(2)
         }
         .task(id: item.id) {
-            guard let data = await api.libraryThumb(id: item.id),
-                  let drawn = UIImage(data: data)?.preparingForDisplay() else { return }
-            keeper.images[item.id] = drawn
-            image = drawn
+            guard let data = await api.libraryThumb(id: item.id), let plain = UIImage(data: data) else { return }
+            let kept = keeper.decodes ? plain.preparingForDisplay() : plain
+            keeper.images[item.id] = kept
+            image = kept
         }
     }
 }
