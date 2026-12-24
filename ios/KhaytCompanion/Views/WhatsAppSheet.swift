@@ -62,6 +62,7 @@ struct WhatsAppSheet: View {
     @State private var picked: PhotosPickerItem?
     @State private var showCamera = false
     @State private var sharing = false
+    @State private var storeQuestion: StoreQuestion?
 
     var body: some View {
         NavigationStack {
@@ -90,13 +91,13 @@ struct WhatsAppSheet: View {
                         // customer's chat in WhatsApp.
                         V2PrimaryButton(title: L10n.tr("wa.share_photo"),
                                         disabled: text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-                            sharing = true
+                            Task { await cleared { sharing = true } }
                         }
                         V2Note(text: L10n.tr("wa.share_photo.note"))
                     } else {
                         V2PrimaryButton(title: L10n.tr("wa.open"), busy: opening,
                                         disabled: update?.ok != true || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
-                            Task { await open() }
+                            Task { await cleared { Task { await open() } } }
                         }
                     }
                 }
@@ -107,6 +108,7 @@ struct WhatsAppSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .guardsUnsavedChanges([text, lang, photo] as [AnyHashable], ready: filled, cancel: "common.close")
             .task { await fill(lang: api.whatsAppStartLanguage(orderId: orderId)); filled = true }
+            .asksAboutStore($storeQuestion)
             .sheet(isPresented: $showCamera) { LabelCameraPicker(image: $photo) }
             .sheet(isPresented: $sharing) {
                 ShareSheet(items: [photo as Any, text].compactMap { $0 }) { activity, completed in
@@ -181,6 +183,16 @@ struct WhatsAppSheet: View {
         update = await api.whatsAppUpdate(orderId: orderId, lang: lang)
         text = update?.text ?? ""
         if let l = update?.lang, ["ar", "en"].contains(l) { self.lang = l }
+    }
+
+    /// A message that names the price asks for money the store may already
+    /// have (`StoreMarks`).
+    private func cleared(_ go: @escaping () -> Void) async {
+        switch await api.storeGate(orderId: orderId, message: text) {
+        case .allow: problem = nil; go()
+        case .refuse(let why): problem = why
+        case .ask(let words): storeQuestion = .init(text: words, go: go)
+        }
     }
 
     private func open() async {

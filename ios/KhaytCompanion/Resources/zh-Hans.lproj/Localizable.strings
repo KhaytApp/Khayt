@@ -1419,6 +1419,20 @@
 "intake.waiting" = "等待中";
 "spool.low" = "偏低";
 "stage.a11y.done" = "已完成";
+"store.paid_hint" = "商店显示此订单已付款，但未说明金额。在您记录付款或确认未付款之前，Khayt 不会发送付款链接或提醒。";
+"store.reserved_hint" = "商店显示款项已在客户的卡上预授权，但尚未收取。在您记录付款或确认未付款之前，Khayt 不会发送付款链接或提醒。";
+"store.invoice_first" = "请先记录在商店支付的金额，再分享发票。";
+"store.follow_up_paid" = "此订单已付款，无需再跟进报价。";
+"store.follow_up_gone" = "此订单已在商店全部或部分退款或取消，无需再跟进报价。请在商店核对。";
+"store.ask_partly_paid" = "此订单已在商店支付部分款项。请先在商店核对还欠多少。仍要向客户收取 %@ 吗？";
+"store.ask_partly_refunded" = "此订单已在商店部分退款。请先在商店核对还欠多少。仍要向客户收取 %@ 吗？";
+"store.ask_refunded" = "此订单已在商店退款。请先在商店核对还欠多少。仍要向客户收取 %@ 吗？";
+"store.ask_cancelled" = "此订单已在商店取消。请先在商店核对还欠多少。仍要向客户收取 %@ 吗？";
+"store.ask_unknown" = "商店为此订单提供了 Khayt 无法识别的付款状态。请先在商店核对还欠多少。仍要向客户收取 %@ 吗？";
+"store.ask_reserved" = "此订单的款项已在商店预授权，但尚未收取。请先在商店核对还欠多少。仍要向客户收取 %@ 吗？";
+"store.ask_go" = "仍要收取";
+"store.message_price" = "商店显示此订单已付款，但未说明金额。请从消息中删去价格后再发送，或先记录付款。";
+"store.message_price_reserved" = "商店显示款项已在客户的卡上预授权，但尚未收取。请从消息中删去价格后再发送，或先记录付款。";
 "order.new.hint.client" = "选择或输入名称";
 "order.new.hint.project" = "做什么？例如零件名称";
 "order.new.hint.material" = "例如 PLA，黑色";
@@ -2470,6 +2484,13 @@
 "pay.refund_maybe_twice" = "请核对：%2$@ 的退款 %1$@。此工作已有来自另一台设备的相同金额、日期和付款方式。如果是两笔退款，请重新录入您的这一笔。";
 "pay.not_kept_listed" = "仍列为未保存的付款和退款：%d。继续操作会将其从列表中移除。请先核对相关工作。";
 "pay.not_kept_count" = "仍列为未保存的付款和退款：%d。请先核对相关工作。";
+"pay.store_unknown" = "已在商店付款，金额未知";
+"pay.store_reserved" = "已在商店预授权，尚未收款";
+"pay.store_state_partly_paid" = "已在商店部分付款";
+"pay.store_state_partly_refunded" = "已在商店部分退款";
+"pay.store_state_refunded" = "已在商店退款";
+"pay.store_state_cancelled" = "已在商店取消";
+"pay.store_state_unknown" = "商店付款状态未知";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "选择其他 Mac";

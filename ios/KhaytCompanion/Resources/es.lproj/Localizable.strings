@@ -1419,6 +1419,20 @@
 "intake.waiting" = "En espera";
 "spool.low" = "Bajo";
 "stage.a11y.done" = "Hecho";
+"store.paid_hint" = "La tienda indica que este pedido está pagado, pero no cuánto. Hasta que registres el pago o digas que no se pagó, Khayt no envía enlaces de pago ni recordatorios.";
+"store.reserved_hint" = "La tienda indica que el dinero está reservado en la tarjeta del cliente, pero aún no se ha cobrado. Hasta que registres el pago o digas que no se pagó, Khayt no envía enlaces de pago ni recordatorios.";
+"store.invoice_first" = "Registra primero lo que se pagó en la tienda y luego comparte la factura.";
+"store.follow_up_paid" = "Este pedido ya está pagado, así que no hay presupuesto que recordar.";
+"store.follow_up_gone" = "Este pedido se reembolsó o se canceló en la tienda, total o parcialmente, así que no hay presupuesto que recordar. Compruébalo allí.";
+"store.ask_partly_paid" = "Este pedido se pagó en parte en la tienda. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_partly_refunded" = "Este pedido se reembolsó en parte en la tienda. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_refunded" = "Este pedido se reembolsó en la tienda. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_cancelled" = "Este pedido se canceló en la tienda. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_unknown" = "La tienda dio a este pedido un estado de pago que Khayt no conoce. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_reserved" = "El importe de este pedido está reservado en la tienda, pero aún no se ha cobrado. Comprueba allí cuánto falta por pagar. ¿Pedir %@ al cliente de todos modos?";
+"store.ask_go" = "Pedir de todos modos";
+"store.message_price" = "La tienda indica que este pedido está pagado, pero no cuánto. Quita el precio del mensaje para enviarlo o registra primero el pago.";
+"store.message_price_reserved" = "La tienda indica que el dinero está reservado en la tarjeta del cliente, pero aún no se ha cobrado. Quita el precio del mensaje para enviarlo o registra primero el pago.";
 "order.new.hint.client" = "Elige o escribe un nombre";
 "order.new.hint.project" = "¿Qué es? p. ej., el nombre de la pieza";
 "order.new.hint.material" = "p. ej., PLA, negro";
@@ -2470,6 +2484,13 @@
 "pay.refund_maybe_twice" = "Revisar: reembolso de %1$@ en %2$@. El trabajo ya muestra el mismo importe, día y forma de pago desde otro dispositivo. Si fueron dos reembolsos, vuelve a introducir el tuyo.";
 "pay.not_kept_listed" = "Pagos y reembolsos que siguen en la lista como no guardados: %d. Si continúas, se quitan de esta lista. Revisa antes sus trabajos.";
 "pay.not_kept_count" = "Pagos y reembolsos que siguen en la lista como no guardados: %d. Revisa antes sus trabajos.";
+"pay.store_unknown" = "Pagado en la tienda, importe desconocido";
+"pay.store_reserved" = "Reservado en la tienda, aún sin cobrar";
+"pay.store_state_partly_paid" = "Pagado en parte en la tienda";
+"pay.store_state_partly_refunded" = "Reembolsado en parte en la tienda";
+"pay.store_state_refunded" = "Reembolsado en la tienda";
+"pay.store_state_cancelled" = "Cancelado en la tienda";
+"pay.store_state_unknown" = "Estado del pago en la tienda desconocido";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Elegir otro Mac";

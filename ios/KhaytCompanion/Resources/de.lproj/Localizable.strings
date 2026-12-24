@@ -1419,6 +1419,20 @@
 "intake.waiting" = "Wartet";
 "spool.low" = "Knapp";
 "stage.a11y.done" = "Erledigt";
+"store.paid_hint" = "Laut Shop ist diese Bestellung bezahlt, aber der Betrag fehlt. Bis Sie die Zahlung erfassen oder angeben, dass nicht bezahlt wurde, sendet Khayt keinen Zahlungslink und keine Erinnerung.";
+"store.reserved_hint" = "Laut Shop ist der Betrag auf der Karte des Kunden reserviert, aber noch nicht eingezogen. Bis Sie die Zahlung erfassen oder angeben, dass nicht bezahlt wurde, sendet Khayt keinen Zahlungslink und keine Erinnerung.";
+"store.invoice_first" = "Erfassen Sie zuerst, was im Shop bezahlt wurde, und geben Sie dann die Rechnung weiter.";
+"store.follow_up_paid" = "Dieser Auftrag ist bereits bezahlt, es gibt also kein Angebot nachzufassen.";
+"store.follow_up_gone" = "Diese Bestellung wurde im Shop ganz oder teilweise erstattet oder storniert, es gibt also kein Angebot nachzufassen. Prüfen Sie sie dort.";
+"store.ask_partly_paid" = "Diese Bestellung wurde im Shop teilweise bezahlt. Prüfen Sie dort, was noch offen ist. Trotzdem %@ vom Kunden verlangen?";
+"store.ask_partly_refunded" = "Diese Bestellung wurde im Shop teilweise erstattet. Prüfen Sie dort, was noch offen ist. Trotzdem %@ vom Kunden verlangen?";
+"store.ask_refunded" = "Diese Bestellung wurde im Shop erstattet. Prüfen Sie dort, was noch offen ist. Trotzdem %@ vom Kunden verlangen?";
+"store.ask_cancelled" = "Diese Bestellung wurde im Shop storniert. Prüfen Sie dort, was noch offen ist. Trotzdem %@ vom Kunden verlangen?";
+"store.ask_unknown" = "Der Shop meldet für diese Bestellung einen Zahlungsstatus, den Khayt nicht kennt. Prüfen Sie dort, was noch offen ist. Trotzdem %@ vom Kunden verlangen?";
+"store.ask_reserved" = "Der Betrag für diese Bestellung ist im Shop reserviert, aber noch nicht eingezogen. Prüfen Sie dort, was noch offen ist. Trotzdem %@ vom Kunden verlangen?";
+"store.ask_go" = "Trotzdem verlangen";
+"store.message_price" = "Laut Shop ist diese Bestellung bezahlt, aber der Betrag fehlt. Nehmen Sie den Preis aus der Nachricht, um sie zu senden, oder erfassen Sie zuerst die Zahlung.";
+"store.message_price_reserved" = "Laut Shop ist der Betrag auf der Karte des Kunden reserviert, aber noch nicht eingezogen. Nehmen Sie den Preis aus der Nachricht, um sie zu senden, oder erfassen Sie zuerst die Zahlung.";
 "order.new.hint.client" = "Auswählen oder Namen eingeben";
 "order.new.hint.project" = "Was ist es? z. B. ein Teilename";
 "order.new.hint.material" = "z. B. PLA, schwarz";
@@ -2470,6 +2484,13 @@
 "pay.refund_maybe_twice" = "Bitte prüfen: Erstattung von %1$@ zu %2$@. Der Auftrag zeigt bereits denselben Betrag, Tag und dieselbe Zahlungsart von einem anderen Gerät. Falls es zwei Erstattungen waren, gib deine erneut ein.";
 "pay.not_kept_listed" = "Zahlungen und Erstattungen, die noch als nicht gespeichert aufgeführt sind: %d. Wenn du fortfährst, verschwinden sie aus dieser Liste. Prüfe zuerst ihre Aufträge.";
 "pay.not_kept_count" = "Zahlungen und Erstattungen, die noch als nicht gespeichert aufgeführt sind: %d. Prüfe zuerst ihre Aufträge.";
+"pay.store_unknown" = "Im Shop bezahlt, Betrag unbekannt";
+"pay.store_reserved" = "Im Shop reserviert, noch nicht eingezogen";
+"pay.store_state_partly_paid" = "Im Shop teilweise bezahlt";
+"pay.store_state_partly_refunded" = "Im Shop teilweise erstattet";
+"pay.store_state_refunded" = "Im Shop erstattet";
+"pay.store_state_cancelled" = "Im Shop storniert";
+"pay.store_state_unknown" = "Zahlungsstatus im Shop unbekannt";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Anderen Mac wählen";

@@ -1,0 +1,1 @@
+- iPhone: a job from an online store says what the store knows of its payment ("Paid at the store, amount unknown", reserved, partly paid, refunded, cancelled) on its page and in Who owes. While the amount isn't known, the phone sends no reminder, follow-up, invoice or payment request for it; for the other states it asks you first.

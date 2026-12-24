@@ -131,6 +131,8 @@ extension KhaytAPIClient {
     /// Returns the link to open and the text, for the customer's log.
     func followUpQuote(orderId: String, now: Date = Date()) async throws -> (url: URL, text: String) {
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("quote.needs_book")) }
+        // Refunded, cancelled or paid: no quote is waiting. "Ask" was asked by the page.
+        if case .refuse(let why) = await storeGate(orderId: orderId, act: .followUp) { throw KhaytAPIError.server(why) }
         guard let text = await followUpText(orderId: orderId) else {
             throw KhaytAPIError.server(L10n.tr("quote.not_a_quote"))
         }
