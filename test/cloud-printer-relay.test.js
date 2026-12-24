@@ -33,7 +33,7 @@ function rig(opts = {}) {
       return opts.controlAnswer || { status: 200, body: { ok: true, state: 'paused' } };
     },
     files: async (machineId, jobId) => { calls.push(['files', machineId, jobId]); return { status: 200, body: { ok: true, files: opts.files || [] } }; },
-    send: async (machineId, body, who, o) => { calls.push(['send', machineId, body, who, o]); return { status: 202, body: { ok: true, sendId: body.sendId, state: 'sending' } }; },
+    send: async (machineId, body, who, o) => { calls.push(['send', machineId, body, who, o]); if (opts.sendAnswer) return opts.sendAnswer; return { status: 202, body: { ok: true, sendId: body.sendId, state: 'sending' } }; },
     status: (sendId, who) => { calls.push(['status', sendId, who]); return opts.statusAnswer || { status: 404, body: { ok: false, reason: 'unknown-send' } }; },
   };
   relay = R.createCloudPrinterRelay({
@@ -46,6 +46,7 @@ function rig(opts = {}) {
     host: () => host,
     roleAllows: (role, verb) => !(opts.limits && opts.limits[role] && opts.limits[role][verb] === false),
     computer: () => 'PC-1',
+    word: 'w1',
     heardAgo: opts.heardAgo,
     memory: opts.memory || R.createRelayMemory({ fs: memFile ? fs : null, path: memFile }),
     now: () => clock,
@@ -139,10 +140,10 @@ test('M2: a computer that does not hear the printer still tries a Stop, says a s
   assert.equal(failed.posted.length, 0, 'held');
   const worked = rig({ page, heardAgo: () => null });
   await worked.relay.start();
-  assert.deepEqual(worked.posted.map((p) => p.id), ['r.x']);
+  assert.deepEqual(worked.posted.map((p) => p.id), ['r.x.w1']);
   const shop = rig({ page, heardAgo: () => 1000, controlAnswer: { status: 502, body: { ok: false, reason: 'refused' } } });
   await shop.relay.start();
-  assert.deepEqual(shop.posted.map((p) => p.id), ['r.x', 'r.f']);
+  assert.deepEqual(shop.posted.map((p) => p.id), ['r.x.w1', 'r.f.w1']);
 });
 
 const REFUSED = { status: 502, body: { ok: false, reason: 'refused' } };
@@ -155,7 +156,7 @@ test('a held failure is said in the end: the shop\'s only computer, with the pri
   await r.relay.start();
   assert.equal(r.posted.length, 0);
   assert.ok(await fireHeld(r) <= 20000);
-  assert.deepEqual(r.posted.map((p) => [p.id, p.ciphertext.sealed.ok, p.ciphertext.sealed.reason]), [['r.x', false, 'refused']]);
+  assert.deepEqual(r.posted.map((p) => [p.id, p.ciphertext.sealed.ok, p.ciphertext.sealed.reason]), [['r.x.w1', false, 'refused']]);
   assert.equal(r.calls.length, 1, 'tried once, at once');
 });
 
@@ -194,7 +195,7 @@ test('a Resume another computer already did is not done again; one it could not 
   ] } });
   await r.relay.start();
   assert.deepEqual(r.calls.map((c) => c[2]), ['cancel', 'cancel', 'resume', 'pause'], 'all but c1');
-  assert.deepEqual(r.posted.map((p) => p.id), ['r.c2', 'r.c3', 'r.c4', 'r.c5']);
+  assert.deepEqual(r.posted.map((p) => p.id), ['r.c2.w1', 'r.c3.w1', 'r.c4.w1', 'r.c5.w1']);
 });
 
 test('every command that opened is remembered across a restart, run or not; another shop starts afresh', async () => {
@@ -251,7 +252,7 @@ test('ids: __proto__ is an ordinary id, run once and remembered; an id outside t
   const a = rig({ page, memFile });
   assert.deepEqual(await a.relay.start(), { polled: true, ran: 1, answered: 1 });
   assert.equal(a.posted[0].ciphertext.sealed.id, '__proto__');
-  assert.equal(a.posted[0].id, 'r.__proto__');
+  assert.equal(a.posted[0].id, 'r.__proto__.w1');
   // A restart reads it back from the file, as an id, and does not run it again.
   const b = rig({ page, memFile });
   assert.deepEqual(await b.relay.start(), { polled: true, ran: 0, answered: 0 });
@@ -267,8 +268,8 @@ test('an answer the cloud did not take: a control or send answer is posted once 
   const c = rig({ page: { events: [ev(1, cmd({ verb: 'pause' }))], now: SERVER_NOW }, postStatuses: [503, 200] });
   assert.deepEqual(await c.relay.start(), { polled: true, ran: 1, answered: 1 });
   assert.equal(c.posted.length, 2);
-  assert.equal(c.posted[0].id, 'r.c1');
-  assert.equal(c.posted[1].id, 'r.c1');
+  assert.equal(c.posted[0].id, 'r.c1.w1');
+  assert.equal(c.posted[1].id, 'r.c1.w1');
   assert.ok(c.logs.some((l) => l.includes('(503)')));
   assert.ok(c.logs.every((l) => !l.includes('paused')), 'the body is never logged');
   // Twice refused: given up after the second.
@@ -371,19 +372,17 @@ test('a 403 is asked again after 30 minutes, not never', async () => {
   assert.equal(r.relay.state().refused, false);
 });
 
-test('a stop mid-page loses no command: the rest of the page is fetched again and run after a start', async () => {
+test('a relay stopped while a page runs: every command of it was started once, and none again after a start', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpr-stop-'));
   const memFile = path.join(dir, 'relay.json');
   const page = { events: [ev(7, cmd({ id: 'c1', verb: 'pause' })), ev(8, cmd({ id: 'c2', verb: 'resume' }))], now: SERVER_NOW };
   const r = rig({ page, memFile, onControl: (relay, n) => { if (n === 1) relay.stop(); return { status: 200, body: { ok: true, state: 'x' } }; } });
   const first = await r.relay.start();
-  assert.equal(first.ran, 1);
-  assert.deepEqual(r.calls.map((c) => c[2]), ['pause']);
-  // The cursor stopped at the command that ran, on disk.
-  assert.equal(R.createRelayMemory({ fs, path: memFile }).get('cloud.test|S1').afterId, 7);
+  assert.deepEqual([first.ran, first.answered], [2, 0]);
+  assert.equal(R.createRelayMemory({ fs, path: memFile }).get('cloud.test|S1').afterId, 8);
   await r.relay.start();
-  assert.deepEqual(r.asked, [null, 7]);
-  assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'resume'], 'c1 is not run again; c2 runs');
+  assert.deepEqual(r.asked, [null, 8]);
+  assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'resume']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -397,29 +396,64 @@ test('a poll stopped while a slow command runs does not write its older cursor o
   const old = r.relay.start();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(typeof release, 'function', 'the pause is running');
-  // A retoken: stop and start while the pause still runs. The new poll runs the resume.
+  // A retoken: stop and start while the pause still runs. The resume did not wait for it.
   r.relay.stop();
   const fresh = await r.relay.start();
-  assert.equal(fresh.ran, 1);
+  assert.equal(fresh.ran, 0);
   // The old poll finishes now: it is stopped, so it neither answers nor writes.
   release({ status: 200, body: { ok: true, state: 'paused' } });
   const late = await old;
-  assert.equal(late.answered, 0);
-  assert.equal(r.posted.length, 1, 'only the new poll\'s resume is answered');
+  assert.equal(late.answered, 1);
+  assert.deepEqual(r.posted.map((e) => e.id), ['r.c2.w1'], 'the resume was answered in time; a stopped poll says nothing more');
   await r.relay.tick();
   assert.deepEqual(r.calls.map((c) => c[1] + ':' + c[2]), ['slow:pause', 'm2:resume']);
   assert.equal(r.asked[r.asked.length - 1], 2);
+});
+
+test('a slow command holds up neither the rest of its page nor the next poll', async () => {
+  let release;
+  const page = { events: [ev(1, cmd({ id: 'c1', verb: 'pause' })), ev(2, cmd({ id: 'c2', verb: 'stop' }))], now: SERVER_NOW };
+  const r = rig({ page, onControl: (_relay, n) => (n === 1 ? new Promise((resolve) => { release = resolve; }) : { status: 200, body: { ok: true, state: 'x' } }) });
+  const first = r.relay.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'cancel']);
+  page.events.push(ev(3, cmd({ id: 'c3', verb: 'stop' })));
+  assert.deepEqual(await r.relay.tick(), { polled: true, ran: 1, answered: 1 });
+  release({ status: 200, body: { ok: true, state: 'paused' } });
+  assert.deepEqual(await first, { polled: true, ran: 2, answered: 2 });
 });
 
 test('a Stop is not held behind an earlier command\'s answer still being posted', async () => {
   let release;
   const r = rig({
     page: { events: [ev(1, cmd({ id: 'c1', verb: 'pause' })), ev(2, cmd({ id: 'c2', verb: 'stop' }))], now: SERVER_NOW },
-    postWait: (event) => (event.id === 'r.c1' ? new Promise((resolve) => { release = resolve; }) : null),
+    postWait: (event) => (event.id === 'r.c1.w1' ? new Promise((resolve) => { release = resolve; }) : null),
   });
   const p = r.relay.start();
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'cancel'], 'the stop ran while the pause\'s answer was still posting');
   release();
   assert.deepEqual(await p, { polled: true, ran: 2, answered: 2 });
+});
+
+test('a send handed to the cloud long after the tap: the refusal is held from when the cloud got it', async () => {
+  // Tapped 40 s ago, tried on the shop's Wi-Fi, in the cloud for 2 s: the computer beside the printer may
+  // not have asked yet, so 5 s (from the tap) said "refused" before that one started the print.
+  const body = { sendId: 'send-aaaaaaaaaaaaaaaa', jobId: 'J1', file: 'fabc', start: true };
+  const held = async (tap, extra) => {
+    const r = rig({
+      heardAgo: () => null,
+      sendAnswer: { status: 409, unsure: true, body: { ok: false, reason: 'start-refused', sendId: body.sendId } },
+      page: { events: [ev(1, cmd({ verb: 'send', computer: 'PC-1', at: at(tap), ...body }), { at: at(-3), receivedAt: at(-2), ...extra })], now: SERVER_NOW },
+    });
+    await r.relay.start();
+    await settle();
+    assert.deepEqual(r.posted.map((p) => p.ciphertext.sealed), [], 'nothing said yet');
+    return fireHeld(r);
+  };
+  const ms = await held(-40, {});
+  assert.ok(ms > 14000 && ms <= 18000, `held ${ms} ms`);
+  // A row without the server's stamp: from the tap, as before.
+  const old = await held(-10, { receivedAt: undefined });
+  assert.ok(old > 8000 && old <= 10000, `held ${old} ms`);
 });

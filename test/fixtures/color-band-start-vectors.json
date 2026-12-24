@@ -1,0 +1,16 @@
+{
+ "_about": [
+  "Where a colour band begins (lib/color-bands.js detectColorBands), and the pause that follows from it.",
+  "walls: a square tube, one row per tier [from, to, filament] in the order its faces are in the file. Each row is the four walls, two triangles each.",
+  "starts: the height each band after the first begins at. The order of the faces must not change it.",
+  "pause: the height of the one filament swap with these layers (first layer, layer height), four heads: the top of the first layer in filament 5."
+ ],
+ "cases": [
+  {"name": "cut 0.1 above each colour change, lower tier first", "walls": [[0, 0.1, 1], [0.1, 10, 1], [10, 10.1, 2], [10.1, 20, 2], [20, 20.1, 3], [20.1, 30, 3], [30, 30.1, 4], [30.1, 40, 4], [40, 40.1, 5], [40.1, 50, 5]], "starts": [10, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1},
+  {"name": "cut 0.1 above each colour change, upper tier first", "walls": [[0.1, 10, 1], [0, 0.1, 1], [10.1, 20, 2], [10, 10.1, 2], [20.1, 30, 3], [20, 20.1, 3], [30.1, 40, 4], [30, 30.1, 4], [40.1, 50, 5], [40, 40.1, 5]], "starts": [10, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1},
+  {"name": "cut 0.05 and 0.15 above, lower tier first", "walls": [[0, 0.05, 1], [0.05, 0.15, 1], [0.15, 10, 1], [10, 10.05, 2], [10.05, 10.15, 2], [10.15, 20, 2], [20, 20.05, 3], [20.05, 20.15, 3], [20.15, 30, 3], [30, 30.05, 4], [30.05, 30.15, 4], [30.15, 40, 4], [40, 40.05, 5], [40.05, 40.15, 5], [40.15, 50, 5]], "starts": [10, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1},
+  {"name": "cut 0.05 and 0.15 above, upper tier first", "walls": [[0.15, 10, 1], [0.05, 0.15, 1], [0, 0.05, 1], [10.15, 20, 2], [10.05, 10.15, 2], [10, 10.05, 2], [20.15, 30, 3], [20.05, 20.15, 3], [20, 20.05, 3], [30.15, 40, 4], [30.05, 30.15, 4], [30, 30.05, 4], [40.15, 50, 5], [40.05, 40.15, 5], [40, 40.05, 5]], "starts": [10, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1},
+  {"name": "no cut", "walls": [[0, 10, 1], [10, 20, 2], [20, 30, 3], [30, 40, 4], [40, 50, 5]], "starts": [10, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1},
+  {"name": "a colour that begins between two slices: its lowest face counts", "walls": [[0, 10, 1], [10.08, 20, 2], [10.05, 10.08, 2], [20, 30, 3], [30, 40, 4], [40, 50, 5]], "starts": [10.05, 20, 30, 40], "firstLayer": 0.2, "layerHeight": 0.1, "pause": 40.1}
+ ]
+}

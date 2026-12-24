@@ -603,8 +603,10 @@ async function openBnplModal(orderId) {
   // pay-later sheet builds its checkout from too. It used to be order.price: a
   // job with a deposit was asked for the whole price again.
   const bnplCtx = { settings, clients, orders: printLog, buyerName: buyer.name };
-  const owedArgs = KhaytBnplRequests.checkoutArgs(order, 'tabby', bnplCtx);
-  const amount = owedArgs.refused ? 0 : owedArgs.amount;
+  // Shown in the JOB's currency, which is what is owed; each service asks in its own (lib/bnpl-requests.js asked).
+  const owedCode = orderCurrency(order);
+  const owedAsk = KhaytBnplRequests.asked(order, owedCode, bnplCtx);
+  const amount = owedAsk.refused ? 0 : owedAsk.jobAmount;
   const b      = settings.bnpl || {};
 
   const apiSvcs = BNPL_CATALOG.filter(s => s.hasApi && b[s.id]?.enabled && b[s.id]?.apiKey);
@@ -632,7 +634,7 @@ async function openBnplModal(orderId) {
     title: `${t('bnpl.payment_modal')} — ${escapeHtml(order.project || jobRef(order))}`,
     fields: [],
     extraHtml: `
-      <div style="margin-bottom:6px;font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('bnpl.amount_label')}: <strong>${fmtPrice(amount)} ${currencySymbol()}</strong></div>
+      <div style="margin-bottom:6px;font-size:var(--fs-meta, 12px);color:var(--text-muted);">${t('bnpl.amount_label')}: <strong>${escapeHtml(fmtMoneyMinor(amount, owedCode))}</strong></div>
       <h4 style="font-size:var(--fs-body, 13px);margin-bottom:8px;">${t('bnpl.integrated')}</h4>
       ${svcRows}
       <details style="margin-top:12px;">
@@ -650,10 +652,13 @@ async function openBnplModal(orderId) {
       if (btn) { btn.disabled = true; btn.textContent = t('bnpl.generating'); }
       let result;
       const cfg = b[svc.id];
-      const commonArgs = { amount, currency: cfg.currency || 'SAR', description: order.project || jobRef(order), buyer, orderId: KhaytInvoiceDocument.documentNumber(order, settings), itemName: order.project || jobRef(order) };
+      const ask = KhaytBnplRequests.asked(order, cfg.currency, bnplCtx);
+      const commonArgs = { amount: ask.amount, currency: ask.currency, description: order.project || jobRef(order), buyer, orderId: KhaytInvoiceDocument.documentNumber(order, settings), itemName: order.project || jobRef(order) };
       // Nothing owed: no link for nothing (the same refusal the Mac gives).
       const bnplArgs = (svc.id === 'tabby' || svc.id === 'tamara') ? KhaytBnplRequests.checkoutArgs(order, svc.id, bnplCtx) : null;
-      if ((bnplArgs && bnplArgs.refused) || !(amount > 0)) result = { ok: false, error: t('inst.nothing_owed') };
+      // No rate between the job's currency and the service's: no link, and why (never the bare number).
+      if (ask.refused === 'no_rate') result = { ok: false, error: t('bnpl.no_rate', { job: ask.jobCurrency, currency: ask.currency, service: svc.name }) };
+      else if ((bnplArgs && bnplArgs.refused) || ask.refused) result = { ok: false, error: t('inst.nothing_owed') };
       else if (svc.id === 'tabby')  result = await window.hubAPI?.bnplTabby?.({ ...bnplArgs, apiKey: cfg.apiKey });
       else if (svc.id === 'tamara') result = await window.hubAPI?.bnplTamara?.({ ...bnplArgs, apiKey: cfg.apiKey });
       else if (svc.id === 'stripe') result = await window.hubAPI?.bnplStripe?.({ ...commonArgs, apiKey: cfg.apiKey, successUrl: cfg.successUrl, cancelUrl: cfg.cancelUrl, customerEmail: buyer.email });
@@ -663,7 +668,8 @@ async function openBnplModal(orderId) {
         // Remember the link on its job, so the app can finish the payment once the
         // customer has paid — Tamara's authorise, Tabby's capture (renderer/bnpl-watch.js).
         if ((svc.id === 'tabby' || svc.id === 'tamara') && typeof KhaytBnplConfirm !== 'undefined') {
-          const link = KhaytBnplConfirm.linkRecord(svc.id, result, { amount: bnplArgs.amount, currency: bnplArgs.currency });
+          const link = KhaytBnplConfirm.linkRecord(svc.id, result, { amount: bnplArgs.amount, currency: bnplArgs.currency,
+            jobAmount: bnplArgs.jobAmount, jobCurrency: bnplArgs.jobCurrency, rate: bnplArgs.rate });
           if (link) { KhaytBnplConfirm.addLink(order, link); saveAll(); }
         }
         // Generate QR for the link
@@ -681,6 +687,13 @@ async function openBnplModal(orderId) {
               </div>
             </div>
           </div>`;
+        // What the customer is asked for, when it isn't the figure at the top.
+        if (ask.currency !== ask.jobCurrency) {
+          const line = document.createElement('div');
+          line.style.marginBottom = '6px';
+          line.textContent = t('bnpl.asks', { amount: fmtMoneyMinor(ask.amount, ask.currency) });
+          res_el.prepend(line);
+        }
         res_el.querySelectorAll('.bnpl-open-link').forEach(a => {
           a.addEventListener('click', e => { e.preventDefault(); window.hubAPI?.openExternal?.(a.dataset.url); });
         });

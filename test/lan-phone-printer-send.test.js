@@ -198,12 +198,12 @@ test('wiring: lan-server itself loads the send host and the shared rules, and an
   // The last look, on a reading taken now, right before the bytes go; on a Bambu also between the upload and the start.
   const up = main.slice(main.indexOf('async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, judge)'));
   const body = up.slice(0, up.indexOf('\n}\n'));
-  const looks = body.match(/const why = await lastLookNow\(machine, lastLook\);/g) || [];
-  assert.equal(looks.length, 3, 'three last looks: Bambu before and after its upload, the rest before the request');
+  const looks = [...body.matchAll(/const why = await lastLookNow\(machine, lastLook, (false|true, name)\);/g)].map((m) => m[1]);
+  assert.deepEqual(looks, ['false', 'true, name', 'true, name'], 'three last looks: Bambu before its upload (starts nothing) and after it, the rest before the request');
   assert.ok(body.indexOf('lastLookNow') < body.indexOf('await bambuFtpUpload(') && body.lastIndexOf('await bambuFtpUpload(') < body.indexOf('lastLookNow', body.indexOf('await bambuFtpUpload(')),
     'a Bambu is looked at again after the file lands');
   assert.ok(body.lastIndexOf('lastLookNow') < body.indexOf('await fetch(`http://${printerHost}'), 'looked at before the request goes');
-  has(/async function lastLookNow\(machine, lastLook\) \{[\s\S]{0,200}if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*const reading = await freshPrinterReading\(machine\);/,
+  has(/async function lastLookNow\(machine, lastLook, starts, name\) \{[\s\S]{0,200}if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*const reading = await freshPrinterReading\(machine\);/,
     'refused while another upload goes to the printer, else judged on a fresh reading');
 });
 
@@ -522,7 +522,7 @@ test('main.js runs the relay through the same host, with the live printers\' ses
   has(/createCloudPrinterRelay\(\{[\s\S]{0,400}session: \(\) => livePrinterSession\(\),[\s\S]{0,200}allowed: \(\) => outboundGate\.check\('cloud'\)\.allowed === true,[\s\S]{0,800}host: \(\) => phonePrinterHost,/, 'the relay is built on the same session, gate and host');
   assert.equal((main.match(/cloudPrinterRelay\.start\(\);/g) || []).length, (main.match(/livePrinterPublisher\.start\(\);/g) || []).length, 'started wherever the live printers are');
   assert.equal((main.match(/cloudPrinterRelay\.stop\(\);/g) || []).length, (main.match(/livePrinterPublisher\.stop\(\);/g) || []).length, 'and stopped');
-  has(/const reading = await freshPrinterReading\(machine\);\s*\/\/[^\n]*\n\s*if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*return lastLook\(reading\);/, 'asked again after the fresh read');
+  has(/const reading = await freshPrinterReading\(machine\);\s*\/\/[^\n]*\n\s*if \(id && \(printersCommanded\.get\(id\) \|\| 0\) > 1\) return 'not-idle';\s*return lastLook\(reading, starts, name\);/, 'asked again after the fresh read');
   assert.ok(Object.keys(require.cache).some((k) => k.endsWith(path.join('lib', 'cloud-printer-commands.js'))) || require('../lib/main/cloud-printer-relay.js'), 'the relay loads its rule');
 });
 
