@@ -3687,7 +3687,7 @@
   "inv.twice_export": "Bu dosyada yok, kopya olduğu için iptal edildi: {list}",
   "inv.twice_toast": "Bir fatura numarası iki kez verildi. İlki geçerlidir; Ayarlar › {where} bölümünden kontrol edin.",
   "inv.twice_title": "İki kez verilen fatura numaraları",
-  "inv.twice_hint": "İki bilgisayar aynı telefon işini numaralandırdı. İlk verilen numara geçerlidir; diğeri iptal edilir ve bir daha verilmez, bu yüzden boşluk olarak görünür. Kontrol edip Tamam'a basın.",
+  "inv.twice_hint": "İki bilgisayar aynı işi numaralandırdı. İlk verilen numara geçerlidir; diğeri iptal edilir ve bir daha verilmez, bu yüzden boşluk olarak görünür. Kontrol edip Tamam'a basın.",
   "inv.twice_row": "{kept} geçerli · {number} iptal",
   "inv.twice_ok": "Tamam",
   "inv.adopt_title": "Numara bekleyen telefon işleri",

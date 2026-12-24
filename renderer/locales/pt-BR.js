@@ -3688,7 +3688,7 @@
   "inv.twice_export": "Fora deste arquivo, anulados como duplicados: {list}",
   "inv.twice_toast": "Um número de fatura foi dado duas vezes. Fica o primeiro; confira em Configurações › {where}.",
   "inv.twice_title": "Números de fatura dados duas vezes",
-  "inv.twice_hint": "Dois computadores numeraram o mesmo pedido do celular. Fica o número emitido primeiro; o outro é anulado e nunca é dado de novo, por isso aparece como uma lacuna. Confira e toque em OK.",
+  "inv.twice_hint": "Dois computadores numeraram o mesmo trabalho. Fica o número emitido primeiro; o outro é anulado e nunca é dado de novo, por isso aparece como uma lacuna. Confira e toque em OK.",
   "inv.twice_row": "{kept} fica · {number} anulado",
   "inv.twice_ok": "OK",
   "inv.adopt_title": "Pedidos do celular aguardando um número",

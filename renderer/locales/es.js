@@ -3687,7 +3687,7 @@
   "inv.twice_export": "No están en este archivo, anulados por duplicados: {list}",
   "inv.twice_toast": "Se dio dos veces un número de factura. Queda el primero; revísalo en Ajustes › {where}.",
   "inv.twice_title": "Números de factura dados dos veces",
-  "inv.twice_hint": "Dos ordenadores numeraron el mismo pedido del móvil. Queda el número emitido primero; el otro se anula y no se vuelve a dar, por eso aparece como un hueco. Revísalo y pulsa Aceptar.",
+  "inv.twice_hint": "Dos ordenadores numeraron el mismo trabajo. Queda el número emitido primero; el otro se anula y no se vuelve a dar, por eso aparece como un hueco. Revísalo y pulsa Aceptar.",
   "inv.twice_row": "{kept} queda · {number} anulado",
   "inv.twice_ok": "Aceptar",
   "inv.adopt_title": "Trabajos del teléfono esperando un número",

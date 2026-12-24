@@ -3688,7 +3688,7 @@
   "inv.twice_export": "Not in this file, voided as duplicates: {list}",
   "inv.twice_toast": "An invoice number was given twice. The first one stands; check it in Settings › {where}.",
   "inv.twice_title": "Invoice numbers given twice",
-  "inv.twice_hint": "Two computers each numbered the same phone job. The number issued first stands; the other is void and is never given again, so it shows as a gap. Check it, then press OK.",
+  "inv.twice_hint": "Two computers each numbered the same job. The number issued first stands; the other is void and is never given again, so it shows as a gap. Check it, then press OK.",
   "inv.twice_row": "{kept} stands · {number} void",
   "inv.twice_ok": "OK",
   "inv.adopt_title": "Phone jobs waiting for a number",

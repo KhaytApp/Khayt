@@ -42,12 +42,12 @@ function recv(cur, inc) {
 
 const key = (o) => JSON.stringify([o.invoiceNumber, o.renumberedFrom || null, (o.voidedNumbers || []).map((v) => v.number + (v.used ? 'u' : ''))]);
 
-function trial(rnd, mix) {
+function trial(rnd, mix, flag = true) {
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const ats = ['2026-12-20T08:00:00.000Z', '2026-12-21T08:00:00.000Z', '2026-12-22T08:00:00.000Z', null, '2026-12-20T08:00:00.000Z'];
   const mk = (i) => {
     const n = 'INV-2026-00' + (10 + i);
-    const o = { id: 'X', invoiceNumber: n, invoiceNum: n, numberedOnArrival: true, rev: 1 + Math.floor(rnd() * 3), updatedAt: 'u' + i };
+    const o = { id: 'X', invoiceNumber: n, invoiceNum: n, ...(flag ? { numberedOnArrival: true } : {}), rev: 1 + Math.floor(rnd() * 3), updatedAt: 'u' + i };
     const at = pick(ats);
     if (at !== null) { o.issuedAt = at; o.issueDate = at.slice(0, 10); o.numberedBy = 'comp' + i; }
     const used = pick([null, null, 'z', 'cn']);
@@ -83,11 +83,12 @@ function trial(rnd, mix) {
   return { converged: new Set(reps.map(key)).size === 1 && steps < 3000, lost, start, fin };
 }
 
-for (const [mix, seed] of [['plain', 1], ['foreign', 2], ['real', 3]]) {
-  test(`gossip (${mix} renumberedFrom mix): ${RUNS} seeded runs converge and lose no number unrecorded`, () => {
+// Any job since Dec 24, not only a phone's (`flag` false).
+for (const [mix, seed, flag] of [['plain', 1, true], ['foreign', 2, true], ['real', 3, true], ['plain', 4, false], ['foreign', 5, false], ['real', 6, false]]) {
+  test(`gossip (${flag ? 'phone' : 'other'} jobs, ${mix} renumberedFrom mix): ${RUNS} seeded runs converge and lose no number unrecorded`, () => {
     const rnd = lcg(seed);
     for (let t = 0; t < RUNS; t++) {
-      const r = trial(rnd, mix);
+      const r = trial(rnd, mix, flag);
       const at = () => `run ${t}: ${JSON.stringify(r.start.map((o) => [o.invoiceNumber, o.rev, o.issuedAt || null, o.renumberedFrom || null]))} -> ${key(r.fin)}`;
       assert.ok(r.converged, 'did not converge, ' + at());
       assert.deepEqual(r.lost, [], 'a number lost unrecorded, ' + at());

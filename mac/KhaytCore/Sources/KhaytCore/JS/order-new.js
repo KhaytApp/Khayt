@@ -411,8 +411,18 @@
       const by = typeof o.by === 'string' && COMPUTER_ID_RE.test(o.by) ? o.by
         : (typeof o.computer === 'string' && COMPUTER_ID_RE.test(o.computer) ? o.computer : null);
       if (by) order.numberedBy = by; else delete order.numberedBy;
-    }
+    } else stampNumbered(order, o.now, o.by || o.computer);
     return n;
+  }
+
+  /**
+   * When a number was given to any other job, and by which computer (`by`, its id; none when not known): what
+   * decides between two numbers given to one job by two computers (keepNumbers). No `issueDate`: the day on
+   * its paper is the acceptance's, as before.
+   */
+  function stampNumbered(order, now, by) {
+    order.issuedAt = issueMoment(now).toISOString();
+    if (typeof by === 'string' && COMPUTER_ID_RE.test(by)) order.numberedBy = by; else delete order.numberedBy;
   }
 
   /** `now` (ms, ISO or Date) as a Date; the clock when it is missing or not a time. */
@@ -664,9 +674,9 @@
    * a gap. A number another computer CHANGED (the renumber tool) arrives as a number and is taken as
    * it comes. Returns the ids kept.
    *
-   * TWO NUMBERS FOR ONE PHONE JOB (Dev Hub for Turki, Dec 21; Fable on #3520). Both copies numbered
-   * on arrival, with different numbers: two computers each numbered it (one stood in for the other,
-   * adopt, and the other came back). One stands on every computer, whichever copy arrives first
+   * TWO NUMBERS FOR ONE JOB (Dev Hub for Turki, Dec 21; Fable on #3520; any job since Dec 24, not only a
+   * phone's). Two computers each numbered it: one stood in for the other (adopt), or a quote was approved
+   * on both before they synced. One stands on every computer, whichever copy arrives first
    * (`settleTwoNumbers`), and the other is written down on the job, VOIDED as a duplicate
    * (`voidedNumbers`), never given again (`catchUpInvoiceCounter` reads it), so it shows as a gap; it
    * waits for the owner's OK (`voidedToCheck`). Not settled (`twoNumbers`): one copy is the other
@@ -710,17 +720,19 @@
     // unrecorded; the renumber's own undo leaves the same gap.
     const record = (i, other) => {
       const cur = log[i];
-      if (cur.numberedOnArrival !== true || other.numberedOnArrival !== true) return;
       if (!hasInvoiceNumber(cur) || !hasInvoiceNumber(other) || numberOf(cur) === numberOf(other)) return;
       if (String(cur.renumberedFrom || '') === numberOf(other)) return;
       const row = { number: numberOf(other), reason: 'renumbered' };
       if (typeof other.numberedBy === 'string') row.by = other.numberedBy;
       if (typeof other.issuedAt === 'string') row.issuedAt = other.issuedAt;
       if (numberUsed(other)) row.used = true;
+      // RESET ON PURPOSE (Dev Hub, Dec 24): the standing number came from the renumber tool, and the other
+      // copy is the job from before it. Not a second number: written down, with nothing to check.
+      if (!bothArrived(cur, other) && cur.renumberedFrom && (!other.renumberedFrom || oneIssue(cur, other))) row.ok = true;
       const had = new Set(mergeVoided(cur.voidedNumbers, other.voidedNumbers).map((v) => v.number));
       log[i] = Object.assign({}, cur, { voidedNumbers: mergeVoided(cur.voidedNumbers, [row]) });
       keep(cur.id);
-      if (!had.has(row.number) && !settled.includes(cur.id)) settled.push(cur.id);
+      if (row.ok !== true && !had.has(row.number) && !settled.includes(cur.id)) settled.push(cur.id);
     };
     for (let i = 0; i < log.length; i++) {
       const o = log[i];
@@ -793,18 +805,21 @@
   }
 
   /**
-   * Two copies of one job each numbered on arrival, by two computers, with different numbers: to be
-   * settled. NOT when one is the other renumbered (its `renumberedFrom` names the other's number), nor
+   * Two copies of one job, numbered by two computers with different numbers: to be settled. NOT when one is the other renumbered (its `renumberedFrom` names the other's number), nor
    * when both carry the same `issuedAt` and `numberedBy` (one computer's own change: the renumber tool
    * keeps both, so a renumber twice in a row is this case). Fable M5, narrowed on the re-check.
+   * A job NOT numbered on arrival may have been numbered before the moment was kept. A copy the renumber
+   * tool changed is then settled only when both say when they were numbered: without that nobody knows it was
+   * two computers, and the number that stands is the one the edit brought, the other written down (`record`).
    */
+  const bothArrived = (a, b) => a.numberedOnArrival === true && b.numberedOnArrival === true;
+  const oneIssue = (a, b) => typeof a.issuedAt === 'string' && !!a.issuedAt && a.issuedAt === b.issuedAt
+    && String(a.numberedBy || '') === String(b.numberedBy || '');
   function twoNumbers(a, b) {
     if (!hasInvoiceNumber(a) || !hasInvoiceNumber(b) || numberOf(a) === numberOf(b)) return false;
-    if (a.numberedOnArrival !== true || b.numberedOnArrival !== true) return false;
+    if (!bothArrived(a, b) && (a.renumberedFrom || b.renumberedFrom) && !(a.issuedAt && b.issuedAt)) return false;
     if (String(a.renumberedFrom || '') === numberOf(b) || String(b.renumberedFrom || '') === numberOf(a)) return false;
-    if (typeof a.issuedAt === 'string' && a.issuedAt && a.issuedAt === b.issuedAt
-      && String(a.numberedBy || '') === String(b.numberedBy || '')) return false;
-    return true;
+    return !oneIssue(a, b);
   }
 
   /** Two different numbers to settle: `twoNumbers`, or either is voided on either copy (Fable L10). */
@@ -1924,7 +1939,7 @@
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
     awaitingApproval, hasInvoiceNumber, markNumberPending, clearNumberPending, numberTurn, claimNumber, heldWaits, keepWaits, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
-    ISSUE_DATE_FIELDS, issueOrder, voidedToCheck, okVoided, numberUsed, twoNumbers, toSettle, spentNumbers, voidedNumbersIn,
+    ISSUE_DATE_FIELDS, issueOrder, stampNumbered, voidedToCheck, okVoided, numberUsed, twoNumbers, toSettle, spentNumbers, voidedNumbersIn,
     adoptable, adopt, markSeen, madeAt, isoMs, dateMs, ADOPT_AFTER_MS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

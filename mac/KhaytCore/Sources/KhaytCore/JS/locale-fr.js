@@ -3687,7 +3687,7 @@
   "inv.twice_export": "Absents de ce fichier, annulés comme doublons : {list}",
   "inv.twice_toast": "Un numéro de facture a été donné deux fois. Le premier est conservé ; vérifiez-le dans Réglages › {where}.",
   "inv.twice_title": "Numéros de facture donnés deux fois",
-  "inv.twice_hint": "Deux ordinateurs ont numéroté la même commande du téléphone. Le numéro émis en premier est conservé ; l’autre est annulé et jamais redonné, il apparaît donc comme un trou. Vérifiez-le, puis appuyez sur OK.",
+  "inv.twice_hint": "Deux ordinateurs ont numéroté la même commande. Le numéro émis en premier est conservé ; l’autre est annulé et jamais redonné, il apparaît donc comme un trou. Vérifiez-le, puis appuyez sur OK.",
   "inv.twice_row": "{kept} conservé · {number} annulé",
   "inv.twice_ok": "OK",
   "inv.adopt_title": "Commandes du téléphone en attente d’un numéro",

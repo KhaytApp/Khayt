@@ -3687,7 +3687,7 @@
   "inv.twice_export": "Nicht in dieser Datei, als Duplikate ungültig: {list}",
   "inv.twice_toast": "Eine Rechnungsnummer wurde doppelt vergeben. Die erste gilt; prüfen Sie sie unter Einstellungen › {where}.",
   "inv.twice_title": "Rechnungsnummern doppelt vergeben",
-  "inv.twice_hint": "Zwei Computer haben denselben Handy-Auftrag nummeriert. Die zuerst vergebene Nummer gilt; die andere ist ungültig und wird nie wieder vergeben, daher erscheint sie als Lücke. Prüfen und dann OK drücken.",
+  "inv.twice_hint": "Zwei Computer haben denselben Auftrag nummeriert. Die zuerst vergebene Nummer gilt; die andere ist ungültig und wird nie wieder vergeben, daher erscheint sie als Lücke. Prüfen und dann OK drücken.",
   "inv.twice_row": "{kept} gilt · {number} ungültig",
   "inv.twice_ok": "OK",
   "inv.adopt_title": "Telefonaufträge, die auf eine Nummer warten",

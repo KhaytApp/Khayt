@@ -1,0 +1,643 @@
+{
+ "about": "One job, two invoice numbers, for a job no phone made: lib/order-new.js keepNumbers. Written by scripts/write-two-numbers-vectors.js.",
+ "cases": [
+  {
+   "name": "approved on two computers: the number given first stands",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:05:00.000Z",
+    "numberedBy": "pc-b"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0011",
+     "invoiceNum": "INV-2026-0011",
+     "jobNumber": "QUO-2026-0007",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0010",
+       "reason": "duplicate",
+       "by": "pc-b",
+       "issuedAt": "2026-12-24T09:05:00.000Z"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "the same, the later number is the one here",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:05:00.000Z",
+    "numberedBy": "pc-b"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0011",
+     "invoiceNum": "INV-2026-0011",
+     "jobNumber": "QUO-2026-0007",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0010",
+       "reason": "duplicate",
+       "by": "pc-b",
+       "issuedAt": "2026-12-24T09:05:00.000Z"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "neither says when (older versions): the lower",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0010",
+     "invoiceNum": "INV-2026-0010",
+     "jobNumber": "QUO-2026-0007",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0011",
+       "reason": "duplicate"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "one says when: the other came from an older version, so before it",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0011",
+     "invoiceNum": "INV-2026-0011",
+     "jobNumber": "QUO-2026-0007",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0010",
+       "reason": "duplicate",
+       "by": "pc-a",
+       "issuedAt": "2026-12-24T09:00:00.000Z"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "given by a link or the API, which name no computer",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:05:00.000Z"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011",
+    "issuedAt": "2026-12-24T09:00:00.000Z"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0011",
+     "invoiceNum": "INV-2026-0011",
+     "jobNumber": "QUO-2026-0007",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0010",
+       "reason": "duplicate",
+       "issuedAt": "2026-12-24T09:05:00.000Z"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "the later one is on paper already (a credit note was issued): it stands",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011",
+    "issuedAt": "2026-12-24T09:05:00.000Z",
+    "numberedBy": "pc-b",
+    "creditNotes": [
+     {
+      "id": "CN1",
+      "issuedAt": "2026-12-24"
+     }
+    ]
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0011",
+     "invoiceNum": "INV-2026-0011",
+     "jobNumber": "QUO-2026-0007",
+     "issuedAt": "2026-12-24T09:05:00.000Z",
+     "numberedBy": "pc-b",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0010",
+       "reason": "duplicate",
+       "by": "pc-a",
+       "issuedAt": "2026-12-24T09:00:00.000Z"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "the shop gave it a new number: taken, nothing to check",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0012",
+    "invoiceNum": "INV-2026-0012",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a",
+    "renumberedFrom": "INV-2026-0010"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0012",
+     "invoiceNum": "INV-2026-0012",
+     "jobNumber": "QUO-2026-0007",
+     "renumberedFrom": "INV-2026-0010",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a"
+    },
+    "settled": false
+   }
+  },
+  {
+   "name": "the same without a time",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0012",
+    "invoiceNum": "INV-2026-0012",
+    "renumberedFrom": "INV-2026-0010"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0012",
+     "invoiceNum": "INV-2026-0012",
+     "jobNumber": "QUO-2026-0007",
+     "renumberedFrom": "INV-2026-0010"
+    },
+    "settled": false
+   }
+  },
+  {
+   "name": "a new number twice before the other computer heard: taken, the first written down, nothing to check",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0012",
+    "invoiceNum": "INV-2026-0012",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a",
+    "renumberedFrom": "INV-2026-0011"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0012",
+     "invoiceNum": "INV-2026-0012",
+     "jobNumber": "QUO-2026-0007",
+     "renumberedFrom": "INV-2026-0011",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0010",
+       "reason": "renumbered",
+       "by": "pc-a",
+       "issuedAt": "2026-12-24T09:00:00.000Z",
+       "ok": true
+      }
+     ]
+    },
+    "settled": false
+   }
+  },
+  {
+   "name": "the same without a time",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0012",
+    "invoiceNum": "INV-2026-0012",
+    "renumberedFrom": "INV-2026-0011"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0012",
+     "invoiceNum": "INV-2026-0012",
+     "jobNumber": "QUO-2026-0007",
+     "renumberedFrom": "INV-2026-0011",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0010",
+       "reason": "renumbered",
+       "ok": true
+      }
+     ]
+    },
+    "settled": false
+   }
+  },
+  {
+   "name": "an older copy won over the new number: the new number is written down, and the shop is told",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0012",
+    "invoiceNum": "INV-2026-0012",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a",
+    "renumberedFrom": "INV-2026-0010"
+   },
+   "stands": "held",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0010",
+     "invoiceNum": "INV-2026-0010",
+     "jobNumber": "QUO-2026-0007",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0012",
+       "reason": "renumbered",
+       "by": "pc-a",
+       "issuedAt": "2026-12-24T09:00:00.000Z"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "given a new number here, and numbered on another computer too: the first given",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a",
+    "renumberedFrom": "INV-2026-0010"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0012",
+    "invoiceNum": "INV-2026-0012",
+    "issuedAt": "2026-12-24T09:05:00.000Z",
+    "numberedBy": "pc-b"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0011",
+     "invoiceNum": "INV-2026-0011",
+     "jobNumber": "QUO-2026-0007",
+     "renumberedFrom": "INV-2026-0010",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0012",
+       "reason": "duplicate",
+       "by": "pc-b",
+       "issuedAt": "2026-12-24T09:05:00.000Z"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "a new number on two computers from the same old one, no times: the edit stands, the other is told",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011",
+    "renumberedFrom": "INV-2026-0010"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0012",
+    "invoiceNum": "INV-2026-0012",
+    "renumberedFrom": "INV-2026-0010"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0012",
+     "invoiceNum": "INV-2026-0012",
+     "jobNumber": "QUO-2026-0007",
+     "renumberedFrom": "INV-2026-0010",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0011",
+       "reason": "renumbered"
+      }
+     ]
+    },
+    "settled": true
+   }
+  },
+  {
+   "name": "voided before, and back again: it never stands",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-b",
+    "voidedNumbers": [
+     {
+      "number": "INV-2026-0011",
+      "reason": "duplicate",
+      "ok": true
+     }
+    ]
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011",
+    "issuedAt": "2026-12-24T08:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0010",
+     "invoiceNum": "INV-2026-0010",
+     "jobNumber": "QUO-2026-0007",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-b",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0011",
+       "reason": "duplicate",
+       "ok": true
+      }
+     ]
+    },
+    "settled": false
+   }
+  },
+  {
+   "name": "the same number on both: nothing to settle",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "stands": "incoming",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0010",
+     "invoiceNum": "INV-2026-0010",
+     "jobNumber": "QUO-2026-0007",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a"
+    },
+    "settled": false
+   }
+  },
+  {
+   "name": "numbered on both, and the older copy is what the merge kept",
+   "held": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0011",
+    "invoiceNum": "INV-2026-0011",
+    "issuedAt": "2026-12-24T09:00:00.000Z",
+    "numberedBy": "pc-a"
+   },
+   "incoming": {
+    "id": "QUO-2026-0007",
+    "status": "pending",
+    "quoteAcceptedAt": "2026-12-24",
+    "jobNumber": "QUO-2026-0007",
+    "invoiceNumber": "INV-2026-0010",
+    "invoiceNum": "INV-2026-0010",
+    "issuedAt": "2026-12-24T09:05:00.000Z",
+    "numberedBy": "pc-b"
+   },
+   "stands": "held",
+   "want": {
+    "job": {
+     "invoiceNumber": "INV-2026-0011",
+     "invoiceNum": "INV-2026-0011",
+     "jobNumber": "QUO-2026-0007",
+     "issuedAt": "2026-12-24T09:00:00.000Z",
+     "numberedBy": "pc-a",
+     "voidedNumbers": [
+      {
+       "number": "INV-2026-0010",
+       "reason": "duplicate",
+       "by": "pc-b",
+       "issuedAt": "2026-12-24T09:05:00.000Z"
+      }
+     ]
+    },
+    "settled": true
+   }
+  }
+ ]
+}
