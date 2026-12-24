@@ -78,14 +78,32 @@ public enum CalculatorPart {
         part["printWeight"] = .number(max(0, grams))
         part["printTime"] = .number(max(0, hours))
         part["qty"] = .number(Double(max(1, qty)))
-        if let spool {
-            part["filamentId"] = .string(spool.id)
-            part["material"] = .string(spool.material)
-            part["spoolCost"] = .number(spool.cost ?? 0)
-            // At least one gram: the cost model divides by this.
-            part["spoolWeight"] = .number(max(1, spool.spoolWeight ?? 1000))
-        }
+        if let spool { put(spool, on: &part, was: extra) }
         return .object(part)
+    }
+
+    /// Choosing `spool` for a part. A spool the book has no price for writes NO filament price: a 0
+    /// there read as free filament, and the part was priced without it. A price the part already says
+    /// for the same spool (`was`, a 0 included) stays then.
+    public static func put(_ spool: Spool, on part: inout [String: JSONValue], was: [String: JSONValue]) {
+        // The desktop's note of a several-colour part's first spool price says nothing about another spool.
+        if was["filamentId"] != .string(spool.id) { for key in ["mainSpoolCost", "mainSpoolWeight"] { part[key] = nil } }
+        part["filamentId"] = .string(spool.id)
+        part["material"] = .string(spool.material)
+        if let cost = spool.cost, cost.isFinite, cost > 0 {
+            part["spoolCost"] = .number(cost)
+            part["spoolWeight"] = .number(size(spool))
+        } else {
+            let kept = was["filamentId"] == .string(spool.id) && PartFigures.real(was["spoolCost"]) != nil
+            for key in ["spoolCost", "spoolWeight"] { part[key] = kept ? was[key] : nil }
+        }
+    }
+
+    /// The spool's size in grams, what its price is divided by: a kilo when the book says none (or 0),
+    /// as `PrintRates.spoolPrice` reads it, and never under one gram.
+    static func size(_ spool: Spool) -> Double {
+        guard let s = spool.spoolWeight, s.isFinite, s != 0 else { return 1000 }
+        return max(1, s)
     }
 
     /// The whole calculator: one line or several, the purge, the pieces.
@@ -107,7 +125,7 @@ public enum CalculatorPart {
             for line in used {
                 let g = line.grams + (printed > 0 ? purge * line.grams / printed : 0)
                 let s = line.spool
-                let perGram = s.map { ($0.cost ?? 0) / max(1, $0.spoolWeight ?? 1000) } ?? 0
+                let perGram = s.map { ($0.cost ?? 0) / size($0) } ?? 0
                 var c: [String: JSONValue] = ["grams": .number(g), "cost": .number(perGram * g)]
                 if let s {
                     c["filamentId"] = .string(s.id)

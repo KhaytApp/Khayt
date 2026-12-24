@@ -5272,6 +5272,8 @@
     {
      "name": "Turbine bracket",
      "material": "PETG-CF",
+     "spoolCost": 85,
+     "spoolWeight": 1000,
      "printWeight": 180,
      "supportWeight": 0,
      "printTime": 4.5,
@@ -5316,6 +5318,8 @@
     {
      "name": "Dental model set",
      "material": "Resin-like",
+     "spoolCost": 75,
+     "spoolWeight": 1000,
      "printWeight": 18,
      "supportWeight": 0,
      "printTime": 1.2,
@@ -5342,6 +5346,8 @@
     {
      "name": "Kaaba desk piece",
      "material": "PLA+",
+     "spoolCost": 75,
+     "spoolWeight": 1000,
      "printWeight": 753,
      "supportWeight": 0,
      "printTime": 19.9,
@@ -5368,6 +5374,8 @@
     {
      "name": "Cable chain, 40 links",
      "material": "PA12",
+     "spoolCost": 240,
+     "spoolWeight": 1000,
      "printWeight": 9,
      "supportWeight": 0,
      "printTime": 0.35,
@@ -5394,6 +5402,8 @@
     {
      "name": "Museum replica — Kings",
      "material": "PLA+",
+     "spoolCost": 75,
+     "spoolWeight": 1000,
      "printWeight": 772,
      "supportWeight": 0,
      "printTime": 24.0,
@@ -5421,6 +5431,8 @@
     {
      "name": "Drone arm v4",
      "material": "PA-CF",
+     "spoolCost": 240,
+     "spoolWeight": 1000,
      "printWeight": 76,
      "supportWeight": 0,
      "printTime": 2.6,
@@ -5447,6 +5459,8 @@
     {
      "name": "Signage letters, 12",
      "material": "ASA",
+     "spoolCost": 95,
+     "spoolWeight": 1000,
      "printWeight": 48,
      "supportWeight": 0,
      "printTime": 2.0,
@@ -5473,6 +5487,8 @@
     {
      "name": "Gearbox housing",
      "material": "ABS",
+     "spoolCost": 95,
+     "spoolWeight": 1000,
      "printWeight": 218,
      "supportWeight": 0,
      "printTime": 7.5,
@@ -5496,6 +5512,8 @@
      "name": "Falcon hood",
       "printFileId": "PF-sample-falcon",
      "material": "TPU 95A",
+     "spoolCost": 110,
+     "spoolWeight": 1000,
      "printWeight": 185,
      "supportWeight": 0,
      "printTime": 9.5,
@@ -5522,6 +5540,8 @@
     {
      "name": "Camera rig plate",
      "material": "PETG",
+     "spoolCost": 85,
+     "spoolWeight": 1000,
      "printWeight": 298,
      "supportWeight": 0,
      "printTime": 8.0,
@@ -5544,6 +5564,8 @@
     {
      "name": "Palm frond mould",
      "material": "PLA",
+     "spoolCost": 75,
+     "spoolWeight": 1000,
      "printWeight": 40,
      "supportWeight": 0,
      "printTime": 1.8,
@@ -5571,6 +5593,8 @@
      "name": "Coffee dallah stand",
       "printFileId": "PF-sample-dallah",
      "material": "Wood PLA",
+     "spoolCost": 75,
+     "spoolWeight": 1000,
      "printWeight": 290,
      "supportWeight": 0,
      "printTime": 11.0,
@@ -5597,6 +5621,8 @@
     {
      "name": "Prosthetic socket trial",
      "material": "PETG",
+     "spoolCost": 85,
+     "spoolWeight": 1000,
      "printWeight": 79,
      "supportWeight": 0,
      "printTime": 3.1,
@@ -5619,6 +5645,8 @@
     {
      "name": "HVAC duct adapter",
      "material": "ASA",
+     "spoolCost": 95,
+     "spoolWeight": 1000,
      "printWeight": 479,
      "supportWeight": 0,
      "printTime": 12.9,
@@ -5645,6 +5673,8 @@
     {
      "name": "Shelf brackets, 24",
      "material": "PLA+",
+     "spoolCost": 75,
+     "spoolWeight": 1000,
      "printWeight": 38,
      "supportWeight": 0,
      "printTime": 1.1,
@@ -5671,6 +5701,8 @@
     {
      "name": "Oud bridge jig",
      "material": "PA12",
+     "spoolCost": 240,
+     "spoolWeight": 1000,
      "printWeight": 465,
      "supportWeight": 0,
      "printTime": 8.8,
@@ -5698,6 +5730,8 @@
      "name": "Ramadan lantern",
       "printFileId": "PF-sample-lantern",
      "material": "PLA silk",
+     "spoolCost": 68,
+     "spoolWeight": 1000,
      "printWeight": 232,
      "supportWeight": 0,
      "printTime": 6.2,
@@ -5724,6 +5758,8 @@
     {
      "name": "Robot gripper fingers",
      "material": "TPU 95A",
+     "spoolCost": 110,
+     "spoolWeight": 1000,
      "printWeight": 89,
      "supportWeight": 0,
      "printTime": 1.3,
@@ -5750,6 +5786,8 @@
     {
      "name": "Wind tunnel model",
      "material": "Resin-like",
+     "spoolCost": 75,
+     "spoolWeight": 1000,
      "printWeight": 613,
      "supportWeight": 0,
      "printTime": 20.9,
@@ -5776,6 +5814,8 @@
     {
      "name": "Souq stall sign",
      "material": "ASA",
+     "spoolCost": 95,
+     "spoolWeight": 1000,
      "printWeight": 218,
      "supportWeight": 0,
      "printTime": 8.0,

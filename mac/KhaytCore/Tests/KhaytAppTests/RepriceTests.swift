@@ -122,7 +122,7 @@ import KhaytCore
             final = a; break
         }
         #expect(asked == ["ask_price", "milestones_issued"])
-        guard case .ready(_, let was, let now, _)? = final else { Issue.record("never priced: \(String(describing: final))"); return }
+        guard case .ready(_, let was, let now, _, _)? = final else { Issue.record("never priced: \(String(describing: final))"); return }
         #expect(was == 999 && now != 999)
     }
 
@@ -165,7 +165,7 @@ import KhaytCore
         let ready = await Shop.repriced(.object(order), marginPct: 50, priceSeenOk: true, milestonesOk: true,
                                         clients: [], settings: settings, overheadPerHour: nil,
                                         engine: engine, refusals: words)
-        guard case .ready(_, let was, let now, let used) = ready else { Issue.record("not ready: \(ready)"); return }
+        guard case .ready(_, let was, let now, let used, _) = ready else { Issue.record("not ready: \(ready)"); return }
         #expect(was == 999 && now != 999 && used == 50)
         // Voided: refused, in words, never a raw code.
         var voided = order; voided["voidedAt"] = .string("2026-11-19T09:00:00Z"); voided["status"] = .string("voided")
@@ -189,5 +189,21 @@ import KhaytCore
             #expect(words.callIt(key) != key, "\(key) has words")
         }
         #expect(rc.contains("shop.reprice(") && rc.contains("previewReprice("))
+    }
+}
+
+/// The line that says today's rates were used.
+@MainActor
+struct RepriceRatesFilledTests {
+    @Test("at most three parts are named, then how many more")
+    func named() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        #expect(RecalculateSheet.named(["Lantern"], words: words) == "Lantern")
+        #expect(RecalculateSheet.named(["A", "B", "C"], words: words) == "A, B, C")
+        #expect(RecalculateSheet.named(["A", "B", "C", "D", "E", "F", "G"], words: words) == "A, B, C and 4 more")
+        await words.load("ar", engine: engine)
+        #expect(RecalculateSheet.named(["A", "B", "C", "D", "E"], words: words) == "A، B، C و2 غيرها")
     }
 }

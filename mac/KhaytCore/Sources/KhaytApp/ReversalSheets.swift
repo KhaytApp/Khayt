@@ -530,6 +530,10 @@ struct OrderHistorySheet: View {
                             .font(TypeScale.caption()).foregroundStyle(.secondary)
                     }
                     ForEach(entry.fields, id: \.field) { f in
+                        // The parts a Recalculate costed with today's rates: a sentence, not a change.
+                        if f.field == "ratesFilled" {
+                            Text(shop.words.callIt("js.reprice_rates", ["parts": .string(f.to)]))
+                        } else {
                         HStack(spacing: 6) {
                             Text(Shop.historyFieldKey(f.field).map(shop.words.callIt) ?? f.field)
                                 .fontWeight(.medium)
@@ -540,6 +544,7 @@ struct OrderHistorySheet: View {
                             Text(f.to.isEmpty ? "—" : f.to)
                         }
                         .monospacedDigit()
+                        }
                     }
                 }
                 Divider()

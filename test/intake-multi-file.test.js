@@ -61,7 +61,7 @@ function stubApp(takeFile) {
   });
   require('../lib/quote-form-intake.js');
   require('../renderer/currency.js');
-  require('../lib/print-rates.js'); require('../lib/calculator-cost.js'); require('../lib/pricing.js');
+  require('../lib/print-rates.js'); require('../lib/part-from-print-file.js'); require('../lib/calculator-cost.js'); require('../lib/pricing.js');
   require('../lib/quote-sheet.js'); require('../lib/colour-name.js');
   Object.assign(global, {
     // Real colour data (#2948 read): `color` is the HEX, `colourVariant` the name. An EMPTY spool,

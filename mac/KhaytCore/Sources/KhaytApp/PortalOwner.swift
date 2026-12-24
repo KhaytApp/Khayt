@@ -86,6 +86,7 @@ extension Shop {
         guard cloudRoleCanWrite else { moveProblem = words.callIt("mac.portal_viewer"); return nil }
         // An erased customer's page still coming down is not put back up.
         guard !isPortalTakedownPending(id) else { moveProblem = words.callIt("mac.portal_takedown_pending"); return nil }
+        if let why = priceNotSet(id) { moveProblem = why; return nil }
         var cloud: [String: JSONValue] = [:]
         if case .object(let c)? = settingsDict["cloud"] { cloud = c }
         guard let gate = try? await engine.portalTrialGate(cloud: cloud, now: Date()) else { return nil }
