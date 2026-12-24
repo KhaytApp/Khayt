@@ -410,15 +410,15 @@ struct ReprintSheet: View {
                 Text(shop.words.callIt("mac.reprint_no_cost", ["parts": .string(uncosted.joined(separator: ", "))]))
                     .font(TypeScale.body()).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
-                LabeledContent(shop.words.callIt("pe.price_override") + " (\(code))") {
-                    HStack(spacing: 8) {
-                        TextField("", text: $typed)
-                            .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
-                        if let job {
-                            Text(shop.words.callIt("mac.reprint_was", ["price": .string(Money.text(job.price, code))]))
-                                .font(TypeScale.caption()).foregroundStyle(.secondary)
-                        }
-                    }
+                // The whole job's total in its own currency, as the original's `price` is:
+                // pieces, discount and shipping inside, VAT the way the shop's prices hold it.
+                LabeledContent(shop.words.callIt("mac.reprint_price", ["currency": .string(code)])) {
+                    TextField("", text: $typed)
+                        .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
+                }
+                if let job {
+                    Text(shop.words.callIt("mac.reprint_was", ["price": .string(Money.text(job.price, code))]))
+                        .font(TypeScale.caption()).foregroundStyle(.secondary)
                 }
                 if price == nil, !typed.trimmingCharacters(in: .whitespaces).isEmpty {
                     SaveProblem(text: shop.words.callIt("mac.price_not_read"))
