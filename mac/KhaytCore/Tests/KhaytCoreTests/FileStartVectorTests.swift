@@ -14,7 +14,7 @@ struct FileStartVectorTests {
     @Test("how a finished file starts, up to its first extrusion")
     func starts() throws {
         let rows = try Self.rows("starts")
-        #expect(rows.count >= 26)
+        #expect(rows.count >= 34)
         for row in rows {
             let gcode = try #require(SendRuleVectorTests.text(row["gcode"]))
             #expect(FileStart.of(gcode)?.rawValue == SendRuleVectorTests.text(row["start"]), "\(SendRuleVectorTests.text(row["why"]) ?? "?")")
@@ -37,6 +37,13 @@ struct FileStartVectorTests {
             #expect(hit.map(\.start) == (row["stopped"] == .bool(true) ? [start?.rawValue] : []), "\(why)")
             if !hit.isEmpty { #expect(!got.send && !got.start && !got.askStart, "\(why)") }
         }
+    }
+
+    @Test("a byte-order mark before the first line changes nothing")
+    func byteOrderMark() {
+        #expect(FileStart.of("\u{FEFF}; machine_start_gcode = \nM109 S200\nG1 X1 Y1 E1\n") == .bare)
+        #expect(FileStart.of("\u{FEFF}G28\nG1 X1 Y1 E1\n") == nil)
+        #expect(FileStart.of("\u{FEFF}G1 X1 Y1 E1\n") == FileStart.none)
     }
 
     @Test("a macro named for a tool or a command is a start of its own")

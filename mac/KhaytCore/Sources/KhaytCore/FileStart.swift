@@ -19,8 +19,18 @@ public enum FileStart: String, Sendable, Equatable {
     /// Nil: it has a start, or no extrusion was found and nothing can be said. `head`: the file
     /// from its beginning, as far as it was read. `rest`: its end too, where some slicers keep
     /// their settings.
+    ///
+    /// The settings the slicer repeats say it outright: blank, or the basic one, whatever else is in the
+    /// file (a P1S file heats by the slicer's own lines, and has a command of the print settings there).
     public static func of(_ head: String, rest: String = "") -> FileStart? {
-        if let said = repeated(in: head) ?? repeated(in: rest), escapedLines(said) == genericLines { return .generic }
+        // A byte-order mark is no part of the first line.
+        let head = head.unicodeScalars.first == "\u{FEFF}" ? String(head.unicodeScalars.dropFirst()) : head
+        let said = (repeated(in: head) ?? repeated(in: rest)).map(escapedLines)
+        if said == genericLines { return .generic }
+        return started(head) ?? (said == [] || said == bareLines ? .bare : nil)
+    }
+
+    private static func started(_ head: String) -> FileStart? {
         var e = 0.0, relative = false, homes = 0, starts = false, own = false, bare = false
         var last: [UInt8] = []
         for piece in Array(head.utf8).split(separator: 10) {
@@ -111,12 +121,16 @@ public enum FileStart: String, Sendable, Equatable {
         if escaped { out += "\\" }
         return lines(out)
     }
+    /// The rest of the line that repeats the setting, "" when nothing stands there; nil without the line.
     private static func repeated(in text: String) -> String? {
-        let key = "; machine_start_gcode = "
+        let key = "; machine_start_gcode ="
         guard !text.isEmpty else { return nil }
-        if text.utf8.starts(with: key.utf8) { return String(text.utf8.dropFirst(key.utf8.count).prefix { $0 != 10 }) }
-        guard let hit = text.range(of: "\n" + key, options: .literal) else { return nil }
-        return String(text[hit.upperBound...].utf8.prefix { $0 != 10 })
+        let after: Substring.UTF8View
+        if text.utf8.starts(with: key.utf8) { after = text.utf8.dropFirst(key.utf8.count)[...] } else {
+            guard let hit = text.range(of: "\n" + key, options: .literal) else { return nil }
+            after = text.utf8[hit.upperBound...]
+        }
+        return String(after.drop { $0 == 32 || $0 == 9 }.prefix { $0 != 10 && $0 != 13 })
     }
 
     // MARK: One line of G-code, by its bytes: a file has tens of thousands
@@ -183,6 +197,7 @@ public enum FileStart: String, Sendable, Equatable {
     private static func tool(_ cmd: String) -> Bool { cmd.utf8.first == UInt8(ascii: "T") && cmd.utf8.count > 1 && cmd.utf8.dropFirst().allSatisfy(digit) }
 
     private static let bareHome = Array("G28 ; home all axes".utf8)
+    private static let bareLines = ["G28 ; home all axes", "G1 Z5 F5000 ; lift nozzle"]
     private static let bareLift = Array("G1 Z5 F5000 ; lift nozzle".utf8)
     /// BambuStudio.app, BBL/machine/fdm_machine_common.json (`GENERIC_START`).
     private static let genericLines = lines("""
