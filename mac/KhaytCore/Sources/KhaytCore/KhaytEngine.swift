@@ -10174,12 +10174,26 @@ public actor KhaytEngine {
     /// QR at all: a code that reads invites no question.
     public func zatcaReadiness(settings: [String: JSONValue],
                                sellerName: String) throws -> StatusGate.Reason? {
-        struct Readiness: Decodable { let ok: Bool; let missing: [String] }
-        let r = try runtime.call2("KhaytZatcaQr.readiness(ARG0, ARG1)",
-                                  [.object(settings), .string(sellerName)], as: Readiness.self)
-        guard !r.ok else { return nil }
+        let missing = ZatcaReadiness.missing(settings: settings, sellerName: sellerName)
+        guard !missing.isEmpty else { return nil }
         return StatusGate.Reason(code: "zatca_not_ready",
-                                 params: ["missing": .array(r.missing.map(JSONValue.string))])
+                                 params: ["missing": .array(missing.map(JSONValue.string))])
+    }
+
+    /// The tax QR of an invoice as issued, or why it has none, and what to keep on the job.
+    ///
+    /// `settings` are the ones the invoice was ISSUED with (`InvoiceTaxStamp.issuedSettings`, today's
+    /// when it has no stamp) and `clients` the book's customers: a job that names no currency is in its
+    /// customer's. The money is in the job's own currency, as the paper says it. It replaces
+    /// `zatcaReadiness` + `zatcaAmounts` + `zatcaPayload` for an invoice.
+    public func invoiceQr(order: JSONValue, settings: [String: JSONValue], clients: [JSONValue],
+                          sellerName: String, timestamp: String,
+                          total: Double, vatAmount: Double) throws -> InvoiceQr {
+        try runtime.call2("""
+            KhaytZatcaQr.invoiceQr(ARG0, {settings: ARG1, clients: ARG2, sellerName: ARG3, timestamp: ARG4,
+                                          total: ARG5, vatAmount: ARG6})
+            """, [order, .object(ruleSettings(settings)), .array(clients), .string(sellerName), .string(timestamp),
+                  .number(total), .number(vatAmount)], as: InvoiceQr.self)
     }
 
     /// The total and VAT a ZATCA QR states, in riyals — `KhaytZatcaQr.qrAmounts`.

@@ -16,7 +16,7 @@ function issue(order, clients) {
     i18n: { current: 'en', get: () => 'en' },
     escapeHtml: (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])),
     fmtMoney: (n) => String(n), formatPrintDate: (d) => String(d || ''), shopName: () => 'Sample Shop', safeBizLogo: () => '',
-    orderCurrencySymbol: () => 'SAR', jobRef: (o) => o.id, invoiceDocNumber: () => 'INV-1', localDateStr: () => '2026-12-02',
+    orderCurrencySymbol: () => 'SAR', orderCurrency: () => 'SAR', jobRef: (o) => o.id, invoiceDocNumber: () => 'INV-1', localDateStr: () => '2026-12-02',
     localName: (c) => (c && c.name) || '', localeTag: () => 'en-US', fmtMoneyIn: (n) => String(n),
     toast: () => {}, saveAll: () => {}, setTimeout: () => 0,
     $: (sel) => (sel === '#invoice-print-area' ? area : null),
