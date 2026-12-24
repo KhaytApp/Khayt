@@ -451,7 +451,6 @@
 "pulse.title" = "Shop-Puls";
 "pulse.money" = "Geld";
 "pulse.tap_to_filter" = "zum Filtern tippen";
-"pulse.jobs" = "%d Aufträge";
 "pulse.swipe_hint" = "Wische einen Auftrag nach vorn, um ihn voranzubringen. Tippe zum Öffnen.";
 "pulse.printing" = "Im Druck";
 "pulse.done_today" = "Heute fertig";
@@ -464,7 +463,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Verlauf";
-"orders.window.count" = "%1$@ / %2$@ Aufträge";
+"orders.window.count" = "%1$d / %2$d Aufträge";
 "orders.window.body" = "Jeder unfertige und die neuesten %@ fertigen. Älterer Verlauf bleibt auf dem Mac.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Menge";
@@ -504,7 +503,7 @@
 "spool.detail.g_remaining" = "g übrig";
 "spool.detail.low_warn" = "Wenig Bestand – Ersatz bestellen lohnt sich";
 "inventory.search.v2" = "Marke, Material, Farbe suchen …";
-"inventory.whole.count" = "%@ Spulen";
+"inventory.whole.count" = "%d Spulen";
 "inventory.whole.body" = "Das iPhone enthält jede Spule des Shops.";
 "po.amount" = "Betrag";
 "po.ap_matched" = "AP abgeglichen";
@@ -575,7 +574,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ offen";
 "clients.orders" = "Aufträge";
-"clients.window.count" = "%@ Kunden";
+"clients.window.count" = "%d Kunden";
 "clients.window.body" = "Jeder Kunde wird übertragen. Ihre Auftragssummen nicht – dafür fehlt dem iPhone der Verlauf.";
 "clients.call" = "Anrufen";
 "clients.whatsapp" = "WhatsApp";
@@ -1192,12 +1191,12 @@
 "care.not_needed.help" = "Geprüft und vorerst in Ordnung: verschiebt die Aufgabe um ein halbes Intervall, ohne sie als erledigt zu markieren.";
 "care.deferred" = "Geprüft, noch nicht nötig";
 "care.hours" = "%@ Std";
-"care.days" = "%@ Tage";
+"care.days" = "%d Tage";
 "care.every" = "Alle %@";
 "care.hours_left" = "noch %@ Std";
 "care.hours_over" = "%@ Std überfällig";
-"care.days_left" = "noch %@ Tage";
-"care.days_over" = "%@ Tage überfällig";
+"care.days_left" = "noch %d Tage";
+"care.days_over" = "%d Tage überfällig";
 "care.hours_unknown" = "Dieses iPhone hat nur die neuesten Aufträge und kann die Stunden dieses Druckers nicht zählen. Aktualisiere Khayt auf dem Mac, um sie hier zu sehen; Aufgaben nach Tagen werden weiter angezeigt.";
 "care.needs" = "Pflege nötig · %d";
 "care.unnamed" = "Unbenannte Aufgabe";
@@ -2533,7 +2532,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Gesamt (inkl.)";
-"job.money.days_overdue" = "%@ Tage überfällig";
+"job.money.days_overdue" = "%d Tage überfällig";
 "job.money.remind" = "Erinnerung senden";
 "job.money.paid_so_far" = "Bisher bezahlt";
 "job.money.owed_after" = "Danach offen";

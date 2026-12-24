@@ -145,7 +145,7 @@ struct TodayMachinesCard: View {
                     ForEach(jobs.prefix(TodayRunningJob.limit)) { job in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
-                                Text(job.machine + " · " + job.job)
+                                Text([job.machine, job.job].joinedLine())
                                     .font(Font.khayt(.footnote))
                                     .foregroundStyle(KhaytDesign.ink)
                                     // Two lines: a long printer name must

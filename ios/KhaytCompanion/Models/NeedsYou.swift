@@ -73,7 +73,7 @@ enum NeedsYou {
                 detail = one.formattedDueDate.map { L10n.format("needs.late.one", one.displayTitle, $0) }
                     ?? one.displayTitle
             } else {
-                detail = late.map(\.displayTitle).joined(separator: " · ")
+                detail = late.map(\.displayTitle).joinedLine()
             }
             rows.append(Row(kind: .late, count: late.count, detail: detail))
         }
@@ -91,14 +91,14 @@ enum NeedsYou {
 
         if !waiting.isEmpty {
             rows.append(Row(kind: .waiting, count: waiting.count,
-                            detail: waiting.map(\.displayClient).joined(separator: " · ")))
+                            detail: waiting.map(\.displayClient).joinedLine()))
         }
 
         if let quotes {
             let open = QuoteList.select(quotes)
             if !open.isEmpty {
                 rows.append(Row(kind: .quotes, count: open.count,
-                                detail: open.map(\.displayTitle).joined(separator: " · ")))
+                                detail: open.map(\.displayTitle).joinedLine()))
             }
         }
         return rows

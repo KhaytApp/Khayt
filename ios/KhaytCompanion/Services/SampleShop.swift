@@ -90,7 +90,7 @@ enum SampleShop {
         "Bracket v3": "حامل تثبيت v3", "Trophy bases": "قواعد كؤوس",
         "Prototype housing": "غلاف نموذج أولي", "Planter": "أصيص نباتات",
         "Gear housing": "غلاف تروس", "Crown models": "نماذج تيجان أسنان",
-        "Dice tower": "برج نرد",
+        "Dice tower": "برج نرد", "Dungeon terrain tiles": "بلاطات تضاريس الزنزانة", "Tile base": "قاعدة بلاطة",
         "Acme Robotics": "أكمي للروبوتات", "Northside Dental": "عيادة نورث سايد للأسنان",
         "Maya Chen": "مايا تشن", "Tabletop Guild": "نادي ألعاب الطاولة", "Omar Haddad": "عمر حداد",
     ]
@@ -121,7 +121,8 @@ enum SampleShop {
                 "id": .string(id), "status": .string(status), "project": .string(named(project)),
                 "client": .string(named(client)), "clientId": .string(clientId), "date": day(placed),
                 "price": .number(price), "paidAmount": .number(paid), "material": .string(material),
-                "parts": .array([.object(["qty": .number(Double(qty))])]), "priority": .bool(false),
+                // A part has a name, or its line on the invoice says nothing.
+                "parts": .array([.object(["name": .string(named(project)), "qty": .number(Double(qty))])]), "priority": .bool(false),
                 "rev": .number(1),
             ]
             if let due { o["dueDate"] = day(due) }
@@ -177,16 +178,16 @@ enum SampleShop {
             // The catalogue: one with a picture, a rounded price, an override,
             // one never stocked — so every line of the screen is drawn.
             "products": .array([
-                product("PROD-S1", "Desk lamp shade", "غطاء مصباح مكتب", group: "Home", base: 38.4,
+                product(arabic, "PROD-S1", "Desk lamp shade", "غطاء مصباح مكتب", group: "Home", base: 38.4,
                         extra: ["priceRound": .object(["step": .number(5), "mode": .string("up")]),
                                 "thumbnail": .string(samplePicture(hue: 0.08))],
                         part: (hours: 6.5, grams: 180, material: "PLA")),
-                product("PROD-S2", "Cable organiser (set of 4)", "منظم كابلات (٤ قطع)", group: "Office", base: 12,
+                product(arabic, "PROD-S2", "Cable organiser (set of 4)", "منظم كابلات (٤ قطع)", group: "Office", base: 12,
                         extra: ["thumbnail": .string(samplePicture(hue: 0.55))],
                         part: (hours: 1.8, grams: 42, material: "PETG")),
-                product("PROD-S3", "Custom name plate", "لوحة اسم مخصصة", group: "Gifts", base: 21.6,
+                product(arabic, "PROD-S3", "Custom name plate", "لوحة اسم مخصصة", group: "Gifts", base: 21.6,
                         extra: ["priceOverride": .number(25)], part: (hours: 2.4, grams: 55, material: "PLA")),
-                product("PROD-S4", "Replacement knob", "مقبض بديل", group: "Parts", base: 6.5,
+                product(arabic, "PROD-S4", "Replacement knob", "مقبض بديل", group: "Parts", base: 6.5,
                         extra: [:], part: (hours: 0.6, grams: 9, material: "PETG")),
             ]),
             "machines": .array([
@@ -238,8 +239,8 @@ enum SampleShop {
                 // the job's page draws "Not licensed for sale" with both lines.
                 order("S-1045", "pending", "Terrain tiles", "Tabletop Guild", "C-4", placed: -4, due: -1, price: 120, paid: 60, material: "PLA", qty: 24,
                       extra: ["parts": .array([
-                          .object(["qty": .number(16), "printFileId": .string("PF-sample-terrain")]),
-                          .object(["qty": .number(8), "printFileId": .string("PF-sample-tile-base")]),
+                          .object(["name": .string(named("Dungeon terrain tiles")), "qty": .number(16), "printFileId": .string("PF-sample-terrain")]),
+                          .object(["name": .string(named("Tile base")), "qty": .number(8), "printFileId": .string("PF-sample-tile-base")]),
                       ])]),
                 order("S-1046", "post", "Enclosure lid", "Acme Robotics", "C-1", placed: -5, due: 0, price: 95, paid: 95, material: "ABS", qty: 1,
                       extra: ["plugins": .object([lamhaId: .object(["lamhaOrderId": .string("48213")])])]),
@@ -731,12 +732,12 @@ enum SampleShop {
     }
 
     /// Every collection held whole — the sample is the entire shop.
-    private static func product(_ id: String, _ en: String, _ ar: String, group: String, base: Double,
+    private static func product(_ arabic: Bool, _ id: String, _ en: String, _ ar: String, group: String, base: Double,
                                 extra: [String: JSONValue], part: (hours: Double, grams: Double, material: String)) -> JSONValue {
         var o: [String: JSONValue] = [
             "id": .string(id), "nameEn": .string(en), "nameAr": .string(ar), "group": .string(group),
             "basePrice": .number(base), "baseCost": .number((base / 1.3 * 100).rounded() / 100),
-            "parts": .array([.object(["qty": .number(1), "printTime": .number(part.hours),
+            "parts": .array([.object(["name": .string(arabic ? ar : en), "qty": .number(1), "printTime": .number(part.hours),
                                       "printWeight": .number(part.grams), "material": .string(part.material)])]),
         ]
         for (k, v) in extra { o[k] = v }

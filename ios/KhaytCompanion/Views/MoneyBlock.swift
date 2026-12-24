@@ -18,7 +18,7 @@ enum MoneyBlock {
     static func owedNote(owed: Double, overdue: Bool, days: Int?) -> String? {
         if owed <= 0.005 { return L10n.tr("pay.paid_in_full") }
         guard overdue else { return nil }
-        if let days { return L10n.format("job.money.days_overdue", days.formatted(.number.locale(L10n.locale))) }
+        if let days { return L10n.format("job.money.days_overdue", days) }
         return L10n.tr("orders.overdue")
     }
 

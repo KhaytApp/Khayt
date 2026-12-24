@@ -451,7 +451,6 @@
 "pulse.title" = "ショップパルス";
 "pulse.money" = "お金";
 "pulse.tap_to_filter" = "タップで絞り込み";
-"pulse.jobs" = "%d件のジョブ";
 "pulse.swipe_hint" = "ジョブを横にスワイプすると次の工程へ進みます。タップで開きます。";
 "pulse.printing" = "印刷中";
 "pulse.done_today" = "本日完了";
@@ -464,7 +463,7 @@
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "履歴";
-"orders.window.count" = "%1$@ / %2$@件のジョブ";
+"orders.window.count" = "%1$d / %2$d件のジョブ";
 "orders.window.body" = "未完了のすべてと、完了済みの最新%@件を表示しています。それ以前の履歴はMacにあります。";
 "order.field.filament" = "フィラメント";
 "order.field.quantity" = "数量";
@@ -504,7 +503,7 @@
 "spool.detail.g_remaining" = "g 残り";
 "spool.detail.low_warn" = "在庫僅少 — 交換品の発注をおすすめします";
 "inventory.search.v2" = "ブランド、材料、色を検索…";
-"inventory.whole.count" = "%@個のスプール";
+"inventory.whole.count" = "%d個のスプール";
 "inventory.whole.body" = "お店のスプールはすべてiPhoneに保存されています。";
 "po.amount" = "金額";
 "po.ap_matched" = "AP照合済み";
@@ -575,7 +574,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "進行中%@件";
 "clients.orders" = "ジョブ";
-"clients.window.count" = "%@件の顧客";
+"clients.window.count" = "%d件の顧客";
 "clients.window.body" = "顧客はすべて同期されますが、ジョブの合計額は履歴がないため表示されません。";
 "clients.call" = "電話";
 "clients.whatsapp" = "WhatsApp";
@@ -1192,12 +1191,12 @@
 "care.not_needed.help" = "点検して問題なし: 完了扱いにせず、作業を間隔の半分だけ先送りします。";
 "care.deferred" = "点検済み・まだ不要";
 "care.hours" = "%@ 時間";
-"care.days" = "%@ 日";
+"care.days" = "%d 日";
 "care.every" = "%@ ごと";
 "care.hours_left" = "残り %@ 時間";
 "care.hours_over" = "%@ 時間超過";
-"care.days_left" = "残り %@ 日";
-"care.days_over" = "%@ 日超過";
+"care.days_left" = "残り %d 日";
+"care.days_over" = "%d 日超過";
 "care.hours_unknown" = "この iPhone には最新のジョブしかないため、このプリンターの稼働時間を数えられません。ここに表示するには Mac の Khayt をアップデートしてください。日数で管理する作業は引き続き表示されます。";
 "care.needs" = "要メンテナンス · %d";
 "care.unnamed" = "名前のない作業";
@@ -2533,7 +2532,7 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "合計（込）";
-"job.money.days_overdue" = "%@日超過";
+"job.money.days_overdue" = "%d日超過";
 "job.money.remind" = "リマインダーを送る";
 "job.money.paid_so_far" = "これまでの支払い";
 "job.money.owed_after" = "この支払い後の残額";
