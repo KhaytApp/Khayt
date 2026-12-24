@@ -1382,7 +1382,7 @@ struct PartsSection: View {
     }
 
     static func bytes(_ v: Double) -> String {
-        Format.fileSize(Int64(v))
+        Format.fileSize(Int64(Int(saturating: v)))
     }
 }
 

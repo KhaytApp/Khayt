@@ -4918,5 +4918,6 @@
  "mac.sendlog_not_cleared": "Não foi possível limpar a lista. Verifique se o disco não está cheio e tente novamente.",
  "mac.relay_stop_late": "A impressora NÃO foi parada. Seu comando de parar chegou tarde demais. Se ela ainda precisa parar, toque em Parar de novo.",
  "mac.relay_resume_late": "Não foi retomada: o comando chegou tarde demais ou a impressora mudou desde então. Verifique a impressora e tente de novo.",
- "mac.cloud_recover_saved_not_here": "O Khayt Cloud salvou sua nova frase de sincronização, mas este Mac não conseguiu concluir o login. Entre com a nova frase de sincronização."
+ "mac.cloud_recover_saved_not_here": "O Khayt Cloud salvou sua nova frase de sincronização, mas este Mac não conseguiu concluir o login. Entre com a nova frase de sincronização.",
+ "mac.cn_counter_unreadable": "O contador de notas de crédito não contém um número válido. Nenhum número foi atribuído."
 }

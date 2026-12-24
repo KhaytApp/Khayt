@@ -6,11 +6,13 @@
 /// window that draws it quits, at every start. The Mac app has had this since
 /// the machine band; it is here so the rules use it too, and the phone with them.
 ///
-/// `NoBareWholeNumberTests` reads the sources and fails on a new place that
-/// converts a figure without it.
+/// `NoBareWholeNumberTests` reads the sources and fails on the common shapes of
+/// converting a figure without it; its comment says which it does not see.
 ///
 /// NOT FOR A BOX SOMEBODY EDITS: a capped figure there would be saved over the
-/// real one. Write that one with `JSSemantics.string`.
+/// real one. Write that one with `JSSemantics.string`. NOT FOR AN IDENTITY
+/// either (a stock record's place, a tax paper's number): two of them held at
+/// the limit would be one. `Int(exactly:)`, and refuse or skip.
 extension Int {
     /// The biggest figure a time, a weight, a size or a count is turned into:
     /// far past anything a shop has, far inside `Int` and inside what a `Double`

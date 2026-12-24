@@ -7007,6 +7007,8 @@ final class Words {
         "mac.inv_credit_up_to": ["en": "{title} (up to {amount})", "ar": "{title} (حتى {amount})"],
         "mac.owed_for_desktop": ["en": "{n} updates are waiting for the Windows app: webhooks, filament deductions and status pages that only it sends. They are kept, and go out the next time it opens this shop.", "ar": "{n} تحديثات بانتظار تطبيق ويندوز: إشعارات الويب وخصم الفلامنت وصفحات الحالة التي يرسلها هو فقط. محفوظة، وتُرسل عند فتحه هذه الورشة في المرة القادمة."],
         "mac.saved_to":      ["en": "Saved as",     "ar": "حُفظ باسم"],
+        "mac.cn_counter_unreadable": ["en": "The credit note counter holds no usable number. No number was given.",
+                                      "ar": "عدّاد إشعارات الدائن لا يحوي رقمًا صالحًا. لم يُعطَ أي رقم."],
         "mac.no_document":   ["en": "This job's invoice could not be built.",
                               "ar": "تعذّر إنشاء فاتورة هذا الطلب."],
         "mac.invoice_not_issued": ["en": "Invoice number not issued yet",

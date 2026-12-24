@@ -4918,5 +4918,6 @@
  "mac.sendlog_not_cleared": "La liste n’a pas pu être effacée. Vérifiez que le disque n’est pas plein, puis réessayez.",
  "mac.relay_stop_late": "L’imprimante n’a PAS été arrêtée. Votre arrêt est arrivé trop tard. S’il faut encore l’arrêter, appuyez de nouveau sur Arrêter.",
  "mac.relay_resume_late": "Pas de reprise : la demande est arrivée trop tard, ou l’imprimante a changé d’état depuis. Vérifiez l’imprimante, puis réessayez.",
- "mac.cloud_recover_saved_not_here": "Khayt Cloud a enregistré votre nouvelle phrase de synchronisation, mais ce Mac n’a pas pu terminer la connexion. Connectez-vous avec la nouvelle phrase de synchronisation."
+ "mac.cloud_recover_saved_not_here": "Khayt Cloud a enregistré votre nouvelle phrase de synchronisation, mais ce Mac n’a pas pu terminer la connexion. Connectez-vous avec la nouvelle phrase de synchronisation.",
+ "mac.cn_counter_unreadable": "Le compteur des avoirs ne contient pas de nombre valable. Aucun numéro n’a été attribué."
 }

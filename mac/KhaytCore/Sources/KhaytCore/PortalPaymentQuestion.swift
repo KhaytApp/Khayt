@@ -201,7 +201,8 @@ public enum PortalPaymentQuestion {
     public static func minorUnits(_ amount: Double, _ code: String) -> Int64 {
         let scale = pow(10.0, Double(minorDigits(code)))
         let n = (abs(amount) * scale).rounded()
-        return amount < 0 ? -Int64(n) : Int64(n)
+        let units = Int64(Int(saturating: n))
+        return amount < 0 ? -units : units
     }
 
     /// `KhaytOrderMoney.orderCurrency`: the job's own code, else its

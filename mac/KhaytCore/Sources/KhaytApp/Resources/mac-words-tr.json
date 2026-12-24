@@ -4918,5 +4918,6 @@
  "mac.sendlog_not_cleared": "Liste temizlenemedi. Diskin dolu olmadığını kontrol edip yeniden deneyin.",
  "mac.relay_stop_late": "Yazıcı DURDURULMADI. Durdurma komutunuz çok geç ulaştı. Hâlâ durması gerekiyorsa Durdur’a yeniden basın.",
  "mac.relay_resume_late": "Devam ettirilmedi: komut çok geç ulaştı ya da yazıcının durumu o zamandan beri değişti. Yazıcıyı kontrol edin, sonra yeniden deneyin.",
- "mac.cloud_recover_saved_not_here": "Khayt Cloud yeni eşitleme parolanızı kaydetti, ancak bu Mac oturum açmayı tamamlayamadı. Yeni eşitleme parolasıyla oturum açın."
+ "mac.cloud_recover_saved_not_here": "Khayt Cloud yeni eşitleme parolanızı kaydetti, ancak bu Mac oturum açmayı tamamlayamadı. Yeni eşitleme parolasıyla oturum açın.",
+ "mac.cn_counter_unreadable": "Alacak notu sayacında geçerli bir sayı yok. Numara verilmedi."
 }

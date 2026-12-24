@@ -1,1 +1,3 @@
-- Mac: one absurd number in the shop's data (from another app, an import, a printer or a file) no longer makes Khayt quit. It is shown at a limit instead, and the phone gets the same guard for the rules it shares with the Mac.
+- Mac: an absurd number in the shop's data (from another app, an import, a printer or a file) made Khayt quit in several places. There it is now shown at a limit instead, and the phone gets the same guard for the rules it shares with the Mac.
+- Mac: a credit note is no longer given a number when the counter for them holds no usable figure. Khayt says so instead.
+- Mac: a port in Settings › Online that is no port no longer turns into 3219 when you save; the stored one stays.

@@ -52,8 +52,7 @@ public enum OnTime {
     }
 
     static func dayString(ms: Double) -> String {
-        let date = Date(timeIntervalSince1970: ms / 1000)
-        let shifted = ms / 1000 + Double(TimeZone.current.secondsFromGMT(for: date))
+        let shifted = ms / 1000 + JSDate.localOffset(ms: ms)
         let civil = LanCalendar.civil(fromDays: Int(saturating: floor(shifted / 86_400)))
         return DateRange.pad(civil.0, 4) + "-" + DateRange.pad(civil.1, 2)
             + "-" + DateRange.pad(civil.2, 2)
