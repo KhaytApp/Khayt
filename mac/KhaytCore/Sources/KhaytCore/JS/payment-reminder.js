@@ -76,6 +76,9 @@ function isReminderEligible(order, owed) {
   // A cancelled job owes nothing, whatever `owed` the caller worked out.
   if (!order || order.status === 'quote' || order.status === 'cancelled') return false;
   if (order.voidedAt) return false;
+  // Nothing is asked for before somebody has set the price (lib/part-from-print-file.js priceNeeded).
+  const Parts = typeof globalThis !== 'undefined' ? globalThis.KhaytPartFromPrintFile : null;
+  if (Parts && Parts.priceNeeded(order)) return false;
   return (+owed || 0) > 0.005;
 }
 

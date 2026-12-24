@@ -343,6 +343,9 @@
       if (shipping) payload.shipping = shipping;
     }
 
+    // Which currency the symbol stands for ("$" is several): the cloud asks for a new approval when it changes.
+    if (payload.currency && code) payload.currencyCode = code;
+
     const built = {
       kind: isQuote ? 'quote' : 'order',
       payload,

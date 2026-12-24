@@ -4884,6 +4884,7 @@
   "cloud.portal_approved": "El cliente aprobó la cotización",
   "cloud.portal_declined": "El cliente rechazó la cotización",
   "cloud.portal_declined_earlier": "El cliente rechazó la versión anterior; se espera su respuesta a la nueva",
+  "cloud.portal_approved_earlier": "El cliente aprobó el precio anterior; se espera su respuesta al nuevo",
   "cloud.portal_approved_advanced": "El cliente aprobó — pedido movido a Pendiente",
   "cloud.deposit_amount": "Depósito a solicitar (opcional)",
   "cloud.deposit_payurl": "Enlace de pago (opcional)",

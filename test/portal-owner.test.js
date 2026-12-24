@@ -68,8 +68,7 @@ test('the cloud calls a decline "reject", and a decline of an earlier version is
   // Re-published with a different amount: the old decline stands, marked stale.
   const stale = P.responseFor([{ token: 't1', action: { type: 'reject' }, actionStale: true }], 't1', quote);
   assert.deepEqual([stale.response, stale.stale, stale.advance], ['declined', true, false]);
-  // Only a decline can be stale: an approval always stands, and "true" as text is not true.
-  assert.equal(P.responseFor([{ token: 't1', action: { type: 'approve' }, actionStale: true }], 't1', quote).stale, false);
+  // An approval can be stale too (Dev Hub, Dec 24): test/portal-response-vectors.test.js. "true" as text is not true.
   assert.equal(P.responseFor([{ token: 't1', action: { type: 'reject' }, actionStale: 'true' }], 't1', quote).stale, false);
   assert.equal(P.responseFor([{ token: 't1', action: null, actionStale: true }], 't1', quote).stale, false);
   assert.equal(P.responseFor([], 't1', quote).stale, false);

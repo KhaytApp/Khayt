@@ -1,0 +1,387 @@
+{
+ "token": "T",
+ "cases": [
+  {
+   "name": "approved: a quote moves on",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved, and the job was already moved on",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "pending"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved, but the page still shows an earlier version of the job",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote",
+    "portalRepublishOwed": true
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved, and the cloud refused the newer version",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote",
+    "portalRepublishGaveUp": true
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved at an earlier price: the job stays a quote",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": true
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "approved at an earlier price, with the deposit paid",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": true,
+    "payment": {
+     "status": "paid"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": true,
+    "advance": false,
+    "stale": true,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": true
+   }
+  },
+  {
+   "name": "approved again after an earlier price: the new answer counts",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "previous": [
+      {
+       "type": "approve",
+       "at": 1,
+       "amount": "100.00",
+       "currency": "SAR"
+      }
+     ]
+    },
+    "actionStale": false
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "actionStale that is not true is not stale",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve"
+    },
+    "actionStale": "true"
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": true,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "declined, with a note",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject",
+     "note": "Too much"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "note": "Too much"
+   },
+   "line": {
+    "key": "cloud.portal_declined",
+    "tone": "late",
+    "mark": "✗",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "declined, by the older word",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "decline"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_declined",
+    "tone": "late",
+    "mark": "✗",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "declined an earlier version",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "reject"
+    },
+    "actionStale": true
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "declined",
+    "paid": false,
+    "advance": false,
+    "stale": true,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_declined_earlier",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "no answer yet: nothing is stale",
+   "item": {
+    "token": "T",
+    "action": null,
+    "actionStale": true
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "none",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_no_response",
+    "tone": "muted",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "no answer, deposit paid",
+   "item": {
+    "token": "T",
+    "action": null,
+    "payment": {
+     "status": "paid"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": true,
+    "response": "none",
+    "paid": true,
+    "advance": false,
+    "stale": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_deposit_paid",
+    "tone": "live",
+    "mark": "✓",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "another link",
+   "item": {
+    "token": "OTHER",
+    "action": {
+     "type": "approve"
+    }
+   },
+   "order": {
+    "status": "quote"
+   },
+   "want": {
+    "found": false,
+    "response": "none",
+    "paid": false,
+    "advance": false,
+    "stale": false
+   },
+   "line": {
+    "key": "cloud.portal_no_response",
+    "tone": "muted",
+    "mark": "",
+    "paidNote": false
+   }
+  }
+ ]
+}

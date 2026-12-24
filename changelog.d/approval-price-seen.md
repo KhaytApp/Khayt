@@ -1,0 +1,2 @@
+- **An approval counts only for the price the customer saw.** If a quote comes back at a higher price or in another currency, Khayt no longer moves the job on from the earlier approval. The job's link says that the customer approved the earlier price and hasn't answered the new one.
+- While a job's price is still to be set, no payment reminder is offered for it, and an AI reply draft is told that there is no price yet instead of 0.

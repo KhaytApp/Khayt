@@ -834,6 +834,7 @@ async function sendPaymentReminder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return false;
   sendPaymentReminder.lastBlocked = false;
+  if (refuseWithoutPrice(order)) return false;
   const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const channel = R ? R.reminderChannel(settings, client) : (client?.phone ? 'whatsapp' : 'none');
