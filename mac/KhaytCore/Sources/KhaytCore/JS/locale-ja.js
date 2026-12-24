@@ -7820,5 +7820,10 @@
   "pay.store_state_unknown": "ストアでの支払い状況は不明",
   "dash.attn_store_over": "{name}：請求額{billed}、{service}から届いた金額{total}（差額{over}）。税が二重になっている可能性があります",
   "dash.attn_store_over_inv": "{name}：請求書{billed}、{service}から届いた金額{total}（差額{over}）。税が二重になっている可能性があります",
+  "zatca2.off": "KhaytはまだZATCAに請求書を送信しません。フェーズ2には、ZATCAのフェーズ2の要件を満たすシステムをご利用ください。請求書にはこれまでどおりフェーズ1のQRコードが付きます。",
+  "zatca2.kept_title": "Khaytが送信を試みた請求書",
+  "zatca2.off_title": "KhaytはZATCAへの請求書の送信をやめました",
+  "zatca2.off_notice": "ZATCAへの請求書の送信（フェーズ2）がオンになっていました。Khaytの請求書はまだZATCAのフェーズ2の要件を満たしていないため、報告済みだとは考えないでください。ZATCAまたは税理士にご確認ください。\n\n新しい請求書にはフェーズ1のQRコードが付きます。",
+  "zatca2.off_show": "請求書を表示",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

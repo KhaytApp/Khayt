@@ -7820,5 +7820,10 @@
   "pay.store_state_unknown": "Mağazadaki ödeme durumu bilinmiyor",
   "dash.attn_store_over": "{name}: istenen {billed}, {service} üzerinden gelen {total} ({over} fazla). Vergi iki kez eklenmiş olabilir",
   "dash.attn_store_over_inv": "{name}: {billed} faturalandı, {service} üzerinden gelen {total} ({over} fazla). Vergi iki kez eklenmiş olabilir",
+  "zatca2.off": "Khayt henüz ZATCA’ya fatura göndermiyor. 2. Aşama için ZATCA’nın 2. Aşama kurallarını karşılayan bir sistem kullanın. Faturalarınızda 1. Aşama QR kodu kalır.",
+  "zatca2.kept_title": "Khayt’ın göndermeyi denediği faturalar",
+  "zatca2.off_title": "Khayt artık ZATCA’ya fatura göndermiyor",
+  "zatca2.off_notice": "ZATCA’ya fatura göndermeyi (2. Aşama) açmıştınız. Khayt’ın faturaları henüz ZATCA’nın 2. Aşama kurallarını karşılamıyor, bu yüzden bildirildiklerine güvenmeyin. Lütfen ZATCA’ya veya mali müşavirinize danışın.\n\nYeni faturalarda 1. Aşama QR kodu bulunur.",
+  "zatca2.off_show": "Faturaları göster",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

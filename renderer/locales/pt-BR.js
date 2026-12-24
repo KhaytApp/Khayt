@@ -7821,5 +7821,10 @@
   "pay.store_state_unknown": "Status do pagamento na loja desconhecido",
   "dash.attn_store_over": "{name}: cobrança de {billed}, chegou de {service} por {total} ({over} a mais). O imposto pode estar em dobro",
   "dash.attn_store_over_inv": "{name}: faturado em {billed}, chegou de {service} por {total} ({over} a mais). O imposto pode estar em dobro",
+  "zatca2.off": "O Khayt ainda não envia faturas à ZATCA. Para a Fase 2, use um sistema que cumpra as regras da Fase 2 da ZATCA. Suas faturas mantêm o código QR da Fase 1.",
+  "zatca2.kept_title": "Faturas que o Khayt tentou enviar",
+  "zatca2.off_title": "O Khayt não envia mais faturas à ZATCA",
+  "zatca2.off_notice": "Você tinha ativado o envio de faturas à ZATCA (Fase 2). As faturas do Khayt ainda não cumprem as regras da Fase 2 da ZATCA, então não conte com que elas tenham sido informadas. Consulte a ZATCA ou seu contador.\n\nAs novas faturas têm o código QR da Fase 1.",
+  "zatca2.off_show": "Mostrar as faturas",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

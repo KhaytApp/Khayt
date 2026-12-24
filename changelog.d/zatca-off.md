@@ -1,0 +1,1 @@
+- **Khayt no longer sends invoices to ZATCA (Phase 2, Windows and Linux).** What it sent didn't meet ZATCA's Phase 2 rules. If you had it switched on, check with ZATCA or your tax adviser. Invoices have the Phase 1 QR code, and the recorded results stay in Settings.

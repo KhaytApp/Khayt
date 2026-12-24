@@ -7821,5 +7821,10 @@
   "pay.store_state_unknown": "Zahlungsstatus im Shop unbekannt",
   "dash.attn_store_over": "{name}: {billed} berechnet, kam von {service} mit {total} ({over} mehr). Die Steuer ist vielleicht doppelt enthalten",
   "dash.attn_store_over_inv": "{name}: Rechnung über {billed}, kam von {service} mit {total} ({over} mehr). Die Steuer ist vielleicht doppelt enthalten",
+  "zatca2.off": "Khayt sendet noch keine Rechnungen an ZATCA. Nutzen Sie für Phase 2 ein System, das die Phase-2-Vorgaben von ZATCA erfüllt. Ihre Rechnungen behalten den QR-Code der Phase 1.",
+  "zatca2.kept_title": "Rechnungen, die Khayt zu senden versuchte",
+  "zatca2.off_title": "Khayt sendet keine Rechnungen mehr an ZATCA",
+  "zatca2.off_notice": "Sie hatten das Senden von Rechnungen an ZATCA (Phase 2) eingeschaltet. Die Rechnungen von Khayt erfüllen die Vorgaben der Phase 2 noch nicht. Verlassen Sie sich also nicht darauf, dass sie gemeldet wurden. Bitte klären Sie das mit ZATCA oder Ihrer Steuerberatung.\n\nNeue Rechnungen haben den QR-Code der Phase 1.",
+  "zatca2.off_show": "Rechnungen anzeigen",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

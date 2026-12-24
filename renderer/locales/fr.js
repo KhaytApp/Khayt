@@ -7820,5 +7820,10 @@
   "pay.store_state_unknown": "État du paiement sur la boutique inconnu",
   "dash.attn_store_over": "{name} : {billed} demandés, commande arrivée de {service} à {total} ({over} de plus). La taxe y est peut-être deux fois",
   "dash.attn_store_over_inv": "{name} : facturé {billed}, commande arrivée de {service} à {total} ({over} de plus). La taxe y est peut-être deux fois",
+  "zatca2.off": "Khayt n’envoie pas encore de factures à ZATCA. Pour la phase 2, utilisez un système qui respecte les règles de la phase 2 de ZATCA. Vos factures gardent le code QR de la phase 1.",
+  "zatca2.kept_title": "Factures que Khayt a essayé d’envoyer",
+  "zatca2.off_title": "Khayt n’envoie plus de factures à ZATCA",
+  "zatca2.off_notice": "Vous aviez activé l’envoi des factures à ZATCA (phase 2). Les factures de Khayt ne respectent pas encore les règles de la phase 2 de ZATCA : ne partez donc pas du principe qu’elles ont été déclarées. Voyez avec ZATCA ou votre conseiller fiscal.\n\nLes nouvelles factures portent le code QR de la phase 1.",
+  "zatca2.off_show": "Afficher les factures",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

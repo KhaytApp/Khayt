@@ -7528,6 +7528,7 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 
 - Orders from your online store that were already paid now arrive as paid, with the amount the store received. Orders you imported earlier aren't changed. If one was paid at the store and Khayt still shows it as unpaid, record its payment, so Khayt doesn't ask the customer for the money again. If you use Khayt on several computers, update all of them before you record the next payment for a store order.
 - If you choose a printer preset for new jobs, update Khayt on all your computers first. An older version for Windows or Linux drops that choice when you save the same preset there. If that happens, choose it again.
+- Khayt no longer sends invoices to ZATCA (Phase 2). Khayt's invoices don't meet ZATCA's Phase 2 rules yet, so if you had switched sending on, don't count on them having been reported, and check with ZATCA or your tax adviser. Settings lists the invoices Khayt tried to send. New invoices have the Phase 1 QR code. An invoice first issued with a Phase 2 QR code is printed again with the Phase 1 one.
 
 ## [4.17.0] - 2026-12-23
 
