@@ -372,19 +372,17 @@ test('a 403 is asked again after 30 minutes, not never', async () => {
   assert.equal(r.relay.state().refused, false);
 });
 
-test('a stop mid-page loses no command: the rest of the page is fetched again and run after a start', async () => {
+test('a relay stopped while a page runs: every command of it was started once, and none again after a start', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpr-stop-'));
   const memFile = path.join(dir, 'relay.json');
   const page = { events: [ev(7, cmd({ id: 'c1', verb: 'pause' })), ev(8, cmd({ id: 'c2', verb: 'resume' }))], now: SERVER_NOW };
   const r = rig({ page, memFile, onControl: (relay, n) => { if (n === 1) relay.stop(); return { status: 200, body: { ok: true, state: 'x' } }; } });
   const first = await r.relay.start();
-  assert.equal(first.ran, 1);
-  assert.deepEqual(r.calls.map((c) => c[2]), ['pause']);
-  // The cursor stopped at the command that ran, on disk.
-  assert.equal(R.createRelayMemory({ fs, path: memFile }).get('cloud.test|S1').afterId, 7);
+  assert.deepEqual([first.ran, first.answered], [2, 0]);
+  assert.equal(R.createRelayMemory({ fs, path: memFile }).get('cloud.test|S1').afterId, 8);
   await r.relay.start();
-  assert.deepEqual(r.asked, [null, 7]);
-  assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'resume'], 'c1 is not run again; c2 runs');
+  assert.deepEqual(r.asked, [null, 8]);
+  assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'resume']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -398,18 +396,31 @@ test('a poll stopped while a slow command runs does not write its older cursor o
   const old = r.relay.start();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(typeof release, 'function', 'the pause is running');
-  // A retoken: stop and start while the pause still runs. The new poll runs the resume.
+  // A retoken: stop and start while the pause still runs. The resume did not wait for it.
   r.relay.stop();
   const fresh = await r.relay.start();
-  assert.equal(fresh.ran, 1);
+  assert.equal(fresh.ran, 0);
   // The old poll finishes now: it is stopped, so it neither answers nor writes.
   release({ status: 200, body: { ok: true, state: 'paused' } });
   const late = await old;
-  assert.equal(late.answered, 0);
-  assert.equal(r.posted.length, 1, 'only the new poll\'s resume is answered');
+  assert.equal(late.answered, 1);
+  assert.deepEqual(r.posted.map((e) => e.id), ['r.c2.w1'], 'the resume was answered in time; a stopped poll says nothing more');
   await r.relay.tick();
   assert.deepEqual(r.calls.map((c) => c[1] + ':' + c[2]), ['slow:pause', 'm2:resume']);
   assert.equal(r.asked[r.asked.length - 1], 2);
+});
+
+test('a slow command holds up neither the rest of its page nor the next poll', async () => {
+  let release;
+  const page = { events: [ev(1, cmd({ id: 'c1', verb: 'pause' })), ev(2, cmd({ id: 'c2', verb: 'stop' }))], now: SERVER_NOW };
+  const r = rig({ page, onControl: (_relay, n) => (n === 1 ? new Promise((resolve) => { release = resolve; }) : { status: 200, body: { ok: true, state: 'x' } }) });
+  const first = r.relay.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(r.calls.map((c) => c[2]), ['pause', 'cancel']);
+  page.events.push(ev(3, cmd({ id: 'c3', verb: 'stop' })));
+  assert.deepEqual(await r.relay.tick(), { polled: true, ran: 1, answered: 1 });
+  release({ status: 200, body: { ok: true, state: 'paused' } });
+  assert.deepEqual(await first, { polled: true, ran: 2, answered: 2 });
 });
 
 test('a Stop is not held behind an earlier command\'s answer still being posted', async () => {

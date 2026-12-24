@@ -1,2 +1,4 @@
 - **A print sent from your phone away from the shop goes to the printer once, even when two computers would both send it.** That could happen when a computer's files had been copied or restored from another one. Now the first computer takes the send in Khayt Cloud before it uploads, and the other leaves it alone. If Khayt can't check with Khayt Cloud, it sends nothing and says so. Update Khayt on every computer in the shop: an older version doesn't check.
 - With two computers in a shop, one computer's answer to a phone no longer hides the other's.
+- **A Stop from your phone now also reaches a print that is still being sent.** Before, the printer was idle, so the Stop did nothing and the print started a moment later. Khayt calls the start off, or stops the print as soon as the printer has it.
+- A Stop or Pause from a phone away from the shop no longer waits for a send or a slow answer before it.

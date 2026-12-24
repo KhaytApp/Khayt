@@ -7,6 +7,9 @@
   "claims: whether an answer to a send is posted as the claim. repeat = this computer already holds the sendId.",
   "outcomes: what the cloud's reply to the claim means; status 0 = no reply.",
   "answers: what the phone is told for sendId s1 when the claim could not be checked, and over the Wi-Fi for a send another computer took: a send that ended, so phones say they couldn't tell whether it started.",
+  "stopReaches: whether a Stop is for a start still under way. order: the row in the cloud, null over the Wi-Fi; saidAt: ms on this computer's clock.",
+  "stopPlan: what a Stop does to that start and to the printer. active null: the printer did not say.",
+  "followStop: a Stop for a start that was going out, asked again every couple of seconds until it is 'stop' or 'drop'.",
   "turns: what the computer does. uploads = files sent to the printer. posts = every event it posts to the cloud for this command, in order, stored or not: claim (under the claim's id) or own (under this computer's own id). relayStatus and wifiRetry = a later question about, or retry of, the same sendId on this computer. null = it stays quiet. A start is checked again (40 s, printer idle, bed) after the claim."
  ],
  "claimIds": [
@@ -193,6 +196,16 @@
    },
    "repeat": true,
    "want": false
+  },
+  {
+   "name": "a start called off by a Stop: the other computer must not start it either",
+   "answer": {
+    "ok": true,
+    "state": "failed",
+    "reason": "stopped"
+   },
+   "repeat": false,
+   "want": true
   }
  ],
  "outcomes": [
@@ -269,8 +282,277 @@
     "state": "failed",
     "reason": "elsewhere"
    }
+  },
+  "stopped": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "sendId": "s1",
+    "state": "failed",
+    "reason": "stopped"
+   }
   }
  },
+ "stopReaches": [
+  {
+   "name": "two rows of the cloud: the Stop came after the send",
+   "stop": {
+    "order": 9,
+    "saidAt": 1000
+   },
+   "start": {
+    "order": 8,
+    "saidAt": 90000
+   },
+   "want": true
+  },
+  {
+   "name": "two rows: the Stop came before the send",
+   "stop": {
+    "order": 7,
+    "saidAt": 90000
+   },
+   "start": {
+    "order": 8,
+    "saidAt": 1000
+   },
+   "want": false
+  },
+  {
+   "name": "a Stop over the Wi-Fi, said later",
+   "stop": {
+    "order": null,
+    "saidAt": 50000
+   },
+   "start": {
+    "order": 8,
+    "saidAt": 40000
+   },
+   "want": true
+  },
+  {
+   "name": "a relayed Stop said well before a start over the Wi-Fi",
+   "stop": {
+    "order": 9,
+    "saidAt": 40000
+   },
+   "start": {
+    "order": null,
+    "saidAt": 50000
+   },
+   "want": false
+  },
+  {
+   "name": "2 s earlier by the clocks: still for this start",
+   "stop": {
+    "order": 9,
+    "saidAt": 48000
+   },
+   "start": {
+    "order": null,
+    "saidAt": 50000
+   },
+   "want": true
+  },
+  {
+   "name": "just over 2 s earlier: not",
+   "stop": {
+    "order": 9,
+    "saidAt": 47999
+   },
+   "start": {
+    "order": null,
+    "saidAt": 50000
+   },
+   "want": false
+  },
+  {
+   "name": "when it was said is not known: it is for this start",
+   "stop": {
+    "order": null,
+    "saidAt": null
+   },
+   "start": {
+    "order": 8,
+    "saidAt": 50000
+   },
+   "want": true
+  }
+ ],
+ "stopPlan": [
+  {
+   "name": "not started yet, the printer is idle",
+   "start": "waiting",
+   "active": false,
+   "want": {
+    "cancel": true,
+    "command": "none",
+    "say": "done"
+   }
+  },
+  {
+   "name": "not started yet, something else prints",
+   "start": "waiting",
+   "active": true,
+   "want": {
+    "cancel": true,
+    "command": "now",
+    "say": "printer"
+   }
+  },
+  {
+   "name": "not started yet, the printer did not say",
+   "start": "waiting",
+   "active": null,
+   "want": {
+    "cancel": true,
+    "command": "now",
+    "say": "printer"
+   }
+  },
+  {
+   "name": "the start is going out",
+   "start": "out",
+   "active": false,
+   "want": {
+    "cancel": false,
+    "command": "after",
+    "say": "printer"
+   }
+  },
+  {
+   "name": "the start is going out and the printer prints",
+   "start": "out",
+   "active": true,
+   "want": {
+    "cancel": false,
+    "command": "after",
+    "say": "printer"
+   }
+  },
+  {
+   "name": "another computer has the send, the printer is idle",
+   "start": "elsewhere",
+   "active": false,
+   "want": {
+    "cancel": false,
+    "command": "none",
+    "say": "success"
+   }
+  },
+  {
+   "name": "another computer has the send, the printer prints",
+   "start": "elsewhere",
+   "active": true,
+   "want": {
+    "cancel": false,
+    "command": "now",
+    "say": "success"
+   }
+  }
+ ],
+ "followStop": [
+  {
+   "name": "still uploading, the printer is idle",
+   "over": false,
+   "started": false,
+   "overAgo": null,
+   "active": false,
+   "file": null,
+   "newer": false,
+   "want": "wait"
+  },
+  {
+   "name": "still uploading, the printer prints this file",
+   "over": false,
+   "started": false,
+   "overAgo": null,
+   "active": true,
+   "file": "ours",
+   "newer": false,
+   "want": "stop"
+  },
+  {
+   "name": "still uploading, the printer prints and does not say what",
+   "over": false,
+   "started": false,
+   "overAgo": null,
+   "active": true,
+   "file": null,
+   "newer": false,
+   "want": "stop"
+  },
+  {
+   "name": "still uploading, somebody started another file",
+   "over": false,
+   "started": false,
+   "overAgo": null,
+   "active": true,
+   "file": "other",
+   "newer": false,
+   "want": "drop"
+  },
+  {
+   "name": "the upload returned and the print started",
+   "over": true,
+   "started": true,
+   "overAgo": 0,
+   "active": false,
+   "file": null,
+   "newer": false,
+   "want": "stop"
+  },
+  {
+   "name": "the upload failed, the printer is idle",
+   "over": true,
+   "started": false,
+   "overAgo": 5000,
+   "active": false,
+   "file": null,
+   "newer": false,
+   "want": "wait"
+  },
+  {
+   "name": "the upload failed, and the printer prints this file after all",
+   "over": true,
+   "started": false,
+   "overAgo": 59999,
+   "active": true,
+   "file": "ours",
+   "newer": false,
+   "want": "stop"
+  },
+  {
+   "name": "the upload failed, and later somebody prints another file",
+   "over": true,
+   "started": false,
+   "overAgo": 30000,
+   "active": true,
+   "file": "other",
+   "newer": false,
+   "want": "drop"
+  },
+  {
+   "name": "a minute after an upload that failed",
+   "over": true,
+   "started": false,
+   "overAgo": 60000,
+   "active": false,
+   "file": null,
+   "newer": false,
+   "want": "drop"
+  },
+  {
+   "name": "a newer start or Resume went out",
+   "over": false,
+   "started": false,
+   "overAgo": null,
+   "active": true,
+   "file": "ours",
+   "newer": true,
+   "want": "drop"
+  }
+ ],
  "turns": [
   {
    "name": "a file, claimed",
