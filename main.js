@@ -1804,10 +1804,18 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   const r = slicerPresets.choosePresets(io, presetRoots, Object.keys(want).length ? want : undefined);
   // No profile that fits is no slice: the slicer's own defaults are for no printer the shop has.
   if (!r.ok) return { error: r.error, code: r.code, key: r.key, params: r.params, stop: true };
+  // The plate the slicer's own window would take, named in the project: without one its command line takes
+  // the "Cool Plate" (Dec 24: a U1 with PETG got no bed heat). Every filament that goes in is checked.
+  const plate = slicerPresets.plateFor(r.machine, slicerPresets.modelOf(io, presetRoots, r.machine));
+  const cold = (heady && r.filaments ? r.filaments : [r.filament]).find((f) => slicerPresets.bedStaysCold(f, plate));
+  if (cold) {
+    return { stop: true, key: 'slicer.bed_cold', params: { plate, filament: cold.name },
+      error: `Khayt didn't slice this. With the plate "${plate}", the settings for "${cold.name}" leave the bed cold, and this material needs a warm one.` };
+  }
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
-  return { flat: { machine: r.machine, process: r.process, filament: heady ? (r.filaments || [r.filament]) : r.filament },
+  return { plate, flat: { machine: r.machine, process: r.process, filament: heady ? (r.filaments || [r.filament]) : r.filament },
            colours: heady ? heady.colours : null, modelSettings: heady ? heady.modelSettings : null, entries, foreign,
            substituted: heady && Array.isArray(heady.substituted) ? heady.substituted : [],
            names: { machine: r.machine.name, process: r.process.name, filament: r.filament.name, printerFrom: pick.source } };
@@ -1836,7 +1844,7 @@ function sliceTarget(bare, modelPath, outDir) {
   if (kind === 'as-is') return { ok: true, path: modelPath };
   if (kind === 'unsupported') return { ok: false, error: 'Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.' };
   const settingsJson = slicerPresets.projectSettingsJson(bare.flat.machine, bare.flat.process, bare.flat.filament,
-    bare.colours ? { colours: bare.colours } : undefined);
+    Object.assign({ plate: bare.plate }, bare.colours ? { colours: bare.colours } : {}));
   const outPath = path.join(outDir, 'khayt-project.3mf');
   const modelSettings = bare.modelSettings || undefined;   // the objects on their heads (lib/head-map.js forSlice)
   if (kind === 'stl') return OrcaProject.buildStlProject({ stlPath: modelPath, outPath, settingsJson, machine: bare.flat.machine, modelSettings });

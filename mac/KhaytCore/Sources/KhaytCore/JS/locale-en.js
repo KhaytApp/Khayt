@@ -5187,6 +5187,7 @@
   "slicer.no_model": "That model file is not there.",
   "slicer.no_start_code": "This project has no start code for its printer, so Khayt can’t slice it safely. Open it in your slicer, choose your printer and slice it there.",
   "slicer.bambu_model": "Khayt can’t slice this model with Bambu Studio or for a Bambu Lab printer. Slice it in Bambu Studio. You can send it from there, or save the sliced file and send that from Khayt.",
+  "slicer.bed_cold": "Khayt didn’t slice this. With the plate “{plate}”, the settings for {filament} leave the bed cold, and this material needs a warm bed. Slice the file in your slicer and choose your plate there.",
   "slicer.bambu_project": "Bambu Studio would ignore this project’s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there. You can send it from there, or save the sliced file and send that from Khayt.",
   "slicer.bambu_convert": "Another program saved this project, so Bambu Studio would ignore its settings. Convert it for your printer first?",
   "slicer.no_weight": "The slicer gave no weight, so Khayt changed nothing here. Slice the file in your slicer and type in the weight and time.",
