@@ -153,14 +153,14 @@ struct PrinterRunoutTests {
         let list = try JSONValue.decode([String: JSONValue].self,
                                         from: Data(try Self.fixture("u1-objects-list.json").utf8))
         let soon = await PrinterWatch.watching(machine, base: Self.base, engine: engine,
-                                               get: { _ in asked += 1; return list },
+                                               get: { if $0.hasSuffix("/list") { asked += 1 }; return list },
                                                now: failedAt.addingTimeInterval(10))
         #expect(asked == 0, "a failing list is not re-asked every ten seconds")
         #expect(soon.sensors.isEmpty)
 
         // Past the retry window it is asked again, and this time it answers.
         let later = await PrinterWatch.watching(machine, base: Self.base, engine: engine,
-                                                get: { _ in asked += 1; return list },
+                                                get: { if $0.hasSuffix("/list") { asked += 1 }; return list },
                                                 now: failedAt.addingTimeInterval(PrinterWatch.rediscoverAfter + 1))
         #expect(asked == 1)
         #expect(later.sensors.count == 4)
