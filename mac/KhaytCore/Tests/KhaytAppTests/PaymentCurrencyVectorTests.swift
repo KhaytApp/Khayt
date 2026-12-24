@@ -42,7 +42,8 @@ struct PaymentCurrencyVectorTests {
             let made = BnplResult(ok: true, url: "https://x.test", paymentId: "pay-12345678")
             let written = try await engine.bnplAddLink(order: job, provider: "tabby", created: made, asked: args,
                                                        at: "2026-12-24T10:00:00.000Z")
-            let link = try #require(Self.rows(Self.object(written)?["bnplLinks"]).first)
+            let links = Self.rows(Self.object(written)?["bnplLinks"])
+            let link = try #require(links.first)
             #expect(link["amount"] == expect["jobAmount"], Self.note(v, "an older app adds this to the job as it is"))
             #expect(link["askedAmount"] == expect["amount"], Self.note(v, "asked"))
             #expect(link["currency"] == expect["currency"], Self.note(v, "currency"))
@@ -123,7 +124,8 @@ struct PaymentCurrencyVectorTests {
                 #expect(JSONValue.number(g.booked) == Self.object(w["booked"])?["amount"], Self.note(v, "booked"))
                 #expect(g.worth.map(JSONValue.number) ?? .null == w["worth"], Self.note(v, "worth"))
                 let after = try #require(BnplReview.reviewed(raw, linkId: g.id, now: "2026-12-24"))
-                #expect(BnplReview.bookedBare(Self.rows(Self.object(after)?["bnplLinks"]), money: money).isEmpty, Self.note(v, "still listed"))
+                let left = BnplReview.bookedBare(Self.rows(Self.object(after)?["bnplLinks"]), money: money)
+                #expect(left.isEmpty, Self.note(v, "still listed"))
                 #expect(Self.object(after)?["paidAmount"] == Self.object(raw)?["paidAmount"], Self.note(v, "money moved"))
                 #expect(BnplReview.reviewed(after, linkId: g.id, now: "2026-12-25") == nil, "once")
             }
