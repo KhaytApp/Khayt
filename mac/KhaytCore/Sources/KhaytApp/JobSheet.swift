@@ -438,6 +438,11 @@ struct JobSheet: View {
                 Label(refusal, systemImage: "exclamationmark.circle")
                     .font(TypeScale.caption()).foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if let why = shop.priceNotSet(subject.id) {
+                // First: nothing can be sent for this job until a price is typed.
+                Label(why, systemImage: "exclamationmark.circle")
+                    .font(TypeScale.caption()).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if !labourOnly.isEmpty {
                 Label(shop.words.callIt("js.labour_only", ["parts": .string(labourOnly.joined(separator: ", "))]),
                       systemImage: "exclamationmark.circle")

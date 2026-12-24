@@ -97,6 +97,7 @@ extension Shop {
         guard let engine, let raw = portalRecord(id) else { return BnplLinkOutcome(problem: words.callIt("mac.move_gone")) }
         // A voided invoice is asked for no money (#2954 read).
         if Self.invoiceVoided(.object(raw)) { return BnplLinkOutcome(problem: words.callIt("inv.already_voided")) }
+        if let why = priceNotSet(id) { return BnplLinkOutcome(problem: why) }
         let result: BnplResult
         let args: JSONValue
         do {

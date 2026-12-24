@@ -100,6 +100,17 @@ extension Shop {
         case refused(String)
     }
 
+    /// Why nothing that states a price may go out for this job yet, or nil: nobody has set one
+    /// (`PartFigures.priceNeeded`). The desktop's `refuseWithoutPrice`, in its words.
+    func priceNotSet(_ id: Order.ID) -> String? {
+        guard let row = orderRow(id), let parts = PartFigures.priceNeeded(row) else { return nil }
+        let job = orders.first { $0.id == id }
+        let project = job.map { $0.project.isEmpty ? $0.reference : $0.project } ?? id
+        return parts.isEmpty
+            ? words.callIt("job.price_to_set_bare", ["project": .string(project)])
+            : words.callIt("job.price_to_set", ["project": .string(project), "parts": .string(parts.joined(separator: ", "))])
+    }
+
     /// A job's invoice — or quotation — as the customer gets it.
     ///
     /// The one path the invoice sheet, ⌘P and Share all take, so none of them
@@ -112,6 +123,8 @@ extension Shop {
         guard orders.contains(where: { $0.id == id }) else {
             return .refused(words.callIt("mac.move_gone"))
         }
+        // No price set yet: nothing to ask for, and no number is spent on it.
+        if let why = priceNotSet(id) { return .refused(why) }
         // A PROFORMA ISSUES NOTHING. It is not a tax invoice: drawing one must
         // not number the job (VAT is due on an issued invoice), so it takes
         // none of the numbering below and states the job's own id.

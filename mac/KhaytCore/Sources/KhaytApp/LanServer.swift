@@ -5210,7 +5210,7 @@ extension Shop {
         // Minting a customer-facing link into the job is editing it (the
         // staff lock); the note that said "the inspector decides" was not
         // true — the inspector asked only whether the book was writable.
-        guard permitted("orders", "edit") else { return nil }
+        guard permitted("orders", "edit"), priceNotSet(jobId) == nil else { return nil }
         guard let base = lanURL, let build = source.build else { return nil }
         let token: String
         do {
