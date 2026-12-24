@@ -284,10 +284,9 @@ async function plugSwitch(machineId, on) {
  */
 function machineCatalogId(m) {
   if (m && m.catalogId) return String(m.catalogId);
-  const name = String((m && (m.printerModelName || m.printerModel)) || '').trim().toLowerCase();
+  const name = String((m && (m.printerModelName || m.printerModel)) || '').trim();
   const PCat = (typeof KhaytPrinterCatalog !== 'undefined') ? KhaytPrinterCatalog : null;
-  if (!name || !PCat || typeof PCat.list !== 'function') return '';
-  const hit = PCat.list().find((p) => p && String(p.name || '').toLowerCase() === name);
+  const hit = PCat ? PCat.byModelName(name) : null;
   return hit ? String(hit.id) : '';
 }
 function machineCapability(m, control) {
@@ -1816,7 +1815,9 @@ function openMachineEditor(machineId = null) {
           if (!nm) return;
           const hit = catalog.find(p => p.name.toLowerCase() === nm.toLowerCase());
           if (hit && PC) { draft.catalogId = hit.id; fillSpecs(PC.toMachineSpecs(hit.id), hit.name); renderMachineAccessories(modal, draft); return; }
-          delete draft.catalogId;   // not a catalogue model: nothing known about its parts
+          // A slicer's full name of one of ours ("Snapmaker U1 (0.4 nozzle)") is still that printer.
+          const ours = PC && PC.byModelName(nm);
+          if (ours) draft.catalogId = ours.id; else delete draft.catalogId;   // not a catalogue model: nothing known about its parts
           renderMachineAccessories(modal, draft);
           if (window.hubAPI?.orcaMachineInfo) {
             try {
@@ -1987,7 +1988,7 @@ function openMachineEditor(machineId = null) {
         });
       }
       // Nozzle field listeners (Feature 4)
-      modal.querySelector('#machNozzleDiameter')?.addEventListener('input', e => { draft.nozzleDiameter = parseFloat(e.target.value) || null; });
+      modal.querySelector('#machNozzleDiameter')?.addEventListener('input', e => { draft.nozzleDiameter = parseFloat(e.target.value) || null; MachineEdit.sayNozzle(draft, draft.nozzleDiameter); });
       modal.querySelector('#machExtruderType')?.addEventListener('input', e => { draft.extruderType = e.target.value; });
       modal.querySelector('#machNozzleMaterial')?.addEventListener('change', e => {
         draft.nozzle.material = e.target.value;

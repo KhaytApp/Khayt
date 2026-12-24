@@ -62,6 +62,24 @@
   }
 
   /**
+   * THE NOZZLE SIZE A PERSON SAID (Dev Hub, Dec 24 2026; test/fixtures/printer-nozzle-vectors.json, shared
+   * with the Mac). A stored 0.4 is what picking a model fills in, so Khayt doesn't slice by it. Once a person
+   * has said the size it counts, for that model: another model asks again. `sayNozzle` MUTATES the machine.
+   */
+  const modelOf = (m) => trim(m && (m.printerModelName || m.printerModel));
+  function sayNozzle(machine, size) {
+    const n = Math.round(num(size, 0) * 100) / 100;
+    if (!(n > 0 && n <= 5)) { delete machine.nozzleSaidFor; return machine; }
+    machine.nozzleDiameter = n;
+    if (modelOf(machine)) machine.nozzleSaidFor = modelOf(machine); else delete machine.nozzleSaidFor;
+    return machine;
+  }
+  function nozzleStated(machine) {
+    const m = machine || {};
+    return !!modelOf(m) && trim(m.nozzleSaidFor) === modelOf(m) && num(m.nozzleDiameter, 0) > 0;
+  }
+
+  /**
    * What picking a printer model fills in. MUTATES the machine.
    *
    * `entry` is `KhaytPrinterCatalog.toMachineSpecs(...)`.
@@ -83,15 +101,20 @@
     const m = machine;
     const s = entry || {};
     const c = ctx || {};
+    // The same model chosen again: what the shop has there stays (Dev Hub, Dec 24 2026). Its power goes into prices.
+    const again = !!trim(m.printerModelName) && trim(m.printerModelName).toLowerCase() === trim(name).toLowerCase();
+    const keep = (v) => again && num(v, 0) > 0;
+    const said = again && nozzleStated(m);
     m.printerModel = s.printerModel || name;
     m.printerModelName = name;
     if (s.vendor) m.vendor = s.vendor;
     if (s.bed) m.bed = s.bed;
-    if (s.maxColors) m.maxColors = s.maxColors;
-    if (s.powerDraw != null) m.powerDraw = s.powerDraw;
+    if (s.maxColors && !keep(m.maxColors)) m.maxColors = s.maxColors;
+    if (s.powerDraw != null && !keep(m.powerDraw)) m.powerDraw = s.powerDraw;
     // The model's name, only into an empty name field.
     if (!trim(m.name)) m.name = name;
-    if (s.nozzleDiameter) m.nozzleDiameter = s.nozzleDiameter;
+    if (s.nozzleDiameter && !said) m.nozzleDiameter = s.nozzleDiameter;
+    if (said) m.nozzleSaidFor = modelOf(m);
     if (s.extruderType) m.extruderType = s.extruderType;
     if (s.nozzle && s.nozzle.material) {
       m.nozzle = Object.assign({ installedAt: '', gramsAtInstall: 0 }, m.nozzle,
@@ -167,6 +190,8 @@
     }
     if (has('vendor')) m.vendor = trim(i.vendor) || undefined;
     if (has('nozzleDiameter')) m.nozzleDiameter = num(i.nozzleDiameter, 0) || null;
+    // `nozzleSaid`: a person typed it or answered the question, so it counts even at 0.4.
+    if (i.nozzleSaid === true) sayNozzle(m, m.nozzleDiameter);
     if (has('extruderType')) m.extruderType = trim(i.extruderType) || null;
     if (has('powerDraw')) m.powerDraw = num(i.powerDraw, 0) || null;
     if (has('maxColors')) m.maxColors = Math.max(1, Math.round(num(i.maxColors, 1)));
@@ -433,7 +458,7 @@
     return true;
   }
 
-  const api = { COLORS, newMachine, applySpecs, specsLine, applyEdit, machineIdentity, sameMachine, keepBedClear };
+  const api = { COLORS, newMachine, sayNozzle, nozzleStated, applySpecs, specsLine, applyEdit, machineIdentity, sameMachine, keepBedClear };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytMachineEdit = api;
 

@@ -72,7 +72,13 @@
     };
   }
 
-  const api = { readStatus };
+  /** The nozzle size its `/api/v1/info` gives, as a list in millimetres; empty when it says none. */
+  function nozzlesOf(info) {
+    const n = Math.round(Number(info && info.nozzle_diameter) * 100) / 100;
+    return n > 0 && n <= 5 ? [n] : [];
+  }
+
+  const api = { nozzlesOf, readStatus };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytPrusalink = api;
 

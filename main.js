@@ -1861,12 +1861,13 @@ function sliceTarget(bare, modelPath, outDir) {
  * its model, which Edit printer offers from the slicer's own printer list
  * (hub:orca-printers). A model the slicer has no preset by is no slice.
  */
-function jobPrinterOf(machine) {
+function jobPrinterOf(machine, seen) {
   const m = machine && typeof machine === 'object' ? machine : null;
   const n = m && (m.printerModel || m.printerModelName);
   if (typeof n !== 'string' || !n.trim()) return undefined;
   // And its nozzle, as far as Khayt knows it (lib/slicer-presets.js nozzleSize).
-  return Object.assign({ name: n.trim() }, slicerPresets.nozzleSize({ name: n, stored: m.nozzleDiameter }));
+  return Object.assign({ name: n.trim() }, slicerPresets.nozzleSize({ reported: seen && seen.nozzleMm, name: n, stored: m.nozzleDiameter,
+    stated: require('./lib/machine-edit.js').nozzleStated(m) }));
 }
 
 /** PrusaSlicer or its kin, given a model with no Prusa settings, and none in the shop's own arguments. */
@@ -2514,11 +2515,12 @@ async function projectHeld(source, machine, sure) {
  * reports nothing, and when it cannot be reached (the send then fails, or its
  * checks say the heads were not reported).
  */
-async function headsFor(machine, material, choice) {
+async function headsFor(machine, material, choice, seen) {
   if (!machine || !machine.printerApi || !machine.printerApi.type) return null;
   let status = null;
-  try { status = await fetchPrinterStatus(machine); } catch (_) { status = null; }
+  try { status = await fetchPrinterStatus(machine, { nozzle: !!seen }); } catch (_) { status = null; }
   if (!status || status.ok === false) return null;
+  if (seen) seen.nozzleMm = status.nozzleMm;   // what the printer says is in it, for jobPrinterOf
   const t = require('./lib/head-map').target(status);
   const c = choice && typeof choice === 'object' ? choice : {};
   return t ? Object.assign(t, { material: typeof material === 'string' && material.trim() ? material.trim() : undefined,
@@ -2561,11 +2563,12 @@ ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, 
     if (!own) return { ok: false, error: 'connection_unsaved' };
     const held = await projectHeld(source, own, sure);
     if (held) return held;
-    const heads = await headsFor(machine, material, { substitutes });
+    const seen = {};
+    const heads = await headsFor(machine, material, { substitutes }, seen);
     let headFacts = null;
     try { headFacts = await readHeadFacts(source); } catch (_) { headFacts = { settingsXml: null, painted: true, objectIds: ['1'] }; }
     const asked = Object.assign({ loaded: [], count: 0, material, substitutes: cleanSubstitutes(substitutes) }, heads || {}, { planOnly: true });
-    const r = bareModelPresets(slicerPath, args, source, null, jobPrinterOf(own), asked, headFacts);
+    const r = bareModelPresets(slicerPath, args, source, null, jobPrinterOf(own, seen), asked, headFacts);
     return Object.assign({ ok: true, name: path.basename(source), headsReported: !!heads }, r || {});
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
@@ -2584,7 +2587,9 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     if (held) return held;
     // The machine it is sent to names the printer to slice for, when its model
     // is a slicer printer (lib/slicer-presets.js printerFor, #2776).
-    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, material, jobPrinter: jobPrinterOf(own), heads: await headsFor(machine, material, { chosen, substitutes }) });
+    const seen = {};
+    const heads = await headsFor(machine, material, { chosen, substitutes }, seen);
+    const r = await runSlice({ send: true, modelPath: source, slicerPath, args, material, jobPrinter: jobPrinterOf(own, seen), heads });
     if (!r.ok) return r;
     outDir = r.outDir;
     // The picture a headless slice leaves out, from the project's own plate
@@ -7715,7 +7720,7 @@ function stockOptsFor(machine) {
   };
 }
 
-async function fetchPrinterStatus(machine) {
+async function fetchPrinterStatus(machine, want) {
   machine = machineSecrets.fill(machine);  // the window holds the mask (lib/main/machine-secrets.js)
   if (machineSecrets.unsaved(machine)) return { ok: false, error: 'connection_unsaved' };
   const { type, host, port, apiKey, accessCode, printerSlug, serial } = machine.printerApi || {};
@@ -7877,12 +7882,15 @@ async function fetchPrinterStatus(machine) {
     // That second request is allowed to fail: it answers 204 No Content when
     // nothing is printing, and a missing name must not cost us the temperatures
     // and progress the first request did return.
-    const [data, jobData] = await Promise.all([
+    // Its nozzle size is on a third, asked only for a slice.
+    const [data, jobData, info] = await Promise.all([
       get('/api/v1/status'),
       get('/api/v1/job').catch(() => null),
+      want && want.nozzle ? get('/api/v1/info').catch(() => null) : null,
     ]);
     return {
       ...prusalink.readStatus(data, jobData),
+      ...(info ? { nozzleMm: prusalink.nozzlesOf(info) } : {}),
       actuals: extractActuals('prusalink', data, stockOptsFor(machine)),
     };
   }

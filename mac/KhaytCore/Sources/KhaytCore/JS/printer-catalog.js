@@ -230,7 +230,16 @@ function toMachineSpecs(entry) {
   };
 }
 
-const api = { list, get, search, displayName, toMachineSpecs, stockColorsOf, PRINTERS };
+/**
+ * The catalogue's printer a model name means: its own name, or a slicer's full one, which adds the nozzle
+ * ("Snapmaker U1 (0.4 nozzle)"). Exact otherwise; null when it is none of ours (Dev Hub, Dec 24 2026).
+ */
+function byModelName(name) {
+  const same = (n) => { const k = String(n || '').trim().toLowerCase(); return k ? list().find((p) => p && String(p.name || '').toLowerCase() === k) || null : null; };
+  return same(name) || same(String(name || '').replace(/[\s(]+\d+(?:\.\d+)?\s*(?:mm\s*)?nozzle\s*\)?\s*$/i, ''));
+}
+
+const api = { byModelName, list, get, search, displayName, toMachineSpecs, stockColorsOf, PRINTERS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof globalThis !== 'undefined') globalThis.KhaytPrinterCatalog = api;
 })();

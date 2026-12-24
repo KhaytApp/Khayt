@@ -46,7 +46,7 @@ test('main: exactly three handlers upload to a printer, and each uploads only a 
   for (const name of ['hub:slice-plan', 'hub:slice-for-send']) {
     const body = handlerBody(main, name);
     assert.match(body, /const own = machineSecrets\.record\(machine\);\s*if \(!own\) return \{ ok: false, error: 'connection_unsaved' \};\s*const held = await projectHeld\(source, own, sure\);/, name);
-    assert.match(body, /jobPrinterOf\(own\)/, name);
+    assert.match(body, /jobPrinterOf\(own, seen\)/, name);
   }
 });
 

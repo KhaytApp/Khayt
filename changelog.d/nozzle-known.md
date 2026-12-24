@@ -1,0 +1,2 @@
+- **Khayt uses the nozzle size that the printer reports.** When it slices for a printer that is connected through PrusaLink and says which nozzle it has, Khayt picks the matching profile. A size you type in **Edit Printer** counts too, also 0.4 mm.
+- Choosing the same printer model again no longer replaces the power draw and number of colours you set. Choosing your slicer's full name, such as “Snapmaker U1 (0.4 nozzle)”, keeps what Khayt knows about that printer.
