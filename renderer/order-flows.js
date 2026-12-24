@@ -1197,6 +1197,8 @@ async function deleteLog(id) {
   }
   const ok = await confirmModal(`${id} — ${t('common.delete')}?`, { danger: true });
   if (!ok) return;
+  const kept = await answersBeforeDelete([order]);   // an approval or payment nobody here has seen
+  if (kept.size) { saidKept(kept, true); return; }
   const book = { printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger };
   const out = R.deleteOrders(book, [id]);
   if (!out.deleted.length) return;

@@ -530,6 +530,8 @@ async function rejectQuote(orderId) {
   }
   const ok = await confirmModal(t('quote.reject_q'), { danger: true });
   if (!ok) return;
+  const kept = await answersBeforeDelete([order]);
+  if (kept.size) { saidKept(kept, true); return; }
   // The same delete as deleteLog: the quote goes, and anything booked to it
   // (an expense, time, waste) stays with its link cleared; Undo relinks it.
   const out = R.deleteOrders({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger }, [orderId]);

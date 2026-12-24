@@ -7555,15 +7555,18 @@ async function pruneArchivedOrders() {
     { danger: true },
   );
   if (!ok) return;
-  const removed = new Set(archived.map((o) => o.id));
+  // Bed Ready has no customer pages. A job whose customer has just approved or paid stays, and is counted.
+  const kept = typeof answersBeforeDelete === 'function' ? await answersBeforeDelete(archived) : new Map();
+  const removed = new Set(archived.map((o) => o.id).filter((id) => !kept.has(id)));
   const gone = printLog.filter((o) => removed.has(o.id));
   printLog = printLog.filter((o) => !removed.has(o.id));
   saveAll();
-  if (typeof takeDownDeletedPages === 'function') takeDownDeletedPages(gone);   // Bed Ready has no customer pages
+  if (typeof takeDownDeletedPages === 'function') takeDownDeletedPages(gone);
   if (typeof renderLogs === 'function') renderLogs();
   if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof renderStorageUsage === 'function') renderStorageUsage();
-  toast((t('prune.done') || 'Removed {n} archived order(s).').replace('{n}', archived.length), 'success');
+  toast((t('prune.done') || 'Removed {n} archived order(s).').replace('{n}', gone.length), 'success');
+  if (kept.size) saidKept(kept);
 }
 
 

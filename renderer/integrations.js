@@ -1737,7 +1737,7 @@ async function publishOrderToCloudPortal(orderId) {
  * look (portal-watch.js) alike.
  *
  * `opts.quiet`: the automatic look says only what changed (a toast for an
- * advanced quote). `opts.mayMove`: false leaves an approved quote for the
+ * advanced quote; not even that with `opts.told`, whose caller says it). `opts.mayMove`: false leaves an approved quote for the
  * person who may move jobs. Returns `responseFor`'s answer plus `advanced`.
  */
 function applyPortalResponse(order, items, pubToken, opts) {
@@ -1750,12 +1750,69 @@ function applyPortalResponse(order, items, pubToken, opts) {
   if (said.advance && o.mayMove !== false && typeof updateStatus === 'function') {
     updateStatus(order.id, 'pending', { auto: o.quiet === true });
     advanced = order.status === 'pending';
-    if (advanced && o.quiet) {
+    if (advanced && o.quiet && !o.told) {
       const ref = order.project || (typeof jobRef === 'function' ? jobRef(order) : order.id);
       toast(`${t('cloud.portal_approved_advanced')} · ${ref}`, 'success', 8000);
     }
   }
   return { ...said, advanced };
+}
+
+/**
+ * BEFORE PUBLISHED JOBS ARE DELETED (Dev Hub, Dec 24): one look at their pages for an answer this computer
+ * has not seen. Taking a page down also deletes what the customer did on it, so an approval or a payment
+ * given since the last look went with it. What is found is taken in as any answer is, and the job stays.
+ *
+ * → Map of job id to 'approved' | 'paid', the jobs to keep. Empty when there is nothing new, and when the
+ * cloud can't be asked or doesn't answer in time: then the delete goes on as it does without internet.
+ * Seen counts per answer, so a second delete goes through; an approval that moved the job on, and a payment
+ * on it, are the delete rule's own matter from then on.
+ */
+const ANSWER_WAIT_MS = 5000;
+const _answersSaid = new Set();
+async function answersBeforeDelete(orders) {
+  const kept = new Map();
+  if (typeof KhaytPortalOwner === 'undefined' || !window.hubAPI?.cloudPublishedList) return kept;
+  const c = settings.cloud || {};
+  if (!(c.enabled && c.shopId)) return kept;
+  const asked = (orders || []).filter((o) => o && o.id && o.trackingToken && o.cloudPublished === true)
+    .map((o) => ({ id: o.id, token: String(o.trackingToken), wasQuote: o.status === 'quote', notes: Array.isArray(o.portalPayments) ? o.portalPayments.length : 0 }));
+  if (!asked.length) return kept;
+  const slow = setTimeout(() => toast(t('cloud.portal_checking'), 'info', 3000), 700);
+  let over;
+  const lst = await Promise.race([
+    Promise.resolve().then(() => window.hubAPI.cloudPublishedList({ url: c.url, shopId: c.shopId, token: c.token })).catch(() => null),
+    new Promise((done) => { over = setTimeout(() => done(null), ANSWER_WAIT_MS); }),
+  ]);
+  clearTimeout(slow); clearTimeout(over);
+  if (!lst || !lst.ok) return kept;
+  const ctx = { settings, clients, orders: printLog, today: localDateStr() };
+  const mayMove = typeof operatorCan !== 'function' || operatorCan('orders', 'edit');
+  for (const a of asked) {
+    // The job as it is now: a merge, or the automatic look, may have changed it while we waited.
+    const order = printLog.find((o) => o && o.id === a.id);
+    if (!order || String(order.trackingToken) !== a.token) continue;
+    const item = (Array.isArray(lst.items) ? lst.items : []).find((x) => x && String(x.token) === a.token);
+    if (!item) continue;
+    const pay = KhaytPortalOwner.portalPaymentQuestion(lst.items, a.token, order, ctx);
+    const paid = pay.ask || pay.outcome === 'record' || pay.outcome === 'no_amount'
+      || (Array.isArray(order.portalPayments) ? order.portalPayments.length : 0) > a.notes;
+    const said = KhaytPortalOwner.responseFor(lst.items, a.token, order, ctx);
+    const key = `${a.token}|${(item.action && item.action.at) || ''}`;
+    const approved = a.wasQuote && said.response === 'approved' && !said.stale && !_answersSaid.has(key);
+    if (!paid && !approved) continue;
+    if (approved) _answersSaid.add(key);
+    kept.set(a.id, paid ? 'paid' : 'approved');
+    applyPortalResponse(order, lst.items, a.token, { quiet: true, told: true, mayMove });
+  }
+  return kept;
+}
+/** What the shop is told about jobs that stayed: the answer itself for one, a count for several. */
+function saidKept(kept, one) {
+  if (!kept.size) return;
+  const text = one ? t([...kept.values()][0] === 'paid' ? 'oe.just_paid' : 'oe.just_approved') : countPhrase('oe.kept_answered', kept.size);
+  toast(text, 'warning', 12000);
+  renderLogs(); renderKanban();
 }
 
 /**
@@ -1918,10 +1975,16 @@ async function openQuoteApprovalLinkModal(orderId) {
 async function clearAllLogs() {
   const ok = await confirmModal(t('log.clear_q'), { danger: true });
   if (!ok) return;
-  printLog = [];
+  const asked = new Set(printLog.map((o) => o && o.id));
+  const kept = await answersBeforeDelete(printLog);
+  // A job that came in while the cloud was asked is not one the shop said to clear.
+  const stays = (o) => !!o && (kept.has(o.id) || !asked.has(o.id));
+  const gone = printLog.filter((o) => !stays(o));
+  printLog = printLog.filter(stays);
   saveAll();
+  takeDownDeletedPages(gone);
   renderLogs(); renderKanban(); renderAnalytics();
-  toast(t('log.cleared'), 'success');
+  if (kept.size) saidKept(kept); else toast(t('log.cleared'), 'success');
 }
 
 const CARRIER_TRACKING_URLS = {
@@ -3381,6 +3444,8 @@ function trackShipment(trackingNumber, carrier) {
     openPortalMessages,
     openQuoteApprovalLinkModal,
     clearAllLogs,
+    answersBeforeDelete,
+    saidKept,
     sendTelegramForOrder,
     checkTelegramLowStock,
     dispatchPrinterAlerts,

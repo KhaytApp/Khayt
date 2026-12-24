@@ -28,7 +28,7 @@ function shop({ orders, disk = {}, cloud, answer = async () => ({ ok: true }) })
     hubAPI: { cloudUnpublish: async (o) => { asked.push(plain(o)); return answer(o); } },
     saves: 0, saveAll() { w.saves += 1; }, confirmModal: async () => true, t: (k) => k,
     toast: (m, kind, ms, o) => { said.push(m); if (o && o.undo) undo.push(o.undo); },
-    downloadBlob: () => {}, Blob: class {}, updateStatus: () => {},
+    downloadBlob: () => {}, Blob: class {}, updateStatus: () => {}, answersBeforeDelete: async () => new Map(), saidKept: () => {},
   };
   for (const f of ['renderKanban', 'renderLogs', 'renderAnalytics', 'renderPortfolio', 'renderDashboard', 'renderStorageUsage']) w[f] = () => {};
   w.window = w;
@@ -141,4 +141,104 @@ test('an unreadable list is no list', async () => {
     await s.w.runPortalTakedowns();
     assert.deepEqual(s.asked, [], bad);
   }
+});
+
+/* ---- an answer the shop hasn't seen, looked for before the delete ---- */
+const PO = require('../lib/portal-owner.js');
+const intJs = read('renderer/integrations.js');
+const answers = intJs.slice(intJs.indexOf('const ANSWER_WAIT_MS'), intJs.indexOf('/**\n * The approvals that wait on the shop'));
+const APPROVED = { type: 'approve', at: '2026-12-24T10:00:00Z' };
+const PAID = { status: 'paid', amount: 20, reference: 'r1', at: '2026-12-24T10:00:00Z' };
+
+/** The same window with the cloud's list. `items` may be a function (what it answers, or how long it takes). */
+function asking(o, items, over = {}) {
+  const s = shop(o);
+  const { w } = s;
+  s.looks = 0; s.applied = [];
+  Object.assign(w, {
+    KhaytPortalOwner: PO, Map, Promise, clearTimeout, localDateStr: () => '2026-12-24',
+    setTimeout: (f, ms) => setTimeout(f, ms >= 5000 ? 20 : ms), countPhrase: (k, n) => `${k}:${n}`,
+    applyPortalResponse: (order, list, token, opts) => {
+      s.applied.push([order.id, plain(opts)]);
+      const said = PO.responseFor(list, token, order, {});
+      if (said.advance && opts.mayMove) order.status = 'pending';
+      const pay = list.find((x) => x.token === token).payment;
+      if (pay) order.portalPayments = [{ key: PO.portalPaymentQuestion(list, token, { ...order, portalPayments: [] }, {}) && 'k', amount: pay.amount }];
+    },
+  }, over);
+  w.hubAPI.cloudPublishedList = async () => { s.looks += 1; return typeof items === 'function' ? items(s) : { ok: true, items }; };
+  vm.runInContext(answers + cutFn(intJs, 'clearAllLogs'), w);
+  return s;
+}
+
+for (const how of ['deleteLog', 'rejectQuote']) {
+  test(`${how}: the customer has just approved: the quote stays, moves on, keeps its page, and the shop is told`, async () => {
+    const s = asking({ orders: [quote()] }, [{ token: 'tokQ1', action: APPROVED }]);
+    await s.w[how]('Q1'); await tick();
+    assert.equal(s.w.printLog[0].status, 'pending');
+    assert.deepEqual(s.asked, []);
+    assert.equal(s.said.at(-1), 'oe.just_approved');
+    assert.deepEqual(s.applied, [['Q1', { quiet: true, told: true, mayMove: true }]]);
+  });
+  test(`${how}: the customer has just paid: the job stays`, async () => {
+    const s = asking({ orders: [quote({ cloudDeposit: 20 })] }, [{ token: 'tokQ1', payment: PAID }]);
+    await s.w[how]('Q1'); await tick();
+    assert.equal(s.w.printLog.length, 1);
+    assert.equal(s.said.at(-1), 'oe.just_paid');
+    assert.deepEqual(s.asked, []);
+  });
+  for (const [why, items] of [
+    ['nothing new', [{ token: 'tokQ1', action: null }]], ['a decline', [{ token: 'tokQ1', action: { type: 'reject' } }]],
+    ['an approval of an earlier price', [{ token: 'tokQ1', action: null, lapsedAction: APPROVED, actionStale: true }]],
+    ['another job\'s approval', [{ token: 'other', action: APPROVED }]],
+    ['offline', () => ({ ok: false, error: 'offline' })], ['a thrown error', () => { throw new Error('x'); }],
+    ['no answer in time', () => new Promise(() => {})], ['no list', () => ({ ok: true })],
+  ]) test(`${how}: ${why}: deleted as before, page down`, async () => {
+    const s = asking({ orders: [quote()] }, items);
+    await s.w[how]('Q1'); await tick();
+    assert.equal(s.w.printLog.length, 0);
+    assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokQ1']);
+    assert.deepEqual(s.applied, []);
+  });
+}
+test('someone who may not move jobs is told once; the second delete goes through', async () => {
+  const s = asking({ orders: [quote()] }, [{ token: 'tokQ1', action: APPROVED }], { operatorCan: () => false });
+  await s.w.deleteLog('Q1');
+  assert.equal(s.w.printLog[0].status, 'quote');
+  await s.w.deleteLog('Q1');
+  assert.equal(s.w.printLog.length, 0);
+});
+test('the automatic look takes the answer in while this one waits: the job stays all the same', async () => {
+  const s = asking({ orders: [quote()] }, (x) => { x.w.printLog[0].status = 'pending'; return { ok: true, items: [{ token: 'tokQ1', action: APPROVED }] }; });
+  await s.w.deleteLog('Q1');
+  assert.equal(s.w.printLog.length, 1);
+  assert.equal(s.said.at(-1), 'oe.just_approved');
+  const p = asking({ orders: [quote()] }, (x) => { x.w.printLog[0].portalPayments = [{ key: 'k' }]; return { ok: true, items: [{ token: 'tokQ1' }] }; });
+  await p.w.deleteLog('Q1');
+  assert.equal(p.said.at(-1), 'oe.just_paid');
+});
+test('no page, or not signed in: the cloud is not asked', async () => {
+  const none = asking({ orders: [quote({ cloudPublished: false })] }, []);
+  await none.w.deleteLog('Q1');
+  const out = asking({ orders: [quote()], cloud: { enabled: false, url: 'https://c', shopId: 's1' } }, []);
+  await out.w.deleteLog('Q1');
+  assert.deepEqual([none.looks, out.looks, none.w.printLog.length, out.w.printLog.length], [0, 0, 0, 0]);
+});
+for (const how of ['pruneArchivedOrders', 'clearAllLogs']) {
+  test(`${how}: one look for all; the answered jobs stay and are counted, the other pages come down`, async () => {
+    const list = ['A', 'B', 'C', 'D'].map((id) => quote({ id, archived: true, trackingToken: 'tok' + id }));
+    const s = asking({ orders: list }, [{ token: 'tokA', action: APPROVED }, { token: 'tokB', payment: PAID }, { token: 'tokC' }]);
+    await s.w[how](); for (let i = 0; i < 6; i++) await tick();
+    assert.equal(s.looks, 1);
+    assert.deepEqual(s.w.printLog.map((o) => o.id), ['A', 'B']);
+    assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokC', 'tokD']);
+    assert.equal(s.said.at(-1), 'oe.kept_answered:2');
+  });
+}
+test('"Clear all" takes every page down, and leaves a job that came in meanwhile', async () => {
+  const s = asking({ orders: [quote()] }, (x) => { x.w.printLog.push(quote({ id: 'NEW', trackingToken: 'tokN' })); return { ok: true, items: [] }; });
+  await s.w.clearAllLogs(); await tick();
+  assert.deepEqual(s.w.printLog.map((o) => o.id), ['NEW']);
+  assert.deepEqual(s.asked.map((a) => a.pubToken), ['tokQ1']);
+  assert.equal(s.said.at(-1), 'log.cleared');
 });
