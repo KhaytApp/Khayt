@@ -1858,6 +1858,24 @@ function prusaBareDefaults(p, slicerPath, args) {
   return !/\.3mf$/i.test(p) || !require('./lib/zip-read').listEntries(fs.readFileSync(p)).some((e) => /(^|\/)Metadata\/Slic3r_PE\.config$/i.test(e.name));
 }
 
+/** Why this isn't sliced for a Bambu Lab printer (lib/slicer-project.js bambuSliceStop): null, 'model' or 'project'. */
+function bambuStop(modelPath, slicerPath, args, bare, jobPrinter) {
+  const SlicerProject = require('./lib/slicer-project.js');
+  const m = (bare && bare.flat && bare.flat.machine) || {};
+  const q = { slicerPath, args, printers: [m.name, m.printer_model, jobPrinter], needsSettings: true, application: '' };
+  if (!SlicerProject.bambuSliceStop(q)) return null;   // no Bambu, and not Bambu Studio
+  if (/\.3mf$/i.test(modelPath)) try {
+    const ZipRead = require('./lib/zip-read');
+    const buf = fs.readFileSync(modelPath);
+    const listed = ZipRead.listEntries(buf);
+    const config = require('./lib/main/orca-project.js').readProjectConfig(buf, listed);
+    q.needsSettings = !config || slicerPresets.needsPresets(modelPath, listed.map((e) => e.name), config);
+    const model = listed.find((e) => /^\/?3D\/3dmodel\.model$/i.test(e.name));
+    if (!q.needsSettings && model) q.application = (/<metadata\s+name="Application"[^>]*>([^<]*)</.exec(ZipRead.readEntry(buf, model).subarray(0, 65536).toString('utf8')) || [])[1] || '';
+  } catch (_) { q.needsSettings = true; }   // not read: nobody knows whose settings it has
+  return SlicerProject.bambuSliceStop(q);
+}
+
 /** What is wrong with the start code of the project the slicer is about to get (lib/slicer-project.js startCodeProblem). */
 function projectStartCode(p, slicerPath, args) {
   const family = slicerFamily(slicerPath);
@@ -1923,6 +1941,14 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   if (bare && (bare.code === 'packed-profiles' || bare.stop)) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     return { ok: false, error: bare.error, said: [bare.key ? { key: bare.key, params: bare.params || {} } : { text: bare.error }] };
+  }
+  // For a Bambu, only a project Bambu Studio saved itself. Before anything is written or run.
+  const bambuWhy = bambuStop(modelPath, slicerPath, args, bare, jobPrinter);
+  if (bambuWhy) {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return bambuWhy === 'project'
+      ? { ok: false, error: 'Bambu Studio would ignore this project\'s settings, because another program saved it. Open it in Bambu Studio, choose your printer and slice it there.', said: [{ key: 'slicer.bambu_project' }] }
+      : { ok: false, error: 'Khayt can\'t slice this model for a Bambu Lab printer. Slice it in Bambu Studio.', said: [{ key: 'slicer.bambu_model' }] };
   }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).

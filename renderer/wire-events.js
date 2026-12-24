@@ -805,7 +805,10 @@ function wireEvents() {
         : null;
       const r = await window.hubAPI.slice({ modelPath, slicerPath: sl.path, args: sl.args, densityGPerCm3: density });
       if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
-      const g = r.filamentGrams != null ? Math.round(r.filamentGrams * 10) / 10 : null;
+      // No weight is no estimate: the old one stayed in its field beside the new time, and the
+      // message said "applied" (Dec 24 2026).
+      if (!(Number(r.filamentGrams) > 0)) { toast(t('slicer.no_weight'), 'error', 9000); return; }
+      const g = Math.round(r.filamentGrams * 10) / 10;
       const h = r.printTimeMins != null ? Math.round((r.printTimeMins / 60) * 100) / 100 : null;
       if (g != null) { const w = $('#printWeight'); if (w) { w.value = g; w.dispatchEvent(new Event('input', { bubbles: true })); } }
       if (h != null) { const tt = $('#printTime'); if (tt) { tt.value = h; tt.dispatchEvent(new Event('input', { bubbles: true })); } }
