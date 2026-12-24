@@ -204,7 +204,7 @@ function drawOther(lang, orders) {
   const over = {
     expenses: [], wasteLog: [], timeEntries: [], machines: [{ id: 'M1', name: 'U1' }], machMaintLog: [], locations: [{ id: 'L1', name: 'Riyadh' }], customRangeFrom: {}, customRangeTo: {},
     fmtMoney: (n) => (+n || 0).toFixed(2), fmtCount: String, safeCssColor: String, orderLocationId: () => '', orderOwedBase: () => 0, toast: () => {}, Blob: class { constructor(x) { saved.csv = x[0]; } }, downloadBlob: () => {}, KhaytPrinterSuccess: undefined,
-    document: { getElementById: (id) => (parts[id] = parts[id] || el()), documentElement: { getAttribute: () => 'ltr' } },
+    document: { getElementById: (id) => (parts[id] = parts[id] || el()), documentElement: { getAttribute: () => (lang === 'ar' ? 'rtl' : 'ltr') } },
     openFormModal: ({ onMount }) => onMount({ querySelector: (q) => (parts[q] = parts[q] || el()), querySelectorAll: () => [] }),
   };
   for (const g of ['KhaytKpi', 'KhaytKpiRows', 'KhaytLocationPl', 'KhaytMachinePL', 'KhaytPnlTrend', 'KhaytTax', 'KhaytDepreciation', 'KhaytDateRange', 'KhaytOrderMoney', 'KhaytCalculatorCost', 'KhaytExpenseBook']) { assert.ok(globalThis[g], g); over[g] = globalThis[g]; }
@@ -227,7 +227,22 @@ test('every other desktop report asks too: sign, sentence and named jobs, in Eng
   assert.ok([...s.margin.matchAll(/<text x="[\d.]+" y="([\d.-]+)"/g)].every((m) => +m[1] >= 10), 'no figure is cut off at the top');
   assert.equal(s.trend.includes('≈'), false, 'no cost of a job is in the revenue and expense bars');
   assert.match(s.csv, /"Cost of goods sold","-[\d.]+","Yes"/);
-  assert.match(text(drawOther('ar', V.input.orders).sites), /طلبات مكتملة قطع لم تُحفظ أسعار تكلفتها، فلا يُحسب منها إلا تكلفة المادة/);
+  assert.match(text(drawOther('ar', V.input.orders).sites), /طلبات مكتملة قطع لم تُحفظ كل أسعار تكلفتها، فلا يُحسب منها إلا تكلفة المادة/);
+});
+test('a machine counts only the jobs its line counts, and keeps the time and the cost of one without a price', () => {
+  const free = { id: 'U', machineId: 'M1', price: 0, priceToSet: true, printTime: 3, parts: [{ name: 'x', printWeight: 50 }] };
+  const run = (noteCtx) => globalThis.KhaytMachinePL.machineProfit({ machines: [{ id: 'M1', name: 'A' }], completed: [free], orders: [free], expenses: [{ orderId: 'U', amount: 7 }], days: 1, noteCtx },
+    { revenueOf: () => 0, partCostOf: () => 5 }).rows;
+  assert.deepEqual(run(undefined).map((r) => [r.jobs, r.hours, r.materialCost, r.linkedExpenses]), [[1, 3, 5, 7]]);
+  assert.deepEqual(run(V.ctx).map((r) => [r.jobs, r.hours, r.materialCost, r.linkedExpenses]), [[0, 3, 0, 7]], 'the machine ran and the bill was paid');
+  assert.ok(run(V.ctx).every((r) => !('ran' in r)));
+  assert.equal(V.asked.machines[0].jobs, V.asked.location.rows.reduce((n, r) => n + r.orders, 0), 'the machines and the sites count the same jobs');
+});
+test('the legend of the sites is beside the drawing, so no word lies on its square in Arabic', () => {
+  const h = drawOther('ar', V.input.orders).sites;
+  assert.match(h, /<\/svg><div class="an-loc-legend"/);
+  const svg = h.slice(h.indexOf('<svg'), h.indexOf('</svg>'));
+  assert.equal(svg.includes('an.location_') || /<text[^>]*>[^<]*(الإيرادات|صافي)/.test(svg), false);
 });
 test('with nothing to say they are as they were', () => {
   for (const [n, h] of Object.entries(drawOther('en', [V.input.orders[0]]))) { assert.equal(h.includes('≈'), false, n); assert.equal(h.includes('report-note'), false, n); }

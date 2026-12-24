@@ -2582,30 +2582,32 @@ function renderLocationPL() {
 
   // SVG grouped bar chart (revenue / net per location)
   const BAR_W = 28, GAP = 18, GRP = 2 * BAR_W + 6, H = 120, PAD = 36;
+  const rtl = document.documentElement.getAttribute('dir') === 'rtl';
   const svgW = rows.length * (GRP + GAP) + PAD * 2;
   const scale = v => H - Math.max(0, Math.min(H, (v / maxRev) * H));
 
   const bars = rows.map((r, i) => {
-    const x = PAD + i * (GRP + GAP);
+    // Arabic: the first place on the right, and revenue first in reading order, as the table below.
+    const x = rtl ? svgW - PAD - GRP - i * (GRP + GAP) : PAD + i * (GRP + GAP);
+    const revX = rtl ? x + BAR_W + 6 : x, netX = rtl ? x : x + BAR_W + 6;
     const revH = Math.max(1, (r.revenue / maxRev) * H);
     const netH = Math.max(1, (Math.max(0, r.net) / maxRev) * H);
     const netColor = r.net >= 0 ? '#22c55e' : '#ef4444';
     return `
-      <rect x="${x}" y="${H - revH}" width="${BAR_W}" height="${revH}" fill="#6366f1" opacity="0.85" rx="2">
+      <rect x="${revX}" y="${H - revH}" width="${BAR_W}" height="${revH}" fill="#6366f1" opacity="0.85" rx="2">
         <title>${escapeHtml(r.name)}: ${t('an.location_revenue')} ${cur}${fmtMoney(r.revenue)}</title>
       </rect>
-      <rect x="${x + BAR_W + 6}" y="${H - netH}" width="${BAR_W}" height="${netH}" fill="${netColor}" opacity="0.85" rx="2">
+      <rect x="${netX}" y="${H - netH}" width="${BAR_W}" height="${netH}" fill="${netColor}" opacity="0.85" rx="2">
         <title>${escapeHtml(r.name)}: ${t('an.location_profit')} ${approxText(cur + fmtMoney(r.net), r.estimated)}</title>
       </rect>
       <text x="${x + BAR_W + 3}" y="${H + 14}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${escapeHtml(r.name.slice(0,8))}</text>`;
   }).join('');
 
-  const legend = `<g transform="translate(${PAD},${H + 30})">
-    <rect width="10" height="10" fill="#6366f1" rx="1"/><text x="14" y="9" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${t('an.location_revenue')}</text>
-    <rect x="80" width="10" height="10" fill="#22c55e" rx="1"/><text x="94" y="9" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${t('an.location_profit')}</text>
-  </g>`;
+  // Beside the drawing, not in it: SVG text starts at its right edge in Arabic and lay over the squares.
+  const key = (color, word) => `<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:${color};"></span>${escapeHtml(word)}</span>`;
+  const legend = `<div class="an-loc-legend" style="display:flex;flex-wrap:wrap;gap:14px;margin-top:6px;font-size:var(--fs-meta, 12px);color:var(--text-muted);">${key('#6366f1', t('an.location_revenue'))}${key('#22c55e', t('an.location_profit'))}</div>`;
 
-  const chart = `<svg viewBox="0 0 ${svgW} ${H + 50}" style="width:100%;max-width:${svgW}px;overflow:visible;">${bars}${legend}</svg>`;
+  const chart = `<svg viewBox="0 0 ${svgW} ${H + 20}" style="width:100%;max-width:${svgW}px;overflow:visible;">${bars}</svg>${legend}`;
 
   // Summary table
   const tableRows = rows.map(r => {

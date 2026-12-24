@@ -1377,7 +1377,7 @@
   "machines": [
    {
     "machineId": "__none__",
-    "jobs": 6,
+    "jobs": 5,
     "revenue": 520,
     "materialCost": 63.9335,
     "estimated": true
