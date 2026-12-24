@@ -183,7 +183,9 @@ extension BookReader {
             } else {
                 qrProblem = words["inv.qr_failed"] ?? "inv.qr_failed"
             }
-            if let qr = answer?.keep, qr != .null, Self.keepsQr(settings: settings, wholeClients: holdsAll("clients")) {
+            // Not kept by a phone that holds only some of the customers: one it
+            // lacks may be who says the job's currency.
+            if let qr = answer?.keep, qr != .null, holdsAll("clients") {
                 keep = InvoiceQrKeep(order: order, qr: qr)
             }
         }
@@ -279,15 +281,6 @@ extension BookReader {
             .replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return (cleaned.isEmpty ? "invoice" : cleaned) + ".pdf"
-    }
-
-    /// May the QR this phone drew be kept on the job? Not when the phone holds
-    /// only some of the customers: one it lacks may be who says the job's
-    /// currency. Nor in a shop on ZATCA Phase 2, whose QR is signed anew at
-    /// every print (the desktop keeps none there either).
-    nonisolated static func keepsQr(settings: [String: JSONValue], wholeClients: Bool) -> Bool {
-        if case .object(let phase2)? = settings["zatcaPhase2"], truthy(phase2["enabled"]) { return false }
-        return wholeClients
     }
 
     /// Two decimals, the way an invoice states money.

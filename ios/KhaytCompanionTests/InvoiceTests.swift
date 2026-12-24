@@ -170,11 +170,10 @@ final class InvoiceTests: XCTestCase {
     /// drawn again though the job's rate changed since, and never written over
     /// a job that changed meanwhile.
     func testTheTaxQrIsKeptOnTheJobAndDrawnAgain() async throws {
-        func shop(_ more: [String: JSONValue], phase2: Bool = false) throws -> BookReader {
-            try reader { store in
+        func shop(_ more: [String: JSONValue], scope: BookScope.Taken? = SampleShop.scope()) throws -> BookReader {
+            try reader(scope: scope) { store in
                 guard case .object(var s)? = store["settings"] else { return }
                 s["enableZatca"] = .bool(true); s["vat"] = .string("300000000000003"); s["currency"] = .string("SAR")
-                if phase2 { s["zatcaPhase2"] = .object(["enabled": .bool(true)]) }
                 store["settings"] = .object(s)
                 self.addOrder(&store, ["id": .string("S-4101"), "status": .string("completed"),
                                        "invoiceNumber": .string("INV-2026-0101"), "currency": .string("EUR"),
@@ -219,10 +218,13 @@ final class InvoiceTests: XCTestCase {
         let changed = try await job(other)
         XCTAssertNil(changed["invoiceQr"])
 
-        // Phase 2 signs its own at every print: none kept.
-        let signed = try await draw(try shop([:], phase2: true))
-        XCTAssertNil(signed.keep)
-        XCTAssertNotNil(image(signed.html))
+        // Only some of the customers here: drawn, not kept.
+        let base = SampleShop.scope()
+        var held = base.collections
+        held["clients"] = .init(whole: false, sent: 1, available: 900)
+        let part = try await draw(try shop([:], scope: .init(collections: held, omitted: base.omitted, takenAt: base.takenAt)))
+        XCTAssertNil(part.keep)
+        XCTAssertNotNil(image(part.html))
     }
 
     func testAPartialHistoryPrintsNoLoyaltyBadge() async throws {
