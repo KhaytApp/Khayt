@@ -4978,7 +4978,7 @@ extension Shop {
             // rule, and silently until now. Only what was REPLACED is kept
             // here: a delete made on the phone is the phone's to make.
             var after = folded.store
-            // The phone's copy of a model does not hold what this Mac read out of its file.
+            // The phone's copy holds neither what this Mac read out of a model's file nor Meta's reports.
             ModelReadings.keep(from: before, in: &after)
             losses = SyncLosses.compute(before: before, after: after, conflicts: folded.conflicts)
                 .filter { $0.kind == .replaced }

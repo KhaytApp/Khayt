@@ -9,6 +9,8 @@ import Foundation
 /// version, and a difference in nothing else is no loss.
 ///
 /// Everything not named here is a person's, a field nobody has heard of too.
+///
+/// The same for what Meta reports about a WhatsApp message on a customer's log (`DeliveryReports`).
 public enum ModelReadings {
     public typealias Record = [String: JSONValue]
 
@@ -23,7 +25,22 @@ public enum ModelReadings {
     /// another main file changes them too, and then `files`, `sourceFile` or `activeVersionId` say so.
     static let figures: Set<String> = ["printTimeMins", "filamentGrams", "filamentType"]
     static let inParsed: Set<String> = figures.union(["platesRead", "plateScan", "plates", "filaments", "slicer",
-                                                      "triangleCount", "volumeMm3", "bbox"])
+                                                      "triangleCount", "volumeMm3", "bbox",
+                                                      // Where the figures came from, and the slicer's own price
+                                                      // for the filament, all out of the file (lib/model-intake.js).
+                                                      "source", "exact", "filamentCost"])
+    /// Which file the readings are of, besides its content: the desktop keeps `contentHash` when another file
+    /// or version becomes the main one, and clears the readings.
+    static let which = ["files", "sourceFile", "activeVersionId"]
+
+    /// Do two copies of a record differ in nothing but what Khayt or Meta noted on it?
+    public static func only(_ a: Record, _ b: Record, in collection: String) -> Bool {
+        switch collection {
+        case "printFiles": only(a, b)
+        case "clients": DeliveryReports.only(a, b)
+        default: false
+        }
+    }
 
     /// Do two copies of a library model differ in nothing but these?
     public static func only(_ a: Record, _ b: Record) -> Bool {
@@ -69,15 +86,20 @@ public enum ModelReadings {
 
     /// The same for a whole book after a merge.
     public static func keep(from before: Record, in after: inout Record) {
-        guard case .array(let was)? = before["printFiles"], case .array(var rows)? = after["printFiles"], was != rows else { return }
+        keep("printFiles", from: before, in: &after) { kept($0, on: $1) }
+        keep("clients", from: before, in: &after) { DeliveryReports.kept($0, on: $1) }
+    }
+
+    private static func keep(_ collection: String, from before: Record, in after: inout Record, _ kept: (Record, Record) -> Record) {
+        guard case .array(let was)? = before[collection], case .array(var rows)? = after[collection], was != rows else { return }
         var mine: [String: Record] = [:]
         for case .object(let r) in was { if case .string(let id)? = r["id"], mine[id] == nil { mine[id] = r } }
         for (i, row) in rows.enumerated() {
             guard case .object(let r) = row, case .string(let id)? = r["id"], let m = mine[id], m != r else { continue }
-            let next = kept(m, on: r)
+            let next = kept(m, r)
             if next != r { rows[i] = .object(next) }
         }
-        after["printFiles"] = .array(rows)
+        after[collection] = .array(rows)
     }
 
     // MARK: -
@@ -100,7 +122,7 @@ public enum ModelReadings {
     /// By content, never by name or place; not known is not the same.
     private static func sameFile(_ a: Record, _ b: Record) -> Bool {
         guard case .string(let x)? = a["contentHash"], !x.isEmpty else { return false }
-        return b["contentHash"] == .string(x)
+        return b["contentHash"] == .string(x) && which.allSatisfy { value(a[$0]) == value(b[$0]) }
     }
 
     private static func sameEdit(_ a: Record, _ b: Record) -> Bool {

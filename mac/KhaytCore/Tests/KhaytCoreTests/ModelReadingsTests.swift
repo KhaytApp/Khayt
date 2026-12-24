@@ -27,7 +27,9 @@ struct ModelReadingsTests {
         #expect(ModelReadings.shape == "geometryReader")
         #expect(ModelReadings.colours == ["colors", "swapCount", "swapsKnown", "coloursReader", "coloursUnreadBudget", "coloursUnreadFile"])
         #expect(ModelReadings.inParsed == ["platesRead", "plateScan", "plates", "filaments", "slicer", "printTimeMins",
-                                           "filamentGrams", "filamentType", "triangleCount", "volumeMm3", "bbox"])
+                                           "filamentGrams", "filamentType", "triangleCount", "volumeMm3", "bbox",
+                                           "source", "exact", "filamentCost"])
+        #expect(ModelReadings.which == ["files", "sourceFile", "activeVersionId"])
     }
 
     @Test("a difference in readings alone is nobody's; whatever a person sets is theirs, and so is a field nobody knows",
@@ -95,6 +97,28 @@ struct ModelReadingsTests {
         #expect(ModelReadings.kept(mine, on: newer)["colors"] == newer["colors"])
         let other = Self.model { $0["contentHash"] = .string("bb") }
         #expect(ModelReadings.kept(mine, on: other) == other.merging(["photoLookedFor": .string("x")]) { $1 })
+    }
+
+    @Test("a 3MF the desktop read, read again here: the reader's own marks are no edit and stay")
+    func desktopRead() {
+        let desktop = Self.model { Self.parsed(&$0) { $0["plateScan"] = .number(3) } }
+        let mine = Self.model { r in
+            Self.parsed(&r) { $0["plateScan"] = .number(3); $0["platesRead"] = .number(2); $0["source"] = .string("slicer")
+                              $0["exact"] = .bool(true); $0["filamentCost"] = .number(4) }
+        }
+        #expect(ModelReadings.only(mine, desktop))
+        #expect(ModelReadings.kept(mine, on: desktop) == mine)
+    }
+
+    @Test("another main file or version under the same content mark: the old file's readings are never put back",
+          arguments: ["files", "sourceFile", "activeVersionId"])
+    func anotherMainFile(field: String) {
+        let mine = Self.model { $0[field] = .string("the 3MF"); $0["coloursReader"] = .number(3)
+                                $0["colors"] = .array([.string("a"), .string("b")]) }
+        let now = Self.model { $0[field] = .string("the STL"); $0["colors"] = .array([]); $0["parsed"] = .object([:])
+                               $0["rev"] = .number(4) }
+        #expect(ModelReadings.kept(mine, on: now) == now)
+        #expect(!ModelReadings.only(mine, now))
     }
 
     @Test("two Macs with different readers settle, whichever goes first")

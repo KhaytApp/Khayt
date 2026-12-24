@@ -428,10 +428,10 @@ struct SyncLoss: Codable, Identifiable, Hashable {
         return BookRecords.rev(a) == BookRecords.rev(b)
     }
 
-    /// A model whose copies differ only in what Khayt read out of its file (`ModelReadings`).
+    /// Copies that differ only in what Khayt read out of a model's file or Meta reported (`ModelReadings`).
     var onlyReadings: Bool {
-        guard kind == .replaced, collection == "printFiles", case .object(let a) = record, case .object(let b)? = replacedBy else { return false }
-        return ModelReadings.only(a, b)
+        guard kind == .replaced, case .object(let a) = record, case .object(let b)? = replacedBy else { return false }
+        return ModelReadings.only(a, b, in: collection)
     }
 
     var id: String { kind.rawValue + ":" + collection + ":" + recordId + (key.map { "#" + $0 } ?? "") }
@@ -535,7 +535,7 @@ enum SyncLosses {
             let key = c + ":" + id
             guard !seen.contains(key), let mine = was[key], let theirs = now[key], mine != theirs else { continue }
             guard case .number(let myRev)? = mine["rev"], myRev > base else { continue }
-            guard c != "printFiles" || !ModelReadings.only(mine, theirs) else { continue }
+            guard !ModelReadings.only(mine, theirs, in: c) else { continue }
             out.append(SyncLoss(kind: .replaced, collection: c, recordId: id,
                                 record: .object(mine), replacedBy: .object(theirs)))
             seen.insert(key)

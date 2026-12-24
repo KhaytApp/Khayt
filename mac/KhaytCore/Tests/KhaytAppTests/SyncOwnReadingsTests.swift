@@ -85,6 +85,60 @@ extension SendMergesFirstTests {
         }
     }
 
+    @Test("models the desktop read, read again here, beside news from the cloud: nothing told")
+    func readByTheDesktop() async throws {
+        try await Self.bench({ book in
+            Self.library(20)(&book)
+            Self.eachModel(&book) { _, m in
+                m["parsed"] = .object(["printTimeMins": .number(60), "filamentGrams": .number(20), "plateScan": .number(3)])
+            }
+        }) { b in
+            let a = try await b.other()
+            a.edit("INV-2026-0043", Self.early, Self.note("news")); try await a.send()
+            try await StoreWriter.updateOffMain(.shipped, recordingDeletes: false) { root in
+                var figures: [String: [String: JSONValue]] = [:], ext: [String: String] = [:]
+                for i in 0..<20 {
+                    figures["PF-\(i)"] = ["printTimeMins": .number(60), "filamentGrams": .number(20), "source": .string("slicer"),
+                                          "filamentCost": .number(4)]
+                    ext["PF-\(i)"] = "3mf"
+                }
+                Shop.applySlicerFigures(figures, extOf: ext, to: &root)
+            }
+            let read = Self.models(await b.book)
+            #expect(await b.sync() == nil)
+            #expect(b.kept.isEmpty, "\(b.kept.count)")
+            #expect(Self.models(await b.book) == read)
+        }
+    }
+
+    @Test("WhatsApp reports on customers, beside news from the cloud: they stay, and nothing is told; a changed phone number is")
+    func whatsAppReports() async throws {
+        @Sendable func customers(_ status: String) -> JSONValue {
+            .array((0..<6).map { i in
+                .object(["id": .string("C-\(i)"), "name": .string("Customer \(i)"), "rev": .number(2), "updatedAt": .string(SendMergesFirstTests.made),
+                         "commLog": .array([.object(["messageId": .string("wamid.\(i)"), "text": .string("Ready"), "status": .string(status)])])])
+            })
+        }
+        try await Self.bench({ $0["clients"] = customers("sent") }) { b in
+            for round in 0..<2 {
+                let a = try await b.other()
+                a.edit("INV-2026-0043", Self.early, Self.note("news \(round)")); try await a.send()
+                try await StoreWriter.updateOffMain(.shipped, recordingDeletes: false) { $0["clients"] = customers("read") }
+                #expect(await b.sync() == nil)
+                #expect(b.kept.isEmpty, "\(b.kept.count)")
+                #expect(await b.book["clients"] == customers("read"))
+            }
+            let a = try await b.other()
+            if case .array(var rows)? = a.book["clients"], case .object(var c) = rows[3] {
+                c["phone"] = .string("+966500000000"); c["rev"] = .number(9); rows[3] = .object(c); a.book["clients"] = .array(rows)
+            }
+            try await a.send()
+            _ = try await StoreWriter.updateRecordOffMain(.shipped, collection: "clients", id: "C-3") { $0["name"] = .string("Sara") }
+            #expect(await b.sync() == nil)
+            #expect(b.kept.map(\.recordId) == ["C-3"])
+        }
+    }
+
     // MARK: - A desktop, by its own files
 
     /// The desktop as released: its files from `lib/`, or from the folder `KHAYT_DESKTOP_LIB` names.
@@ -163,6 +217,7 @@ extension SendMergesFirstTests {
             }
             #expect(await b.sync() == nil)
             #expect(b.kept.map(\.recordId) == ["PF-7"])
+            #expect(b.shop.syncLossNotice?.losses.map(\.recordId) == ["PF-7"], "kept on disk, and said at once")
         }
     }
 

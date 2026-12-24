@@ -66,8 +66,12 @@ extension Shop {
                                            ask: ReplacedAsk, engine: KhaytEngine, overridden: [SyncLoss] = [],
                                            giftSweep: Bool, today: String, keepAt: URL) async throws -> CloudMergeOut {
         let before = root
+        // AGAIN BEFORE EVERY PASS: a merge raises the shared rule's own note of what was agreed to what it just
+        // took. Worked out a second time on the same book, an edit made here no longer counted as one, and
+        // where that pass had anything else to keep, the edit's copy was neither kept nor told (beta.49).
+        try await engine.markSynced(ask.baseline.revs)
         let merged = try await engine.mergeFromCloud(local: root, server: server)
-        // A model's own readings stay (`ModelReadings`): nobody's work, so neither lost nor told.
+        // A model's own readings and a message's reports stay (`ModelReadings`): nobody's work, so neither lost nor told.
         var store = merged.store
         ModelReadings.keep(from: before, in: &store)
         let losses = overridden + SyncLosses.both(before: before, after: store, server: server,
@@ -211,7 +215,7 @@ extension SyncLosses {
                 // Another job under the same id (`id_collision`) is filed beside this one, not lost.
                 if c == "printLog", differentJob(mine, sent) { return }
                 let theirs = ReplacedByOurs.unmasked(sent, with: mine)
-                guard theirs != mine, now[key] != nil, c != "printFiles" || !ModelReadings.only(mine, theirs) else { return }
+                guard theirs != mine, now[key] != nil, !ModelReadings.only(mine, theirs, in: c) else { return }
                 let took = BookRecords.rev(theirs) > BookRecords.rev(mine)
                     || (BookRecords.rev(theirs) == BookRecords.rev(mine)
                         && !ReplacedByOurs.winsTie(ours: mine, theirs: theirs, collection: c))
