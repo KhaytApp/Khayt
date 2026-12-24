@@ -78,6 +78,18 @@ test('a job\'s part moved to such a spool does not keep the old spool\'s price, 
   });
 });
 
+test('a part with a weight and no spool chosen is named too, beside one whose spool has no price', () => {
+  const s = sheet();
+  addPart(s, '');
+  assert.equal(s.save().disabled, true);
+  assert.equal(s.refused().textContent, 'js.no_spool_price {"parts":"Lamp"}');
+  addPart(s, 'N');
+  assert.match(s.refused().textContent, /^calc\.spool_no_price .* js\.no_spool_price /);
+  s.set('price', 30);
+  assert.equal(s.save().disabled, false);
+  for (const l of ['en', 'ar', 'fr', 'de', 'es', 'ja', 'zh', 'tr', 'pt-BR']) assert.match(read(`renderer/locales/${l}.js`), /"js\.no_spool_price": "[^"]*\{parts\}/, l);
+});
+
 test('a hobbyist, who sells nothing, is not stopped', () => {
   const s = sheet(null, 'enthusiast');
   addPart(s, 'N');
