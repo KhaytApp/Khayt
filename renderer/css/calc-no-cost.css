@@ -1,4 +1,5 @@
 /* The calculator's line beside the total when a copied part has no cost (build.js uncostedInCart). */
 .calc-no-cost { font-size: var(--fs-meta); color: var(--warning); margin-inline-end: 8px; }
 /* Where a typed price came from: the product it was loaded with (inventory.js catalogPriceActive). */
-.calc-from-product { font-size: var(--fs-meta); color: var(--text-muted); margin-inline-end: 8px; }
+.calc-from-product { font-size: var(--fs-meta); color: var(--text-dim); margin-inline-end: 8px; }
+.calc-from-product .btn { margin-inline-start: 6px; }
