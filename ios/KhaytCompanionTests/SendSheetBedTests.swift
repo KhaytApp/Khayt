@@ -78,6 +78,20 @@ final class SendSheetBedTests: XCTestCase {
         XCTAssertEqual(sent.count, 1, "nothing was sent again")
     }
 
+    /// The computer that could not check says so; the one that sends replaces it.
+    func testNotClaimedIsReplacedByTheComputerThatSends() async throws {
+        let model = await opened()
+        await computer.answer(.init(ok: true, sendId: "x", state: "failed", reason: "not-claimed"))
+        await send(model, start: false)
+        let shown = try XCTUnwrap(model.result)
+        XCTAssertEqual(shown.reason, "not-claimed")
+        XCTAssertFalse(SendSheetModel.mayGoAgain(shown))
+        let id = try XCTUnwrap(model.pending?.sendId)
+        await until { await computer.hopes(id) }
+        await computer.yes(.init(ok: true, sendId: id, state: "sent"), to: id)
+        await until { model.result?.state == "sent" }
+    }
+
     func testBusyAloneStaysWithTryAgain() async throws {
         let model = await opened()
         await computer.answer(.failed("busy"))
@@ -117,7 +131,7 @@ final class SendSheetBedTests: XCTestCase {
     func testBusyAfterSendingDoesNotEndTheSend() async {
         let model = await opened()
         await computer.answer(.init(ok: true, sendId: "x", state: "sending"))
-        await computer.poll([.failed("busy"), .init(ok: true, sendId: "x", state: "sent")])
+        await computer.poll([.failed("busy"), .init(ok: true, sendId: "x", state: "failed", reason: "not-claimed"), .init(ok: true, sendId: "x", state: "sent")])
         await send(model, start: false)
         XCTAssertEqual(model.result?.state, "sent")
     }
@@ -128,6 +142,7 @@ final class SendSheetBedTests: XCTestCase {
         }
         for a in [PrinterSend.Answer(ok: false, reason: "start-refused", why: "bed-not-clear"), .init(ok: false, reason: "start-refused", why: "stale"),
                   .failed("stale"), .failed("blocked"), .failed("no-answer"), .init(ok: false, reason: "send-failed", why: "log-damaged"),
+                  .init(ok: true, state: "failed", reason: "elsewhere"),
                   .init(ok: true, state: "sending")] {
             XCTAssertFalse(a.staysOpen, "\(a)")
         }

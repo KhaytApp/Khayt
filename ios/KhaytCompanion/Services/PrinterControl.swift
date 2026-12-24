@@ -91,17 +91,24 @@ final class PrinterReplies {
               let blob = try? JSONDecoder().decode(SyncCrypto.Blob.self, from: ciphertext),
               let plain = try? SyncCrypto.openStore(blob, dek: dek) else { return }
         struct Tagged: Decodable { let id: String }
+        if let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id, patient.contains(id),
+           (try? JSONDecoder().decode(PrinterSend.Answer.self, from: plain))?.staysOpen == true {
+            heldRaw[id] = plain
+            return
+        }
         if let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id,
            let raw = waitingRaw.removeValue(forKey: id) {
             // Any other first answer ends the send's listening: a refusal for
             // the bed stays, whatever a second computer says.
             if let send = openSends[id],
                (try? JSONDecoder().decode(PrinterSend.Answer.self, from: plain))?.staysOpen != true { closeSend(send) }
+            patient.remove(id)
+            heldRaw[id] = nil
             raw.resume(returning: plain)
             return
         }
         if let id = (try? JSONDecoder().decode(Tagged.self, from: plain))?.id, let send = openSends[id] {
-            guard let a = try? JSONDecoder().decode(PrinterSend.Answer.self, from: plain), a.ok else { return }
+            guard let a = try? JSONDecoder().decode(PrinterSend.Answer.self, from: plain), a.ok, !a.staysOpen else { return }
             closeSend(send)
             if let hoping = hoping.removeValue(forKey: send) { hoping.go.resume(returning: a) } else { better[send] = a }
             return
@@ -127,9 +134,15 @@ final class PrinterReplies {
     // so they are handed over as the opened JSON.
     private var waitingRaw: [String: CheckedContinuation<Data?, Never>] = [:]
 
+    /// Questions how a send is doing, where an answer that `staysOpen` waits
+    /// for the computer that has the send; and that answer, for the end.
+    private var patient: Set<String> = []
+    private var heldRaw: [String: Data] = [:]
+
     /// Wait for the opened answer to `id`, or nil after `seconds`.
-    func waitRaw(for id: String, seconds: Double) async -> Data? {
+    func waitRaw(for id: String, seconds: Double, patient: Bool = false) async -> Data? {
         await withCheckedContinuation { c in
+            if patient { self.patient.insert(id) }
             waitingRaw[id] = c
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(seconds))
@@ -138,11 +151,12 @@ final class PrinterReplies {
         }
     }
 
-    /// End a raw wait with no answer.
+    /// End a raw wait: with no answer, or the one a patient wait held.
     func settleRaw(_ id: String) {
         guard let raw = waitingRaw.removeValue(forKey: id) else { return }
         openSends[id] = nil
-        raw.resume(returning: nil)
+        patient.remove(id)
+        raw.resume(returning: heldRaw.removeValue(forKey: id))
     }
 
     // Two computers with one copied id both answer a send, and the one that is

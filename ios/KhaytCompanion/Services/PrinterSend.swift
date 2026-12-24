@@ -97,10 +97,13 @@ enum PrinterSend {
         /// The end of a send: on the printer, printing, or failed.
         var isDone: Bool { ok && (state == "sent" || state == "printing") }
         /// One computer's word about itself (busy, no such file, its record not
-        /// saved), which says nothing about another one sending the same file.
-        /// Every other refusal is final: the bed, too late, blocked.
+        /// saved, or it could not check whether another one has the send, and
+        /// so sent nothing: `ok` with "failed"), which says nothing about
+        /// another one sending the same file. Every other refusal is final:
+        /// the bed, too late, blocked.
         var staysOpen: Bool {
-            !ok && (reason == "busy" || reason == "no-file" || (reason == "send-failed" && why == "not-saved"))
+            if ok { return state == "failed" && reason == "not-claimed" }
+            return (reason == "busy" || reason == "no-file" || (reason == "send-failed" && why == "not-saved"))
         }
     }
 
@@ -481,8 +484,9 @@ extension KhaytAPIClient {
     /// back could fall behind the computer's cursor and never be read.
     ///
     /// `send`: the send this command asks for, which an answer can leave open
-    /// (`PrinterReplies.betterAnswer`).
-    func printerSendOverCloud(_ fields: [String: JSONValue], machineId: String?, seconds: Double, send: String? = nil,
+    /// (`PrinterReplies.betterAnswer`). `patient`: such an answer waits for
+    /// another computer's until the time is up.
+    func printerSendOverCloud(_ fields: [String: JSONValue], machineId: String?, seconds: Double, send: String? = nil, patient: Bool = false,
                               saidAgo: Duration = .zero, now: Date = Date()) async -> Data? {
         guard let session = cloudShop else { return nil }
         let id = BookWriter.lanId("cmd", now: now)
@@ -500,7 +504,7 @@ extension KhaytAPIClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
         if let send { PrinterReplies.shared.openSend(send, command: id) }
-        let answer = Task { await PrinterReplies.shared.waitRaw(for: id, seconds: seconds) }
+        let answer = Task { await PrinterReplies.shared.waitRaw(for: id, seconds: seconds, patient: patient) }
         await Task.yield()
         let status = ((try? await ShopHTTP.session.data(for: request))?.1 as? HTTPURLResponse)?.statusCode ?? 0
         if status != 200 { PrinterReplies.shared.settleRaw(id) }
@@ -582,7 +586,7 @@ struct LivePrinterSendRoad: PrinterSendRoad {
             return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: lan.body)) ?? .failed("unreadable")
         }
         guard let data = await api.printerSendOverCloud(["verb": .string("send-status"), "sendId": .string(sendId)],
-                                                        machineId: nil, seconds: 30) else { return .failed("no-answer") }
+                                                        machineId: nil, seconds: 30, patient: true) else { return .failed("no-answer") }
         return (try? JSONDecoder().decode(PrinterSend.Answer.self, from: data)) ?? .failed("unreadable")
     }
 }

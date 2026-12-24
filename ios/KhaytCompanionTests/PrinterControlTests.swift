@@ -94,6 +94,39 @@ final class PrinterControlTests: XCTestCase {
         XCTAssertEqual(later?.state, "sending")
     }
 
+    /// "Not claimed" carries `ok: true`: it is neither the better answer to a
+    /// busy one, nor the end of the send when it comes first.
+    func testNotClaimedLeavesTheSendOpen() async throws {
+        let notClaimed: [String: JSONValue] = ["ok": .bool(true), "state": .string("failed"), "reason": .string("not-claimed")]
+        for (n, one, two) in [(7, busy, notClaimed), (8, notClaimed, busy)] {
+            _ = try await first("cmd-s\(n)", for: "send-\(n)", one)
+            try come("cmd-s\(n)", two)
+            try come("cmd-s\(n)", sendingNow)
+            let better = await PrinterReplies.shared.betterAnswer(to: "send-\(n)")
+            XCTAssertEqual(better?.state, "sending")
+        }
+    }
+
+    /// A question how the send is doing waits past the computer that does not
+    /// have it, and gives that answer only when no other comes.
+    func testAStatusQuestionWaitsForTheComputerThatHasTheSend() async throws {
+        func ask(_ id: String, _ seconds: Double) async -> Task<Data?, Never> {
+            let t = Task { await PrinterReplies.shared.waitRaw(for: id, seconds: seconds, patient: true) }
+            await Task.yield()
+            return t
+        }
+        let two = await ask("cmd-q1", 5)
+        try come("cmd-q1", busy)
+        try come("cmd-q1", ["ok": .bool(true), "state": .string("sent")])
+        let got = await two.value
+        XCTAssertEqual(try JSONDecoder().decode(PrinterSend.Answer.self, from: XCTUnwrap(got)).state, "sent")
+
+        let alone = await ask("cmd-q2", 0.1)
+        try come("cmd-q2", busy)
+        let only = await alone.value
+        XCTAssertEqual(try JSONDecoder().decode(PrinterSend.Answer.self, from: XCTUnwrap(only)).reason, "busy")
+    }
+
     func testNothingReplacesAYesOrAFinalRefusal() async throws {
         _ = try await first("cmd-s3", for: "send-3", sendingNow)
         try come("cmd-s3", busy)

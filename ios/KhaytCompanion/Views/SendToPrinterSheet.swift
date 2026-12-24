@@ -300,7 +300,7 @@ final class SendWatch {
                 // Closed while it was asked: a cut-off ask is not an answer.
                 if Task.isCancelled { return }
                 // One computer busy says nothing about the send another has begun.
-                if !next.ok, next.staysOpen || next.reason == "no-answer" || next.reason == "unreachable" {
+                if next.staysOpen || !next.ok && (next.reason == "no-answer" || next.reason == "unreachable") {
                     misses += 1
                     if misses >= 5 { say(next); return }
                     continue
