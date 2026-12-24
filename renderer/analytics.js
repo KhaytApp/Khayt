@@ -942,14 +942,16 @@ function renderRevenueForecast() {
   const maxVal = Math.max(...series.map((s) => s.val), 1);
   const svgW = 560, svgH = 160, padL = 50, padR = 12, padT = 24, padB = 36;
   const chartW = svgW - padL - padR, chartH = svgH - padT - padB;
+  const at = chartX(svgW);   // the whole drawing: the months, and the value axis with them
+  const rtl = at(0) !== 0;
   const groupW = chartW / series.length, barW = Math.min(26, groupW * 0.55);
   const yLabels = [0, 0.5, 1].map((fr) => {
     const y = padT + chartH - fr * chartH;
-    return `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${fmtMoney(Math.round(maxVal * fr))}</text>
-            <line x1="${padL}" y1="${y}" x2="${padL + chartW}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.5"/>`;
+    return `<text x="${at(padL - 6)}" y="${y + 4}" text-anchor="${rtl ? 'start' : 'end'}" direction="ltr" unicode-bidi="isolate" font-size="${_anFs('eyebrow', 9)}" fill="var(--text-muted)">${fmtMoney(Math.round(maxVal * fr))}</text>
+            <line x1="${at(padL)}" y1="${y}" x2="${at(padL + chartW)}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="0.5"/>`;
   }).join('');
   const bars = series.map((s, i) => {
-    const cx = padL + i * groupW + groupW / 2;
+    const cx = at(padL + i * groupW + groupW / 2);
     const h = s.val > 0 ? Math.max(2, (s.val / maxVal) * chartH) : 0;
     const y = padT + chartH - h;
     const fill = s.projected ? 'var(--primary, #6366f1)' : '#22c55e';
@@ -975,8 +977,8 @@ function renderRevenueForecast() {
       <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;max-width:${svgW}px;overflow:visible;">
         ${yLabels}
         ${bars}
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
-        <line x1="${padL}" y1="${padT + chartH}" x2="${padL + chartW}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
+        <line x1="${at(padL)}" y1="${padT}" x2="${at(padL)}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
+        <line x1="${at(padL)}" y1="${padT + chartH}" x2="${at(padL + chartW)}" y2="${padT + chartH}" stroke="var(--border)" stroke-width="1"/>
       </svg>
     </div>`;
 }
@@ -1130,6 +1132,7 @@ function renderWasteTrendChart() {
   const H = 140, BAR_W = 14, GAP = 30;
   const groupW = allTypes.length * BAR_W + 4;
   const chartW = months.length * (groupW + GAP);
+  const at = chartX(chartW);
 
   const bars = months.map((m, mi) => {
     const gx = mi * (groupW + GAP);
@@ -1137,11 +1140,11 @@ function renderWasteTrendChart() {
       const v = data[m.key][ft];
       if (!v) return '';
       const bh = Math.max(3, Math.round((v / maxVal) * (H - 32)));
-      const x = gx + fi * BAR_W;
+      const x = at(gx + fi * BAR_W, BAR_W - 2);
       const y = H - 22 - bh;
       return `<rect x="${x}" y="${y}" width="${BAR_W - 2}" height="${bh}" rx="2" fill="${typeColors[ft]}" opacity="0.85"/>`;
     }).join('');
-    return `${bars2}<text x="${gx + groupW / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
+    return `${bars2}<text x="${at(gx + groupW / 2)}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
   }).join('');
 
   const legend = allTypes.map(ft => `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${typeColors[ft]};"></span>${escapeHtml(ft)}</span>`).join('');
@@ -1154,6 +1157,12 @@ function renderWasteTrendChart() {
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
       </div>
     </div>`;
+}
+
+/** Where a thing `w` wide at `x` stands in a drawing `width` wide: mirrored in Arabic, so the first is on the right. */
+function chartX(width) {
+  const rtl = typeof document !== 'undefined' && document.documentElement.getAttribute('dir') === 'rtl';
+  return (x, w = 0) => (rtl ? width - x - w : x);
 }
 
 function renderCycleTimeChart() {
@@ -1177,12 +1186,13 @@ function renderCycleTimeChart() {
   const maxVal = Math.max(...vals.filter(v => v !== null), 1);
   const H = 130, BAR_W = 40, GAP = 28;
   const chartW = months.length * (BAR_W + GAP);
+  const at = chartX(chartW);
 
   const bars = months.map((m, i) => {
     const v = vals[i];
-    if (v === null) return `<text x="${i * (BAR_W + GAP) + BAR_W / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
+    if (v === null) return `<text x="${at(i * (BAR_W + GAP) + BAR_W / 2)}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
     const bh = Math.max(4, Math.round((v / maxVal) * (H - 36)));
-    const x = i * (BAR_W + GAP);
+    const x = at(i * (BAR_W + GAP), BAR_W);
     const y = H - 22 - bh;
     const label = v.toFixed(1);
     return `<rect x="${x}" y="${y}" width="${BAR_W}" height="${bh}" rx="3" fill="var(--primary)" opacity="0.8"/>
@@ -1246,6 +1256,7 @@ function renderCashFlowChart() {
   const H = 140, BAR_W = 22, GAP = 28;
   const groupW = BAR_W * 2 + 4;
   const chartW = months.length * (groupW + GAP);
+  const at = chartX(chartW);
 
   const bars = months.map((m, i) => {
     const rv = revByMonth[m.key];
@@ -1253,9 +1264,9 @@ function renderCashFlowChart() {
     const gx = i * (groupW + GAP);
     const rbh = Math.max(rv > 0 ? 3 : 0, Math.round((rv / maxVal) * (H - 32)));
     const ebh = Math.max(ev > 0 ? 3 : 0, Math.round((ev / maxVal) * (H - 32)));
-    return `${rbh > 0 ? `<rect x="${gx}" y="${H - 22 - rbh}" width="${BAR_W}" height="${rbh}" rx="2" fill="var(--success)" opacity="0.85"/>` : ''}
-      ${ebh > 0 ? `<rect x="${gx + BAR_W + 4}" y="${H - 22 - ebh}" width="${BAR_W}" height="${ebh}" rx="2" fill="var(--danger)" opacity="0.75"/>` : ''}
-      <text x="${gx + groupW / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
+    return `${rbh > 0 ? `<rect x="${at(gx, BAR_W)}" y="${H - 22 - rbh}" width="${BAR_W}" height="${rbh}" rx="2" fill="var(--success)" opacity="0.85"/>` : ''}
+      ${ebh > 0 ? `<rect x="${at(gx + BAR_W + 4, BAR_W)}" y="${H - 22 - ebh}" width="${BAR_W}" height="${ebh}" rx="2" fill="var(--danger)" opacity="0.75"/>` : ''}
+      <text x="${at(gx + groupW / 2)}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`;
   }).join('');
 
   const legend = `<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-end:10px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--success);"></span>${escapeHtml(t('an.collected') || 'Collected')}</span><span style="display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-eyebrow, 11px);color:var(--text-muted);"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--danger);"></span>${escapeHtml(t('an.expenses_paid') || 'Expenses')}</span>`;
@@ -1381,11 +1392,12 @@ function renderNpsTrendChart() {
 
   const H = 120, W_PER = 60;
   const chartW = months.length * W_PER;
+  const at = chartX(chartW);
   const MIN_R = KhaytRatingTrend.MIN_RATING, MAX_R = KhaytRatingTrend.MAX_RATING;
 
   const points = report.points.map((pt, i) => {
     if (pt.average === null) return null;
-    const x = i * W_PER + W_PER / 2;
+    const x = at(i * W_PER + W_PER / 2);
     const y = Math.round(H - 24 - ((pt.average - MIN_R) / (MAX_R - MIN_R)) * (H - 40));
     return { x, y, v: pt.average };
   }).filter(Boolean);
@@ -1397,7 +1409,7 @@ function renderNpsTrendChart() {
   const dots = points.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="var(--primary)"/>
     <text x="${p.x}" y="${p.y - 8}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--primary)">${p.v.toFixed(1)}</text>`).join('');
 
-  const labels = months.map((m, i) => `<text x="${i * W_PER + W_PER / 2}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`).join('');
+  const labels = months.map((m, i) => `<text x="${at(i * W_PER + W_PER / 2)}" y="${H - 6}" text-anchor="middle" font-size="${_anFs('eyebrow', 10)}" fill="var(--text-muted)">${escapeHtml(m.label)}</text>`).join('');
 
   el.innerHTML = `
     <div class="card" style="margin-bottom:16px;">
@@ -1502,9 +1514,10 @@ function renderMachineDowntimeChart() {
   const maxMonthTotal = Math.max(...months.map((_, mi) => machineData.reduce((s, md) => s + md.hoursByMonth[mi], 0)), 1);
   const H = 140, BAR_W = 40, GAP = 24;
   const chartW = months.length * (BAR_W + GAP);
+  const at = chartX(chartW);
 
   const bars = months.map((m, mi) => {
-    const x = mi * (BAR_W + GAP);
+    const x = at(mi * (BAR_W + GAP), BAR_W);
     let yOffset = H - 22;
     const segments = machineData.map((md, ki) => {
       const v = md.hoursByMonth[mi];
@@ -1547,10 +1560,11 @@ function renderMaintenanceCostChart() {
   const maxVal = machData[0].total || 1;
   const H = 130, BAR_W = 44, GAP = 20;
   const chartW = machData.length * (BAR_W + GAP);
+  const at = chartX(chartW);
 
   const bars = machData.map((d, i) => {
     const bh = Math.max(4, Math.round((d.total / maxVal) * (H - 48)));
-    const x = i * (BAR_W + GAP);
+    const x = at(i * (BAR_W + GAP), BAR_W);
     const y = H - 40 - bh;
     return `<rect x="${x}" y="${y}" width="${BAR_W}" height="${bh}" rx="3" fill="var(--warning)" opacity="0.85"/>
       <text x="${x + BAR_W / 2}" y="${y - 4}" text-anchor="middle" font-size="${_anFs('eyebrow', 9)}" fill="var(--warning)">${escapeHtml(fmtPrice(d.total))}</text>
@@ -2666,7 +2680,8 @@ function renderSupplierPriceHistory() {
     const prices = entries.map(e => e.price);
     const minP = Math.min(...prices), maxP = Math.max(...prices), rangeP = maxP - minP || 1;
     const W = 120, H = 36;
-    const at = i => entries.length > 1 ? (i / (entries.length - 1)) * W : W / 2;
+    const place = chartX(W);
+    const at = i => place(entries.length > 1 ? (i / (entries.length - 1)) * W : W / 2);
     const pts = entries.map((e, i) => `${at(i).toFixed(1)},${(H - ((e.price - minP) / rangeP) * H).toFixed(1)}`).join(' ');
     const last = g.latest;
     const pctChange = g.pctChange;
@@ -2771,6 +2786,7 @@ function renderRevenueChart() {
 
   const maxRev = Math.max(...months.map(m => m.revenue), 1);
   const W = 600, H = 210;
+  const at = chartX(W), rtl = at(0) !== 0;   // Arabic: the axis and the first month on the right
   const padL = 48, padR = 12, padT = 18, padB = 34;
   const chartW = W - padL - padR;
   const chartH = H - padT - padB;
@@ -2785,14 +2801,14 @@ function renderRevenueChart() {
     const y   = padT + chartH - (i / TICKS) * chartH;
     const val = (maxRev / TICKS) * i;
     const lbl = val >= 1000 ? (val / 1000).toFixed(val >= 10000 ? 0 : 1) + 'k' : val.toFixed(0);
-    s += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#ffffff10" stroke-width="1"/>`;
-    s += `<text x="${(padL - 6).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="${_anFs('eyebrow', 10)}" fill="#6b7793">${escapeHtml(lbl)}</text>`;
+    s += `<line x1="${at(padL)}" y1="${y.toFixed(1)}" x2="${at(W - padR)}" y2="${y.toFixed(1)}" stroke="#ffffff10" stroke-width="1"/>`;
+    s += `<text x="${at(padL - 6).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="${rtl ? 'start' : 'end'}" direction="ltr" unicode-bidi="isolate" font-size="${_anFs('eyebrow', 10)}" fill="#6b7793">${escapeHtml(lbl)}</text>`;
   }
 
   // Bars
   months.forEach((m, i) => {
-    const x   = padL + i * barW + gap / 2;
     const bw  = barW - gap;
+    const x   = at(padL + i * barW + gap / 2, bw);
     const bh  = m.revenue > 0 ? Math.max(3, (m.revenue / maxRev) * chartH) : 3;
     const y   = padT + chartH - bh;
     const cx  = (x + bw / 2).toFixed(1);
