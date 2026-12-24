@@ -1,0 +1,876 @@
+{
+ "cases": [
+  {
+   "why": "only the version",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 4,
+    "updatedAt": "2026-12-02T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "what the readers found",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 3,
+    "colors": [],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 21,
+     "platesRead": 2,
+     "slicer": "Orca"
+    },
+    "photoLookedFor": "x",
+    "swapsKnown": true
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "every reading there is",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 3,
+     "plates": [],
+     "filaments": [],
+     "triangleCount": 1,
+     "volumeMm3": 2,
+     "bbox": [
+      1,
+      1,
+      1
+     ],
+     "filamentType": "PLA",
+     "source": "slicer",
+     "exact": true,
+     "filamentCost": 4
+    },
+    "swapCount": 2,
+    "geometryReader": 4,
+    "coloursUnreadBudget": 5,
+    "coloursUnreadFile": "x"
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "plates read as true, by an older app",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "platesRead": true
+    }
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "platesRead": 2
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "no parsed at all on one side",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": null
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "null and missing are one",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "notes": null
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "a figure in parsed nobody knows",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "cost": 5
+    }
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": false
+  },
+  {
+   "why": "a field nobody knows",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 3,
+    "colors": [],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "aFieldFromNextYear": 1,
+    "photoLookedFor": "x",
+    "swapsKnown": true
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": false
+  },
+  {
+   "why": "a reading and a new name",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lamp",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 3,
+    "colors": [],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "photoLookedFor": "x",
+    "swapsKnown": true
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": false
+  },
+  {
+   "why": "tags",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "tags": [
+     "x"
+    ]
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": false
+  },
+  {
+   "why": "the figures repeated in a version",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "versions": [
+     {
+      "id": "v1",
+      "name": "A",
+      "parsed": {
+       "filamentGrams": 20
+      }
+     }
+    ]
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "versions": [
+     {
+      "id": "v1",
+      "name": "A",
+      "parsed": {
+       "filamentGrams": 21
+      }
+     }
+    ]
+   },
+   "only": true
+  },
+  {
+   "why": "a version with another name",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "versions": [
+     {
+      "id": "v1",
+      "name": "A",
+      "parsed": {
+       "filamentGrams": 20
+      }
+     }
+    ]
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "versions": [
+     {
+      "id": "v1",
+      "name": "B",
+      "parsed": {
+       "filamentGrams": 20
+      }
+     }
+    ]
+   },
+   "only": false
+  },
+  {
+   "why": "another file",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "bb",
+    "geometryKey": "g1",
+    "coloursReader": 3,
+    "colors": [],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "photoLookedFor": "x",
+    "swapsKnown": true
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": false
+  },
+  {
+   "why": "a file nobody can tell",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": null,
+    "geometryKey": "g1",
+    "coloursReader": 3,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": null,
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": false
+  },
+  {
+   "why": "a file nobody can tell, and only the photo was looked for",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": null,
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "photoLookedFor": "x"
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": null,
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "another main file under the same content",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 3,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "sourceFile": "a.3mf"
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "sourceFile": "a.stl"
+   },
+   "only": false
+  },
+  {
+   "why": "another version chosen",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 3,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "activeVersionId": "v1"
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "activeVersionId": "v2"
+   },
+   "only": false
+  },
+  {
+   "why": "a message delivered, then read",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "read",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "only": true
+  },
+  {
+   "why": "a message that failed",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "failed",
+      "statusAt": "2026-12-24T08:00:00.000Z",
+      "errorCode": 131026,
+      "errorTitle": "Undeliverable"
+     }
+    ]
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "only": true
+  },
+  {
+   "why": "a line without Meta's message id",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "status": "read",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "only": false
+  },
+  {
+   "why": "a report and a phone number",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "read",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "phone": "+966500000000"
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "only": false
+  },
+  {
+   "why": "a line more in the log",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": []
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "only": false
+  },
+  {
+   "why": "a job, whatever differs",
+   "collection": "printLog",
+   "a": {
+    "id": "J1",
+    "rev": 3,
+    "name": "x"
+   },
+   "b": {
+    "id": "J1",
+    "rev": 4,
+    "name": "x"
+   },
+   "only": false
+  },
+  {
+   "why": "a spool",
+   "collection": "inventory",
+   "a": {
+    "id": "S1",
+    "rev": 3
+   },
+   "b": {
+    "id": "S1",
+    "rev": 4
+   },
+   "only": false
+  }
+ ]
+}

@@ -251,7 +251,8 @@
     "clients": [
      {
       "id": "C1",
-      "rev": 3
+      "rev": 3,
+      "name": "Sara"
      }
     ]
    },
@@ -259,7 +260,8 @@
     "clients": [
      {
       "id": "C1",
-      "rev": 5
+      "rev": 5,
+      "name": "Sara N."
      }
     ]
    },
@@ -269,7 +271,8 @@
       "collection": "clients",
       "record": {
        "id": "C1",
-       "rev": 4
+       "rev": 4,
+       "name": "Sarah"
       },
       "baseRev": 2
      },
@@ -277,7 +280,8 @@
       "collection": "clients",
       "record": {
        "id": "C1",
-       "rev": 5
+       "rev": 5,
+       "name": "Sara N."
       },
       "baseRev": 2
      }
@@ -290,11 +294,13 @@
      "recordId": "C1",
      "record": {
       "id": "C1",
-      "rev": 3
+      "rev": 3,
+      "name": "Sara"
      },
      "replacedBy": {
       "id": "C1",
-      "rev": 5
+      "rev": 5,
+      "name": "Sara N."
      }
     }
    ]
@@ -393,6 +399,350 @@
      "replacedBy": {
       "id": "J1",
       "rev": 9
+     }
+    }
+   ]
+  },
+  {
+   "name": "a customer that differs only in its version: nothing kept",
+   "before": {
+    "clients": [
+     {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "after": {
+    "clients": [
+     {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "clients",
+      "record": {
+       "name": "Lamp",
+       "id": "R1",
+       "rev": 9,
+       "updatedAt": "2026-12-24T09:00:00.000Z"
+      },
+      "baseRev": 7
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "a library model that differs only in its version: nothing kept",
+   "before": {
+    "printFiles": [
+     {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "after": {
+    "printFiles": [
+     {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printFiles",
+      "record": {
+       "name": "Lamp",
+       "id": "R1",
+       "rev": 9,
+       "updatedAt": "2026-12-24T09:00:00.000Z"
+      },
+      "baseRev": 7
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "the same pair as a job: kept",
+   "before": {
+    "printLog": [
+     {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "after": {
+    "printLog": [
+     {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "printLog",
+      "record": {
+       "name": "Lamp",
+       "id": "R1",
+       "rev": 9,
+       "updatedAt": "2026-12-24T09:00:00.000Z"
+      },
+      "baseRev": 7
+     }
+    ]
+   },
+   "expect": [
+    {
+     "kind": "replaced",
+     "collection": "printLog",
+     "recordId": "R1",
+     "record": {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     },
+     "replacedBy": {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the same pair as a spool: kept",
+   "before": {
+    "inventory": [
+     {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "after": {
+    "inventory": [
+     {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "inventory",
+      "record": {
+       "name": "Lamp",
+       "id": "R1",
+       "rev": 9,
+       "updatedAt": "2026-12-24T09:00:00.000Z"
+      },
+      "baseRev": 7
+     }
+    ]
+   },
+   "expect": [
+    {
+     "kind": "replaced",
+     "collection": "inventory",
+     "recordId": "R1",
+     "record": {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     },
+     "replacedBy": {
+      "name": "Lamp",
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a customer that differs only in what Meta reported on a message: nothing kept",
+   "before": {
+    "clients": [
+     {
+      "name": "Sara",
+      "commLog": [
+       {
+        "text": "Your order is ready",
+        "messageId": "wamid.1",
+        "status": "read",
+        "statusAt": "2026-12-24T08:00:00.000Z"
+       }
+      ],
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "after": {
+    "clients": [
+     {
+      "name": "Sara",
+      "commLog": [
+       {
+        "text": "Your order is ready",
+        "messageId": "wamid.1",
+        "status": "sent"
+       }
+      ],
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "clients",
+      "record": {
+       "name": "Sara",
+       "commLog": [
+        {
+         "text": "Your order is ready",
+         "messageId": "wamid.1",
+         "status": "sent"
+        }
+       ],
+       "id": "R1",
+       "rev": 9,
+       "updatedAt": "2026-12-24T09:00:00.000Z"
+      },
+      "baseRev": 7
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "a report and a changed phone number: kept",
+   "before": {
+    "clients": [
+     {
+      "name": "Sara",
+      "commLog": [
+       {
+        "text": "Your order is ready",
+        "messageId": "wamid.1",
+        "status": "read"
+       }
+      ],
+      "phone": "+966500000001",
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "after": {
+    "clients": [
+     {
+      "name": "Sara",
+      "commLog": [
+       {
+        "text": "Your order is ready",
+        "messageId": "wamid.1",
+        "status": "sent"
+       }
+      ],
+      "phone": "+966500000002",
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
+     }
+    ]
+   },
+   "payload": {
+    "deltas": [
+     {
+      "collection": "clients",
+      "record": {
+       "name": "Sara",
+       "commLog": [
+        {
+         "text": "Your order is ready",
+         "messageId": "wamid.1",
+         "status": "sent"
+        }
+       ],
+       "phone": "+966500000002",
+       "id": "R1",
+       "rev": 9,
+       "updatedAt": "2026-12-24T09:00:00.000Z"
+      },
+      "baseRev": 7
+     }
+    ]
+   },
+   "expect": [
+    {
+     "kind": "replaced",
+     "collection": "clients",
+     "recordId": "R1",
+     "record": {
+      "name": "Sara",
+      "commLog": [
+       {
+        "text": "Your order is ready",
+        "messageId": "wamid.1",
+        "status": "read"
+       }
+      ],
+      "phone": "+966500000001",
+      "id": "R1",
+      "rev": 8,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     },
+     "replacedBy": {
+      "name": "Sara",
+      "commLog": [
+       {
+        "text": "Your order is ready",
+        "messageId": "wamid.1",
+        "status": "sent"
+       }
+      ],
+      "phone": "+966500000002",
+      "id": "R1",
+      "rev": 9,
+      "updatedAt": "2026-12-24T09:00:00.000Z"
      }
     }
    ]
