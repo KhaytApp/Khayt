@@ -57,7 +57,12 @@ import Testing
         let want: [(String, Int?)] = [
             ("2028-02-29", 20280229), ("2026-02-29", nil), ("2100-02-29", nil), ("2026-13-01", nil), ("2026-00-10", nil),
             ("2026-12-28T23:30:00", 20261228), ("2026-12-28T23:30:00Z", 20261229), ("2026-12-28T23:30:00.250Z", 20261229),
-            ("2026-12-28T01:30:00+03:00", 20261228), ("2026-12-28 10:00", nil), ("28/12/2026", nil), ("2026-12-2", nil), ("", nil),
+            ("2026-12-28T01:30:00+03:00", 20261228), ("2026-12-28T23:30Z", 20261229), ("2026-12-28T23:30+03:00", 20261228), ("2026-12-28T10:00", 20261228),
+            ("2026-12-28T00:30:00-11:30", 20261228), ("2026-12-31T22:00:00Z", 20270101),
+            ("2026-12-28T", nil), ("2026-12-28Tjunk", nil), ("2026-12-28T99:99", nil), ("2026-12-28T10:00:00 PM", nil),
+            ("2026-12-28T23:30:00.000 UTC", nil), ("2026-12-28T23:30:00+03", nil), ("2026-12-28t23:30:00Z", nil),
+            ("2026-12-28T10:00:00.", nil), ("2026-12-28T10:00:00ZZ", nil), ("2026-02-31T10:00:00Z", nil),
+            ("2026-12-28 10:00", nil), ("28/12/2026", nil), ("2026-12-2", nil), ("", nil),
         ]
         for (text, day) in want { #expect(JobOrder.day(text, riyadh) == day, "\(text)") }
         #expect(JobOrder.day(nil, riyadh) == nil)
@@ -77,6 +82,14 @@ import Testing
                 == ["done", "rush", "void", "quote", "held", "new", "queued"])
         #expect(JobOrder.arranged(jobs, now: now, zone: zone).map(\.job.id) == ["held", "new", "queued"])
         #expect(jobs.filter(\.waits).map(\.id) == ["new", "queued"])
+    }
+
+    @Test("ids written as numbers, and one id twice")
+    func ids() throws {
+        let job = try #require(JobOrder.Job(record: .object(["id": .number(123), "machineId": .number(7)])))
+        #expect(job.id == "123" && job.machineId == "7")
+        let twice = ["m2", "m1"].map { JobOrder.Job(id: "a", status: nil, level: .normal, due: nil, made: nil, machineId: $0, machineName: nil) }
+        #expect(JobOrder.arranged(twice, now: Date(), zone: .gmt).map(\.job.machineId) == ["m2", "m1"])
     }
 
     @Test("a record without an id is not a job")
