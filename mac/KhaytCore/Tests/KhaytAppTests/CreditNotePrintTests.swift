@@ -132,11 +132,13 @@ extension LibraryEditPerfTests {
             draft.bindLan = true
             await save(draft, over: original)
             #expect(shop.settingsProblem == nil)
-            #expect(try lan()["bindLan"] == .bool(true))
-            #expect(try lan()["port"] == .number(8080.5))
+            let first = try lan()
+            #expect(first["bindLan"] == .bool(true))
+            #expect(first["port"] == .number(8080.5))
             draft.port = "3219"
             await save(draft, over: original)
-            #expect(try lan()["port"] == .number(3219))
+            let second = try lan()
+            #expect(second["port"] == .number(3219))
         }
     }
 }
