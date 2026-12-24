@@ -1988,6 +1988,8 @@
  "mac.not_business": "Non professionnel",
  "mac.not_connected": "Aucune connexion configurée",
  "mac.not_enough_on_shelf": "Il n’y en a pas autant en stock.",
+ "mac.sell_set_price": "Pour le vendre depuis l’étagère, fixez d’abord un prix pour le produit.",
+ "mac.online_no_price": "Aucun prix n’est connu pour {products}. Saisissez le prix de la commande.",
  "mac.not_finished_yet": "Une commande est remise une fois terminée.",
  "mac.not_found": "introuvable",
  "mac.not_measured": "Non mesuré",

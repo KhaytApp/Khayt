@@ -197,6 +197,14 @@ struct OnlineOrderReadingTests {
         shop.webStoreHeld = CatalogPublisher.Held(live: true, prices: [stocked.0: "12"])
         let read = try #require(await shop.onlinePricing(order))
         #expect(read.lines.first?.unit == 12)
+        // It has, and the store does not list it: nobody was shown a price, so none is made up,
+        // and the job names the product.
+        shop.webStoreHeld = CatalogPublisher.Held(live: true, prices: [:])
+        let absent = try #require(await shop.onlinePricing(order))
+        #expect(absent.lines.first?.unit == nil)
+        let job = await shop.onlineJob(order)
+        #expect(job.unpriced == [order.lines[0].name])
+        #expect(Shop.plainString(job.input["notes"])?.contains(order.lines[0].name) == true)
     }
 
     @Test("a line that carries the price the customer paid is priced at it")
