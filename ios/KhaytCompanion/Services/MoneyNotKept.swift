@@ -155,14 +155,17 @@ extension KhaytAPIClient {
     /// The row has no id, so an equal row there (place, amount, day, method)
     /// is this payment only if a send may have landed it: then nothing is
     /// said. Never sent, it is somebody else's, and perhaps a second payment:
-    /// said softly (Fable, #3597 F2).
+    /// said softly (Fable, #3597 F2). One written since `before` and ON the
+    /// copy that stands was written onto that copy: it is not lost, and
+    /// waits to be sent (D2).
     func sayMoneyNotKept(_ keys: Set<String>, before: MoneyWaiting) {
         guard !keys.isEmpty, let book else { return }
         let now = (try? book.read()) ?? [:]
         var lines: [NotSaved] = []
+        let known = Set(before.rows.map(\.made.id))
         for row in before.with(moneyWaiting()).rows where keys.contains(row.made.key) && !moneySaid.contains(row.made.id) {
             let there = row.made.isOn(ImportHold.row(now, row.made.key))
-            if there, row.carried { continue }
+            if there, row.carried || !known.contains(row.made.id) { continue }
             moneySaid.insert(row.made.id)
             lines.append(NotSaved(line: there ? row.made.softLine : row.made.line, record: nil,
                                   shop: settings.macIdentityKey, money: row.made))

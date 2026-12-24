@@ -1092,7 +1092,7 @@ struct LeftShop: Equatable {
     var body: String {
         guard let unsent else { return L10n.tr("pair.left.unknown") }
         guard unsent > 0 else {
-            return money > 0 ? L10n.format("pay.not_kept_listed", money) : L10n.tr("pair.left.nothing")
+            return money > 0 ? L10n.format("pay.not_kept_count", money) : L10n.tr("pair.left.nothing")
         }
         return L10n.count(signedOutByMac ? "pair.left.signed_out" : "pair.left.unsent", unsent)
     }

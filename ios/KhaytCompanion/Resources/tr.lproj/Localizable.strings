@@ -2466,6 +2466,7 @@
 "pay.payment_maybe_twice" = "Kontrol edin: %2$@ için %1$@ tutarındaki ödeme. İş, başka bir cihazdan aynı tutarı, günü ve yöntemi zaten gösteriyor. Bunlar iki ayrı ödemeyse sizinkini yeniden girin.";
 "pay.refund_maybe_twice" = "Kontrol edin: %2$@ için %1$@ tutarındaki iade. İş, başka bir cihazdan aynı tutarı, günü ve yöntemi zaten gösteriyor. Bunlar iki ayrı iadeyse sizinkini yeniden girin.";
 "pay.not_kept_listed" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Devam etmek bunları listeden kaldırır. Önce işlerini kontrol edin.";
+"pay.not_kept_count" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Önce işlerini kontrol edin.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Başka bir Mac seç";

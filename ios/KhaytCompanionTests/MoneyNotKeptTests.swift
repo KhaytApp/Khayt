@@ -321,6 +321,18 @@ final class MoneyNotKeptTests: XCTestCase {
         XCTAssertNotEqual(made.softLine, made.line)
     }
 
+    /// Saved onto the copy that stands, just before the loss of an older edit
+    /// is said: it is not lost, and nobody is asked to enter it again (D2).
+    func testAPaymentSavedOntoTheNewCopySaysNothing() async throws {
+        let api = client(), before = api.moneyWaiting()
+        try await pay(65)
+        api.sayMoneyNotKept(["printLog/J-1"], before: before)
+        XCTAssertNil(api.moneyNotKept)
+        // The same row known before the copy came: somebody else's stands.
+        api.sayMoneyNotKept(["printLog/J-1"], before: api.moneyWaiting())
+        XCTAssertEqual(moneyLines(api).map(\.softLine), [try XCTUnwrap(api.moneyNotKept)])
+    }
+
     /// The next equal instalment is not the lost one entered again (F3).
     func testAnotherEqualPaymentLeavesTheLine() async throws {
         try await pay(65)
@@ -372,7 +384,7 @@ final class MoneyNotKeptTests: XCTestCase {
         XCTAssertTrue(api.moneyListedLine.contains(L10n.format("pay.not_kept_listed", 1)))
         let left = LeftShop(name: "Ward 3D", unsent: 0, signedOutByMac: false, money: 1)
         XCTAssertTrue(left.warning.contains(L10n.format("pay.not_kept_listed", 1)))
-        XCTAssertEqual(left.body, L10n.format("pay.not_kept_listed", 1))
+        XCTAssertEqual(left.body, L10n.format("pay.not_kept_count", 1), "nothing goes on there: no word of removing (D6)")
         do { try await api.openSampleShopIfNothingUnsent(); XCTFail("it would wipe the line") } catch {}
         XCTAssertEqual(api.moneyListed, 1)
         api.dismissMoneyNotKept()

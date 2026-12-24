@@ -2466,6 +2466,7 @@
 "pay.payment_maybe_twice" = "Check: payment of %1$@ on %2$@. The job already shows the same amount, day and method from another device. If these were two payments, enter yours again.";
 "pay.refund_maybe_twice" = "Check: refund of %1$@ on %2$@. The job already shows the same amount, day and method from another device. If these were two refunds, enter yours again.";
 "pay.not_kept_listed" = "Payments and refunds still listed as not saved: %d. Going on removes them from this list. Check their jobs first.";
+"pay.not_kept_count" = "Payments and refunds still listed as not saved: %d. Check their jobs first.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choose another Mac";

@@ -2466,6 +2466,7 @@
 "pay.payment_maybe_twice" = "Bitte prüfen: Zahlung von %1$@ zu %2$@. Der Auftrag zeigt bereits denselben Betrag, Tag und dieselbe Zahlungsart von einem anderen Gerät. Falls es zwei Zahlungen waren, gib deine erneut ein.";
 "pay.refund_maybe_twice" = "Bitte prüfen: Erstattung von %1$@ zu %2$@. Der Auftrag zeigt bereits denselben Betrag, Tag und dieselbe Zahlungsart von einem anderen Gerät. Falls es zwei Erstattungen waren, gib deine erneut ein.";
 "pay.not_kept_listed" = "Zahlungen und Erstattungen, die noch als nicht gespeichert aufgeführt sind: %d. Wenn du fortfährst, verschwinden sie aus dieser Liste. Prüfe zuerst ihre Aufträge.";
+"pay.not_kept_count" = "Zahlungen und Erstattungen, die noch als nicht gespeichert aufgeführt sind: %d. Prüfe zuerst ihre Aufträge.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Anderen Mac wählen";

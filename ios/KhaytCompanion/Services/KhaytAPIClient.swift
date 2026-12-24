@@ -1108,7 +1108,7 @@ final class KhaytAPIClient: ObservableObject {
             throw KhaytAPIError.server(unsent.map { L10n.count("pair.sample.unsent", $0) } ?? L10n.tr("pair.sample.unsent_unknown"))
         }
         // Lost payments still listed go with the shop: Sign out names them first.
-        guard moneyListed == 0 else { throw KhaytAPIError.server(L10n.format("pay.not_kept_listed", moneyListed)) }
+        guard moneyListed == 0 else { throw KhaytAPIError.server(L10n.format("pay.not_kept_count", moneyListed)) }
         try openSampleShop(now: now)
     }
 
@@ -5701,6 +5701,8 @@ final class KhaytAPIClient: ObservableObject {
         guard settings.device == device else { return }
         guard cloud == nil, unsent == 0, moneyListed == 0, !settings.isSampleShop else {
             settings.forgetMac(keepShop: cloud != nil, keepUnanswered: cloud == nil)
+            // The Mac's name is gone, the shop is not: its lost payments stay listed.
+            keepMoneyLinesWithTheShop()
             return
         }
         let name = heldShopName ?? "", held = holdsBookOnDisk

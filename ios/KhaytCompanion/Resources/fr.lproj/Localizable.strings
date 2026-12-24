@@ -2466,6 +2466,7 @@
 "pay.payment_maybe_twice" = "À vérifier : paiement de %1$@ sur %2$@. Ce travail affiche déjà le même montant, le même jour et le même mode de paiement depuis un autre appareil. S’il s’agissait de deux paiements, saisissez le vôtre à nouveau.";
 "pay.refund_maybe_twice" = "À vérifier : remboursement de %1$@ sur %2$@. Ce travail affiche déjà le même montant, le même jour et le même mode de paiement depuis un autre appareil. S’il s’agissait de deux remboursements, saisissez le vôtre à nouveau.";
 "pay.not_kept_listed" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Continuer les retire de cette liste. Vérifiez d’abord leurs travaux.";
+"pay.not_kept_count" = "Paiements et remboursements encore signalés comme non enregistrés : %d. Vérifiez d’abord leurs travaux.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choisir un autre Mac";

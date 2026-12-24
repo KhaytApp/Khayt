@@ -2466,6 +2466,7 @@
 "pay.payment_maybe_twice" = "Conferir: pagamento de %1$@ em %2$@. O trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois pagamentos, registre o seu de novo.";
 "pay.refund_maybe_twice" = "Conferir: reembolso de %1$@ em %2$@. O trabalho já mostra o mesmo valor, dia e forma de pagamento de outro dispositivo. Se foram dois reembolsos, registre o seu de novo.";
 "pay.not_kept_listed" = "Pagamentos e reembolsos ainda listados como não salvos: %d. Continuar os remove desta lista. Confira antes os trabalhos deles.";
+"pay.not_kept_count" = "Pagamentos e reembolsos ainda listados como não salvos: %d. Confira antes os trabalhos deles.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Escolher outro Mac";

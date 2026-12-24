@@ -2466,6 +2466,7 @@
 "pay.payment_maybe_twice" = "请核对：%2$@ 的付款 %1$@。此工作已有来自另一台设备的相同金额、日期和付款方式。如果是两笔付款，请重新录入您的这一笔。";
 "pay.refund_maybe_twice" = "请核对：%2$@ 的退款 %1$@。此工作已有来自另一台设备的相同金额、日期和付款方式。如果是两笔退款，请重新录入您的这一笔。";
 "pay.not_kept_listed" = "仍列为未保存的付款和退款：%d。继续操作会将其从列表中移除。请先核对相关工作。";
+"pay.not_kept_count" = "仍列为未保存的付款和退款：%d。请先核对相关工作。";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "选择其他 Mac";
