@@ -29,6 +29,8 @@ test('every sequence replays step by step, and every due answer', () => {
       assert.deepEqual(got, s.after[i], `${s.name}, step ${i + 1}`);
     });
   }
+  for (const c of V.turns) assert.equal(R.republishTurn(c), c.expect, c.name);
+  assert.equal(V.turns.length, 7);
   for (const d of V.due) assert.equal(R.republishDue(d.order, d.now), d.expect, d.name);
 });
 

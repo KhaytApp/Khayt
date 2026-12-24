@@ -50,6 +50,17 @@ const DUE = [
   { name: 'given up: not due (nothing owed)', order: { portalRepublishGaveUp: true }, now: T0, for: false },
 ];
 
+// Whose turn it is once a page is due: this computer's own page at once, another's after 15 minutes here.
+const TURNS = [
+  { name: 'this computer published it last: at once', mine: true, named: true, seenAt: null, now: T0, for: true },
+  { name: 'its own page, and no shop name: as it always was', mine: true, named: false, seenAt: null, now: T0, for: true },
+  { name: 'another computer\'s page, just seen: not yet', mine: false, named: true, seenAt: T0, now: T0, for: false },
+  { name: 'another computer\'s page, still owed after 14:59', mine: false, named: true, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
+  { name: 'another computer\'s page, still owed after 15 min: sent', mine: false, named: true, seenAt: T0, now: T0 + 15 * MIN, for: true },
+  { name: 'another computer\'s page and no shop name here: never', mine: false, named: false, seenAt: T0, now: T0 + 600 * MIN, for: false },
+  { name: 'another computer\'s page, never seen owed: not yet', mine: false, named: true, seenAt: null, now: T0, for: false },
+];
+
 function apply(order, fields) {
   for (const [k, v] of Object.entries(fields)) { if (v === undefined) delete order[k]; else order[k] = v; }
 }
@@ -73,14 +84,22 @@ function build() {
     if (got !== d.for) throw new Error(`${d.name}: the rule answered ${got}`);
     return { name: d.name, order: d.order, now: d.now, expect: got };
   });
+  const turns = TURNS.map(({ for: want, ...t }) => {
+    const got = R.republishTurn(t);
+    if (got !== want) throw new Error(`${t.name}: the rule answered ${got}`);
+    return { ...t, expect: got };
+  });
   return {
-    about: 'lib/portal-refresh.js republishFailed / republishSettled / republishDue. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. '
+    about: 'lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. '
       + 'A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after ' + R.REPUBLISH_GIVE_UP_AFTER
       + ' refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. '
-      + '`after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp.',
+      + '`after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. '
+      + '`turns`: republishTurn, asked once a page is due: `mine` this computer published it last, `named` it has a shop name, `seenAt` when it first saw the page owed.',
     giveUpAfter: R.REPUBLISH_GIVE_UP_AFTER,
+    othersWaitMs: R.REPUBLISH_OTHERS_WAIT_MS,
     sequences,
     due,
+    turns,
   };
 }
 

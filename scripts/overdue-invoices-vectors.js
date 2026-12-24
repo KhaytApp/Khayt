@@ -64,9 +64,10 @@ const CASES = [
 
 // Paid at the store, amount unknown, or reserved on the card, and not answered yet: never past, however old.
 // A block of its own: `expect` is pastPaymentDate, `rows` what `aged` says of the job (one row per open
-// instalment; `waits` the words it is shown with). The job stays in what is owed.
+// instalment; `waits` the words it is shown with, `since` the moment the store says it was paid). The job stays in what is owed.
 const WAITS = [
   ['paid at the store, amount unknown', { id: 'w1', status: 'delivered', date: '2026-08-01', price: 100, storePaidUnknown: true }, 100, null],
+  ['the store said when it was paid', { id: 'w9', status: 'delivered', date: '2026-08-01', price: 100, storePaidUnknown: true, storePaidAt: '2026-08-01T10:00:00Z' }, 100, null],
   ['reserved on the card', { id: 'w2', status: 'delivered', date: '2026-08-01', price: 100, storePaidUnknown: true, storePaidReserved: true }, 100, null],
   ['with the customer\'s terms long over', { id: 'w3', status: 'delivered', date: '2026-08-01', price: 100, clientId: 'c30', storePaidUnknown: true }, 100, { id: 'c30', paymentTermsDays: 30 }],
   ['on a plan with a row past its date', { id: 'w4', status: 'pending', date: '2026-10-01', price: 1000, storePaidUnknown: true,
@@ -79,7 +80,7 @@ const WAITS = [
 const storeWaits = WAITS.map(([name, order, owed, client]) => {
   const ctx = Object.assign({}, SAR, { clients: client ? [client] : [], orders: [order], now: now() });
   return { name, today: TODAY, order, owed, client, places: 2, expect: R.pastPaymentDate(order, owed, client, now(), ctx),
-           rows: R.aged([order], ctx).rows.map((r) => ({ owed: r.owed, days: r.days, bucket: r.bucket, overdue: r.overdue, waits: r.waits || '' })) };
+           rows: R.aged([order], ctx).rows.map((r) => ({ owed: r.owed, days: r.days, bucket: r.bucket, overdue: r.overdue, waits: r.waits || '', since: r.since || '' })) };
 });
 
 const vectors = CASES.map(([name, order, owed, client]) => {
