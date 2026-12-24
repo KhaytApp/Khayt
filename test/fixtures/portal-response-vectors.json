@@ -918,6 +918,106 @@
    }
   },
   {
+   "name": "a comma that does not part thousands (\"1,50\"): not known, so held",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": "1,50",
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
+   "name": "the page they saw had no amount, and the job has a price",
+   "item": {
+    "token": "T",
+    "action": {
+     "type": "approve",
+     "at": 1,
+     "priceSeen": {
+      "amount": null,
+      "currency": "SAR",
+      "code": "SAR"
+     }
+    },
+    "actionStale": false
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "currency": "SAR"
+   },
+   "ctx": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "clients": [
+     {
+      "id": "C",
+      "currency": "USD"
+     }
+    ],
+    "orders": []
+   },
+   "want": {
+    "found": true,
+    "response": "approved",
+    "paid": false,
+    "advance": false,
+    "stale": false,
+    "held": "behind",
+    "declinedNew": false,
+    "note": ""
+   },
+   "line": {
+    "key": "cloud.portal_approved_behind",
+    "tone": "wait",
+    "mark": "",
+    "paidNote": false
+   }
+  },
+  {
    "name": "saw 100 riyals, the job is 90 dollars",
    "item": {
     "token": "T",
