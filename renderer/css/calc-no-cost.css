@@ -1,0 +1,6 @@
+/* The calculator's line beside the total when a copied part has no cost (build.js uncostedInCart). */
+.calc-no-cost { font-size: var(--fs-meta); color: var(--warning); margin-inline-end: 8px; }
+/* Where a typed price came from: the product it was loaded with (inventory.js catalogPriceActive).
+   On its own line under the total, so the number stays where it is (Figma 411:202). */
+.calc-from-product { font-size: var(--fs-meta); color: var(--text-dim); margin-top: 6px; text-align: center; }
+.calc-from-product .btn { margin-inline-start: 6px; }

@@ -107,6 +107,7 @@ function renderer(refused) {
     calls: [], area,
     document: { querySelector: (s) => (s === '#invoice-print-area' ? area : null) },
     refuseInvoiceWithoutNumber: async (o, opts) => { ctx.calls.push([o.id, opts]); return refused; },
+    refuseWithoutPrice: () => false, // its own rule: test/price-to-set.test.js
     settings: {},
     InvoiceDocument: () => { throw new Error('drawn'); },
     KhaytTax: { profileFromSettings: () => { throw new Error('drawn'); } },
@@ -190,6 +191,17 @@ test('ZATCA is never sent a phone job still waiting for its number', async () =>
   };
   vm.runInNewContext(fnSrc(invoicing, 'async function submitOrderToZatca(') + '\nthis.submit = submitOrderToZatca;', ctx);
   assert.deepEqual({ ...(await ctx.submit('P-1')) }, { ok: false, error: 'Invoice number not issued yet' });
+});
+
+test('nor a job whose price is still to be set, and nobody is told it failed', async () => {
+  const F = require('../lib/part-from-print-file.js');
+  const ctx = {
+    printLog: [{ id: 'J', status: 'completed', project: 'Lamp', priceToSet: true, parts: [] }],
+    invoiceWaitsForNumber: () => false, KhaytPartFromPrintFile: F, jobRef: (o) => o.id, t: (k) => k,
+    zatcaPhase2Ready: () => assert.fail('asked past the refusal'),
+  };
+  vm.runInNewContext(['async function submitOrderToZatca(', 'function refuseWithoutPrice(', 'function priceNeededText('].map((n) => fnSrc(invoicing, n)).join('\n') + '\nthis.submit = submitOrderToZatca;', ctx);
+  assert.deepEqual({ ...(await ctx.submit('J')) }, { ok: false, skipped: true, error: 'job.price_to_set_bare' });
 });
 
 test('no pay-later link is made for it: the link\'s reference would be the long id', async () => {

@@ -26,9 +26,10 @@ const ALLOWED = {
   'lib/depreciation.js': 1,
   'lib/kpi-rows.js': 3, // orderCost: + the once packaging
   'lib/lan-library.js': 1, // a library quote: one part, no job
-  'lib/lan-rest.js': 2, // the LAN quote route: one part, no job
+  'lib/lan-rest.js': 3, // the LAN quote route: one part, no job; an imported part's own cost (orderImport)
   'lib/lan-server.js': 4,
   'lib/location-pl.js': 1,
+  'lib/order-edit.js': 1, // Recalculate: a part saved without rates; the reprice adds labourCost / packagingCost
   'lib/pnl-report.js': 2, // stockShare: + the once packaging (pnlByPeriod)
   'lib/print-energy.js': 1,
   'lib/print-rates.js': 1,

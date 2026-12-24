@@ -8,9 +8,9 @@ const assert = require('node:assert/strict');
 const CP = require('../lib/color-plan.js');
 
 const shelf = [
-  { id: 'red', color: '#E01010', cost: 100, weight: 1000, material: 'PLA' },
-  { id: 'blue', color: '#1030D0', cost: 80, weight: 1000, material: 'PLA' },
-  { id: 'white', color: '#FAFAFA', cost: 60, weight: 500, material: 'PLA' },
+  { id: 'red', color: '#E01010', cost: 100, weight: 40, spoolWeight: 1000, material: 'PLA' },
+  { id: 'blue', color: '#1030D0', cost: 80, weight: 40, spoolWeight: 1000, material: 'PLA' },
+  { id: 'white', color: '#FAFAFA', cost: 60, weight: 40, spoolWeight: 500, material: 'PLA' },
   { id: 'nocolour', color: '', cost: 10, weight: 1000 },
 ];
 
@@ -78,7 +78,8 @@ test('closeness bands, saved shape and the assigned rows', () => {
   assert.deepEqual(CP.assigned(plan).map((p) => p.filamentId), ['red']);
 });
 
-test('the cost per gram never divides by zero', () => {
-  assert.equal(CP.costPerGram({ cost: 20, weight: 0 }), 20);
+test('the cost per gram is over the spool\'s size, never over what is left', () => {
+  assert.equal(CP.costPerGram({ cost: 20, weight: 0, spoolWeight: 1000 }), 0.02);
+  assert.equal(CP.costPerGram({ cost: 20, weight: 50 }), 0.02, 'no size on record: a kilo, as the calculator');
   assert.equal(CP.costPerGram(null), 0);
 });

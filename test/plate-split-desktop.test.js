@@ -81,7 +81,7 @@ test('the converter sends the split and the tower choice, both off until ticked'
   const c = read('renderer/converter.js');
   assert.match(c, /let platesList = null, splitOn = false, keepTower = false;/);
   assert.match(c, /hub\(\)\.mfSplitPlates\(\{ path: src\.path, targetId, targetProfile, process, vlhGuard \}\)/);
-  assert.match(c, /\.\.\.\(vlhGuard \? \{ vlhGuard \} : \{\}\) \}\);/, 'a normal convert carries vlhGuard');
+  assert.match(c, /hub\(\)\.mfConvert\(\{ path: src\.path,[^\n]*\.\.\.\(vlhGuard \? \{ vlhGuard \} : \{\}\), \.\.\.more \}\);/, 'a normal convert carries vlhGuard, and so does the one after "continue without it"');
   assert.match(c, /a\.variableLayerHeight && retargets\(\) && targetIsSnapmaker\(\) \? 'keep-prime-tower' : null/);
   for (const loc of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const L = read(`renderer/locales/${loc}.js`);

@@ -2,6 +2,7 @@
 /** The currency and rate a phone or an integration sends: what can't be read is noted on the job, never a lost order. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+for (const f of ['tax', 'pricing', 'order-money', 'spool-edit', 'print-rates', 'calculator-cost', 'part-from-print-file', 'order-new', 'order-edit']) require(`../lib/${f}.js`);
 const R = require('../lib/lan-rest.js');
 const V = require('./fixtures/wire-money-vectors.json');
 const ctx = { nowMs: Date.parse('2026-12-24T09:00:30Z') };
@@ -31,4 +32,17 @@ test('Import once: a wild rate gives way to the shop\'s; the phone\'s own notes 
   const bad = R.orderImport(store(), { id: 'PH-2', project: 'Lamp', price: 100, currency: '$$', fxRate: 3 }, ctx);
   assert.equal(bad.status, 201);
   assert.equal(bad.store.printLog[0].price, 100);
+});
+
+test('a phone\'s job in another currency, sent without a price: its cost is converted at its own rate, or it waits for a price', () => {
+  // (50 g at 80 per 1000 g + 3 h at 1 + 3 h at 0.1 kW and 0.5 + 0.2 h at 40) x 1.05 = 15.9075; at 30%: 20.68 SAR.
+  const part = { id: 'a', name: 'Lamp', qty: 1, material: 'PLA', filamentId: 'S', printWeight: 50, printTime: 3, wearRate: 1, powerDraw: 100, elecRate: 0.5, prepTime: 0.1, postTime: 0.1, laborRate: 40, failureRate: 5 };
+  const send = (record, cost = 80) => R.orderImport({ ...store(), machines: [], consumables: [], inventory: [{ id: 'S', material: 'PLA', cost, spoolWeight: 1000, weight: 300 }],
+    settings: { ...store().settings, defaultMargin: 30 } }, { id: 'PH-3', project: 'Lamp', parts: [part], ...record }, ctx).store.printLog[0];
+  const says = (o) => [o.price, o.currency, o.fxRate, o.priceToSet];
+  assert.deepEqual(says(send({ currency: 'USD', fxRate: 3.7 })), [5.59, 'USD', 3.7, undefined]);
+  assert.deepEqual(says(send({ currency: 'USD', fxRate: 3.7, clientId: 'C1' })), [5.59, 'USD', 3.7, undefined]);
+  assert.deepEqual(says(send({ currency: 'USD', fxRate: 3.7 }, 0)), [0, 'USD', 3.7, true], 'its spool has no price');
+  assert.deepEqual(says(send({ currency: 'GBP' })), [0, 'GBP', undefined, true], 'no rate anywhere: riyals are not pounds');
+  assert.deepEqual(says(send({ currency: 'GBP', price: 12 })), [12, 'GBP', undefined, undefined], 'its own price stays');
 });

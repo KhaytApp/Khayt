@@ -55,6 +55,22 @@ test('a mixed order takes what the shelf holds and prints only the rest', async 
   assert.match(o.notes, /2 off the shelf, 3 to print/);
 });
 
+test('a shelf sale nothing can price is recorded, and its price waits: the line is named, never 0 without a word', async () => {
+  stub({ P1: 5 });
+  global.products = [{ id: 'P1', nameEn: 'Flexi dragon', parts: [{ name: 'Dragon', printFileId: 'F1', qty: 1 }] }];
+  const said = [];
+  global.toast = (m) => said.push(m);
+  global.priceNeededText = (o, n) => `to set: ${n.parts.join(', ')}`;
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  assert.equal(await importIntakeAsQuote(order(2), CLOUD), true);
+  const o = global.printLog[0];
+  assert.equal(o.status, 'completed');
+  assert.equal(o.price, 0);
+  assert.equal(o.priceToSet, true);
+  assert.ok(said.includes('to set: Flexi dragon'), said.join(' | '));
+  delete global.priceNeededText;
+});
+
 test('a product the shop does not count is never deducted', async () => {
   stub({});
   const { importIntakeAsQuote } = require('../renderer/integrations.js');

@@ -228,7 +228,7 @@ if (typeof document !== 'undefined') {
       document.addEventListener('DOMContentLoaded', () => {
         const fs = saved.formState;
         if ($('#margin') && fs.margin)             $('#margin').value       = fs.margin;
-        if ($('#spoolCost') && fs.spoolCost)       $('#spoolCost').value    = fs.spoolCost;
+        if ($('#spoolCost') && fs.spoolCost != null) $('#spoolCost').value  = fs.spoolCost;   // blank is "no price"
         if ($('#spoolWeight') && fs.spoolWeight)   $('#spoolWeight').value  = fs.spoolWeight;
         if ($('#partQty') && fs.partQty)           $('#partQty').value      = fs.partQty;
         if ($('#partName') && fs.partName)         $('#partName').value     = fs.partName;
@@ -336,11 +336,6 @@ function updateFailureRateHint() {
 
 /* computePartBaseCost, getActivePriceTier, computePartBreakdown — lib/calculator-cost.js */
 
-/** A spool's price per gram, on its full weight (not what is left on it). */
-function spoolCostPerGram(it) {
-  return it ? (+it.cost || 0) / Math.max(1, +it.weightTotal || +it.weight || 1000) : 0;
-}
-
 /**
  * The colours, purge and consumables on the form, applied to a part-shaped
  * object, the same way for the live price, the total and the saved part.
@@ -371,13 +366,15 @@ function applyPartExtras(snap) {
     perGram: Math.max(0, +snap.spoolCost || 0) / Math.max(1, +snap.spoolWeight || 1),
   }].concat(lines.map((l) => {
     const it = inv.find((i) => i.id === l.filamentId);
-    return { filamentId: l.filamentId, hex: (it && it.color) || '', grams: +l.grams, perGram: spoolCostPerGram(it) };
+    return { filamentId: l.filamentId, hex: (it && it.color) || '', grams: +l.grams, perGram: it ? KhaytPrintRates.gramPrice(it, settings) : 0 };
   })).filter((c) => c.grams > 0);
   const total = parts.reduce((t, c) => t + c.grams, 0);
   const colours = parts.map((c) => {
     const g = c.grams + (total > 0 ? purge * c.grams / total : 0);
     return { filamentId: c.filamentId, hex: c.hex, grams: Math.round(g * 10) / 10, cost: c.perGram * g };
   });
+  // The first colour's own price, for editPart: `spoolCost` becomes the colours' sum.
+  if (snap.spoolCost != null) Object.assign(snap, { mainSpoolCost: +snap.spoolCost, mainSpoolWeight: Math.max(1, +snap.spoolWeight || 1) });
   snap.colours = colours;
   snap.spoolCost = colours.reduce((t, c) => t + c.cost, 0);
   snap.spoolWeight = Math.max(1, colours.reduce((t, c) => t + c.grams, 0));
@@ -581,6 +578,18 @@ function shopOverheadPerHour() {
 
 function updateGrandTotal() {
   populateCalcCurrency();
+  // A price that came with a product says so, and can be cleared (inventory.js).
+  const productPrice = typeof catalogPriceActive === 'function' && catalogPriceActive();
+  const fromProductLine = $('#calcFromProductLine');
+  if (fromProductLine) {
+    const ended = !productPrice && typeof catalogPriceHasEnded === 'function' && catalogPriceHasEnded();
+    fromProductLine.style.display = productPrice || ended ? 'block' : 'none';
+    const said = $('#calcProductPriceText');
+    if (said) said.textContent = t(ended ? 'calc.price_product_ended' : 'calc.price_from_product');
+    const clear = $('#calcClearProductPrice');
+    if (clear) clear.style.display = ended ? 'none' : '';
+    if (clear) clear.onclick = () => { clearCatalogPrice(); updateGrandTotal(); };
+  }
   const snap = {
     spoolCost: $('#spoolCost').value, spoolWeight: $('#spoolWeight').value,
     printWeight: $('#printWeight').value, supportWeight: $('#supportWeight')?.value || 0,
@@ -759,10 +768,19 @@ function updateGrandTotal() {
   }
   const pendingNote = $('#calcPendingNote');
   if (pendingNote) pendingNote.style.display = pendingBase > 0 ? 'inline' : 'none';
+  // A part with no cost: the rest of the cart, or labour alone, is no price,
+  // and nothing worked out from it is shown either.
+  const free = typeof freeReprintInCart === 'function' && freeReprintInCart();
+  const noCost = priceOverride === null && !free ? uncostedInCart() : [];
+  const noCostLine = $('#calcNoCostLine');
+  if (noCostLine) {
+    noCostLine.style.display = noCost.length ? 'inline' : 'none';
+    noCostLine.textContent = noCost.length ? noCostText(noCost) : '';
+  }
   const finalEl = $('#finalPrice');
   if (finalEl) {
     if (!finalEl.getAttribute('aria-live')) finalEl.setAttribute('aria-live', 'polite');
-    finalEl.textContent = fmtMoney(finalPrice);
+    finalEl.textContent = noCost.length ? '—' : fmtMoney(finalPrice);
   }
   // What the arithmetic said, beside what the customer is asked for — so a
   // rounded or typed total never passes for a calculated one.
@@ -795,7 +813,9 @@ function updateGrandTotal() {
     const jc = (biz && N && N.jobCurrency && wanted && wanted !== base)
       ? N.jobCurrency({ currency: picked, clientId }, settings, book)
       : null;
-    if (jc && jc.fx !== 1) {
+    if (noCost.length) {
+      curLine.style.display = 'none';
+    } else if (jc && jc.fx !== 1) {
       const fx = jc.fx;
       const conv = KhaytPricing.quoteTotal({
         baseCost: totalBase / fx,
@@ -902,7 +922,9 @@ function updateGrandTotal() {
       ? ` — <span style="color:var(--danger);">${escapeHtml(t('calc.fee_pct_too_high', { pct: +(_q.feePct || 0).toFixed(2) }))}</span>` : '';
     const marginDisplay = `<span style="font-weight:600;">${actualMarginPct.toFixed(0)}% margin</span>${feeTooHigh}`;
     marginWarn.className = 'margin-warning' + (marginTone === 'ok' ? '' : ' is-' + marginTone);
-    if (minPct > 0 && actualMarginPct < minPct) {
+    if (noCost.length) {
+      marginWarn.style.display = 'none';
+    } else if (minPct > 0 && actualMarginPct < minPct) {
       marginWarn.innerHTML = `${marginDisplay} — ${escapeHtml(t('calc.margin_warn', { min: minPct.toFixed(0), actual: actualMarginPct.toFixed(0) }))}`;
       marginWarn.style.display = 'block';
     } else if (totalBase > 0 || feeTooHigh) {
@@ -917,7 +939,7 @@ function updateGrandTotal() {
   const minOrderWarn = $('#minOrderWarning');
   if (minOrderWarn) {
     const minAmt = num(settings.minOrderAmount, 0);
-    if (minAmt > 0 && finalPrice < minAmt) {
+    if (minAmt > 0 && finalPrice < minAmt && !noCost.length) {
       minOrderWarn.textContent = t('calc.min_order_warn', { min: fmtMoney(minAmt) });
       minOrderWarn.style.display = 'block';
     } else {
@@ -999,14 +1021,64 @@ function formHasPendingPart() {
   return clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0;
 }
 
+/**
+ * The part being edited came from a copied job with no cost (order-flows.js
+ * duplicateOrder) and still costs nothing: neither figure, or no rates to work
+ * them out by.
+ */
+function uncostedInForm() {
+  const btn = $('#btnAddPart');
+  // Chosen from a spool without a price: everything but the filament would be the price.
+  if (unknownFilamentInForm() && !KhaytPricing.activePriceTier(currentPriceTiers, Math.max(1, num($('#partQty')?.value, 1)))) return true;
+  return !!(btn && btn.dataset && btn.dataset.editing && btn.dataset.editingUncosted === '1')
+    && !(formHasPendingPart() && ((calculateLivePartCost() > 0 && !filamentPriceBlank()) || !!KhaytPricing.activePriceTier(currentPriceTiers, Math.max(1, num($('#partQty')?.value, 1)))));
+}
+/**
+ * The spools in the form that the book has no price for, or null when what the filament costs is known: a
+ * typed price is one, 0 too. Cost-only mode (hobbyist) has no price to get wrong.
+ */
+function unknownFilamentInForm() {
+  if (!(clampPositive($('#printWeight')?.value) > 0)) return null;
+  if (typeof KhaytTiers !== 'undefined' && !KhaytTiers.showsBusiness(settings.mode)) return null;
+  const spools = KhaytPrintRates.unpricedSpools([{
+    filamentId: $('#filamentSelect')?.value || '', spoolCost: filamentPriceBlank() ? null : 1, colourLines: currentColourLines,
+  }], { inventory, settings });
+  return filamentPriceBlank() || spools.length ? spools : null;
+}
+/** A weight in the form and nothing typed for what its filament costs (0 is something). */
+function filamentPriceBlank() {
+  return clampPositive($('#printWeight')?.value) > 0 && String($('#spoolCost')?.value ?? '').trim() === '';
+}
+
+/**
+ * The cart's parts with no cost, by name, the one in the form included: while
+ * there is one, the cart has no price of its own. A price agreed with the
+ * client (their price list) is one.
+ */
+function uncostedInCart() {
+  const names = currentBuild.map((p, i) => (p && p.uncosted === true && KhaytPartFromPrintFile.uncosted([p]).length ? KhaytPartFromPrintFile.nameOf(p, i) : null)).filter(Boolean);
+  if (uncostedInForm()) names.push(($('#partName')?.value || '').trim() || t('calc.part.name_ph'));
+  return names;
+}
+
+/** Why the cart has no price: the parts, and the spools without a price when that is the reason. */
+function noCostText(names) {
+  const spools = KhaytPrintRates.unpricedSpools(currentBuild.filter((p) => p && p.uncosted === true), { inventory, settings });
+  for (const s of (uncostedInForm() && unknownFilamentInForm()) || []) if (!spools.includes(s)) spools.push(s);
+  return spools.length ? t('calc.spool_no_price', { spools: spools.join(', '), parts: names.join(', ') }) : t('calc.no_part_cost', { parts: names.join(', ') });
+}
+
 function addPart() {
   const printWeight = clampPositive($('#printWeight').value);
   const printTime = clampPositive($('#printTime').value);
-  if (printWeight <= 0 && printTime <= 0) {
+  // One with no cost goes back as it was: still named, still without a price.
+  const stillUncosted = uncostedInForm(), noFilament = stillUncosted && !!unknownFilamentInForm();
+  if (printWeight <= 0 && printTime <= 0 && !stillUncosted) {
     toast(t('calc.quote.empty'), 'error');
     return;
   }
   const part = snapshotPartFromForm();
+  if (stillUncosted) { part.uncosted = true; delete part.unitCost; delete part.baseCost; if (noFilament || filamentPriceBlank()) delete part.spoolCost; if (filamentPriceBlank()) delete part.mainSpoolCost; }
   // Its once-costs mark and group, as it had them (editingOnce).
   // Marked as it was costed (formPartMarked); an edited part keeps its group.
   const once = editingOnce();
@@ -1067,6 +1139,7 @@ function addPart() {
     delete addBtn.dataset.editingOnce;
     delete addBtn.dataset.editingOnceGroup;
     delete addBtn.dataset.editingPerLine;
+    delete addBtn.dataset.editingUncosted;
   }
   renderBuild();
   saveBuildDraft();
@@ -1088,7 +1161,8 @@ function editPart(index) {
   $('#partQty').value       = part.qty || 1;
   $('#printWeight').value   = part.printWeight || '';
   $('#printTime').value     = part.printTime || '';
-  $('#spoolCost').value     = part.spoolCost || '';
+  // A 0 was typed, and stays; no price is blank, or the spool's once the book has one.
+  $('#spoolCost').value     = part.spoolCost ?? KhaytPrintRates.spoolPrice(inventory.find((i) => i.id === part.filamentId) || {}, settings).spoolCost ?? '';
   $('#spoolWeight').value   = part.spoolWeight || '';
   $('#wearRate').value      = part.wearRate || '';
   $('#powerDraw').value     = part.powerDraw || '';
@@ -1133,7 +1207,19 @@ function editPart(index) {
   // weight field (its printWeight is the blended total).
   currentColourLines = (part.colourLines || []).map((l) => ({ ...l }));
   currentPurgeGrams = +part.purgeGrams || 0;
-  if (part.mainWeight != null && currentColourLines.length) $('#printWeight').value = part.mainWeight || '';
+  if (part.mainWeight != null && currentColourLines.length) {
+    $('#printWeight').value = part.mainWeight || '';
+    // Its first colour's price, not the blend's, which priced it anew at every edit. A part saved before
+    // this was kept says it in its colours.
+    const main = (part.colours || [])[0];
+    if (part.mainSpoolCost != null) {
+      $('#spoolCost').value = part.mainSpoolCost;
+      $('#spoolWeight').value = part.mainSpoolWeight || '';
+    } else if (part.spoolCost != null && main && main.filamentId === (part.filamentId || '') && main.grams > 0) {
+      $('#spoolCost').value = +(main.cost / main.grams * 1000).toFixed(2);
+      $('#spoolWeight').value = 1000;
+    }
+  }
   if (part.purgeGrams && !currentColourLines.length) {
     // One filament: the purge was charged as support, so take it back out.
     $('#supportWeight') && ($('#supportWeight').value = Math.max(0, (+part.supportWeight || 0) - (+part.purgeGrams || 0)) || '');
@@ -1152,7 +1238,8 @@ function editPart(index) {
     if (b) { b.dataset.editing = '1';
       if (part.orderLevelCosts === true) b.dataset.editingOnce = '1'; else delete b.dataset.editingOnce;
       if (part.onceGroup) b.dataset.editingOnceGroup = String(part.onceGroup); else delete b.dataset.editingOnceGroup;
-      if (part.labourPerLine === true) b.dataset.editingPerLine = '1'; else delete b.dataset.editingPerLine; } }
+      if (part.labourPerLine === true) b.dataset.editingPerLine = '1'; else delete b.dataset.editingPerLine;
+      if (part.uncosted === true) b.dataset.editingUncosted = '1'; else delete b.dataset.editingUncosted; } }
   currentBuild.splice(index, 1);
   renderBuild();
   calculateLivePartCost();
@@ -1765,6 +1852,7 @@ async function loadQuoteTemplate() {
     if (!ok) return;
   }
   currentBuild = tpl.build.map(p => ({ ...p }));
+  if ($('#btnAddPart')) delete $('#btnAddPart').dataset.editingUncosted;
   if (tpl.margin != null) $('#margin').value = tpl.margin;
   renderBuild();
   toast(t('calc.tpl.loaded'), 'success');
@@ -1772,7 +1860,7 @@ async function loadQuoteTemplate() {
 
 function saveQuoteTemplate() {
   // The part in the form is part of what the shop sees totalled; keep it.
-  if (formHasPendingPart()) addPart();
+  if (formHasPendingPart() || uncostedInForm()) addPart();
   if (currentBuild.length === 0) { toast(t('calc.tpl.empty'), 'error'); return; }
   openFormModal({
     title:     t('calc.tpl.save_title'),
@@ -1847,7 +1935,7 @@ function populateFilamentDropdown() {
    * valued every partly-used spool at full purchase cost") and
    * lib/po-audit.js:64. This dropdown was the one feeding it the wrong number. */
   select.innerHTML = inventory.map(item => `
-    <option value="${item.id}" data-cost="${spoolCostBasis(item)}" data-weight="${Math.max(1, +item.spoolWeight || 1000)}" data-color="${escapeHtml(item.color || '#888888')}">
+    <option value="${item.id}" data-cost="${spoolCostBasis(item) || ''}" data-weight="${Math.max(1, +item.spoolWeight || 1000)}" data-color="${escapeHtml(item.color || '#888888')}">
       ${escapeHtml(item.material)}${item.weight <= (item.reorderPoint ?? settings.lowStockThreshold) ? '  ⚠' : ''}
     </option>`).join('');
   if (inventory.find(i => i.id === previous)) {
@@ -1868,7 +1956,8 @@ function handleFilamentChange() {
   const select = $('#filamentSelect');
   const opt = select.options[select.selectedIndex];
   if (opt) {
-    if (opt.dataset.cost)   $('#spoolCost').value   = opt.dataset.cost;
+    // A spool without a price empties the field: 0 there would mean free filament.
+    if (opt.value) $('#spoolCost').value = opt.dataset.cost || '';
     if (opt.dataset.weight) $('#spoolWeight').value = opt.dataset.weight;
     updateGrandTotal();
   }
@@ -2087,6 +2176,9 @@ function updateResinFieldsVisibility() {
 
   const api = {
     formHasPendingPart,
+    uncostedInForm,     // order-flows.js Log: a copied part with no cost (duplicateOrder)
+    uncostedInCart,
+    noCostText,
     syncFixedCosts,     // order-flows.js Log: drop once-cost groups with no part left (#2581)
     renderColourLines,
     renderConsumableLines,

@@ -1930,7 +1930,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   catch (e) { target = { ok: false, error: `Khayt could not prepare this model for the slicer (${String((e && e.message) || e).slice(0, 80)}).` }; }
   if (!target.ok) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    return { ok: false, error: target.error };
+    return { ok: false, error: target.error, ...(target.said ? { said: target.said } : {}) };
   }
   // Whatever route asked for this slice: never with no start code, or another printer's.
   const start = projectStartCode(target.path, slicerPath, args);
@@ -5748,7 +5748,7 @@ ipcMain.handle('hub:convert-mesh', async (_e, { path: srcPath } = {}) => {
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
 
-ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slotMap, outPath, intoVaultId, targetProfile, fullSpectrum, fsPhysical, fsPhysicalHex, filaments, process, bandSwap, mergeToSlots, spoolMerge, spoolStrict, growToSlots, slotSpools, colorMix, vlhGuard } = {}) => {
+ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slotMap, outPath, intoVaultId, targetProfile, fullSpectrum, fsPhysical, fsPhysicalHex, filaments, process, bandSwap, mergeToSlots, spoolMerge, spoolStrict, growToSlots, slotSpools, colorMix, vlhGuard, leaveOutStops } = {}) => {
   try {
     if (!srcPath || !mfReadAllowed(srcPath)) return { ok: false, error: 'Source file is outside an allowed folder.' };
     // The converted file lands in temp first. The save dialog can only be answered after
@@ -5765,7 +5765,8 @@ ipcMain.handle('hub:mf-convert', async (_e, { path: srcPath, targetId, mode, slo
         colorMix: !!colorMix,
         // Variable layer height on a Snapmaker-Orca target (lib/mf-convert.js applyVlhGuard):
         // 'keep-layers' (the default) or 'keep-prime-tower'. Anything else is the default.
-        vlhGuard: mfVlhGuard(vlhGuard) },
+        vlhGuard: mfVlhGuard(vlhGuard),
+        leaveOutStops: leaveOutStops === true },
     });
     if (!r.ok) { await mfDiscard(tmp); return r; }
 
