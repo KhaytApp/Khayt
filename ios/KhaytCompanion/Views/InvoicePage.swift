@@ -13,11 +13,19 @@ struct InvoicePage: View {
 
     var body: some View {
         PaperPage(title: L10n.tr(proforma ? "proforma.title" : "invoice.title"),
-                  failure: InvoiceRefusal.failed.message) {
-            switch await api.invoice(orderId: orderId, proforma: proforma) {
-            case .refused(let why): return .refused(why.message)
-            case .paper(let doc, let filename): return .paper(doc, filename: filename, wholePage: false, warning: nil)
-            }
+                  failure: InvoiceRefusal.failed.message,
+                  // A proforma has no tax QR, so nothing to keep.
+                  beforeShare: proforma ? nil : toShare) {
+            Self.loaded(await api.invoice(orderId: orderId, proforma: proforma))
+        }
+    }
+
+    private func toShare() async -> PaperPage.Loaded { Self.loaded(await api.invoiceToShare(orderId: orderId)) }
+
+    private static func loaded(_ shown: InvoiceShown) -> PaperPage.Loaded {
+        switch shown.build {
+        case .refused(let why): return .refused(why.message)
+        case .paper(let doc, let filename): return .paper(doc, filename: filename, wholePage: false, warning: shown.warning)
         }
     }
 }
@@ -58,6 +66,10 @@ struct PaperPage: View {
     /// a note only looked at stays unprinted, so the #3086 duplicate rule can
     /// still give it a new number.
     var onShare: (() -> Void)? = nil
+    /// Run at the Share tap, before the share sheet: the paper as it is to
+    /// leave (an invoice's tax QR kept on its job). That paper is the one
+    /// shown and shared.
+    var beforeShare: (() async -> Loaded)? = nil
     let load: () async -> Loaded
 
     @StateObject private var paper = InvoicePaper()
@@ -66,6 +78,8 @@ struct PaperPage: View {
     @State private var making = false
     @State private var warning: String?
     @State private var sharing = false
+    /// The html on the page, which the PDF was made from.
+    @State private var shown = ""
 
     var body: some View {
         ZStack {
@@ -86,7 +100,12 @@ struct PaperPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                if let file, onShare != nil {
+                if file != nil, let beforeShare {
+                    Button { Task { await share(after: beforeShare) } } label: {
+                        if making { ProgressView() } else { Label(L10n.tr("invoice.share"), systemImage: "square.and.arrow.up") }
+                    }
+                    .disabled(making)
+                } else if file != nil, onShare != nil {
                     Button { sharing = true } label: { Label(L10n.tr("invoice.share"), systemImage: "square.and.arrow.up") }
                 } else if let file {
                     ShareLink(item: file) { Label(L10n.tr("invoice.share"), systemImage: "square.and.arrow.up") }
@@ -111,17 +130,38 @@ struct PaperPage: View {
     }
 
     private func show() async {
-        switch await load() {
+        // The PDF is made as soon as the paper is laid out, so the share
+        // button is ready by the time a thumb reaches it.
+        if await lay(await load()) { await makeFile() }
+    }
+
+    /// `loaded` on the page, laid out. False: there is no paper, and why is said.
+    private func lay(_ loaded: Loaded) async -> Bool {
+        switch loaded {
         case .refused(let why):
             refusal = why
+            return false
         case .paper(let doc, let filename, let wholePage, let warning):
             self.warning = warning
-            paper.show(doc, filename: filename, wholePage: wholePage)
-            // The PDF is made as soon as the paper is laid out, so the share
-            // button is ready by the time a thumb reaches it.
+            // The same paper is not laid out twice.
+            if doc.html != shown {
+                shown = doc.html
+                file = nil
+                paper.show(doc, filename: filename, wholePage: wholePage)
+            }
             while !paper.drawn, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
-            await makeFile()
+            return !Task.isCancelled
         }
+    }
+
+    private func share(after prepare: () async -> Loaded) async {
+        guard !making else { return }
+        making = true
+        let laid = await lay(await prepare())
+        making = false
+        guard laid else { return }
+        await makeFile()
+        if file != nil { sharing = true }
     }
 
     private func makeFile() async {
