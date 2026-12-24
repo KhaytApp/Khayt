@@ -721,7 +721,8 @@ extension Shop {
         }
         var owed = due()
         if owed.contains(where: \.others) {
-            let answered = await pull?() ?? pullBeforeTakingOver()
+            let answered: Bool
+            if let pull { answered = await pull() } else { answered = await pullBeforeTakingOver() }
             guard source.build?.storeURL == build.storeURL, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
             // As the book is now: a page sent elsewhere meanwhile is owed no more.
             owed = due().filter {
