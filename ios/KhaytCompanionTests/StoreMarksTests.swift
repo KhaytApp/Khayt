@@ -258,6 +258,28 @@ final class StoreMarksTests: XCTestCase {
         XCTAssertNil(StoreSaid(job([:])))
     }
 
+    /// A book written by Khayt 4.17.0 knows none of the marks: everything reads as it did.
+    func testABookFromBeforeTheMarksReadsAsBefore() async throws {
+        let api = try api(job([:]))
+        XCTAssertNil(api.storeSaid(orderId: "J-1"))
+        XCTAssertNil(api.priceNeeded(orderId: "J-1"))
+        XCTAssertNil(api.storeAnswerElsewhere(nil))
+        for act in StorePaymentAnswer.Act.allCases {
+            let gate = await api.storeGate(orderId: "J-1", act: act)
+            XCTAssertEqual(gate, .allow, "\(act)")
+        }
+        let reader = BookReader(book: CompanionBook(directory: dir))
+        guard case .paper(let doc, _, _, _) = try await reader.shopPaper(.statement(clientId: "C-1"), language: "en") else {
+            return XCTFail("a statement")
+        }
+        XCTAssertFalse(doc.html.contains("statement-store"))
+        XCTAssertTrue(doc.html.contains("100"))
+        let first = try await api.fetchRecentOrders(limit: 10).first
+        XCTAssertEqual(first?.price, 100)
+        let pulse = await api.fetchPulse()
+        XCTAssertEqual(pulse?.owed, 100)
+    }
+
     /// The widget asks nobody: such a job stays in Owed.
     func testOwedStillCountsIt() async throws {
         let api = try api(job(["storePaidUnknown": .bool(true)]))
