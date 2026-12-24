@@ -79,15 +79,15 @@ test('a printer the shop made itself is found in user/<id>/machine and wins over
 
 test('no printer chosen, or one missing from the profiles, is said rather than guessed', () => {
   const io = memIo({ 'app/profiles/X/machine/Other.json': {} });
-  assert.equal(P.choosePresets(io, roots(CONF({ filaments: null }))).code, 'no-printer');
-  assert.equal(P.choosePresets(io, roots('')).code, 'no-printer');
-  assert.equal(P.choosePresets(io, roots(CONF({ machine: 'Gone 0.4 nozzle' }))).code, 'printer-missing');
+  assert.equal(P.choosePresets(io, roots(CONF({ filaments: null }))).code, 'no-printer-chosen');
+  assert.equal(P.choosePresets(io, roots('')).code, 'no-printer-chosen');
+  assert.equal(P.choosePresets(io, roots(CONF({ machine: 'Gone 0.4 nozzle' }))).code, 'no-printer-profile');
 });
 
 test('a preset name cannot walk out of the profile tree', () => {
   const io = memIo({ 'app/profiles/X/machine/ok.json': {} });
   assert.equal(P.resolve(io, roots(''), 'machine', '../../../etc/passwd'), null);
-  assert.equal(P.choosePresets(io, roots(CONF({ machine: '../ok' }))).code, 'printer-missing');
+  assert.equal(P.choosePresets(io, roots(CONF({ machine: '../ok' }))).code, 'no-printer-profile');
 });
 
 test('the CLI files say "system": Bambu Studio refuses a flattened User process (run 3002)', () => {
@@ -255,7 +255,7 @@ test('a printer in no pack and no folder is still "could not be found"; loose pr
     'cfg/system/Snapmaker.opc': opc(U1),
     'app/profiles/OrcaFilamentLibrary/filament/Generic PLA @System.json': { compatible_printers: [] },
   });
-  assert.equal(P.choosePresets(io, roots(CONF({ machine: 'Gone 0.4 nozzle' }))).code, 'printer-missing');
+  assert.equal(P.choosePresets(io, roots(CONF({ machine: 'Gone 0.4 nozzle' }))).code, 'no-printer-profile');
   // A shop's fully custom printer, process and filament: nothing of theirs is packed.
   const own = memIo({
     'cfg/user/default/machine/MyKlipper 0.4.json': { name: 'MyKlipper 0.4' },
@@ -272,7 +272,7 @@ test('the desktop stops before the slicer runs when the presets are packed (main
   const run = src.slice(src.indexOf('async function runSlice('), src.indexOf('const argv = sliceArgv(', src.indexOf('async function runSlice(')));
   assert.match(run, /bare && \(bare\.code === 'packed-profiles' \|\| bare\.stop\)[\s\S]*?return \{ ok: false, error: bare\.error, said: \[/,
     'a packed-profile printer is never sliced with the slicer\'s defaults');
-  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, params: r\.params, stop: !!heads \|\| r\.code === 'template-missing' \};/, 'bareModelPresets passes the code and the key on');
+  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, params: r\.params, stop: true \};/, 'bareModelPresets passes the code and the key on');
 });
 
 // GOLDEN, on a real install: this Mac's OrcaSlicer 2.5 (packed only). Skipped
@@ -369,19 +369,18 @@ test('printerFor 3: the printer last used, when neither the job nor the project 
   assert.equal(P.choosePresets(twoPrinters(), lastA1(), undefined).machine.name, A1);
 });
 
-test('printerFor: a printer the slicer does not have falls through, as before (never an error, never a guess)', () => {
-  // The job's model is a catalog name, not a slicer preset: the project decides.
-  assert.deepEqual(P.printerFor(twoPrinters(), lastA1(), { jobPrinter: 'Snapmaker U1', projectConfig: U1_PROJECT }), { machine: U1, source: 'project' });
-  // The project names a printer this slicer has no preset for: the last used.
-  assert.deepEqual(P.printerFor(twoPrinters(), lastA1(), { projectConfig: { printer_settings_id: 'Bambu Lab H2D 0.4 nozzle' } }), { source: 'last-used' });
-  // A name that would walk out of the tree is not a printer.
-  assert.deepEqual(P.printerFor(twoPrinters(), lastA1(), { jobPrinter: '../../etc/passwd' }), { source: 'last-used' });
+test('printerFor: a printer that is named and not found is a no, never the project\'s nor the one used last', () => {
+  const gone = (from, printer) => { const r = P.printerFor(twoPrinters(), lastA1(), from); assert.deepEqual([r.ok, r.key, r.params], [false, 'slicer.no_printer_profile', { printer }]); };
+  gone({ jobPrinter: 'MK4', projectConfig: U1_PROJECT }, 'MK4');
+  gone({ projectConfig: { printer_settings_id: 'Bambu Lab H2D 0.4 nozzle' } }, 'Bambu Lab H2D 0.4 nozzle');
+  gone({ jobPrinter: '../../etc/passwd' }, '../../etc/passwd');
 });
 
 test('main.js asks printerFor with the job\'s machine and the project\'s settings, and hands its answer to choosePresets', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
   const bare = src.slice(src.indexOf('function bareModelPresetsUnsafe('), src.indexOf('function sliceTarget('));
-  assert.match(bare, /const pick = slicerPresets\.printerFor\(io, presetRoots, \{ jobPrinter, projectConfig \}\);/);
+  assert.match(bare, /const pick = slicerPresets\.printerFor\(io, presetRoots, Object\.assign\(\{ jobPrinter: job\.name, projectConfig \},/);
+  assert.match(bare, /if \(pick\.ok === false\) return \{ error: pick\.error, code: pick\.code, key: pick\.key, params: pick\.params, stop: true \};/, 'no printer, no slice');
   // The job's machine, and (for a printer with heads) one filament per head (lib/head-map.js forSlice).
   assert.match(bare, /const want = Object\.assign\(\{\}, pick\.machine \? \{ machine: pick\.machine \} : \{\}, heady \? \{ filaments: heady\.want\.filaments \} : \{\}\);/);
   assert.match(bare, /slicerPresets\.choosePresets\(io, presetRoots, Object\.keys\(want\)\.length \? want : undefined\)/);
