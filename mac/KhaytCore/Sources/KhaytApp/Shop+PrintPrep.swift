@@ -139,7 +139,8 @@ extension Shop {
         if input.stops {
             // In the shop's language: the lib's `problem` is the English of
             // the key it names (`lib/slicer-presets.js`, #2758).
-            let why = input.key.map { words.callIt($0) } ?? input.problem ?? ""
+            let worded = input.key.map { words.callIt($0) }
+            let why = (worded == input.key ? nil : worded) ?? input.problem ?? ""
             let said = [words.callIt("slicer.fail"), why].filter { !$0.isEmpty }.joined(separator: " ")
             printerProblem[machine.id] = said
             sendNote = said

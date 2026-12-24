@@ -126,15 +126,6 @@ enum SlicerProject {
         }
     }
 
-    /// Whether a printer preset is a Bambu Lab's: by its model, else by its own name.
-    nonisolated static func isBambu(_ machine: JSONValue) -> Bool {
-        guard case .object(let o) = machine else { return false }
-        return ["printer_model", "name"].contains { key in
-            guard case .string(let s)? = o[key] else { return false }
-            return s.prefixMatch(of: /(?i)\s*Bambu ?Lab\b/) != nil
-        }
-    }
-
     // MARK: - The project
 
     /// The biggest STL made into a project, like the other print-file budgets

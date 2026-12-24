@@ -76,29 +76,57 @@ struct PackedProfilesTests {
         #expect(other.stops)
     }
 
-    @Test("a Bambu Lab printer: not until the reader finds its own start code")
+    @Test("for a Bambu Lab printer, by the job's printer or the one picked in the slicer")
     func bambu() async throws {
-        let s = try Self.shop(machine: "Bambu Lab P1S 0.4 nozzle")
+        let name = "Bambu Lab P1S 0.4 nozzle"
+        let s = try Self.shop(machine: name)
         defer { try? FileManager.default.removeItem(at: s.root) }
         let bbl = s.root.appending(path: "Snapmaker Orca.app/Contents/Resources/profiles/BBL")
-        for (kind, name, json) in [
-            ("machine", "Bambu Lab P1S 0.4 nozzle", #"{"printer_model":"Bambu Lab P1S","default_print_profile":"0.20mm @P1S","default_filament_profile":["PLA @P1S"]}"#),
+        for (kind, file, json) in [
+            ("machine", name, #"{"printer_model":"Bambu Lab P1S","default_print_profile":"0.20mm @P1S","default_filament_profile":["PLA @P1S"]}"#),
             ("process", "0.20mm @P1S", #"{"layer_height":"0.2","compatible_printers":["Bambu Lab P1S 0.4 nozzle"]}"#),
             ("filament", "PLA @P1S", #"{"filament_type":["PLA"],"compatible_printers":["Bambu Lab P1S 0.4 nozzle"]}"#),
         ] {
             let dir = bbl.appending(path: kind)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try Data(json.utf8).write(to: dir.appending(path: name + ".json"))
+            try Data(json.utf8).write(to: dir.appending(path: file + ".json"))
         }
-        let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: s.model, outDir: s.out, home: s.home)
-        #expect(input.stops)
-        #expect(input.problem?.contains("Bambu Studio") == true, Comment(rawValue: input.problem ?? "no reason"))
+        let engine = try KhaytEngine()
+        for job in [nil, "Bambu Lab P9X"] as [String?] {
+            let input = await SlicerRun.sliceInput(engine: engine, slicer: s.slicer, template: "", model: s.model, outDir: s.out, jobPrinter: job, home: s.home)
+            #expect(input.stops && input.key == "slicer.bambu_model", Comment(rawValue: job ?? "picked in the slicer"))
+        }
     }
 
-    @Test("whose printer a preset is", arguments: [("Bambu Lab P1S", true), ("BambuLab A1", true), ("Snapmaker U1", false), ("Bambu Labs", false), ("", false)])
-    func whose(model: String, bambu: Bool) {
-        #expect(SlicerProject.isBambu(.object(["printer_model": .string(model)])) == bambu)
-        #expect(SlicerProject.isBambu(.object(["name": .string(model + " 0.4 nozzle")])) == bambu)
+    @Test("Bambu Studio gets only a project it saved itself, whatever the shop's arguments",
+          arguments: [("BambuStudio-01.10.02.76", false, "slicer.bambu_model"), ("BambuStudio-02.09.02.65", false, "slicer.bambu_model"),
+                      ("", false, "slicer.bambu_model"), ("OrcaSlicer-2.3.0", true, "slicer.bambu_project"),
+                      ("", true, "slicer.bambu_project"), ("BambuStudio-02.09.02.65", true, nil)] as [(String, Bool, String?)])
+    func studio(signed: String, settings: Bool, key: String?) async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let tag = signed.isEmpty ? "" : "<metadata name=\"Application\">\(signed)</metadata>"
+        var members = [ZipWrite.Member("3D/3dmodel.model", Data(("<model>" + tag + "<resources/></model>").utf8))]
+        if settings { members.append(ZipWrite.Member("Metadata/project_settings.config", Data(#"{"printer_model":"Bambu Lab P1S"}"#.utf8))) }
+        let model = s.root.appending(path: "a.3mf")
+        try ZipWrite.archive(members).write(to: model)
+        let engine = try KhaytEngine()
+        let studio = try SlicerRunTests.slicer("/Applications/BambuStudio.app/Contents/MacOS/BambuStudio")
+        for args in ["", "--slice 0 --outputdir {outdir} {model}"] {
+            let input = await SlicerRun.sliceInput(engine: engine, slicer: studio, template: args, model: model, outDir: s.out, home: s.home)
+            #expect(input.stops == (key != nil))
+            #expect(input.key == key)
+        }
+    }
+
+    @Test("a file nobody can open is not sliced as if it had settings")
+    func unread() async throws {
+        let s = try Self.shop(machine: Self.u1)
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let model = s.root.appending(path: "broken.3mf")
+        try Data("not a 3MF".utf8).write(to: model)
+        let input = await SlicerRun.sliceInput(engine: try KhaytEngine(), slicer: s.slicer, template: "", model: model, outDir: s.out, home: s.home)
+        #expect(input.stops)
     }
 
     @Test("Send and the LAN quote check it BEFORE the slicer's arguments are built")
