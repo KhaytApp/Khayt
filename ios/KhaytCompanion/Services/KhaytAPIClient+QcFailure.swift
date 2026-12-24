@@ -132,7 +132,7 @@ enum QcFailPhone {
         if case .array(let c)? = store["clients"] { clients = c }
         if case .array(let jobs)? = store["printLog"] {
             for case .object(let o) in jobs where o["id"] == .string(orderId) {
-                if case .number(let p)? = o["price"], p.isFinite { price = p }
+                if case .number(let p)? = o["price"], p.isFinite, !PriceToSet.isNeeded(o) { price = p }
                 priceCurrency = BookWriter.jobCurrency(order: o, settings: settings, clients: clients)
                 pricePlaces = BookWriter.moneyPlaces(order: o, settings: settings, clients: clients)
             }

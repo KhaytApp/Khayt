@@ -163,9 +163,17 @@ actor BookReader {
 
     @discardableResult
     func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Set<String> {
+        try await adoptNamingMoney(upstream, scope: scope).lost
+    }
+
+    /// `adopt`, and the payments and refunds that waited here as the book was
+    /// swapped: the swap prunes the journal, so nobody can read them after it
+    /// (Fable, #3597 F1).
+    func adoptNamingMoney(_ upstream: [String: JSONValue],
+                          scope: BookScope.Taken?) async throws -> (lost: Set<String>, money: MoneyWaiting) {
         guard book.exists else {
             try book.replace(with: upstream, scope: scope)
-            return []
+            return ([], MoneyWaiting())
         }
         try await healSyncNotes()
         let baseline: [String: JSONValue]
@@ -200,22 +208,30 @@ actor BookReader {
             merged = Self.keepConflicts(merged, upstream: upstream, local: local, edited: Self.sentKeys(of: outbox))
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
-            let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
+            var revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
                 .filter { !gaveWay.contains($0.key) }
+            // The computer only published the page meanwhile: no conflict.
+            let page = Self.pageOnly(Self.sentKeys(of: outbox).subtracting(gaveWay), local: local, baseline: baseline,
+                                     upstream: upstream, held: ImportHold.heldKeys(held), noted: try book.baseRevs())
+            merged = page.onto(merged)
+            revs.merge(page.bases) { $1 }
             // With no baseline every record looks edited: only the records
             // this phone noted as edited are counted (#2914 N1).
             let only = Self.countable(baseline: baseline, held: try book.baseRevs())
             let lost: Set<String> = only?.isEmpty == true ? []
-                : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
+                : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only).subtracting(page.bases.keys)
             // A handover while the engine folded changes what must be kept:
             // measured again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
             // The notes and the baseline FIRST, then the book (sync audit
             // P2-4), kill-safe: put back if the swap does not land, and at the
             // next sync if the process dies between (`swapWithBaseline`).
+            // The money is read just before: anything written after `local`
+            // was read fails the swap, so these are all of `local`'s.
+            let money = MoneyWaiting.read(book, baseline: baseline)
             if try book.swapWithBaseline(from: local, to: merged, baseline: upstream, notes: revs) {
                 book.writeScope(scope)
-                return lost
+                return (lost, money)
             }
         }
         throw CompanionBook.Failure.busy
@@ -277,6 +293,58 @@ actor BookReader {
         }
     }
 
+    /// Edits waiting here on jobs whose incoming copy changed only in what a
+    /// computer notes when it publishes the customer's page, or in its rev.
+    struct PageOnly: Sendable {
+        /// Each job as it waits now: this phone's edit on the incoming copy.
+        var rows: [String: [String: JSONValue]] = [:]
+        /// The rev each edit now starts from: the incoming copy's.
+        var bases: [String: Double] = [:]
+
+        func onto(_ store: [String: JSONValue]) -> [String: JSONValue] {
+            rows.sorted { $0.key < $1.key }.reduce(store) { out, row in
+                guard let (collection, _) = BookReader.split(row.key) else { return out }
+                return ImportHold.overlay(out, from: [collection: .array([.object(row.value)])], keys: [row.key])
+            }
+        }
+    }
+
+    /// Publishing the page takes `portalRepublishOwed` off the job and raises
+    /// its rev. A person's next edit, made before this phone pulled that (the
+    /// last payment, then Hand over), was refused as stale over nothing they
+    /// did. It moves onto the incoming copy instead: that copy's page fields,
+    /// owed again if the edit moves the page (what was published does not show
+    /// it), and that copy's rev as its base.
+    ///
+    /// Only an edit made from the baseline's own copy (`noted`): one already
+    /// waiting on a real conflict has an older base, and stays refused however
+    /// often the page is published after it.
+    nonisolated static func pageOnly(_ edited: Set<String>, local: [String: JSONValue], baseline: [String: JSONValue],
+                                     upstream: [String: JSONValue], held: Set<String>, noted: [String: Double]) -> PageOnly {
+        var out = PageOnly()
+        for key in edited.subtracting(held) where key.hasPrefix("printLog/") {
+            guard let mine = ImportHold.row(local, key), let was = ImportHold.row(baseline, key),
+                  let theirs = ImportHold.row(upstream, key), rev(theirs) > rev(was), noted[key] ?? rev(was) == rev(was),
+                  PortalMark.same(theirs, was) else { continue }
+            out.rows[key] = onto(theirs, mine)
+            out.bases[key] = rev(theirs)
+        }
+        return out
+    }
+
+    /// This phone's waiting edit moved onto the incoming copy.
+    nonisolated static func onto(_ theirs: [String: JSONValue], _ mine: [String: JSONValue]) -> [String: JSONValue] {
+        var row = PortalMark.takingPage(mine, from: theirs)
+        row["rev"] = .number(max(rev(mine), rev(theirs) + 1))
+        return row
+    }
+
+    /// A record's rev, 0 without one (`lib/sync.js revOf`).
+    nonisolated static func rev(_ record: [String: JSONValue]) -> Double {
+        if case .number(let n)? = record["rev"], n.isFinite, n > 0 { return n }
+        return 0
+    }
+
     nonisolated static func split(_ key: String) -> (String, String)? {
         guard let slash = key.firstIndex(of: "/") else { return nil }
         return (String(key[..<slash]), String(key[key.index(after: slash)...]))
@@ -314,7 +382,10 @@ actor BookReader {
             return nil
         }
         // A tax QR the phone kept is no edit a person made (`onlyTaxQr`).
+        // Nor is what a computer notes about the customer's page (`isPageNote`):
+        // it takes the phone's mark off once it has published.
         let stamps: Set<String> = ["rev", "updatedAt", "invoiceQr"]
+        func aside(_ field: String) -> Bool { stamps.contains(field) || PortalMark.isPageNote(field) }
         var lost: Set<String> = []
         for case .object(let d) in outbox.deltas {
             guard case .string(let collection)? = d["collection"], case .object(let sent)? = d["record"],
@@ -324,8 +395,8 @@ actor BookReader {
             let before = row(baseline, collection, id) ?? [:]
             if onlyTaxQr(sent, from: before) { continue }
             guard let kept = row(result, collection, id) else { lost.insert(key); continue }
-            let changed = sent.keys.filter { !stamps.contains($0) && sent[$0] != before[$0] }
-                + before.keys.filter { !stamps.contains($0) && sent[$0] == nil }
+            let changed = sent.keys.filter { !aside($0) && sent[$0] != before[$0] }
+                + before.keys.filter { !aside($0) && sent[$0] == nil }
             if changed.contains(where: { sent[$0] != kept[$0] }) { lost.insert(key) }
         }
         for case .object(let t) in outbox.tombstones {
@@ -376,7 +447,8 @@ actor BookReader {
             return OwedLine(id: id, reference: JobReference.of(o), project: text(o["project"]),
                             client: text(o["client"]), owed: owed, dueDate: due.isEmpty ? nil : due,
                             overdue: Self.owedLineOverdue(o, owedInShopCurrency: owed, settings: settings,
-                                                          clients: clients, today: today))
+                                                          clients: clients, today: today),
+                            store: StoreSaid(o))
         }.sorted { $0.owed > $1.owed }
     }
 
@@ -867,14 +939,19 @@ actor BookReader {
     /// pull is the scope's working set (open jobs, the newest finished), so a
     /// job the Mac changed and finished may be left out of it while still
     /// there. Only `gone` says the Mac deleted it.
+    ///
+    /// `landed`: what this phone had is on the Mac's copy, so no job is named;
+    /// a payment never sent from here may still be a second, equal one
+    /// (`sayMoneyNotKept` tells them apart).
     func takeUpstream(_ stale: [String: Bool], sent: Set<String>, from upstream: [String: JSONValue],
-                      before: BeforePull) throws -> [Dropped] {
+                      before: BeforePull) throws -> (dropped: [Dropped], landed: Set<String>) {
         let held = before.held, baseline = before.baseline
         let keys = Set(stale.keys).intersection(sent)
         for _ in 1...3 {
             let local = try book.read()
+            let noted = try book.baseRevs()
             var next = local
-            var dropped: [Dropped] = []
+            var dropped: [Dropped] = [], landed: Set<String> = []
             var resolved: Set<String> = []
             for key in keys.sorted() {
                 guard let slash = key.firstIndex(of: "/") else { continue }
@@ -888,6 +965,10 @@ actor BookReader {
                 guard held[key] != nil || row(baseline) != nil else { continue }
                 let gone = stale[key] ?? false
                 let mine = row(before.local), now = row(local), pulled = row(upstream)
+                // The pull moved this edit onto the Mac's copy (`pageOnly`): it
+                // is not stale any more, and goes with the resend.
+                if let now, let pulled, let was = row(baseline), now != pulled, noted[key] == Self.rev(pulled),
+                   PortalMark.same(pulled, was) { continue }
                 resolved.insert(key)
                 // On the Mac, newer, but outside what the pull brought: this
                 // phone's edit or delete of it is dropped all the same, and the
@@ -896,6 +977,17 @@ actor BookReader {
                 let outOfScope = pulled == nil && !gone
                 // What this phone had is what the Mac has: no edit was lost.
                 if !outOfScope, mine.map(JSONValue.object) == pulled.map(JSONValue.object) { continue }
+                // The same, and the computer has published the page since (a send
+                // whose reply was lost): its copy is taken and the job not named.
+                // An edit made while the copy came down moves onto it.
+                if collection == "printLog", let mine, let pulled, PortalMark.same(mine, pulled) {
+                    if let now, now != pulled {
+                        let row = PortalMark.same(now, pulled) ? pulled : Self.onto(pulled, now)
+                        next = ImportHold.overlay(next, from: [collection: .array([.object(row)])], keys: [key])
+                    }
+                    landed.insert(key)
+                    continue
+                }
                 if now.map(JSONValue.object) != pulled.map(JSONValue.object) {
                     guard case .array(var rows) = next[collection] ?? .array([]) else { continue }
                     let at = rows.firstIndex { if case .object(let r) = $0 { return r["id"] == .string(id) }; return false }
@@ -934,7 +1026,7 @@ actor BookReader {
                 var revs = try book.baseRevs()
                 for key in resolved { revs[key] = nil }
                 try book.writeBaseRevs(revs)
-                return dropped
+                return (dropped, landed)
             }
         }
         throw CompanionBook.Failure.busy
@@ -959,6 +1051,8 @@ actor BookReader {
         return parts.isEmpty ? id : parts.joined(separator: " · ")
     }
 
+    /// The rev each edit started from: noted before, else the baseline's. None for a record the
+    /// baseline never had: this phone made it.
     nonisolated static func baseRevs(of outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                      held: [String: Double]) -> [String: Double] {
         var out: [String: Double] = [:]
@@ -968,7 +1062,10 @@ actor BookReader {
             if let rev = held[key] { out[key] = rev; continue }
             guard case .array(let rows)? = baseline[collection] else { continue }
             for case .object(let row) in rows where row["id"] == .string(id) {
-                if case .number(let rev)? = row["rev"], rev.isFinite { out[key] = rev }
+                // A record saved before records had a rev is at 0, as `lib/sync.js revOf` reads it. Left
+                // unnoted, its edit took the base from the copy the next pull brought, looked made
+                // from it, and replaced it (a payment the computer took).
+                if case .number(let rev)? = row["rev"], rev.isFinite, rev > 0 { out[key] = rev } else { out[key] = 0 }
                 break
             }
         }
@@ -1057,7 +1154,18 @@ actor BookReader {
     // MARK: - The collections that are records as they stand
 
     func recentOrders(limit: Int = 40, status: String? = nil) throws -> [OrderLogEntry] {
-        var rows: [OrderLogEntry] = try decode("printLog")
+        var store = try book.read()
+        // `priceToSet` as the shared rule reads it, and no 0 beside it.
+        if case .array(let jobs)? = store["printLog"] {
+            store["printLog"] = .array(jobs.map { row in
+                guard case .object(var o) = row, o["priceToSet"] != nil else { return row }
+                let needed = PriceToSet.isNeeded(o)
+                o["priceToSet"] = needed ? .bool(true) : nil
+                if needed { o["price"] = .null }
+                return .object(o)
+            })
+        }
+        var rows: [OrderLogEntry] = try decode("printLog", from: store)
         if let status, !status.isEmpty {
             rows = rows.filter { $0.status == status }
         }
@@ -1244,4 +1352,6 @@ struct OwedLine: Identifiable, Equatable, Sendable {
     let dueDate: String?
     /// Past its payment date (`PastPaymentDate`, C1 · D): the figure is amber.
     var overdue = false
+    /// What only the online store knows of its payment (`StoreMarks`).
+    var store: StoreSaid? = nil
 }

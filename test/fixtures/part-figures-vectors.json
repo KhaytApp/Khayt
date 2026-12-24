@@ -1,5 +1,5 @@
 {
- "about": "lib/part-from-print-file.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, its part records costed again at `fresh`, one each, null entries left out); marked: which of them copyMarked marks for a screen. products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.",
+ "about": "lib/part-from-print-file.js. parts: figures(part). jobs: repriceRefusal(job) and labourOnlyParts(job). copies: copyRefusal(job, its part records costed again at `fresh`, one each, null entries left out); marked: which of them copyMarked marks for a screen. needed: priceNeeded(job), null when its price is set. products: labourOnly(product) and missing(product.parts). Written by scripts/write-part-figures-vectors.js; do not edit by hand.",
  "parts": [
   {
    "why": "weight and time",
@@ -771,6 +771,126 @@
     "reason": "nothing_to_price"
    },
    "marked": []
+  }
+ ],
+ "needed": [
+  {
+   "why": "no mark: a price of 0 is a price",
+   "job": {
+    "price": 0,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "the mark: the part without a cost is named",
+   "job": {
+    "price": 0,
+    "priceToSet": true,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "name": "Lid",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Lid"
+    ]
+   }
+  },
+  {
+   "why": "the mark, a cost added since: still no price",
+   "job": {
+    "price": 0,
+    "priceToSet": true,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "needed": {
+    "parts": []
+   }
+  },
+  {
+   "why": "the mark, a total above 0 typed by an app that does not know it",
+   "job": {
+    "price": 80,
+    "priceSource": "override",
+    "priceOverride": 80,
+    "priceToSet": true,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "the mark, only shipping in the price",
+   "job": {
+    "price": 5,
+    "shippingCost": 5,
+    "priceToSet": true,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": {
+    "parts": [
+     "Lantern"
+    ]
+   }
+  },
+  {
+   "why": "a mark that is not true is none",
+   "job": {
+    "price": 0,
+    "priceToSet": "yes",
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1
+     }
+    ]
+   },
+   "needed": null
+  },
+  {
+   "why": "not a record",
+   "job": null,
+   "needed": null
   }
  ],
  "products": [

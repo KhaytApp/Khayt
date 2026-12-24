@@ -15,7 +15,8 @@ struct InvoicePage: View {
         PaperPage(title: L10n.tr(proforma ? "proforma.title" : "invoice.title"),
                   failure: InvoiceRefusal.failed.message,
                   // A proforma has no tax QR, so nothing to keep.
-                  beforeShare: proforma ? nil : toShare) {
+                  beforeShare: proforma ? nil : toShare,
+                  mayShare: { await api.storeGate(orderId: orderId, act: .invoice) }) {
             Self.loaded(await api.invoice(orderId: orderId, proforma: proforma))
         }
     }
@@ -70,6 +71,9 @@ struct PaperPage: View {
     /// leave (an invoice's tax QR kept on its job). That paper is the one
     /// shown and shared.
     var beforeShare: (() async -> Loaded)? = nil
+    /// Asked at the Share tap, before anything else: a store order's paper
+    /// may ask for money already paid (`StoreMarks`).
+    var mayShare: (() async -> StoreGate)? = nil
     let load: () async -> Loaded
 
     @StateObject private var paper = InvoicePaper()
@@ -78,6 +82,8 @@ struct PaperPage: View {
     @State private var making = false
     @State private var warning: String?
     @State private var sharing = false
+    @State private var storeQuestion: StoreQuestion?
+    @State private var notShared: String?
     /// The html on the page, which the PDF was made from.
     @State private var shown = ""
 
@@ -100,8 +106,8 @@ struct PaperPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                if file != nil, let beforeShare {
-                    Button { Task { await share(after: beforeShare) } } label: {
+                if file != nil, beforeShare != nil || mayShare != nil {
+                    Button { Task { await askThenShare() } } label: {
                         if making { ProgressView() } else { Label(L10n.tr("invoice.share"), systemImage: "square.and.arrow.up") }
                     }
                     .disabled(making)
@@ -125,6 +131,10 @@ struct PaperPage: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+        }
+        .asksAboutStore($storeQuestion)
+        .alert(notShared ?? "", isPresented: Binding(get: { notShared != nil }, set: { if !$0 { notShared = nil } })) {
+            Button(L10n.tr("common.close"), role: .cancel) {}
         }
         .task { await show() }
     }
@@ -152,6 +162,18 @@ struct PaperPage: View {
             while !paper.drawn, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
             return !Task.isCancelled
         }
+    }
+
+    private func askThenShare() async {
+        switch await mayShare?() ?? .allow {
+        case .allow: await goShare()
+        case .refuse(let why): notShared = why
+        case .ask(let text): storeQuestion = .init(text: text) { Task { await goShare() } }
+        }
+    }
+
+    private func goShare() async {
+        if let beforeShare { await share(after: beforeShare) } else { sharing = true }
     }
 
     private func share(after prepare: () async -> Loaded) async {

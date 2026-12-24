@@ -339,6 +339,74 @@ final class StaleDeltaTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    // MARK: - A job with no rev (#3607)
+
+    /// The job as an old book holds it, and as the Mac holds it once paid there: its first rev.
+    private static let noRev: [String: JSONValue] = [
+        "id": .string("J-1"), "project": .string("Bracket"), "status": .string("printing"),
+        "date": .string("2026-12-20"), "price": .number(100), "paidAmount": .number(0)]
+    private static var paidOnTheMac: [String: JSONValue] {
+        var o = noRev
+        o["paidAmount"] = .number(100); o["rev"] = .number(1); o["updatedAt"] = .string("2026-12-24T09:00:00.000Z")
+        return o
+    }
+
+    private func jobs() throws -> [String: JSONValue]? { ImportHold.row(try book.read(), "printLog/J-1") }
+
+    /// The Mac's own check on the first send (`lib/sync.js staleDeltas`): J-1 is at rev 1 there, so
+    /// any other base is refused, and a send with none is taken, as the real Mac takes it.
+    private func theMacJudgesTheFirstSend() throws {
+        let store: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]),
+                                          "printLog": .array([.object(Self.paidOnTheMac)])]
+        let taken = BookScope.take(from: store)
+        StaleMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+        StaleMac.whileSending = {
+            let first = try? JSONDecoder().decode([String: JSONValue].self, from: Data((StaleMac.posted.first ?? "").utf8))
+            var base: Double?
+            for list in ["deltas", "tombstones"] {
+                guard case .array(let rows)? = first?[list] else { continue }
+                for case .object(let d) in rows { if case .number(let n)? = d["baseRev"] { base = n } }
+            }
+            guard let base, base != 1 else { return }
+            StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":\#(Int(base)),"rev":1}]}"#)]
+        }
+    }
+
+    private func sendIsRefusedAndTheMacsCopyTaken() async throws -> KhaytAPIClient {
+        let api = client()
+        do {
+            _ = try await api.sendPendingChanges()
+            XCTFail("a dropped change must be said")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.format("sync.mac_newer.named", "Bracket"))
+        }
+        XCTAssertEqual(try jobs()?["paidAmount"], .number(100), "the Mac's copy, payment and all")
+        XCTAssertFalse(StaleMac.posted.dropFirst().contains { $0.contains("\"J-1\"") }, "it is not sent again")
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertEqual(api.notKeptNames, ["Bracket"])
+        return api
+    }
+
+    func testAnEditToAJobWithNoRevIsSentFromRevZeroAndRefused() async throws {
+        try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "printLog": .array([.object(Self.noRev)])], scope: nil)
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("phone") }
+        try book.updateRecord(.test, collection: "printLog", id: "J-1") { $0["notes"] = .string("phone, again") }
+        try theMacJudgesTheFirstSend()
+        _ = try await sendIsRefusedAndTheMacsCopyTaken()
+        XCTAssertEqual(bases(StaleMac.posted[0]).edits["J-1"], .some(0), "the edit names its base")
+        XCTAssertNil(try jobs()?["notes"], "the phone's edit is not in the Mac's copy")
+    }
+
+    /// A delete is taken whatever its rev, so without a base it removed the paid job.
+    func testADeleteOfAJobWithNoRevIsSentFromRevZeroAndRefused() async throws {
+        try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "printLog": .array([.object(Self.noRev)])], scope: nil)
+        try book.edit(.test) { root in root["printLog"] = .array([]) }
+        XCTAssertNil(try jobs())
+        try theMacJudgesTheFirstSend()
+        _ = try await sendIsRefusedAndTheMacsCopyTaken()
+        XCTAssertEqual(bases(StaleMac.posted[0]).deletes["J-1"], .some(0), "the delete names its base")
+    }
+
     func testTheReplyIsReadSafely() {
         let ok = Data(Self.stale409.utf8)
         XCTAssertEqual(KhaytAPIClient.staleRecords(ok, status: 409),

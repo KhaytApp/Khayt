@@ -1,0 +1,1 @@
+- iPhone: handing a job over right after its last payment is no longer refused because the computer published the customer's page in between.

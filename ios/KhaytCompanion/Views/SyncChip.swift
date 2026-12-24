@@ -104,6 +104,7 @@ struct SyncChip: View {
             heldForOwnerCount: api.heldForOwnerCount,
             offerPairByNumber: settings.offerPairByNumber,
             waitingForTheMac: api.waitingForTheMac,
+            moneyNotKept: api.moneyNotKept,
             notSavedOnMac: api.notSavedOnMac,
             waitingForMacCheck: api.waitingForMacCheck,
             ownerDecided: api.ownerDecided,
@@ -178,6 +179,7 @@ struct SyncInputs {
     var heldForOwnerCount = 0
     var offerPairByNumber = false
     var waitingForTheMac = 0
+    var moneyNotKept: String? = nil
     var notSavedOnMac: String? = nil
     var waitingForMacCheck = 0
     var ownerDecided: String? = nil
@@ -258,6 +260,7 @@ struct SyncItem: Equatable {
         if s.waitingForTheMac > 0 {
             out.append(SyncItem(tone: .quiet, title: L10n.count("cloud.waiting_for_mac", s.waitingForTheMac)))
         }
+        if let money = s.moneyNotKept { out.append(SyncItem(tone: .warn, title: money, refusal: true)) }
         if let refused = s.notSavedOnMac { out.append(SyncItem(tone: .warn, title: refused, refusal: true)) }
         if s.waitingForMacCheck > 0 {
             out.append(SyncItem(tone: .quiet, title: L10n.count("expense.waiting_check", s.waitingForMacCheck)))

@@ -49,6 +49,9 @@ final class KhaytAPIClient: ObservableObject {
         let line: String
         let record: JSONValue?
         let shop: String
+        /// A payment or refund of this phone's that the computer's copy took
+        /// the place of (`MoneyNotKept.swift`).
+        var money: MoneyMade? = nil
     }
     @Published private(set) var notSaved: [NotSaved] = KhaytAPIClient.storedNotSaved() {
         didSet { if let data = try? JSONEncoder().encode(notSaved) { UserDefaults.standard.set(data, forKey: Self.notSavedKey) } }
@@ -62,12 +65,48 @@ final class KhaytAPIClient: ObservableObject {
     /// person dismissing them; a wipe forgets every shop's (`forgetNotSaved`).
     var notSavedOnMac: String? {
         get {
-            let mine = notSaved.filter { $0.shop == settings.macIdentityKey }
+            let mine = notSaved.filter { $0.shop == settings.macIdentityKey && $0.money == nil }
             return mine.isEmpty ? nil : mine.map(\.line).joined(separator: "\n")
         }
-        set { if newValue == nil { notSaved.removeAll { $0.shop == settings.macIdentityKey } } }
+        set { if newValue == nil { notSaved.removeAll { $0.shop == settings.macIdentityKey && $0.money == nil } } }
     }
     func forgetNotSaved() { notSaved = [] }
+    /// Payments and refunds that were not kept: a strip and a Done of their
+    /// own, so none goes unseen with a refused expense (Fable, #3597 F5).
+    var moneyNotKept: String? {
+        let mine = notSaved.filter { $0.shop == settings.macIdentityKey && $0.money != nil }
+        return mine.isEmpty ? nil : mine.map(\.line).joined(separator: "\n")
+    }
+    func dismissMoneyNotKept() { notSaved.removeAll { $0.shop == settings.macIdentityKey && $0.money != nil } }
+    /// How many are still listed, whichever name the shop had: what leaving it asks about.
+    var moneyListed: Int { notSaved.filter { $0.money != nil }.count }
+    /// For the message of a question that ends in wiping them. Empty: none.
+    var moneyListedLine: String { Self.moneyListedLine(moneyListed) }
+    nonisolated static func moneyListedLine(_ n: Int) -> String {
+        n > 0 ? "\n\n" + L10n.format("pay.not_kept_listed", n) : ""
+    }
+    /// The same shop under a new name (a re-keyed Mac, one paired after the cloud).
+    func keepMoneyLinesWithTheShop() {
+        let shop = settings.macIdentityKey
+        guard notSaved.contains(where: { $0.money != nil && $0.shop != shop }) else { return }
+        notSaved = notSaved.map { $0.money == nil ? $0 : NotSaved(line: $0.line, record: $0.record, shop: shop, money: $0.money) }
+    }
+    func addNotSaved(_ lines: [NotSaved]) { notSaved += lines }
+    /// One line of the same money, recorded again now.
+    func dropNotSaved(money: MoneyMade) {
+        let shop = settings.macIdentityKey
+        if let at = notSaved.firstIndex(where: { $0.shop == shop && $0.money?.isAgain(money) == true }) { notSaved.remove(at: at) }
+    }
+    /// Said already, so a second comparison of the same loss is quiet.
+    var moneySaid: Set<String> = []
+    /// Above 0 while a refused job's copy is being taken from the computer.
+    var takingTheComputersCopy = 0
+    /// Above 0 while a payment or refund is being written into the book.
+    var moneyBeingRecorded = 0
+    /// How long Save waits for the computer's copy before it says so.
+    var moneyWait: Duration = .seconds(5)
+    /// Save is waiting for it: the sheet says so.
+    @Published var checkingTheJob = false
     /// Every field of this Mac's refused records, for "Copy details".
     var notSavedDetails: String {
         notSaved.filter { $0.shop == settings.macIdentityKey }.compactMap { Self.details($0.record) }.joined(separator: "\n\n")
@@ -113,7 +152,9 @@ final class KhaytAPIClient: ObservableObject {
         guard let book, book.exists else { return .same }
         let held = try ImportHold.read(book)
         let outbox = try await reader.pendingChanges()
-        guard !(outbox?.isEmpty ?? true) || !ImportHold.heldKeys(held).isEmpty else { return .same }
+        // Lost payments still listed are this shop's too: another shop's book
+        // takes its place only after the question that names them (#3597 F5).
+        guard !(outbox?.isEmpty ?? true) || !ImportHold.heldKeys(held).isEmpty || moneyListed > 0 else { return .same }
         return Self.shopMatch(local: try book.read(), upstream: upstream,
                               origin: settings.bookMacIdentity, now: settings.macIdentityKey,
                               justPaired: settings.pullBeforeSend)
@@ -1066,6 +1107,8 @@ final class KhaytAPIClient: ObservableObject {
         guard unsent == 0 else {
             throw KhaytAPIError.server(unsent.map { L10n.count("pair.sample.unsent", $0) } ?? L10n.tr("pair.sample.unsent_unknown"))
         }
+        // Lost payments still listed go with the shop: Sign out names them first.
+        guard moneyListed == 0 else { throw KhaytAPIError.server(L10n.format("pay.not_kept_count", moneyListed)) }
         try openSampleShop(now: now)
     }
 
@@ -1268,8 +1311,10 @@ final class KhaytAPIClient: ObservableObject {
                 otherShopName = Self.shopName(store) ?? ""
                 throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
             }
+            let money = moneyWaiting()
             do {
-                let lost = try await reader.adopt(store, scope: envelope.scope)
+                let (lost, waited) = try await reader.adoptNamingMoney(store, scope: envelope.scope)
+                sayMoneyNotKept(lost, before: money.with(waited))
                 // The fold may have taken the Mac's copy of part of a delivery,
                 // or of a spool a finished job drew from.
                 // Busy: asked again before anything is sent.
@@ -1286,6 +1331,7 @@ final class KhaytAPIClient: ObservableObject {
             sameShopConfirmed = false
             settings.pullBeforeSend = false
             settings.bookMacIdentity = settings.macIdentityKey
+            keepMoneyLinesWithTheShop()
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
@@ -1488,12 +1534,16 @@ final class KhaytAPIClient: ObservableObject {
         // Undo for them (#3376 3), unless the request provably never left.
         // Not marked, not sent: the edits wait for the next round.
         let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: outbox))
+        let carried = EditJournal.markCarried(book, BookReader.sentKeys(of: outbox))
         let data: Data, response: URLResponse
         do {
             (data, response) = try await request(path: "/api/store/deltas", method: "POST",
                                                  body: body, requiresPin: true, signing: signing)
         } catch {
-            if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
+            if EditJournal.neverLeft(error) {
+                EditJournal.unmarkAttempted(attempted, in: book)
+                EditJournal.takeBackCarried(carried, in: book)
+            }
             throw error
         }
         guard let http = response as? HTTPURLResponse else {
@@ -1535,6 +1585,7 @@ final class KhaytAPIClient: ObservableObject {
             // is handed back whole for its caller to undo, said with the reason.
             if strict { throw KhaytAPIError.server(refused.first.map { Self.notSavedLine(Self.refusedName($0.key, in: (try? book.read()) ?? [:]), $0) }
                                                   ?? L10n.format("expense.not_saved.other", "")) }
+            EditJournal.takeBackCarried(carried, in: book)
             return try await undoRefused(refused, stale: alsoStale, sent: BookReader.sentKeys(of: outbox), measured: measured,
                                          in: book, reader: reader, round: staleRound, holder: holder)
         }
@@ -1544,6 +1595,7 @@ final class KhaytAPIClient: ObservableObject {
             // since: not rebased and sent again, but handed back whole, so the
             // caller undoes it and says so (`withTheMac`).
             if strict { throw ChangedOnMac() }
+            EditJournal.takeBackCarried(carried, in: book)
             return try await rebaseStale(stale, sent: BookReader.sentKeys(of: outbox), in: book, reader: reader,
                                          round: staleRound, holder: holder)
         }
@@ -1561,6 +1613,7 @@ final class KhaytAPIClient: ObservableObject {
                 throw unreadableReply()
             }
             if strict { throw ChangedOnMac() }
+            EditJournal.takeBackCarried(carried, in: book)
             return try await rebaseStale(keys.map { StaleRecord(key: $0, gone: false) }, sent: BookReader.sentKeys(of: outbox),
                                          in: book, reader: reader, round: staleRound, holder: holder)
         }
@@ -1722,7 +1775,7 @@ final class KhaytAPIClient: ObservableObject {
         // loss said for one edit does not hide another's (#2933 follow-up).
         if Self.staleOnMac(data, listsTrusted: signed) > 0 {
             let before = notKeptCount
-            let baselineSent = book.baseline() ?? [:]
+            let baselineSent = book.baseline() ?? [:], money = moneyWaiting()
             var round: CloudSync.Pushed?
             if cloud != nil { round = await cloudRoundUnlessAsked() }
             var macStore: [String: JSONValue] = [:]
@@ -1734,6 +1787,8 @@ final class KhaytAPIClient: ObservableObject {
                 let only = BookReader.countable(baseline: baselineSent, held: baseRevs)
                 let lost: Set<String> = only?.isEmpty == true ? []
                     : BookReader.notKeptKeys(outbox, baseline: baselineSent, result: macStore, only: only)
+                // The round sent them, so the Mac may hold them by way of the cloud.
+                sayMoneyNotKept(lost, before: money.carried())
                 // A row set aside above is said already, as not saved.
                 noteNotKept(lost.subtracting(saidNotKept ?? []).subtracting(doorRefused.keys))
             }
@@ -2083,6 +2138,13 @@ final class KhaytAPIClient: ObservableObject {
             await refreshPendingCount()
             throw KhaytAPIError.server(said)
         }
+        // Until the computer's copy is in place, Save on a payment waits.
+        takingTheComputersCopy += 1
+        var taking = true
+        func taken() { if taking { taking = false; takingTheComputersCopy -= 1 } }
+        defer { taken() }
+        await moneyIsWritten()
+        let money = moneyWaiting()
         let before = try await reader.beforePull()
         var macStore: [String: JSONValue] = [:]
         do { _ = try await pullBook(into: book, holder: holder, store: { macStore = $0 }) } catch {
@@ -2137,11 +2199,15 @@ final class KhaytAPIClient: ObservableObject {
         var dropped: [BookReader.Dropped] = []
         if !staleOnly.isEmpty {
             let named = Dictionary(staleOnly.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-            dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+            let judged = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+            dropped = judged.dropped
+            sayMoneyNotKept(judged.landed.union(dropped.map(\.key)), before: money)
             let said = try await keepWhole(in: book, reader: reader).said
             dropped.removeAll { said.contains($0.key) }
             noteNotKept(dropped)
+            book.pruneJournal()
         }
+        taken()
         await refreshPendingCount()
         // The refusal is said on the strip (`notSavedOnMac`), NOT thrown once
         // the rest has gone: a caller flushing first (a void) must not stop
@@ -2161,6 +2227,13 @@ final class KhaytAPIClient: ObservableObject {
             await refreshPendingCount()
             throw KhaytAPIError.server(said)
         }
+        // Until the computer's copy is in place, Save on a payment waits.
+        takingTheComputersCopy += 1
+        var taking = true
+        func taken() { if taking { taking = false; takingTheComputersCopy -= 1 } }
+        defer { taken() }
+        await moneyIsWritten()
+        let money = moneyWaiting()
         let before = try await reader.beforePull()
         var macStore: [String: JSONValue] = [:]
         do { _ = try await pullBook(into: book, holder: holder, store: { macStore = $0 }) } catch {
@@ -2170,10 +2243,14 @@ final class KhaytAPIClient: ObservableObject {
         // The Mac's word on each: gone means its rev is null; a record left out
         // of the pull may still be there, newer (#3013 review).
         let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
-        var dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+        let judged = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
+        var dropped = judged.dropped
+        sayMoneyNotKept(judged.landed.union(dropped.map(\.key)), before: money)
+        taken()
         let said = try await keepWhole(in: book, reader: reader).said
         dropped.removeAll { said.contains($0.key) }
         noteNotKept(dropped)
+        book.pruneJournal()
         await refreshPendingCount()
         let sent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false)
         if !dropped.isEmpty, let said = notKeptOnMac { throw KhaytAPIError.server(said) }
@@ -2553,6 +2630,8 @@ final class KhaytAPIClient: ObservableObject {
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
+            let money = moneyWaiting()
+            sync.moneyNotKept = { [weak self] keys, waited in self?.sayMoneyNotKept(keys, before: money.with(waited)) }
             sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
             sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
             sync.macPaired = settings.isMacLinked
@@ -3512,6 +3591,9 @@ final class KhaytAPIClient: ObservableObject {
         var price: Double
         /// The decimal places this job's money is written in (KWD has three).
         var places = 2
+        /// Nobody has set its price (`PriceToSet`): the box opens empty, and
+        /// whatever is typed is sent, 0 included.
+        var priceToSet = false
     }
 
     func editState(orderId: String) async -> OrderEditState? {
@@ -3532,7 +3614,8 @@ final class KhaytAPIClient: ObservableObject {
         var clients: [JSONValue] = []
         if case .array(let c)? = store["clients"] { clients = c }
         return OrderEditState(dueDate: due, priorityLevel: level, price: price,
-                              places: BookWriter.moneyPlaces(order: o, settings: settings, clients: clients))
+                              places: BookWriter.moneyPlaces(order: o, settings: settings, clients: clients),
+                              priceToSet: PriceToSet.isNeeded(o))
     }
 
     /// An edit to a job — `lib/order-edit.js` `applyJobEdit` through
@@ -3881,10 +3964,10 @@ final class KhaytAPIClient: ObservableObject {
                        answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
-        let outcome = try await BookWriter(book: book).recordPayment(orderId: orderId, totalPaid: totalPaid,
-                                                                     method: method, engine: engine,
-                                                                     sheetKey: sheetKey, answer: answer)
+        let outcome = try await recordingMoney(orderId) {
+            try await BookWriter(book: book).recordPayment(orderId: orderId, totalPaid: totalPaid, method: method,
+                                                           engine: try await reader.sharedEngine(), sheetKey: sheetKey, answer: answer)
+        }
         if case .asked = outcome { return outcome }   // nothing written, nothing to send
         await refreshPendingCount()
         await deliverPending()
@@ -3897,10 +3980,11 @@ final class KhaytAPIClient: ObservableObject {
                            sheetKey: String, answer: KhaytEngine.PriceCutAnswer?) async throws -> BookWriter.PaymentOutcome {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
-        let outcome = try await BookWriter(book: book).recordThisPayment(orderId: orderId, thisPayment: thisPayment,
-                                                                         shown: shown, method: method, engine: engine,
-                                                                         sheetKey: sheetKey, answer: answer)
+        let outcome = try await recordingMoney(orderId) {
+            try await BookWriter(book: book).recordThisPayment(orderId: orderId, thisPayment: thisPayment, shown: shown,
+                                                               method: method, engine: try await reader.sharedEngine(), sheetKey: sheetKey,
+                                                               answer: answer)
+        }
         if case .asked = outcome { return outcome }   // nothing written, nothing to send
         await refreshPendingCount()
         await deliverPending()
@@ -3924,10 +4008,11 @@ final class KhaytAPIClient: ObservableObject {
                         sheetKey: String) async throws -> BookWriter.PaymentOutcome? {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let outcome = try await BookWriter(book: book).answerPriceCut(orderId: orderId, fresh: fresh, shown: shown, choice: choice,
-                                                                      // The job's own method is kept (MED 2); cash only without one.
-                                                                      method: "cash", engine: try await reader.sharedEngine(),
-                                                                      sheetKey: sheetKey)
+        let outcome = try await recordingMoney(orderId) {
+            // The job's own method is kept (MED 2); cash only without one.
+            try await BookWriter(book: book).answerPriceCut(orderId: orderId, fresh: fresh, shown: shown, choice: choice,
+                                                            method: "cash", engine: try await reader.sharedEngine(), sheetKey: sheetKey)
+        }
         guard outcome != nil else { return nil }   // no question: nothing written
         await refreshPendingCount()
         await deliverPending()
@@ -3964,13 +4049,14 @@ final class KhaytAPIClient: ObservableObject {
                          shown: (key: String, amount: Double)) async throws {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
         // A refused answer may still have written (the question asked again,
         // the job settled): sent either way, never left for the next sync.
         do {
-            try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method,
-                                                             shown: shown, engine: engine,
-                                                             settles: settlesAboveBillHere)
+            try await recordingMoney(orderId) {
+                try await BookWriter(book: book).answerAboveBill(orderId: orderId, answer: answer, method: method,
+                                                                 shown: shown, engine: try await reader.sharedEngine(),
+                                                                 settles: settlesAboveBillHere)
+            }
         } catch {
             await refreshPendingCount()
             await deliverPending()
@@ -3990,8 +4076,9 @@ final class KhaytAPIClient: ObservableObject {
     func recordRefund(orderId: String, amount: Double, method: String) async throws {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
-        let engine = try await reader.sharedEngine()
-        try await BookWriter(book: book).recordRefund(orderId: orderId, amount: amount, method: method, engine: engine)
+        try await recordingMoney(orderId) {
+            try await BookWriter(book: book).recordRefund(orderId: orderId, amount: amount, method: method, engine: try await reader.sharedEngine())
+        }
         await refreshPendingCount()
         await deliverPending()
     }
@@ -5136,7 +5223,8 @@ final class KhaytAPIClient: ObservableObject {
         if !material.isEmpty { payload["material"] = InputLimits.clamp(material, max: InputLimits.maxMaterial) }
         // The same reading of the price as the offline path — a comma or an
         // Arabic keypad's digits are a price, not nothing.
-        if let price = SpoolDraft.price(draft.price) {
+        // 0 is a price; left empty, no price is sent and it is still to be set.
+        if let price = PriceToSet.typed(draft.price) {
             payload["price"] = price
             if let priceIn, !priceIn.isEmpty { payload["currency"] = priceIn }
         }
@@ -5624,8 +5712,10 @@ final class KhaytAPIClient: ObservableObject {
         let unsent = cloud == nil ? await unsentBeforeSignOut() : nil
         // Answered twice, or paired again while that was counted: not this pairing.
         guard settings.device == device else { return }
-        guard cloud == nil, unsent == 0, !settings.isSampleShop else {
+        guard cloud == nil, unsent == 0, moneyListed == 0, !settings.isSampleShop else {
             settings.forgetMac(keepShop: cloud != nil, keepUnanswered: cloud == nil)
+            // The Mac's name is gone, the shop is not: its lost payments stay listed.
+            keepMoneyLinesWithTheShop()
             return
         }
         let name = heldShopName ?? "", held = holdsBookOnDisk

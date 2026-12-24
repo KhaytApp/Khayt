@@ -44,6 +44,10 @@ struct CloudSync {
     /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
     /// the same record twice (#2933 follow-up).
     var notKept: (Set<String>) -> Void = { _ in }
+    /// The same records, before any are settled another way: a payment or a
+    /// refund among them is said with its figure (`MoneyNotKept.swift`).
+    /// With what waited as the book was swapped (the swap prunes the journal).
+    var moneyNotKept: (Set<String>, MoneyWaiting) -> Void = { _, _ in }
     /// A Mac is paired: an edit made from an older copy waits for its route
     /// (`withheldForMac`). With none, nothing would ever judge it, so the
     /// cloud's copy is taken and the loss said by name (`notKept`).
@@ -320,6 +324,7 @@ struct CloudSync {
             // this one (sync audit P2-2). Confirmed with them counted
             // (`CloudSignInSheet`); they are deleted here with the old book.
             let lost: Set<String>
+            var money = MoneyWaiting()
             if override {
                 try book.replace(with: taken.store, scope: taken.taken)
                 try ImportHold.write([], to: book)
@@ -327,7 +332,9 @@ struct CloudSync {
                 lost = []
             } else {
                 do {
-                    lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+                    let kept = try await BookReader(book: book).adoptNamingMoney(taken.store, scope: taken.taken)
+                    lost = kept.lost
+                    money = kept.money
                 } catch {
                     if CompanionBook.isDiskFull(error) { book.noteLibrary(failedAt: now) }
                     throw error
@@ -336,7 +343,7 @@ struct CloudSync {
             // "Use this shop instead": the book is another shop's now. Edits
             // the old shop did not keep are not this shop's to report, and
             // the count so far goes with it (#2933 D3).
-            if override { switchedShop() } else { try await say(lost) }
+            if override { switchedShop() } else { try await say(lost, money) }
             // Every job came down: each is settled, as the desktop's first
             // pass over the whole book (a settled job is left as it is).
             await settleArrived(nil, now: now)
@@ -380,6 +387,7 @@ struct CloudSync {
         // See `CompanionBook.swap`.
         var folded: KhaytEngine.Folded?
         var lost: Set<String> = []
+        var money = MoneyWaiting()
         let baseline = book.baseline()
         let before = baseline ?? [:]
         // The baseline's fold first, so the book and the baseline are then
@@ -401,9 +409,12 @@ struct CloudSync {
             let edited = BookReader.sentKeys(of: outbox), incoming = seen ?? attempt.store
             let gaveWay = BookReader.qrGivesWay(edited, local: local, baseline: before, upstream: incoming,
                                                 held: ImportHold.heldKeys(held))
-            let kept = BookReader.keepConflicts(
+            // The computer only published the page meanwhile: no conflict.
+            let page = BookReader.pageOnly(edited.subtracting(gaveWay), local: local, baseline: before, upstream: incoming,
+                                           held: ImportHold.heldKeys(held), noted: try book.baseRevs())
+            let kept = page.onto(BookReader.keepConflicts(
                 ImportHold.overlay(ImportHold.keep(attempt.store, local: local, held: held), from: incoming, keys: gaveWay),
-                upstream: incoming, local: local, edited: edited)
+                upstream: incoming, local: local, edited: edited))
             // Each unsent edit's base, noted from the baseline it was made
             // from BEFORE that baseline moves up to the cloud's copy below:
             // never the incoming rev (sync audit P1a).
@@ -414,6 +425,7 @@ struct CloudSync {
             let only = BookReader.countable(baseline: before, held: try book.baseRevs())
             if only?.isEmpty != true, !outbox.isEmpty {
                 replaced = BookReader.notKeptKeys(outbox, baseline: before, result: kept, only: only)
+                    .subtracting(page.bases.keys)
             }
             // A change carries the whole record, file paths and all: off again.
             // A handover meanwhile: folded again from the start (Fable review #4).
@@ -421,14 +433,17 @@ struct CloudSync {
             // The notes and the baseline (the cloud's changes folded in, so
             // none of them reads as pending) FIRST, then the book, kill-safe
             // (sync audit P2-4, Dev Hub review of #3089, 3).
+            // The money just before (`BookReader.adoptNamingMoney`).
+            let waited = MoneyWaiting.read(book, baseline: before)
             if try book.swapWithBaseline(from: local, to: BookScope.trimmed(kept), baseline: seen,
                                          notes: try book.baseRevs().merging(notes) { held, _ in held }
+                                             .merging(page.bases) { $1 }
                                              .filter { !gaveWay.contains($0.key) }) {
-                folded = attempt; lost = replaced; break
+                folded = attempt; lost = replaced; money = waited; break
             }
         }
         guard let folded else { throw CompanionBook.Failure.busy }
-        try await say(lost)
+        try await say(lost, money)
         await settleArrived(Self.arrivedJobs(forBook), now: now)
         s.seenRev = reply.rev
         SyncDiagnostics.record(.cloudDelta)
@@ -667,9 +682,19 @@ struct CloudSync {
         return out
     }
 
+    /// The cloud's own answer that a send stored nothing. Any other failure
+    /// (a 5xx, a reply that cannot be read) leaves it unknown.
+    private static func storedNothing(_ error: Error) -> Bool {
+        switch error as? CloudWriter.Failure {
+        case .moved?, .chainFull?, .notAccepted?, .readOnly?, .unauthorised?, .shopDeleting?: return true
+        default: return false
+        }
+    }
+
     /// What a fold took from this phone's edits, said; but a spool a finished
     /// job drew from is drawn from again on the copy that came (`DeductAgain`).
-    private func say(_ lost: Set<String>) async throws {
+    private func say(_ lost: Set<String>, _ money: MoneyWaiting) async throws {
+        moneyNotKept(lost, money)
         let engine = engine
         let again: DeductAgain.Done
         do { again = try await DeductAgain.run(in: book, engine: { engine }) } catch {
@@ -741,8 +766,10 @@ struct CloudSync {
                     // baseline that moved, over the newer copy (release
                     // review Dec 7, 3a). The next round tries again.
                     var putBack = false
+                    var money = MoneyWaiting()
                     for _ in 1...3 {
                         let now = try book.read()
+                        money = MoneyWaiting.read(book, baseline: baseline)
                         let next = ImportHold.overlay(now, from: baseline, keys: stale)
                         if try next == now || book.swap(from: now, to: next) { putBack = true; break }
                     }
@@ -750,11 +777,13 @@ struct CloudSync {
                     var notes = try book.baseRevs()
                     for key in stale { notes[key] = nil }
                     try book.writeBaseRevs(notes)
+                    moneyNotKept(stale, money)
                     // The stock a finished job drew is drawn again on the cloud's copy, and they go together.
                     let engine = engine
                     let again = try await DeductAgain.run(in: book, engine: { engine })
                     let settled = again.redone.union(again.check.map(\.key))
                     notKeptNamed(named.filter { !settled.contains($0.key) } + again.check)
+                    book.pruneJournal()
                     if !again.redone.isEmpty, !redrew { redrew = true; continue }
                 }
                 // Measured at the baseline, as `sendable` does: not sent, and
@@ -767,6 +796,7 @@ struct CloudSync {
             // The cloud may hold these edits from here (#3376 3): no Undo.
             // Not marked, not sent: the edits wait for the next round.
             let attempted = try EditJournal.markAttempted(book, carrying: BookReader.sentKeys(of: payload))
+            let carried = EditJournal.markCarried(book, BookReader.sentKeys(of: payload))
             do {
                 let sent: CloudWriter.Sent
                 do {
@@ -775,6 +805,8 @@ struct CloudSync {
                                                       dek: s.dek, baseRev: base, fetch: fetch)
                 } catch {
                     if EditJournal.neverLeft(error) { EditJournal.unmarkAttempted(attempted, in: book) }
+                    // The cloud's own word that it stored nothing.
+                    if EditJournal.neverLeft(error) || Self.storedNothing(error) { EditJournal.takeBackCarried(carried, in: book) }
                     throw error
                 }
                 // A withheld edit keeps the rev it was made from, so the Mac still sees it stale.

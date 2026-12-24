@@ -1,0 +1,1 @@
+- iPhone: changing an old job on the phone could replace a payment recorded on a computer in the meantime, through Khayt Cloud. The phone now holds the change back or says it wasn't kept, as it does for other jobs.

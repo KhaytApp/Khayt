@@ -218,6 +218,13 @@ struct KhaytCompanionApp: App {
             KhaytAPIClient.debugPendingShot = away
             Task { await api.refreshPendingCount() }
         }
+        // `-KhaytNotSavedShot YES` (with the sample shop): a payment and a
+        // refund the computer's copy took the place of (`MoneyNotKept`).
+        if defaults.bool(forKey: "KhaytNotSavedShot") {
+            settings.isSampleShop = false
+            settings.host = "192.168.1.42"
+            api.seedMoneyNotKeptShot()
+        }
         // `-KhaytWaitingShot YES` (with the sample shop and `-KhaytAwayShot`):
         // real edits waiting to send, journalled, for the Sync sheet's list (B2,
         // frame 491:3): two on one job (the older waits for the newer), a
