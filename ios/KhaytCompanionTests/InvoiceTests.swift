@@ -220,6 +220,34 @@ final class InvoiceTests: XCTestCase {
         XCTAssertFalse(untaxed.contains(code), "issued as a plain invoice")
     }
 
+    /// The switch on, no VAT charged: a job made here is numbered and stamped
+    /// by the shop's computer (`ensureInvoiceNumber`, the rule it runs). Its
+    /// invoice is a plain one, and still is when the shop charges VAT later.
+    func testAnInvoiceNumberedOnArrivalWithoutVatStaysPlain() async throws {
+        let engine = try KhaytEngine()
+        var shop: [String: JSONValue] = [:]
+        _ = try reader { store in if case .object(let s)? = store["settings"] { shop = s } }
+        shop["enableZatca"] = .bool(true); shop["enableVat"] = .bool(false); shop["tax"] = nil
+        shop["vat"] = .string("300000000000003"); shop["currency"] = .string("SAR")
+        let made: [String: JSONValue] = ["id": .string("S-4301"), "status": .string("completed"), "client": .string("Maya Chen"),
+                                         "date": .string("2026-12-25"), "price": .number(115), "numberOwed": .string("mac-1"),
+                                         "parts": .array([.object(["qty": .number(1)])]), "rev": .number(1)]
+        let given = try await engine.ensureInvoiceNumber(order: .object(made), settings: shop, year: 2026,
+                                                         orders: [.object(made)], computer: "mac-1", now: Date())
+        XCTAssertNotNil(given.number)
+        guard case .object(let numbered) = given.order else { return XCTFail("no job") }
+        for vat in [false, true] {
+            let r = try reader { store in
+                store["settings"] = .object(shop.merging(["enableVat": .bool(vat), "vatRate": .number(15)]) { $1 })
+                self.addOrder(&store, numbered)
+            }
+            guard case .paper(let doc, _) = try await r.invoice(orderId: "S-4301", language: "en") else {
+                return XCTFail("expected paper")
+            }
+            XCTAssertFalse(doc.html.contains("alt=\"ZATCA\""), "VAT charged today: \(vat)")
+        }
+    }
+
     /// The QR an invoice was first drawn with stays on its job: written once,
     /// drawn again though the job's rate changed since, and never written over
     /// a job that changed meanwhile.
