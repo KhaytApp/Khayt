@@ -240,7 +240,7 @@ struct EditOrderSheet: View {
     /// A figure as a box shows it to be edited: no grouping, no trailing zeros.
     static func plain(_ n: Double, places: Int = 2) -> String {
         guard n != 0 else { return "" }
-        if n == n.rounded() { return String(Int(n)) }
+        if n == n.rounded(), abs(n) < 1e15 { return String(Int(n)) }
         return String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), n)
     }
 

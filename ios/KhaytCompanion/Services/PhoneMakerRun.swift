@@ -137,7 +137,7 @@ enum PhoneMakerRun {
         case "mfa_required": return terms.word("mr.err_mfa")
         case "age_required": return terms.word("mr.err_age")
         case "maintenance":
-            let mins = max(1, Int((Double(f.retryAfter ?? 60) / 60).rounded()))
+            let mins = max(1, Int(held: (Double(f.retryAfter ?? 60) / 60).rounded()))
             return terms.word("mr.err_maintenance", ["mins": mins.formatted(.number.locale(L10n.locale))])
         case "rate_limited": return terms.word("mr.err_rate", ["secs": (f.retryAfter ?? 60).formatted(.number.locale(L10n.locale))])
         case "forbidden", "rejected": return terms.word(downloading ? "mr.err_forbidden_download" : "mr.err_forbidden")

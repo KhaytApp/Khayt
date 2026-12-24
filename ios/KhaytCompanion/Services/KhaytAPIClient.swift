@@ -3896,7 +3896,7 @@ final class KhaytAPIClient: ObservableObject {
         /// As the box shows it to be edited: "25", "12.5", "33.33".
         var typed: String {
             let r = (percent * 100).rounded() / 100
-            if r == r.rounded() { return String(Int(r)) }
+            if r == r.rounded(), abs(r) < 1e15 { return String(Int(r)) }
             return String(format: "%g", locale: Locale(identifier: "en_US_POSIX"), r)
         }
     }
@@ -4178,7 +4178,7 @@ final class KhaytAPIClient: ObservableObject {
         }
         var w: [String: JSONValue] = [:]
         if case .object(let o)? = machine["webcam"] { w = o }
-        func int(_ k: String) -> Int { if case .number(let n)? = w[k] { return Int(n) }; return 0 }
+        func int(_ k: String) -> Int { if case .number(let n)? = w[k] { return Int(held: n) }; return 0 }
         func bool(_ k: String) -> Bool { w[k] == .bool(true) }
         return .available(CameraSource(url: url, rotate: int("rotate"), flipH: bool("flipH"), flipV: bool("flipV")))
     }

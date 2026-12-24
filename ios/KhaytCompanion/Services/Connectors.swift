@@ -733,7 +733,7 @@ enum ConnectorTraces {
             var m = absent[mark(id)] ?? ["since": now.timeIntervalSince1970, "reads": 0]
             m["reads", default: 0] += 1
             let days = (now.timeIntervalSince1970 - (m["since"] ?? now.timeIntervalSince1970)) / 86_400
-            if Int(m["reads"] ?? 0) >= absentReads, days >= absentDays {
+            if Int(held: m["reads"] ?? 0) >= absentReads, days >= absentDays {
                 gone.insert(id)
                 absent[mark(id)] = nil
             } else {

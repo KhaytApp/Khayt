@@ -216,7 +216,7 @@ struct CloudSync {
         case .string(let s)?: return s.isEmpty ? nil : s
         case .number(let d)?:
             guard d.isFinite, d == d.rounded(), abs(d) <= 9_007_199_254_740_991 else { return nil }
-            return String(Int64(d))
+            return Int64(exactly: d).map { String($0) }
         default: return nil
         }
     }

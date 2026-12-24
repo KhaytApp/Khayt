@@ -89,7 +89,7 @@ struct FilamentLeftIntent: AppIntent {
     /// The sentence, pure, so it can be tested: the grams left of a material
     /// across its spools, or the whole shelf by material when none is named.
     static func answer(_ spools: [InventorySpool], material: String?) -> String {
-        func grams(_ s: InventorySpool) -> Int { Int((s.remainingGrams ?? 0).rounded()) }
+        func grams(_ s: InventorySpool) -> Int { Int(held: (s.remainingGrams ?? 0).rounded()) }
         let wanted = material?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
         if !wanted.isEmpty {
             let matching = spools.filter { ($0.material ?? "").lowercased() == wanted }
