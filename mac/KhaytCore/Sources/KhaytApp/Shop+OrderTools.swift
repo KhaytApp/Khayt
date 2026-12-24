@@ -693,6 +693,13 @@ extension Shop {
         pendingReprint = PendingHold(id: id, project: job.project, reprintFor: why)
     }
 
+    /// The parts of a reprint the shop pays for that have no cost, by name: it is made all the same.
+    func shopReprintUncosted(_ job: Order) -> [String] {
+        guard job.reprintOf != nil, let row = orderRow(job.id), case .object(let o) = row,
+              o["reprintCost"] == .string("shop"), case .array(let parts)? = o["parts"] else { return [] }
+        return PartFigures.uncosted(parts)
+    }
+
     /// The parts a billable reprint of this job has no cost for. The rule is asked again
     /// inside the write, so a failure here only means the sheet does not say it first.
     func reprintUncosted(_ id: Order.ID) async -> [String] {
@@ -773,6 +780,7 @@ extension Shop {
             return .object(o)
         })
         root["settings"] = .object(made.settings)
+        dropOnlineToDo(&root, of: recordId(made.order))
         return ReprintDone(id: plainString(asObject(made.order)?["id"]))
     }
 

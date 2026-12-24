@@ -4091,6 +4091,7 @@
  "mac.rma_refund_hint": "Eine Erstattung wird als Gutschrift erfasst, die sich als Nächstes öffnet.",
  "mac.reprint_waits": "Gespeichert, aber der Nachdruck ist noch nicht angelegt. Sie können ihn auch später aus diesem Auftrag anlegen.",
  "mac.reprint_no_cost": "Für {parts} sind keine Kosten bekannt, daher kann Khayt keinen Preis berechnen. Geben Sie einen ein.",
+ "mac.reprint_shop_no_cost": "Diesen Nachdruck bezahlen Sie, aber für {parts} sind keine Kosten bekannt. Seine Kosten in Khayt sind daher zu niedrig.",
  "mac.reprint_was": "Gesamtpreis des Originals: {price}",
  "mac.reprint_price": "Gesamtpreis des Auftrags ({currency})",
  "mac.reprint_hint": "Ein neuer Auftrag mit denselben Teilen wird angelegt und mit diesem verknüpft. Sein Preis lässt sich danach ändern.",

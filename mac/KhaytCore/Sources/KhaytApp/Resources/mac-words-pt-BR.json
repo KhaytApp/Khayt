@@ -4091,6 +4091,7 @@
  "mac.rma_refund_hint": "Um reembolso é registrado como nota de crédito, que abre em seguida.",
  "mac.reprint_waits": "Salvo, mas a reimpressão ainda não foi criada. Você também pode criá-la depois, a partir deste pedido.",
  "mac.reprint_no_cost": "Não há custo conhecido para {parts}, então o Khayt não consegue calcular um preço. Digite um.",
+ "mac.reprint_shop_no_cost": "Esta reimpressão é por sua conta, mas não há custo conhecido para {parts}, então o custo dela no Khayt está baixo demais.",
  "mac.reprint_was": "Total do original: {price}",
  "mac.reprint_price": "Total do pedido inteiro ({currency})",
  "mac.reprint_hint": "Um novo pedido é criado com as mesmas peças e vinculado a este. O preço pode ser alterado depois.",

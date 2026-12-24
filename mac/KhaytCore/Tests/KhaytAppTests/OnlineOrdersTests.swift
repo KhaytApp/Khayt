@@ -258,6 +258,19 @@ struct OnlineOrderReadingTests {
         #expect(banner.contains(shop.words.callIt("mac.webstore_price_to_set", ["n": .number(1)])))
     }
 
+    @Test("a copy or reprint leaves the online order's to-do behind, in every language, and keeps the shop's notes")
+    func toDoStaysBehind() async throws {
+        for lang in Words.supported {
+            let paid = try #require(Words.mine("mac.online_paid_unknown", lang))
+            let noPrice = try #require(Words.mine("mac.online_no_price", lang))
+                .replacingOccurrences(of: "{products}", with: "Lamp, Vase")
+            #expect(Shop.withoutOnlineToDo([noPrice, paid, "0.6 nozzle"].joined(separator: "\n")) == "0.6 nozzle", "\(lang)")
+            #expect(Shop.withoutOnlineToDo(noPrice).isEmpty, "\(lang)")
+        }
+        #expect(Shop.withoutOnlineToDo("0.6 nozzle\n\nCall first") == "0.6 nozzle\n\nCall first")
+        #expect(Shop.withoutOnlineToDo("").isEmpty)
+    }
+
     @Test("a line that carries the price the customer paid is priced at it")
     func pricedAtTheLinePrice() async throws {
         let shop = await Self.shop()

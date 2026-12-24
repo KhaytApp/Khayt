@@ -12,13 +12,25 @@ public enum AskingPrice {
         public init(price: Double?, unpriced: [Int]) { self.price = price; self.unpriced = unpriced }
     }
 
-    /// `units`: each line's price for one (nil: nothing prices it) and the line's total, its own price
-    /// first, then the product's published, typed or worked-out one. `anyPaid`: a line came with its
-    /// own price. `paid`: `paidTotal`.
-    public static func of(_ lines: [(unit: Double?, total: Double)], anyPaid: Bool, paid: Double?) -> Asked {
+    public struct Line: Equatable, Sendable {
+        /// The price for one; nil: nothing prices it.
+        public let unit: Double?
+        public let total: Double
+        /// Where the price came from (`webStoreLinePrices`).
+        public let source: String
+        public init(unit: Double?, total: Double, source: String) {
+            self.unit = unit; self.total = total; self.source = source
+        }
+        /// Its own price, or its product's published or typed one. One worked out here, or read back
+        /// from the store, doesn't stand against what the order says was paid.
+        var saysItsPrice: Bool { unit != nil && ["line", "published", "typed"].contains(source) }
+    }
+
+    /// `anyPaid`: a line came with its own price. `paid`: `paidTotal`.
+    public static func of(_ lines: [Line], anyPaid: Bool, paid: Double?) -> Asked {
         let unpriced = lines.indices.filter { lines[$0].unit == nil }
-        // An order that says only what was paid for all of it.
-        if let paid, !anyPaid || !unpriced.isEmpty { return Asked(price: paid, unpriced: []) }
+        // An order that says what was paid for all of it, unless every line says its price.
+        if let paid, !anyPaid || lines.contains(where: { !$0.saysItsPrice }) { return Asked(price: paid, unpriced: []) }
         guard !lines.isEmpty, unpriced.isEmpty else { return Asked(price: nil, unpriced: unpriced) }
         return Asked(price: cents(lines.reduce(0) { $0 + $1.total }), unpriced: [])
     }

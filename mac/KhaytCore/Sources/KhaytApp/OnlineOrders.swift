@@ -799,7 +799,7 @@ extension Shop {
     /// request, which is priced from its model's figures.
     func onlineAsking(_ order: OnlineOrder) async -> AskingPrice.Asked? {
         guard !order.item.isQuoteForm, let pricing = await onlinePricing(order) else { return nil }
-        return AskingPrice.of(pricing.lines.map { ($0.unit, $0.total) },
+        return AskingPrice.of(pricing.lines.map { .init(unit: $0.unit, total: $0.total, source: $0.source) },
                               anyPaid: order.lines.contains { $0.unitPrice != nil },
                               paid: AskingPrice.paidTotal(order.item.payload,
                                                           saysPaid: order.decision?.paid ?? false))
@@ -997,6 +997,29 @@ extension Shop {
 
     private func onlineNoPrice(_ products: [String]) -> String {
         words.callIt("mac.online_no_price", ["products": .string(products.joined(separator: ", "))])
+    }
+
+    /// `notes` without the two sentences above, in whichever language they were written: they are
+    /// about that order, and its copy or reprint was not paid at the store.
+    nonisolated static func withoutOnlineToDo(_ notes: String) -> String {
+        let paid = Set(Words.supported.compactMap { Words.mine("mac.online_paid_unknown", $0) })
+        let noPrice = Words.supported.compactMap { Words.mine("mac.online_no_price", $0) }
+            .map { $0.components(separatedBy: "{products}") }.filter { $0.count == 2 }
+        return notes.components(separatedBy: "\n").filter { line in
+            !paid.contains(line) && !noPrice.contains {
+                line.count > $0[0].count + $0[1].count && line.hasPrefix($0[0]) && line.hasSuffix($0[1])
+            }
+        }.joined(separator: "\n")
+    }
+
+    /// The same, on a reprint just made in this write.
+    nonisolated static func dropOnlineToDo(_ root: inout [String: JSONValue], of id: String?) {
+        guard let id, case .array(var orders)? = root["printLog"],
+              let i = orders.firstIndex(where: { recordId($0) == id }),
+              case .object(var o) = orders[i], let said = plainString(o["internalNotes"]) else { return }
+        o["internalNotes"] = .string(withoutOnlineToDo(said))
+        orders[i] = .object(o)
+        root["printLog"] = .array(orders)
     }
 
     /// How many pieces of a product line the job makes: all of them when

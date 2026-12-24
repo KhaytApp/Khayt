@@ -365,6 +365,9 @@ extension Shop {
         for key in Self.carriedOnDuplicate {
             if let value = input[key], value != .null { seed.carried[key] = value }
         }
+        if let said = Self.plainString(input["internalNotes"]) {
+            seed.carried["internalNotes"] = .string(Self.withoutOnlineToDo(said))
+        }
         // The original's once-costs, as the desktop's duplicate carries them.
         // From the ORIGINAL row: they are the shop's currency, never converted.
         if case .object(let o) = row {

@@ -145,6 +145,8 @@ struct NewJobSheet: View {
     @State private var productPrice: (text: String, taken: [ProductPriceKept.Piece])?
     /// It was, until the parts changed: said under the parts.
     @State private var productPriceEnded = false
+    /// The sets of components that price is for.
+    @State private var productSets: Int?
     /// Charges that are not printing: a design fee, painting, a marketplace's
     /// cut. Empty for most jobs, which is why the row only appears once there
     /// is one.
@@ -364,6 +366,7 @@ struct NewJobSheet: View {
                     }
                 }
                 assemblyQty = Shop.assemblyQty(of: taken)
+                productSets = assemblyQty
                 Task { componentsCost = await shop.jobComponentsCost(of: taken, assemblyQty: Double(assemblyQty)) }
             }
             // ── FROM A MODEL, OR FROM THE CALCULATOR ──────────────────────
@@ -402,6 +405,7 @@ struct NewJobSheet: View {
         // Recounted when the number of assemblies moves — the components are
         // counted by it, so the line and the total follow.
         .onChange(of: assemblyQty) { _, qty in
+            checkProductPrice()
             if let product {
                 Task { componentsCost = await shop.jobComponentsCost(of: product, assemblyQty: Double(qty)) }
             } else if let copied = carried["components"] {
@@ -1314,7 +1318,8 @@ struct NewJobSheet: View {
         guard let was = productPrice else { return }
         guard overrideText == was.text else { productPrice = nil; return }
         let editing = was.taken.filter { $0.id == draft.id.uuidString }
-        guard !ProductPriceKept.stillProducts(taken: was.taken, parts: Self.pieces(parts) + editing) else { return }
+        guard assemblyQty != productSets
+                || !ProductPriceKept.stillProducts(taken: was.taken, parts: Self.pieces(parts) + editing) else { return }
         productPrice = nil
         overrideText = ""
         rule.override = nil

@@ -6,3 +6,5 @@
 - **Mac: a product's typed price no longer stays on a job you've changed.** If you add or remove a part, or change how many, Khayt works the price out again and says so.
 - **Mac: the colour planner shows what the filament really costs.** It divided a spool's price by what was left on it, so a nearly empty spool looked far too expensive, and it counted tax the shop gets back. Extra materials on a part had the same fault.
 - **Mac: a message template no longer tells a customer "0.00" when a job has no price yet.** It says the price is to be set. A job in another currency now shows that currency in the message, not the shop's.
+- **Mac: a reprint you pay for says when a part's cost isn't known.** The reprint is made as before, and its page names the part, since its cost in your reports is too low.
+- **Mac: a copy or reprint of an online order no longer repeats that order's internal notes** about a missing price or a payment at the store.
