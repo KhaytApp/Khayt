@@ -35,6 +35,7 @@ enum SlicerProject {
         var stops = false
         /// The shared catalogue's sentence for `problem`, when it has one.
         var key: String? = nil
+        var params: [String: JSONValue] = [:]
         /// Already in the shop's language: why the slice did not run (a
         /// printer's heads that cannot take this job — `KhaytEngine.headCheck`).
         var said: String? = nil

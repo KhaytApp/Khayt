@@ -139,7 +139,7 @@ struct PackedProfilesTests {
             #expect(stop.upperBound <= argv.lowerBound)
         }
         // Said in the shop's language, not the lib's English: the key the rule names.
-        #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains("input.key.map { words.callIt($0) }"))
-        #expect(MenuCoverageTests.source("SlicerRun.swift").contains("stops: true, key: choice.key)"))
+        #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains("input.key.map { words.callIt($0, input.params) }"))
+        #expect(MenuCoverageTests.source("SlicerRun.swift").contains("stops: true, key: choice.key, params: choice.params ?? [:])"))
     }
 }

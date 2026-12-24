@@ -316,7 +316,7 @@ enum SlicerRun {
         else { return SlicerProject.Prepared(model: model, problem: nil, stops: true) }
         guard choice.ok, let machine = choice.machine, let process = choice.process,
               let filament = choice.filament else {
-            return SlicerProject.Prepared(model: model, problem: choice.error, stops: true, key: choice.key)
+            return SlicerProject.Prepared(model: model, problem: choice.error, stops: true, key: choice.key, params: choice.params ?? [:])
         }
         if case .object(let o) = machine,
            let stop = bambu(["name", "printer_model"].compactMap { if case .string(let name)? = o[$0] { name } else { nil } }) {
