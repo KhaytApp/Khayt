@@ -128,6 +128,34 @@
       else bands.push({ state, z0: bBot, z1: bTop });
     }
 
+    // A slice is about a layer high: put each boundary where the new colour's faces really begin.
+    // `seen` apart from the height: a face that starts exactly on the slice's edge is one seen, not none.
+    const lowest = bands.map((b) => b.z0), seen = bands.map(() => false);
+    const strays = [];
+    const zOf = (f) => { const o = f * 9; return [positions[o + 2], positions[o + 5], positions[o + 8]]; };
+    const stateOf = (f) => (faceState[f] === 0 ? baseState : faceState[f]);
+    for (let f = 0; f < faceCount; f++) {
+      const lo = Math.min(...zOf(f)), state = stateOf(f);
+      bands.forEach((b, i) => {
+        if (!i || b.state !== state || Math.abs(lo - b.z0) > binH) return;
+        lowest[i] = seen[i] ? Math.min(lowest[i], lo) : lo;
+        seen[i] = true;
+      });
+    }
+    bands.forEach((b, i) => { if (i) bands[i - 1].z1 = b.z0 = lowest[i]; });
+    // Colour outside its own bands (up to a tenth of a model may be): its spool can be off the head by then.
+    for (let f = 0; f < faceCount; f++) {
+      const z = zOf(f), lo = Math.min(...z), hi = Math.max(...z), state = stateOf(f);
+      for (const b of bands) {
+        if (b.state === state) continue;
+        const from = Math.max(lo, b.z0), to = Math.min(hi, b.z1);
+        // Half a slice over the edge is the same layer.
+        if (from > to || (to - from <= binH / 2 && (from - b.z0 <= binH / 2 || b.z1 - to <= binH / 2))) continue;
+        const near = strays.find((s) => s.state === state && from <= s.z1 + binH && to >= s.z0 - binH);
+        if (near) { near.z0 = Math.min(near.z0, from); near.z1 = Math.max(near.z1, to); } else strays.push({ state, z0: from, z1: to });
+      }
+    }
+
     const changeHeights = bands.slice(1).map((b) => b.z0);
     const colorCount = new Set(bands.map((b) => b.state)).size;
     // Count what the swap PLANNER will actually emit, by mirroring its assignment exactly
@@ -162,6 +190,7 @@
       changeHeights,
       colorCount,
       manualSwaps,
+      strays,
       purity,
       reason: bands.length <= 1
         ? 'single colour — no swaps needed'
@@ -223,6 +252,21 @@
   }
 
   /**
+   * For each change, whether the head printing right below it gets another colour at or above it, on
+   * whichever stop: then no height is right for two plates that differ there. The lowest puts the new spool
+   * on while the higher plate still prints the old colour; the highest is late on the lower plate. (A stop
+   * can carry two swaps, so the swap needn't be this change's own: colours 1,2,3,4,2,5,6.)
+   * Heads as lib/swap-pauses.js buildBandSwapPlan gives them: the unpainted colour first when it prints.
+   */
+  function tornChanges(bands, strays, baseState, heads) {
+    const order = [];
+    if (baseState != null && bands.concat(strays).some((b) => b.state === baseState)) order.push(baseState);
+    for (const b of bands) if (order.indexOf(b.state) < 0) order.push(b.state);
+    const headOf = (b) => order.indexOf(b.state) % heads;
+    return bands.slice(1).map((_, i) => bands.slice(i + 1).some((b) => b.state !== bands[i].state && headOf(b) === headOf(bands[i])));
+  }
+
+  /**
    * Band analysis over an extracted mesh (lib/mf-mesh.js), asked PER PLATE. Use this instead of
    * handing detectColorBands a whole file's positions — see the note above. Same return shape.
    */
@@ -259,9 +303,20 @@
           + `${named(plans[otherColours].name, otherColours)} ${names(plans[otherColours].plan)}) — pick one plate in the converter's plate list and convert it on its own to use swaps`,
       };
     }
-    const differing = plans.findIndex((p) => !sameSwaps(p.plan.changeHeights, first.changeHeights, tol));
-    if (differing > 0) {
-      const at = (p) => p.changeHeights.map((h) => h.toFixed(1)).join('/');
+    // Against the LOWEST of all plates, change by change: against the first plate's, one a hair above it and
+    // one a hair below were twice as far apart.
+    const lowestAt = first.changeHeights.map((_, i) => Math.min(...plans.map((p) => p.plan.changeHeights[i])));
+    const torn = tornChanges(first.bands, [].concat(...plans.map((p) => p.plan.strays || [])), baseState,
+      opts.heads && opts.heads > 0 ? opts.heads : HEADS);
+    if (plans.some((p) => !sameSwaps(p.plan.changeHeights, lowestAt, tol)
+      || p.plan.changeHeights.some((h, i) => torn[i] && h - lowestAt[i] > 0.001))) {
+      // Named against the first plate: the one furthest from it.
+      const gap = (p) => Math.max(...p.plan.changeHeights.map((h, i) => Math.abs(h - first.changeHeights[i])));
+      const differing = plans.reduce((best, p, i) => (gap(p) > gap(plans[best]) ? i : best), 0);
+      // One decimal, or as many as tell the two apart.
+      const say = (p, d) => p.changeHeights.map((h) => h.toFixed(d)).join('/');
+      const places = [1, 2, 3].find((d) => say(first, d) !== say(plans[differing].plan, d)) || 3;
+      const at = (p) => say(p, places);
       return {
         banded: false, bands: [], changeHeights: [], colorCount: 0, manualSwaps: 0,
         purity: Math.min.apply(null, plans.map((p) => p.plan.purity)),
@@ -269,7 +324,19 @@
           + `${named(plans[differing].name, differing)} at ${at(plans[differing].plan)} mm) — pick one plate in the converter's plate list and convert it on its own to use swaps`,
       };
     }
-    return first;
+    // One plan for all plates. They may differ by up to half a slice, which is a whole layer when layers
+    // are thin: each change is at the LOWEST of them, so no plate's new colour starts before its spool is
+    // on (the first plate's heights put 40.00 and 39.92 one 0.1 mm layer late on the second). What
+    // strays on any plate counts.
+    const bands = first.bands.map((b) => Object.assign({}, b));
+    bands.forEach((b, i) => {
+      if (i) bands[i - 1].z1 = b.z0 = Math.min(...plans.map((p) => p.plan.bands[i].z0));
+      else b.z0 = Math.min(...plans.map((p) => p.plan.bands[0].z0));
+    });
+    const last = bands[bands.length - 1];
+    if (last) last.z1 = Math.max(...plans.map((p) => p.plan.bands[bands.length - 1].z1));
+    return Object.assign({}, first, { bands, changeHeights: bands.slice(1).map((b) => b.z0),
+      strays: [].concat(...plans.map((p) => p.plan.strays || [])) });
   }
 
   const api = { detectColorBands, detectColorBandsForMesh, printGroups, flattenGroup, HEADS };

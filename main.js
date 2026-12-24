@@ -2264,14 +2264,14 @@ async function freshPrinterReading(machine) {
  * A phone's start, asked again from inside the upload (lib/phone-printer-send-host.js lastLook):
  * refused while anything else is uploading to this printer, else judged on a reading taken now.
  */
-async function lastLookNow(machine, lastLook) {
+async function lastLookNow(machine, lastLook, starts, name) {
   if (typeof lastLook !== 'function') return null;
   const id = machine && machine.id ? String(machine.id) : '';
   if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
   const reading = await freshPrinterReading(machine);
   // Asked again after the read: another send or command may have started while it was out (Fable, #3527).
   if (id && (printersCommanded.get(id) || 0) > 1) return 'not-idle';
-  return lastLook(reading);
+  return lastLook(reading, starts, name);
 }
 async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, judge) {
   machine = machineSecrets.fill(machine);  // the window holds the mask (lib/main/machine-secrets.js)
@@ -2307,14 +2307,14 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, ju
       // Read before it goes: which plate to start, and what each was sliced to use.
       const plan = bambu.slicedPlan(bytes);
       if (startPrint) {
-        const why = await lastLookNow(machine, lastLook);
+        const why = await lastLookNow(machine, lastLook, false); // the upload alone starts nothing
         if (why) return { ok: false, refused: why };
       }
       await bambuFtpUpload({ host: printerHost, accessCode, remoteName: name, data: bytes });
       if (startPrint) {
         // The upload takes a while: a phone's start is asked once more, on a new reading,
         // between the file landing and the print starting (Fable M-2).
-        const why = await lastLookNow(machine, lastLook);
+        const why = await lastLookNow(machine, lastLook, true, name);
         if (why) return { ok: false, refused: why, uploaded: true, filename: name };
         await bambu.bambuSendPrint({ host: printerHost, accessCode, serial: dev, fileName: name, plate: plan.plate });
         if (machine && machine.id) {
@@ -2334,7 +2334,7 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint, lastLook, ju
     body = bytes;
   }
   if (startPrint) {
-    const why = await lastLookNow(machine, lastLook);
+    const why = await lastLookNow(machine, lastLook, true, name); // the start goes with the file
     if (why) return { ok: false, refused: why };
   }
   try {

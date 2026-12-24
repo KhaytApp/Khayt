@@ -1,0 +1,4574 @@
+{
+ "_about": "Linked files stay right: lib/linked-refresh.js and the Mac's LinkedRefresh.swift (Dec 23 2026).",
+ "elsewhere": [
+  {
+   "name": "nobody else: the only computer",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    "/Volumes/NAS"
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "read here",
+   "record": {
+    "path": "/Volumes/NAS/a.stl",
+    "by": "r-1"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-2",
+     "label": "Office Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "read on another computer, which the folder list cannot show",
+   "record": {
+    "path": "/Volumes/NAS/a.stl",
+    "by": "r-2"
+   },
+   "links": [],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "an old record, another computer links the same folder",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    "/Volumes/NAS",
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-2",
+     "label": "Office Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "an old record, another computer links a folder around it",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes",
+     "computer": "mac-2",
+     "label": "Office Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "an old record, another computer links another folder",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS2",
+     "computer": "mac-2",
+     "label": "Office Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "an old record, only this computer's own entry",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-1",
+     "label": "Studio Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "this computer was renamed: still this computer",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-1",
+     "label": "Old name"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "this computer's id was made anew: its old entry has its name",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-0",
+     "label": "Studio Mac"
+    },
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-1",
+     "label": "Studio Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "another computer without a name counts",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-2"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "a blank computer on the record is none",
+   "record": {
+    "path": "/Volumes/NAS/a.stl",
+    "by": " "
+   },
+   "links": [],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "an entry that names no computer is nobody's",
+   "record": {
+    "path": "/Volumes/NAS/a.stl"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS"
+    },
+    7,
+    null
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "Windows: one share however it is written",
+   "record": {
+    "path": "\\\\nas\\prints\\a.stl"
+   },
+   "links": [
+    {
+     "path": "\\\\NAS\\Prints",
+     "computer": "pc-2",
+     "label": "Office"
+    }
+   ],
+   "computer": {
+    "id": "pc-1",
+    "label": "Workshop",
+    "reader": "r-1"
+   },
+   "platform": "win",
+   "want": true
+  },
+  {
+   "name": "copied from another computer, folder list id and all: what that one read is still another's",
+   "record": {
+    "path": "/Volumes/NAS/a.stl",
+    "by": "r-2"
+   },
+   "links": [
+    {
+     "path": "/Volumes/NAS",
+     "computer": "mac-1",
+     "label": "Studio Mac"
+    }
+   ],
+   "computer": {
+    "id": "mac-1",
+    "label": "Studio Mac",
+    "reader": "r-1"
+   },
+   "platform": "mac",
+   "want": true
+  }
+ ],
+ "look": [
+  {
+   "name": "first look, same size: only remembered",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [
+     "A"
+    ],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "first look, another size than the book: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 90,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "a record without a size: only remembered",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": null,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [
+     "A"
+    ],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "seen before and unchanged: nothing",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "two seconds apart is the same date",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 52000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "a later date: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 52001
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "an earlier date (an old copy put back): read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 20000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "another size than remembered: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 101,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "the book says another content and the file here did not change: this copy is behind, nothing to read",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h2",
+     "other": true
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "the size differs from the book, but this computer has read it: nothing",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 7,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "remembered at another path: as never seen",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 9
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/old.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [
+     "A"
+    ],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "kept online: not read, and there",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 90,
+     "mtimeMs": 50000,
+     "online": true
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "more than one file: left alone",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1",
+     "several": true
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 90,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "a file no record has is new; a record with no file is missing",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/old.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/new.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [
+     "/L/new.stl"
+    ],
+    "missing": [
+     "A"
+    ]
+   }
+  },
+  {
+   "name": "the folder is not there: nothing is missing",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [],
+   "roots": [],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "the folder is suddenly empty: nothing is missing",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "one drive away, the other there: only the one that is there counts",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    },
+    {
+     "id": "B",
+     "path": "/M/b.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/M/c.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L",
+    "/M"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [
+     "/M/c.stl"
+    ],
+    "missing": [
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "a subfolder that could not be read: not missing",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/sub/a.stl",
+     "size": 100,
+     "hash": "h1"
+    },
+    {
+     "id": "B",
+     "path": "/L/b.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/c.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [
+    "/L/sub"
+   ],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [
+     "/L/c.stl"
+    ],
+    "missing": [
+     "B"
+    ]
+   }
+  },
+  {
+   "name": "stopped before the end: nothing is missing",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/b.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/c.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": true,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [
+     "/L/c.stl"
+    ],
+    "missing": []
+   }
+  },
+  {
+   "name": "a folder beside it with a longer name is not it",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L2/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/c.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [
+     "/L/c.stl"
+    ],
+    "missing": []
+   }
+  },
+  {
+   "name": "an accent written two ways is one path",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/café.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/café.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [
+     "A"
+    ],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "Windows: case and separators do not make another path",
+   "records": [
+    {
+     "id": "A",
+     "path": "C:\\Prints\\A.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "c:/prints/a.STL",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "C:\\Prints"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "win",
+   "want": {
+    "reread": [],
+    "remember": [
+     "A"
+    ],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "the book lost its content: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": null
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "seen before its content was known, unchanged: nothing",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": null
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "first look, the date the figures were read from: only remembered",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1",
+     "date": 50000
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 51000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [],
+    "remember": [
+     "A"
+    ],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "first look, the same size and another date: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h1",
+     "date": 50000
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 90000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {},
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "changed here to a file older than the one the figures were read from: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 100,
+     "hash": "h2",
+     "date": 90000
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 80,
+     "mtimeMs": 10000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 90000,
+     "hash": "h2"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "the only computer, the book went back: the file is read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 90,
+     "hash": "h0"
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  },
+  {
+   "name": "read by another computer before, and that computer is gone from the record: read again",
+   "records": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "size": 90,
+     "hash": "h2",
+     "date": 90000
+    }
+   ],
+   "files": [
+    {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000
+    }
+   ],
+   "roots": [
+    "/L"
+   ],
+   "remembered": {
+    "A": {
+     "path": "/L/a.stl",
+     "size": 100,
+     "mtimeMs": 50000,
+     "hash": "h1"
+    }
+   },
+   "unreadable": [],
+   "stopped": false,
+   "platform": "mac",
+   "want": {
+    "reread": [
+     "A"
+    ],
+    "remember": [],
+    "fresh": [],
+    "missing": []
+   }
+  }
+ ],
+ "settled": [
+  {
+   "name": "unchanged",
+   "first": {
+    "size": 5,
+    "mtimeMs": 1
+   },
+   "second": {
+    "size": 5,
+    "mtimeMs": 1
+   },
+   "want": true
+  },
+  {
+   "name": "grown",
+   "first": {
+    "size": 5,
+    "mtimeMs": 1
+   },
+   "second": {
+    "size": 6,
+    "mtimeMs": 1
+   },
+   "want": false
+  },
+  {
+   "name": "full size at once, still written",
+   "first": {
+    "size": 5,
+    "mtimeMs": 1
+   },
+   "second": {
+    "size": 5,
+    "mtimeMs": 2
+   },
+   "want": false
+  },
+  {
+   "name": "gone at the second look",
+   "first": {
+    "size": 5,
+    "mtimeMs": 1
+   },
+   "second": null,
+   "want": false
+  },
+  {
+   "name": "new at the second look",
+   "first": null,
+   "second": {
+    "size": 5,
+    "mtimeMs": 1
+   },
+   "want": false
+  },
+  {
+   "name": "empty",
+   "first": {
+    "size": 0,
+    "mtimeMs": 1
+   },
+   "second": {
+    "size": 0,
+    "mtimeMs": 1
+   },
+   "want": false
+  }
+ ],
+ "behind": [
+  {
+   "name": "the same content: nothing to be behind",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "date": 50000,
+    "other": true
+   },
+   "was": null,
+   "now": {
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "changed here, and this computer had read what the book says: newer",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "date": 50000,
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "changed here to an older-dated file, this computer up to date: newer",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "date": 50000,
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 120,
+    "mtimeMs": 10000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "not changed here, only the book moved: behind",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h2",
+    "date": 90000,
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "not changed here, only the book moved, to an older-dated file: behind",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h2",
+    "date": 10000,
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "only its date was touched here, and the book moved: behind",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h2",
+    "date": 60000,
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 100,
+    "mtimeMs": 99000,
+    "hash": "h1"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "changed here and in the book, this one later: newer",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h2",
+    "date": 90000,
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 130,
+    "mtimeMs": 120000,
+    "hash": "h3"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "changed here and in the book, this one earlier: still read, it changed here",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h2",
+    "date": 90000,
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 130,
+    "mtimeMs": 70000,
+    "hash": "h3"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "changed here and in the book, dates within two seconds: still read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h2",
+    "date": 90000,
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 130,
+    "mtimeMs": 92000,
+    "hash": "h3"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "changed here and in the book, which has no date: newer",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h2",
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 130,
+    "mtimeMs": 70000,
+    "hash": "h3"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "never seen here, later than the figures: newer",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "date": 50000,
+    "other": true
+   },
+   "was": null,
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "never seen here, earlier than the figures: behind",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "date": 50000,
+    "other": true
+   },
+   "was": null,
+   "now": {
+    "size": 120,
+    "mtimeMs": 10000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "never seen here, no date in the book: behind",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": true
+   },
+   "was": null,
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "seen at another path: as never seen",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": true
+   },
+   "was": {
+    "path": "/L/b.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "the book has no content yet: nothing to lose",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": null,
+    "other": true
+   },
+   "was": null,
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "seen without its content, unchanged: behind",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": null
+   },
+   "now": {
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": true
+  },
+  {
+   "name": "seen without its content, changed: newer when the book has no date",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": true
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": null
+   },
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "Windows: one path however it is written",
+   "record": {
+    "path": "C:\\L\\a.stl",
+    "hash": "h2",
+    "other": true
+   },
+   "was": {
+    "path": "c:/l/A.stl",
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "now": {
+    "size": 100,
+    "mtimeMs": 50000,
+    "hash": "h1"
+   },
+   "platform": "win",
+   "want": true
+  },
+  {
+   "name": "the only computer, first launch: a file replaced before this was kept is read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": false
+   },
+   "was": null,
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "the only computer, a restored backup without dates: read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h0",
+    "other": false
+   },
+   "was": null,
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "the only computer, the book went back and the file did not change: read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": false,
+    "date": 50000
+   },
+   "was": {
+    "path": "/L/a.stl",
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "now": {
+    "size": 120,
+    "mtimeMs": 90000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  },
+  {
+   "name": "the only computer, an older file than the figures: read",
+   "record": {
+    "path": "/L/a.stl",
+    "hash": "h1",
+    "other": false,
+    "date": 50000
+   },
+   "was": null,
+   "now": {
+    "size": 80,
+    "mtimeMs": 10000,
+    "hash": "h2"
+   },
+   "platform": "mac",
+   "want": false
+  }
+ ],
+ "moved": [
+  {
+   "name": "moved",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/s/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": [
+    {
+     "id": "A",
+     "path": "/L/s/a.stl"
+    }
+   ]
+  },
+  {
+   "name": "renamed",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/b.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": [
+    {
+     "id": "A",
+     "path": "/L/b.stl"
+    }
+   ]
+  },
+  {
+   "name": "another content",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/s/a.stl",
+     "hash": "h2"
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": []
+  },
+  {
+   "name": "no content known: never moved",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": null
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/s/a.stl",
+     "hash": null
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": []
+  },
+  {
+   "name": "another record has that path",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/s/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [
+    "/L/s/a.stl"
+   ],
+   "platform": "mac",
+   "want": []
+  },
+  {
+   "name": "two copies: the one with its name",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/s/b.stl",
+     "hash": "h1"
+    },
+    {
+     "path": "/L/s/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": [
+    {
+     "id": "A",
+     "path": "/L/s/a.stl"
+    }
+   ]
+  },
+  {
+   "name": "two copies, neither with its name: nothing",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/b.stl",
+     "hash": "h1"
+    },
+    {
+     "path": "/L/c.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": []
+  },
+  {
+   "name": "two copies, both with its name: nothing",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/s/a.stl",
+     "hash": "h1"
+    },
+    {
+     "path": "/L/t/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": []
+  },
+  {
+   "name": "two records, two files: by name",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    },
+    {
+     "id": "B",
+     "path": "/L/b.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/s/b.stl",
+     "hash": "h1"
+    },
+    {
+     "path": "/L/s/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": [
+    {
+     "id": "A",
+     "path": "/L/s/a.stl"
+    },
+    {
+     "id": "B",
+     "path": "/L/s/b.stl"
+    }
+   ]
+  },
+  {
+   "name": "two records of one name: nothing",
+   "missing": [
+    {
+     "id": "A",
+     "path": "/L/a.stl",
+     "hash": "h1"
+    },
+    {
+     "id": "B",
+     "path": "/L/o/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "/L/s/a.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [],
+   "platform": "mac",
+   "want": []
+  },
+  {
+   "name": "Windows: the name without regard to case",
+   "missing": [
+    {
+     "id": "A",
+     "path": "C:\\P\\a.stl",
+     "hash": "h1"
+    }
+   ],
+   "fresh": [
+    {
+     "path": "C:\\P\\s\\A.STL",
+     "hash": "h1"
+    },
+    {
+     "path": "C:\\P\\s\\b.stl",
+     "hash": "h1"
+    }
+   ],
+   "taken": [],
+   "platform": "win",
+   "want": [
+    {
+     "id": "A",
+     "path": "C:\\P\\s\\A.STL"
+    }
+   ]
+  }
+ ],
+ "relocated": [
+  {
+   "name": "moved: only the path",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   },
+   "path": "/L/s/a.3mf",
+   "platform": "mac",
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/s/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   }
+  },
+  {
+   "name": "renamed: the file names follow, the name stays",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   },
+   "path": "/L/b.3mf",
+   "platform": "mac",
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/b.3mf",
+    "originalName": "b.3mf",
+    "sourceFile": {
+     "filename": "b.3mf",
+     "originalName": "b.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   }
+  },
+  {
+   "name": "renamed, with versions: the one shown follows",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "files": [
+     {
+      "filename": "a.3mf",
+      "originalName": "a.3mf",
+      "size": 100,
+      "ext": "3mf",
+      "kind": "model"
+     }
+    ],
+    "versions": [
+     {
+      "id": "v1",
+      "name": "Big",
+      "files": [
+       {
+        "filename": "a.3mf",
+        "originalName": "a.3mf",
+        "size": 100,
+        "ext": "3mf",
+        "kind": "model"
+       }
+      ],
+      "parsed": {
+       "printTimeMins": 60,
+       "filamentGrams": 20,
+       "plateScan": 2
+      }
+     },
+     {
+      "id": "v2",
+      "name": "Small",
+      "files": [
+       {
+        "filename": "s.3mf",
+        "originalName": "s.3mf",
+        "size": 100,
+        "ext": "3mf",
+        "kind": "model"
+       }
+      ],
+      "parsed": {}
+     }
+    ],
+    "activeVersionId": "v1"
+   },
+   "path": "/L/b.3mf",
+   "platform": "mac",
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/b.3mf",
+    "originalName": "b.3mf",
+    "sourceFile": {
+     "filename": "b.3mf",
+     "originalName": "b.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "files": [
+     {
+      "filename": "b.3mf",
+      "originalName": "b.3mf",
+      "size": 100,
+      "ext": "3mf",
+      "kind": "model"
+     }
+    ],
+    "versions": [
+     {
+      "id": "v1",
+      "name": "Big",
+      "files": [
+       {
+        "filename": "b.3mf",
+        "originalName": "b.3mf",
+        "size": 100,
+        "ext": "3mf",
+        "kind": "model"
+       }
+      ],
+      "parsed": {
+       "printTimeMins": 60,
+       "filamentGrams": 20,
+       "plateScan": 2
+      }
+     },
+     {
+      "id": "v2",
+      "name": "Small",
+      "files": [
+       {
+        "filename": "s.3mf",
+        "originalName": "s.3mf",
+        "size": 100,
+        "ext": "3mf",
+        "kind": "model"
+       }
+      ],
+      "parsed": {}
+     }
+    ],
+    "activeVersionId": "v1"
+   }
+  }
+ ],
+ "refreshed": [
+  {
+   "name": "new content: everything read from the file is replaced",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "what a person chose stays",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "group": "Dragons",
+    "folder": "Dragons",
+    "tags": [
+     "big"
+    ],
+    "material": "PLA",
+    "userPhoto": "mine",
+    "userPhotoRemoved": true,
+    "colorPlan": [
+     {
+      "spoolId": "S1",
+      "grams": 9
+     }
+    ],
+    "setups": [
+     {
+      "id": "s1"
+     }
+    ],
+    "testedNotes": "slow",
+    "notDuplicateOf": [
+     "B"
+    ],
+    "favorite": true
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "group": "Dragons",
+    "folder": "Dragons",
+    "tags": [
+     "big"
+    ],
+    "material": "PLA",
+    "userPhoto": "mine",
+    "userPhotoRemoved": true,
+    "colorPlan": [
+     {
+      "spoolId": "S1",
+      "grams": 9
+     }
+    ],
+    "setups": [
+     {
+      "id": "s1"
+     }
+    ],
+    "testedNotes": "slow",
+    "notDuplicateOf": [
+     "B"
+    ],
+    "favorite": true,
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "the same content: nothing to write",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   },
+   "read": {
+    "hash": "h1",
+    "size": 100,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": null
+  },
+  {
+   "name": "the same content, the size was wrong: the size",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   },
+   "read": {
+    "hash": "h1",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   }
+  },
+  {
+   "name": "a file with no figures: the old ones go",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "meshTried": 7,
+    "thumbFile": null
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": null,
+    "parsed": {},
+    "colors": [],
+    "swapCount": 0,
+    "thumbFile": null,
+    "thumbSource": null,
+    "source": "",
+    "licence": "",
+    "meshTried": 7,
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "marked out of date, or indexed online: no longer",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "figuresStaleFor": "h0",
+    "indexedOnline": true
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "a picture drawn from the shape goes with it",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "mesh",
+    "source": "",
+    "licence": ""
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "a picture from anywhere else stays",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "web",
+    "source": "",
+    "licence": ""
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "t.png",
+    "thumbSource": "web",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "the app looks after the picture itself",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "designer and licence only where nobody said",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "Me",
+    "licence": ""
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "source": "Them",
+    "licence": "cc-by"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "Me",
+    "licence": "cc-by",
+    "fromFile": {
+     "source": "Them",
+     "licence": "cc-by"
+    },
+    "provenanceUnsure": [
+     "source"
+    ]
+   }
+  },
+  {
+   "name": "more than one file: left alone",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "files": [
+     {
+      "filename": "a.3mf",
+      "originalName": "a.3mf",
+      "size": 100,
+      "ext": "3mf",
+      "kind": "model"
+     },
+     {
+      "filename": "b.3mf",
+      "originalName": "b.3mf",
+      "size": 100,
+      "ext": "3mf",
+      "kind": "model"
+     }
+    ]
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": null
+  },
+  {
+   "name": "not read: nothing",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": ""
+   },
+   "read": {
+    "hash": null,
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": null
+  },
+  {
+   "name": "with versions: the one shown gets the new figures",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "files": [
+     {
+      "filename": "a.3mf",
+      "originalName": "a.3mf",
+      "size": 100,
+      "ext": "3mf",
+      "kind": "model"
+     }
+    ],
+    "versions": [
+     {
+      "id": "v1",
+      "name": "Big",
+      "files": [
+       {
+        "filename": "a.3mf",
+        "originalName": "a.3mf",
+        "size": 100,
+        "ext": "3mf",
+        "kind": "model"
+       }
+      ],
+      "parsed": {
+       "printTimeMins": 60,
+       "filamentGrams": 20,
+       "plateScan": 2
+      }
+     },
+     {
+      "id": "v2",
+      "name": "Small",
+      "files": [
+       {
+        "filename": "s.3mf",
+        "originalName": "s.3mf",
+        "size": 100,
+        "ext": "3mf",
+        "kind": "model"
+       }
+      ],
+      "parsed": {}
+     }
+    ],
+    "activeVersionId": "v1"
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "files": [
+     {
+      "filename": "a.3mf",
+      "originalName": "a.3mf",
+      "size": 120,
+      "ext": "3mf",
+      "kind": "model"
+     }
+    ],
+    "versions": [
+     {
+      "id": "v1",
+      "name": "Big",
+      "files": [
+       {
+        "filename": "a.3mf",
+        "originalName": "a.3mf",
+        "size": 120,
+        "ext": "3mf",
+        "kind": "model"
+       }
+      ],
+      "parsed": {
+       "printTimeMins": 90,
+       "filamentGrams": 30
+      }
+     },
+     {
+      "id": "v2",
+      "name": "Small",
+      "files": [
+       {
+        "filename": "s.3mf",
+        "originalName": "s.3mf",
+        "size": 100,
+        "ext": "3mf",
+        "kind": "model"
+       }
+      ],
+      "parsed": {}
+     }
+    ],
+    "activeVersionId": "v1",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "another model: the old file's designer and licence go",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "Ann",
+    "licence": "cc-by",
+    "fromFile": {
+     "source": "Ann",
+     "licence": "cc-by"
+    }
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "another model by somebody else: the new file's designer and licence",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "Ann",
+    "licence": "cc-by",
+    "fromFile": {
+     "source": "Ann",
+     "licence": "cc-by"
+    }
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "source": "Bob",
+    "licence": "cc0"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "Bob",
+    "licence": "cc0",
+    "fromFile": {
+     "source": "Bob",
+     "licence": "cc0"
+    }
+   }
+  },
+  {
+   "name": "typed over what the file said: stays",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "My shop",
+    "licence": "cc-by",
+    "fromFile": {
+     "source": "Ann",
+     "licence": "cc-by"
+    }
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "source": "Bob",
+    "licence": "cc0"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "My shop",
+    "licence": "cc0",
+    "fromFile": {
+     "source": "Bob",
+     "licence": "cc0"
+    }
+   }
+  },
+  {
+   "name": "typed where the file said nothing: stays",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "My shop",
+    "licence": "commercial",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "My shop",
+    "licence": "commercial",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "a record that cannot tell typed from read: both stay, to be checked",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "Ann",
+    "licence": "cc-by"
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "Ann",
+    "licence": "cc-by",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    },
+    "provenanceUnsure": [
+     "source",
+     "licence"
+    ]
+   }
+  },
+  {
+   "name": "the same model saved again without its designer: it stays",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "Ann",
+    "licence": "cc-by",
+    "fromFile": {
+     "source": "Ann",
+     "licence": "cc-by"
+    }
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g1",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g1",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "Ann",
+    "licence": "cc-by",
+    "fromFile": {
+     "source": "Ann",
+     "licence": "cc-by"
+    }
+   }
+  },
+  {
+   "name": "still to be checked after another file, until somebody says",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "Ann",
+    "licence": "cc0",
+    "fromFile": {
+     "source": "",
+     "licence": "cc-by"
+    },
+    "provenanceUnsure": [
+     "source"
+    ]
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "Ann",
+    "licence": "cc0",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    },
+    "provenanceUnsure": [
+     "source"
+    ]
+   }
+  },
+  {
+   "name": "the date of the file the figures were read from is kept",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "contentDate": 50000
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "mtimeMs": 90000
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    },
+    "contentDate": 90000
+   }
+  },
+  {
+   "name": "a reading without a date: the old date goes",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "contentDate": 50000
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    }
+   }
+  },
+  {
+   "name": "the computer that read it is kept with the date",
+   "record": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 100,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h1",
+    "geometryKey": "g1",
+    "geometryReader": 3,
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20,
+     "plateScan": 2
+    },
+    "colors": [
+     {
+      "hex": "#ff0000"
+     }
+    ],
+    "swapCount": 4,
+    "swapsKnown": true,
+    "coloursReader": 2,
+    "thumbFile": "t.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "contentDate": 50000,
+    "contentBy": "mac-2"
+   },
+   "read": {
+    "hash": "h2",
+    "size": 120,
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "mtimeMs": 90000,
+    "by": "mac-1"
+   },
+   "want": {
+    "id": "A",
+    "name": "Dragon",
+    "externalPath": "/L/a.3mf",
+    "originalName": "a.3mf",
+    "sourceFile": {
+     "filename": "a.3mf",
+     "originalName": "a.3mf",
+     "size": 120,
+     "ext": "3mf",
+     "kind": "model"
+    },
+    "contentHash": "h2",
+    "geometryKey": "g2",
+    "geometryReader": 4,
+    "parsed": {
+     "printTimeMins": 90,
+     "filamentGrams": 30
+    },
+    "colors": [
+     {
+      "hex": "#00ff00"
+     }
+    ],
+    "swapCount": 1,
+    "swapsKnown": false,
+    "coloursReader": 3,
+    "thumbFile": "n.png",
+    "thumbSource": "embedded",
+    "source": "",
+    "licence": "",
+    "fromFile": {
+     "source": "",
+     "licence": ""
+    },
+    "contentDate": 90000,
+    "contentBy": "mac-1"
+   }
+  }
+ ]
+}

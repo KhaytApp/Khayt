@@ -4566,6 +4566,10 @@ final class Words {
         "mac.apps_timed_out": ["en": "No slicer paired in time. Click Pair a slicer to try again.", "ar": "لم يقترن أي برنامج تقطيع في الوقت المحدد. اضغط «إقران برنامج تقطيع» للمحاولة مجددًا."],
         "mac.apps_pin_unreadable": ["en": "The LAN PIN couldn’t be read from the Keychain, so nothing was paired. Set the LAN PIN again above, then pair the slicer.",
                                     "ar": "تعذّرت قراءة رمز الشبكة المحلية من سلسلة المفاتيح، فلم يُقرَن شيء. عيّن رمز الشبكة المحلية مجددًا في الأعلى، ثم أقرِن برنامج التقطيع."],
+        "mac.linked_changed": ["en": "Changed files read again: {n}.", "ar": "ملفات تغيّرت وقُرئت من جديد: {n}."],
+        "mac.linked_moved": ["en": "Moved or renamed files found again: {n}.", "ar": "ملفات نُقلت أو أُعيدت تسميتها وعُثر عليها: {n}."],
+        "mac.linked_busy": ["en": "Still being copied, left for the next time Khayt looks: {n}.", "ar": "ما زالت قيد النسخ، وسيقرؤها خيط في المرة القادمة: {n}."],
+        "mac.linked_checking": ["en": "Checking linked files…", "ar": "جارٍ فحص الملفات المرتبطة…"],
         "mac.linked_regrouped": ["en": "Regrouped from their folders: {n}. Groups you set yourself were left alone.", "ar": "أُعيد تجميعها حسب مجلداتها: {n}. المجموعات التي اخترتها بنفسك بقيت كما هي."],
         "mac.linked_sort": ["en": "Sort linked folders…", "ar": "فرز المجلدات المرتبطة…"],
         "mac.linked_sort_help": ["en": "Find the prints in your linked folders and make each one a group, with its picture. Shows what would change before anything moves.", "ar": "يجد الطباعات في مجلداتك المرتبطة ويجعل كل طباعة مجموعة بصورتها. يعرض ما سيتغير قبل نقل أي شيء."],
@@ -6220,6 +6224,7 @@ final class Words {
         "mac.catalogue_add_folder": ["en": "Add this folder to the catalogue as one product", "ar": "أضف هذا المجلد إلى الكتالوج كمنتج واحد"],
         "mac.catalogue_added_each": ["en": "Added {n} products to the catalogue, each priced from its model. Open one to adjust it.", "ar": "أُضيف {n} منتجات إلى الكتالوج، سُعّر كل منها من نموذجه. افتح أيًّا منها لتعديله."],
         "mac.catalogue_skipped": ["en": "Not added to the catalogue, because there is no weight, time or price for: {names}. Add each one on its own to type them in.", "ar": "لم تُضف إلى الكتالوج لعدم وجود وزن أو زمن أو سعر: {names}. أضف كلًّا منها على حدة لكتابتها."],
+        "mac.catalogue_untried": ["en": "Stopped there. Not added: {names}.", "ar": "توقف هنا. لم تُضف: {names}."],
         // A printer that changed address. Mac-only wording: the other app
         // words this on its machines page and does not share the strings.
         "mac.moved_find": ["en": "Find it on the network",

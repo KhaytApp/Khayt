@@ -640,9 +640,9 @@ extension Shop {
     /// is a giveaway (review of #3577, F1).
     func addEachToCatalogue(_ files: [LibraryFile]) async {
         productProblem = nil
-        var added = 0, failed: String?
+        var added = 0, failed: String?, untried: [String] = []
         var skipped: [String] = [], several: [String] = []
-        for file in files {
+        for (i, file) in files.enumerated() {
             guard file.severalFiles == 0 else {
                 skipped.append(file.title)
                 several.append(file.title + ": " + severalFilesText(file.severalFiles))
@@ -652,15 +652,21 @@ extension Shop {
                   case .array(let parts)? = product.rest["parts"],
                   await hasCataloguePrice(parts, margin: product.margin) else { skipped.append(file.title); continue }
             await saveProduct(product, parts: parts)
-            if let why = moveProblem { failed = why; break }
+            if let why = moveProblem {
+                failed = why; untried = files[i...].map(\.title)
+                break
+            }
             added += 1
         }
         productNote = nil
-        let said = skipped.isEmpty ? [] : [words.callIt("mac.catalogue_skipped", ["names": .string(Self.namesShown(skipped))])]
-            + several.prefix(Self.namesShownMax)
-        productProblem = said.isEmpty ? nil : said.joined(separator: "\n")
-        // The banner; `productProblem` itself is drawn on the product sheet only.
-        moveProblem = failed.map { why in productProblem.map { why + "\n" + $0 } ?? why } ?? productProblem
+        var said = [failed].compactMap { $0 }
+        if !untried.isEmpty { said.append(words.callIt("mac.catalogue_untried", ["names": .string(Self.namesShown(untried))])) }
+        if !skipped.isEmpty { said.append(words.callIt("mac.catalogue_skipped", ["names": .string(Self.namesShown(skipped))])) }
+        said += several.prefix(3)   // every name is in the line above; three reasons are enough
+        // In the banner only: `productProblem` is drawn on the product sheet,
+        // where it would stand on the next product opened.
+        productProblem = nil
+        moveProblem = said.isEmpty ? nil : said.joined(separator: "\n")
         importNote = added > 0 ? words.callIt("mac.catalogue_added_each", ["n": .number(Double(added))]) : nil
     }
 

@@ -105,6 +105,13 @@ final class QcFailOnPhoneTests: XCTestCase {
         XCTAssertFalse(state.inspectorMissing("OP-1"))
     }
 
+    func testTheJobsPriceIsInItsOwnCurrencyAndTheCostInTheShops() throws {
+        try book.replace(with: shop(qc: true, j1: ["currency": .string("USD")]), scope: nil)
+        let state = try XCTUnwrap(client().qcFailState(orderId: "J-1"))
+        XCTAssertEqual(state.priceCurrency, "USD")
+        XCTAssertEqual(state.currency, "SAR", "the true cost is the shop's money")
+    }
+
     func testAPhoneWithoutTheBookOffersNoSheetAndWritesNothing() async throws {
         try book.replace(with: shop(qc: true), scope: nil)
         let api = client(byCode: true)

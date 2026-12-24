@@ -1,0 +1,957 @@
+{
+ "about": "lib/bnpl-confirm.js. cases: linkNotices(job, { settings, now }) as [{ id, kind, amount, asked, currency }]. checks: noteCheck(link, answer, now): `changed` and the link after. Written by scripts/write-payment-link-notice-vectors.js; do not edit by hand.",
+ "now": "2026-12-24T09:00:00.000Z",
+ "settings": {
+  "currency": "SAR"
+ },
+ "cases": [
+  {
+   "why": "a part captured by hand, still open",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED",
+      "takenByHand": {
+       "amount": 100,
+       "currency": "SAR"
+      }
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "by_hand",
+     "amount": 100,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "the same, taken care of",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED",
+      "takenByHand": {
+       "amount": 100,
+       "currency": "SAR"
+      },
+      "notedFor": "by_hand"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "open, nothing captured",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "a part booked",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 100,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 100,
+      "received": {
+       "amount": 100,
+       "currency": "SAR"
+      }
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "part",
+     "amount": 100,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "a part booked, its hand-captured notice taken care of before",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 100,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 100,
+      "received": {
+       "amount": 100,
+       "currency": "SAR"
+      },
+      "notedFor": "by_hand"
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "part",
+     "amount": 100,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "a part booked, the rest paid another way since",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 375,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 100,
+      "received": {
+       "amount": 100,
+       "currency": "SAR"
+      }
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "all of it booked",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 375,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 375,
+      "received": {
+       "amount": 375,
+       "currency": "SAR"
+      }
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "all of it booked, the price raised since",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 500,
+    "paidAmount": 375,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 375,
+      "received": {
+       "amount": 375,
+       "currency": "SAR"
+      }
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "what is left after a refund",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 299.5,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 299.5,
+      "received": {
+       "amount": 299.5,
+       "currency": "SAR"
+      },
+      "refunded": true
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "refund",
+     "amount": 299.5,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "a part held, not booked: its own notice",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 0,
+      "received": {
+       "amount": 100,
+       "currency": "SAR"
+      },
+      "unapplied": true
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "booked by a Khayt that kept no amount: not known",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 100,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "recordedAt": "2026-12-21"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "30 days, never opened",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "CREATED"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "30 days, Tamara: never opened",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tamara",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "new"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "30 days, authorised",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "unfinished",
+     "amount": null,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "30 days, a part captured by hand and never closed",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED",
+      "takenByHand": {
+       "amount": 100,
+       "currency": "SAR"
+      }
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "unfinished",
+     "amount": null,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "30 days, Tamara approved",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tamara",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "approved"
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "unfinished",
+     "amount": null,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "30 days, Tamara updated",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tamara",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "updated"
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "unfinished",
+     "amount": null,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "30 days, no check ever succeeded",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open"
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "unfinished",
+     "amount": null,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "30 days, the last check failed",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "CREATED",
+      "checkFailedAt": "2026-12-09T09:00:00.000Z"
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "unfinished",
+     "amount": null,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "a failed check inside the 30 days",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "open",
+      "checkFailedAt": "2026-12-20T09:00:00.000Z"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "30 days, the job is paid",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 375,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "30 days, the job is cancelled",
+   "job": {
+    "id": "J",
+    "status": "cancelled",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "30 days, the invoice is voided",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     }
+    ],
+    "voidedAt": "2026-12-01"
+   },
+   "want": []
+  },
+  {
+   "why": "30 days, a newer link was paid",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 500,
+    "paidAmount": 375,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     },
+     {
+      "provider": "tabby",
+      "id": "L2",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-12-20T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 375,
+      "received": {
+       "amount": 375,
+       "currency": "SAR"
+      }
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "30 days, an older link was paid",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 500,
+    "paidAmount": 375,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L0",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-01T09:00:00.000Z",
+      "state": "paid",
+      "remoteStatus": "CLOSED",
+      "recordedAt": "2026-12-21",
+      "recordedAmount": 375,
+      "received": {
+       "amount": 375,
+       "currency": "SAR"
+      }
+     },
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     }
+    ]
+   },
+   "want": [
+    {
+     "id": "L1",
+     "kind": "unfinished",
+     "amount": null,
+     "asked": 375,
+     "currency": "SAR"
+    }
+   ]
+  },
+  {
+   "why": "30 days, taken care of",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED",
+      "notedFor": "unfinished"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "closed by the provider",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "closed",
+      "remoteStatus": "EXPIRED"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "no date: not known how old",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "tabby",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "another service",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": [
+     {
+      "provider": "stripe",
+      "id": "L1",
+      "amount": 375,
+      "currency": "SAR",
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "state": "open",
+      "remoteStatus": "AUTHORIZED"
+     }
+    ]
+   },
+   "want": []
+  },
+  {
+   "why": "no links",
+   "job": {
+    "id": "J",
+    "status": "pending",
+    "price": 375,
+    "paidAmount": 0,
+    "currency": "SAR",
+    "bnplLinks": []
+   },
+   "want": []
+  }
+ ],
+ "checks": [
+  {
+   "why": "a first failure is kept",
+   "link": {},
+   "answer": {
+    "ok": false
+   },
+   "changed": true,
+   "want": {
+    "checkFailedAt": "2026-12-24T09:00:00.000Z"
+   }
+  },
+  {
+   "why": "a second failure keeps the first time",
+   "link": {
+    "checkFailedAt": "2026-12-20T09:00:00.000Z"
+   },
+   "answer": {
+    "ok": false
+   },
+   "changed": false,
+   "want": {
+    "checkFailedAt": "2026-12-20T09:00:00.000Z"
+   }
+  },
+  {
+   "why": "a check that succeeds",
+   "link": {
+    "checkFailedAt": "2026-12-20T09:00:00.000Z"
+   },
+   "answer": {
+    "ok": true,
+    "state": "open"
+   },
+   "changed": true,
+   "want": {}
+  },
+  {
+   "why": "nothing new",
+   "link": {},
+   "answer": {
+    "ok": true,
+    "state": "open"
+   },
+   "changed": false,
+   "want": {}
+  },
+  {
+   "why": "a part captured by hand",
+   "link": {},
+   "answer": {
+    "ok": true,
+    "state": "open",
+    "takenSoFar": {
+     "amount": 100,
+     "currency": "SAR"
+    }
+   },
+   "changed": true,
+   "want": {
+    "takenByHand": {
+     "amount": 100,
+     "currency": "SAR"
+    }
+   }
+  },
+  {
+   "why": "more captured by hand",
+   "link": {
+    "takenByHand": {
+     "amount": 100,
+     "currency": "SAR"
+    }
+   },
+   "answer": {
+    "ok": true,
+    "state": "open",
+    "takenSoFar": {
+     "amount": 150,
+     "currency": "SAR"
+    }
+   },
+   "changed": true,
+   "want": {
+    "takenByHand": {
+     "amount": 150,
+     "currency": "SAR"
+    }
+   }
+  },
+  {
+   "why": "captured, not how much",
+   "link": {},
+   "answer": {
+    "ok": true,
+    "state": "open",
+    "takenSoFar": null
+   },
+   "changed": false,
+   "want": {}
+  },
+  {
+   "why": "closed by Tabby, a part given back",
+   "link": {
+    "takenByHand": {
+     "amount": 100,
+     "currency": "SAR"
+    }
+   },
+   "answer": {
+    "ok": true,
+    "state": "paid",
+    "refunded": true
+   },
+   "changed": true,
+   "want": {
+    "refunded": true
+   }
+  }
+ ]
+}

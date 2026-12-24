@@ -180,7 +180,9 @@ before(async () => {
     lanAdvertiser: { start: (a) => { advertCalls.push(['start', a.bindLan, a.port]); return false; }, stop: () => advertCalls.push(['stop']) },
     connectorClock: () => rateT,
     // Short, so the slow-stream test runs in seconds (production: 300 s whole request, 60 s idle upload).
-    lanTimeouts: { totalMs: 3000, uploadIdleMs: 700 },
+    // The idle limit well over the 130 ms between that test's bytes: client and server share this process,
+    // so a busy CI runner that stalled it for 700 ms read as an upload gone quiet (answered 500).
+    lanTimeouts: { totalMs: 3000, uploadIdleMs: 2500 },
   });
   assert.ok((await ipc('hub:start-lan-server', { port: PORT, pin: PIN, bindLan: 'loopback' })).ok);
 });
