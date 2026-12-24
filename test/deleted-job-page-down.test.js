@@ -36,7 +36,8 @@ function shop({ orders, disk = {}, cloud, answer = async () => ({ ok: true }) })
   vm.runInContext(takedowns + cutFn(read('renderer/order-flows.js'), 'deleteLog') + cutFn(read('renderer/invoicing.js'), 'rejectQuote') + cutFn(read('renderer/settings.js'), 'pruneArchivedOrders'), w);
   return { w, asked, said, undo, disk };
 }
-const left = (s) => Object.values(JSON.parse(s.disk['khayt.portalTakedown.v1'] || '{}')).flat();
+const entries = (s) => Object.values(JSON.parse(s.disk['khayt.portalTakedown.v1'] || '{}')).flat();
+const left = (s) => entries(s).map((e) => e.token);
 
 for (const how of ['deleteLog', 'rejectQuote']) {
   test(`${how}: the page comes down at once, and nothing is left to do`, async () => {
@@ -130,13 +131,13 @@ test('a publish that lands after the delete is taken down again', async () => {
   assert.equal(src.split('takeDownIfDeleted(order)').length - 1, 2, 'asked after both publishes');
 });
 test('a job restored from a backup with its page keeps it', async () => {
-  const s = shop({ orders: [quote()], disk: { 'khayt.portalTakedown.v1': JSON.stringify({ 'https://c|s1': ['tokQ1'] }) } });
+  const s = shop({ orders: [quote()], disk: { 'khayt.portalTakedown.v1': JSON.stringify({ 'https://c|s1': [{ token: 'tokQ1', id: 'Q1' }] }) } });
   await s.w.runPortalTakedowns();
   assert.deepEqual(s.asked, []);
   assert.deepEqual(left(s), []);
 });
 test('an unreadable list is no list', async () => {
-  for (const bad of ['{', '[]', '7', '{"https://c|s1":5}', '{"https://c|s1":[null,3]}']) {
+  for (const bad of ['{', '[]', '7', '{"https://c|s1":5}', '{"https://c|s1":[null,3,"tokQ1",{"token":7}]}']) {
     const s = shop({ orders: [], disk: { 'khayt.portalTakedown.v1': bad } });
     await s.w.runPortalTakedowns();
     assert.deepEqual(s.asked, [], bad);
@@ -280,5 +281,81 @@ test('the cloud answering without its list is a failed look, not "no pages"', as
       const look = CC.listPublished(`http://127.0.0.1:${srv.address().port}`, 'S1', 't');
       if (want) assert.deepEqual(await look, want); else await assert.rejects(look, /without the list/, body);
     } finally { srv.close(); }
+  }
+});
+
+/* ---- what the cloud tells as the page goes (`held`), once ---- */
+const held = (over) => ({ kind: 'quote', action: null, payment: null, ...over });
+/** The window with the texts readable, the activity log a list, and the cloud answering `h` to the delete. */
+function going(o, h, over = {}) {
+  const log = [];
+  const s = asking({ ...o, answer: o.answer || (async () => ({ ok: true, held: h })) }, [], {
+    t: (k, v) => (v ? `${k}|${v.name}` : k), clients: [{ id: 'C1' }], logActivity: (a, d, ref) => log.push([a, d, ref]), ...over });
+  return Object.assign(s, { log });
+}
+const NAMED = { project: 'Vase', clientId: 'C1' };
+test('deleted, and the customer had paid or approved: said once, with its name, and in the activity log', async () => {
+  for (const [what, h, key] of [['paid', held({ payment: PAID }), 'oe.deleted_was_paid'], ['approved', held({ action: APPROVED }), 'oe.deleted_was_approved'],
+    ['both: the money first', held({ payment: PAID, action: APPROVED }), 'oe.deleted_was_paid']]) {
+    const s = going({ orders: [quote(NAMED)] }, h);
+    await s.w.deleteLog('Q1'); await tick(); await tick();
+    const line = `${key}|\u2068Vase\u2069`;
+    assert.deepEqual(s.said.filter((x) => String(x).startsWith('oe.deleted_was')), [line], what);
+    assert.deepEqual(s.log.filter((x) => x[0] === 'portal'), [['portal', line, 'Q1']], what);
+    assert.deepEqual(entries(s), [], what);
+    assert.deepEqual(s.applied, [], what);
+  }
+});
+test('deleted: what is no news is not said', async () => {
+  const key = PO.paymentKey('tokQ1', PAID);
+  for (const [what, order, h] of [
+    ['nothing held', {}, undefined], ['a payment the job already had', { portalPayments: [{ key }] }, held({ payment: PAID })],
+    ['a payment under way', {}, held({ payment: { ...PAID, status: 'pending' } })], ['a decline', {}, held({ action: { type: 'reject' } })],
+    ['an approval of an earlier price', {}, held({ lapsedAction: APPROVED, actionStale: true })], ['not a quote', { status: 'pending' }, held({ action: APPROVED })],
+  ]) {
+    const s = going({ orders: [quote({ ...NAMED, ...order })] }, h);
+    await s.w.deleteLog('Q1'); await tick(); await tick();
+    assert.equal(s.w.printLog.length, 0, what);
+    assert.deepEqual(s.log, [], what);
+  }
+});
+test('the cloud answers after a restart: the entry still names the job, or its number once the customer is erased', async () => {
+  for (const [what, clients, name] of [['still there', [{ id: 'C1' }], 'Vase'], ['gone from the book', [], 'Q1']]) {
+    const s = going({ orders: [quote(NAMED)], answer: async () => ({ ok: false }) });
+    await s.w.deleteLog('Q1'); await tick();
+    assert.deepEqual(entries(s), [{ token: 'tokQ1', id: 'Q1', name: 'Vase', quote: true, clientId: 'C1', seen: [] }]);
+    const later = going({ orders: [], disk: s.disk }, held({ payment: PAID }), { clients });
+    await later.w.runPortalTakedowns();
+    assert.deepEqual(later.log, [['portal', `oe.deleted_was_paid|\u2068${name}\u2069`, 'Q1']], what);
+  }
+});
+test('a full erase takes the name off the entries on disk, and only that customer\'s', async () => {
+  const s = going({ orders: [quote(NAMED), quote({ id: 'Q2', trackingToken: 'tokQ2', project: 'Lamp', clientId: 'C2' })], answer: async () => ({ ok: false }) });
+  s.w.takeDownDeletedPages(s.w.printLog.splice(0)); await tick();
+  s.w.forgetNameOnTakedowns('C1');
+  assert.deepEqual(entries(s).map((e) => [e.token, e.name]), [['tokQ1', ''], ['tokQ2', 'Lamp']]);
+  assert.match(cutFn(clientsJs, 'deleteClient'), /if \(fullErase\) forgetNameOnTakedowns\(clientId\);/);
+});
+test('a job still in the book takes the answer in: undone, unpublished by hand; an erased customer\'s the payment alone', async () => {
+  const h = held({ payment: PAID, action: { ...APPROVED, note: 'call me' } });
+  for (const [what, order, item, mayMove] of [['undone meanwhile', {}, { ...h, token: 'tokQ1' }, true],
+    ['erased', { clientErasedAt: '2026-12-24' }, { token: 'tokQ1', payment: PAID }, false]]) {
+    const got = [];
+    const s = going({ orders: [quote({ cloudPublished: false, portalTakedownPending: true, ...order })] }, h,
+      { applyPortalResponse: (o, list, token, opts) => got.push([o.id, plain(list), token, plain(opts)]) });
+    await s.w.runPortalTakedowns();
+    assert.deepEqual(got, [['Q1', [item], 'tokQ1', { quiet: true, mayMove }]], what);
+    assert.equal('portalTakedownPending' in s.w.printLog[0], false, what);
+    assert.deepEqual(s.log, [], what);
+  }
+  assert.match(intJs, /order\.cloudPublished = false; saveAll\(\); heldAsItWentDown\(pubToken, u\.held\);/);
+});
+test('the client hands `held` on, and only an object', async () => {
+  const http = require('node:http');
+  const C = require('../lib/cloud-client.js');
+  for (const [body, want] of [[{ ok: true, held: held({ payment: PAID }) }, { ok: true, held: held({ payment: PAID }) }], [{ ok: true }, { ok: true }], [{ ok: true, held: 'x' }, { ok: true }], [{ ok: true, held: [1] }, { ok: true }]]) {
+    const server = http.createServer((q, r) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(body)); });
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
+    try { assert.deepEqual(await C.unpublishPortal(`http://127.0.0.1:${server.address().port}`, 's1', 'tk', 'tok'), want); } finally { server.close(); }
   }
 });
