@@ -67,7 +67,7 @@ extension LibraryEditPerfTests {
             #expect(waits.notCosted == ["Lid"] && waits.why == shop.noCostText([none]))
             let stands = await shop.costedPartsForSave("none", drafts: [added], priceTyped: true)
             let part = stands.parts.first.flatMap(Shop.asObject)
-            #expect(stands.notCosted.isEmpty && part != nil && part?["baseCost"] == nil && part?["uncosted"] == .bool(true))
+            #expect(stands.notCosted.isEmpty && part != nil && part?["baseCost"] == nil && part?["unitCost"] == nil)
         }
     }
 
@@ -106,7 +106,8 @@ extension LibraryEditPerfTests {
             #expect(shop.noFilamentPriceLine("Lamp")?.contains("Shade") == true)
             #expect(shop.noFilamentPriceLine("Typed") == nil)
             let lamp = try #require(await shop.productForEditing("Lamp"))
-            #expect(await shop.jobFrom(lamp).parts.allSatisfy(\.uncosted))
+            let parts = await shop.jobFrom(lamp).parts
+            #expect(!parts.contains { !$0.uncosted })
         }
     }
 

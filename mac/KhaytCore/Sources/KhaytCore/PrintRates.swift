@@ -52,7 +52,7 @@ public enum PrintRates {
     }
     private static func spool(_ id: JSONValue?, in inventory: [JSONValue]) -> [String: JSONValue]? {
         guard JSSemantics.truthy(id) else { return nil }
-        return inventory.lazy.compactMap(object).first { OrderFigures.same($0["id"], id) }
+        return inventory.lazy.compactMap(object).first { OrderFiguresRule.same($0["id"], id) }
     }
 
     /// Several spools blended are not one spool's price.
@@ -70,7 +70,7 @@ public enum PrintRates {
             return n.isFinite ? max(0, n) : 0
         }
         let paid = amount(spool["cost"])
-        let reclaims = !OrderFigures.profileFromSettings(settings).rates.isEmpty
+        let reclaims = !OrderFiguresRule.profileFromSettings(settings).rates.isEmpty
         let price = reclaims ? max(0, paid - min(paid, amount(spool["vatAmount"]))) : paid
         guard price > 0 else { return [:] }
         let size = JSSemantics.number(spool["spoolWeight"])

@@ -17,7 +17,7 @@ struct FailedCostingTests {
                                      "qty": .number(1), "spoolCost": .number(80)])
         let drafts = await shop.jobParts(fromRows: [part])
         #expect(drafts.count == 1)
-        #expect(drafts.allSatisfy(\.uncosted))
+        #expect(!drafts.contains { !$0.uncosted })
     }
 
     @Test("the Job window: a part added, and a part changed, are both named")

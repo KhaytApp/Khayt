@@ -64,7 +64,7 @@ extension KhaytEngine {
               return { rows: s.rows, totalGrams: s.totalGrams, totalCost: s.totalCost,
                        slots: s.slots, overflow: s.overflow };
             })(ARG0, ARG1, ARG2)
-            """, [rows, .array(inventory), .object(settings)], as: ColourPlanSummary.self)
+            """, [rows, .array(inventory), .object(ruleSettings(settings))], as: ColourPlanSummary.self)
     }
 
     /// "good", "ok", "far" or "" — the planner's three bands of closeness.

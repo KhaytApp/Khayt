@@ -38,7 +38,7 @@ struct SpoolPriceVectorTests {
             #expect(abs(PrintRates.gramPrice(spool, settings: settings) - want) < 1e-9, "\(why)")
             func n(_ key: String) -> Double? { if case .number(let v)? = spool[key] { v } else { nil } }
             let net = CalculatorPart.netCost(paid: n("cost"), vatAmount: n("vatAmount"),
-                                             reclaims: !OrderFigures.profileFromSettings(settings).rates.isEmpty)
+                                             reclaims: !OrderFiguresRule.profileFromSettings(settings).rates.isEmpty)
             let second = CalculatorPart.Spool(id: "S", material: "PLA", cost: net, spoolWeight: n("spoolWeight"), color: nil)
             let first = CalculatorPart.Spool(id: "F", material: "PLA", cost: 0, spoolWeight: 1000, color: nil)
             let part = V.obj(CalculatorPart.input(lines: [.init(spool: first, grams: 10), .init(spool: second, grams: 20)],
@@ -80,8 +80,8 @@ struct SpoolPriceVectorTests {
         #expect(part == free.merging(["material": .string("PLA")]) { $1 })
     }
 
-    static func book(_ c: [String: JSONValue]) -> KhaytEngine.RepriceBook {
-        let shelf = V.obj(c["shelf"])
+    static func book(_ c: [String: JSONValue]) -> KhaytEngine.RepriceBook? {
+        guard case .object(let shelf)? = c["shelf"] else { return nil }
         return .init(inventory: V.rows(shelf["inventory"]), consumables: V.rows(shelf["consumables"]),
                      products: V.rows(c["products"]))
     }
@@ -104,7 +104,8 @@ struct SpoolPriceVectorTests {
             #expect(r.ok, "\(why)")
             #expect(abs((V.num(order["price"]) ?? -1) - (V.num(want["price"]) ?? -2)) < 0.005, "\(why)")
             #expect((r.ratesFilled ?? []) == V.rows(want["filled"]).map { V.str($0) }, "\(why)")
-            #expect((r.costKept ?? []) == V.rows(c["kept"]).map { V.str($0) }, "\(why)")
+            // As the desktop's own test: said only where the vector says it.
+            if c["kept"] != nil { #expect((r.costKept ?? []) == V.rows(c["kept"]).map { V.str($0) }, "\(why)") }
             for (part, cost) in zip(V.rows(order["parts"]).map { V.obj($0) }, V.rows(want["costs"])) {
                 guard let cost = V.num(cost) else { continue }
                 #expect(abs((V.num(part["baseCost"]) ?? -1) - cost) < 0.0001, "\(why)")

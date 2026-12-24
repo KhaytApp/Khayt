@@ -11,7 +11,14 @@ struct AskingPriceVectorTests {
     func asking() async throws {
         let data = try Data(contentsOf: CrossAppFixtureTests.fixture("store-asking-price-vectors.json"))
         let file = V.obj(try JSONDecoder().decode(JSONValue.self, from: data))
-        let products = V.rows(file["products"]), cases = V.rows(file["cases"]).map { V.obj($0) }
+        // The catalogue reads the price a product was saved with. Lantern's is its cost and the
+        // vectors' 30%: 50 g at 80 a kilo and 3 h at 1, 7.00, so 9.10.
+        let products = V.rows(file["products"]).map { row -> JSONValue in
+            var p = V.obj(row)
+            if V.str(p["id"]) == "P1" { p["basePrice"] = .number(9.1) }
+            return .object(p)
+        }
+        let cases = V.rows(file["cases"]).map { V.obj($0) }
         #expect(cases.count >= 21)
         let settings = V.obj(file["settings"])
         let engine = try KhaytEngine()

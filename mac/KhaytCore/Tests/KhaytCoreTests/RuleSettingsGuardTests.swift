@@ -63,7 +63,9 @@ struct RuleSettingsGuardTests {
         "contentLanguages", "creditNote", "creditRoom", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderNextSteps", "overhead",
-        "owedBackInBase", "owedByOrder", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
+        "owedBackInBase", "owedByOrder", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers",
+        // summariseColourPlan: lib/color-plan.js reads the tax profile (print-rates spoolPrice) and nothing else.
+        "summariseColourPlan", "taxProfile",
         "tradeRevenue",
     ]
 
@@ -77,6 +79,7 @@ struct RuleSettingsGuardTests {
         "invoiceHtml": "draws a document",
         "creditNoteHtml": "draws a document",
         "ensureInvoiceNumber": "copies settings (Object.assign) and returns the copy to save, with the counter moved",
+        "reprint": "lib/reprint.js create copies settings (Object.assign) and returns the copy to save, with the counter moved",
         "renumber": "copies settings and returns the copy to save",
         "undoRenumber": "copies settings and returns the copy to save",
         "pnlByPeriod": "on every reload, but lib/pnl-report.js is large and was not read to the end",
@@ -105,7 +108,7 @@ struct RuleSettingsGuardTests {
         "documentNumber", "editJob", "editMachine", "editOrderDetails", "editSpool",
         "endOfDayFacts", "expenseCsv", "filamentReport", "fillCampaignTemplate", "followUpDue",
         "grossRaw", "inShopCurrency", "invoiceCsv", "invoiceRows",
-        "invoiceSummary", "invoicesToChase", "leadTimeSnapshot", "linkedReprint", "locationPl",
+        "invoiceSummary", "invoicesToChase", "leadTimeSnapshot", "locationPl",
         "loyalty", "machineProfit", "moveJob", "newWasteEntry", "ntfyRequest", "openOrders",
         "operatorPerformance", "operatorTime", "orderEmail", "outbound", "owedRaw",
         "partBreakdown", "partCost", "partTotalCost", "paymentOutbound", "platform", "platformFeeLines",

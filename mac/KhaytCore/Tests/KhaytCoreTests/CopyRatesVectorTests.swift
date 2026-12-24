@@ -20,7 +20,9 @@ struct CopyRatesVectorTests {
         #expect(cases.count >= 15)
         for c in cases {
             let why = V.str(c["why"]), order = c["order"] ?? .null, want = V.obj(c["want"])
-            let input = try await DuplicateJob.jobInput(order, book: .init(c, overheadPerHour: nil), money: engine.duplicateMoney)
+            var book = DuplicateJob.Book(c, overheadPerHour: nil)
+            if case .object(let rates)? = c["rates"] { book.rates = rates }
+            let input = try await DuplicateJob.jobInput(order, book: book, money: engine.duplicateMoney)
             let made = V.rows(input["parts"]), wanted = V.rows(want["parts"]).map { V.obj($0) }
             #expect(made.count == wanted.count, "\(why)")
             let refusal = PartFigures.copyRefusal(order, costed: made)

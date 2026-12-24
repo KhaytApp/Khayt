@@ -207,6 +207,7 @@ struct OnlineOrderReadingTests {
         #expect(job.unpriced == [order.lines[0].name])
         #expect(Shop.plainString(job.input["internalNotes"])?.contains(order.lines[0].name) == true)
         // Recorded, never refused: the job waits for its price, and says for which line.
+        let engine = try #require(shop.engine)
         var root: [String: JSONValue] = ["settings": .object(shop.settingsDict), "products": .array(shop.productRows),
                                          "printLog": .array([]), "clients": .array([])]
         let put = try await Shop.putOnlineOrder(order, input: job.input, paid: false, into: &root,
