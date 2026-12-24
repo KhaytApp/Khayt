@@ -75,9 +75,11 @@
    * A model the Mac archived (archivedAt — by the shop, or because its vault
    * file was trashed) stays in the book but out of the grid, its counts and
    * its chips, as on the Mac (lib/library-archive.js). */
+  /* …without the linked models deleted on this computer only (renderer/linked-folders-ui.js `shown`). */
+  const mine = () => (global.KhaytLinkedUI ? global.KhaytLinkedUI.shown(printFiles) : (Array.isArray(printFiles) ? printFiles : []));
   const _LA = () => (typeof window !== 'undefined' && window.KhaytLibraryArchive) || null;
   function pool() {
-    const all = Array.isArray(printFiles) ? printFiles : [];
+    const all = mine();
     const la = _LA();
     return la ? la.pool(all, _archived) : all;
   }
@@ -195,7 +197,7 @@
    *  "Resin" come from. */
   function knownTags() {
     const shared = _T();
-    if (shared) return shared.tagCounts(printFiles || []).map(([label]) => label);
+    if (shared) return shared.tagCounts(mine()).map(([label]) => label);
     return [...new Set((printFiles || []).flatMap((r) => (r.tags || []).map((x) => String(x).trim())).filter(Boolean))];
   }
 
@@ -284,7 +286,7 @@
    *  grid shows only the archived models, as the Mac's Archived filter does. */
   function archivedBarHtml() {
     const la = _LA();
-    const n = la ? la.archivedCount(printFiles) : 0;
+    const n = la ? la.archivedCount(mine()) : 0;
     if (!n) return '';
     return `<div class="pf-folderbar" role="group" aria-label="${escapeHtml(t('plib.archived') || 'Archived')}">`
       + `<button type="button" class="pf-folderchip ${_archived ? 'on' : ''}" data-act="pf-archived" aria-pressed="${_archived}" title="${escapeHtml(t('plib.archived_hint') || '')}">`
@@ -1744,10 +1746,37 @@
     }
     // Models linked on another computer are never deleted from here (lib/library-health.js
     // linkedElsewhere): nothing is deleted, as for a selection partly off screen.
+    // …but one read on THIS computer, in a shop that syncs, can be hidden here (askToHide).
+    const LU = global.KhaytLinkedUI;
     const away = recs.filter(isLinkedElsewhere);
-    if (away.length) { explainLinkedElsewhere(away, recs.length); return; }
-    const n = recs.length;
-    askWhereToDelete(recs).then((asked) => { if (!asked) bulkDeletePlain(recs); });
+    const hideable = away.filter((r) => LU && LU.canHide(r));
+    const stuck = away.filter((r) => !hideable.includes(r));
+    if (stuck.length) { explainLinkedElsewhere(stuck, recs.length); return; }
+    const rest = recs.filter((r) => !away.includes(r));
+    const del = () => { if (rest.length) askWhereToDelete(rest).then((asked) => { if (!asked) bulkDeletePlain(rest); }); };
+    if (hideable.length) askToHide(hideable, del); else del();
+  }
+
+  /**
+   * Deleting a linked model in a shop that syncs: its record stays, for another computer may link the same
+   * file (settings never sync, so neither sees the other's link). Only this computer stops showing it.
+   */
+  function askToHide(recs, then) {
+    const names = `<ul class="pf-del-list">${recs.slice(0, 8).map((r) => `<li>${escapeHtml(r.name || r.originalName || r.id)}</li>`).join('')}
+        ${recs.length > 8 ? `<li class="pf-del-more">${escapeHtml(t('plib.and_n_more', { n: String(recs.length - 8) }))}</li>` : ''}</ul>`;
+    openFormModal({
+      title: t('plib.linked_hide_title'), sizeLg: false, saveLabel: t('plib.linked_hide_btn'),
+      bodyHtml: `<p>${escapeHtml(t('plib.linked_hide_ask', { n: String(recs.length) }))}</p>${names}`,
+      onSave() {
+        const ids = recs.map((r) => r.id);
+        global.KhaytLinkedUI.hide(ids);
+        ids.forEach((id) => _selected.delete(id));
+        renderPrintFiles();
+        toast(t('plib.linked_hidden', { n: String(ids.length) }), 'success', 9000);
+        // The question about the others opens once this window has closed.
+        if (then) setTimeout(then, 0);
+      },
+    });
   }
 
   function bulkDeletePlain(recs) {
@@ -2289,7 +2318,7 @@
   function findSimilar(id) {
     const S = _SIM(); if (!S) return;
     const la = _LA();
-    const all = (printFiles || []).filter(Boolean).map((r) => ({
+    const all = mine().filter(Boolean).map((r) => ({
       id: r.id, title: r.name || r.originalName || '', group: groupOf(r), tags: r.tags || [],
       contentHash: r.contentHash || null, geometryKey: r.geometryKey || null,
       archived: !!(la && la.isArchived(r)),
@@ -2348,7 +2377,7 @@
     _healthGroups = null;
     if (_healthOpen) renderList();
     const la = _LA();
-    const recs = (printFiles || []).filter((r) => r && r.id);
+    const recs = mine().filter((r) => r && r.id);
     // Archived models are put aside by the rule; their disk is not asked.
     const presence = await healthPresence(recs.filter((r) => !(la && la.isArchived(r))));
     if (run !== _healthRun) return;   // closed, or checked again, meanwhile
@@ -2715,7 +2744,7 @@
   function duplicateCount() {
     const H = _LH(); if (!H || typeof H.duplicates !== 'function') return 0;
     const la = _LA();
-    const live = (printFiles || []).filter((r) => r && r.id).map((r) => dupModelOf(r, la)).filter((m) => !m.archived);
+    const live = mine().filter((r) => r && r.id).map((r) => dupModelOf(r, la)).filter((m) => !m.archived);
     const d = H.duplicates(live);
     return d.sameFile.flat().length + d.looksSame.flat().length;
   }
@@ -3392,7 +3421,7 @@
    * "From slicer" inbox (renderer/connected-apps.js).
    */
   async function addFromPath(srcPath, sha256) {
-    const have = sha256 ? (printFiles || []).find((r) => r && r.contentHash === sha256) : null;
+    const have = sha256 ? mine().find((r) => r && r.contentHash === sha256) : null;
     if (have) return have;
     const hub = api(); if (!hub || !hub.printLibCopyPath) return null;
     const id = uid('PF');
@@ -3852,7 +3881,10 @@
 
   async function deletePrintFile(id) {
     const rec = (printFiles || []).find((r) => r.id === id); if (!rec) return;
-    if (isLinkedElsewhere(rec)) { explainLinkedElsewhere([rec], 1); return; }
+    if (isLinkedElsewhere(rec)) {
+      if (global.KhaytLinkedUI && global.KhaytLinkedUI.canHide(rec)) askToHide([rec]); else explainLinkedElsewhere([rec], 1);
+      return;
+    }
     // A model with an online copy is asked about where it should go (askWhereToDelete).
     if (await askWhereToDelete([rec])) return;
     openFormModal({

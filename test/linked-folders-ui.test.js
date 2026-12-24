@@ -146,6 +146,38 @@ test('unlinking takes the folder\'s models out of the library and forgets the fo
   assert.doesNotMatch(src, /printLibDelete|trashItem|\.(unlink|rm|rmdir)(Sync)?\(/, 'the screen never deletes a file');
 });
 
+test('in a shop that syncs, unlinking forgets the folder here and takes no model out: another computer may link the same path', async () => {
+  const { UI, calls } = world({ linked: [{ path: 'D:\\Prints', computer: ME.id }], here: ['D:\\Prints'], records: [{ id: 'A', externalPath: 'D:\\Prints\\a.stl' }, { id: 'C' }] });
+  globalThis.settings.cloud = { enabled: false, shopId: 's1' };
+  let asked = '';
+  globalThis.openFormModal = (o) => { asked = o.bodyHtml; return o.onSave(); };
+  try { await UI.refresh(); await UI.unlink('D:\\Prints'); } finally { delete globalThis.openFormModal; }
+  assert.match(asked, /plib\.linked_unlink_ask_stay/);
+  assert.deepEqual(globalThis.printFiles.map((r) => r.id), ['A', 'C']);
+  assert.deepEqual(globalThis.settings.printLibrary.linked || [], []);
+  assert.deepEqual(calls.forget, ['D:\\Prints']);
+  assert.match(String(UI.cardHtml()), /plib\.linked_unlinked_stay\{&quot;n&quot;:&quot;1&quot;\}/);
+});
+
+test('deleting a linked model in a shop that syncs hides it here only; linking its folder again shows it', async () => {
+  const here = ['D:\\Prints'];
+  const { UI } = world({ linked: [{ path: 'D:\\Prints', computer: ME.id }], here, records: [{ id: 'A', externalPath: 'D:\\Prints\\a.stl' }, { id: 'B', externalPath: 'E:\\Other\\b.stl' }, { id: 'C' }], pick: { ok: true, path: 'D:\\Prints' } });
+  await UI.refresh();
+  const [A, B, C] = globalThis.printFiles;
+  assert.equal(UI.canHide(A), false, 'a shop of one computer: unlink the folder, as before');
+  globalThis.settings.cloud = { shopId: 's1' };
+  assert.deepEqual([A, B, C].map(UI.canHide), [true, false, false], 'only what linking a folder here can bring back');
+  assert.equal(UI.shown(globalThis.printFiles), globalThis.printFiles, 'nothing hidden: the list itself');
+  UI.hide(['A']);
+  assert.deepEqual(globalThis.settings.printLibrary.forgottenHere, ['A']);
+  assert.equal(globalThis.printFiles.length, 3, 'the book keeps it');
+  assert.deepEqual(UI.shown(globalThis.printFiles).map((r) => r.id), ['B', 'C']);
+  assert.match(String(UI.cardHtml()), /plib\.linked_models\{&quot;n&quot;:&quot;0&quot;\}/, 'nor is it counted under its folder');
+  await UI.link();
+  assert.deepEqual(globalThis.settings.printLibrary.forgottenHere, []);
+  assert.deepEqual(UI.shown(globalThis.printFiles).map((r) => r.id), ['A', 'B', 'C']);
+});
+
 test('where a linked model opens from: its own path here, where a scan found another computer\'s copy, or nowhere', async () => {
   const { UI } = world({
     linked: [{ path: 'E:\\', computer: ME.id }, { path: 'F:\\', computer: ME.id }, OTHER],
