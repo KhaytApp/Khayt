@@ -11160,6 +11160,23 @@ missing its dot. And a Prusa can be sent binary G-code.
   before the lift. The window is also told about the record that was written
   rather than a draft built before the write.
 
+## [4.0.0-beta.49] - 2026-12-24
+
+*Khayt for macOS only. The Windows and Linux app is on its own version — see
+[VERSIONING.md](./VERSIONING.md).*
+
+An early beta with one fix: syncing could lose work done on another computer.
+
+### Before you update
+
+- Update Khayt on all your computers. Until each one has this fix, a computer that doesn't can still replace another computer's change, even a payment, without telling you. On a Mac the fix is in this beta; on Windows and Linux it is in Khayt 4.17.1.
+
+### Fixed
+
+- **Fixed: when two devices changed the same job, one change, even a payment, could be lost without a message.** Khayt now brings in other devices' changes before it sends its own, and tells you if a change was replaced. The replaced copy is kept on this Mac, and any payment or refund in it is named with its job.
+- Mac: Khayt also looks for other devices' changes about every five minutes, even when nothing changed here.
+- Mac: if this book last synced with a different shop, automatic sync now pauses and tells you why, instead of mixing the two shops. If the shop is right, sync once by hand and it goes on.
+
 ## [4.0.0-beta.48] - 2026-12-23
 
 *Khayt for macOS only. The Windows and Linux app is on its own version — see

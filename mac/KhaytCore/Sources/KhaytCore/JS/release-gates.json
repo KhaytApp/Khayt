@@ -34,6 +34,9 @@
   ]
  },
  "mac": {
+  "4.0.0-beta.49": [
+   "Update Khayt on all your computers. Until each one has this fix, a computer that doesn't can still replace another computer's change, even a payment, without telling you. On a Mac the fix is in this beta; on Windows and Linux it is in Khayt 4.17.1."
+  ],
   "4.0.0-beta.48": [
    "If Khayt converted a Bambu project for another printer, convert it again before you print it. A file that an earlier Khayt converted for another printer, or sliced from such a file, can still hold the old printer's commands. On a Snapmaker U1 they could move the print head far outside the bed. After the update, convert the original project again and slice it again, and don't print the old copies. The same goes for a Prusa project you converted for a different Prusa."
   ],
@@ -257,6 +260,32 @@
    }
   },
   "mac": {
+   "4.0.0-beta.49": {
+    "ar": [
+     "حدّث خيط على كل أجهزة الكمبيوتر لديك. إلى أن يصل هذا الإصلاح إليها كلها، يمكن لجهاز لم يُحدَّث أن يستبدل تغييرًا أُجري على جهاز آخر، حتى لو كان دفعة، من دون أن يخبرك. على ماك يوجد الإصلاح في هذا الإصدار التجريبي، وعلى Windows وLinux في خيط 4.17.1."
+    ],
+    "de": [
+     "Aktualisieren Sie Khayt auf allen Ihren Computern. Solange einer davon diese Korrektur nicht hat, kann er die Änderung eines anderen Computers, sogar eine Zahlung, ohne Meldung ersetzen. Auf dem Mac ist die Korrektur in dieser Beta enthalten, unter Windows und Linux in Khayt 4.17.1."
+    ],
+    "es": [
+     "Actualiza Khayt en todos tus ordenadores. Mientras alguno no tenga esta corrección, puede reemplazar sin avisar un cambio hecho en otro ordenador, incluso un pago. En el Mac, la corrección está en esta beta; en Windows y Linux, en Khayt 4.17.1."
+    ],
+    "fr": [
+     "Mettez à jour Khayt sur tous vos ordinateurs. Tant que l'un d'eux n'a pas cette correction, il peut remplacer sans vous prévenir une modification faite sur un autre ordinateur, même un paiement. Sur Mac, la correction est dans cette bêta ; sous Windows et Linux, elle est dans Khayt 4.17.1."
+    ],
+    "ja": [
+     "お使いのすべてのコンピューターで Khayt をアップデートしてください。この修正が入っていないコンピューターが残っていると、ほかのコンピューターでの変更が、支払いであっても、通知なしに置き換えられることがあります。Mac ではこのベータ版、Windows と Linux では Khayt 4.17.1 に修正が入っています。"
+    ],
+    "pt-BR": [
+     "Atualize o Khayt em todos os seus computadores. Enquanto algum deles não tiver esta correção, ele ainda pode substituir, sem avisar, uma alteração feita em outro computador, até mesmo um pagamento. No Mac, a correção está nesta versão beta; no Windows e no Linux, no Khayt 4.17.1."
+    ],
+    "tr": [
+     "Khayt'ı tüm bilgisayarlarınızda güncelleyin. Bu düzeltmeyi almamış bir bilgisayar, başka bir bilgisayarda yapılan bir değişikliğin, hatta bir ödemenin yerine size haber vermeden kendi kopyasını koyabilir. Mac'te düzeltme bu beta sürümünde, Windows ve Linux'ta Khayt 4.17.1'dedir."
+    ],
+    "zh": [
+     "请在您的所有电脑上更新 Khayt。只要还有一台电脑没有这项修复，它仍可能在不提示的情况下替换另一台电脑上的更改，甚至是付款。Mac 上的修复包含在此测试版中，Windows 和 Linux 上的修复包含在 Khayt 4.17.1 中。"
+    ]
+   },
    "4.0.0-beta.48": {
     "ar": [
      "إذا حوّل خيط مشروع Bambu لطابعة أخرى، فحوّله من جديد قبل أن تطبعه. الملف الذي حوّله إصدار سابق من خيط لطابعة أخرى، أو الذي قُطّع من ملف كهذا، قد يحتفظ بأوامر الطابعة القديمة. وعلى Snapmaker U1 قد تحرّك هذه الأوامر رأس الطباعة بعيدًا خارج السرير. بعد التحديث، حوّل المشروع الأصلي من جديد وقطّعه من جديد، ولا تطبع النسخ القديمة. وينطبق ذلك أيضًا على مشروع Prusa حوّلته لطابعة Prusa أخرى."
