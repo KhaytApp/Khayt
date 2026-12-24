@@ -2811,6 +2811,7 @@
   "calc.no_rate_for_currency": "Ayarlar ▸ Para birimi'nde {code} kuru yok, bu iş {base} olarak kaydedilir",
   "calc.no_part_cost": "Henüz fiyat yok: maliyeti olmayan parçalar: {parts}. Her birini düzenleyip ağırlığı, baskı süresini ve ücretleri kontrol edin ya da bir fiyat yazın.",
   "calc.spool_no_price": "Henüz fiyat yok: {spools} için Envanter’de fiyat yok, bu yüzden {parts} maliyeti bilinmiyor. Makaranın fiyatını oraya ekleyin ya da buraya bir fiyat yazın. Ücretsizse 0 yazın.",
+  "js.no_spool_price": "Henüz fiyat yok: {parts} için makara seçilmedi, bu yüzden filament maliyeti bilinmiyor. Bir makara seçin ya da iş için bir fiyat yazın. Ücretsizse 0 yazın.",
   "calc.price_from_product": "Fiyat üründen geldi",
   "calc.price_from_product_clear": "Hesaplanan fiyatı kullan",
   "calc.price_product_ended": "Sepet değişti, bu yüzden ürünün fiyatı artık geçerli değil. Bu, hesaplanan fiyattır.",

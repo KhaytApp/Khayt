@@ -73,6 +73,9 @@ test('once a part is added the hint goes, and Save is free', () => {
   s.add();
   assert.equal(s.hint().hidden, true);
   assert.equal(s.hint().textContent, '');
+  // No spool chosen: its filament's cost isn't known, so the job waits for a price (Dec 24).
+  assert.equal(s.save().disabled, true);
+  s.type('price', 30);
   assert.equal(s.save().disabled, false);
   assert.equal(s.save().hasAttribute('aria-describedby'), false);
 });

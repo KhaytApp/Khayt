@@ -2811,6 +2811,7 @@
   "calc.no_rate_for_currency": "Aucun taux pour {code} dans Réglages ▸ Devise : ce travail est enregistré en {base}",
   "calc.no_part_cost": "Pas encore de prix : aucun coût pour {parts}. Modifiez chacune, vérifiez le poids, le temps d’impression et les tarifs, ou saisissez un prix.",
   "calc.spool_no_price": "Pas encore de prix : {spools} n’a pas de prix dans l’inventaire, le coût de {parts} est donc inconnu. Ajoutez-y le prix de la bobine, ou saisissez un prix ici. Saisissez 0 si c’est gratuit.",
+  "js.no_spool_price": "Pas encore de prix : aucune bobine n’est choisie pour {parts}, le coût du filament n’est donc pas connu. Choisissez une bobine ou saisissez un prix pour la commande. Saisissez 0 si c’est gratuit.",
   "calc.price_from_product": "Prix du produit",
   "calc.price_from_product_clear": "Utiliser le prix calculé",
   "calc.price_product_ended": "Le panier a changé, le prix du produit ne s’applique donc plus. Voici le prix calculé.",

@@ -71,8 +71,9 @@
     const F = global.KhaytPartFromPrintFile;
     if (F && F.withoutMaterialPrice([rated]).length) {
       Object.assign(rated, PR() ? PR().spoolPrice(list('inventory').find((i) => i.id === rated.filamentId) || {}, settings) : {});
-      // The chosen spool has none, in a shop that sells: no cost at all, rather than one without the filament.
-      if (PR() && PR().unpricedSpools([rated], { inventory: list('inventory'), settings }).length && (!global.KhaytTiers || global.KhaytTiers.showsBusiness(settings.mode))) {
+      // Its spool has none, or no spool is chosen, in a shop that sells: no cost at all, rather than one
+      // without the filament (Dev Hub, Dec 24).
+      if (F.withoutMaterialPrice([rated]).length && (!global.KhaytTiers || global.KhaytTiers.showsBusiness(settings.mode))) {
         return Object.assign(rated, { unitCost: null, baseCost: null });
       }
     }
@@ -148,7 +149,8 @@
     function unpricedHere() {
       const parts = st.parts.filter((p) => unpriced.has(p));
       if (!parts.length || q('price').value.trim() !== '' || (!isNew && (order.priceSource === 'override' || order.priceToSet === true))) return null;
-      return { ok: false, reason: 'no_filament_price', step: 'parts', parts: parts.map((p) => p.name), spools: PR().unpricedSpools(parts, { inventory: list('inventory'), settings }) };
+      return { ok: false, reason: 'no_filament_price', step: 'parts', parts: parts.map((p) => p.name), spools: PR().unpricedSpools(parts, { inventory: list('inventory'), settings }),
+        bare: parts.map((p) => !PR().unpricedSpools([p], { inventory: list('inventory'), settings }).length) };
     }
     const asQuoteFirst = isNew && !!(opts && opts.asQuote);
     const fromSlicer = isNew && opts && opts.fromSlicer && typeof opts.fromSlicer === 'object' ? opts.fromSlicer : null;
@@ -399,7 +401,10 @@
       if (v.reason === 'nothing_to_price') return t('js.reprice_nothing', { price: priceText(+order.price || 0) });
       if (v.reason === 'parts_uncosted') return t('js.reprice_uncosted', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
       if (v.reason === 'no_filament_price') {
-        return t('calc.spool_no_price', { spools: v.spools.join(', '), parts: v.parts.join(', ') });
+        // Two causes, each with its own way out: a spool without a price, and no spool at all.
+        const said = v.parts.filter((n, i) => !v.bare[i]), none = v.parts.filter((n, i) => v.bare[i]);
+        return [said.length ? t('calc.spool_no_price', { spools: v.spools.join(', '), parts: said.join(', ') }) : '',
+          none.length ? t('js.no_spool_price', { parts: none.join(', ') }) : ''].filter(Boolean).join(' ');
       }
       if (v.step === 'business') return t(v.reason === 'invoice_issued' ? 'js.nb_invoice' : 'js.nb_locked');
       if (v.step === 'customer') return typeof oeCustomerReasonText === 'function' ? oeCustomerReasonText(v.reason) : t('js.refused_other');
