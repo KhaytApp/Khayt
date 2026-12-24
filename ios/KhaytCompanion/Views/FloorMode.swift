@@ -165,8 +165,8 @@ struct FloorTodayView: View {
         if !waiting.isEmpty {
             TodayListCard(title: L10n.tr("needs.title") + " · \(waiting.count)", rows: waiting.map { p in
                 TodayRow(id: p.id, dot: KhaytDesign.late, title: p.displayName,
-                         detail: p.waitingReasons.joined(separator: " · ")) { ordersNav.openMachines() }
-            })
+                         detail: p.waitingReasons.joinedLine()) { ordersNav.openMachines() }
+            }, detailBelow: true)
         }
     }
 

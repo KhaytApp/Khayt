@@ -114,6 +114,38 @@ final class ClearerWordsTests: XCTestCase {
                        ["1 person on the waiting list", "2 people on the waiting list"])
     }
 
+    // MARK: - Whose payment, and Needs you's second line
+
+    func testThePaymentSheetNamesItsJob() {
+        L10n.setLanguage(.en)
+        let named = JobHeading(project: " Terrain tiles ", reference: "S-1045", client: "Tabletop Guild")
+        XCTAssertEqual([named.title, named.line], ["Terrain tiles", "S-1045 · Tabletop Guild"])
+        // No name: the number is the title, and is not said twice.
+        let bare = JobHeading(project: "  ", reference: "S-1045", client: "Tabletop Guild")
+        XCTAssertEqual([bare.title, bare.line], ["S-1045", "Tabletop Guild"])
+        let alone = JobHeading(project: nil, reference: "S-1045", client: " ")
+        XCTAssertEqual([alone.title, alone.line], ["S-1045", ""])
+    }
+
+    /// In Arabic the number and the printer are read first, as in English:
+    /// the line starts right to left and each piece keeps its own direction.
+    func testTheNumberAndThePrinterComeFirstInArabicToo() {
+        L10n.setLanguage(.ar)
+        XCTAssertEqual(JobHeading(project: "بلاطات", reference: "S-1045", client: "نادي ألعاب الطاولة").line,
+                       "\u{200F}\u{2068}S-1045\u{2069} · \u{2068}نادي ألعاب الطاولة\u{2069}")
+        XCTAssertEqual(["X1C", "ذراع درون"].joinedLine(), "\u{200F}\u{2068}X1C\u{2069} · \u{2068}ذراع درون\u{2069}")
+    }
+
+    func testALowSpoolsNameKeepsItsOrderInArabic() throws {
+        L10n.setLanguage(.ar)
+        let spool = try JSONDecoder().decode(InventorySpool.self, from: Data(
+            #"{"id":"a","brand":"eSun","material":"ABS","weight":80}"#.utf8))
+        guard spool.isLowStock else { return XCTFail("the made-up spool is not low") }
+        let row = try XCTUnwrap(NeedsYou.rows(queue: [], spools: [spool], waiting: []).first)
+        XCTAssertTrue(row.detail.hasPrefix("\u{200F}\u{2068}"), row.detail)
+        XCTAssertTrue(row.detail.contains("\u{2068}" + spool.displayLabel + "\u{2069}"), row.detail)
+    }
+
     // MARK: - Words that can be read (4.5:1)
 
     private func ratio(_ a: Color, _ b: Color, _ style: UIUserInterfaceStyle) -> Double {
