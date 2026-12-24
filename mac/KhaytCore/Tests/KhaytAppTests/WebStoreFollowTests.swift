@@ -235,9 +235,10 @@ struct WebStoreFollowTests {
         let live = CatalogPublisher.Held(live: true, prices: published)
         let notices = shop.moveNotices.count
         #expect(shop.automaticGate(sending: .object(less), sent: items.count - 1, published: live) == .held)
-        #expect(shop.webStoreLeavingHeld.map(\.id) == [id])
-        #expect(shop.webStoreLeavingHeld.first?.was == published[id])
-        #expect(shop.webStoreLeavingHeld.first?.name != id, "the shop reads a name, not an id")
+        // `webStoreLeaving`, not `webStoreLeavingHeld`: the sample book is no file of its own to hold it for.
+        #expect(shop.webStoreLeaving.map(\.id) == [id])
+        #expect(shop.webStoreLeaving.first?.was == published[id])
+        #expect(shop.webStoreLeaving.first?.name != id, "the shop reads a name, not an id")
         #expect(shop.moveNotices.count == notices + 1)
         // Once, not on every edit that follows.
         #expect(shop.automaticGate(sending: .object(less), sent: items.count - 1, published: live) == .held)
