@@ -3967,6 +3967,8 @@
  "mac.ws_pph_title": "Sugestões",
  "mac.ws_pph_under": "Estes podem estar com preço baixo para o tempo de impressora que levam.",
  "mac.ws_pph_under_line": "{rate} contra {average} da loja; cerca de {price} igualariam.",
+ "mac.ws_leaving": "Produtos sairiam da sua loja — revise antes de publicar",
+ "mac.ws_leaving_hint": "Sua loja não foi atualizada, porque isso tiraria {products} dela. Dê um preço a cada um ou digite 0 para oferecê-lo de graça. Publique se eles devem sair.",
  "mac.ws_prices_held": "Preços alterados — revise antes de publicar",
  "mac.ws_prices_held_hint": "Sua loja ativa não foi atualizada: estes preços mudaram sem serem salvos em um produto. Publique para listá-los, ou corrija o produto primeiro.",
  "mac.ws_products": "{n} produtos",

@@ -3967,6 +3967,8 @@
  "mac.ws_pph_title": "Sugerencias",
  "mac.ws_pph_under": "Estos pueden tener un precio bajo para el tiempo de impresora que requieren.",
  "mac.ws_pph_under_line": "{rate} frente a {average} del taller; unos {price} lo igualarían.",
+ "mac.ws_leaving": "Hay productos que saldrían de tu tienda: revísalos antes de publicar",
+ "mac.ws_leaving_hint": "Tu tienda no se actualizó porque el cambio quitaría {products}. Pon un precio a cada uno, o escribe 0 para regalarlo. Publica si quieres que salgan.",
  "mac.ws_prices_held": "Los precios cambiaron: revísalos antes de publicar",
  "mac.ws_prices_held_hint": "Tu tienda en vivo no se actualizó: estos precios cambiaron sin guardarse en un producto. Publica para listarlos, o corrige antes el producto.",
  "mac.ws_products": "{n} productos",

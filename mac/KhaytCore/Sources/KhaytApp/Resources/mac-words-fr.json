@@ -3967,6 +3967,8 @@
  "mac.ws_pph_title": "Suggestions",
  "mac.ws_pph_under": "Ceux-ci sont peut-être sous-évalués par rapport au temps d’imprimante qu’ils prennent.",
  "mac.ws_pph_under_line": "{rate} contre {average} pour l’atelier ; environ {price} l’égaleraient.",
+ "mac.ws_leaving": "Des produits quitteraient votre boutique — vérifiez avant de publier",
+ "mac.ws_leaving_hint": "Votre boutique n’a pas été mise à jour, car cela en retirerait {products}. Donnez un prix à chacun, ou tapez 0 pour l’offrir. Publiez s’ils doivent partir.",
  "mac.ws_prices_held": "Prix modifiés — vérifiez avant de publier",
  "mac.ws_prices_held_hint": "Votre boutique en ligne n’a pas été mise à jour : ces prix ont changé sans être enregistrés dans un produit. Publiez pour les lister, ou corrigez d’abord le produit.",
  "mac.ws_products": "{n} produits",

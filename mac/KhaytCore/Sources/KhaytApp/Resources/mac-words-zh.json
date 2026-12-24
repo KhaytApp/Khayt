@@ -3967,6 +3967,8 @@
  "mac.ws_pph_title": "建议",
  "mac.ws_pph_under": "就其占用的打印机时间而言，这些产品的定价可能偏低。",
  "mac.ws_pph_under_line": "{rate}，而店铺平均为 {average}；约 {price} 才能追平。",
+ "mac.ws_leaving": "有商品会从您的商店中消失——发布前请审阅",
+ "mac.ws_leaving_hint": "您的在线商店未更新，因为更新会移除{products}。请为每件商品设定价格，或输入 0 表示免费赠送。如果确实要移除，请发布。",
  "mac.ws_prices_held": "价格已更改——发布前请审阅",
  "mac.ws_prices_held_hint": "你的线上店铺未更新：这些价格在未保存到产品的情况下发生了变化。请发布以列出它们，或先修正产品。",
  "mac.ws_products": "{n} 个产品",

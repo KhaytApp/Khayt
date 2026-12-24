@@ -3967,6 +3967,8 @@
  "mac.ws_pph_title": "Öneriler",
  "mac.ws_pph_under": "Bunlar, aldıkları yazıcı süresine göre düşük fiyatlı olabilir.",
  "mac.ws_pph_under_line": "Dükkânın {average} değerine karşılık {rate}; yaklaşık {price} ona denk gelir.",
+ "mac.ws_leaving": "Mağazanızdan ürünler çıkacak — yayınlamadan önce inceleyin",
+ "mac.ws_leaving_hint": "Mağazanız güncellenmedi, çünkü bu işlem {products} mağazadan çıkaracaktı. Her birine fiyat verin ya da ücretsiz vermek için 0 yazın. Çıkmaları gerekiyorsa yayınlayın.",
  "mac.ws_prices_held": "Fiyatlar değişti — yayınlamadan önce inceleyin",
  "mac.ws_prices_held_hint": "Canlı mağazanız güncellenmedi: bu fiyatlar bir ürüne kaydedilmeden değişti. Listelemek için yayınlayın veya önce ürünü düzeltin.",
  "mac.ws_products": "{n} ürün",

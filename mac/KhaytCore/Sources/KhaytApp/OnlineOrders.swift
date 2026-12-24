@@ -699,7 +699,7 @@ extension Shop {
     /// a product the last read did not carry.
     var webStoreListedPrices: [String: Double] {
         var out: [String: Double] = [:]
-        for change in webStorePricesHeld {
+        for change in webStorePricesHeld + webStoreLeavingHeld {
             if let n = Double(change.was), n.isFinite, n >= 0 { out[change.id] = n }
         }
         for (id, text) in webStoreHeld?.prices ?? [:] {
@@ -723,9 +723,18 @@ extension Shop {
         for row in catalogueRows where row.final > 0 && computed[row.id] == nil {
             computed[row.id] = row.final
         }
+        // A price of 0 nobody typed has no published price any more, but the store that sent
+        // this order showed 0 for it (#3581 review, S2), and the calculated price would
+        // charge for what was shown as free. What the store lists comes first, so it is read
+        // when this Mac has not yet; a product it does not name keeps the 0.
+        let zero = Set((await webStoreReview())?.listings.filter { $0.issues.contains("zero_unconfirmed") }.map(\.id) ?? [])
+            .intersection(order.lines.compactMap(\.productId))
+        if !zero.isEmpty, webStoreHeld == nil { await refreshWebStore() }
+        var listed = webStoreListedPrices
+        for id in zero where listed[id] == nil { listed[id] = 0 }
         return try? await engine.webStoreLinePrices(lines: lines, products: productRows,
                                                     settings: settingsValue, computed: computed,
-                                                    listed: webStoreListedPrices)
+                                                    listed: listed)
     }
 
     /// The job this order becomes, COSTED.

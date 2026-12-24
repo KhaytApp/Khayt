@@ -3967,6 +3967,8 @@
  "mac.ws_pph_title": "Vorschläge",
  "mac.ws_pph_under": "Diese sind für die Druckzeit, die sie brauchen, möglicherweise zu günstig bepreist.",
  "mac.ws_pph_under_line": "{rate} gegenüber {average} im Shop; etwa {price} würden gleichziehen.",
+ "mac.ws_leaving": "Produkte würden aus Ihrem Shop verschwinden – vor der Veröffentlichung prüfen",
+ "mac.ws_leaving_hint": "Ihr Live-Shop wurde nicht aktualisiert, weil dadurch {products} daraus verschwinden würden. Geben Sie jedem einen Preis oder 0, um es zu verschenken. Veröffentlichen Sie, wenn sie verschwinden sollen.",
  "mac.ws_prices_held": "Preise geändert – vor der Veröffentlichung prüfen",
  "mac.ws_prices_held_hint": "Ihr Live-Shop wurde nicht aktualisiert: Diese Preise haben sich geändert, ohne in einem Produkt gespeichert zu werden. Veröffentlichen Sie, um sie zu listen, oder korrigieren Sie zuerst das Produkt.",
  "mac.ws_products": "{n} Produkte",

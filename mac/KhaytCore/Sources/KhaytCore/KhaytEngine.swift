@@ -8647,7 +8647,15 @@ public actor KhaytEngine {
             public let issues: [String]
         }
         public let hidden: Int
+        /// Left out of the store: the price is 0 and nobody typed it. Among `listings`, as
+        /// `zero_unconfirmed`.
+        public let held: Int
         public let listings: [Listing]
+        /// What leaves the store is read first.
+        public var leavingFirst: [Listing] {
+            let out = listings.filter { $0.issues.contains("zero_unconfirmed") }
+            return out + listings.filter { !$0.issues.contains("zero_unconfirmed") }
+        }
     }
 
     public func storefrontReview(products: [JSONValue], settings: JSONValue, lang: String) throws -> StorefrontReview {

@@ -1,0 +1,1 @@
+- **Mac: a product no longer disappears from your live web store by itself.** When its price has become 0 and nobody typed that, the automatic update waits and shows you which products would go. The review before publishing says why, and also marks a price that may be labour only. An order for a product your store showed at 0 stays at 0.

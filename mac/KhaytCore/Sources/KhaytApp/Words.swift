@@ -1494,6 +1494,8 @@ final class Words {
         "mac.spool_repair_apply": ["en": "Re-price {n} products", "ar": "إعادة تسعير {n} منتجات"],
         "mac.spool_repair_apply_one": ["en": "Re-price {n} product", "ar": "إعادة تسعير منتج واحد"],
         "mac.spool_repair_apply_two": ["en": "Re-price {n} products", "ar": "إعادة تسعير منتجَين"],
+        "mac.ws_leaving": ["en": "Products would leave your store — review before publishing", "ar": "ستختفي منتجات من متجرك — راجعها قبل النشر"],
+        "mac.ws_leaving_hint": ["en": "Your live store was not updated, because this would take {products} out of it. Give each one a price, or type 0 to give it away. Publish if they should go.", "ar": "لم يُحدَّث متجرك لأن التحديث سيزيل منه {products}. حدّد سعرًا لكل منها، أو اكتب 0 لتقديمه مجانًا. انشر إن كنت تريد إزالتها."],
         "mac.ws_prices_held": ["en": "Prices changed — review before publishing", "ar": "تغيّرت الأسعار — راجعها قبل النشر"],
         "mac.plg_awaiting_yes_one": ["en": "{n} connector event waits for this Mac's OK", "ar": "حدث موصل واحد ينتظر موافقة هذا الماك"],
         "mac.plg_awaiting_yes_two": ["en": "{n} connector events wait for this Mac's OK", "ar": "حدثا موصل ينتظران موافقة هذا الماك"],
@@ -7871,6 +7873,8 @@ final class Words {
         "waiting.remind_msg", "waiting.remind_phone", "waiting.decline", "waiting.untitled",
         "waiting.project_required", "waiting.funnel_total", "waiting.funnel_active", "waiting.funnel_converted",
         "waiting.funnel_declined", "waiting.funnel_pipeline", "common.more", "common.edit", "inv.walk_in",
+        // The store review's words for a price of 0 nobody typed, and labour alone.
+        "store.zero_out", "store.issue_zero_unconfirmed", "store.issue_labour_only",
         // Slice-and-send and the converter sheet, in the desktop's own words
         // (`renderer/machines.js`, `renderer/converter.js`, `converter-spools.js`).
         "slicer.no_config", "slicer.fail", "slicer.sending", "slicer.send_title",
