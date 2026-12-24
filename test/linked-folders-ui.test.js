@@ -146,6 +146,19 @@ test('unlinking takes the folder\'s models out of the library and forgets the fo
   assert.doesNotMatch(src, /printLibDelete|trashItem|\.(unlink|rm|rmdir)(Sync)?\(/, 'the screen never deletes a file');
 });
 
+test('in a shop that syncs, unlinking forgets the folder here and takes no model out: another computer may link the same path', async () => {
+  const { UI, calls } = world({ linked: [{ path: 'D:\\Prints', computer: ME.id }], here: ['D:\\Prints'], records: [{ id: 'A', externalPath: 'D:\\Prints\\a.stl' }, { id: 'C' }] });
+  globalThis.settings.cloud = { enabled: false, shopId: 's1' };
+  let asked = '';
+  globalThis.openFormModal = (o) => { asked = o.bodyHtml; return o.onSave(); };
+  try { await UI.refresh(); await UI.unlink('D:\\Prints'); } finally { delete globalThis.openFormModal; }
+  assert.match(asked, /plib\.linked_unlink_ask_stay/);
+  assert.deepEqual(globalThis.printFiles.map((r) => r.id), ['A', 'C']);
+  assert.deepEqual(globalThis.settings.printLibrary.linked || [], []);
+  assert.deepEqual(calls.forget, ['D:\\Prints']);
+  assert.match(String(UI.cardHtml()), /plib\.linked_unlinked_stay\{&quot;n&quot;:&quot;1&quot;\}/);
+});
+
 test('where a linked model opens from: its own path here, where a scan found another computer\'s copy, or nowhere', async () => {
   const { UI } = world({
     linked: [{ path: 'E:\\', computer: ME.id }, { path: 'F:\\', computer: ME.id }, OTHER],
@@ -177,7 +190,7 @@ test('wired: the card in Settings › Library, the scripts in order in both page
   const pf = read('renderer/printfiles.js');
   assert.match(pf, /async function resolveModelPath\(rec\) \{[\s\S]{0,400}KhaytLinkedUI\.pathHere\(rec\)/);
   assert.match(pf, /KhaytLinkedUI\.badgeHtml\(rec\)/);
-  assert.match(pf, /LU\.isHere\(r\)[\s\S]{0,200}plib\.linked_here_no_delete/);
+  assert.match(pf, /LU\.isHere\(r\)[\s\S]{0,260}settings\.cloud\.shopId \? 'plib\.linked_here_stays' : 'plib\.linked_here_no_delete'/);
   assert.match(read('renderer/settings.js'), /KhaytLinkedUI\.renderCard\(\)/);
 });
 

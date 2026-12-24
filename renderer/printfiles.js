@@ -3836,7 +3836,7 @@
     const LU = global.KhaytLinkedUI;
     if (LU && away.every((r) => LU.isHere(r))) {
       openFormModal({ title: t('plib.elsewhere_title'), sizeLg: false, noSave: true,
-        bodyHtml: `<p>${escapeHtml(t('plib.linked_here_no_delete'))}</p>` });
+        bodyHtml: `<p>${escapeHtml(t(typeof settings !== 'undefined' && settings && settings.cloud && settings.cloud.shopId ? 'plib.linked_here_stays' : 'plib.linked_here_no_delete'))}</p>` });
       return;
     }
     openFormModal({

@@ -1,0 +1,1 @@
+- Unlinking a library folder in a shop that syncs no longer takes its models out of the library. Two computers can link the same folder, and unlinking it on one took the models away from both. Now this computer only forgets the folder, and Khayt says how many models stay.

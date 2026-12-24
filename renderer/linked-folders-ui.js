@@ -10,8 +10,9 @@
  * restored or synced from another computer can never point the app at a folder of its choosing.
  * The renderer asks (`linkedState`) and never tells.
  *
- * Unlinking takes the folder's models out of the library and forgets the folder here; the files
- * themselves are never touched. Figma frames 316:151 (card), 316:190 (link answers), 316:215
+ * Unlinking takes the folder's models out of the library and forgets the folder here; in a shop
+ * that syncs they stay, for another computer may use them (lib `unlinked`). The files themselves
+ * are never touched. Figma frames 316:151 (card), 316:190 (link answers), 316:215
  * (scan), 316:239 (tile); Arabic 317:164/202/226/249.
  */
 (function (global) {
@@ -238,15 +239,18 @@
 
   function unlink(folder) {
     const recs = recordsUnder(folder);
+    // Read when it's done: the shop may have signed in while the question stood there.
+    const now = () => LF().unlinked(recs.map((r) => ({ id: r.id, path: r.externalPath })), folder, platform(), typeof settings !== 'undefined' && settings ? settings.cloud : null);
     const go = async () => {
-      const ids = new Set(recs.map((r) => r.id));
+      const { leave, stay } = now();
+      const ids = new Set(leave);
       if (ids.size && typeof printFiles !== 'undefined' && Array.isArray(printFiles)) {
         // Out of the library only: the records go, the files stay where they are.
         printFiles = printFiles.filter((r) => !(r && ids.has(r.id)));
       }
       writeOwn(ownPaths().filter((p) => !same(p, folder)));
       try { await hub().linkedForget(folder); } catch (_) { /* forgotten at the next start */ }
-      note = { kind: 'ok', text: tr('plib.linked_unlinked', { n: String(ids.size) }) };
+      note = { kind: 'ok', text: stay ? tr('plib.linked_unlinked_stay', { n: String(stay) }) : tr('plib.linked_unlinked', { n: String(ids.size) }) };
       if (typeof renderPrintFiles === 'function') renderPrintFiles();
       await renderCard();
     };
@@ -254,7 +258,7 @@
     if (typeof openFormModal !== 'function') { go(); return; }
     openFormModal({
       title: tr('plib.linked_unlink'), sizeLg: false, saveLabel: tr('plib.linked_unlink'),
-      bodyHtml: String(html`<p>${tr('plib.linked_unlink_ask', { path: folder, n: String(recs.length) })}</p>`),
+      bodyHtml: String(html`<p>${tr(now().stay ? 'plib.linked_unlink_ask_stay' : 'plib.linked_unlink_ask', { path: folder, n: String(recs.length) })}</p>`),
       async onSave() { await go(); },
     });
   }

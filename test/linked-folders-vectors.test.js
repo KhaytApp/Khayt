@@ -11,6 +11,7 @@ const LF = require('../lib/linked-folders.js');
 const V = require('./fixtures/linked-folders-vectors.json');
 
 const SECTIONS = {
+  unlinked: (c) => assert.deepEqual(LF.unlinked(c.records, c.folder, c.platform, c.cloud), c.want, c.name),
   under: (c) => assert.equal(LF.under(c.path, c.folder, c.platform), c.under),
   linkedHere: (c) => assert.equal(LF.linkedHere(c.path, c.linked, c.platform), c.here),
   notVault: (c) => {
