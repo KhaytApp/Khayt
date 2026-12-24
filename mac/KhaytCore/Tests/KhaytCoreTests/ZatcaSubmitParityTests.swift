@@ -41,6 +41,30 @@ struct ZatcaSubmitParityTests {
         }
     }
 
+    @Test("the notice that sending is off: due for the same books on both sides")
+    func offNoticeMatches() throws {
+        let js = try js()
+        let answers: [JSONValue?] = [nil, .bool(true), .bool(false), .string("true"), .number(1)]
+        let read: [JSONValue?] = [nil, .string(""), .null, .string("2026-12-24T09:00:00.000Z")]
+        var due = 0
+        for enabled in answers {
+            for was in answers {
+                for at in read {
+                    var z2: [String: JSONValue] = [:]
+                    z2["enabled"] = enabled; z2["wasEnabled"] = was; z2["offNoticeAt"] = at
+                    let s: [String: JSONValue] = ["zatcaPhase2": .object(z2)]
+                    let ours = ZatcaSubmit.offNoticeDue(settings: s)
+                    if ours { due += 1 }
+                    #expect(.bool(ours) == (try js.value("KhaytZatcaSubmit.zatcaOffNoticeDue(ARG0)", [.object(s)])),
+                            Comment(rawValue: "\(z2)"))
+                }
+            }
+        }
+        #expect(due == 27)
+        #expect(!ZatcaSubmit.offNoticeDue(settings: [:]))
+        #expect(!ZatcaSubmit.offNoticeDue(settings: ["zatcaPhase2": .object(["enabled": .bool(true)])], sending: true))
+    }
+
     @Test("Phase 2 in use: the same answer, and this build sends nothing on either side")
     func inUseMatches() throws {
         let js = try js()

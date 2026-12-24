@@ -187,6 +187,47 @@ struct WhyLockedNote: View {
     }
 }
 
+/// A SHOP THAT HAD SWITCHED SENDING INVOICES TO ZATCA ON may believe they were reported. Said until
+/// somebody who may change Settings closes it, once for the shop, on whichever computer (`offNoticeAt`).
+struct ZatcaOffBanner: View {
+    let shop: Shop
+
+    var body: some View {
+        if shop.zatcaOffNoticeDue {
+            Banner(text: shop.words.callIt("zatca2.off_title") + "\n" + shop.words.callIt("zatca2.off_notice"),
+                   symbol: "building.columns", tint: Khayt.attention) {
+                BannerClose(words: shop.words) { Task { await shop.closeZatcaOffNotice() } }
+            }
+        }
+    }
+}
+
+extension Shop {
+    var zatcaOffNoticeDue: Bool {
+        source.isReal && lockAllows("settings", "edit") && ZatcaSubmit.offNoticeDue(settings: settingsDict)
+    }
+
+    /// Read: noted in the book, so no other computer says it again. A note that can't be saved leaves the
+    /// notice up, with the reason.
+    func closeZatcaOffNotice() async {
+        guard lockAllows("settings", "edit"), let build = source.build else { return }
+        do {
+            try await StoreWriter.updateOffMain(build) { root in Self.noteZatcaOffRead(in: &root, now: Date()) }
+            await load(source)
+        } catch {
+            moveProblem = self.said(error)
+        }
+    }
+
+    nonisolated static func noteZatcaOffRead(in root: inout [String: JSONValue], now: Date) {
+        guard case .object(var settings)? = root["settings"], case .object(var z2)? = settings["zatcaPhase2"],
+              ZatcaSubmit.offNoticeDue(settings: settings) else { return }
+        z2["offNoticeAt"] = .string(StoreWriter.iso(now))
+        settings["zatcaPhase2"] = .object(z2)
+        root["settings"] = .object(settings)
+    }
+}
+
 /// The list of prints sent from phones is damaged (Figma 407:151): every phone send is
 /// refused until a person starts a new one, because an emptied list would forget
 /// starts and a repeated send could print twice.

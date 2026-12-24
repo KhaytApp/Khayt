@@ -40,6 +40,7 @@ struct MoveBanners: View {
                 BannerClose(words: shop.words) { shop.numbersVoided = [] }
             }
         }
+        ZatcaOffBanner(shop: shop)
         // PHONES CAN'T SEND TO A PRINTER: this Mac's list of their sends is damaged. No ×:
         // it holds until the list is cleared.
         if shop.phoneSendsDamaged {
