@@ -54,6 +54,9 @@ public enum JobOrder {
             self.machineId = machineId; self.machineName = machineName; self.voided = voided
         }
 
+        /// Waiting to be printed: pending or queued (no status reads as pending). Not on hold, not in QC.
+        public var waits: Bool { !voided && JobOrder.waiting.contains(status ?? "pending") }
+
         /// A record of the book's `printLog`. nil when it has no id.
         public init?(record: JSONValue) {
             guard case .object(let o) = record, case .string(let id)? = o["id"], !id.isEmpty else { return nil }
@@ -90,14 +93,18 @@ public enum JobOrder {
     static let waiting: Set<String> = ["queued", "pending"]
 
     /// The open jobs among `jobs`, in the one order: late first, then today, next and no date.
-    public static func arranged(_ jobs: [Job], now: Date, zone: TimeZone) -> [Row] {
+    ///
+    /// `openOnly: false` puts EVERY job given in the same order, for a board whose columns also hold
+    /// quotes and finished jobs. The group then says only where the due day lies: a finished job
+    /// whose day has gone by sorts with the late ones, and is not late.
+    public static func arranged(_ jobs: [Job], now: Date, zone: TimeZone, openOnly: Bool = true) -> [Row] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let today = number(of: now, calendar)
         // Each job's days and id are read once, not once per comparison.
         struct Key { let row: Row; let due: Int; let made: Int; let id: [UInt16] }
         let keys = jobs.compactMap { job -> Key? in
-            guard !job.voided, open.contains(job.status ?? "pending") else { return nil }
+            if openOnly { guard !job.voided, open.contains(job.status ?? "pending") else { return nil } }
             let written = day(job.due, calendar)
             let saysUrgent = written == nil && job.level == .urgent
             let due = written ?? (saysUrgent ? today : nil)
@@ -122,7 +129,7 @@ public enum JobOrder {
             !name.isEmpty && !machines.contains { $0.id != machine.id && $0.name == name }
         } ?? false
         return rows.first { row in
-            guard waiting.contains(row.job.status ?? "pending") else { return false }
+            guard row.job.waits else { return false }
             if let id = row.job.machineId, !id.isEmpty { return id == machine.id }
             return nameIsItsOwn && row.job.machineName == machine.name
         }?.job
