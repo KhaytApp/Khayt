@@ -67,11 +67,7 @@ extension Shop {
             var probe = mine
             if Self.settleWaits(&probe, cloud: cloud).isEmpty { return mine }
             // lock: system — cloud sync: whose turn it is to number a job, or the number another computer gave it.
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in Self.settleWaits(&root, cloud: cloud) }
+            _ = try await StoreWriter.updateOffMain(build) { root in Self.settleWaits(&root, cloud: cloud) }
             await load(source)
             mine = await Shop.readBookOffMain(build.storeURL)
         }
