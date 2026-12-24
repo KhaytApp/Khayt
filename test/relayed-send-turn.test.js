@@ -16,7 +16,7 @@ const V = require('./fixtures/relayed-send-turn-vectors.json');
 
 for (const c of V.claimIds) test(`claim id: ${c.name}`, () => assert.equal(CPC.claimId(c.commandId, c.sendId), c.want));
 for (const c of V.answerIds) test(`answer id: ${c.name}`, () => assert.equal(CPC.answerId(c.commandId, c.word), c.want));
-for (const c of V.claims) test(`claims: ${c.name}`, () => assert.equal(CPC.claims(c.answer, c.repeat), c.want));
+for (const c of V.claims) test(`claims: ${c.name}`, () => assert.equal(CPC.claims(c.answer, c.repeat, c.knows), c.want));
 for (const c of V.outcomes) test(`the cloud says: ${c.name}`, () => assert.equal(CPC.claimOutcome(c.status, c.body), c.want));
 
 for (const c of V.stopReaches) test(`a Stop and a start: ${c.name}`, () => assert.equal(CPC.stopReaches(c.stop, c.start), c.want));
@@ -68,12 +68,13 @@ function computer(c, w, name) {
   pc.start = () => {
     pc.host = Host.createPhonePrinterSendHost({
       getStore: () => store, now: () => w.t,
-      getLive: () => ({ state: pc.bedClear ? pc.state : 'printing', filename: pc.prints || '', lastUpdated: w.t }),
+      getLive: () => (pc.unseen ? {} : { state: pc.bedClear ? pc.state : 'printing', filename: pc.prints || '', lastUpdated: w.t }),
       stopLookMs: 2, stopSayMs: 60,
       fresh: async () => (pc.silent ? null : { state: pc.state, filename: pc.prints || '', lastUpdated: w.t }),
       command: async (m, verb) => {
         pc.did.push(verb);
         if (pc.onCommand) await pc.onCommand(verb);
+        if (pc.refuses) return { ok: false, error: 'refused by the printer' };
         if (verb === 'cancel' && pc.state !== 'printing') return { ok: false, error: 'No job is running' };
         if (verb === 'cancel') { pc.state = 'ready'; pc.stops.push(pc.prints); }
         return { ok: true };
@@ -100,10 +101,11 @@ function computer(c, w, name) {
       list: async (s, afterId) => ({ status: 200, body: { now: iso(w.t), events: c.rows.filter((r) => r.id > (afterId || 0)) } }),
       post: (s, event) => c.post(event),
       open: (b) => (b && b.sealed) || null, seal: (plain) => ({ sealed: plain }),
+      heardAgo: () => (pc.silent ? null : 0),
       host: () => pc.host, roleAllows: () => true, computer: () => 'PC-1', word: pc.word,
       memory: Relay.createRelayMemory({ fs, path: path.join(dir, 'relay.json') }),
       now: () => w.t, setInterval: () => ({ unref() {} }), clearInterval: () => {},
-      setTimeout: (fn, ms) => setTimeout(fn, pc.fast && ms === Relay.CLAIM_MS ? 5 : ms),
+      setTimeout: (fn, ms) => setTimeout(fn, (pc.fast && ms === Relay.CLAIM_MS) || (pc.soon && ms >= 5000 && ms <= 20000 && ms !== Relay.CLAIM_MS) ? 5 : ms),
     });
     return pc.relay.start();
   };
@@ -120,6 +122,7 @@ async function shop(names, run) {
 for (const v of V.turns) test(`a turn: ${v.name}`, () => shop(['one'], async ({ w, c, pcs: [pc] }) => {
   if (v.bedBefore) pc.bedClear = false;
   pc.fails = v.uploadFails === true;
+  pc.unseen = v.unseen === true;
   c.reply = (e) => (!/^s\./.test(e.id || '') ? null
     : v.claim === 'elsewhere' ? { status: 200, body: { ok: true, duplicate: true } }
       : v.claim === 'unchecked' ? { status: 503, body: {} } : null);
@@ -471,7 +474,7 @@ test('a Stop whose cancel could not be posted as the claim: nothing starts, and 
   await pc.start();
   await settle();
   assert.equal(pc.uploads, 0);
-  assert.deepEqual(words(c), [['c1', true, 'not-claimed']]);
+  assert.deepEqual(words(c), [['c1', true, 'not-claimed'], ['c2', false, 'not-printing']]);
 }));
 
 test('two starts for one printer on one page: the first said has it', () => shop(['one'], async ({ w, c, pcs: [pc] }) => {
@@ -532,4 +535,66 @@ test('two relayed commands go by their order in the cloud, whatever the phones\'
   await pc.relay.tick();
   g.open(); await settle();
   assert.deepEqual([pc.uploads, pc.did], [0, []]);
+}));
+
+/* ── A COMPUTER THAT CAN'T SEE THE PRINTER, AND A SHOP WITH ONE COMPUTER ─────────────── */
+
+/** Lets the relay's held answers go at once. */
+const hurry = (pc) => { pc.soon = true; };
+
+test('a laptop away from the shop sees the send first: it does not take it, and the shop\'s computer prints', () => shop(['away', 'shop'], async ({ w, c, pcs: [away, here] }) => {
+  Object.assign(away, { unseen: true, silent: true });
+  hurry(away);
+  c.say({ id: 'c1', verb: 'send', ...here.body(true) }, w);
+  await away.start();
+  await here.start();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual([away.uploads, here.uploads], [0, 1]);
+  assert.deepEqual(c.answers().map((a) => [a.id, a.state]), [['c1', 'sending']], 'the laptop\'s refusal is not said');
+}));
+
+test('the shop\'s only computer, the printer off: the phone hears the refusal, a retry\'s too', () => shop(['one'], async ({ w, c, pcs: [pc] }) => {
+  Object.assign(pc, { unseen: true, silent: true });
+  hurry(pc);
+  c.say({ id: 'c1', verb: 'send', ...pc.body(true) }, w);
+  await pc.start();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(words(c), [['c1', false, 'not-idle']]);
+  c.say({ id: 'c2', verb: 'send', ...pc.body(true) }, w);
+  await pc.relay.tick();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(words(c)[1], ['c2', false, 'not-idle']);
+  assert.ok(!c.ids.has('s.' + SEND), 'never claimed');
+}));
+
+for (const [name, set, want] of [
+  ['the printer is idle', {}, [false, 'not-printing']],
+  ['another print runs and its Stop works', { state: 'printing', prints: 'other.gcode' }, [true, 'ready']],
+  ['another print runs and the printer refuses the Stop', { state: 'printing', prints: 'other.gcode', refuses: true }, [false, 'refused']],
+  ['the printer does not answer', { silent: true }, [false, 'refused']],
+]) test(`one computer refused the send without a claim, then a Stop, ${name}: the phone hears an answer`, () => shop(['one'], async ({ w, c, pcs: [pc] }) => {
+  hurry(pc);
+  c.say({ id: 'c1', verb: 'send', ...pc.body(true, { file: 'f' + '1'.repeat(31) }) }, w);
+  await pc.start();
+  Object.assign(pc, set);
+  stopRow(c, w);
+  await pc.relay.tick();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(words(c)[1], ['c2', ...want]);
+}));
+
+test('the printer prints our file and refuses the waiting Stop: asked for a minute, then no more', () => shop(['one'], async ({ w, c, pcs: [pc] }) => {
+  const g = await goingOut({ w, c, pc }, () => ({ ok: false, error: 'timeout' }));
+  pc.refuses = true;
+  const p = pc.relay.tick();
+  await settle();
+  g.open();
+  Object.assign(pc, { state: 'printing', prints: 'a.gcode' });
+  await p;
+  assert.ok(pc.did.length > 1, 'asked again');
+  w.t += 60001;
+  await new Promise((r) => setTimeout(r, 20));
+  const n = pc.did.length;
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(pc.did.length, n);
 }));

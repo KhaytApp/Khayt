@@ -4,13 +4,13 @@
   "Two computers can carry the same computer id. Before its upload each one posts its answer to the cloud under an event id both make alike; the cloud takes an id once in 24 hours and answers the second with duplicate: true.",
   "The claim is posted once: never again after an error or a lost reply, never given back after a failure.",
   "claimIds and answerIds: want null = no id fits the cloud's rule [A-Za-z0-9._:-]{1,64}. A claim without an id is refused as unchecked. An answer without one is posted without an id.",
-  "claims: whether an answer to a send is posted as the claim. repeat = this computer already holds the sendId.",
+  "claims: whether an answer to a send is posted as the claim. repeat = this computer already holds the sendId. knows = this computer has a current reading of the printer (missing = yes).",
   "outcomes: what the cloud's reply to the claim means; status 0 = no reply.",
   "answers: what the phone is told for sendId s1 when the claim could not be checked, and over the Wi-Fi for a send another computer took: a send that ended, so phones say they couldn't tell whether it started.",
   "stopReaches: whether a Stop is for a start still under way. order: the row in the cloud, null over the Wi-Fi; saidAt: ms on this computer's clock.",
-  "stopPlan: what a Stop does to that start and to the printer. active null: the printer did not say.",
+  "stopPlan: what a Stop does to that start and to the printer. active null: the printer did not say. start 'maybe': this computer did not take the send, and there may be no other computer. say 'idle': a refusal that says the printer isn't printing now.",
   "followStop: a Stop for a start that was going out, asked again every couple of seconds until it is 'stop' or 'drop'.",
-  "turns: what the computer does. uploads = files sent to the printer. posts = every event it posts to the cloud for this command, in order, stored or not: claim (under the claim's id) or own (under this computer's own id). relayStatus and wifiRetry = a later question about, or retry of, the same sendId on this computer. null = it stays quiet. A start is checked again (40 s, printer idle, bed) after the claim."
+  "turns: what the computer does. uploads = files sent to the printer. posts = every event it posts to the cloud for this command, in order, stored or not: claim (under the claim's id) or own (under this computer's own id). relayStatus and wifiRetry = a later question about, or retry of, the same sendId on this computer. null = it stays quiet. A start is checked again (40 s, printer idle, bed) after the claim. unseen = no current reading of the printer; its refusal is posted later (relay-quiet-vectors.json, unsure), so posts is empty at first."
  ],
  "claimIds": [
   {
@@ -205,6 +205,54 @@
     "reason": "stopped"
    },
    "repeat": false,
+   "want": true
+  },
+  {
+   "name": "the printer can't be seen from here: \"not idle\" leaves the send free",
+   "answer": {
+    "ok": false,
+    "reason": "start-refused",
+    "why": "not-idle"
+   },
+   "knows": false,
+   "want": false
+  },
+  {
+   "name": "blocked, and the printer can't be seen from here",
+   "answer": {
+    "ok": false,
+    "reason": "blocked"
+   },
+   "knows": false,
+   "want": false
+  },
+  {
+   "name": "too late is too late without a reading",
+   "answer": {
+    "ok": false,
+    "reason": "stale"
+   },
+   "knows": false,
+   "want": true
+  },
+  {
+   "name": "a Stop called it off, without a reading",
+   "answer": {
+    "ok": true,
+    "state": "failed",
+    "reason": "stopped"
+   },
+   "knows": false,
+   "want": true
+  },
+  {
+   "name": "not idle on a current reading",
+   "answer": {
+    "ok": false,
+    "reason": "start-refused",
+    "why": "not-idle"
+   },
+   "knows": true,
    "want": true
   }
  ],
@@ -449,6 +497,36 @@
     "command": "now",
     "say": "success"
    }
+  },
+  {
+   "name": "this computer did not take the send and there may be no other, the printer is idle",
+   "start": "maybe",
+   "active": false,
+   "want": {
+    "cancel": true,
+    "command": "none",
+    "say": "idle"
+   }
+  },
+  {
+   "name": "the same, the printer prints",
+   "start": "maybe",
+   "active": true,
+   "want": {
+    "cancel": true,
+    "command": "now",
+    "say": "printer"
+   }
+  },
+  {
+   "name": "the same, the printer did not say",
+   "start": "maybe",
+   "active": null,
+   "want": {
+    "cancel": true,
+    "command": "now",
+    "say": "printer"
+   }
   }
  ],
  "followStop": [
@@ -551,6 +629,36 @@
    "file": "ours",
    "newer": true,
    "want": "drop"
+  },
+  {
+   "name": "a minute after an upload without a start, the printer prints this file and refuses the Stop",
+   "over": true,
+   "started": false,
+   "overAgo": 60000,
+   "active": true,
+   "file": "ours",
+   "newer": false,
+   "want": "drop"
+  },
+  {
+   "name": "the same, it does not say what it prints",
+   "over": true,
+   "started": false,
+   "overAgo": 61000,
+   "active": true,
+   "file": null,
+   "newer": false,
+   "want": "drop"
+  },
+  {
+   "name": "started more than a minute ago",
+   "over": true,
+   "started": true,
+   "overAgo": 61000,
+   "active": true,
+   "file": "ours",
+   "newer": false,
+   "want": "stop"
   }
  ],
  "turns": [
@@ -743,6 +851,16 @@
      "no-file"
     ]
    ]
+  },
+  {
+   "name": "the printer can't be seen from here: nothing is claimed, and the refusal waits for a computer that can see it",
+   "start": true,
+   "claim": null,
+   "unseen": true,
+   "uploads": 0,
+   "relayStatus": null,
+   "wifiRetry": "start-refused",
+   "posts": []
   }
  ]
 }
