@@ -228,6 +228,17 @@
         ${typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit') ? ''
       : html`<div class="jp-actions"><button type="button" class="btn small" data-jp="store-over-checked">${t('bnpl.checked')}</button></div>`}
       </div>`;
+    // Paid at the store, amount unknown (lib/order-payment.js storePaidWaits): the shop answers it.
+    const payCtx = { settings: global.settings, clients: global.clients, orders: global.printLog || [] };
+    const storeOffer = OP && OP.storePaidWaits && OP.storePaidWaits(o) ? { amount: OP.storePaidOffer(o, payCtx) } : null;
+    const storePaid = !storeOffer ? '' : html`<div class="jp-pav" role="alert">
+        <b>${t(o.storePaidReserved === true ? 'pay.store_reserved' : 'pay.store_unknown')}</b>
+        <span>${t(o.storePaidReserved === true ? 'store.reserved_hint' : 'store.paid_hint')}</span>
+        ${storeOffer.amount === null ? html`<span>${t('store.paid_set_price')}</span>` : ''}
+        ${typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit') ? ''
+      : html`<div class="jp-actions">${storeOffer.amount === null ? '' : html`<button type="button" class="btn small" data-jp="store-paid-record">${t('store.paid_record', { amount: money(o, storeOffer.amount) })}</button>`}
+          <button type="button" class="btn small" data-jp="store-paid-not">${t('store.paid_not')}</button></div>`}
+      </div>`;
     const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => html`<div class="jp-pav" role="alert">
         <b>${l.heldFor ? t(l.heldFor === 'amount' ? 'bnpl.held_amount' : 'bnpl.held', { service: svcOf(l), amount: paidText(l), project }) : t('bnpl.unapplied_line', { service: svcOf(l), amount: paidText(l) })}</b>
         <div class="jp-actions">${BC.canApply(o, l, bcCtx) ? html`<button type="button" class="btn small" data-jp="bnpl-apply" data-link="${String(l.id)}">${t('bnpl.apply')}</button>` : ''}
@@ -275,13 +286,15 @@
       : [quote ? '' : row(t('common.total'), money(o, b.total))];
     const rows = [...taxRows,
       b.credited > 0 ? row(t('doc.credit_notes'), '− ' + money(o, b.credited)) : '',
-      quote ? '' : row(t('jp.paid'), money(o, paid)),
+      // A store order is paid before it is a job, so its quote says what came in.
+      quote && !(paid > 0) ? '' : row(t('jp.paid'), money(o, paid)),
+      paid > 0 && o.storePaidFrom === 'lines' ? html`<p class="jp-note">${t('store.paid_lines')}</p>` : '',
       carryRow,
       owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : ''];
     return html`${[hero, bar, caption,
       quote ? html`<p class="jp-note">${t('jp.quote_money_note')}</p>` : '',
       quote && typeof heldApprovalLine === 'function' && heldApprovalLine(o) ? html`<p class="jp-note jp-pav-excess" role="status">${heldApprovalLine(o)}</p>` : '',
-      mismatch, zatcaOld, storeOver, bnplOld, bnplHeld, pav,
+      storePaid, mismatch, zatcaOld, storeOver, bnplOld, bnplHeld, pav,
       html`<div class="jp-money-rows">${rows}</div>`,
       cnRows,
       // The cloud refused this job's portal page five times running: the customer may be seeing old
@@ -695,6 +708,21 @@
     if (typed && hint) typed.addEventListener('input', () => { hint.textContent = paidBackText(o, typed.value); });
   }
 
+  /** The shop's answer to "paid at the store, amount unknown": all that is owed was paid, or nothing was. */
+  function answerStorePaid(id, wasPaid) {
+    const o = byId(id);
+    const P = global.KhaytOrderPayment;
+    if (!o || !P || !mayEditInvoicing()) return;
+    const today = global.localDateStr();
+    const ctx = { settings: global.settings, clients: global.clients, orders: global.printLog || [], today };
+    const amount = wasPaid ? P.storePaidOffer(o, ctx) : null;
+    if (wasPaid && amount === null) return;
+    const r = wasPaid ? P.recordPayment(o, { amount, method: 'other', paidAt: today }, ctx) : P.storeNotPaid(o);
+    if (!r || r.refused || r.ask || r.ok === false) return;
+    global.runPaymentEffects(o, r.effects);
+    render();
+  }
+
   /** Money moves only for a profile that may edit invoicing (as a payment is gated). */
   function mayEditInvoicing() {
     if (typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit')) {
@@ -891,6 +919,7 @@
       if (o && mayEditInvoicing() && global.KhaytStoreOrderJob.overChecked(o, new Date().toISOString()).ok) { global.saveAll(); render(); }
       return;
     }
+    if (b.dataset.jp === 'store-paid-record' || b.dataset.jp === 'store-paid-not') { answerStorePaid(openId, b.dataset.jp === 'store-paid-record'); return; }
     if (b.dataset.jp === 'bnpl-apply' || b.dataset.jp === 'bnpl-same') { settleUnapplied(openId, b.dataset.link, b.dataset.jp === 'bnpl-apply'); return; }
     if (b.dataset.jp === 'pav-uncarry') { const j = byId(openId); if (j && mayEditInvoicing()) uncarry(j); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.

@@ -72,7 +72,11 @@ function buildReplyRequest(opts = {}) {
   if (!unpriced && order.price != null && order.price !== '') {
     facts.push(`Amount: ${order.price}${opts.currency ? ' ' + opts.currency : ''}`);
   }
-  if (!unpriced && order.paidAmount != null && order.price != null) {
+  // Paid at the store, amount unknown: the draft must not ask for it.
+  const Pay = (typeof globalThis !== 'undefined' && globalThis.KhaytOrderPayment) || (typeof require === 'function' ? require('./order-payment.js') : null);
+  const storePaid = !!(Pay && Pay.storePaidWaits(order));
+  if (storePaid) facts.push('Payment: the online store says this order was paid. Do not ask for payment or state a balance.');
+  if (!unpriced && !storePaid && order.paidAmount != null && order.price != null) {
     const outstanding = (+order.price || 0) - (+order.paidAmount || 0);
     if (outstanding > 0) facts.push(`Outstanding balance: ${outstanding}${opts.currency ? ' ' + opts.currency : ''}`);
   }

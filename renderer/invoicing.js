@@ -205,6 +205,15 @@ function refuseWithoutPrice(order, { quiet = false } = {}) {
   if (!quiet && typeof toast === 'function') toast(priceNeededText(order, needed), 'warning', 9000);
   return true;
 }
+
+/** Paid at the store, amount unknown (lib/order-payment.js storePaidWaits): nothing asks for the money. */
+function refuseStorePaid(order) {
+  if (typeof KhaytOrderPayment === 'undefined' || !KhaytOrderPayment.storePaidWaits(order)) return false;
+  toast(storePaidHint(order), 'warning', 9000);
+  return true;
+}
+const storePaidHint = (order) => t(order.storePaidReserved === true ? 'store.reserved_hint' : 'store.paid_hint');
+
 function priceNeededText(order, needed) {
   const project = order.project || jobRef(order);
   return needed.parts.length ? t('job.price_to_set', { project, parts: needed.parts.join(', ') }) : t('job.price_to_set_bare', { project });
@@ -834,7 +843,7 @@ async function sendPaymentReminder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return false;
   sendPaymentReminder.lastBlocked = false;
-  if (refuseWithoutPrice(order)) return false;
+  if (refuseWithoutPrice(order) || refuseStorePaid(order)) return false;
   const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const channel = R ? R.reminderChannel(settings, client) : (client?.phone ? 'whatsapp' : 'none');
@@ -2161,6 +2170,8 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     exportInvoicePDF,
     refuseInvoiceWithoutNumber,
     refuseWithoutPrice,
+    refuseStorePaid,
+    storePaidHint,
     priceNeededText,
     shareInvoiceWhatsApp,
     sendStatusWhatsApp,

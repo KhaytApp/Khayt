@@ -1474,6 +1474,9 @@ function openShipModal(orderId) {
    ============================================================ */
 function paymentBadge(o) {
   const s = payStatus(o);
+  if (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.storePaidWaits(o)) {
+    return `<span class="badge pay-unpaid">${escapeHtml(t(o.storePaidReserved === true ? 'pay.store_reserved' : 'pay.store_unknown'))}</span>`;
+  }
   return `<span class="badge pay-${s}">${escapeHtml(t('pay.' + s))}</span>`;
 }
 
@@ -3863,6 +3866,8 @@ async function splitOrderAcrossMachines(orderId) {
       ...(order.currency ? { currency: order.currency } : {}),
       ...(order.fxRate != null ? { fxRate: order.fxRate } : {}),
       paidAmount: subPaid,
+      // Paid at the store, amount unknown: each part still waits for that answer.
+      ...(order.storePaidUnknown === true && !(+order.paidAmount > 0) ? { storePaidUnknown: true, ...(order.storePaidReserved === true ? { storePaidReserved: true } : {}) } : {}),
       paymentStatus: KhaytSplitOrder.paymentStatusFor(subPrice, subPaid),
       // CARRIED, not issued: numbered from the tax sequence only when it is first printed or sent
       // (lib/invoice-reversal.js ensureCreditNoteNumber), so no gap is left for a paper never issued.

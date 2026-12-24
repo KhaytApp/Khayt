@@ -7524,6 +7524,10 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
   and questioned afterwards, which is what the Windows and Linux app has always
   done. A camera that redirects now reads as a camera that refused.
 
+### Before you update
+
+- Orders from your online store that were already paid now arrive as paid, with the amount the store received. Orders you imported earlier aren't changed. If one was paid at the store and Khayt still shows it as unpaid, record its payment, so Khayt doesn't ask the customer for the money again.
+
 ## [4.17.0] - 2026-12-23
 
 ### Before you update

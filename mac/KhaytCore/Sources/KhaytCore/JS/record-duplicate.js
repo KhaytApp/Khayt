@@ -54,6 +54,70 @@
   /** What was written about the job. Carried: it is part of the work, not of its history. */
   const JOB_NOTES = ['notes', 'internalNotes', 'invoiceNotes'];
 
+  // What Khayt wrote in `internalNotes` about THIS order's payment at the store, one sentence a line, in any
+  // of the nine languages (the Mac's two, the desktop's three; {products} is names). A copy was not paid
+  // there. test/store-note.test.js holds the desktop's to the language files.
+  const STORE_NOTES = [
+    // mac.online_no_price
+    "No price is known for {products}. Type the job’s price.",
+    "لا يوجد سعر معروف لـ {products}. اكتب سعر الطلب.",
+    "Für {products} ist kein Preis bekannt. Geben Sie den Preis des Auftrags ein.",
+    "No se conoce ningún precio para {products}. Escriba el precio del trabajo.",
+    "Aucun prix n’est connu pour {products}. Saisissez le prix de la commande.",
+    "{products} の価格がわかりません。ジョブの価格を入力してください。",
+    "Não há preço conhecido para {products}. Digite o preço do trabalho.",
+    "{products} için bilinen bir fiyat yok. İşin fiyatını yazın.",
+    "{products} 没有已知价格。请输入该任务的价格。",
+    // mac.online_paid_unknown
+    "The store says this order was paid, but not how much. Record the payment once the price is set.",
+    "يقول المتجر إن هذا الطلب مدفوع، لكنه لم يذكر المبلغ. سجّل الدفعة بعد تحديد السعر.",
+    "Laut Shop ist diese Bestellung bezahlt, aber der Betrag fehlt. Erfassen Sie die Zahlung, sobald der Preis festgelegt ist.",
+    "La tienda indica que este pedido está pagado, pero no cuánto. Registre el pago cuando el precio esté definido.",
+    "La boutique indique que cette commande est payée, mais pas le montant. Enregistrez le paiement une fois le prix défini.",
+    "ストアではこの注文は支払い済みですが、金額が示されていません。価格を設定したら支払いを記録してください。",
+    "A loja informa que este pedido foi pago, mas não o valor. Registre o pagamento depois de definir o preço.",
+    "Mağaza bu siparişin ödendiğini bildiriyor ama tutarı belirtmiyor. Fiyat belirlenince ödemeyi kaydedin.",
+    "商店显示此订单已付款，但未说明金额。设定价格后，请记录付款。",
+    // store.partly_paid
+    "Partly paid at the store. Check there how much was paid, and record it here yourself.",
+    "مدفوع جزئيًا في المتجر. تحقّق هناك من المبلغ المدفوع وسجّله هنا بنفسك.",
+    "Im Shop teilweise bezahlt. Prüfen Sie dort, wie viel bezahlt wurde, und erfassen Sie es hier selbst.",
+    "Pagado en parte en la tienda. Comprueba allí cuánto se pagó y regístralo aquí a mano.",
+    "Payée en partie sur la boutique. Vérifiez-y le montant payé et enregistrez-le ici vous-même.",
+    "ストアで一部支払い済みです。支払額をストアで確認し、ここにご自身で記録してください。",
+    "Pago em parte na loja. Confira lá quanto foi pago e registre aqui manualmente.",
+    "Mağazada kısmen ödendi. Ne kadar ödendiğini orada kontrol edip buraya kendiniz kaydedin.",
+    "在商店已部分付款。请在商店核对已付金额，并自行在此记录。",
+    // store.refunded
+    "Refunded at the store, in full or in part. Check the order there before you start it.",
+    "أُعيد المبلغ في المتجر كليًا أو جزئيًا. تحقّق من الطلب هناك قبل أن تبدأ به.",
+    "Im Shop ganz oder teilweise erstattet. Prüfen Sie die Bestellung dort, bevor Sie damit beginnen.",
+    "Reembolsado en la tienda, en todo o en parte. Revisa allí el pedido antes de empezarlo.",
+    "Remboursée sur la boutique, en tout ou en partie. Vérifiez-y la commande avant de la commencer.",
+    "ストアで全額または一部が返金されています。始める前に、ストアで注文を確認してください。",
+    "Reembolsado na loja, no todo ou em parte. Confira o pedido lá antes de começar.",
+    "Mağazada tamamen ya da kısmen iade edildi. Başlamadan önce siparişi orada kontrol edin.",
+    "商店已全额或部分退款。开始制作前，请先在商店核对订单。",
+    // store.cancelled
+    "Cancelled at the store. Check the order there before you start it.",
+    "أُلغي في المتجر. تحقّق من الطلب هناك قبل أن تبدأ به.",
+    "Im Shop storniert. Prüfen Sie die Bestellung dort, bevor Sie damit beginnen.",
+    "Cancelado en la tienda. Revisa allí el pedido antes de empezarlo.",
+    "Annulée sur la boutique. Vérifiez-y la commande avant de la commencer.",
+    "ストアでキャンセルされています。始める前に、ストアで注文を確認してください。",
+    "Cancelado na loja. Confira o pedido lá antes de começar.",
+    "Mağazada iptal edildi. Başlamadan önce siparişi orada kontrol edin.",
+    "商店已取消此订单。开始制作前，请先在商店核对订单。",
+  ];
+  const STORE_NOTE = new RegExp('^\\s*(?:' + STORE_NOTES.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace('\\{products\\}', '.+')).join('|') + ')\\s*$');
+  /** The notes without those sentences; every other line, blank ones too, as it was. */
+  function withoutStoreNotes(notes) {
+    const lines = str(notes).split('\n');
+    const kept = lines.filter((l) => !STORE_NOTE.test(l));
+    return kept.length === lines.length ? str(notes) : kept.join('\n');
+  }
+
   /** One part, without the run it went through. */
   function freshPart(p) {
     const out = {};
@@ -78,6 +142,7 @@
       if (o[k] !== undefined && o[k] !== null && o[k] !== '') input[k] = clone(o[k]);
     }
     for (const k of JOB_NOTES) input[k] = str(o[k]);
+    input.internalNotes = withoutStoreNotes(input.internalNotes);
     input.project = str(o.project);
     input.parts = arrayOf(o.parts).filter(isObj).map(freshPart);
     const components = arrayOf(o.components).filter((c) => isObj(c) && c.consumableId);
@@ -262,7 +327,7 @@
     return out;
   }
 
-  const api = { PART_RUN_KEYS, PRODUCT_DROPPED, job, jobInput, refusal, markUncosted, liveClientId, product };
+  const api = { PART_RUN_KEYS, PRODUCT_DROPPED, STORE_NOTES, withoutStoreNotes, job, jobInput, refusal, markUncosted, liveClientId, product };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytRecordDuplicate = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

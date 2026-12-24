@@ -120,6 +120,10 @@
       const part = (order.parts || []).find((p) => !(Math.round(+p.printWeight || 0) >= 1));
       return { title: t('qpl.why_no_weight'), body: t('qpl.why_no_weight_body', { name: (part && part.name) || order.project || '—' }) };
     }
+    if (code === 'store_paid_unknown') {
+      const held = order.storePaidReserved === true;
+      return { title: t(held ? 'pay.store_reserved' : 'pay.store_unknown'), body: t(held ? 'store.reserved_hint' : 'store.paid_hint') };
+    }
     const known = ['not_set_up', 'not_a_quote', 'closed', 'paid', 'milestones', 'currency', 'tax', 'reference', 'no_parts', 'negative', 'too_many', 'amount'];
     const k = known.includes(code) ? code : 'amount';
     return { title: t('qpl.why_' + k), body: t('qpl.why_' + k + '_body') };

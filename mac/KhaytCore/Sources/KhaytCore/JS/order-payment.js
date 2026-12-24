@@ -188,7 +188,7 @@
    * that already performs those effects performs these without learning
    * anything new.
    */
-  function recordPayment(order, payment, ctx) {
+  function paymentRule(order, payment, ctx) {
     let p = payment || {};
     let excess = 0;        // kept as owed back (keepExcessAsOwedBack), written after every refusal has passed
     let excessKey = '';
@@ -532,6 +532,75 @@
     return excess > 0 ? { notices, effects, overpaid: overpaidAdded } : { notices, effects };
   }
 
+  function recordPayment(order, payment, ctx) {
+    const before = order ? numberOf(order.paidAmount) : 0;
+    const r = paymentRule(order, payment, ctx);
+    if (!order || !r || r.refused || r.ask) return r;
+    // Money on the job answers "paid at the store, amount unknown", and a figure somebody typed is no
+    // longer the one worked out from the store's lines.
+    if (numberOf(order.paidAmount) > 0) { delete order.storePaidUnknown; delete order.storePaidReserved; }
+    if (numberOf(order.paidAmount) !== before) delete order.storePaidFrom;
+    return r;
+  }
+
+  // ── PAID AT THE STORE, AMOUNT UNKNOWN (`storePaidUnknown`, Dev Hub Dec 24) ───
+  //
+  // A store order said "paid" and not how much, or that the money is held on the card and not collected
+  // (`storePaidReserved` beside it): KhaytWebstoreOrder.storePayment. Until a payment is
+  // recorded or the shop says it wasn't paid, no payment link and no reminder ask for the money.
+
+  /**
+   * What a store order says of its payment, written on the job made from it: recorded, flagged, or left
+   * alone (KhaytWebstoreOrder.storePayment decides). For a new import only, once the job has its price.
+   * Answers { action, effects }; the host saves, then runs the effects.
+   */
+  function applyStorePayment(order, payload, ctx) {
+    const W = global.KhaytWebstoreOrder || (typeof require === 'function' ? require('./webstore-order.js') : null);
+    const c = ctx || {};
+    const said = W && order ? W.storePayment(payload, order, c) : { action: 'none' };
+    if (said.action === 'record') {
+      const r = recordPayment(order, { amount: said.amount, method: 'other', paidAt: c.today || null }, c);
+      if (r && !r.refused && !r.ask && numberOf(order.paidAmount) > 0) {
+        if (said.from === 'lines') order.storePaidFrom = 'lines';
+        return { action: 'record', effects: r.effects || [] };
+      }
+      // Paid, and it can't be written: asked, never dropped.
+      order.storePaidUnknown = true;
+      return { action: 'flag', effects: [] };
+    }
+    if (said.action === 'flag') {
+      order.storePaidUnknown = true;
+      if (said.reason === 'reserved') order.storePaidReserved = true;
+    }
+    return { action: said.action, effects: [] };
+  }
+
+  /** Is this job still waiting for that answer? */
+  function storePaidWaits(order) {
+    return !!order && order.storePaidUnknown === true && !(numberOf(order.paidAmount) > 0)
+      && !order.voidedAt && !order.creditedAt && !['cancelled', 'split'].includes(order.status);
+  }
+
+  /**
+   * What the app offers to record as paid: all that is owed, once the job has a price; else null. Never
+   * recorded by itself. The host records it with recordPayment (method "other", today).
+   */
+  function storePaidOffer(order, ctx) {
+    if (!storePaidWaits(order)) return null;
+    const F = global.KhaytPartFromPrintFile || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
+    if (F && F.priceNeeded(order)) return null;
+    const { cap } = manualCap(order, ctx || {});
+    return cap > 0 ? cap : null;
+  }
+
+  /** The shop says the order wasn't paid at the store: the job is an ordinary unpaid one. */
+  function storeNotPaid(order) {
+    if (!storePaidWaits(order)) return { ok: false, effects: [] };
+    delete order.storePaidUnknown;
+    delete order.storePaidReserved;
+    return { ok: true, effects: [{ type: 'save' }, { type: 'render' }, { type: 'republish_portal' }] };
+  }
+
   /**
    * Undo a payment: the money was never received, or was recorded against the
    * wrong job.
@@ -605,6 +674,7 @@
     order.paymentMethod = null;
     order.paidAt = null;
     order.paymentStatus = 'unpaid';
+    delete order.storePaidFrom;
     // The plan's base is the cash the order held when the plan was made. That
     // is the cash being cleared, so it is cleared too — or the next collection
     // adds it back (`instalmentBase + collected`).
@@ -1794,7 +1864,7 @@
     return { removed, effects: [{ type: 'save' }, { type: 'render' }, { type: 'republish_portal' }] };   // owes more again
   }
 
-  const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, paymentDelta, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
+  const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, applyStorePayment, storePaidWaits, storePaidOffer, storeNotPaid, paymentDelta, paidAboveBill, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     overpaidReceipts, overpaidReceiptsGross, overpaidReversals, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
     logPaymentChange, paymentLogFor, lowerPaid, keepAboveBill, settleAboveBill, keepRepeatedAsk, answerAboveBill, aboveBillNow, planFloorOf, settingsAreTheShops, reverseKeptReceipt, correctionDay, resolvePaidAboveBill, minorDigitsOf };

@@ -595,6 +595,7 @@ async function openBnplModal(orderId) {
   // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
   if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
   if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
+  if (typeof refuseStorePaid === 'function' && refuseStorePaid(order)) return;
   // Nor for a phone job still waiting for its number: the link's reference would be its long id.
   if (typeof refuseInvoiceWithoutNumber === 'function' && await refuseInvoiceWithoutNumber(order)) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
@@ -2409,6 +2410,7 @@ function trackShipment(trackingNumber, carrier) {
       ${(Array.isArray(p.files) && p.files.length ? p.files : [p.file]).map(intakeFileLine).join('')}
       ${intakeChoiceNotes(p).map((line) => `<div style="font-size:var(--fs-meta, 12.5px);margin-top:4px;color:var(--text-muted);">${escapeHtml(line)}</div>`).join('')}
       ${intakeShelfLine(p)}
+      ${((said) => (said ? `<div role="note" style="font-size:var(--fs-meta, 12.5px);margin-top:4px;">⚠ ${escapeHtml(said)}</div>` : ''))(intakeStoreSaid(p))}
       <div style="display:flex;gap:8px;margin-top:10px;">
         <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t('intake.import'))}</button>
         <button class="btn ghost small" data-intake-dismiss="${escapeHtml(it.id)}">${escapeHtml(t('intake.dismiss'))}</button>
@@ -2737,6 +2739,14 @@ function trackShipment(trackingNumber, carrier) {
     return (sf.stockQty && typeof sf.stockQty === 'object') ? sf.stockQty : {};
   }
 
+  /** Partly paid, refunded or cancelled at the store: what the shop must look at, or ''. */
+  function intakeStoreSaid(p) {
+    const W = global.KhaytWebstoreOrder;
+    if (!W || (p && p.quote) || !W.platformOf(p)) return '';
+    const key = { partly_paid: 'store.partly_paid', refunded: 'store.refunded', cancelled: 'store.cancelled' }[W.paidState(p)];
+    return key ? t(key) : '';
+  }
+
   /** What the shelf would answer for a request, for its row: "2 off the
    *  shelf, 1 to print", or nothing when no line comes off the shelf. */
   function intakeShelfLine(p) {
@@ -3061,6 +3071,9 @@ function trackShipment(trackingNumber, carrier) {
     // matched products' parts the way a job from the catalogue does
     // (lib/store-order-job.js), as both webhook paths and the Mac's queue do.
     const storeJob = quotedPart ? null : intakeStoreJob(p, orderId);
+    const W = global.KhaytWebstoreOrder;
+    const fromStore = !quotedPart && !!W && !!W.platformOf(p);
+    const storeSaid = fromStore ? intakeStoreSaid(p) : '';
     const order = {
       id: orderId,
       ...(orderId !== jobNumber ? { jobNumber } : {}),
@@ -3077,7 +3090,7 @@ function trackShipment(trackingNumber, carrier) {
       paymentStatus: 'unpaid',
       paidAmount: 0,
       notes: notes,
-      internalNotes: automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`,
+      internalNotes: [automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`, storeSaid].filter(Boolean).join('\n'),
       // On a customer of its own, though its email or phone is a customer
       // already in the book: who it looks like, for the shop to Link or Keep
       // separate (openContactSuggestion). Never linked by the import.
@@ -3115,6 +3128,10 @@ function trackShipment(trackingNumber, carrier) {
       order.price = ask.price === null ? 0 : ask.price;
       priced = ask.price !== null;
       order.storeLines = order.storeLines.map((l, i) => (ask.unpriced.includes(i) ? { ...l, unpriced: true } : l));
+    } else if (fromStore && global.KhaytStoreOrderJob) {
+      // A store order with no line Khayt can read: what the store received is still its price.
+      const ask = global.KhaytStoreOrderJob.askingPrice({ lines: [] }, p, { settings }, () => 0);
+      if (ask.price !== null) { order.price = ask.price; priced = true; }
     }
     // THE BUYER SAW THE SHOP'S CURRENCY: put on a customer kept in another one, a job that says none is
     // read in the customer's, and 50 SAR became 50 USD (test/fixtures/job-currency-vectors.json, 'web').
@@ -3157,6 +3174,9 @@ function trackShipment(trackingNumber, carrier) {
     // Its price is the shop's (cost plus margin, or the catalogue's), so it
     // says so: unstamped, a customer who bills in EUR read it as EUR.
     stampJobCurrency(order);
+    // WHAT THE STORE SAYS OF THE PAYMENT, on the job before it is saved, so one import records it once.
+    const paid = fromStore && global.KhaytOrderPayment
+      ? global.KhaytOrderPayment.applyStorePayment(order, p, { settings, clients, orders: printLog, today: localDateStr(now) }) : { effects: [] };
     printLog.unshift(order);
     // ON DISK before the request is deleted. This used to delete first and
     // save 300 ms later: a crash or a failed write in between lost the request
@@ -3168,6 +3188,10 @@ function trackShipment(trackingNumber, carrier) {
     // and the request waits in the list, where Import finds the quote and only
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
+    // The payment's webhooks and the customer's page, as the Mac sends them. No receipt by mail (the store
+    // sent the buyer one), and nothing to the accounts for what is still a quote.
+    const later = paid.effects.filter((e) => ['webhook', 'order_webhook', 'republish_portal'].includes(e.type) || (e.type === 'accounting' && order.status !== 'quote'));
+    if (later.length && typeof runPaymentEffects === 'function') runPaymentEffects(order, later);
     // A sale, or an order for this shop's products, whose price waits: say which lines, now.
     if (!priced && (soldFromShelf || (storeJob && storeJob.parts.length)) && typeof priceNeededText === 'function') {
       toast(priceNeededText(order, global.KhaytPartFromPrintFile.priceNeeded(order)), 'warning', 9000);

@@ -9,6 +9,11 @@
  * `want.price`     KhaytStoreOrderJob.askingPrice(...).price, null when it waits for the shop
  * `want.payment`   KhaytWebstoreOrder.storePayment
  * `want.paid`, `want.owed`   on the job, after the payment is recorded with KhaytOrderPayment.recordPayment
+ * `want.marks`     the fields KhaytOrderPayment.applyStorePayment leaves on the job, beside the payment's own
+ *
+ * `answers`: a job already marked. `waits` storePaidWaits, `offer` storePaidOffer (what the app offers to
+ * record, null when it can't yet), and the marks left after `record` (recordPayment of that amount) and
+ * after `notPaid` (storeNotPaid). While it waits, no payment link and no reminder.
  */
 'use strict';
 const fs = require('node:fs');
@@ -81,6 +86,29 @@ const cases = [
   C('nor a request with no store at all', '', { paid: true, ...P('paid', 100, 'SAR') }, [L(100)], W('paid', 'hand_request', 100, nothing, 0, 100)),
 ];
 
+for (const c of cases) {
+  const p = c.want.payment;
+  c.want.marks = p.action === 'flag' ? { storePaidUnknown: true, ...(p.reason === 'reserved' ? { storePaidReserved: true } : {}) }
+    : p.from === 'lines' ? { storePaidFrom: 'lines' } : {};
+}
+
+const job = (x) => ({ id: 'J', status: 'pending', price: 100, paidAmount: 0, paymentStatus: 'unpaid', currency: 'SAR', storePaidUnknown: true, ...x });
+const A = (why, order, waits, offer, x = {}) => ({ why, settings: x.settings || none, order: job(order), want: { waits, offer, ...(offer ? { record: {} } : {}), ...(waits ? { notPaid: {} } : {}) } });
+const answers = [
+  A('paid at the store, amount unknown: all that is owed is offered', {}, true, 100),
+  A('a quote too', { status: 'quote' }, true, 100),
+  A('tax on top: the offer has the tax', {}, true, 115, { settings: onTop }),
+  A('reserved on the card', { storePaidReserved: true }, true, 100),
+  A('no price yet: nothing to offer, and still no link', { price: 0, priceToSet: true }, true, null),
+  A('a price of 0: nothing to offer', { price: 0 }, true, null),
+  A('a payment is recorded: it no longer waits', { paidAmount: 40, paymentStatus: 'partial' }, false, null),
+  A('voided', { voidedAt: '2026-12-20' }, false, null),
+  A('cancelled', { status: 'cancelled' }, false, null),
+  A('split: its parts wait, not it', { status: 'split' }, false, null),
+  A('not marked', { storePaidUnknown: undefined }, false, null),
+  A('a mark that is not true', { storePaidUnknown: 'yes' }, false, null),
+];
+
 const file = path.join(__dirname, '..', 'test', 'fixtures', 'store-payment-vectors.json');
-fs.writeFileSync(file, JSON.stringify({ products, cases }, null, 1) + '\n');
-console.log(`${cases.length} cases`);
+fs.writeFileSync(file, JSON.stringify({ products, cases, answers }, null, 1) + '\n');
+console.log(`${cases.length} cases, ${answers.length} answers`);

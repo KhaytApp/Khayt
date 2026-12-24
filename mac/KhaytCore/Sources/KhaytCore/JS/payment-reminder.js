@@ -79,6 +79,9 @@ function isReminderEligible(order, owed) {
   // Nothing is asked for before somebody has set the price (lib/part-from-print-file.js priceNeeded).
   const Parts = (typeof globalThis !== 'undefined' && globalThis.KhaytPartFromPrintFile) || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
   if (Parts && Parts.priceNeeded(order)) return false;
+  // Paid at the store, amount unknown: the customer isn't asked for money already paid.
+  const Pay = (typeof globalThis !== 'undefined' && globalThis.KhaytOrderPayment) || (typeof require === 'function' ? require('./order-payment.js') : null);
+  if (Pay && Pay.storePaidWaits(order)) return false;
   return (+owed || 0) > 0.005;
 }
 

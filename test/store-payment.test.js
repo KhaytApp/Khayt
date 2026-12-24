@@ -9,7 +9,7 @@ const W = require('../lib/webstore-order.js');
 const J = require('../lib/store-order-job.js');
 const P = require('../lib/order-payment.js');
 const M = require('../lib/order-money.js');
-const { products, cases } = require('./fixtures/store-payment-vectors.json');
+const { products, cases, answers } = require('./fixtures/store-payment-vectors.json');
 
 for (const c of cases) test(c.why, () => {
   const ctx = { settings: c.settings, clients: [], orders: [] };
@@ -25,4 +25,140 @@ for (const c of cases) test(c.why, () => {
   assert.equal(job.paidAmount, c.want.paid);
   if (c.want.owed !== null) assert.equal(+(M.orderGrossRaw(job, ctx) - job.paidAmount).toFixed(2), c.want.owed);
   if (pay.action === 'record') assert.equal(job.paymentStatus, 'paid');
+  // The same in one call, as the hosts make it.
+  const made = { id: 'J', status: 'quote', price: ask.price || 0, paidAmount: 0, paymentStatus: 'unpaid', currency: 'SAR', ...(ask.price === null ? { priceToSet: true } : {}) };
+  assert.equal(P.applyStorePayment(made, c.payload, { ...ctx, today: '2026-12-24' }).action, c.want.payment.action);
+  assert.equal(made.paidAmount, c.want.paid);
+  assert.deepEqual(marks(made), c.want.marks);
+});
+
+function marks(o) {
+  return Object.fromEntries(['storePaidUnknown', 'storePaidReserved', 'storePaidFrom'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+}
+
+const B = require('../lib/bnpl-requests.js');
+for (const a of answers) test('answer: ' + a.why, () => {
+  const ctx = { settings: a.settings, clients: [], orders: [], today: '2026-12-24' };
+  const fresh = () => JSON.parse(JSON.stringify(a.order));
+  assert.equal(P.storePaidWaits(fresh()), a.want.waits);
+  assert.equal(P.storePaidOffer(fresh(), ctx), a.want.offer);
+  assert.equal(B.asked(fresh(), 'SAR', ctx).refused === 'store_paid_unknown', a.want.waits);
+  if (a.want.record) {
+    const o = fresh();
+    assert.ok(!P.recordPayment(o, { amount: a.want.offer, method: 'other', paidAt: ctx.today }, ctx).refused);
+    assert.deepEqual(marks(o), a.want.record);
+    assert.equal(o.paymentStatus, 'paid');
+  }
+  const o = fresh();
+  const r = P.storeNotPaid(o);
+  assert.equal(r.ok, a.want.waits);
+  if (a.want.notPaid) { assert.deepEqual(marks(o), a.want.notPaid); assert.equal(o.paidAmount, 0); assert.equal(P.storePaidWaits(o), false); }
+});
+
+// ── the desktop's import, screens and copies ──────────────────────────────
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const D = require('../lib/record-duplicate.js');
+const CLOUD = { url: 'http://x', shopId: 'S', token: 't' };
+function shop(settings) {
+  const ran = [];
+  global.window = Object.assign(global.window || {}, { hubAPI: { cloudIntakeDelete: async () => ({ ok: true }) } });
+  Object.assign(global, { printLog: [], clients: [], products, inventory: [], consumables: [], settings: { ...settings },
+    saveAll() {}, toast() {}, switchTab() {}, flushSave: async () => true, uid: (p) => `${p}-1`, localDateStr: () => '2026-12-24',
+    nextQuoteSeq: () => '0001', t: (k, v) => k + (v ? JSON.stringify(v) : ''),
+    runPaymentEffects: (o, e) => ran.push(...e.map((x) => x.type)) });
+  require('../lib/quote-form-intake.js'); require('../lib/shelf-sale.js'); require('../renderer/currency.js');
+  return { ran, take: require('../renderer/integrations.js').importIntakeAsQuote };
+}
+const none = cases[0].settings;
+const from = (why) => cases.find((c) => c.why === why).payload;
+const item = (why) => ({ id: 'IN1', createdAt: '2026-12-24T08:00:00Z', payload: { title: 'Web order', name: 'Sara', contact: 'sara@example.com', ...from(why) } });
+
+test('import: a paid store order comes in paid, once, however often it is imported', async () => {
+  const s = shop(none);
+  assert.equal(await s.take(item('a store discount: 80 paid for lines of 100 is a job of 80, nothing owed'), CLOUD), true);
+  const o = global.printLog[0];
+  assert.deepEqual([o.price, o.paidAmount, o.paymentStatus, o.paymentMethod, o.paidAt, o.priceToSet], [80, 80, 'paid', 'other', '2026-12-24', undefined]);
+  assert.deepEqual(s.ran, ['webhook', 'order_webhook', 'republish_portal']);   // no receipt by mail, no accounts for a quote
+  await s.take(item('a store discount: 80 paid for lines of 100 is a job of 80, nothing owed'), CLOUD);
+  assert.equal(global.printLog.length, 1);
+  assert.equal(global.printLog[0].paidAmount, 80);
+  assert.equal(s.ran.length, 3);
+});
+
+test('import: received nothing for a paid order is free, not a price to set', async () => {
+  const s = shop(none);
+  await s.take(item('it received nothing for a paid order: free'), CLOUD);
+  assert.deepEqual([global.printLog[0].price, global.printLog[0].priceToSet, global.printLog[0].paidAmount], [0, undefined, 0]);
+});
+
+test('import: a store order with no line Khayt can read is priced at what the store received', async () => {
+  const s = shop(none);
+  const it = item('paid what the lines say'); it.payload = { ...it.payload, lines: [] };
+  await s.take(it, CLOUD);
+  assert.deepEqual([global.printLog[0].price, global.printLog[0].paidAmount, global.printLog[0].priceToSet], [100, 100, undefined]);
+});
+
+test('import: no amount is a mark and no payment; a line sum says so', async () => {
+  let s = shop(none);
+  await s.take(item('paid, no amount and no price'), CLOUD);
+  assert.deepEqual([global.printLog[0].storePaidUnknown, global.printLog[0].paidAmount, global.printLog[0].priceToSet], [true, 0, true]);
+  assert.deepEqual(s.ran, []);
+  s = shop(none);
+  await s.take(item('Medusa today: a state and a currency, no amount. The lines are added up'), CLOUD);
+  assert.deepEqual([global.printLog[0].storePaidFrom, global.printLog[0].paidAmount], ['lines', 100]);
+});
+
+test('import: partly paid, refunded and cancelled say so on the job, and record nothing', async () => {
+  for (const [why, key] of [['partly paid: the price stays, a person decides', 'store.partly_paid'], ['refunded', 'store.refunded'], ['cancelled', 'store.cancelled']]) {
+    const s = shop(none);
+    await s.take(item(why), CLOUD);
+    assert.ok(global.printLog[0].internalNotes.split('\n').includes(key), why);
+    assert.deepEqual([global.printLog[0].paidAmount, marks(global.printLog[0])], [0, {}]);
+  }
+});
+
+test('import: a save that did not land sends nothing', async () => {
+  const s = shop(none);
+  global.flushSave = async () => false;
+  await s.take(item('paid what the lines say'), CLOUD);
+  assert.deepEqual(s.ran, []);
+});
+
+test('import: a form that says it is paid, in any words, records nothing', async () => {
+  const s = shop(none);
+  await s.take({ id: 'IN2', payload: { title: 'Please', name: 'X', paid: true, paidTotal: 500, storePayment: { state: 'paid', received: 500, currency: 'SAR' } } }, CLOUD);
+  assert.deepEqual([global.printLog[0].paidAmount, marks(global.printLog[0])], [0, {}]);
+});
+
+test('a copy was not paid at the store: no mark, and none of the sentences', () => {
+  const LANGS = ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh'];
+  assert.equal(D.STORE_NOTES.length, 45);
+  for (const l of LANGS) {
+    const src = read(`renderer/locales/${l}.js`);
+    for (const k of ['store.partly_paid', 'store.refunded', 'store.cancelled']) {
+      const text = JSON.parse(new RegExp(`^  "${k.replace('.', '\\.')}": (".*"),?$`, 'm').exec(src)[1]);
+      assert.ok(D.STORE_NOTES.includes(text), `${l} ${k}: the language file and lib/record-duplicate.js differ`);
+    }
+  }
+  for (const s of D.STORE_NOTES) {
+    const line = s.replace('{products}', 'Vase (big), Dragon.');
+    assert.equal(D.withoutStoreNotes(`Call first\n\n${line}\n  own line`), 'Call first\n\n  own line');
+    assert.equal(D.withoutStoreNotes(line), '');
+  }
+  const own = 'The store says this order was paid, I checked.\n\n';
+  assert.equal(D.withoutStoreNotes(own), own);
+  const made = D.job({ id: 'J', price: 5, parts: [], storePaidUnknown: true, storePaidReserved: true, storePaidFrom: 'lines', internalNotes: `a\n${D.STORE_NOTES[9]}` });
+  assert.deepEqual(marks(made), {});
+  assert.equal(made.internalNotes, 'a');
+});
+
+test('the screens: the badge, the job page, the pay links and the reminder ask the shared rule', () => {
+  assert.match(read('renderer/order-flows.js'), /KhaytOrderPayment\.storePaidWaits\(o\)\) \{\n\s*return `<span class="badge pay-unpaid">/);
+  assert.match(read('renderer/order-flows.js'), /order\.storePaidUnknown === true && !\(\+order\.paidAmount > 0\) \? \{ storePaidUnknown: true/);
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /P\.storePaidOffer\(o, ctx\)/);
+  assert.match(jp, /P\.storeNotPaid\(o\)/);
+  assert.match(read('renderer/integrations.js'), /refuseStorePaid\(order\)\) return;/);
+  assert.match(read('renderer/invoicing.js'), /refuseWithoutPrice\(order\) \|\| refuseStorePaid\(order\)\) return false;/);
+  assert.match(read('renderer/quote-pay-link.js'), /code === 'store_paid_unknown'/);
 });

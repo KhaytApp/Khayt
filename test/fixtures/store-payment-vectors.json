@@ -47,7 +47,8 @@
      "from": "store"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -84,7 +85,8 @@
      "from": "store"
     },
     "paid": 80,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -121,7 +123,8 @@
      "from": "store"
     },
     "paid": 125,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -168,7 +171,8 @@
      "from": "store"
     },
     "paid": 92,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -206,7 +210,8 @@
      "from": "store"
     },
     "paid": 92,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -253,7 +258,8 @@
      "from": "store"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -289,7 +295,8 @@
      "from": "store"
     },
     "paid": 60,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -325,7 +332,8 @@
      "from": "store"
     },
     "paid": 30,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -360,7 +368,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -396,7 +405,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -442,7 +454,10 @@
      "from": "lines"
     },
     "paid": 115,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -478,7 +493,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -512,7 +530,10 @@
      "reason": "no_amount"
     },
     "paid": 0,
-    "owed": 40
+    "owed": 40,
+    "marks": {
+     "storePaidUnknown": true
+    }
    }
   },
   {
@@ -546,7 +567,10 @@
      "reason": "no_amount"
     },
     "paid": 0,
-    "owed": null
+    "owed": null,
+    "marks": {
+     "storePaidUnknown": true
+    }
    }
   },
   {
@@ -581,7 +605,10 @@
      "reason": "no_amount"
     },
     "paid": 0,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidUnknown": true
+    }
    }
   },
   {
@@ -617,7 +644,10 @@
      "reason": "currency"
     },
     "paid": 0,
-    "owed": null
+    "owed": null,
+    "marks": {
+     "storePaidUnknown": true
+    }
    }
   },
   {
@@ -653,7 +683,10 @@
      "reason": "currency"
     },
     "paid": 0,
-    "owed": 40
+    "owed": 40,
+    "marks": {
+     "storePaidUnknown": true
+    }
    }
   },
   {
@@ -688,7 +721,10 @@
      "reason": "currency"
     },
     "paid": 0,
-    "owed": null
+    "owed": null,
+    "marks": {
+     "storePaidUnknown": true
+    }
    }
   },
   {
@@ -723,7 +759,11 @@
      "reason": "reserved"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {
+     "storePaidUnknown": true,
+     "storePaidReserved": true
+    }
    }
   },
   {
@@ -758,7 +798,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -792,7 +833,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": null
+    "owed": null,
+    "marks": {}
    }
   },
   {
@@ -828,7 +870,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -863,7 +906,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -897,7 +941,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -932,7 +977,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -971,7 +1017,8 @@
      "from": "store"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {}
    }
   },
   {
@@ -1009,7 +1056,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -1043,7 +1093,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -1077,7 +1130,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -1111,7 +1167,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -1143,7 +1202,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1175,7 +1235,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1207,7 +1268,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1239,7 +1301,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1271,7 +1334,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1305,7 +1369,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -1339,7 +1406,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -1371,7 +1441,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1403,7 +1474,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1435,7 +1507,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1467,7 +1540,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1499,7 +1573,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1531,7 +1606,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1563,7 +1639,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1595,7 +1672,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1627,7 +1705,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1660,7 +1739,10 @@
      "from": "lines"
     },
     "paid": 100,
-    "owed": 0
+    "owed": 0,
+    "marks": {
+     "storePaidFrom": "lines"
+    }
    }
   },
   {
@@ -1690,7 +1772,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1720,7 +1803,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1752,7 +1836,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1788,7 +1873,8 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
    }
   },
   {
@@ -1823,7 +1909,284 @@
      "action": "none"
     },
     "paid": 0,
-    "owed": 100
+    "owed": 100,
+    "marks": {}
+   }
+  }
+ ],
+ "answers": [
+  {
+   "why": "paid at the store, amount unknown: all that is owed is offered",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true
+   },
+   "want": {
+    "waits": true,
+    "offer": 100,
+    "record": {},
+    "notPaid": {}
+   }
+  },
+  {
+   "why": "a quote too",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true
+   },
+   "want": {
+    "waits": true,
+    "offer": 100,
+    "record": {},
+    "notPaid": {}
+   }
+  },
+  {
+   "why": "tax on top: the offer has the tax",
+   "settings": {
+    "currency": "SAR",
+    "defaultMargin": 30,
+    "tax": {
+     "name": "Tax",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "t",
+       "label": "Tax",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true
+   },
+   "want": {
+    "waits": true,
+    "offer": 115,
+    "record": {},
+    "notPaid": {}
+   }
+  },
+  {
+   "why": "reserved on the card",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true,
+    "storePaidReserved": true
+   },
+   "want": {
+    "waits": true,
+    "offer": 100,
+    "record": {},
+    "notPaid": {}
+   }
+  },
+  {
+   "why": "no price yet: nothing to offer, and still no link",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true,
+    "priceToSet": true
+   },
+   "want": {
+    "waits": true,
+    "offer": null,
+    "notPaid": {}
+   }
+  },
+  {
+   "why": "a price of 0: nothing to offer",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 0,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true
+   },
+   "want": {
+    "waits": true,
+    "offer": null,
+    "notPaid": {}
+   }
+  },
+  {
+   "why": "a payment is recorded: it no longer waits",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 40,
+    "paymentStatus": "partial",
+    "currency": "SAR",
+    "storePaidUnknown": true
+   },
+   "want": {
+    "waits": false,
+    "offer": null
+   }
+  },
+  {
+   "why": "voided",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true,
+    "voidedAt": "2026-12-20"
+   },
+   "want": {
+    "waits": false,
+    "offer": null
+   }
+  },
+  {
+   "why": "cancelled",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "cancelled",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true
+   },
+   "want": {
+    "waits": false,
+    "offer": null
+   }
+  },
+  {
+   "why": "split: its parts wait, not it",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "split",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": true
+   },
+   "want": {
+    "waits": false,
+    "offer": null
+   }
+  },
+  {
+   "why": "not marked",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR"
+   },
+   "want": {
+    "waits": false,
+    "offer": null
+   }
+  },
+  {
+   "why": "a mark that is not true",
+   "settings": {
+    "currency": "SAR",
+    "enableVat": false,
+    "defaultMargin": 30
+   },
+   "order": {
+    "id": "J",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "currency": "SAR",
+    "storePaidUnknown": "yes"
+   },
+   "want": {
+    "waits": false,
+    "offer": null
    }
   }
  ]
