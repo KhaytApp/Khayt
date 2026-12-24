@@ -1,0 +1,1 @@
+- **Mac: printer care says "Overdue" as soon as a task is past its time.** It said "Due" beside "10 days over" until the task was half as long again past its interval. The order, the colors and the counts are unchanged.
