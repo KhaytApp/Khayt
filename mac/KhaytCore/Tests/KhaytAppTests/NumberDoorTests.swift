@@ -47,24 +47,6 @@ struct NumberDoorTests {
                  "pendingNumberAt": .string(at), "pendingNumberBy": .string("PC-1")].merging(more) { $1 })
     }
 
-    /// The desktop's `elsewhere` cases (store-paid-job-vectors.json), until that file is on main.
-    @Test("another computer has the job for a day, or while its clock runs ahead")
-    func heldElsewhere() throws {
-        let start = try #require(CameraUpload.date(Self.at))
-        func held(_ order: JSONValue, _ me: String?, _ hours: Double) -> Bool {
-            InvoiceNumberOwed.heldElsewhere(order, computer: me, now: start.addingTimeInterval(hours * 3600))
-        }
-        #expect(held(Self.waiting(), "PC-2", 1))
-        #expect(held(Self.waiting(), "PC-2", 23.99))
-        #expect(!held(Self.waiting(), "PC-2", 24), "a day later")
-        #expect(held(Self.waiting(), "PC-2", -24), "dated ahead")
-        #expect(!held(Self.waiting(), "PC-1", 1), "its own")
-        #expect(held(Self.waiting(), nil, 1), "this computer doesn't know its id")
-        #expect(!held(Self.waiting(["pendingNumberBy": .null]), "PC-2", 1), "names nobody")
-        #expect(!held(Self.waiting(["invoiceNumber": .string("INV-2026-0007")]), "PC-2", 1), "numbered meanwhile")
-        #expect(!held(Self.waiting(["pendingNumber": .null]), "PC-2", 1), "not marked")
-    }
-
     /// A quote another computer marked an hour ago.
     static func markedQuote() -> [String: JSONValue] {
         MacReviewFixesTests.quoteBook(extra: [

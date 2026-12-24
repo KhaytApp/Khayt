@@ -47,7 +47,7 @@ extension Shop {
         clients: [JSONValue], engine: KhaytEngine, computer: String? = nil, by: String? = nil,
         year: Int? = nil, now: Date = Date()
     ) async throws -> KhaytEngine.InvoiceNumbered {
-        if road.byItself, InvoiceNumberOwed.heldElsewhere(order, computer: computer, now: now) {
+        if road.byItself, NumberWait.heldElsewhere(order, computer: computer, nowMs: Self.nowMs(now)) {
             return KhaytEngine.InvoiceNumbered(order: order, settings: .object(settings), number: nil)
         }
         return try await engine.ensureInvoiceNumber(
