@@ -115,7 +115,7 @@ test('a project whose settings Bambu Studio would drop is not sliced there; its 
   assert.equal(s.ran.length, 0);
   assert.equal(keys(await s.slice({ send: true, modelPath: own, slicerPath: s.studio, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' })), 'sliced');
   assert.equal(keys(await s.slice({ send: true, modelPath: orcaMade, slicerPath: s.orca, jobPrinter: 'Bambu Lab P1S 0.4 nozzle' })), 'sliced');
-  assert.equal(keys(await s.slice({ send: true, modelPath: s.put('u1.stl', STL), slicerPath: s.orca, jobPrinter: 'Snapmaker U1 0.4 nozzle' })), 'sliced');
+  assert.equal(keys(await s.slice({ send: true, modelPath: s.put('u1.stl', STL), slicerPath: s.orca, jobPrinter: 'Snapmaker U1 0.4 nozzle', material: 'PLA' })), 'sliced');
   assert.equal(keys(await s.slice({ modelPath: s.put('q.stl', STL), slicerPath: s.orca })), 'sliced');
   assert.equal(s.ran.length, 4);
   // And one that comes out with another start code than its project has is not kept.

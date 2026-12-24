@@ -118,6 +118,18 @@
     };
   }
 
+  /**
+   * The nozzle size in Klipper's own settings (`configfile=settings`), or null: not there, or heads that
+   * differ. Somebody typed it once and nobody changes it with the nozzle, so it is a hint, never an answer.
+   */
+  const CONFIG_NOZZLE = '/printer/objects/query?configfile=settings';
+  function configNozzle(reply) {
+    const s = reply && reply.result && reply.result.status && reply.result.status.configfile && reply.result.status.configfile.settings;
+    if (!s || typeof s !== 'object') return null;
+    const sizes = new Set(Object.keys(s).filter((k) => HEAD.test(k)).map((k) => Number(s[k] && s[k].nozzle_diameter)).filter((n) => n > 0 && n <= 5));
+    return sizes.size === 1 ? [...sizes][0] : null;
+  }
+
   /** The object names a `discover` answer (or a bare sensor list) adds. */
   function extraNames(watched) {
     if (Array.isArray(watched)) return watched;
@@ -356,7 +368,7 @@
     };
   }
 
-  const api = { QUERY, CHAMBER, HEAD_FAN, HEAD, discover, queryWith, activeExtruder, readStatus, metadataPath,
+  const api = { QUERY, CHAMBER, HEAD_FAN, HEAD, CONFIG_NOZZLE, configNozzle, discover, queryWith, activeExtruder, readStatus, metadataPath,
                 slicerTotalSeconds };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytMoonraker = api;

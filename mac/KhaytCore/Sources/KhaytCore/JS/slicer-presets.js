@@ -340,7 +340,13 @@
       const packed = all.length ? [] : packs(io, roots);
       if (packed.length && packCarries(io, packed, name)) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       if (!all.length) return noPrinterProfile(name);
-      if (!size) return no('nozzle-unknown', { printer: name }, `Khayt doesn't know which nozzle "${name}" has, so it can't choose its profile. In Edit printer, pick the model that names the nozzle size, for example "0.4 nozzle".`);
+      if (!size) {
+        const unknown = no('nozzle-unknown', { printer: name }, `Khayt doesn't know which nozzle "${name}" has, so it can't choose its profile. In Edit printer, pick the model that names the nozzle size, for example "0.4 nozzle".`);
+        // The sizes this slicer has profiles for, 0.4 first, for the question that asks once. Only for
+        // the job's own printer: nothing keeps an answer about a printer a project names.
+        const sizes = Array.from(new Set(all.map((x) => x.size))).sort((a, b) => (b === 0.4) - (a === 0.4) || a - b);
+        return source === 'job' ? Object.assign(unknown, { ask: 'nozzle', sizes }) : unknown;
+      }
       const hit = all.find((x) => Math.abs(x.size - size) < 0.001);
       return hit ? { machine: hit.name, source } : noPrinterProfile(`${model} ${size} mm`);
     };
@@ -543,7 +549,7 @@
    * maker's and the person's own first, then the slicer's general ones. Each with the material and the two
    * temperatures it would print with, so nobody chooses blind; null is "the preset doesn't say". `cold`:
    * it would leave the bed cold on this plate, and the slice would be refused (bedStaysCold).
-   * @returns {Array<{ name, material, nozzle:number|null, bed:number|null, cold:boolean, general:boolean }>}
+   * @returns {Array<{ name, material, nozzle:number|null, bed:number|null, cold:boolean, fast:boolean, general:boolean }>}
    */
   function filamentChoices(rawIo, roots, machineName) {
     const io = cachedIo(rawIo);
@@ -558,7 +564,7 @@
       const p = /^fdm_|template/i.test(name) ? null : handPreset(io, roots, name, lineage, near);
       if (!p) continue;
       out.push({ name, material: String(asList(p.filament_type)[0] || 'PLA').trim(), nozzle: degrees(p.nozzle_temperature), bed: degrees(p[PLATES[plate]]),
-        cold: bedStaysCold(p, plate), general: fit(p, lineage) === 1 });
+        cold: bedStaysCold(p, plate), fast: specialWord(name) === 'fast', general: fit(p, lineage) === 1 });
     }
     return out.sort((a, b) => a.general - b.general || a.material.localeCompare(b.material) || a.name.localeCompare(b.name));
   }
@@ -568,6 +574,24 @@
     const LC = typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours;
     const job = LC ? LC.kind(material) : '';
     return !!job && (LC.kind(chosen) || String(chosen || '').trim().toUpperCase()) !== job;
+  }
+
+  /** One list per slot without a preset, from `choices` (filamentChoices). `differs`: the person has to say yes to it. */
+  function handLists(choices, missing) {
+    return (Array.isArray(missing) ? missing : []).map((m) => ({ slot: m.slot, material: m.material,
+      choices: choices.map((c) => Object.assign({}, c, { differs: handChoiceDiffers(m.material, c.material) })) }));
+  }
+
+  /**
+   * The materials a person may answer with when nobody names one: those this printer has a warm profile
+   * for, the usual ones first. A support material is no answer to what a part is printed in.
+   */
+  const USUAL = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU'];
+  function materialsOf(choices) {
+    const LC = typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours;
+    const kinds = (Array.isArray(choices) ? choices : []).filter((c) => !c.cold && specialWord(c.name) !== 'support').map((c) => (LC ? LC.kind(c.material) : '')).filter(Boolean);
+    const at = (k) => (USUAL.indexOf(k) < 0 ? USUAL.length : USUAL.indexOf(k));
+    return Array.from(new Set(kinds)).sort((a, b) => at(a) - at(b) || a.localeCompare(b));
   }
 
   /** A preset that names a template which isn't there, or can't be read: part of its values is unknown. */
@@ -797,7 +821,7 @@
     return !!printer && fits.indexOf(printer) < 0;
   }
 
-  const api = { specialWord, saysBrand, filamentChoices, handChoiceDiffers, PLATES, plateFor, modelOf, bedStaysCold, presetRoots, needsPresets, foreignProject, nozzleSize, printerFor, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
+  const api = { specialWord, saysBrand, filamentChoices, handLists, materialsOf, handChoiceDiffers, PLATES, plateFor, modelOf, bedStaysCold, presetRoots, needsPresets, foreignProject, nozzleSize, printerFor, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerPresets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

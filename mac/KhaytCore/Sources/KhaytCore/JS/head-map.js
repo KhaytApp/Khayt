@@ -229,7 +229,7 @@
     const byIndex = {};
     for (const f of Array.isArray(c.filaments) ? c.filaments : []) byIndex[f.index] = f;
     const wanted = problems.map((p) => byIndex[p.index]).filter(Boolean)
-      .map((f) => ({ colour: f.colour || '', material: LC().kind(f.type) || f.type || '' }));
+      .map((f) => Object.assign({ colour: f.colour || '', material: LC().kind(f.type) || f.type || '' }, f.assumed ? { n: f.index + 1 } : {}));
     const code = problems.some((p) => p.code === 'no-type') ? 'no-type'
       : problems.some((p) => p.code === 'no-head') ? 'no-head' : 'colour-far';
     return { ok: false, key: 'slicer.head_' + code.replace('-', '_'), wanted, heads };
@@ -246,7 +246,8 @@
     const sep = lang === 'ar' ? '، ' : (lang === 'zh' || lang === 'ja') ? '、' : ', ';
     const spool = (s) => {
       const colour = (CN && s.colour && CN.colourName(s.colour, lang)) || '';
-      return colour ? t('slicer.head_spool', { colour, material: s.material || '' }).trim() : (s.material || '');
+      // Nobody named its material: called by its number, never by a guess.
+      return colour ? t('slicer.head_spool', { colour, material: s.material || '' }).trim() : (s.material || (s.n ? t('scs.filament_n', { n: s.n }) : ''));
     };
     const wanted = v.wanted.map(spool).filter(Boolean).join(sep);
     const heads = v.heads.map((h) => t('slicer.head_in', { spool: spool(h), n: h.head })).join(sep);
@@ -284,7 +285,7 @@
    * heads: the Mac's SlicerRun.sliceInput, as one rule.
    *
    * The filaments: a foreign project's own (only those the plate uses); else
-   * one per used extruder, of the job's material (PLA when none), no colour.
+   * one per used extruder, of the job's material (nameless when none: never a guess), no colour.
    *
    * @param {{ plan:string, projectConfig?:object, settingsXml?:string|null,
    *           baseSettings:string, painted?:boolean,
@@ -297,8 +298,8 @@
    */
   /**
    * What a printer that reports no heads is sliced with: another printer's project says it itself, else
-   * the job does. [{ type, preset }] for choosePresets, or null when nobody says (the slicer's own last
-   * choice, as before). A project with several materials cannot be one preset: its type names them all,
+   * the job does. [{ type, preset }] for choosePresets, or null when nobody says: Slice & print then asks,
+   * and a quote goes by the slicer's own last choice and names it. A project with several materials cannot be one preset: its type names them all,
    * which no preset answers to.
    */
   function needWithoutHeads(input) {
@@ -308,15 +309,20 @@
       const used = usedFilaments(i.settingsXml || '');
       const fils = i.painted ? all : all.filter((f) => used.indexOf(f.index) >= 0);
       const types = Array.from(new Set(fils.map((f) => f.type.trim()).filter(Boolean)));
-      if (types.length) return [{ type: types.join(' + '), preset: types.length === 1 ? fils[0].preset : '' }];
+      if (types.length) return [Object.assign({ type: types.join(' + '), preset: types.length === 1 ? fils[0].preset : '' }, hand(i.byHand, 0))];
     }
     const own = typeof i.material === 'string' ? i.material.trim() : '';
-    return own ? [{ type: own, preset: '' }] : null;
+    return own ? [Object.assign({ type: own, preset: '' }, hand(i.byHand, 0))] : null;
+  }
+  /** The preset a person chose for this slot after a refusal ({ slot: name }, lib/slicer-presets.js handLists). */
+  function hand(byHand, slot) {
+    const name = byHand && typeof byHand === 'object' ? byHand[slot] : '';
+    return name && typeof name === 'string' ? { byHand: name } : {};
   }
   /**
    * The filaments a slice prints with, as forSlice reads them: a foreign
    * project's own (only those the plate uses), else one per used extruder of
-   * the job's material (PLA when none), no colour. Then the job's saved
+   * the job's material (nameless when none: never a guess), no colour. Then the job's saved
    * substitutes (`order.filamentSubstitutes`, "Use for this job too") stand
    * in as the filaments' own, so the next send maps them by themselves.
    */
@@ -330,7 +336,7 @@
     }
     if (!filaments.length) {
       const used = i.settingsXml == null ? [0] : usedFilaments(i.settingsXml);
-      filaments = used.map((n) => Object.assign({ index: n, type: i.material || 'PLA', colour: '', preset: '' }, i.material ? {} : { assumed: true }));
+      filaments = used.map((n) => Object.assign({ index: n, type: i.material || '', colour: '', preset: '' }, i.material ? {} : { assumed: true }));
     }
     return applySubstitutes(filaments, i.substitutes);
   }
@@ -435,7 +441,8 @@
         if (!Number.isInteger(head) || !h || taken[head]) return { ok: false, verdict: c.verdict && !c.verdict.ok ? c.verdict : verdict(null, { filaments, loaded }) };
         taken[head] = true;
         assign.push({ index: f.index, head, deltaE: null });
-        if (answered[f.index]) substituted.push({ index: f.index, head, from: f.original || { type: f.type, colour: f.colour }, to: { material: h.material || '', colour: h.hex } });
+        // A filament nobody named has nothing to be a substitute for.
+        if (answered[f.index] && !f.assumed) substituted.push({ index: f.index, head, from: f.original || { type: f.type, colour: f.colour }, to: { material: h.material || '', colour: h.hex } });
       }
       const moves = assign.some((a) => a.index !== a.head);
       if (painted && moves) return { ok: false, verdict: verdict(c.map, { filaments, loaded, painted: true }) };
@@ -450,8 +457,10 @@
     const want = { filaments: per.map((n, head) => {
       if (n === null || !byIndex[n]) return null;
       // A substitute is sliced as the head holds it: the loaded material's preset.
-      if (subAt[head]) return { type: subAt[head].to.material || byIndex[n].type, preset: '' };
-      return { type: byIndex[n].type, preset: byIndex[n].preset };
+      if (subAt[head]) return Object.assign({ type: subAt[head].to.material || byIndex[n].type, preset: '' }, hand(i.byHand, head));
+      // Nobody named it: it prints as what its head holds (unsaid, above, asked when the head doesn't say).
+      const h = byIndex[n].type ? null : loaded.find((x) => x && x.slot === head);
+      return Object.assign({ type: byIndex[n].type || (h && h.material) || '', preset: byIndex[n].preset }, hand(i.byHand, head));
     }) };
     // What each head is said to hold: the filament's own colour (a substitute:
     // the head's), or, for a model that names none, the colour loaded there.

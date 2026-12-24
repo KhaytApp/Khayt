@@ -2152,6 +2152,7 @@
      "nozzle": 250,
      "bed": 100,
      "cold": false,
+     "fast": false,
      "general": false
     },
     {
@@ -2160,6 +2161,7 @@
      "nozzle": 220,
      "bed": 60,
      "cold": false,
+     "fast": false,
      "general": false
     },
     {
@@ -2168,6 +2170,7 @@
      "nozzle": 230,
      "bed": 70,
      "cold": false,
+     "fast": false,
      "general": true
     }
    ]
@@ -2211,6 +2214,7 @@
      "nozzle": 230,
      "bed": 0,
      "cold": true,
+     "fast": false,
      "general": false
     }
    ]
@@ -2242,6 +2246,7 @@
      "nozzle": null,
      "bed": null,
      "cold": false,
+     "fast": false,
      "general": false
     }
    ]

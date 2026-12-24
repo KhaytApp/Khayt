@@ -60,7 +60,7 @@ test('runSlice says each failure as parts, keeps the English, and a timeout is "
   assert.match(run, /const timedOut = !!result\.signal && Date\.now\(\) - startedAt >= SLICE_TIMEOUT_MS - 1000;/);
   assert.match(run, /timeout: SLICE_TIMEOUT_MS/);
   assert.match(run, /\{ key: 'slicer\.no_gcode' \}, f\.key \? \{ key: f\.key, params: f\.params \|\| \{\} \} : \{ text: f\.text \}/);
-  assert.match(main, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, params: r\.params, stop: true \};/, 'bareModelPresets passes the key on');
+  assert.match(main, /if \(!r\.ok\) return Object\.assign\(\{ error: r\.error, code: r\.code, key: r\.key, params: r\.params, stop: true \}, questionOf\(r\)\);/, 'bareModelPresets passes the key on');
 });
 
 test('the three slice toasts say it through sliceFailureText', () => {

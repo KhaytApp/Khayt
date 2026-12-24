@@ -805,7 +805,15 @@ function wireEvents() {
         : null;
       // The filament chosen in the calculator says which settings: a PETG quote isn't sliced as PLA.
       const spool = typeof inventory !== 'undefined' && Array.isArray(inventory) ? inventory.find((i) => i && i.id === ($('#filamentSelect') || {}).value) : null;
-      const r = await window.hubAPI.slice({ modelPath, slicerPath: sl.path, args: sl.args, densityGPerCm3: density, material: spool ? spool.material : undefined });
+      const Q = window.KhaytSliceQuestions;
+      let r, byHand;
+      for (;;) {
+        r = await window.hubAPI.slice({ modelPath, slicerPath: sl.path, args: sl.args, densityGPerCm3: density, material: spool ? spool.material : undefined, byHand });
+        const a = Q ? await Q.answer(r, { quote: true, file: modelPath.split(/[\\/]/).pop() }) : false;
+        if (a === null) return;
+        if (!a) break;
+        byHand = Object.assign({}, byHand, a.byHand);
+      }
       if (typeof offeredConvert === 'function' && await offeredConvert(r)) return;
       if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
       // No weight is no estimate: the old one stayed in its field beside the new time, and the
@@ -825,6 +833,8 @@ function wireEvents() {
           // A bare STL was sliced on the printer the shop last used in that slicer (#1778):
           // name it, because another printer or profile gives another weight and time.
           + (r.presets && r.presets.machine ? ' — ' + t('slicer.note_presets', r.presets) : '')
+          + (r.presets && r.presets.assumed ? ' — ' + t('slice.assumed', { material: r.presets.assumed }) : '')
+          + (Q && r.presets && Q.noteOf(r.presets.byHand) ? ' — ' + Q.noteOf(r.presets.byHand) : '')
           + (r.objectsUnsure ? ' — ' + t('sc.objects_unsure') + '. ' + t('sc.objects_unsure_hint') : '');
         note.style.display = 'block';
       }

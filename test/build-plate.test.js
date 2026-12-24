@@ -53,16 +53,16 @@ function shop(t, { machine = {}, model = null, filaments }) {
   const runSlice = new Function('require', 'fs', 'path', 'process', 'parseGcodeText', `${code}\nreturn runSlice;`)(
     req, fs, path, { platform: process.platform, env }, require('../lib/gcode-parse').parseGcodeText);
   const modelPath = put('a.stl', STL), slicerPath = put('bin/OrcaSlicer', '');
-  return async (heads, send, material) => {
+  return async (heads, send, material, byHand) => {
     ran = 0;
-    const r = await runSlice({ args: '', heads: heads || null, send, material, modelPath, slicerPath });
+    const r = await runSlice({ args: '', heads: heads || null, send, material, byHand, modelPath, slicerPath });
     let project = null;
     if (r.ok) {
       const z = openZip(fs.readFileSync(r.project));
       project = JSON.parse(z.file(z.entries.find((e) => /project_settings\.config$/.test(e.name)).name));
       fs.rmSync(r.outDir, { recursive: true, force: true });
     }
-    return { ok: r.ok, said: r.said, ran, project, verdict: r.verdict, error: r.error };
+    return Object.assign({ ok: r.ok, said: r.said, ran, project, verdict: r.verdict, error: r.error }, r.ask ? { ask: r.ask, askHeads: r.askHeads, materials: r.materials, lists: r.lists } : {}, r.ok ? { presets: r.presets } : {});
   };
 }
 const PLA = ['PLA @Acme', 'PLA', { cool_plate_temp: ['35'], hot_plate_temp: ['60'], textured_plate_temp: ['65'] }];
@@ -81,7 +81,7 @@ test('a bed that would stay cold is not sliced, for a quote or a send, and Khayt
   const cold = ['PETG @Acme', 'PETG', { hot_plate_temp: ['0'], textured_plate_temp: ['80'] }];
   const slice = shop(t, { filaments: [cold] });
   for (const send of [false, true]) {
-    const r = await slice(null, send);
+    const r = await slice(null, send, 'PETG');
     assert.deepEqual([r.ok, r.ran, r.said], [false, 0, [{ key: 'slicer.bed_cold', params: { plate: 'High Temp Plate', filament: 'PETG @Acme' } }]]);
   }
 });
@@ -126,7 +126,6 @@ test('each head gets the preset of its own material, never another\'s (up to 4.1
   for (const send of [true, false]) {
     const one = shop(t, { machine, filaments: [PLA, PETG] });
     assert.deepEqual((await one(null, send, 'PETG')).project.filament_settings_id, ['PETG @Acme']);
-    assert.deepEqual((await one(null, send, undefined)).project.filament_settings_id, ['PLA @Acme']);
     const no = await one(null, send, 'Moonstuff');
     assert.deepEqual([no.ok, no.ran, no.said[0].key, no.said[0].params.material], [false, 0, 'slicer.no_material_profile', 'Moonstuff']);
   }
@@ -135,4 +134,36 @@ test('each head gets the preset of its own material, never another\'s (up to 4.1
   assert.deepEqual([other.ok, other.ran, other.verdict.key], [false, 0, 'slicer.head_no_type']);
   const none = await shop(t, { machine, filaments: [PLA] })({ count: 4, loaded: loaded.slice(1), material: 'PETG' }, true);
   assert.deepEqual([none.ok, none.ran, none.said], [false, 0, [{ key: 'slicer.no_material_profile', params: { material: 'PETG', printer: 'Acme 1 0.4 nozzle' } }]]);
+});
+
+test('what nobody knows is asked: the material for a send, the settings after a refusal; a quote says what it assumed', async (t) => {
+  const machine = { default_filament_profile: ['PLA @Acme'] }, COLD = ['ABS @Acme', 'ABS', { cool_plate_temp: ['90'], hot_plate_temp: ['0'] }];
+  const slice = shop(t, { machine, filaments: [PLA, PETG, COLD] });
+  const none = await slice(null, true);
+  assert.deepEqual([none.ok, none.ran, none.ask, none.askHeads, none.materials, none.said[0].key], [false, 0, 'material', [], ['PLA', 'PETG'], 'slicer.material_unsaid_any']);
+  const quote = await slice(null, false);
+  assert.deepEqual([quote.ok, quote.presets.filament, quote.presets.assumed], [true, 'PLA @Acme', 'PLA']);
+  assert.equal((await slice(null, false, 'PETG')).presets.assumed, '', 'said by the spool: nothing assumed');
+  const head = await slice({ count: 1, loaded: [{ slot: 0, material: '', hex: '#FFFFFF' }] }, true);
+  assert.deepEqual([head.ran, head.ask, head.askHeads, head.materials], [0, 'material', [0], ['PLA', 'PETG']]);
+
+  // No profile for the job's material: the list, then the one chosen, and another material's only with a yes.
+  for (const send of [true, false]) {
+    const no = await slice(null, send, 'PETG-CF');
+    assert.deepEqual([no.ran, no.ask, no.lists.map((l) => [l.slot, l.material])], [0, 'filament', [[0, 'PETG-CF']]]);
+    assert.deepEqual(no.lists[0].choices.map((c) => [c.name, c.cold, c.differs, c.bed]), [['ABS @Acme', true, true, 0], ['PETG @Acme', false, true, 80], ['PLA @Acme', false, true, 60]]);
+    const unsure = await slice(null, send, 'PETG-CF', { 0: { name: 'PETG @Acme' } });
+    assert.deepEqual([unsure.ok, unsure.ran, unsure.ask], [false, 0, 'filament'], 'main asks for the yes too');
+    const yes = await slice(null, send, 'PETG-CF', { 0: { name: 'PETG @Acme', sure: true } });
+    assert.deepEqual([yes.ok, yes.project.filament_settings_id, yes.presets.byHand], [true, ['PETG @Acme'], ['PETG @Acme']], yes.error);
+    const cold = await slice(null, send, 'PETG-CF', { 0: { name: 'ABS @Acme', sure: true } });
+    assert.deepEqual([cold.ran, cold.said[0].key], [0, 'slicer.bed_cold'], 'the cold bed is checked whatever was chosen');
+    assert.equal((await slice(null, send, 'Moonstuff', { 0: { name: 'PLA @Acme' } })).ok, true, 'a material Khayt cannot read asks for no yes');
+    assert.equal((await slice(null, send, 'PETG-CF', { 0: { name: 'Gone', sure: true } })).ask, 'filament', 'gone since: asked again');
+  }
+  // Per head: only the head without one is asked about, and its answer stays on it.
+  const heads = { count: 2, loaded: [{ slot: 0, material: 'Moonstuff', hex: '#FFFFFF' }, { slot: 1, material: 'PLA', hex: '#000000' }] };
+  const one = await slice(heads, true, 'Moonstuff');
+  assert.deepEqual([one.ask, one.lists.map((l) => l.slot)], ['filament', [0]]);
+  assert.equal((await slice(heads, true, 'Moonstuff', { 0: { name: 'PETG @Acme' } })).project.filament_settings_id[0], 'PETG @Acme');
 });

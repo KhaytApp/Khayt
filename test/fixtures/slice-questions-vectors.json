@@ -1,0 +1,726 @@
+{
+ "nozzles": [
+  {
+   "why": "0.4 first, then by size",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.8 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.8 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.8"
+     ]
+    },
+    "app/profiles/Zed/machine/K1 0.2 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.2 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.2"
+     ]
+    },
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.4"
+     ]
+    },
+    "app/profiles/Zed/machine/K1 0.6 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.6 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.6"
+     ]
+    }
+   },
+   "from": {
+    "jobPrinter": "K1"
+   },
+   "want": [
+    0.4,
+    0.2,
+    0.6,
+    0.8
+   ]
+  },
+  {
+   "why": "a model without a 0.4",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.6 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.6 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.6"
+     ]
+    },
+    "app/profiles/Zed/machine/K1 0.5 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.5 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.5"
+     ]
+    }
+   },
+   "from": {
+    "jobPrinter": "K1"
+   },
+   "want": [
+    0.5,
+    0.6
+   ]
+  },
+  {
+   "why": "the size is known: no question",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.4"
+     ]
+    },
+    "app/profiles/Zed/machine/K1 0.6 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.6 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.6"
+     ]
+    }
+   },
+   "from": {
+    "jobPrinter": "K1",
+    "nozzle": 0.6
+   },
+   "want": null
+  },
+  {
+   "why": "two sizes that differ: a correction, no question",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.4"
+     ]
+    },
+    "app/profiles/Zed/machine/K1 0.6 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.6 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.6"
+     ]
+    }
+   },
+   "from": {
+    "jobPrinter": "K1",
+    "nozzleDiffers": [
+     0.4,
+     0.6
+    ]
+   },
+   "want": null
+  },
+  {
+   "why": "a printer only a project names: nothing to keep an answer on",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.4"
+     ]
+    },
+    "app/profiles/Zed/machine/K1 0.6 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.6 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.6"
+     ]
+    }
+   },
+   "from": {
+    "projectConfig": {
+     "printer_model": "K1"
+    }
+   },
+   "want": null
+  },
+  {
+   "why": "no profile of that model",
+   "files": {
+    "app/profiles/Zed/machine/K1 0.4 nozzle.json": {
+     "type": "machine",
+     "name": "K1 0.4 nozzle",
+     "printer_model": "K1",
+     "nozzle_diameter": [
+      "0.4"
+     ]
+    }
+   },
+   "from": {
+    "jobPrinter": "K2"
+   },
+   "want": null
+  }
+ ],
+ "materials": [
+  {
+   "why": "the usual ones first, each once",
+   "choices": [
+    {
+     "name": "b",
+     "material": "PA6-CF",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "c",
+     "material": "TPU",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "d",
+     "material": "PETG",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "e",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "f",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "g",
+     "material": "ASA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "h",
+     "material": "PCTG",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "want": [
+    "PLA",
+    "PETG",
+    "ASA",
+    "TPU",
+    "PA6-CF",
+    "PCTG"
+   ]
+  },
+  {
+   "why": "not one whose bed would stay cold",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "want": [
+    "PLA",
+    "PETG"
+   ]
+  },
+  {
+   "why": "a support material is no answer",
+   "choices": [
+    {
+     "name": "Zed Support For PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "want": [
+    "PETG"
+   ]
+  },
+  {
+   "why": "nor one Khayt can't read",
+   "choices": [
+    {
+     "name": "x",
+     "material": "Moonstuff",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "want": []
+  }
+ ],
+ "lists": [
+  {
+   "why": "another material needs a yes, the same one doesn't",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 0,
+     "material": "PETG"
+    }
+   ],
+   "differs": [
+    [
+     "Zed PLA",
+     "My ABS"
+    ]
+   ]
+  },
+  {
+   "why": "a material Khayt can't read: no yes to ask for",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 3,
+     "material": "Moonstuff"
+    }
+   ],
+   "differs": [
+    []
+   ]
+  },
+  {
+   "why": "one list per head",
+   "choices": [
+    {
+     "name": "Zed PLA",
+     "material": "PLA",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "Zed PETG",
+     "material": "PETG",
+     "nozzle": 255,
+     "bed": 80,
+     "cold": false,
+     "fast": false,
+     "general": false
+    },
+    {
+     "name": "My ABS",
+     "material": "ABS",
+     "nozzle": 220,
+     "bed": 60,
+     "cold": true,
+     "fast": false,
+     "general": false
+    }
+   ],
+   "missing": [
+    {
+     "slot": 1,
+     "material": "PETG-CF"
+    },
+    {
+     "slot": 3,
+     "material": "PLA Silk"
+    }
+   ],
+   "differs": [
+    [
+     "Zed PLA",
+     "Zed PETG",
+     "My ABS"
+    ],
+    [
+     "Zed PETG",
+     "My ABS"
+    ]
+   ]
+  }
+ ],
+ "needs": [
+  {
+   "why": "nobody named the material: what the head holds, never PLA",
+   "in": {
+    "plan": "stl",
+    "settingsXml": null,
+    "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+    "count": 1,
+    "loaded": [
+     {
+      "slot": 0,
+      "hex": "#FFFFFF",
+      "material": "PETG"
+     }
+    ]
+   },
+   "want": {
+    "heads": [
+     {
+      "type": "PETG",
+      "preset": ""
+     }
+    ]
+   }
+  },
+  {
+   "why": "nobody named it and another head is chosen: what that head holds, and no substitute",
+   "in": {
+    "plan": "stl",
+    "settingsXml": null,
+    "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+    "count": 2,
+    "loaded": [
+     {
+      "slot": 0,
+      "hex": "#FFFFFF",
+      "material": "PLA"
+     },
+     {
+      "slot": 1,
+      "hex": "#FFFFFF",
+      "material": "PETG"
+     }
+    ],
+    "chosen": {
+     "0": 1
+    }
+   },
+   "want": {
+    "heads": [
+     null,
+     {
+      "type": "PETG",
+      "preset": ""
+     }
+    ],
+    "substituted": 0
+   }
+  },
+  {
+   "why": "two of them on one head: no made-up name in the refusal",
+   "in": {
+    "plan": "add-config",
+    "settingsXml": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"2\"/></object></config>",
+    "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"2\"/></object></config>",
+    "count": 1,
+    "loaded": [
+     {
+      "slot": 0,
+      "hex": "#FFFFFF",
+      "material": "PETG"
+     }
+    ]
+   },
+   "want": {
+    "verdict": "slicer.head_no_head",
+    "wanted": [
+     {
+      "colour": "",
+      "material": "",
+      "n": 2
+     }
+    ]
+   }
+  },
+  {
+   "why": "a preset chosen by hand goes to its head only",
+   "in": {
+    "plan": "add-config",
+    "settingsXml": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"2\"/></object></config>",
+    "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/><metadata key=\"extruder\" value=\"2\"/></object></config>",
+    "count": 2,
+    "loaded": [
+     {
+      "slot": 0,
+      "hex": "#FFFFFF",
+      "material": ""
+     },
+     {
+      "slot": 1,
+      "hex": "#FFFFFF",
+      "material": ""
+     }
+    ],
+    "material": "Moonstuff",
+    "byHand": {
+     "1": "Zed PLA"
+    }
+   },
+   "want": {
+    "heads": [
+     {
+      "type": "Moonstuff",
+      "preset": ""
+     },
+     {
+      "type": "Moonstuff",
+      "preset": "",
+      "byHand": "Zed PLA"
+     }
+    ],
+    "substituted": 0
+   }
+  },
+  {
+   "why": "neither the job nor the head says: asked",
+   "in": {
+    "plan": "stl",
+    "settingsXml": null,
+    "baseSettings": "<config><object id=\"1\"><metadata key=\"extruder\" value=\"1\"/></object></config>",
+    "count": 1,
+    "loaded": [
+     {
+      "slot": 0,
+      "hex": "#FFFFFF",
+      "material": ""
+     }
+    ]
+   },
+   "want": {
+    "ask": "material"
+   }
+  }
+ ],
+ "without": [
+  {
+   "why": "a printer that reports no heads: the preset chosen by hand",
+   "in": {
+    "plan": "stl",
+    "material": "Moonstuff",
+    "byHand": {
+     "0": "Zed PLA"
+    }
+   },
+   "want": [
+    {
+     "type": "Moonstuff",
+     "preset": "",
+     "byHand": "Zed PLA"
+    }
+   ]
+  },
+  {
+   "why": "nobody says: null, and Slice & print asks",
+   "in": {
+    "plan": "stl"
+   },
+   "want": null
+  }
+ ],
+ "config": [
+  {
+   "why": "one head",
+   "reply": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "extruder": {
+         "nozzle_diameter": 0.6
+        },
+        "heater_bed": {}
+       }
+      }
+     }
+    }
+   },
+   "want": 0.6
+  },
+  {
+   "why": "four alike",
+   "reply": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "extruder": {
+         "nozzle_diameter": 0.4
+        },
+        "extruder1": {
+         "nozzle_diameter": 0.4
+        }
+       }
+      }
+     }
+    }
+   },
+   "want": 0.4
+  },
+  {
+   "why": "two that differ: no hint",
+   "reply": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "extruder": {
+         "nozzle_diameter": 0.4
+        },
+        "extruder1": {
+         "nozzle_diameter": 0.6
+        }
+       }
+      }
+     }
+    }
+   },
+   "want": null
+  },
+  {
+   "why": "none, or nonsense",
+   "reply": {
+    "result": {
+     "status": {
+      "configfile": {
+       "settings": {
+        "extruder": {
+         "nozzle_diameter": 40
+        }
+       }
+      }
+     }
+    }
+   },
+   "want": null
+  },
+  {
+   "why": "no settings in the answer",
+   "reply": {
+    "result": {}
+   },
+   "want": null
+  }
+ ]
+}

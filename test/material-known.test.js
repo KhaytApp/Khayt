@@ -27,5 +27,5 @@ test('the shipped catalogue names more materials than the names alone', () => {
 test('main: the slice, the heads and the sheet all go by the known material, and the question has its words', () => {
   assert.match(main, /async function runSlice\([^\n]*\n  material = knownMaterial\(material\);/);
   assert.equal((main.match(/material: knownMaterial\(material\)/g) || []).length, 2);
-  assert.match(main, /if \(heady && heady\.ask === 'material'\) \{[\s\S]{0,260}key: 'slicer\.material_unsaid'/);
+  assert.match(main, /heady\.ask === 'material'\) return Object\.assign\(\{ stop: true \}, askMaterial\(heady\.heads\)\)/);
 });
