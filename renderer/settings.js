@@ -2222,9 +2222,15 @@ function reportReplacedByOurs(conflicts) {
 /** The replaced edits already reported on this computer, the newest 1,000 (device only, never in the book). */
 const TOLD_REPLACED_KEY = 'khayt.replacedByOurs.v1';
 const toldReplaced = {
+  max: 10000,   // about 1 MB; with 1,000, a book with more was told the rest again at each start
+  known: null,   // read once: it is asked for every edit of a merge
   read() { try { const a = JSON.parse(localStorage.getItem(TOLD_REPLACED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
-  has(key) { return this.read().includes(key); },
-  add(keys) { try { localStorage.setItem(TOLD_REPLACED_KEY, JSON.stringify([...new Set(this.read().concat(keys))].slice(-1000))); } catch (e) { /* private mode */ } },
+  all() { return this.known || (this.known = new Set(this.read())); },
+  has(key) { return this.all().has(key); },
+  add(keys) {
+    for (const k of keys) { this.all().delete(k); this.all().add(k); }   // the newest last, so the oldest go first
+    try { const last = [...this.all()].slice(-this.max); this.known = new Set(last); localStorage.setItem(TOLD_REPLACED_KEY, JSON.stringify(last)); } catch (e) { /* private mode */ }
+  },
 };
 
 /** The same for a phone's copy main refused over the shop's Wi-Fi, each edit once on this computer. */

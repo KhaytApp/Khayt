@@ -352,24 +352,33 @@
     const snap = deps.buildSnapshot();
     if (!heldBack.size) return snap;
     const out = Object.assign({}, snap);
+    // One pass over each list, however many are held back: 2,000 models took a list of 2,000 apart 2,000 times.
+    const byColl = new Map(), undelete = new Set();
     for (const [k, h] of heldBack) {
       const coll = h.loss.collection;
-      const id = h.loss.recordId;
-      const rows = Array.isArray(out[coll]) ? out[coll] : [];
-      const at = rows.findIndex((x) => x && x.id === id);
-      out[coll] = at === -1 ? rows.concat([h.theirs]) : rows.map((x, i) => (i === at ? h.theirs : x));
+      if (!byColl.has(coll)) byColl.set(coll, new Map());
+      byColl.get(coll).set(h.loss.recordId, h.theirs);
       // A delete made on another device is in the cloud beside that copy: it stays.
-      if (!h.away && Array.isArray(out.tombstones)) out.tombstones = out.tombstones.filter((t) => !(t && t.collection + ':' + t.id === k));
+      if (!h.away) undelete.add(k);
     }
+    for (const [coll, theirs] of byColl) {
+      const rows = (Array.isArray(out[coll]) ? out[coll] : []).map((x) => {
+        if (!x || !theirs.has(x.id)) return x;
+        const t = theirs.get(x.id);
+        theirs.delete(x.id);   // the first of that id, as before
+        return t;
+      });
+      out[coll] = rows.concat([...theirs.values()]);
+    }
+    if (undelete.size && Array.isArray(out.tombstones)) out.tombstones = out.tombstones.filter((t) => !(t && undelete.has(t.collection + ':' + t.id)));
     return out;
   }
   /** The book without the records held back: the cloud does not have them, so they are not "synced". */
   function withoutHeldBack(snap) {
     if (!heldBack.size) return snap;
     const out = Object.assign({}, snap);
-    for (const h of heldBack.values()) {
-      const coll = h.loss.collection;
-      if (Array.isArray(out[coll])) out[coll] = out[coll].filter((x) => !(x && x.id === h.loss.recordId));
+    for (const coll of new Set([...heldBack.values()].map((h) => h.loss.collection))) {
+      if (Array.isArray(out[coll])) out[coll] = out[coll].filter((x) => !(x && heldBack.has(coll + ':' + x.id)));
     }
     return out;
   }
@@ -507,11 +516,12 @@
       if (losses.length) {
         at.putBack = null;   // from here a person may type while the copies are written; a later failure is `owed`
         const { on, answer } = await writeLosses(losses);
+        const lossOf = new Map(losses.map((l) => [l.record, l]));
         for (const c of merged.conflicts) {
           if (!isEdit(c)) continue;
           const k = c.collection + ':' + c.id;
           c.kept = on.has(k);
-          const loss = losses.find((l) => l.record === c.discarded);
+          const loss = lossOf.get(c.discarded);
           // Not written, or past what one file holds: next round. A row the host will never take is sent.
           const again = !c.kept && loss && (!answer || !answer.ok || answer.more > 0);
           if (c.own === true) { if (again) keepOurs(c, loss, merged, local, r.store); continue; }

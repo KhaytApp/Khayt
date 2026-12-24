@@ -102,13 +102,13 @@ function computer(server, start, { older = false } = {}) {
     edit(f) { now += 60000; f(pc.job()); save(); },
     kept: () => fs.readdirSync(pc.dir).flatMap((f) => Losses.parse(fs.readFileSync(path.join(pc.dir, f), 'utf8')).losses),
     /** Closed, updated from 4.17.0 and opened again: that version told and kept nothing of a tie. */
-    updated() { pc.ties417 = false; sync.stop(); pc.said.length = 0; g.localStorage.m = {}; for (const f of fs.readdirSync(pc.dir)) fs.rmSync(path.join(pc.dir, f)); pc.restart(); },
+    updated() { pc.ties417 = false; sync.stop(); pc.said.length = 0; g.localStorage.m = {}; g.toldReplaced.known = null; for (const f of fs.readdirSync(pc.dir)) fs.rmSync(path.join(pc.dir, f)); pc.restart(); },
     /** Closed and opened again; `forget`: its copy of what the cloud held is gone too. */
     /** Signed out and in again to the same shop, by the nth sign-in road in settings.js that does not pull by itself. */
     signInAgain(road) { const roads = [...src.matchAll(/^    (?:    )?if \(window\.KhaytCloudSync\) KhaytCloudSync\.configure\((.*)\);$/gm)].map((m) => m[1]);
       assert.equal(roads.length, 2, 'log in, join a team'); sync.stop(); S._resetIndex(); S.seedIndex(pc.book); backend = make(); sync.configure(vm.runInContext(roads[road], g)); },
     failMerge(on) { const I = g.KhaytCloudInbox; if (on) { pc.merge = I.merge; I.merge = () => { throw new Error('a record it cannot read'); }; } else I.merge = pc.merge; },
-    restart(forget) { S._resetIndex(); S.seedIndex(pc.book); if (forget) for (const f of fs.readdirSync(views)) fs.rmSync(path.join(views, f), { recursive: true }); backend = make();
+    restart(forget) { g.toldReplaced.known = null; S._resetIndex(); S.seedIndex(pc.book); if (forget) for (const f of fs.readdirSync(views)) fs.rmSync(path.join(views, f), { recursive: true }); backend = make();
       sync.configure(vm.runInContext('Object.assign(cloudSyncDeps(), { pullFirst: true })', g)); },
   });
   return pc;

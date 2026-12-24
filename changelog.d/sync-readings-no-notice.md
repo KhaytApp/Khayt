@@ -1,0 +1,2 @@
+- **After a sync, Khayt no longer says thousands of library models were replaced when only its own notes differ**, such as the colours it read from a file or whether it already looked for a photo. A change a person made is still kept and named.
+- Khayt remembers more of the replaced changes it already told you about, so a restart doesn't bring the same notices back, and a sync with many of them no longer freezes the app.
