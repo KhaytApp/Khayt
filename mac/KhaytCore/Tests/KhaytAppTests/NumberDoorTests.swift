@@ -5,7 +5,7 @@ import KhaytCore
 
 /// One door to an invoice number (`Shop.askForInvoiceNumber`): who comes through it, and who is
 /// turned away. A road that asks elsewhere can give a job two computers are looking at two numbers.
-struct NumberDoorTests {
+@MainActor struct NumberDoorTests {
 
     static let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

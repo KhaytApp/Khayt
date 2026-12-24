@@ -5,12 +5,12 @@ import KhaytCore
 
 /// Two computers see a customer accept one quote. Each marks and claims it, sends its book, and
 /// asks for the number only after that: the job gets one number, whoever is first to the cloud.
-struct NumberClaimTests {
+@MainActor struct NumberClaimTests {
     static let start = CameraUpload.date("2026-12-24T09:00:00.000Z")!
     static func at(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
 
     /// One computer: its book, and when its last completed send started.
-    struct Mac {
+    @MainActor struct Mac {
         let id: String
         var book: [String: JSONValue]
         var synced: Date?
