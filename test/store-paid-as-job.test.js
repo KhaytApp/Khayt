@@ -13,7 +13,7 @@ const P = require('../lib/order-payment.js');
 const A = require('../lib/accounting-push.js');
 const Lan = require('../lib/lan-rest.js');
 const { numbersOp } = require('../lib/main/invoice-numbers.js');
-const { comes, files, days, button, pays, asks, holds } = require('./fixtures/store-paid-job-vectors.json');
+const { comes, files, days, button, pays, asks, claims, meets, holds } = require('./fixtures/store-paid-job-vectors.json');
 const { products } = require('./fixtures/store-payment-vectors.json');
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -38,7 +38,13 @@ for (const c of pays) test(`a payment recorded: ${c.why}`, () => {
   if (c.want.filed) for (const e of c.want.numberBefore) assert.ok(!types.includes(e) || types.indexOf(e) > n, e);
   assert.equal(o.pendingNumber, c.want.filed && !o.invoiceNumber ? true : undefined);
 });
-for (const c of asks) test(`may ask for the number: ${c.why}`, () => assert.equal(N.mayAskNumber(clone(c.order), c.computer, c.now), c.want));
+for (const c of asks) test(`whose turn to ask for the number: ${c.why}`, () => assert.equal(N.numberTurn(clone(c.order), c.computer, c.now, c.sync), c.want));
+for (const c of claims) test(`a claim on the number: ${c.why}`, () => { const o = clone(c.order); N.claimNumber(o, c.computer, c.at); assert.deepEqual(o, clone({ ...c.order, ...c.want })); });
+for (const c of meets) test(`two copies of a waiting job: ${c.why}`, () => {
+  const log = [clone(c.merged)], got = N.keepWaits(log, [clone(c.ours)], [clone(c.theirs)]);
+  assert.deepEqual(log[0], clone(c.want));
+  assert.equal(got.marks.length + got.numbered.length, require('node:util').isDeepStrictEqual(clone(c.merged), clone(c.want)) ? 0 : 1);
+});
 for (const c of holds) test(`the accounts: ${c.why}`, () => {
   const o = clone(c.order);
   assert.equal(A.waitsForNumber(o, c.settings), c.want.waits);
@@ -69,14 +75,26 @@ test('a phone\'s payment over the shop\'s network: filed and numbered in the one
   assert.ok(Object.keys(r.emit.payload.settingsChanged).length, 'the window\'s counter moves with it');
   assert.ok(!r.emit.payload.effects.some((e) => e.type === 'number'));
   assert.deepEqual(cur.printLog[0], order, 'the book it was given is not touched');
+  assert.equal(o.paidAt, dayHere(order.intakeAt), 'the day the order came in, as the button records it');
 });
 
+test('a phone\'s payment that settles nothing at the store is today\'s', () => {
+  const day = (over, amount) => { const order = { ...clone(pays[0].order), ...over };
+    return Lan.orderPayment({ settings: { currency: 'SAR' }, clients: [], printLog: [order] }, order.id, { amount, method: 'cash' }, { today: '2026-12-24', nowMs: pays[0].now, actor: { device: 'd', role: 'owner' } }).store.printLog[0].paidAt; };
+  assert.equal(day({}, 40), '2026-12-24');
+  assert.equal(day({ storePaidReserved: true }, 100), '2026-12-24');
+  assert.equal(day({ storePaidUnknown: undefined }, 100), '2026-12-24');
+});
+
+/** The day it is on this computer at that moment. */
+function dayHere(at) { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function shop(settings, ran, said) {
   global.window = { hubAPI: { cloudIntakeDelete: async () => ({ ok: true }) } };
   Object.assign(global, { printLog: [], clients: [], products, inventory: [], consumables: [], settings: { currency: 'SAR', ...settings },
     saveAll() {}, toast: (m) => said.push(m), switchTab() {}, flushSave: async () => true, uid: (p) => `${p}-1`, localDateStr: () => '2026-12-24',
     nextQuoteSeq: () => '0001', t: (k) => k,
     ensureNumberOnDisk: async (id) => { const o = global.printLog.find((x) => x.id === id); o.invoiceNumber = 'INV-2026-0001'; ran.push('number'); },
+    sweepUnnumbered: async () => { for (const o of global.printLog) if (N.numberTurn(o, 'PC-1', Date.now(), { on: false }) === 'ask') await global.ensureNumberOnDisk(o.id); },
     runPaymentEffects: (o, e) => ran.push(...e.map((x) => x.type)) });
   require('../renderer/currency.js');
   return require('../renderer/integrations.js').importIntakeAsQuote;
@@ -108,7 +126,7 @@ test('import: an amount nobody knows, or a refund, stays a quote with no number'
 test('import: the payment carries the day the store took it, the job its own', async () => {
   await shop({}, [], [])(item({ state: 'paid', received: 100, currency: 'SAR', paidAt: '2026-12-20T10:00:00Z' }), CLOUD);
   const o = global.printLog[0];
-  assert.deepEqual([o.paidAt, o.date, o.quoteAcceptedAt], ['2026-12-20', '2026-12-24', '2026-12-24']);
+  assert.deepEqual([o.paidAt, o.date, o.quoteAcceptedAt], [dayHere('2026-12-20T10:00:00Z'), '2026-12-24', '2026-12-24']);
 });
 
 test('import: a save that fails, or a quit, never loses the number', async () => {
@@ -208,5 +226,19 @@ test('the window: what is saved first, then the number, then what goes out', asy
 
 test('the numbers and held invoices are looked at again every five minutes', () => {
   assert.match(src('renderer/app-boot.js'), /setInterval\(\(\) => \{\s*if \(typeof sweepUnnumbered[\s\S]{0,200}pushReleasedAccounting\(\);\s*\}, 5 \* 60 \* 1000\);/);
-  assert.match(src('renderer/invoicing.js'), /N\.mayAskNumber\(o, self, Date\.now\(\)\) && await ensureNumberOnDisk/);
+  assert.match(src('renderer/invoicing.js'), /N\.numberTurn\(o, self, Date\.now\(\), numberSync\(\)\)/);
+});
+
+test('a payment on what is still a quote says that it has to be approved', () => {
+  const flows = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer/order-flows.js'), 'utf8');
+  const at = flows.indexOf('function runPaymentEffects(');
+  const code = flows.slice(at, flows.indexOf('\n}\n', at) + 2);
+  const say = (order) => {
+    const said = [];
+    new Function('KhaytOrderNew', 'toast', 't', 'order', `${code}; runPaymentEffects(order, [{ type: 'toast_saved' }]);`)(require('../lib/order-new.js'), (m) => said.push(m), (k) => k, order);
+    return said;
+  };
+  assert.deepEqual(say({ status: 'quote', paidAmount: 40 }), ['pay.saved_still_quote']);
+  assert.deepEqual(say({ status: 'quote', paidAmount: 0 }), ['pay.saved']);
+  assert.deepEqual(say({ status: 'pending', paidAmount: 40 }), ['pay.saved']);
 });

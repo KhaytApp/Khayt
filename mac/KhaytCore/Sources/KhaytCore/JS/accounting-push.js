@@ -29,9 +29,23 @@
     return c && typeof c === 'object' ? c : {};
   }
 
+  const orderNew = () => global.KhaytOrderNew || (typeof require === 'function' ? require('./order-new.js') : null);
+
+  /**
+   * NO INVOICE, NOW OR LATER (Dev Hub Dec 24): a job that began as a quote, or on a phone, and was cancelled or split
+   * before it had a number. Neither held nor sent, or it would go under its quote's number. One with a number was
+   * invoiced and goes, as before; brought back, it goes or waits again.
+   */
+  function noInvoice(order, settings) {
+    const N = orderNew();
+    if (!N || !order || N.hasInvoiceNumber(order)) return false;
+    const split = order.status === 'split' && Array.isArray(order.splitInto) && order.splitInto.length > 0;
+    return (order.status === 'cancelled' || split) && (N.owedTo(order) != null || N.beganAsQuote(order, settings));
+  }
+
   /**
    * Is this order owed a push right now? `{ push, reason }`, `reason` one of
-   * `off`, `not_on_paid`, `not_paid`, `already_pushed`, `no_url`.
+   * `off`, `not_on_paid`, `not_paid`, `already_pushed`, `no_invoice`, `no_url`.
    *
    * The address test is the desktop's (`^https?://`) rather than https only:
    * the transports refuse plain http themselves and record that on the order,
@@ -45,6 +59,7 @@
     const o = order || {};
     if (o.paymentStatus !== 'paid') return { push: false, reason: 'not_paid' };
     if (o.accountingPushedAt) return { push: false, reason: 'already_pushed' };
+    if (noInvoice(o, settings)) return { push: false, reason: 'no_invoice' };
     if (!/^https?:\/\//i.test(String(cfg.webhookUrl || ''))) return { push: false, reason: 'no_url' };
     return { push: true, reason: '' };
   }
@@ -72,8 +87,8 @@
    * under a quote's number before this rule stays as it is.
    */
   function waitsForNumber(order, settings) {
-    const N = global.KhaytOrderNew || (typeof require === 'function' ? require('./order-new.js') : null);
-    if (!N || !order) return '';
+    const N = orderNew();
+    if (!N || !order || noInvoice(order, settings)) return '';
     if (N.awaitingApproval(order) && !N.hasInvoiceNumber(order)) return 'quote';
     return N.invoiceNumberOwed(order, settings) ? 'number' : '';
   }

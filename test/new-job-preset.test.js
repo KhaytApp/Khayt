@@ -38,7 +38,7 @@ function desk(printers, stored) {
     toast: (m) => said.push(m), confirmModal: async (m) => { said.push(m); return true; }, saveAll: () => { saves++; }, Date,
     localStorage: { getItem: (k) => (k in box ? box[k] : null), setItem: (k, v) => { box[k] = v; }, removeItem: (k) => { delete box[k]; } } });
   vm.runInContext(['newJobPresetRow', 'newJobRates', 'followNewJobPreset', 'renderPrinterPresets', 'rememberNewJobPreset', 'newJobPresetNews', 'newJobPresetsMerged', 'toggleNewJobPreset', 'updateDeletePresetBtn', 'applyPreset', 'deleteCurrentPreset'].map(fn).join('\n')
-    + `\nconst NEW_JOBS_KEY = 'khayt.newJobPreset'; let calcFollows = null; const RATE_FIELDS = ${JSON.stringify(FIELDS)};`, ctx);
+    + `\nconst NEW_JOBS_KEY = 'khayt.newJobPreset'; let calcFollows = null, shownPreset = ''; const typedRates = new Map(); const RATE_FIELDS = ${JSON.stringify(FIELDS)};`, ctx);
   return { ctx, el, box, said, saves: () => saves };
 }
 const rows = () => [{ id: 'A', name: 'Workshop', laborRate: 40 }, { id: 'B', name: 'Resin', laborRate: 60 }];
@@ -194,4 +194,47 @@ test('every road to a new job reads the mark', () => {
   assert.equal((inte.match(/printers: typeof printers !== 'undefined' \? printers : \[\]/g) || []).length, 3);
   assert.match(inte, /presets\.find\(\(x\) => x && x\.id === cfg\.presetId\)\) \|\| PR\.newJobPreset\(presets\)/);
   assert.match(src('renderer/settings.js'), /afterMerge: \(merged\) => \{[^}]*newJobPresetsMerged\(\);/);
+});
+
+/** The picking code of renderer/build.js, on fields of its own. */
+function calculator(printers) {
+  const el = {}, said = [];
+  const $ = (q) => (el[q] = el[q] || { value: '' });
+  const from = build.indexOf('function applyPreset(presetId) {'), to = build.indexOf('// Auto-fill the calculator', from);
+  const run = new Function('$', 'printers', 'settings', 'KhaytPrintRates', 'toast', 't', 'said',
+    `const RATE_FIELDS = ${build.match(/const RATE_FIELDS = (\[[^\]]*\]);/)[1]}; let calcFollows = null; const updateGrandTotal = () => {};
+     const updateDeletePresetBtn = () => { shownPreset = $('#printerPreset').value; };
+     ${build.slice(from, to)}
+     return { pick: (id) => { $('#printerPreset').value = id; pickPreset(id); updateDeletePresetBtn(); }, type: (k, v) => { $('#' + k).value = v; noteTypedRate(k, v); }, set: (k, v) => { $('#' + k).value = v; }, get: (k) => String($('#' + k).value), RATE_FIELDS };`);
+  const c = run($, printers, { currency: 'SAR' }, PR, (m, k, ms, o) => said.push(o), (k) => k, said);
+  return Object.assign(c, { said, all: () => [...c.RATE_FIELDS, 'printerModel', 'printerPreset'].map(c.get) });
+}
+
+test('picking a preset over a typed rate says so, and Undo brings back all of it', () => {
+  const c = calculator([{ id: 'A', name: 'Workshop', wearRate: 9, laborRate: 70 }, { id: 'B', name: 'Resin', laborRate: 60 }]);
+  c.pick('A');
+  assert.equal(c.said.length, 0, 'nothing typed yet');
+  c.type('laborRate', '85.5'); c.set('printerModel', 'My own name');
+  const before = c.all();
+  c.pick('B');
+  assert.equal(c.said.length, 1);
+  assert.equal(c.get('laborRate'), '60');
+  c.said[0].undo();
+  assert.deepEqual(c.all(), before);
+  c.pick('B');
+  assert.equal(c.said.length, 2, 'typed still, so said again');
+  c.pick('A');
+  assert.equal(c.said.length, 2, 'the typed one went with the pick before');
+});
+
+test('nothing typed is lost: no message', () => {
+  const rows = [{ id: 'A', name: 'Workshop', laborRate: 70 }, { id: 'B', name: 'Resin', laborRate: 60 }];
+  for (const f of [(c) => c.type('laborRate', '60.0'), (c) => c.type('laborRate', ' '), (c) => c.set('laborRate', '99'),
+    (c) => { c.type('laborRate', '99'); c.set('laborRate', '70'); }]) {   // typed, and since filled in from a part or a machine
+    const c = calculator(rows); c.pick('A'); f(c); c.pick('B');
+    assert.equal(c.said.length, 0, String(f));
+  }
+  const wire = src('renderer/wire-events.js');
+  assert.match(wire, /if \(e\.isTrusted\) noteTypedRate\(k, e\.target\.value\)/);
+  assert.match(wire, /if \(e\.target\.value\) pickPreset\(e\.target\.value\)/);
 });

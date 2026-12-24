@@ -72,8 +72,19 @@ async function allocateForNewJob(asQuote) {
 const _ensuring = new Map();
 /**
  * AT LAUNCH, and every few minutes (app-boot.js): every job whose ask for a number failed (marked
- * `pendingNumber`) is asked again, by the computer that marked it (lib/order-new.js mayAskNumber).
+ * `pendingNumber`) is asked again, by the computer whose turn it is (lib/order-new.js numberTurn).
  */
+/** Does this shop sync between computers, and when did the last completed sync start (renderer/settings.js onSynced)? */
+function numberSync() {
+  const c = settings.cloud || {};
+  let syncedAt = null;
+  try { syncedAt = localStorage.getItem(syncedAtKey()); } catch (e) { /* private mode: never confirmed */ }
+  return { on: !!(c.enabled && c.shopId), syncedAt };
+}
+/** A sync went through: ask for the numbers this computer claimed before it. */
+async function askClaimedNumbers() {
+  if ((typeof printLog !== 'undefined' ? printLog : []).some((o) => o && o.pendingNumber === true && o.pendingNumberClaim !== undefined)) await sweepUnnumbered();
+}
 async function sweepUnnumbered() {
   if (!hasMainNumbers()) return 0;
   const N = OrderNew();
@@ -83,7 +94,19 @@ async function sweepUnnumbered() {
   const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null && o.pendingNumber === true);
   let n = 0;
   const self = await adoptSelf();
-  for (const o of owed) { if (N.mayAskNumber(o, self, Date.now()) && await ensureNumberOnDisk(o.id)) n++; }
+  let changed = false;
+  const mine = [];
+  for (const o of owed) {
+    const turn = N.numberTurn(o, self, Date.now(), numberSync());
+    if (turn === 'ask') mine.push(o.id);
+    else if (turn) {
+      const at = new Date().toISOString();
+      if (turn === 'claim') N.claimNumber(o, self, at); else o.pendingNumberAt = at;
+      changed = true;
+    }
+  }
+  if (changed) saveAll();   // and synced: a claim is asked for after it (onSynced)
+  for (const id of mine) if (await ensureNumberOnDisk(id)) n++;
   return n;
 }
 /**
@@ -2181,7 +2204,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     sweepUnnumbered,
     knownComputer,
     allocateForNewJob,
-    ensureNumberOnDisk,
+    ensureNumberOnDisk, askClaimedNumbers,
     reprintCreditNote,
     sendCreditNote,
     ensureOrderInvoiceNumber, numberArrivedPhoneJobs, renderVoidedBlock,

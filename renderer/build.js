@@ -1641,6 +1641,7 @@ function toggleNewJobPreset(on) {
 function updateDeletePresetBtn() {
   const btn = $('#btnDeletePreset');
   const id = $('#printerPreset').value;
+  shownPreset = id;
   if (btn) btn.style.display = id ? 'inline-flex' : 'none';
   // The switch belongs to the preset chosen (Figma 419:152).
   const row = $('#newJobsRow');
@@ -1655,7 +1656,35 @@ function applyPreset(presetId) {
   // own price or Khayt's default, not what the field held before.
   const rates = KhaytPrintRates.ratesFor({ settings: (typeof settings !== 'undefined' && settings) || {}, preset: p });
   for (const k of RATE_FIELDS) $('#' + k).value = rates[k];
+  typedRates.clear();
   updateGrandTotal();
+}
+
+/** The rates typed since the last preset or opening, and the preset the list showed before a pick. */
+const typedRates = new Map();
+let shownPreset = '';
+function noteTypedRate(field, value) { typedRates.set(field, String(value)); }
+/**
+ * A PRESET CHOSEN IN THE LIST (Dev Hub Dec 24): it replaces every rate. When one the user typed goes with them,
+ * said, with Undo: all seven rates, the printer's name and the preset as they were. Nothing typed is lost: quiet.
+ */
+function pickPreset(presetId) {
+  const p = printers.find(x => x.id === presetId);
+  if (!p) return;
+  const el = (k) => $('#' + k);
+  const was = { rates: RATE_FIELDS.map((k) => [k, el(k).value]), name: $('#printerModel').value, preset: shownPreset, follows: calcFollows, typed: [...typedRates] };
+  applyPreset(presetId);
+  const lost = was.typed.some(([k, v]) => { const before = was.rates.find((r) => r[0] === k)[1]; return v.trim() !== '' && v === before && Number(v) !== Number(el(k).value); });
+  if (!lost) return;
+  toast(t('calc.typed_rates_replaced', { name: p.name }), 'info', 9000, { undo: () => {
+    for (const [k, v] of was.rates) el(k).value = v;
+    $('#printerModel').value = was.name;
+    $('#printerPreset').value = was.preset;
+    calcFollows = was.follows;
+    typedRates.clear(); for (const [k, v] of was.typed) typedRates.set(k, v);
+    updateDeletePresetBtn();
+    updateGrandTotal();
+  } });
 }
 
 // Auto-fill the calculator's printer fields from an assigned machine. A machine
@@ -2296,7 +2325,7 @@ function updateResinFieldsVisibility() {
     newJobPresetsMerged,
     toggleNewJobPreset,
     updateDeletePresetBtn,
-    applyPreset,
+    applyPreset, pickPreset, noteTypedRate, RATE_FIELDS,
     applyMachineToCalculator,
     saveCurrentAsPreset,
     deleteCurrentPreset,
