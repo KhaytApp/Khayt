@@ -2789,6 +2789,8 @@
   "calc.saved_in_currency": "Se guarda como {amount} ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "No hay tipo de cambio para {code} en Ajustes ▸ Moneda, así que este trabajo se guarda en {base}",
   "calc.no_part_cost": "Aún sin precio: no hay coste para {parts}. Edita cada una, revisa el peso, el tiempo de impresión y las tarifas, o escribe un precio.",
+  "calc.price_from_product": "Precio del producto",
+  "calc.price_from_product_clear": "Usar el precio calculado",
   "calc.client_ref_ph": "p.ej. PO-2024-001",
   "oe.internal_notes": "Notas internas (no visibles para el cliente)",
   "oe.internal_notes_ph": "p.ej. manejo especial, recordatorios para el operador…",

@@ -3064,7 +3064,7 @@ function trackShipment(trackingNumber, carrier) {
       const paid = J.orderPrice(storeJob.reading, p,
         { products: (typeof products !== 'undefined' && Array.isArray(products)) ? products : [], settings });
       if (paid !== null) order.price = paid;
-      else if (storeJob.parts.length) {
+      else if (storeJob.parts.length && !(global.KhaytPartFromPrintFile && global.KhaytPartFromPrintFile.bareMarked(storeJob.parts).some((x) => x && x.uncosted))) {
         order.price = intakeQuotePrice({ baseCost: storeJob.parts.reduce((s2, x) => s2 + (+x.baseCost || 0), 0) });
       }
     }

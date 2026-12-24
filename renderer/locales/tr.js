@@ -2789,6 +2789,8 @@
   "calc.saved_in_currency": "{amount} olarak kaydedilir ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "Ayarlar ▸ Para birimi'nde {code} kuru yok, bu iş {base} olarak kaydedilir",
   "calc.no_part_cost": "Henüz fiyat yok: maliyeti olmayan parçalar: {parts}. Her birini düzenleyip ağırlığı, baskı süresini ve ücretleri kontrol edin ya da bir fiyat yazın.",
+  "calc.price_from_product": "Fiyat üründen geldi",
+  "calc.price_from_product_clear": "Hesaplanan fiyatı kullan",
   "calc.client_ref_ph": "ör. PO-2024-001",
   "oe.internal_notes": "Dahili notlar (müşteriye gösterilmez)",
   "oe.internal_notes_ph": "ör. özel işlem, operatör hatırlatmaları…",

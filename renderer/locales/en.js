@@ -2790,6 +2790,8 @@
   "calc.saved_in_currency": "Saved as {amount} ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "No {code} rate in Settings ▸ Currency, so this job is saved in {base}",
   "calc.no_part_cost": "No price yet: there is no cost for {parts}. Edit each of them, check the weight, print time and rates, or type a price.",
+  "calc.price_from_product": "Price from the product",
+  "calc.price_from_product_clear": "Use the calculated price",
   "calc.client_ref_ph": "e.g. PO-2024-001",
   "oe.internal_notes": "Internal notes (not shown to customer)",
   "oe.internal_notes_ph": "e.g. special handling, operator reminders…",

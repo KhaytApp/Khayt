@@ -581,6 +581,14 @@ function shopOverheadPerHour() {
 
 function updateGrandTotal() {
   populateCalcCurrency();
+  // A price that came with a product says so, and can be cleared (inventory.js).
+  const productPrice = typeof catalogPriceActive === 'function' && catalogPriceActive();
+  const fromProductLine = $('#calcFromProductLine');
+  if (fromProductLine) {
+    fromProductLine.style.display = productPrice ? 'inline' : 'none';
+    const clear = $('#calcClearProductPrice');
+    if (clear) clear.onclick = () => { clearCatalogPrice(); updateGrandTotal(); };
+  }
   const snap = {
     spoolCost: $('#spoolCost').value, spoolWeight: $('#spoolWeight').value,
     printWeight: $('#printWeight').value, supportWeight: $('#supportWeight')?.value || 0,

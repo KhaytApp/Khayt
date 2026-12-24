@@ -104,7 +104,12 @@ function NewOrderRules() {
 }
 
 /** Is the cart a linked reprint at the shop's cost? (build.js shows its price as usual.) */
-function freeReprintInCart() { return !!pendingReprintMeta && pendingReprintMeta.cost === 'shop'; }
+function freeReprintInCart() { const m = reprintInCart(); return !!m && m.cost === 'shop'; }
+/** The reprint the cart is, or null: once every part of it is gone, the next job is not one. */
+function reprintInCart() {
+  const m = pendingReprintMeta;
+  return m && (!m.partIds.length || currentBuild.some(p => p && m.partIds.includes(p.id))) ? m : null;
+}
 
 let _loggingPrint = false;
 async function logPrint(asQuote = false) {
@@ -127,7 +132,7 @@ async function logPrintOnce(asQuote = false) {
   // alone. A typed price is the shop's own, 0 included.
   // A reprint the shop pays for has no price to get wrong: its part is saved
   // with no cost. As a quote it would be one with a price, so that one waits.
-  const free = pendingReprintMeta && pendingReprintMeta.cost === 'shop' && !asQuote;
+  const free = freeReprintInCart() && !asQuote;
   const noCost = free ? [] : uncostedInCart();
   if (noCost.length && String($('#priceOverride')?.value ?? '').trim() === '') {
     toast(t('calc.no_part_cost', { parts: noCost.join(', ') }), 'error', 9000);
@@ -192,7 +197,7 @@ async function logPrintOnce(asQuote = false) {
     tokens: { tracking: bytes(N.TOKEN_BYTES), quoteApproval: bytes(N.TOKEN_BYTES), id: bytes(4) },
     allocated,
   });
-  const reprint = pendingReprintMeta;
+  const reprint = reprintInCart();
   pendingReprintMeta = null;
   pendingCopyCarry = null;
   recordNewJob(entry, asQuote, {
@@ -3212,7 +3217,15 @@ function duplicateOrder(orderId) {
   updateGrandTotal(); // populates #calcCurrency options
   if ($('#calcCurrency')) $('#calcCurrency').value = order.currency || '';
   if (refused) toast(t('calc.no_part_cost', { parts: refused.parts.join(', ') }), 'warning', 9000);
+  else if (saidLabourOnly()) return;
   else toast(t('oe.duplicated'), 'success');
+}
+
+/** A copy at the cost of labour alone, as its original was sold: priced the same way, and said (Dev Hub, Dec 24). */
+function saidLabourOnly() {
+  const parts = KhaytPartFromPrintFile.labourOnlyParts({ parts: currentBuild });
+  if (parts.length) toast(t('js.labour_only', { parts: parts.join(', ') }), 'warning', 9000);
+  return parts.length > 0;
 }
 
 // Load an order's parts into the calculator as a NEW order, remembering the
@@ -3256,11 +3269,13 @@ function createLinkedReprint(original, reason, costMode) {
   currentBuildFromProductId = original.productId || null;
   currentClientId = original.clientId || null;
   currentExtraLines = (shop.extraLines || []).map(l => ({ ...l }));
+  if ($('#priceOverride')) $('#priceOverride').value = ''; // typed for the job before
   pendingReprintMeta = {
     of: original.id,
     reason: reason || 'manual',
     cost: costMode || 'billable',
     chain: original.reprintChain || original.id,
+    partIds: currentBuild.map(p => p.id),
   };
   switchTab('calculator-tab');
   if ($('#clientInput')) $('#clientInput').value = original.project || '';
@@ -3273,7 +3288,7 @@ function createLinkedReprint(original, reason, costMode) {
   const msg = reason === 'rma' ? (t('qc.rma_reprint_toast') || 'RMA reprint loaded — review and save')
     : (t('oe.reprint_toast') || 'Reprint loaded — review and save');
   if (uncosted.length && pendingReprintMeta.cost !== 'shop') toast(t('calc.no_part_cost', { parts: uncosted.join(', ') }), 'warning', 9000);
-  else toast(msg, 'success');
+  else if (pendingReprintMeta.cost === 'shop' || !saidLabourOnly()) toast(msg, 'success');
 }
 
 function reprintOrder(orderId) {

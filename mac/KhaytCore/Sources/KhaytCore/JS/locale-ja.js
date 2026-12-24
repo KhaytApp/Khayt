@@ -2789,6 +2789,8 @@
   "calc.saved_in_currency": "{amount} として保存されます（{code}、1 {code} = {rate} {base}）",
   "calc.no_rate_for_currency": "設定 ▸ 通貨 に {code} のレートがないため、このジョブは {base} で保存されます",
   "calc.no_part_cost": "価格はまだありません。{parts} の原価がありません。それぞれを編集して重量、印刷時間、単価を確認するか、価格を入力してください。",
+  "calc.price_from_product": "製品の価格",
+  "calc.price_from_product_clear": "計算した価格を使う",
   "calc.client_ref_ph": "例：PO-2024-001",
   "oe.internal_notes": "内部メモ（顧客には非表示）",
   "oe.internal_notes_ph": "例：特別な取り扱い、オペレーターへの注意…",

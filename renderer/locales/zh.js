@@ -2789,6 +2789,8 @@
   "calc.saved_in_currency": "保存为 {amount}（{code}，1 {code} = {rate} {base}）",
   "calc.no_rate_for_currency": "设置 ▸ 货币 中没有 {code} 的汇率，因此此作业以 {base} 保存",
   "calc.no_part_cost": "尚无价格：{parts} 没有成本。请逐一编辑，检查重量、打印时间和费率，或直接输入价格。",
+  "calc.price_from_product": "价格来自产品",
+  "calc.price_from_product_clear": "使用计算出的价格",
   "calc.client_ref_ph": "例如 PO-2024-001",
   "oe.internal_notes": "内部备注（客户不可见）",
   "oe.internal_notes_ph": "例如 特殊处理、操作员提醒…",

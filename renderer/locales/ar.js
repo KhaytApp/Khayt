@@ -2630,6 +2630,8 @@
   "calc.saved_in_currency": "يُحفظ بمبلغ {amount} ({code}، 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "لا يوجد سعر صرف لـ {code} في الإعدادات ← العملة، لذا يُحفظ هذا الطلب بـ {base}",
   "calc.no_part_cost": "لا يوجد سعر بعد: لا توجد تكلفة لـ {parts}. عدّل كل جزء منها وتحقق من الوزن ووقت الطباعة والأسعار، أو اكتب سعرًا.",
+  "calc.price_from_product": "السعر من المنتج",
+  "calc.price_from_product_clear": "استخدام السعر المحسوب",
   "calc.client_ref_ph": "مثال: PO-2024-001",
   "oe.internal_notes": "ملاحظات داخلية (لا تظهر للعميل)",
   "oe.internal_notes_ph": "مثال: تعليمات خاصة، تذكيرات…",

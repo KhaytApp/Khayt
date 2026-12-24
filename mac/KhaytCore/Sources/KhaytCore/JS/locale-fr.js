@@ -2789,6 +2789,8 @@
   "calc.saved_in_currency": "Enregistré à {amount} ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "Aucun taux pour {code} dans Réglages ▸ Devise : ce travail est enregistré en {base}",
   "calc.no_part_cost": "Pas encore de prix : aucun coût pour {parts}. Modifiez chacune, vérifiez le poids, le temps d’impression et les tarifs, ou saisissez un prix.",
+  "calc.price_from_product": "Prix du produit",
+  "calc.price_from_product_clear": "Utiliser le prix calculé",
   "calc.client_ref_ph": "ex. BC-2024-001",
   "oe.internal_notes": "Notes internes (non visibles par le client)",
   "oe.internal_notes_ph": "ex. manipulation spéciale, rappels pour l'opérateur…",

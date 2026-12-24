@@ -2790,6 +2790,8 @@
   "calc.saved_in_currency": "Salvo como {amount} ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "Não há taxa de câmbio para {code} em Configurações ▸ Moeda, então este trabalho é salvo em {base}",
   "calc.no_part_cost": "Ainda sem preço: não há custo para {parts}. Edite cada uma, confira o peso, o tempo de impressão e as taxas, ou digite um preço.",
+  "calc.price_from_product": "Preço do produto",
+  "calc.price_from_product_clear": "Usar o preço calculado",
   "calc.client_ref_ph": "ex.: PO-2024-001",
   "oe.internal_notes": "Observações internas (não aparecem para o cliente)",
   "oe.internal_notes_ph": "ex.: manuseio especial, lembretes para o operador…",

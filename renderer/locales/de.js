@@ -2789,6 +2789,8 @@
   "calc.saved_in_currency": "Gespeichert als {amount} ({code}, 1 {code} = {rate} {base})",
   "calc.no_rate_for_currency": "Kein Kurs für {code} unter Einstellungen ▸ Währung, daher wird dieser Auftrag in {base} gespeichert",
   "calc.no_part_cost": "Noch kein Preis: Für {parts} gibt es keine Kosten. Bearbeiten Sie diese Teile, prüfen Sie Gewicht, Druckzeit und Sätze, oder geben Sie einen Preis ein.",
+  "calc.price_from_product": "Preis aus dem Produkt",
+  "calc.price_from_product_clear": "Berechneten Preis verwenden",
   "calc.client_ref_ph": "z.B. PO-2024-001",
   "oe.internal_notes": "Interne Notizen (nicht für den Kunden sichtbar)",
   "oe.internal_notes_ph": "z.B. besondere Handhabung, Bedienerhinweise…",
