@@ -142,6 +142,22 @@ public enum PartFigures {
         return figures(p) == .noWeight && !rates.contains { $0 != "spoolCost" && real(p[$0]) != nil }
     }
 
+    /// A PRODUCT's (or a cart's) part with a weight and no price saved for its filament.
+    private static func noMaterialPrice(_ p: [String: JSONValue]) -> Bool {
+        !agreed(p) && (above0(p["printWeight"]) || above0(p["supportWeight"])) && real(p["spoolCost"]) == nil
+    }
+
+    /// The parts whose cost isn't known because their filament has no price, by name, for the
+    /// catalogue to say (`withoutMaterialPrice`).
+    public static func withoutMaterialPrice(_ parts: [JSONValue]) -> [String] { named(parts, where: noMaterialPrice) }
+
+    /// A part just costed from a PRODUCT that carries no cost (`bareMarked`): printed without either
+    /// figure, or a weight without a price for its filament. An agreed price needs neither.
+    public static func isBare(_ part: JSONValue) -> Bool {
+        guard let p = object(part), !agreed(p) else { return false }
+        return figures(p) == .none || noMaterialPrice(p)
+    }
+
     /// Why `original` can't be copied at a price; nil when it can.
     public static func copyRefusal(_ original: JSONValue, costed: [JSONValue]) -> Refusal? {
         repriceRefusal(.object(judged(original, costed)))
