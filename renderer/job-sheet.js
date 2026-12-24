@@ -386,8 +386,10 @@
     function drawLabourOnly() {
       const el = q('labourOnly');
       const parts = global.KhaytPartFromPrintFile ? global.KhaytPartFromPrintFile.labourOnlyParts(Object.assign({}, order, { parts: st.parts })) : [];
-      el.hidden = !parts.length;
-      el.textContent = parts.length ? t('js.labour_only', { parts: parts.join(', ') }) : '';
+      // A price still to be set comes first: nothing can be sent for this job until one is typed.
+      const needed = !isNew && global.KhaytPartFromPrintFile ? global.KhaytPartFromPrintFile.priceNeeded(order) : null;
+      el.hidden = !parts.length && !needed;
+      el.textContent = needed ? global.priceNeededText(order, needed) : parts.length ? t('js.labour_only', { parts: parts.join(', ') }) : '';
     }
 
     function drawParts() {

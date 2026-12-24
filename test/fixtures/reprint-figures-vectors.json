@@ -1,0 +1,637 @@
+{
+ "about": "lib/reprint.js create(original.id, [original], ctx): `cost` who pays, `price` one typed for it. want: `refused`, with nothing made or numbered, or the job's price, the parts whose cost is not known (`uncosted`) and each part's baseCost (null: none on the record). settings: `settings`, no inventory. carts: lib/part-from-print-file.js bareMarked(parts), a product's parts just costed. Written by scripts/write-reprint-figures-vectors.js; do not edit by hand.",
+ "settings": {
+  "currency": "SAR",
+  "defaultMargin": 30,
+  "invNumNext": 8,
+  "invNumYear": 2026
+ },
+ "reprints": [
+  {
+   "why": "every part has its figures: charged",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     }
+    ]
+   },
+   "cost": "billable",
+   "want": {
+    "price": 14.3,
+    "uncosted": [],
+    "costs": [
+     11
+    ]
+   }
+  },
+  {
+   "why": "a part with no figures: no price from the other alone",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     },
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1
+     }
+    ]
+   },
+   "cost": "billable",
+   "want": {
+    "refused": {
+     "reason": "parts_uncosted",
+     "parts": [
+      "Hook"
+     ]
+    }
+   }
+  },
+  {
+   "why": "a part with no figures but a labour rate: labour alone is no price",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     },
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1,
+      "laborRate": 90,
+      "prepTime": 0.25,
+      "postTime": 0.5
+     }
+    ]
+   },
+   "cost": "billable",
+   "want": {
+    "refused": {
+     "reason": "parts_uncosted",
+     "parts": [
+      "Hook"
+     ]
+    }
+   }
+  },
+  {
+   "why": "a part with no figures, sold at a cost of labour alone before: priced the same way again",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     },
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1,
+      "laborRate": 90,
+      "prepTime": 0.25,
+      "postTime": 0.5,
+      "baseCost": 67.5
+     }
+    ]
+   },
+   "cost": "billable",
+   "want": {
+    "price": 102.05,
+    "uncosted": [],
+    "costs": [
+     11,
+     67.5
+    ]
+   }
+  },
+  {
+   "why": "weight and time, but no rate to cost them by",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "cost": "billable",
+   "want": {
+    "refused": {
+     "reason": "parts_uncosted",
+     "parts": [
+      "Lantern"
+     ]
+    }
+   }
+  },
+  {
+   "why": "a part with an agreed price needs no figures",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     },
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1,
+      "agreedPrice": 15
+     }
+    ]
+   },
+   "cost": "billable",
+   "want": {
+    "price": 29.3,
+    "uncosted": [],
+    "costs": [
+     11,
+     0
+    ]
+   }
+  },
+  {
+   "why": "a typed price is the shop's own",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     },
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1
+     }
+    ]
+   },
+   "cost": "billable",
+   "price": 75,
+   "want": {
+    "price": 75,
+    "uncosted": [
+     "Hook"
+    ],
+    "costs": [
+     11,
+     null
+    ]
+   }
+  },
+  {
+   "why": "a typed 0 too",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1
+     }
+    ]
+   },
+   "cost": "billable",
+   "price": 0,
+   "want": {
+    "price": 0,
+    "uncosted": [
+     "Hook"
+    ],
+    "costs": [
+     null
+    ]
+   }
+  },
+  {
+   "why": "a blank price is none",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1
+     }
+    ]
+   },
+   "cost": "billable",
+   "price": "",
+   "want": {
+    "refused": {
+     "reason": "parts_uncosted",
+     "parts": [
+      "Hook"
+     ]
+    }
+   }
+  },
+  {
+   "why": "the shop pays: made, the part without a cost",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     },
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1
+     }
+    ]
+   },
+   "cost": "shop",
+   "want": {
+    "price": 0,
+    "uncosted": [
+     "Hook"
+    ],
+    "costs": [
+     11,
+     null
+    ]
+   }
+  },
+  {
+   "why": "the shop pays, a labour rate on the part: still without a cost",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1,
+      "laborRate": 90,
+      "prepTime": 0.25,
+      "postTime": 0.5
+     }
+    ]
+   },
+   "cost": "shop",
+   "want": {
+    "price": 0,
+    "uncosted": [
+     "Hook"
+    ],
+    "costs": [
+     null
+    ]
+   }
+  },
+  {
+   "why": "the shop pays: a typed price changes nothing",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     }
+    ]
+   },
+   "cost": "shop",
+   "price": 75,
+   "want": {
+    "price": 0,
+    "uncosted": [],
+    "costs": [
+     11
+    ]
+   }
+  },
+  {
+   "why": "a damaged part entry is no part",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": [
+     null,
+     {
+      "name": "Lantern",
+      "printFileId": "PF1",
+      "qty": 1,
+      "printWeight": 100,
+      "printTime": 2,
+      "spoolCost": 90,
+      "spoolWeight": 1000,
+      "wearRate": 1,
+      "powerDraw": 0,
+      "elecRate": 0,
+      "prepTime": 0,
+      "postTime": 0,
+      "laborRate": 0,
+      "failureRate": 0,
+      "baseCost": 11
+     },
+     {
+      "name": "Hook",
+      "printFileId": "PF2",
+      "qty": 1
+     }
+    ]
+   },
+   "cost": "billable",
+   "want": {
+    "refused": {
+     "reason": "parts_uncosted",
+     "parts": [
+      "Hook"
+     ]
+    }
+   }
+  },
+  {
+   "why": "a job without parts: as before, not refused",
+   "original": {
+    "id": "INV-2026-0007",
+    "project": "Lamp",
+    "status": "completed",
+    "price": 120,
+    "parts": []
+   },
+   "cost": "billable",
+   "want": {
+    "price": 0,
+    "uncosted": [],
+    "costs": []
+   }
+  }
+ ],
+ "carts": [
+  {
+   "why": "a product's parts, one without figures",
+   "parts": [
+    {
+     "name": "Lantern",
+     "printFileId": "PF1",
+     "qty": 1,
+     "printWeight": 100,
+     "printTime": 2,
+     "spoolCost": 90,
+     "spoolWeight": 1000,
+     "wearRate": 1,
+     "powerDraw": 0,
+     "elecRate": 0,
+     "prepTime": 0,
+     "postTime": 0,
+     "laborRate": 0,
+     "failureRate": 0,
+     "baseCost": 11,
+     "unitCost": 11
+    },
+    {
+     "name": "Hook",
+     "printFileId": "PF2",
+     "qty": 1,
+     "laborRate": 90,
+     "prepTime": 0.25,
+     "postTime": 0.5,
+     "baseCost": 67.5,
+     "unitCost": 67.5
+    }
+   ],
+   "want": [
+    {
+     "name": "Lantern",
+     "printFileId": "PF1",
+     "qty": 1,
+     "printWeight": 100,
+     "printTime": 2,
+     "spoolCost": 90,
+     "spoolWeight": 1000,
+     "wearRate": 1,
+     "powerDraw": 0,
+     "elecRate": 0,
+     "prepTime": 0,
+     "postTime": 0,
+     "laborRate": 0,
+     "failureRate": 0,
+     "baseCost": 11,
+     "unitCost": 11
+    },
+    {
+     "name": "Hook",
+     "printFileId": "PF2",
+     "qty": 1,
+     "laborRate": 90,
+     "prepTime": 0.25,
+     "postTime": 0.5,
+     "uncosted": true
+    }
+   ]
+  },
+  {
+   "why": "weight only is enough",
+   "parts": [
+    {
+     "name": "a",
+     "printWeight": 5,
+     "baseCost": 1
+    }
+   ],
+   "want": [
+    {
+     "name": "a",
+     "printWeight": 5,
+     "baseCost": 1
+    }
+   ]
+  },
+  {
+   "why": "a service is not printed",
+   "parts": [
+    {
+     "name": "Painting",
+     "laborRate": 90,
+     "baseCost": 45
+    }
+   ],
+   "want": [
+    {
+     "name": "Painting",
+     "laborRate": 90,
+     "baseCost": 45
+    }
+   ]
+  },
+  {
+   "why": "an agreed price needs neither",
+   "parts": [
+    {
+     "name": "Hook",
+     "printFileId": "PF2",
+     "qty": 1,
+     "agreedPrice": 0,
+     "baseCost": 3
+    }
+   ],
+   "want": [
+    {
+     "name": "Hook",
+     "printFileId": "PF2",
+     "qty": 1,
+     "agreedPrice": 0,
+     "baseCost": 3
+    }
+   ]
+  }
+ ]
+}

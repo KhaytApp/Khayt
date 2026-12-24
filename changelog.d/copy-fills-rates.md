@@ -1,0 +1,2 @@
+- A copy or a reprint of a job whose parts were saved without labour, machine wear, power or failure rates is now priced with today's shop rates for the missing ones. It was priced on filament alone, far too low. Rates saved on a part stay, a saved 0 too, and the old job isn't changed.
+- A job taken from a phone once ("Import once") now has its parts costed from their weight, print time and spool, at the rates the phone sent and the shop's own for the rest. If a part's cost can't be worked out, the job still waits for a price.

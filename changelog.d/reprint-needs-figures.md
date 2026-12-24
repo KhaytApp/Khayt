@@ -1,0 +1,6 @@
+- **A reprint the customer pays for no longer gets a price that is too low.** If a part has no cost Khayt can work out again, for example because its weight and print time are missing, Khayt names it and gives no price until you add its figures or type a price. A reprint you pay for is still made; that part's cost stays unknown.
+- The same goes for a product you add to the calculator, and for a customer request with a file that couldn't be measured: no price is made from the other parts alone.
+- **A product's own price now comes along into the calculator, 0 included, as on the Mac.** Before, Khayt worked the price out again. The calculator says the price comes from the product, and one button goes back to the calculated price. Several such products add up.
+- A copied or reprinted job whose part has only labour as its cost now says so.
+- **A job from a phone with no price and a part without a cost now waits for a price.** It used to arrive at 0, or at the price of its other parts. Khayt names the part, and until you type a price (0 if it's free) or recalculate, it sends no invoice, payment link or quote for the job. A price the phone did send stays, and jobs already imported don't change.
+- Clearing a reprint from the calculator no longer makes the next job free or links it to the old one.

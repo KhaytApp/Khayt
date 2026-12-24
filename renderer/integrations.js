@@ -594,6 +594,7 @@ async function openBnplModal(orderId) {
   if (!order) return;
   // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
   if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   // Nor for a phone job still waiting for its number: the link's reference would be its long id.
   if (typeof refuseInvoiceWithoutNumber === 'function' && await refuseInvoiceWithoutNumber(order)) return;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
@@ -1551,6 +1552,7 @@ function portalTrialAllows() {
 async function publishOrderToCloudPortal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
   const c = settings.cloud || {};
   if (!(c.enabled && c.shopId)) { toast(t('cloud.portal_need_connect') || 'Connect Khayt Cloud first (Settings)', 'error'); return; }
   const pubToken = order.trackingToken;
@@ -1751,6 +1753,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
 async function openQuoteApprovalLinkModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
 
   const lanInfo = await window.hubAPI?.getLanUrl?.();
   if (!lanInfo?.ok) {
@@ -2604,8 +2607,8 @@ function trackShipment(trackingNumber, carrier) {
 
   /**
    * The request's parts: ONE PER FILE the cloud measured (khayt-cloud #237 `quote.files[]`, each its
-   * own grams and hours per piece; a file it could not price is still a part, at 0, for the shop to
-   * fill), else the one part of a request from before (`quote.grams` / `quote.hours`). [] when the
+   * own grams and hours per piece; a file it could not price is still a part, without a cost, for the
+   * shop to fill), else the one part of a request from before (`quote.grams` / `quote.hours`). [] when the
    * quote is not verified or carries nothing to cost.
    */
   function intakeQuoteParts(p) {
@@ -2632,6 +2635,9 @@ function trackShipment(trackingNumber, carrier) {
         labourPerLine: true,   // a new part: prep once, post per piece
       }, { settings, preset });
       // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
+      // A file with neither figure: labour alone would be its cost. It has none,
+      // so the quote has no price (intakeQuotePrice) until the shop fills it in.
+      if (!ok(grams) && !ok(hours)) return part;
       part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
       return part;
     };
@@ -3022,7 +3028,7 @@ function trackShipment(trackingNumber, carrier) {
       material: (quotedPart && quotedPart.material) || p.material || '',
       // Per piece, as lib/order-new.js sums a job's parts.
       printTime: quotedParts.length ? +quotedParts.reduce((s, x) => s + (+x.printTime || 0), 0).toFixed(1) : 0,
-      price: intakeQuotePrice(quotedParts.length ? { baseCost: quotedParts.reduce((s, x) => s + (+x.baseCost || 0), 0) } : null),
+      price: intakeQuotePrice(quotedParts.length && quotedParts.every((x) => x.baseCost !== undefined) ? { baseCost: quotedParts.reduce((s, x) => s + (+x.baseCost || 0), 0) } : null),
       status: 'quote',
       statusHistory: [{ status: 'quote', at: now.toISOString() }],
       paymentStatus: 'unpaid',
@@ -3061,7 +3067,7 @@ function trackShipment(trackingNumber, carrier) {
       const paid = J.orderPrice(storeJob.reading, p,
         { products: (typeof products !== 'undefined' && Array.isArray(products)) ? products : [], settings });
       if (paid !== null) order.price = paid;
-      else if (storeJob.parts.length) {
+      else if (storeJob.parts.length && !(global.KhaytPartFromPrintFile && global.KhaytPartFromPrintFile.bareMarked(storeJob.parts).some((x) => x && x.uncosted))) {
         order.price = intakeQuotePrice({ baseCost: storeJob.parts.reduce((s2, x) => s2 + (+x.baseCost || 0), 0) });
       }
     }

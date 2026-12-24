@@ -28,7 +28,7 @@ const slice = (file, name) => {
   assert.ok(at !== -1, file + ' ' + name);
   return src.slice(at + 1, src.indexOf('\n}\n', at) + 3);
 };
-const CODE = [slice('order-flows.js', 'copyCarryFor'), slice('order-flows.js', 'duplicateOrder'),
+const CODE = [slice('order-flows.js', 'copyCarryFor'), slice('order-flows.js', 'reprintInCart'), slice('order-flows.js', 'freeReprintInCart'), slice('order-flows.js', 'saidLabourOnly'), slice('order-flows.js', 'duplicateOrder'),
   slice('order-flows.js', 'logPrintOnce'), ...['syncFixedCosts', 'uncostedInForm', 'uncostedInCart', 'addPart'].map((n) => slice('build.js', n))].join('\n')
   + '\nthis.api = { duplicateOrder, logPrintOnce, addPart, uncostedInCart };';
 

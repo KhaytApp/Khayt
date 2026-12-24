@@ -138,6 +138,8 @@
    *  3. Parts costed again as LINE totals (`partTotalCost`, unit × qty), each
    *     by its own mark: a product's part (`orderLevelCosts`) without the
    *     labour and packaging the order holds once, a hand part with its own.
+   *     Rates the part does not say are filled first (print-rates forCopy) and
+   *     stay on the copy.
    *     A once-job (the original has `labourCost` or `packagingCost`) carries
    *     those two from the ORIGINAL row, unconverted — the shop's currency —
    *     and tags its marked parts `onceGroup: 'JOB'`, the cart's bookkeeping
@@ -158,8 +160,9 @@
     const settings = isObj(c.settings) ? c.settings : {};
     const N = sibling('KhaytOrderNew', './order-new.js');
     const CC = sibling('KhaytCalculatorCost', './calculator-cost.js');
-    if (!N || typeof N.inShopCurrency !== 'function' || !CC || typeof CC.partTotalCost !== 'function') {
-      throw new Error('KhaytRecordDuplicate.jobInput needs KhaytOrderNew and KhaytCalculatorCost');
+    const PR = sibling('KhaytPrintRates', './print-rates.js');
+    if (!N || typeof N.inShopCurrency !== 'function' || !CC || typeof CC.partTotalCost !== 'function' || !PR) {
+      throw new Error('KhaytRecordDuplicate.jobInput needs KhaytOrderNew, KhaytCalculatorCost and KhaytPrintRates');
     }
     // A damaged entry in `parts` (null, text) is no part: it was copied as one, costed at labour alone.
     const shop = N.inShopCurrency(Object.assign({}, o, { parts: arrayOf(o.parts).filter(isObj) }), settings);
@@ -182,7 +185,7 @@
     // would be dropped by the cart and the copy priced ~100 short (#2577).
     const unmarked = once && !input.parts.some((p) => p.orderLevelCosts === true);
     input.parts = input.parts.map((p) => {
-      const copy = Object.assign({}, p);
+      const copy = PR.forCopy(p, { settings });
       if (unmarked) copy.orderLevelCosts = true;
       copy.baseCost = CC.partTotalCost(copy, costCtx);
       if (once && copy.orderLevelCosts === true) copy.onceGroup = 'JOB';

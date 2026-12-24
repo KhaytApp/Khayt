@@ -55,6 +55,7 @@
   const QcFailure = () => { try { return req('KhaytQcFailure', './qc-failure.js'); } catch (_) { return null; } };
   const PrintedOutside = () => { try { return req('KhaytPrintedOutside', './printed-outside.js'); } catch (_) { return null; } };
   const OrderPayment = () => { try { return req('KhaytOrderPayment', './order-payment.js'); } catch (_) { return null; } };
+  const PartFigures = () => req('KhaytPartFromPrintFile', './part-from-print-file.js');
   const OrderEdit = () => { try { return req('KhaytOrderEdit', './order-edit.js'); } catch (_) { return null; } };
   const Shipment = () => { try { return req('KhaytShipment', './shipment.js'); } catch (_) { return null; } };
   const Maintenance = () => { try { return req('KhaytMaintenance', './maintenance.js'); } catch (_) { return null; } };
@@ -247,6 +248,9 @@
   function orderQuoteUrl(store, orderId, base, ctx) {
     const order = list(store, 'printLog').find((o) => o && o.id === orderId);
     if (!order) return err(404, 'Order not found');
+    // No link to a quote whose price nobody has set: the customer would read 0 and could accept it.
+    const needed = PartFigures().priceNeeded(order);
+    if (needed) return { status: 409, body: { error: 'This job has no price yet.', code: 'price_to_set', parts: needed.parts } };
     const expired = QuotePage().isQuoteExpired(order, ctx && ctx.today);
     const canApprove = order.status === 'quote' || (order.status === 'on_hold' && order.hasQuote);
     return {
@@ -476,11 +480,13 @@
    */
   /**
    * The part fields an imported job carries: what pricing and the deduction
-   * read (order-new, order-deduction, pricing). Never a part's status, cost,
+   * read (order-new, order-deduction, pricing). Never a part's status
    * or the grams another spool already gave it (`additionalSpools`).
    */
   const IMPORT_PART_TEXT = ['id', 'name', 'filamentId', 'material', 'kind', 'notes', 'fileName', 'fileId'];
   const IMPORT_PART_NUMBERS = ['qty', 'printWeight', 'supportWeight', 'printTime', 'agreedPrice'];
+  /** What the phone costed it at. One that isn't a figure is not said, and worked out here. */
+  const IMPORT_PART_COSTS = ['spoolCost', 'spoolWeight', 'wearRate', 'powerDraw', 'elecRate', 'prepTime', 'postTime', 'laborRate', 'failureRate', 'baseCost'];
 
   /** A phone's part as an import may write it, or null when it cannot be read. */
   function importPart(p) {
@@ -497,9 +503,38 @@
       if (typeof p[k] !== 'number' || !Number.isFinite(p[k]) || p[k] < 0) return null;
       out[k] = p[k];
     }
+    for (const k of IMPORT_PART_COSTS) if (typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0) out[k] = p[k];
+    if (p.labourPerLine === true) out.labourPerLine = true;
     if (Array.isArray(p.colours)) out.colours = deepCopy(p.colours.filter((c) => c && typeof c === 'object'));
     if (Array.isArray(p.consumables)) out.consumables = deepCopy(p.consumables.filter((c) => c && typeof c === 'object'));
     return out;
+  }
+
+  /**
+   * An imported part with its cost: the one the phone worked out (above 0), else from its figures at
+   * the rates it says and today's where it says none (lib/print-rates.js forCopy), with the spool's
+   * price from the book. Without a price for its filament, or a figure, it has none, and is named.
+   */
+  function costImported(part, cur, settings) {
+    const g = global;
+    try { req('KhaytPrintRates', './print-rates.js'); req('KhaytCalculatorCost', './calculator-cost.js'); } catch (_) { return part; }
+    const has = (v) => typeof v === 'number' && v > 0;
+    const qty = Math.max(1, part.qty || 1);
+    const p = g.KhaytPrintRates.forCopy(part, { settings });
+    if (!has(p.spoolCost) && p.filamentId) {
+      const spool = list(cur, 'inventory').find((s) => s && s.id === p.filamentId);
+      // The spool's price as the job sheet reads it: without the tax the shop gets back.
+      const T = req('KhaytTax', './tax.js'), profile = T && T.profileFromSettings ? T.profileFromSettings(settings) : null;
+      const price = spool ? SpoolEdit().netCost(spool, !!(profile && profile.rates && profile.rates.length)) : 0;
+      if (price > 0) Object.assign(p, { spoolCost: price, spoolWeight: Math.max(1, +spool.spoolWeight || 1000) });
+    }
+    if (has(p.baseCost)) { p.unitCost = +(p.baseCost / qty).toFixed(4); return p; }
+    delete p.baseCost;
+    const grams = has(p.printWeight) || has(p.supportWeight);
+    if (!(has(p.printWeight) || has(p.printTime)) || (grams && !(has(p.spoolCost) || part.spoolCost === 0))) return p;
+    const cost = g.KhaytCalculatorCost.partTotalCost(p, { inventory: list(cur, 'inventory'), settings, consumables: list(cur, 'consumables') });
+    p.baseCost = +cost.toFixed(4); p.unitCost = +(cost / qty).toFixed(4);
+    return p;
   }
 
   function orderImport(cur, raw, ctx) {
@@ -525,7 +560,7 @@
     for (const raw0 of Array.isArray(p.parts) ? p.parts : []) {
       const part = importPart(raw0);
       if (!part) return { status: 400, body: { error: 'A part of this job cannot be read.', code: 'bad_part' } };
-      parts.push(part);
+      parts.push(costImported(part, cur, settings));
     }
     const N = OrderNew();
     const E = OrderEdit();
@@ -547,9 +582,15 @@
     // step): the phone's price kept when it set one.
     if (parts.length) {
       const r = E.applyJobEdit(order, { parts }, { keepPrice: num(p.price) !== null, clients, settings,
+        // Priced here: at the shop's own markup, as a new job is.
+        marginPct: num(settings.defaultMargin) === null ? 30 : settings.defaultMargin,
         now: nowOf(ctx), id: `${id}-import`, priceId: `${id}-import`, ids: [] });
       if (!r.ok) return { status: 400, body: { error: 'The parts of this job were refused.', code: r.reason || 'bad_part' } };
     }
+    // No price given, and a part no cost can be made of: the price is still to be set, never a 0 that
+    // reads as free, nor the price of the other parts (lib/part-from-print-file.js priceNeeded).
+    const noCost = num(p.price) === null ? PartFigures().uncosted(order.parts) : [];
+    if (noCost.length) Object.assign(order, { price: 0, priceToSet: true });
     order.id = id;
     order.client = client ? (ContentLanguages().read(client, 'name', settings.lang || 'en', settings) || null) : null;
     order.machine = machine ? machine.name : null;
@@ -573,7 +614,8 @@
     if (!asQuote && typeof p.dueDate === 'string' && p.dueDate.trim()) order.dueDate = p.dueDate.trim().slice(0, 32);
     return {
       status: 201,
-      body: { ok: true, order: { id: order.id, status: order.status, jobNumber: order.jobNumber } },
+      body: { ok: true, order: Object.assign({ id: order.id, status: order.status, jobNumber: order.jobNumber },
+        noCost.length ? { priceToSet: true, uncosted: noCost } : {}) },
       store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
       emit: { channel: 'lan-order-created', payload: { order, settingsChanged: changedKeys((cur && cur.settings) || {}, settings) } },
     };
