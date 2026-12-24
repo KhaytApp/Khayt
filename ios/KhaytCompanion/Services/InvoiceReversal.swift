@@ -757,6 +757,11 @@ extension KhaytAPIClient {
         do { try await numberCarriedCreditNote(orderId: orderId, noteId: noteId) } catch {
             return .refused(.creditNotNumbered)
         }
+        // Whatever kept the number away (a role that may not number, a book
+        // that kept changing): a carried note without one is never drawn.
+        if let store = try? book?.read(), case .array(let rows)? = store["printLog"],
+           let row = rows.first(where: { if case .object(let o) = $0, o["id"] == .string(orderId) { return true }; return false }),
+           Self.carriedWithoutNumber(row, noteId: noteId) { return .refused(.creditNotNumbered) }
         return (try? await reader.creditNotePaper(orderId: orderId, noteId: noteId, language: L10n.contentLanguage))
             ?? .refused(.failed)
     }
@@ -812,6 +817,15 @@ extension KhaytAPIClient {
         note["issued"] = .object(issued)
         notes[at] = .object(note)
         job["creditNotes"] = .array(notes)
+    }
+
+    /// A split's share that has no number yet. A note from before notes were
+    /// numbered isn't carried: it prints CN-<job> as its paper always said.
+    nonisolated static func carriedWithoutNumber(_ order: JSONValue, noteId: String) -> Bool {
+        guard case .object(let o) = order, case .array(let notes)? = o["creditNotes"],
+              case .object(let n)? = notes.first(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false }),
+              n["carried"] == .bool(true) else { return false }
+        return creditNoteHasNoNumber(order, noteId: noteId)
     }
 
     nonisolated static func creditNoteHasNoNumber(_ order: JSONValue, noteId: String) -> Bool {

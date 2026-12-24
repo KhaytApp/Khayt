@@ -345,6 +345,16 @@ final class InvoiceReversalTests: XCTestCase {
         }
         XCTAssertEqual(why, .creditNotNumbered)
         XCTAssertNil(try note()["number"])
+        // A phone whose role may not number it: refused too, and nothing written.
+        try carried(settings: ["shopName": .string("Ward")])
+        s.isSampleShop = false   // no PIN, no role: it holds the book and may only look
+        XCTAssertFalse(api.mayReverseInvoices(s))
+        guard case .refused(let role) = await api.creditNotePaper(orderId: "J-1", noteId: "CN-carried") else {
+            return XCTFail("drawn without a number")
+        }
+        XCTAssertEqual(role, .creditNotNumbered)
+        XCTAssertNil(try note()["number"])
+        s.isSampleShop = true
         try carried(settings: ["shopName": .string("Ward")])
         try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now)
         XCTAssertNotNil(try note()["number"])
