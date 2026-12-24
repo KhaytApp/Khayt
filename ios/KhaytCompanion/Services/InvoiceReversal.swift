@@ -266,7 +266,16 @@ extension BookWriter {
             issued = note
             // An invoice issued before stamps was stamped in the same call
             // (`stampInvoice`), with the tax this note was worked out in, so
-            // every later note and what is owed read one tax.
+            // every later note and what is owed read one tax. A stamp without
+            // `untaxed` is a ZATCA paper from then on, so one that was a plain
+            // invoice, no VAT charged, says so, in the desktop's word.
+            if !zatca, JSSemantics.truthy(live["enableZatca"]), ZatcaPaper.chargesNoTax(live),
+               case .object(let was) = order, was["invoiceTax"] == nil || was["invoiceTax"] == .null,
+               case .object(var job) = written, case .object(var stamp)? = job["invoiceTax"] {
+                stamp["untaxed"] = .bool(true)
+                job["invoiceTax"] = .object(stamp)
+                written = .object(job)
+            }
             return (written, nil)
         }
         return (issued, written)
