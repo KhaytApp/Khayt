@@ -1,0 +1,1 @@
+- Mac: one absurd number in the shop's data (from another app, an import, a printer or a file) no longer makes Khayt quit. It is shown at a limit instead, and the phone gets the same guard for the rules it shares with the Mac.

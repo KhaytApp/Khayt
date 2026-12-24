@@ -54,7 +54,7 @@ public enum OnTime {
     static func dayString(ms: Double) -> String {
         let date = Date(timeIntervalSince1970: ms / 1000)
         let shifted = ms / 1000 + Double(TimeZone.current.secondsFromGMT(for: date))
-        let civil = LanCalendar.civil(fromDays: Int(floor(shifted / 86_400)))
+        let civil = LanCalendar.civil(fromDays: Int(saturating: floor(shifted / 86_400)))
         return DateRange.pad(civil.0, 4) + "-" + DateRange.pad(civil.1, 2)
             + "-" + DateRange.pad(civil.2, 2)
     }
@@ -74,7 +74,7 @@ public enum OnTime {
     public static func daysBetween(_ from: String, _ to: String) -> Int? {
         guard let a = JSDate.parse(from + "T00:00:00"),
               let b = JSDate.parse(to + "T00:00:00") else { return nil }
-        return Int(JSSemantics.round((b - a) / 86_400_000))
+        return Int(saturating: JSSemantics.round((b - a) / 86_400_000))
     }
 
     /// `since` is a job's own `date` on or after that day.

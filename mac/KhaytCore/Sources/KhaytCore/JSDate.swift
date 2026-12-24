@@ -55,7 +55,7 @@ public enum JSDate {
     public static func localYearMonth(ms: Double) -> (year: Int, month: Int) {
         let date = Date(timeIntervalSince1970: ms / 1000)
         let shifted = ms / 1000 + Double(TimeZone.current.secondsFromGMT(for: date))
-        let days = Int(floor(shifted / 86_400))
+        let days = Int(saturating: floor(shifted / 86_400))
         let civil = LanCalendar.civil(fromDays: days)
         return (civil.0, civil.1 - 1)
     }
@@ -70,12 +70,12 @@ public enum JSDate {
     public static func localDayAndHour(ms: Double) -> (weekday: Int, hour: Int) {
         let date = Date(timeIntervalSince1970: ms / 1000)
         let shifted = ms / 1000 + Double(TimeZone.current.secondsFromGMT(for: date))
-        let days = Int(floor(shifted / 86_400))
+        let days = Int(saturating: floor(shifted / 86_400))
         let secondsIntoDay = shifted - Double(days) * 86_400
         // 1970-01-01 was a Thursday — day 4 counting Sunday as 0 — and the
         // modulo is floored so days before the epoch land in 0...6 too.
         let weekday = ((days + 4) % 7 + 7) % 7
-        return (weekday, Int(floor(secondsIntoDay / 3600)))
+        return (weekday, min(23, max(0, Int(saturating: floor(secondsIntoDay / 3600)))))
     }
 
     /// What a parsed stamp is made of.

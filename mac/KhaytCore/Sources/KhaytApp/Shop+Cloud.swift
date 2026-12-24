@@ -1459,7 +1459,7 @@ extension Shop {
         if chainIsClosed, !AutoSync.mayPushWholeBook(lastAt: lastWholeBookPush) {
             let wait = AutoSync.wholeBookFloor
                 - Date().timeIntervalSince(lastWholeBookPush ?? .distantPast)
-            scheduleSync(after: .seconds(Int(max(1, wait.rounded(.up)))))
+            scheduleSync(after: .seconds(Int(saturating: max(1, wait.rounded(.up)))))
             return
         }
 

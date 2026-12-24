@@ -36,7 +36,7 @@ struct OnlinePane: View {
         @MainActor static func read(_ settings: [String: JSONValue], shop: Shop) -> Draft {
             let lan = SettingsReader(settings: SettingsReader(settings: settings).object("lanApi"))
             var d = Draft(enabled: lan.flag("enabled"),
-                          port: String(Int(lan.number("port", 3219))),
+                          port: JSSemantics.string(lan.number("port", 3219)),
                           bindLan: lan.flag("bindLan"),
                           pin: "",
                           pinStored: !lan.text("pin").isEmpty)

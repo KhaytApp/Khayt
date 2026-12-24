@@ -130,7 +130,7 @@ public enum PortalPaymentQuestion {
             return date
         }
         guard case .string(let sa)? = a, let da = day(sa), let db = day(b) else { return nil }
-        return abs(Int((da.timeIntervalSince(db) / 86_400).rounded()))
+        return abs(Int(saturating: (da.timeIntervalSince(db) / 86_400).rounded()))
     }
 
     // MARK: - JavaScript's readings

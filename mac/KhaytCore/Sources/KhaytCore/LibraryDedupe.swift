@@ -464,7 +464,7 @@ public enum LibraryDedupe {
 
     static func integer(_ v: JSONValue?) -> Int? {
         guard case .number(let d)? = v, d.isFinite, d == d.rounded(.towardZero) else { return nil }
-        return Int(d)
+        return Int(saturating: d)
     }
 
     // MARK: - suggest
