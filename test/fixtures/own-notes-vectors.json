@@ -243,6 +243,414 @@
    "only": true
   },
   {
+   "why": "null and missing are one, however deep",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "box": {
+     "lid": {
+      "colour": null
+     }
+    }
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "box": {
+     "lid": {}
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "and in a version",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "versions": [
+     {
+      "id": "v1",
+      "name": "A",
+      "note": null
+     }
+    ]
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "versions": [
+     {
+      "id": "v1",
+      "name": "A"
+     }
+    ]
+   },
+   "only": true
+  },
+  {
+   "why": "null and missing are one on a customer",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "taxId": null
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "only": true
+  },
+  {
+   "why": "and in an address",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "address": {
+     "street": "King Rd",
+     "city": null
+    }
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "address": {
+     "street": "King Rd"
+    }
+   },
+   "only": true
+  },
+  {
+   "why": "and on a line of the log",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z",
+      "note": null
+     }
+    ]
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "only": true
+  },
+  {
+   "why": "emptied on purpose, against a value",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "phone": ""
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "phone": "+966500000000"
+   },
+   "only": false
+  },
+  {
+   "why": "emptied on purpose, against null",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "phone": ""
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "phone": null
+   },
+   "only": false
+  },
+  {
+   "why": "emptied on purpose, against missing",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "phone": ""
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "only": false
+  },
+  {
+   "why": "emptied on purpose, in an address",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "address": {
+     "city": ""
+    }
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "address": {
+     "city": null
+    }
+   },
+   "only": false
+  },
+  {
+   "why": "emptied on purpose, on a model",
+   "collection": "printFiles",
+   "a": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    },
+    "notes": ""
+   },
+   "b": {
+    "id": "PF-1",
+    "name": "Lantern",
+    "rev": 3,
+    "updatedAt": "2026-12-01T08:00:00.000Z",
+    "contentHash": "aa",
+    "geometryKey": "g1",
+    "coloursReader": 2,
+    "colors": [
+     "#FF0000"
+    ],
+    "parsed": {
+     "printTimeMins": 60,
+     "filamentGrams": 20
+    }
+   },
+   "only": false
+  },
+  {
+   "why": "a place in a list is no missing field",
+   "collection": "clients",
+   "a": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tags": [
+     "a",
+     null
+    ]
+   },
+   "b": {
+    "id": "C-1",
+    "name": "Sara",
+    "rev": 3,
+    "commLog": [
+     {
+      "text": "Your order is ready",
+      "messageId": "wamid.1",
+      "status": "sent",
+      "statusAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tags": [
+     "a"
+    ]
+   },
+   "only": false
+  },
+  {
    "why": "a figure in parsed nobody knows",
    "collection": "printFiles",
    "a": {

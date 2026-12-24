@@ -4421,6 +4421,7 @@
   "cloud.unlock_ph": "bu oturumun kilidini açmak için girin",
   "cloud.unlock": "Kilidi aç",
   "sync.losses_more": "…ve bu eşitlemedeki {n} değişiklik daha bu bilgisayarda saklanmadı (bir seferde yalnızca 500 tanesi saklanır).",
+  "sync.copy_not_kept": "Khayt, bu eşitlemenin değiştirdiği bilgilerin bir kopyasını kaydedemedi. Bu bilgisayarda yer açın ve Khayt’ı açık bırakın: kopya kaydedilene kadar yeniden dener.",
   "sync.ledger_skipped": "Başka bir cihazdan gelen {n} stok kaydı atlandı: bu bilgisayar bunları okuyamıyor.",
   "cloud.signin_again": "Yeniden giriş yap",
   "cloud.export.btn": "Dışa aktarımı indir",

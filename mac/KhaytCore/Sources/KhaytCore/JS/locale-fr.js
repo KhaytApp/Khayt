@@ -4421,6 +4421,7 @@
   "cloud.unlock_ph": "saisissez-la pour déverrouiller cette session",
   "cloud.unlock": "Déverrouiller",
   "sync.losses_more": "…et {n} autres changements de cette synchronisation n’ont pas été conservés sur cet ordinateur (500 au plus à la fois).",
+  "sync.copy_not_kept": "Khayt n’a pas pu enregistrer une copie de ce que cette synchronisation a remplacé. Libérez de l’espace sur cet ordinateur et laissez Khayt ouvert : il réessaie jusqu’à ce que la copie soit enregistrée.",
   "sync.ledger_skipped": "{n} enregistrements de stock d'un autre appareil ont été ignorés : cet ordinateur ne peut pas les lire.",
   "cloud.signin_again": "Se reconnecter",
   "cloud.export.btn": "Télécharger l'export",

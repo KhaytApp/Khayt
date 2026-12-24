@@ -1,0 +1,1 @@
+- When the disk is full and Khayt can't save a copy of what a sync replaced, it now says so and keeps trying while it is open. Before, the copy was never saved.

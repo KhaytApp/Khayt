@@ -122,3 +122,19 @@ test('what a person types while the lost copy is being written is not taken back
   try { await sync.pullMerge(); } finally { console.error = log; }
   assert.ok(state.clients.some((x) => x.id === 'typed'));
 });
+
+test('a failure is put back in the same moment: what waits on a promise at that instant stays', async () => {
+  const c = V.cases.find((x) => x.want.length && x.book.printLog);
+  sync.stop(); S.setScope('instant-' + Math.random());
+  S.seedIndex(clone(c.synced)); S.markSynced(clone(c.synced)); S.seedIndex(clone(c.book));
+  const state = clone(c.book), real = S.lossesFromConflicts, log = console.error;
+  S.lossesFromConflicts = () => {
+    Promise.resolve().then(() => state.printLog.push({ id: 'typed', rev: 1 }));   // runs before anything that awaits the merge
+    throw new Error('broken');
+  };
+  console.error = () => {};
+  sync.configure({ retryBaseMs: 1e6, retryMaxMs: 1e6, buildSnapshot: () => Object.assign({}, state), applySnapshot() {}, save() {},
+    pull: async () => ({ ok: true, rev: 9, store: clone(c.server) }), push: async () => ({ ok: true, rev: 10 }), keepLosses: async () => ({ ok: true }) });
+  try { assert.equal((await sync.pullMerge()).code, 'MERGE_FAILED'); } finally { S.lossesFromConflicts = real; console.error = log; }
+  assert.deepEqual(state.printLog, c.book.printLog.concat([{ id: 'typed', rev: 1 }]));
+});

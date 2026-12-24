@@ -4421,6 +4421,7 @@
   "cloud.unlock_ph": "输入以解锁本次会话",
   "cloud.unlock": "解锁",
   "sync.losses_more": "……另有 {n} 项此次同步的更改未保存在此电脑上（每次最多保存 500 项）。",
+  "sync.copy_not_kept": "Khayt 无法保存此次同步所覆盖内容的副本。请在这台电脑上腾出空间，并保持 Khayt 打开：它会不断重试，直到副本保存成功。",
   "sync.ledger_skipped": "已跳过来自另一台设备的 {n} 条库存记录：此电脑无法读取其格式。",
   "cloud.signin_again": "重新登录",
   "cloud.export.btn": "下载导出文件",

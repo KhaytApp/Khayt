@@ -4422,6 +4422,7 @@
   "cloud.unlock_ph": "zum Entsperren dieser Sitzung eingeben",
   "cloud.unlock": "Entsperren",
   "sync.losses_more": "…und {n} weitere Änderungen aus dieser Synchronisierung wurden auf diesem Computer nicht aufbewahrt (es werden jeweils nur 500 aufbewahrt).",
+  "sync.copy_not_kept": "Khayt konnte keine Kopie von dem speichern, was diese Synchronisierung ersetzt hat. Schaffen Sie Platz auf diesem Computer und lassen Sie Khayt geöffnet: Khayt versucht es weiter, bis die Kopie gespeichert ist.",
   "sync.ledger_skipped": "{n} Lagerbuchungen von einem anderen Gerät wurden übersprungen: Dieser Computer kann sie nicht lesen.",
   "cloud.signin_again": "Erneut anmelden",
   "cloud.export.btn": "Export herunterladen",

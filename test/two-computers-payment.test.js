@@ -238,6 +238,22 @@ test('the copy cannot be written: the job stays as it is here until it can, and 
   assert.equal(A.status(), 'synced');
 });
 
+test('the disk is full when an edit without money is replaced: said that no copy could be saved, and written once it can', async () => {
+  const { A, B, settle } = await two();
+  A.edit(note('mine')); B.edit(note('one')); B.edit(note('two')); await B.send();
+  A.diskFull = true; await A.send();
+  assert.equal(A.job().notes, 'two', 'the newer copy is taken, as ever');
+  assert.equal(about(A, /was replaced by a newer version/), 1);
+  assert.equal(about(A, /couldn’t save a copy/), 1);
+  await A.send(); await A.send();
+  assert.equal(about(A, /couldn’t save a copy/), 1, 'said once');
+  assert.equal(A.kept().length, 0);
+  A.diskFull = false; await A.send(); await settle();
+  assert.deepEqual(A.kept().map((l) => [l.kind, l.recordId, l.record.notes, l.replacedBy.notes]), [['replaced', 'J1', 'mine', 'two']]);
+  assert.equal(A.status(), 'synced');
+  await A.send(); assert.equal(A.kept().length, 1, 'written once');
+});
+
 test('nothing is said when no payment is lost: an ordinary edit on top of the payment', async () => {
   const { A, B, settle } = await two();
   A.edit(pay); await A.send(); await B.pull(); B.edit(note('packed')); await B.send(); await settle();

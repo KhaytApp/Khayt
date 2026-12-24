@@ -81,3 +81,23 @@ test('what was told is remembered for 10,000 edits, the newest ones, and read fr
   disk = '{broken';
   assert.equal(make().has('k50'), false);
 });
+
+test('held-back copies written at last are noted in one call', async () => {
+  const book = (rev, n, name) => ({ printFiles: ['a', 'b', 'c'].map((id) => ({ id, name, rev, updatedAt: at(n) })), tombstones: [] });
+  const calls = []; let full = true;
+  await round(book(2, 1, 'a'), book(5, 2, 'mine'), book(4, 3, 'theirs'), { told: { has: () => false, add: (k) => calls.push(k.length) },
+    keepLosses: async (l) => (full ? { ok: false } : { ok: true, more: 0, rows: l.map((x) => x.collection + ':' + x.recordId) }) });
+  full = false; calls.length = 0;
+  await sync.syncNow(); sync.stop();
+  assert.deepEqual(calls, [3]);
+});
+
+test('two merges kept in the same millisecond are two files', async () => {
+  const L = require('../lib/sync-losses.js'), os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-losses-'));
+  const loss = (id) => [{ kind: 'replaced', collection: 'clients', recordId: id, record: { id } }];
+  const io = { fs, path, now: Date.now(), writePrivateSync: (F, p, b) => F.writeFileSync(p, b) };
+  await L.keepLosses(dir, loss('a'), io); L.keepLossesSync(dir, loss('b'), io);
+  assert.equal(fs.readdirSync(dir).length, 2);
+  fs.rmSync(dir, { recursive: true });
+});

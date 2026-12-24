@@ -4421,6 +4421,7 @@
   "cloud.unlock_ph": "introdúcela para desbloquear esta sesión",
   "cloud.unlock": "Desbloquear",
   "sync.losses_more": "…y otros {n} cambios de esta sincronización no se guardaron en este equipo (solo se guardan 500 cada vez).",
+  "sync.copy_not_kept": "Khayt no pudo guardar una copia de lo que reemplazó esta sincronización. Libera espacio en este ordenador y deja Khayt abierto: seguirá intentándolo hasta guardar la copia.",
   "sync.ledger_skipped": "Se omitieron {n} registros de inventario de otro dispositivo: este ordenador no puede leerlos.",
   "cloud.signin_again": "Iniciar sesión de nuevo",
   "cloud.export.btn": "Descargar exportación",

@@ -2172,6 +2172,11 @@ function reportOverwrittenEdits(conflicts) {
   } catch (e) { /* noop */ }
 }
 
+/** The copy of what a sync replaced or removed couldn't be written: held in memory, and tried again. */
+function reportCopiesNotKept(conflicts) {
+  if ((conflicts || []).some((c) => c && c.notKept) && typeof toast === 'function') toast(t('sync.copy_not_kept'), 'warning', 0, { sticky: true });
+}
+
 /**
  * Tell the shop about another device's edit that this computer's newer copy replaced, or that a deletion
  * here took along (lib/sync.js replacedByOurs, refusedByDelete). Money is named one payment at a time, in
@@ -2591,7 +2596,7 @@ function cloudSyncDeps() {
     // The book the pull was merged into is written NOW; only when that landed is the pulled view
     // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
     commitView: (pullId) => commitOrDiscardPull(pullId),
-    onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportReplacedByOurs(conflicts); reportDuplicateNumbers(); },
+    onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportCopiesNotKept(conflicts); reportReplacedByOurs(conflicts); reportDuplicateNumbers(); },
     told: toldReplaced,
     // Stock records from another device the ledger left out (Mac audit M3): said once per record per
     // session, as every round pulls the whole book and would name the same ones again.

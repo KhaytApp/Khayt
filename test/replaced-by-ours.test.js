@@ -400,7 +400,7 @@ test('deleted here, a spool\'s name, and a copy that is still waiting to be kept
 
 test('the window wires it: said with the other conflicts, remembered on this device', () => {
   const src = read('renderer/settings.js');
-  assert.match(src, /reportOverwrittenEdits\(conflicts\); reportReplacedByOurs\(conflicts\);/);
+  assert.match(src, /reportOverwrittenEdits\(conflicts\); reportCopiesNotKept\(conflicts\); reportReplacedByOurs\(conflicts\);/);
   assert.match(src, /told: toldReplaced,/);
 });
 

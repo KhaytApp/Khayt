@@ -273,6 +273,7 @@
     const startedAt = new Date().toISOString();
     try {
       await keepHeldBack();
+      if (unwritten.length) await writeOwed();
       // A newer copy waits for ours to be written down: only a pull brings it again.
       let r = needsPull || [...heldBack.values()].some((h) => h.own) ? { conflict: true } : await deps.push(snapshotToSend());
       if (r && r.conflict) {
@@ -301,7 +302,7 @@
         if (!heldBack.size && typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
         // A write the cloud took: no deletion stands (cancelled, maybe from the emailed link).
         try { noteAccepted(); } catch (e) { /* a note */ }
-        if (!heldBack.size) retryAttempt = 0;
+        if (!heldBack.size && !unwritten.length) retryAttempt = 0;
         // Sent, but not everything: said as long as it lasts, with the job's name (heldRecords).
         setStatus(heldBack.size ? 'held' : 'synced', { rev: r.rev }); return { ok: true, rev: r.rev };
       }
@@ -322,7 +323,7 @@
       // A fresh edit (pendingAfter) already re-scheduled a push; otherwise, if
       // this attempt left us offline/errored, queue an automatic backoff retry.
       // So is a record held back until the copy it replaces is kept.
-      else if (statusVal === 'offline' || (statusVal === 'error' && !refused) || statusVal === 'held') scheduleRetry();
+      else if (statusVal === 'offline' || (statusVal === 'error' && !refused) || statusVal === 'held' || (statusVal === 'synced' && unwritten.length)) scheduleRetry();
     }
   }
 
@@ -398,7 +399,24 @@
     const waiting = [...heldBack.values()].filter((h) => !h.own);
     if (!waiting.length) return;
     const { on } = await writeLosses(waiting.map((h) => h.loss));
-    for (const [k, h] of [...heldBack]) if (on.has(k)) { heldBack.delete(k); noteDone([h.key]); }
+    const done = [];
+    for (const [k, h] of [...heldBack]) if (on.has(k)) { heldBack.delete(k); done.push(h.key); }
+    noteDone(done);   // in one call: each writes the whole list
+  }
+
+  /* THIS BOOK'S OWN COPIES THAT COULD NOT BE WRITTEN (disk full). The book has the newer ones by now, so these are
+   * the last there are: held here and written as soon as the disk takes them, a file's worth at a time. Said when
+   * it happens (deps.onConflicts, `notKept`). In memory only: another place on the same full disk would fail too, and
+   * the window's own storage would hold customers unsealed. Not cleared by a lock or a sign-out. */
+  let unwritten = [];
+  const A_FILE = 500;   // lib/sync-losses.js MAX_LOSSES
+  async function writeOwed() {
+    while (unwritten.length) {
+      const some = unwritten.slice(0, A_FILE);
+      const { answer } = await writeLosses(some);
+      if (!answer || !answer.ok) return;
+      unwritten = unwritten.filter((l) => !some.includes(l));
+    }
   }
 
   /**
@@ -425,14 +443,13 @@
   async function pullMerge() {
     // A MERGE THAT FAILS IS NOT "OFFLINE": the cloud answered, and trying again gives the same. Shown as a sync
     // error with its reason, and tried again; nothing is sent over a copy that was never merged (needsPull).
-    const at = { merging: false, putBack: null };
+    const at = { merging: false };
     try {
       const r = await pullAndMerge(at);
       if (r.ok) needsPull = false;   // merged, or nothing there: an answer alone is not enough
       return r;
     } catch (e) {
       if (!at.merging) throw e;
-      if (at.putBack) at.putBack();
       console.error('cloud sync: the merge failed:', e);
       return { ok: false, error: String(e && e.message || e), status: null, code: 'MERGE_FAILED' };
     }
@@ -451,7 +468,7 @@
     const told = (was.told || []).filter((c) => c && c.kept !== false);
     const again = (merged.conflicts || []).filter((c) => !told.some((x) => same(x, c)));
     merged.conflicts = (was.conflicts || []).filter((c) => c && !again.some((x) => same(x, c)))
-      .map((c) => { const n = Object.assign({}, c); for (const k of ['kept', 'stands', 'heldBack']) delete n[k]; return n; }).concat(again);
+      .map((c) => { const n = Object.assign({}, c); for (const k of ['kept', 'stands', 'heldBack', 'notKept']) delete n[k]; return n; }).concat(again);
     for (const k of ['applied', 'removed', 'recorded']) merged[k] = (merged[k] || 0) + (was[k] || 0);
     for (const k of ['keptNumbers', 'droppedMarkers', 'settledNumbers']) if (was[k] || merged[k]) merged[k] = [...new Set((was[k] || []).concat(merged[k] || []))];
     for (const k of ['resend', 'touched']) if (was[k] || merged[k]) merged[k] = (was[k] || []).concat(merged[k] || []);
@@ -479,59 +496,67 @@
     // UNTIL THE LOST COPIES ARE HANDED OVER, A FAILURE PUTS EVERYTHING BACK (Dev Hub, Dec 24): the merge works on
     // the window's own lists, and an ordinary save would write the cloud's copy over an edit nobody was told of.
     const book = global.KhaytCloudInbox.holdBook(local), was = { owed, held: [...heldBack] };
-    at.putBack = () => {
+    const putBack = () => {
       book();
       if (global.KhaytCloudInbox.takeBack()) owed = was.owed;   // else what it found stays owed
       heldBack.clear();
       for (const [k, h] of was.held) heldBack.set(k, h);
     };
-    const merged = withOwed(global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true, winnerSends: true },
-      r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {})));
-    // Stock records from another device the ledger door left out (Mac audit M3, #3220 review): the rest
-    // merged; the host says so (each record once per session, as every round pulls the whole book).
-    if (merged && Array.isArray(merged.ledgerRefused) && merged.ledgerRefused.length && typeof deps.onLedgerRefused === 'function') {
-      try { deps.onLedgerRefused(merged.ledgerRefused); } catch (e) { /* surfacing must never break the sync */ }
-    }
-    if (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length) {
-      const S = global.KhaytSync;
-      const appendOnly = global.KhaytCloudInbox.APPEND_ONLY.slice();   // the ledgers the merge never overwrites
-      const flagged = S.staleOnPull(authorityBefore, r.payloads, { authority: true, appendOnly })
-        .concat(S.filedOnPull(authorityBefore, r.payloads, { authority: true, settings: authorityBefore.settings, appendOnly }));
-      if (flagged.length) {
-        const kept = S.keepOnPull(authorityBefore, local, flagged);
-        merged.applied += kept.losses.length;                     // the book changed: saved and pushed
-        merged.conflicts = (merged.conflicts || []).concat(kept.losses);
-        if (typeof deps.noteReplaced === 'function') { try { deps.noteReplaced(kept.replaced); } catch (e) { /* the envelope is a courtesy */ } }
+    let merged, losses = [];
+    // In one go, and put back in the same moment it fails: nothing typed or paid can come between.
+    try {
+      merged = withOwed(global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true, winnerSends: true },
+        r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {})));
+      // Stock records from another device the ledger door left out (Mac audit M3, #3220 review): the rest
+      // merged; the host says so (each record once per session, as every round pulls the whole book).
+      if (merged && Array.isArray(merged.ledgerRefused) && merged.ledgerRefused.length && typeof deps.onLedgerRefused === 'function') {
+        try { deps.onLedgerRefused(merged.ledgerRefused); } catch (e) { /* surfacing must never break the sync */ }
       }
-    }
-    // ONCE PER EDIT: the cloud goes on holding an edit this book's newer copy replaced until this book is
-    // sent, and every round pulls the whole book (a refused send, tried again, would say it each time).
-    if ((merged.conflicts || []).some(isEdit)) merged.conflicts = merged.conflicts.filter((c) => !(isEdit(c) && alreadyDone(c.key)));
-    // Asked anew of what the cloud holds now; one whose copy still cannot be kept is held back again below.
-    heldBack.clear();
-    // What the merge took from this book, kept on disk as named losses (sync-conflicts/, the
-    // Mac's shape) before anything else is said about it.
-    if (merged.conflicts && merged.conflicts.length && typeof deps.keepLosses === 'function' && global.KhaytSync.lossesFromConflicts) {
-      const losses = global.KhaytSync.lossesFromConflicts(merged.conflicts, local);
-      if (losses.length) {
-        at.putBack = null;   // from here a person may type while the copies are written; a later failure is `owed`
-        const { on, answer } = await writeLosses(losses);
-        const lossOf = new Map(losses.map((l) => [l.record, l]));
-        for (const c of merged.conflicts) {
-          if (!isEdit(c)) continue;
-          const k = c.collection + ':' + c.id;
-          c.kept = on.has(k);
-          const loss = lossOf.get(c.discarded);
-          // Not written, or past what one file holds: next round. A row the host will never take is sent.
-          const again = !c.kept && loss && (!answer || !answer.ok || answer.more > 0);
-          if (c.own === true) { if (again) keepOurs(c, loss, merged, local, r.store); continue; }
-          if (again) heldBack.set(k, { key: c.key, loss, theirs: c.discarded, away: c.deletedAway === true });
+      if (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length) {
+        const S = global.KhaytSync;
+        const appendOnly = global.KhaytCloudInbox.APPEND_ONLY.slice();   // the ledgers the merge never overwrites
+        const flagged = S.staleOnPull(authorityBefore, r.payloads, { authority: true, appendOnly })
+          .concat(S.filedOnPull(authorityBefore, r.payloads, { authority: true, settings: authorityBefore.settings, appendOnly }));
+        if (flagged.length) {
+          const kept = S.keepOnPull(authorityBefore, local, flagged);
+          merged.applied += kept.losses.length;                     // the book changed: saved and pushed
+          merged.conflicts = (merged.conflicts || []).concat(kept.losses);
+          if (typeof deps.noteReplaced === 'function') { try { deps.noteReplaced(kept.replaced); } catch (e) { /* the envelope is a courtesy */ } }
         }
-        // More than one merge's file holds: counted, and said (#3071 review d).
-        if (answer && answer.more > 0 && typeof deps.onLossesOverflow === 'function') { try { deps.onLossesOverflow(answer.more); } catch (e) { /* a notice, never a failure */ } }
       }
+      // ONCE PER EDIT: the cloud goes on holding an edit this book's newer copy replaced until this book is
+      // sent, and every round pulls the whole book (a refused send, tried again, would say it each time).
+      if ((merged.conflicts || []).some(isEdit)) merged.conflicts = merged.conflicts.filter((c) => !(isEdit(c) && alreadyDone(c.key)));
+      // Asked anew of what the cloud holds now; one whose copy still cannot be kept is held back again below.
+      heldBack.clear();
+      // What the merge took from this book, kept on disk as named losses (sync-conflicts/, the
+      // Mac's shape) before anything else is said about it.
+      if (merged.conflicts && merged.conflicts.length && typeof deps.keepLosses === 'function' && global.KhaytSync.lossesFromConflicts) {
+        losses = global.KhaytSync.lossesFromConflicts(merged.conflicts, local);
+      }
+    } catch (e) { putBack(); throw e; }
+    // From here a person may type while the copies are written; a later failure is `owed`.
+    if (losses.length) {
+      const { on, answer } = await writeLosses(losses);
+      const lossOf = new Map(losses.map((l) => [l.record, l]));
+      const failed = !answer || !answer.ok;
+      for (const c of merged.conflicts) {
+        if (!isEdit(c)) {
+          const mine = failed && lossOf.get(c.discarded);
+          if (mine) { c.notKept = true; unwritten.push(JSON.parse(JSON.stringify(mine))); }
+          continue;
+        }
+        const k = c.collection + ':' + c.id;
+        c.kept = on.has(k);
+        const loss = lossOf.get(c.discarded);
+        // Not written, or past what one file holds: next round. A row the host will never take is sent.
+        const again = !c.kept && loss && (!answer || !answer.ok || answer.more > 0);
+        if (c.own === true) { if (again) keepOurs(c, loss, merged, local, r.store); continue; }
+        if (again) heldBack.set(k, { key: c.key, loss, theirs: c.discarded, away: c.deletedAway === true });
+      }
+      // More than one merge's file holds: counted, and said (#3071 review d).
+      if (answer && answer.more > 0 && typeof deps.onLossesOverflow === 'function') { try { deps.onLossesOverflow(answer.more); } catch (e) { /* a notice, never a failure */ } }
     }
-    at.putBack = null;
     merged.conflicts = (merged.conflicts || []).filter((c) => !(c && c.stands));
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it

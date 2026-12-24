@@ -4422,6 +4422,7 @@
   "cloud.unlock_ph": "enter to unlock this session",
   "cloud.unlock": "Unlock",
   "sync.losses_more": "…and {n} more changes from this sync were not kept on this computer (only 500 are kept at a time).",
+  "sync.copy_not_kept": "Khayt couldn’t save a copy of what this sync replaced. Free some space on this computer and leave Khayt open: it keeps trying until the copy is saved.",
   "sync.ledger_skipped": "{n} stock records from another device were skipped: they are not in a form this computer can read.",
   "cloud.signin_again": "Sign in again",
   "cloud.export.btn": "Download export",

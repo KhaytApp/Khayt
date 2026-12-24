@@ -213,7 +213,10 @@
   const REPORT = new Set(['status', 'statusAt', 'errorCode', 'errorTitle']);
   const isRec = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   const said = (v) => (v === undefined ? null : v);
-  const alike = (a, b) => said(a) === said(b) || stableStringify(said(a)) === stableStringify(said(b));
+  // Null and missing both say "no value", at every depth (Dev Hub, Dec 24). "" is a value: somebody emptied it.
+  const noNulls = (v) => (Array.isArray(v) ? v.map(noNulls)
+    : isRec(v) ? Object.fromEntries(Object.keys(v).filter((k) => said(v[k]) !== null).map((k) => [k, noNulls(v[k])])) : said(v));
+  const alike = (a, b) => said(a) === said(b) || stableStringify(noNulls(a)) === stableStringify(noNulls(b));
   const keysOf = (a, b) => new Set(Object.keys(a).concat(Object.keys(b)).filter((k) => !RESERVED.has(k)));
   /** What `parsed` holds beside the readings; null when it is no object. */
   function besideReadings(v) {
