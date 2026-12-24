@@ -112,6 +112,19 @@ jobs:
           "$A/Contents/MacOS/Khayt" --check-resources
           echo "$V (build $BUILD): signed, stapled, self-contained, able to update"
 
+      # Sparkle offers an update by its build number alone: one that isn't higher than what is
+      # out reaches nobody. MAIN's copy of the check, on the number inside the app itself.
+      - name: The build number must be higher than what is out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          A=x/Khayt.app/Contents/Info.plist
+          git show origin/main:scripts/check-mac-build-number.js > "$RUNNER_TEMP/check-mac-build-number.js"
+          said="$(node "$RUNNER_TEMP/check-mac-build-number.js" "$(plutil -extract CFBundleShortVersionString raw "$A")" "$(plutil -extract CFBundleVersion raw "$A")" 2>&1 || true)"
+          [ "${said%%$'\n'*}" = "the build number may go out" ] || { echo "::error::${said:-the build number could not be checked}"; exit 1; }
+          echo "$said"
+
       # sign_update from Sparkle's own release, at the version the app embeds —
       # no Swift build needed to get it.
       - name: Sign the archive
@@ -206,12 +219,16 @@ jobs:
           node scripts/mac-appcast-verify.js --feed site/mac/appcast.xml
           node scripts/mac-site-version.js site/index.html || echo "::warning::could not update the Mac version on the site"
           cd site
-          # ar/index.html is generated from index.html, so the version just written
-          # reaches the Arabic page too (the site's sync-release.yml does the same).
-          node scripts/make-ar.js || echo "::warning::could not regenerate ar/index.html"
+          # The other eight languages are generated from index.html, so the version just
+          # written reaches them too (the site's sync-release.yml does the same).
+          node scripts/make-ar.js || echo "::warning::could not regenerate the home page in the other languages"
           git config user.name  "khayt-release"
           git config user.email "release@khaytapp.com"
-          git add mac/appcast.xml index.html ar/index.html
+          git add mac/appcast.xml
+          # All nine home pages, checked one by one. One that can't be changed is named in a
+          # warning; the feed goes out all the same.
+          node ../scripts/mac-site-pages.js . "${TAG#v}" \
+            || echo "::warning::the home pages were not all changed: look at the Mac version on khaytapp.com in every language"
           git commit -m "Khayt for macOS ${TAG#v}: the Sparkle feed" || { echo "the feed already names this build"; exit 0; }
           git push
           echo "### Khayt for macOS ${TAG#v} — built on a Mac, published here" >> "$GITHUB_STEP_SUMMARY"
