@@ -14,12 +14,15 @@ struct MachinesView: View {
     /// when there is one. The book decides WHICH machines there are — a
     /// machine the live endpoint forgot to mention is still the shop's.
     private var rows: [MachineLiveStatus] {
-        machines.map { m in
-            printers.reading(for: m.id) ?? MachineLiveStatus(
-                id: m.id, name: m.name, hasPrinterApi: m.hasPrinterApi ?? false,
-                state: nil, progress: nil, filename: nil, timeRemaining: nil,
-                tempNozzle: nil, tempBed: nil, error: nil, lastUpdated: nil, apiType: nil)
-        }
+        machines.map { Self.live($0, printers.reading(for: $0.id)) }
+    }
+
+    /// A machine's live reading, or its place kept without one.
+    static func live(_ m: MachineInfo, _ reading: MachineLiveStatus?) -> MachineLiveStatus {
+        reading ?? MachineLiveStatus(
+            id: m.id, name: m.name, hasPrinterApi: m.hasPrinterApi ?? false,
+            state: nil, progress: nil, filename: nil, timeRemaining: nil,
+            tempNozzle: nil, tempBed: nil, error: nil, lastUpdated: nil, apiType: nil)
     }
 
     /// Why nothing is moving. A relayed snapshot that has gone quiet says how
@@ -66,6 +69,8 @@ struct MachinesView: View {
     /// Debug screenshots (`-KhaytOpen care:<machine id>` / `parts`): a
     /// machine id, or "" for Parts to buy.
     @State private var openCare: String?
+    /// The machine whose page is open.
+    @State private var openMachine: String?
     #if DEBUG
     /// `-KhaytOpen camera:16x9|rot90`: the camera page on a drawn frame (Figma 413:3).
     @State private var sampleCameraTurn: Int?
@@ -155,8 +160,12 @@ struct MachinesView: View {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                             ForEach(rows) { m in
                                 VStack(spacing: 10) {
-                                    MachineCard(live: m, fallbackStatus: statusById[m.id], offline: offline.contains(m.id),
-                                                estimate: !printers.isLive)
+                                    // The card opens the machine's own page (Figma 631:359).
+                                    Button { openMachine = m.id } label: {
+                                        MachineCard(live: m, fallbackStatus: statusById[m.id], offline: offline.contains(m.id),
+                                                    estimate: !printers.isLive)
+                                    }
+                                    .buttonStyle(.plain)
                                     if !m.problems.isEmpty || !m.waiting.isEmpty {
                                         PrinterNeedsPanel(live: m, clearBed: bedClearer(m))
                                     }
@@ -216,6 +225,9 @@ struct MachinesView: View {
                                   source: .init(url: URL(string: "sample://camera")!, rotate: turn, flipH: false, flipV: false))
             }
             #endif
+            .navigationDestination(item: $openMachine) { id in
+                if let machine = machines.first(where: { $0.id == id }) { PrinterPage(machine: machine) { await load() } }
+            }
             .navigationDestination(item: $openCare) { id in
                 if id.isEmpty {
                     PartsToBuyPage()
@@ -242,6 +254,7 @@ struct MachinesView: View {
             care = await api.printerCare()
             #if DEBUG
             if let id = KhaytCompanionApp.ScreenshotOpen.take("care:") { openCare = id }
+            if let id = KhaytCompanionApp.ScreenshotOpen.take("machine:") { openMachine = id }
             if KhaytCompanionApp.ScreenshotOpen.take("parts") != nil { openCare = "" }
             if let shape = KhaytCompanionApp.ScreenshotOpen.take("camera:") { sampleCameraTurn = shape == "rot90" ? 90 : 0 }
             #endif
@@ -327,9 +340,9 @@ struct MachineCard: View {
         return .idle
     }
 
-    private var mode: Mode { Self.mode(live, offline: offline, fallbackStatus: fallbackStatus) }
+    var mode: Mode { Self.mode(live, offline: offline, fallbackStatus: fallbackStatus) }
 
-    private var tone: Color {
+    var tone: Color {
         switch mode {
         case .printing: return KhaytDesign.attention  // printing is amber (Nov 11)
         case .paused: return KhaytDesign.pending
@@ -338,7 +351,7 @@ struct MachineCard: View {
         }
     }
 
-    private var statusLabel: String {
+    var statusLabel: String {
         switch mode {
         case .printing: return L10n.tr("status.printing")
         case .paused: return L10n.tr("machines.state.paused")
@@ -351,7 +364,7 @@ struct MachineCard: View {
         }
     }
 
-    private var sub: String? {
+    var sub: String? {
         switch mode {
         case .printing, .paused, .needsYou: return live.filename.flatMap { $0.isEmpty ? nil : $0 }
         case .idle: return live.hasPrinterApi ? L10n.tr("machines.ready") : L10n.tr("machines.no_live")
@@ -367,7 +380,7 @@ struct MachineCard: View {
 
     /// The message the card shows in place of the progress (frames: Needs
     /// you, Reconnecting, Access refused).
-    private var message: (title: String, body: String)? {
+    var message: (title: String, body: String)? {
         switch mode {
         case .needsYou:
             return (L10n.tr("machines.needs_you.title"),

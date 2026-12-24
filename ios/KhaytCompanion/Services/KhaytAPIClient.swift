@@ -1018,6 +1018,13 @@ final class KhaytAPIClient: ObservableObject {
         return try await get("/api/queue", requiresPin: true, as: [QueueOrder].self)
     }
 
+    /// The Jobs list: in the one order when this phone holds the book. Without one, as the computer
+    /// sends them: `/api/queue` does not yet say what that order needs.
+    func fetchOpenJobs() async throws -> OpenJobs {
+        if let local = await fromBook({ try await $0.openJobs() }) { return local }
+        return OpenJobs(asSent: try await fetchQueue())
+    }
+
     func fetchRecentOrders(limit: Int = 40, status: String? = nil) async throws -> [OrderLogEntry] {
         var path = "/api/orders?limit=\(min(max(limit, 1), 200))"
         if let status, !status.isEmpty {
@@ -1050,6 +1057,12 @@ final class KhaytAPIClient: ObservableObject {
     /// otherwise. See `BookReader.orderFacts()`.
     func fetchOrderFacts() async -> [String: OrderFacts] {
         await fromBook { try await $0.orderFacts() } ?? [:]
+    }
+
+    /// What the shop says is on this printer; empty on a phone without the book.
+    func loadedFilament(machineId: String) async -> [LoadedFilament] {
+        let lang = L10n.engineLanguage
+        return await fromBook { try await $0.loadedFilament(machineId: machineId, lang: lang) } ?? []
     }
 
     /// What the book just copied holds, for pairing's last step.

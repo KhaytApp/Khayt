@@ -77,13 +77,13 @@ struct ExpenseSheet: View {
                     if needsDay { receiptDateCard }
                     V2FieldCard {
                         V2Field(label: L10n.tr("exp.amount")) {
-                            TextField(L10n.tr("exp.amount"), text: $amount, prompt: Text(verbatim: "0.00"))
+                            TextField(L10n.tr("exp.amount"), text: $amount, prompt: .hint("0.00"))
                                 .keyboardType(.decimalPad)
                                 .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                         }
                         if fromReceipt != nil && reclaimsTax {
                             V2Field(label: L10n.tr("exp.vat")) {
-                                TextField(L10n.tr("exp.vat"), text: $vatAmount, prompt: Text(verbatim: "0.00"))
+                                TextField(L10n.tr("exp.vat"), text: $vatAmount, prompt: .hint("0.00"))
                                     .keyboardType(.decimalPad)
                                     .monospacedDigit()
                             }
@@ -93,7 +93,7 @@ struct ExpenseSheet: View {
                                 .padding(.vertical, 4)
                         }
                         V2Field(label: L10n.tr("exp.note"), last: true) {
-                            TextField(L10n.tr("exp.note"), text: $note, prompt: Text(verbatim: ""), axis: .vertical)
+                            TextField(L10n.tr("exp.note"), text: $note, prompt: .hint(""), axis: .vertical)
                                 .lineLimit(1...3)
                         }
                     }

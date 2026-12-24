@@ -1,4 +1,5 @@
 import SwiftUI
+import KhaytCore
 
 // C3 (Figma 455:101): the pieces of Today. The owner's Today and the floor
 // phone's share them: a list card with its eyebrow inside, one 44pt row per
@@ -33,6 +34,9 @@ struct TodayListCard: View {
     let title: String
     let rows: [TodayRow]
     var footer: TodayRow?
+    /// Needs you (Figma iPhone 627:41): the detail under its title at every
+    /// size, so neither is cut. A day of the week always fits beside one.
+    var detailBelow = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -59,13 +63,14 @@ struct TodayListCard: View {
                 }
                 // At the accessibility sizes the detail goes under the
                 // title: beside it, both were cut to a word.
-                let stacked = typeSize.isAccessibilitySize
+                let large = typeSize.isAccessibilitySize
+                let stacked = large || detailBelow
                 AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                                   : AnyLayout(HStackLayout(spacing: 8))) {
                     Text(row.title)
                         .font(plain ? Font.khayt(.footnote) : Font.khayt(.body).weight(.semibold))
                         .foregroundStyle(plain ? KhaytDesign.brand : KhaytDesign.ink)
-                        .lineLimit(stacked ? 3 : 1)
+                        .lineLimit(large ? 3 : stacked ? 2 : 1)
                         .layoutPriority(1)   // the detail gives way first
                     if !stacked { Spacer(minLength: 8) }
                     if !row.detail.isEmpty {
@@ -82,7 +87,7 @@ struct TodayListCard: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : detailBelow ? 9 : 0)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
@@ -145,7 +150,7 @@ struct TodayMachinesCard: View {
                     ForEach(jobs.prefix(TodayRunningJob.limit)) { job in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
-                                Text(job.machine + " · " + job.job)
+                                Text([job.machine, job.job].joinedLine())
                                     .font(Font.khayt(.footnote))
                                     .foregroundStyle(KhaytDesign.ink)
                                     // Two lines: a long printer name must
@@ -191,7 +196,7 @@ struct TodayMachinesCard: View {
 }
 
 /// A figure card: eyebrow, the figure, a line that opens more, and an
-/// optional red line (Owed's "2 past payment date"; hidden at zero).
+/// optional red line (Owed's "2 payments overdue"; hidden at zero).
 struct TodayFigureCard: View {
     let title: String
     let figure: String
@@ -235,5 +240,70 @@ struct TodayCardPair<Content: View>: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10))
                                                   : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
         layout { content }.fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One group of the owner's Today: its heading, and a card of rows.
+struct TodayGroup<Rows: View>: View {
+    let title: String
+    var count: Int? = nil
+    var isLate = false
+    @ViewBuilder let rows: Rows
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CardHeading(title: title, count: count, isLate: isLate)
+            VStack(alignment: .leading, spacing: 0) { rows }.card()
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+    }
+}
+
+/// One row of a `TodayGroup`: what it is, a line under it, and a chevron, or the button that deals
+/// with it on the spot.
+struct TodayLine: View {
+    let title: String
+    var detail: String = ""
+    /// The line under it in red: money past its day, or why a tap did not work.
+    var isAlert = false
+    var dot: Color?
+    var mark: JobOrder.Level = .normal
+    var hint: String?
+    var action: String?
+    var isWorking = false
+    let isFirst: Bool
+    var act: () -> Void = {}
+    let open: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !isFirst { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+            SideOrStacked(alignment: .center) {
+                Button(action: open) {
+                    HStack(spacing: 10) {
+                        if let dot { Circle().fill(dot).frame(width: 8, height: 8).accessibilityHidden(true) }
+                        CardLines(title: title, line: detail, isLate: isAlert)
+                        Spacer(minLength: 0)
+                        PriorityMark(level: mark)
+                        if action == nil {
+                            Image(systemName: "chevron.forward").font(.caption).foregroundStyle(KhaytDesign.note)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(hint ?? "")
+            } value: {
+                if let action {
+                    if isWorking { ProgressView().frame(minWidth: 44, minHeight: 44) } else { CardAction(title: action, action: act) }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .frame(minHeight: 44)
+        }
     }
 }

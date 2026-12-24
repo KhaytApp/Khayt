@@ -194,6 +194,17 @@ final class ShopModeTests: XCTestCase {
         XCTAssertEqual(rows.first { $0.id == "H-1" }?.filing, .init(column: .queued, note: "on_hold"))
     }
 
+    func testAStageThisAppDoesNotKnowStaysInSight() {
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        func order(_ id: String, _ status: String) -> QueueOrder {
+            QueueOrder(id: id, project: nil, client: nil, status: status, machine: nil, machineId: nil, dueDate: nil, priority: nil)
+        }
+        let rows = SimpleBoard.rows(queue: [order("a", "laser"), order("b", "queued")], book: [])
+        XCTAssertEqual(rows.map(\.filing), [.init(column: .queued, note: "unknown"), .init(column: .queued, note: nil)])
+        XCTAssertEqual(SimpleBoard.noteText("unknown"), "Unknown stage")
+    }
+
     func testReadyIsCappedNewestFirst() throws {
         let many = (0..<(SimpleBoard.readyCap + 5)).map { i in
             ["id": "D-\(i)", "status": "completed", "date": String(format: "2026-%02d-%02d", 1 + i / 28, 1 + i % 28)]

@@ -1,0 +1,1 @@
+- iPhone: tap a printer to open its own page: the print with its controls and camera, the next job for that printer, what is loaded, and the care it needs now.

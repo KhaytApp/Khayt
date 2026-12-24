@@ -73,11 +73,11 @@ final class ShopBadge {
             if api.isSampleShop || !api.hasShop { await clear() }
             return
         }
-        guard let queue = try? await api.fetchQueue() else { return }
+        guard let open = try? await api.fetchOpenJobs() else { return }
         let spools = (try? await api.fetchInventory()) ?? []
         let waiting = (try? await api.fetchWaitingList()) ?? []
         let quotes = try? await api.fetchRecentOrders(limit: 200, status: OrderStatus.quote.rawValue)
-        await set(NeedsYou.summary(queue: queue, spools: spools, waiting: waiting, quotes: quotes).total)
+        await set(NeedsYou.summary(queue: NeedsYou.counted(open.jobs), spools: spools, waiting: waiting, quotes: quotes).total)
     }
 
     // MARK: - Background refresh

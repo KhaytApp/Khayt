@@ -451,20 +451,18 @@
 "pulse.title" = "Dükkân Nabzı";
 "pulse.money" = "Para";
 "pulse.tap_to_filter" = "filtrelemek için dokunun";
-"pulse.jobs" = "%d iş";
 "pulse.swipe_hint" = "İlerletmek için bir işi kaydırın. Açmak için dokunun.";
 "pulse.printing" = "Yazdırılıyor";
 "pulse.done_today" = "Bugün biten";
 "pulse.owed" = "Alacak";
 "pulse.unpaid" = "%d ödenmemiş";
-"pulse.this_month" = "Bu ay";
 "pulse.this_year" = "Bu yıl";
 "pulse.on_the_mac" = "Mac’te";
 "pulse.move_to" = "Taşı:";
 
 /* Orders, as design/ios-v2 draws them */
 "orders.history" = "Geçmiş";
-"orders.window.count" = "%1$@ / %2$@ iş";
+"orders.window.count" = "%1$d / %2$d iş";
 "orders.window.body" = "Bitmemiş olanların tümü ve bitenlerin en yeni %@ tanesi. Daha eski geçmiş Mac’te kalır.";
 "order.field.filament" = "Filament";
 "order.field.quantity" = "Adet";
@@ -504,7 +502,7 @@
 "spool.detail.g_remaining" = "g kaldı";
 "spool.detail.low_warn" = "Az stok — yenisini sipariş etmeye değer";
 "inventory.search.v2" = "Marka, malzeme, renk ara…";
-"inventory.whole.count" = "%@ makara";
+"inventory.whole.count" = "%d makara";
 "inventory.whole.body" = "Telefon, dükkândaki tüm makaraları tutar.";
 "po.amount" = "Tutar";
 "po.ap_matched" = "Borç eşleşti";
@@ -575,7 +573,7 @@
 /* Clients, as design/ios-v2 draws them */
 "clients.open" = "%@ açık";
 "clients.orders" = "iş";
-"clients.window.count" = "%@ müşteri";
+"clients.window.count" = "%d müşteri";
 "clients.window.body" = "Tüm müşteriler telefona gelir. İş toplamları gelmez — bunlar telefonda olmayan geçmişi gerektirir.";
 "clients.call" = "Ara";
 "clients.whatsapp" = "WhatsApp";
@@ -984,6 +982,7 @@
 "status.cancelled" = "İptal edildi";
 "stage.short.quote" = "Teklif";
 "stage.short.cancelled" = "İptal";
+"stage.short.unknown" = "Bilinmeyen aşama";
 "quote.made_on" = "Hazırlandı: %@";
 "quote.valid_until" = "Geçerlilik: %@";
 "quote.expired" = "SÜRESİ DOLDU";
@@ -1113,6 +1112,20 @@
 /* Rush, machine job */
 "orders.rush" = "Acele";
 "orders.no_match" = "“%@” için sonuç yok";
+"orders.group.late" = "Geciken";
+"orders.group.today" = "Bugün teslim";
+"orders.group.next" = "Sıradaki";
+"orders.group.no_date" = "Tarihsiz";
+"orders.due.today" = "Bugün";
+"orders.no_machine" = "Henüz makine yok";
+"orders.no_customer" = "Müşteri yok";
+"orders.mark.urgent" = "Acil";
+"orders.mark.high" = "Yüksek öncelik";
+"orders.sort" = "Sırala";
+"orders.sort.due" = "Teslim tarihi";
+"orders.sort.machine" = "Makine";
+"orders.sort.customer" = "Müşteri";
+"orders.sort.newest" = "Önce en yeni";
 "machines.job" = "İş: %@";
 
 /* The New sheet (redesign phase 2). */
@@ -1192,12 +1205,12 @@
 "care.not_needed.help" = "Kontrol edildi, şimdilik sorun yok: görevi yapıldı olarak işaretlemeden aralığının yarısı kadar erteler.";
 "care.deferred" = "Kontrol edildi, henüz gerekmiyor";
 "care.hours" = "%@ sa";
-"care.days" = "%@ gün";
+"care.days" = "%d gün";
 "care.every" = "Her %@";
 "care.hours_left" = "%@ sa kaldı";
 "care.hours_over" = "%@ sa gecikti";
-"care.days_left" = "%@ gün kaldı";
-"care.days_over" = "%@ gün gecikti";
+"care.days_left" = "%d gün kaldı";
+"care.days_over" = "%d gün gecikti";
 "care.hours_unknown" = "Bu telefonda yalnızca en yeni işler var, bu yüzden bu yazıcının saatlerini sayamıyor. Burada görmek için Mac’teki Khayt’ı güncelleyin; gün bazlı görevler görünmeye devam eder.";
 "care.needs" = "Bakım gerekiyor · %d";
 "care.unnamed" = "Adsız görev";
@@ -1439,6 +1452,7 @@
 "order.new.hint.client" = "Seçin ya da bir ad yazın";
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";
+"order.new.needs_project" = "Önce proje adını girin.";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Yüklenemedi";
@@ -1529,7 +1543,7 @@
 "settings.group.about" = "Hakkında";
 "settings.appearance" = "Görünüm ve dil";
 "settings.shop_details" = "Atölye bilgileri";
-"settings.shop.readonly" = "Mac’te ayarlanır · burada salt okunur";
+"settings.shop.readonly" = "Burada salt okunur. Mac’te düzenlenir.";
 "settings.phones_wifi" = "Telefonlar ve Wi-Fi";
 "settings.cloud.sub" = "Eşitleme ve müşteri sayfaları";
 "settings.help" = "Yardım";
@@ -1624,18 +1638,14 @@
 "needs.calm" = "Geciken iş yok, raf dolu ve bekleyen kimse yok.";
 "needs.late.one" = "%1$@ teslimi %2$@ idi";
 "needs.late.action" = "Gecikenleri aç";
-"needs.low.title" = "Raf azalıyor";
+"needs.low.title" = "Filament azalıyor";
 "needs.low.left" = "%1$@ %2$@ kaldı";
 "needs.low.action" = "Envantere bak";
 "needs.waiting.action" = "Talepleri aç";
 "needs.quotes.action" = "Teklifleri aç";
-"tile.owed" = "Alacağınız";
 "tile.machines" = "Makinelerde";
 "tile.machines.value" = "%2$d makineden %1$d";
 "tile.machines.sub" = "şu an basıyor";
-"needs.due_week" = "Bu hafta teslim";
-"needs.this_year" = "bu yıl %@";
-"needs.owed" = "%@ alacak";
 "needs.count" = "%d şey sizi bekliyor.";
 "needs.late" = "%d iş gecikti";
 "needs.low.count" = "%d makara azaldı";
@@ -1772,7 +1782,7 @@
 "floor.printers.banner.viewer" = "İzleyici telefonu: atölyedeki her şeyi görür, hiçbir şey değiştirmezsiniz.";
 "floor.printers.no_controls" = "Duraklatma, durdurma veya kamera yok: izleyicinin machines:control yetkisi yok.";
 /* The shop's "Make no internet calls" switch (P8): the desktop's words (#2633), signed off for photos on Nov 22. */
-"outbound.blocked.offline" = "Khayt internet bağlantısı yapmayacak şekilde ayarlı. Bunun için %@ gerekiyor.";
+"outbound.blocked.offline" = "Khayt internete bağlanmayacak şekilde ayarlı. Bunun için %@ gerekiyor.";
 "outbound.blocked.settings-unknown" = "Khayt başlatılıyor. Birazdan tekrar deneyin.";
 "outbound.purpose.cloud" = "Khayt Cloud";
 "outbound.purpose.lookups" = "sorgular";
@@ -1810,7 +1820,7 @@
 "intake.remind.alert.hidden" = "Bir müşteri talebi yanıtınızı bekliyor.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
 "internet.title" = "İnternet kullanımı";
-"internet.switch" = "İnternet bağlantısı yapma";
+"internet.switch" = "İnternete bağlanma";
 "internet.state.allowed" = "İzinli";
 "internet.state.kept" = "Korunuyor";
 "internet.state.blocked" = "Engellendi";
@@ -1821,7 +1831,7 @@
 "internet.uses" = "Bu telefonun kullandıkları";
 "internet.cloud.kept" = "Mac’te tutuluyor: fotoğraflar ve eşitleme çalışmaya devam eder.";
 "internet.cloud.allowed" = "Oturum açma, eşitleme ve iş fotoğrafları.";
-"internet.cloud.blocked" = "Fotoğraflar ve eşitleme, atölye internet çağrılarına yeniden izin verene kadar bekler.";
+"internet.cloud.blocked" = "Fotoğraflar ve eşitleme, atölye internet bağlantılarına yeniden izin verene kadar bekler.";
 "internet.lookups" = "Sorgular";
 "internet.lookups.sub" = "Bir makara tarandığında barkod sorgusu.";
 "internet.lookups.blocked" = "Anahtar açıkken barkod sorguları kapalıdır.";
@@ -1834,7 +1844,7 @@
 "internet.confirm.off.title" = "Anahtar tüm atölye için kapatılsın mı?";
 "internet.confirm.off.body" = "Güncellemeler, Khayt Cloud ve mesajlar her bilgisayarda ve telefonda normale döner. Değişikliği Mac’iniz imzalar.";
 "internet.confirm.on.title" = "Anahtar tüm atölye için açılsın mı?";
-"internet.confirm.on.body" = "Khayt, atölyenin tuttukları dışında her bilgisayarda ve telefonda internet çağrısı yapmayı bırakır. Değişikliği Mac’iniz imzalar.";
+"internet.confirm.on.body" = "Khayt, atölyenin tuttukları dışında hiçbir bilgisayarda ve telefonda internete bağlanmaz. Değişikliği Mac’iniz imzalar.";
 "internet.turn_off" = "Kapat";
 "internet.turn_on" = "Aç";
 "internet.result.changed" = "Bu arada başka biri değiştirdi, bu yüzden hiçbir şey değişmedi. Şu anki ayar bu.";
@@ -1855,6 +1865,13 @@
 "printer.why.stop_late" = "Yazıcı DURDURULMADI. Durdurma komutunuz çok geç ulaştı. Hâlâ durması gerekiyorsa “Durdur” düğmesine yeniden basın.";
 "printer.why.stop_no_answer" = "Yanıt yok. Yazıcı hâlâ çalışıyor olabilir. Kontrol edin veya “Durdur” düğmesine yeniden basın.";
 "printer.why.resume_no_answer" = "Yazıcı yanıt vermedi, bu yüzden sürdürülmedi.";
+"printer.next.title" = "Bu yazıcıda sıradaki";
+"printer.next.none" = "Bu yazıcıyı bekleyen iş yok.";
+"printer.next.due" = "Teslim: %@";
+"printer.loaded.title" = "Takılı filament";
+"printer.loaded.note" = "Khayt’ta bu yazıcı için girilen bilgidir, yazıcıdan okunmamıştır.";
+"printer.care.all" = "Tüm bakım görevleri";
+"printer.success.window" = "Son 30 gün";
 "send.title" = "Yazıcıya gönder";
 "send.printer" = "Yazıcı";
 "send.file" = "Dosya";
@@ -2494,6 +2511,7 @@
 "pay.store_state_refunded" = "Mağazada iade edildi";
 "pay.store_state_cancelled" = "Mağazada iptal edildi";
 "pay.store_state_unknown" = "Mağazadaki ödeme durumu bilinmiyor";
+"pay.enter_amount" = "Kaydetmek için bir tutar girin.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Başka bir Mac seç";
@@ -2533,16 +2551,32 @@
 
 /* C1 money block (Figma 454:3): the desktop's words */
 "job.money.total_incl" = "Toplam (dahil)";
-"job.money.days_overdue" = "%@g gecikti";
+"job.money.days_overdue" = "Ödeme %d gün gecikti";
 "job.money.remind" = "Hatırlatma gönder";
 "job.money.paid_so_far" = "Şimdiye kadar ödenen";
 "job.money.owed_after" = "Bundan sonra kalan";
 
 /* C3 Today (Figma 455:101): past payment and Next up are the desktop's (sm.money_past_payment, queue.next_up). */
-"today.past_payment" = "Ödeme tarihi geçmiş %d iş";
+"today.past_payment" = "%d ödeme gecikti";
 "today.next_up" = "Sıradaki";
-"today.all_jobs" = "Tüm işler";
 "today.on_the_floor" = "Atölyede";
+"today.due" = "%d işin teslimi bugün";
+"today.printers" = "%d yazıcı sizi bekliyor";
+"today.low" = "%d makara azaldı";
+"today.low.more" = "ve %d tane daha";
+"today.at_printers" = "Yazıcılarda";
+"today.customers" = "Müşteriler ve para";
+"today.late_or_held" = "Geciken veya askıda";
+"today.machines" = "Baskı yapan makineler: %1$d / %2$d";
+"today.next_free" = "İlk boşalacak: %@";
+"today.owed" = "Alacağınız: %@";
+"today.owed.all_past" = "%@, hepsinin ödeme tarihi geçti";
+"today.printer.bed" = "%@: temizlenecek tabla";
+"today.printer.bed.sub" = "Önce tablaya bakın";
+"today.printer.finished" = "%@ bitirdi";
+"today.printer.other" = "%1$@: %2$@";
+"today.sentence" = "%@.";
+"today.stock" = "Envanter ve makineler";
 /* C4 B: the Sync sheet’s title (the desktop’s plib.sync). */
 "sync.title" = "Eşitle";
 

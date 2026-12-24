@@ -12,6 +12,8 @@ import KhaytCore
 struct SpoolTagCards: View {
     let machineId: String
     let machineName: String
+    /// Told whether there are heads to show, for a page that has something else to say without them.
+    var onHeads: (Bool) -> Void = { _ in }
 
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var settings: ConnectionSettings
@@ -63,6 +65,7 @@ struct SpoolTagCards: View {
         // Nothing for a printer with no heads to read (any but a U1).
         VStack(spacing: 0) { if !trays.isEmpty { loaded } }
             .task(id: health.macInReach) { await load() }
+            .onChange(of: trays.isEmpty) { _, none in onHeads(!none) }
     }
 
     private var loaded: some View {
