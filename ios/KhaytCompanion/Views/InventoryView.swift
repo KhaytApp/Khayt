@@ -332,7 +332,7 @@ private struct SpoolRow: View {
         let c = spool.color?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !c.isEmpty, !c.hasPrefix("#") else { return nil }
         let parts = [spool.material, spool.brand].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joinedLine()
     }
 
     var body: some View {

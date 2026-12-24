@@ -19,7 +19,7 @@ struct QuoteCard: View {
     var subtitle: String {
         var parts = [quote.displayClient]
         if let made = DueDateParser.display(quote.date) { parts.append(L10n.format("quote.made_on", made)) }
-        return parts.joined(separator: " · ")
+        return parts.joinedLine()
     }
 
     var body: some View {

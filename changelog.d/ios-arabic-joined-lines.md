@@ -1,0 +1,1 @@
+- iPhone: in Arabic, lines that start with a job number or a Latin name, such as the one under a job's title, read in the right order.

@@ -323,7 +323,7 @@ struct OrderDetailPage: View {
                 .presentationDetents([.large])
         }
         .sheet(isPresented: $sendingToPrinter) {
-            SendToPrinterSheet(jobId: order.id, jobTitle: [order.reference, order.project].compactMap { $0 }.joined(separator: " · "),
+            SendToPrinterSheet(jobId: order.id, jobTitle: [order.reference, order.project].compactMap { $0 }.joinedLine(),
                                jobMachineId: order.machineId, printers: sendPrinters,
                                road: api.printerSendRoad(macInReach: health.macInReach),
                                clearBed: api.sendBedClearer(macInReach: health.macInReach))
@@ -1480,7 +1480,7 @@ struct OrderDetailHeader: View {
     private var line: String {
         var parts = hidesClients ? [order.reference] : [order.reference, order.displayClient]
         if let due = order.formattedDueDate { parts.append(L10n.format("job.header.due", due)) }
-        return parts.joined(separator: " · ")
+        return parts.joinedLine()
     }
 
     private var daysLate: Int? {

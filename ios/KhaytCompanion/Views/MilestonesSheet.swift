@@ -53,7 +53,7 @@ struct MilestonesSheet: View {
                         }
                     }
                 } header: {
-                    Text(verbatim: order.displayTitle + " · " + Money.text(price, currency))
+                    Text(verbatim: [order.displayTitle, Money.text(price, currency)].joinedLine())
                 } footer: {
                     Text(L10n.tr("milestones.footer"))
                 }
