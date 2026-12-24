@@ -1,0 +1,5 @@
+- **An invoice in another currency shows "Amount in SAR" properly again.** For a shop that works in riyals, that line printed the code of the riyal sign as text.
+- **Invoices write every amount the same way.** Lines, totals, paid and balance now have the same space before the currency, and in Arabic they are all the same way round. Invoices in riyals look as before.
+- **The "Modern" invoice shows the shop's name, the invoice number and the date in white.** They were dark on the coloured band and could hardly be read.
+- **The small grey text on invoices is darker**, on screen and on paper, and a shop without a logo has no empty space before its name.
+- **A job sent from the phone with an unnamed part uses the job's name on its invoice line** instead of leaving it blank.
