@@ -1783,6 +1783,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
     if (!proposal && !need && pick.ok !== false) return { planOnly: true, plan, proposal, painted: !!hf.painted, names: null, presetError: askMaterial([]) };
     const r = pick.ok === false ? pick : slicerPresets.choosePresets(io, presetRoots, Object.assign({}, pick.machine ? { machine: pick.machine } : {}, need ? { filaments: need } : {}));
     return { planOnly: true, plan, proposal, painted: !!hf.painted,
+      forPrinter: r.ok ? printerNames(r.machine.name) : [],
       names: r.ok ? Object.assign({ machine: r.machine.name, process: r.process.name, printerFrom: pick.source }, proposal ? {} : { filament: r.filament.name }) : null,
       presetError: r.ok ? null : Object.assign({ error: r.error, key: r.key || null, params: r.params || {} }, questionOf(r)) };
   }
@@ -1865,15 +1866,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
 /** The pair of materials a yes was shown for, or null. */
 const cleanYes = (y) => (y && typeof y === 'object' && typeof y.job === 'string' && typeof y.chosen === 'string' ? { job: y.job.slice(0, 200), chosen: y.chosen.slice(0, 200) } : null);
 /** What a person said is on a head that doesn't say it itself, kept to its shape: { slot: material }. */
-function cleanSaidHeads(said) {
-  if (!said || typeof said !== 'object' || Array.isArray(said)) return undefined;
-  const out = {};
-  for (const k of Object.keys(said).slice(0, 32)) {
-    const slot = Number(k), m = knownMaterial(said[k]);
-    if (Number.isInteger(slot) && slot >= 0 && slot < 64 && m) out[slot] = m;
-  }
-  return out;
-}
+const cleanSaidHeads = (said) => require('./lib/head-map').cleanSaid(said, knownMaterial);
 /** The presets chosen by hand, from the window, kept to their shape: { slot: { name, sure: { job, chosen } } }. */
 function cleanByHand(byHand) {
   if (!byHand || typeof byHand !== 'object' || Array.isArray(byHand)) return undefined;

@@ -10,7 +10,7 @@ const { JSDOM } = require('jsdom');
 const { run, wanted } = require('../scripts/write-slice-questions-vectors.js');
 const V = require('./fixtures/slice-questions-vectors.json');
 
-for (const kind of Object.keys(V)) test(`the shared cases: ${kind}`, () => {
+for (const kind of Object.keys(run)) test(`the shared cases: ${kind}`, () => {
   assert.ok(V[kind].length >= 2);
   for (const c of V[kind]) assert.deepEqual(run[kind](c), JSON.parse(JSON.stringify(wanted(kind, c))), c.why);
 });

@@ -86,7 +86,7 @@ function computer(server, start, { older = false } = {}) {
   Object.defineProperty(g, 'settings', { get: () => pc.book.settings });
   const wire = async (f) => { try { return { ok: true, ...(await f()) }; } catch (e) { return { ok: false, error: String(e.message), status: e.status }; } };
   g.hubAPI = { cloudPush: (s) => wire(() => backend.push(clone(s))), cloudPull: () => wire(() => { if (pc.offline) throw new Error('offline'); return backend.pull(); }), cloudCommitView: async (i) => backend.commitView(i), cloudDiscardPull: async (i) => backend.discardPull(i),
-    syncKeepLosses: async (l) => { if (pc.diskFull) throw new Error('disk full'); now += 1; return Losses.keepLosses(pc.dir, clone(l), { fs, path, now, seal: null, writePrivateSync: (F, p, b) => F.writeFileSync(p, b) }); } };
+    syncKeepLosses: async (l) => { if (pc.whileWriting) await pc.whileWriting(); if (pc.diskFull) throw new Error('disk full'); if (pc.refuses) l = l.map((x) => ({ ...x, recordId: 5 })); now += 1; return Losses.keepLosses(pc.dir, clone(l), { fs, path, now, seal: null, writePrivateSync: (F, p, b) => F.writeFileSync(p, b) }); } };
   const src = fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8');
   for (const f of src.match(/^(?:async )?function \w+\([\s\S]*?\n\}\n/gm)) if (!/^(async )?function (t|toast|saveAll|flushSave)\(/.test(f)) vm.runInContext(f, g);
   const at = src.indexOf('\nconst toldReplaced = {');
@@ -98,7 +98,7 @@ function computer(server, start, { older = false } = {}) {
   sync.configure(vm.runInContext('Object.assign(cloudSyncDeps(), { pullFirst: true })', g));
   Object.assign(pc, {
     job: () => pc.book.printLog[0], stamp: save,
-    send: () => sync.syncNow(), owed: () => sync.writeOwed(), offline: false, pull: () => sync.pullMerge(), status: () => sync.status(),
+    sync, send: () => sync.syncNow(), owed: () => sync.writeOwed(), offline: false, pull: () => sync.pullMerge(), status: () => sync.status(),
     edit(f) { now += 60000; f(pc.job()); save(); },
     kept: () => fs.readdirSync(pc.dir).flatMap((f) => Losses.parse(fs.readFileSync(path.join(pc.dir, f), 'utf8')).losses),
     /** Closed, updated from 4.17.0 and opened again: that version told and kept nothing of a tie. */
@@ -442,6 +442,37 @@ test('quitting tries a copy the disk refused once more, and two tries at once wr
   // The window's quit: after the book, also when the book could not be written, and before it says it is done.
   const boot = fs.readFileSync(path.join(ROOT, 'renderer/app-boot.js'), 'utf8');
   assert.match(boot, /\.then\(\(\) => flushSave\(\)\)\s*\.catch\([^\n]*\)[\s\S]{0,200}\.then\(\(\) => \(typeof KhaytCloudSync !== 'undefined' && KhaytCloudSync\.writeOwed \? KhaytCloudSync\.writeOwed\(\)/);
+});
+
+test('quitting, locking or closing the window while a merge still writes its copies: each is kept, and said when it is', async () => {
+  const many = { ...BOOK, printLog: Array.from({ length: 1200 }, (_, i) => ({ ...BOOK.printLog[0], id: 'J' + i, project: 'Sign ' + i })) };
+  for (const way of ['quit', 'lock and quit', 'the window closes']) {
+    now = START_MS;
+    const server = cloud(), A = computer(server, many), B = computer(server, many);
+    await A.send(); await B.pull(); await B.send();
+    now += 60000; for (const o of A.book.printLog) o.notes = 'mine'; A.stamp();
+    for (const n of ['one', 'two']) { now += 60000; for (const o of B.book.printLog) o.notes = n; B.stamp(); }
+    await B.send();
+    let first; const started = new Promise((go) => { first = go; }), hold = {};
+    A.whileWriting = () => { A.whileWriting = null; first(); return new Promise((go) => { hold.go = go; }); };
+    const sync = A.send(); await started;
+    if (way === 'lock and quit') A.sync.stop();
+    if (way === 'the window closes') { A.sync.sendOwed(); await new Promise((r) => setImmediate(r)); assert.equal(A.kept().length, 700, 'the ones the host didn\'t have yet, without waiting'); }
+    const quit = A.owed(); hold.go(); await quit;
+    assert.equal(new Set(A.kept().map((l) => l.recordId)).size, 1200, way);
+    await sync;
+  }
+  // Written only after a lock: the notice goes too. With one the host refuses, "kept now" is never said.
+  for (const bad of [false, true]) {
+    const { A, B } = await two();
+    A.edit(note('mine')); B.edit(note('one')); B.edit(note('two')); await B.send();
+    A.diskFull = true; await A.send(); A.sync.stop(); A.diskFull = false; A.refuses = bad; A.said.length = 0;
+    await A.owed();
+    assert.deepEqual([A.said.length, A.kept().length], bad ? [0, 0] : [1, 1]);
+  }
+  const boot = fs.readFileSync(path.join(ROOT, 'renderer/app-boot.js'), 'utf8'), upd = fs.readFileSync(path.join(ROOT, 'renderer/update-ui.js'), 'utf8');
+  assert.match(boot, /'pagehide', \(\) => \{[^}]*flushSave\(\)[\s\S]{0,120}sendOwed\(\)/);
+  assert.match(upd, /'flushSave'\);[\s\S]*withTimeout\(KhaytCloudSync\.writeOwed\(\), 10_000[\s\S]*installUpdate/);
 });
 
 test('more own edits replaced in one merge than one file holds: every one is kept, none only counted', async () => {

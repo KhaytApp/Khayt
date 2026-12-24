@@ -841,6 +841,54 @@
    "material": "",
    "chosen": "",
    "want": false
+  },
+  {
+   "why": "the text counts, not the family: PLA+ is not PLA",
+   "sure": {
+    "job": "PLA+",
+    "chosen": "PETG"
+   },
+   "material": "PLA",
+   "chosen": "PETG",
+   "want": false
+  },
+  {
+   "why": "nor for the settings",
+   "sure": {
+    "job": "PETG",
+    "chosen": "PLA Silk"
+   },
+   "material": "PETG",
+   "chosen": "PLA",
+   "want": false
+  },
+  {
+   "why": "half a yes",
+   "sure": {
+    "job": "PETG"
+   },
+   "material": "PETG",
+   "chosen": "PLA",
+   "want": false
+  },
+  {
+   "why": "and with nothing chosen",
+   "sure": {
+    "job": "PETG"
+   },
+   "material": "PETG",
+   "chosen": "",
+   "want": false
+  },
+  {
+   "why": "numbers are no yes",
+   "sure": {
+    "job": 1,
+    "chosen": 2
+   },
+   "material": "1",
+   "chosen": "2",
+   "want": false
   }
  ],
  "said": [
@@ -911,6 +959,109 @@
    "want": [
     ""
    ]
+  },
+  {
+   "why": "no material at all, null, or only spaces: the head says nothing",
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233"
+    },
+    {
+     "slot": 1,
+     "hex": "#112233",
+     "material": null
+    },
+    {
+     "slot": 2,
+     "hex": "#112233",
+     "material": "  "
+    }
+   ],
+   "said": {
+    "0": "PLA",
+    "1": "PETG",
+    "2": "ABS"
+   },
+   "want": [
+    "PLA",
+    "PETG",
+    "ABS"
+   ]
+  },
+  {
+   "why": "an answer of spaces is none",
+   "loaded": [
+    {
+     "slot": 0,
+     "hex": "#112233",
+     "material": ""
+    }
+   ],
+   "said": {
+    "0": "  "
+   },
+   "want": [
+    ""
+   ]
+  }
+ ],
+ "catalogue": {
+  "filaments": [
+   {
+    "b": "Zed",
+    "n": "Velvet",
+    "m": "PLA"
+   }
+  ]
+ },
+ "cleaned": [
+  {
+   "why": "a name that says no type gets the catalogue's",
+   "said": {
+    "1": "Zed Velvet"
+   },
+   "want": {
+    "1": "Zed Velvet (PLA)"
+   }
+  },
+  {
+   "why": "nothing, spaces, a number: no answer for that head",
+   "said": {
+    "0": "",
+    "1": "  ",
+    "2": 5,
+    "3": null,
+    "4": "PETG"
+   },
+   "want": {
+    "4": "PETG"
+   }
+  },
+  {
+   "why": "a head that can't be one",
+   "said": {
+    "63": "PLA",
+    "64": "PLA",
+    "-1": "PLA",
+    "1.5": "PLA",
+    "x": "PLA"
+   },
+   "want": {
+    "63": "PLA"
+   }
+  },
+  {
+   "why": "a list is no answer",
+   "said": [
+    "PLA"
+   ],
+   "want": null
+  },
+  {
+   "why": "no answer",
+   "said": null,
+   "want": null
   }
  ],
  "needs": [

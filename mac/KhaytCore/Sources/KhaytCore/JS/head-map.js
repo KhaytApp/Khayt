@@ -502,7 +502,22 @@
     });
   }
 
-  const api = { fromU1, projectFilaments, usedFilaments, mapToHeads, remapExtruders, slots, verdict, say, check, forSlice, target, withSaid, filamentsFor, unsaid, needWithoutHeads, applySubstitutes, proposal };
+  /**
+   * A person's answer for heads that say nothing, as it comes from the window, kept to its shape: { slot: material },
+   * at most 32 heads numbered 0 to 63. `known(material)`: the material's name with its type (lib/filament-catalog.js
+   * withMaterial), undefined for none. undefined when it is no answer at all.
+   */
+  function cleanSaid(said, known) {
+    if (!said || typeof said !== 'object' || Array.isArray(said)) return undefined;
+    const out = {};
+    for (const k of Object.keys(said).slice(0, 32)) {
+      const slot = Number(k), m = known(said[k]);
+      if (Number.isInteger(slot) && slot >= 0 && slot < 64 && m) out[slot] = m;
+    }
+    return out;
+  }
+
+  const api = { fromU1, projectFilaments, usedFilaments, mapToHeads, remapExtruders, slots, verdict, say, check, forSlice, target, withSaid, cleanSaid, filamentsFor, unsaid, needWithoutHeads, applySubstitutes, proposal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytHeadMap = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

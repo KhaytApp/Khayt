@@ -767,7 +767,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
   // Backstop for paths that bypass before-quit (e.g. a reload or an OS-level close).
-  window.addEventListener('pagehide', () => { try { flushSave(); } catch (_) { /* best effort */ } });
+  window.addEventListener('pagehide', () => {
+    try { flushSave(); } catch (_) { /* best effort */ }
+    try { if (typeof KhaytCloudSync !== 'undefined') KhaytCloudSync.sendOwed(); } catch (_) { /* best effort */ }
+  });
 
   if (window.hubAPI?.onLanSpoolAdded) {
     window.hubAPI.onLanSpoolAdded(spool => {

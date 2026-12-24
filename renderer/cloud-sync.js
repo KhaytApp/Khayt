@@ -385,23 +385,29 @@
   }
   /**
    * `losses` to disk, a file's worth at a time. `on`: what is there now, a Set of "collection:id". `left`: the
-   * losses still to be written, because the disk refused or the host's file was full. A row the host will never
-   * take is in neither.
+   * losses still to be written, because the disk refused or the host's file was full. `refused`: how many rows the
+   * host will never take, which are in neither.
    */
-  let keeper = null;   // the host's own, also after a lock or a sign-out
+  let keeper = null, tellKept = null;   // the host's own, also after a lock or a sign-out
+  const under = new Set(), handed = new Set();   // being written now; of those, the ones the host already has
   async function writeLosses(losses) {
     const on = new Set(), left = new Set();
-    if (deps && typeof deps.keepLosses === 'function') keeper = deps.keepLosses;
+    let refused = 0;
+    if (deps && typeof deps.keepLosses === 'function') { keeper = deps.keepLosses; tellKept = deps.onCopiesKept; }
+    for (const l of losses) under.add(l);
     for (let i = 0; i < losses.length; i += A_FILE) {
       const some = losses.slice(i, i + A_FILE);
       let answer = null;
+      for (const l of some) handed.add(l);
       try { answer = await keeper(some); } catch (e) { answer = null; }
       if (!answer || !answer.ok) { for (const l of losses.slice(i)) left.add(l); break; }
       if (answer.more > 0) for (const l of some.slice(-answer.more)) left.add(l);
       if (Array.isArray(answer.rows)) for (const k of answer.rows) on.add(k);
       else for (const l of some) if (!left.has(l)) on.add(l.collection + ':' + l.recordId);
+      refused += some.filter((l) => !left.has(l) && !on.has(l.collection + ':' + l.recordId)).length;
     }
-    return { on, left };
+    for (const l of losses) { under.delete(l); handed.delete(l); }
+    return { on, left, refused };
   }
   async function keepHeldBack() {
     // `own`: this book's copy still stands (see pullMerge); the next pull asks again, so nothing is written here.
@@ -420,16 +426,35 @@
   let unwritten = [];
   const A_FILE = 500;   // lib/sync-losses.js MAX_LOSSES
   let writing = null;   // one at a time: a sync and a quit would write the same copy twice
+  let merging = null;   // a merge's own write: what the disk refuses of it is owed only when it ends
+  let someRefused = false;   // one of them is in no file, and never will be: "kept now" would not be true
   function writeOwed() {
+    if (merging) return merging.then(writeOwed);
     if (!unwritten.length) return Promise.resolve();
     writing = writing || (async () => {
       const some = unwritten.slice();
-      const { left } = await writeLosses(some);
+      const { left, refused } = await writeLosses(some);
+      if (refused) someRefused = true;
       unwritten = unwritten.filter((l) => left.has(l) || !some.includes(l));
       // Said that it wasn't kept: so it is said that it is.
-      if (!unwritten.length && deps && typeof deps.onCopiesKept === 'function') { try { deps.onCopiesKept(); } catch (e) { /* a notice, never a failure */ } }
+      if (!unwritten.length && !someRefused && typeof tellKept === 'function') { try { tellKept(); } catch (e) { /* a notice, never a failure */ } }
     })().finally(() => { writing = null; });
     return writing;
+  }
+  /** The window is going and waits for nothing: every copy the host doesn't have yet is handed to it at once. */
+  function sendOwed() {
+    if (!keeper) return;
+    const rest = [...new Set([...under, ...unwritten])].filter((l) => !handed.has(l));
+    for (let i = 0; i < rest.length; i += A_FILE) { try { Promise.resolve(keeper(rest.slice(i, i + A_FILE))).catch(() => {}); } catch (e) { /* the window is going */ } }
+  }
+  /** What a merge took from this book, written; of `own` (this book's copies) the ones the disk refused are owed. */
+  async function writeMerged(losses, own) {
+    const job = writeLosses(losses).then((r) => {
+      for (const l of r.left) if (own.has(l)) unwritten.push(JSON.parse(JSON.stringify(l)));
+      return r;
+    });
+    const mine = merging = Promise.all([merging, job]);
+    try { return await job; } finally { if (merging === mine) merging = null; }
   }
 
   /**
@@ -550,12 +575,11 @@
     } catch (e) { putBack(); throw e; }
     // From here a person may type while the copies are written; a later failure is `owed`.
     if (losses.length) {
-      const { on, left } = await writeLosses(losses);
       const lossOf = new Map(losses.map((l) => [l.record, l]));
+      const { on, left } = await writeMerged(losses, new Set(merged.conflicts.filter((c) => !isEdit(c)).map((c) => lossOf.get(c.discarded))));
       for (const c of merged.conflicts) {
         if (!isEdit(c)) {
-          const mine = lossOf.get(c.discarded);
-          if (left.has(mine)) { c.notKept = true; unwritten.push(JSON.parse(JSON.stringify(mine))); }
+          if (left.has(lossOf.get(c.discarded))) c.notKept = true;
           continue;
         }
         const k = c.collection + ':' + c.id;
@@ -635,7 +659,7 @@
   const api = {
     configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, pullMerge, flush, heldRecords, writeOwed,
+    scheduleSync, syncNow, pullMerge, flush, heldRecords, writeOwed, sendOwed,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 

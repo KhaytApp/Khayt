@@ -57,11 +57,12 @@ function shop(t) {
   const req = (m) => (m === 'node:child_process' ? { spawn }
     : m === 'os' ? Object.assign({}, os, { homedir: () => dir })
       : m.startsWith('./') ? require(path.join(ROOT, m)) : require(m));
-  const runSlice = new Function('require', 'fs', 'path', 'process', 'parseGcodeText', `${code}\nreturn runSlice;`)(
+  const runSlice = new Function('require', 'fs', 'path', 'process', 'parseGcodeText', `${code}\nreturn Object.assign(runSlice, { plan: (o) => bambuStop(o.modelPath, o.slicerPath, '', bareModelPresets(o.slicerPath, '', o.modelPath, null, undefined, { loaded: [], count: 0, material: o.material, planOnly: true }, null, undefined, { send: true }), undefined) });`)(
     req, fs, path, { platform: process.platform, env }, require('../lib/gcode-parse').parseGcodeText);
   const zip = (app, config) => writeZip([{ name: '3D/3dmodel.model', data: MODEL(app) }].concat(config ? [{ name: 'Metadata/project_settings.config', data: JSON.stringify(config) }] : []));
   const pick = (app, machine) => put(`${base}/${app}/${app}.conf`, JSON.stringify({ presets: { machine } }));
-  return { put, pick, ran, lose, zip, studio: put('bin/BambuStudio', ''), orca: put('bin/OrcaSlicer', ''),
+  const own = (name, inherits) => put(`${base}/OrcaSlicer/user/default/machine/${name}.json`, JSON.stringify({ type: 'machine', name, inherits, from: 'User' }));
+  return { put, pick, own, ran, plan: (o) => runSlice.plan(o), lose, zip, studio: put('bin/BambuStudio', ''), orca: put('bin/OrcaSlicer', ''),
     slice: async (o) => { const r = await runSlice(Object.assign({ args: '', heads: null }, o)); if (r.outDir) fs.rmSync(r.outDir, { recursive: true, force: true }); return r; } };
 }
 const keys = (r) => (r.ok ? 'sliced' : (r.said || []).map((s) => s.key || s.text).join());
@@ -159,6 +160,10 @@ test('no printer named: a Bambu Lab the slicer last used is refused before anyth
     assert.equal(keys(r), 'slicer.bambu_model', JSON.stringify(o));
     assert.equal(r.ask, undefined);
   }
+  // The shop's own preset, by a name of its own: the plan refuses it too, not only the slice.
+  s.own('Workshop printer', 'Bambu Lab P1S 0.4 nozzle'); s.pick('OrcaSlicer', 'Workshop printer');
+  assert.equal(s.plan({ modelPath: stl, slicerPath: s.orca, material: 'PLA' }), 'model');
+  assert.equal(keys(await s.slice({ send: true, modelPath: stl, slicerPath: s.orca, material: 'PLA' })), 'slicer.bambu_model');
   // Another printer is asked about as before.
   s.pick('OrcaSlicer', 'Snapmaker U1 0.4 nozzle');
   assert.equal((await s.slice({ send: true, modelPath: stl, slicerPath: s.orca })).ask, 'material');
