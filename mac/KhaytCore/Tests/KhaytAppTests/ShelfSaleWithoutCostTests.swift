@@ -22,7 +22,7 @@ struct ShelfSaleWithoutCostTests {
             "id": .string("PROD-1"), "name": .string("Lantern"), "margin": .number(30),
             "createdAt": .string("2026-12-01"), "parts": .array(parts)]
         if let price { product["priceOverride"] = .number(price) }
-        var root = PerfBook.make(files: 1)
+        var root = PerfBook.synthesize(models: 1)
         root["products"] = .array([.object(product)])
         var settings = Shop.asObject(root["settings"] ?? .null) ?? [:]
         settings["storefront"] = .object(["stockQty": .object(["PROD-1": .number(2)])])
