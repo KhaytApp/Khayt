@@ -43,6 +43,24 @@ const ISSUE = [
   { name: 'issued now, ZATCA off', settings: shop(null, { enableZatca: false }), now: true, untaxed: false },
   { name: 'stamped later, VAT off', settings: shop(null), now: false, untaxed: false },
 ];
+/** Given out without the code, and printed again so (the Mac lane's cases, #3631). */
+const KEPT = [
+  {"name": "a missing switch was filled in: a numbered invoice without a kind was given out without the code", "order": {"invoiceNumber": "INV-1"}, "settings": {"enableZatca": true, "tax": {"name": "VAT", "mode": "inclusive", "registration": "VAT No.", "rates": [{"id": "vat", "label": "VAT", "percent": 15}]}, "zatcaAssumed": true}, "qr": false},
+  {"name": "the same book, an invoice with its kind", "order": {"invoiceNumber": "INV-2", "invoiceType": "simplified"}, "settings": {"enableZatca": true, "tax": {"name": "VAT", "mode": "inclusive", "registration": "VAT No.", "rates": [{"id": "vat", "label": "VAT", "percent": 15}]}, "zatcaAssumed": true}, "qr": true},
+  {"name": "the same book, the next invoice", "order": {}, "settings": {"enableZatca": true, "tax": {"name": "VAT", "mode": "inclusive", "registration": "VAT No.", "rates": [{"id": "vat", "label": "VAT", "percent": 15}]}, "zatcaAssumed": true}, "qr": true},
+  {"name": "a book whose switch was always there: it printed the code", "order": {"invoiceNumber": "INV-1"}, "settings": {"enableZatca": true, "tax": {"name": "VAT", "mode": "inclusive", "registration": "VAT No.", "rates": [{"id": "vat", "label": "VAT", "percent": 15}]}}, "qr": true},
+  {"name": "the mark must be true itself", "order": {"invoiceNumber": "INV-1"}, "settings": {"enableZatca": true, "tax": {"name": "VAT", "mode": "inclusive", "registration": "VAT No.", "rates": [{"id": "vat", "label": "VAT", "percent": 15}]}, "zatcaAssumed": "yes"}, "qr": true},
+  {"name": "first issued with ZATCA off", "order": {"invoiceNumber": "INV-3", "invoiceType": "simplified", "invoiceTax": {"ownWords": true}}, "settings": {"enableZatca": true, "tax": {"name": "VAT", "mode": "inclusive", "registration": "VAT No.", "rates": [{"id": "vat", "label": "VAT", "percent": 15}]}}, "qr": false}
+];
+/** A missing switch: how it reads, and whether it is written out with `zatcaAssumed`. */
+const SWITCH = [
+  {"name": "missing, VAT charged by the switch", "settings": {"bizEn": "Shop", "enableVat": true, "vatRate": 15}, "on": true, "written": true},
+  {"name": "missing, VAT charged by the profile", "settings": {"bizEn": "Shop", "tax": {"name": "VAT", "mode": "inclusive", "registration": "VAT No.", "rates": [{"id": "vat", "label": "VAT", "percent": 15}]}}, "on": true, "written": true},
+  {"name": "missing, no VAT: nothing is written", "settings": {"bizEn": "Shop", "enableVat": false, "vatRate": 15}, "on": false, "written": false},
+  {"name": "stored off", "settings": {"bizEn": "Shop", "enableVat": true, "enableZatca": false}, "on": false, "written": false},
+  {"name": "stored on", "settings": {"bizEn": "Shop", "enableVat": false, "enableZatca": true}, "on": true, "written": false},
+  {"name": "lost settings", "settings": {}, "on": false, "written": false}
+];
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
 function build() {
@@ -61,9 +79,18 @@ function build() {
     if (untaxed !== c.untaxed) throw new Error(`${c.name}: ${untaxed}`);
     return { name: c.name, settings: c.settings, newlyIssued: c.now, untaxed };
   });
+  for (const c of KEPT) {
+    const qr = D.zatcaPaper(c.order, D.issuedSettings(c.order, c.settings));
+    const note = R.creditNoteTitleKey(c.order, c.settings);
+    if (qr !== c.qr || (note !== 'doc.credit_note') !== c.qr) throw new Error(`${c.name}: ${qr} ${note}`);
+  }
+  for (const c of SWITCH) {
+    const s = copy(c.settings), on = D.sayZatca(s), written = JSON.stringify(s) !== JSON.stringify(c.settings);
+    if (on !== c.on || written !== c.written || (written && !(s.enableZatca === true && s.zatcaAssumed === true))) throw new Error(`${c.name}: ${on} ${written}`);
+  }
   return { about: 'The title of an invoice and whether it is a ZATCA paper with a QR (lib/invoice-document.js invoiceTitleKeyOf, zatcaPaper), and its credit note. '
     + 'With ZATCA on, the VAT switch (enableVat) off and no rate listed the paper is a plain Invoice without the QR; a rate of 0% is still taxed. An issued invoice keeps what its paper said: only invoiceTax.untaxed === true, '
-    + 'written when it is issued (issue), is a plain one. Written by scripts/write-invoice-title-vectors.js; do not edit by hand.', cases, issue };
+    + 'written when it is issued (issue), is a plain one. Written by scripts/write-invoice-title-vectors.js; do not edit by hand.', cases, issue, kept: KEPT, switch: SWITCH };
 }
 const text = JSON.stringify(build(), null, 1) + '\n';
 if (process.argv.includes('--check')) {

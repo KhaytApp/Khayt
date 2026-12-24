@@ -15,7 +15,8 @@ test('the shared cases are what the rule says', () => {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'write-invoice-title-vectors.js'), '--check'], { stdio: 'pipe' });
   const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/invoice-title-vectors.json'), 'utf8'));
   assert.equal(v.cases.length, 15);
-  assert.equal(v.issue.length, 6);
+  assert.deepEqual([v.issue.length, v.kept.length, v.switch.length], [6, 6, 6]);
+  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/app-state.js'), 'utf8'), /KhaytInvoiceDocument\?\.sayZatca\(saved\)/, 'and asked when the book is opened');
 });
 
 test('the window asks the rule before it draws a QR, not the switch alone', () => {

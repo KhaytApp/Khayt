@@ -235,7 +235,7 @@
     // and the note carries a tax PROFILE, a 0% one included: a zero-rated note of a registered shop is
     // still a tax document and carries the QR with VAT 0.00 (the phone's rule, `tax != nil`).
     if (note.issued && settingsAreTheShops(o.settings)) {
-      const taxed = !!(o.tax && typeof o.tax === 'object') && !untaxedPaper(order);
+      const taxed = !!(o.tax && typeof o.tax === 'object') && !untaxedPaper(order, o.settings);
       note.issued.zatcaQr = o.settings.enableZatca === true && taxed ? '1' : '0';
     }
     return note;
@@ -564,7 +564,7 @@
     const mark = creditNotePaperFacts(note).qr;
     if (mark === 'off') return { show: false };
     const s = mark === 'on' ? Object.assign({}, c.settings || {}, { enableZatca: true }) : (c.settings || {});
-    if (!s.enableZatca || (mark === 'live' && untaxedPaper(order))) return { show: false };
+    if (!s.enableZatca || (mark === 'live' && untaxedPaper(order, s))) return { show: false };
     const Q = global.KhaytZatcaQr || (typeof require === 'function' ? (() => { try { return require('./zatca-qr.js'); } catch (_) { return null; } })() : null);
     if (!Q) return { show: true, ok: false, missing: ['inv.qr_failed'] };
     const sellerName = String(c.sellerName || '').trim();
@@ -699,8 +699,12 @@
    * currencySymbol, jobRef, invoiceNumber, clientName, clientSub, today }`.
    * Returns `{ html, arabicNumerals, selector }`, the shape the invoice has.
    */
-  /** Its invoice was issued as a plain "Invoice", no VAT charged (lib/invoice-document.js zatcaPaper). */
-  function untaxedPaper(order) { const st = order && order.invoiceTax; return !!st && typeof st === 'object' && st.untaxed === true; }
+  /** Its invoice was given out as a plain "Invoice", without the code (lib/invoice-document.js zatcaPaper, the issued ones). */
+  function untaxedPaper(order, settings) {
+    const o = order || {}, st = o.invoiceTax && typeof o.invoiceTax === 'object' ? o.invoiceTax : {};
+    return st.untaxed === true || st.ownWords === true
+      || !!(settings && settings.zatcaAssumed === true && (o.invoiceNumber || o.invoiceNum) && !o.invoiceType);
+  }
 
   /**
    * The credit note's title: under ZATCA the tax kind of the invoice it reverses (#2930 read; today
@@ -709,7 +713,7 @@
    */
   function creditNoteTitleKey(order, settings) {
     const s = settings || {};
-    if (!s.enableZatca || untaxedPaper(order)) return 'doc.credit_note';
+    if (!s.enableZatca || untaxedPaper(order, s)) return 'doc.credit_note';
     return (order && order.invoiceType === 'standard') ? 'doc.tax_credit_note' : 'doc.simplified_tax_credit_note';
   }
 

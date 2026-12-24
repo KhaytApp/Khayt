@@ -509,5 +509,214 @@
    "newlyIssued": false,
    "untaxed": false
   }
+ ],
+ "kept": [
+  {
+   "name": "a missing switch was filled in: a numbered invoice without a kind was given out without the code",
+   "order": {
+    "invoiceNumber": "INV-1"
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "zatcaAssumed": true
+   },
+   "qr": false
+  },
+  {
+   "name": "the same book, an invoice with its kind",
+   "order": {
+    "invoiceNumber": "INV-2",
+    "invoiceType": "simplified"
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "zatcaAssumed": true
+   },
+   "qr": true
+  },
+  {
+   "name": "the same book, the next invoice",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "zatcaAssumed": true
+   },
+   "qr": true
+  },
+  {
+   "name": "a book whose switch was always there: it printed the code",
+   "order": {
+    "invoiceNumber": "INV-1"
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "qr": true
+  },
+  {
+   "name": "the mark must be true itself",
+   "order": {
+    "invoiceNumber": "INV-1"
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "zatcaAssumed": "yes"
+   },
+   "qr": true
+  },
+  {
+   "name": "first issued with ZATCA off",
+   "order": {
+    "invoiceNumber": "INV-3",
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "ownWords": true
+    }
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "qr": false
+  }
+ ],
+ "switch": [
+  {
+   "name": "missing, VAT charged by the switch",
+   "settings": {
+    "bizEn": "Shop",
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "on": true,
+   "written": true
+  },
+  {
+   "name": "missing, VAT charged by the profile",
+   "settings": {
+    "bizEn": "Shop",
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "on": true,
+   "written": true
+  },
+  {
+   "name": "missing, no VAT: nothing is written",
+   "settings": {
+    "bizEn": "Shop",
+    "enableVat": false,
+    "vatRate": 15
+   },
+   "on": false,
+   "written": false
+  },
+  {
+   "name": "stored off",
+   "settings": {
+    "bizEn": "Shop",
+    "enableVat": true,
+    "enableZatca": false
+   },
+   "on": false,
+   "written": false
+  },
+  {
+   "name": "stored on",
+   "settings": {
+    "bizEn": "Shop",
+    "enableVat": false,
+    "enableZatca": true
+   },
+   "on": true,
+   "written": false
+  },
+  {
+   "name": "lost settings",
+   "settings": {},
+   "on": false,
+   "written": false
+  }
  ]
 }

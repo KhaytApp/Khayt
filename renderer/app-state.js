@@ -777,8 +777,8 @@ function applyStoreFromSnapshot(store) {
   if (store.stockSuperseded)     stockSuperseded     = store.stockSuperseded.filter(isObj);
   if (store.settings) {
     const saved = sanitiseForAssign(store.settings);
-    // A book from before the default changed never stored enableZatca and was ON: it stays on.
-    if (saved && typeof saved === 'object' && !Object.prototype.hasOwnProperty.call(saved, 'enableZatca')) saved.enableZatca = true;
+    // A book from before the default changed never stored enableZatca: on when it charges VAT, and marked (sayZatca).
+    if (saved && typeof saved === 'object') window.KhaytInvoiceDocument?.sayZatca(saved);
     settings = Object.assign({}, defaultSettings(), saved);
   }
   // SETTINGS LOST ON LOAD (#3000 read): a book that holds records but brings no usable settings

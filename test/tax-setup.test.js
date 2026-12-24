@@ -28,9 +28,9 @@ test('a new book: ZATCA invoices off, VAT off (both asked, never assumed)', () =
   assert.equal(d.enableVat, false);
 });
 
-test('a book saved before the change, which never stored enableZatca, keeps it ON; an explicit choice stays', () => {
+test('a book saved before the change, which never stored enableZatca, is on when it charges VAT; an explicit choice stays', () => {
   const src = read('renderer/app-state.js');
-  assert.match(src, /if \(saved && typeof saved === 'object' && !Object\.prototype\.hasOwnProperty\.call\(saved, 'enableZatca'\)\) saved\.enableZatca = true;\n\s+settings = Object\.assign\(\{\}, defaultSettings\(\), saved\);/);
+  assert.match(src, /if \(saved && typeof saved === 'object'\) window\.KhaytInvoiceDocument\?\.sayZatca\(saved\);\n\s+settings = Object\.assign\(\{\}, defaultSettings\(\), saved\);/);
 });
 
 test('setup: only a Saudi shop that says it is VAT-registered gets ZATCA invoices, and VAT at 15% with them', () => {

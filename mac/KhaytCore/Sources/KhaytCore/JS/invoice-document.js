@@ -536,12 +536,30 @@ function chargesNoTax(settings) {
  * is on AND VAT is charged. With no VAT it is a plain "Invoice" without the QR. An ISSUED invoice keeps what its paper
  * said: only one stamped `untaxed` (stampInvoiceTax, invoices issued from this version on) is a plain one; a numbered
  * one without that mark was printed as a tax invoice and still is. Not issued yet: today's settings.
+ * Two were given out WITHOUT the code and stay so: one first issued with ZATCA off (`ownWords`), and in a book whose
+ * missing switch Khayt filled in (`zatcaAssumed`, sayZatca) a numbered one without a kind.
  */
 function zatcaPaper(order, settings) {
   if (!(settings && settings.enableZatca)) return false;
   const o = order || {}, st = o.invoiceTax && typeof o.invoiceTax === 'object' ? o.invoiceTax : null;
-  if (st) return st.untaxed !== true;
-  return !!(o.invoiceNumber || o.invoiceNum) || !chargesNoTax(settings);
+  const numbered = !!(o.invoiceNumber || o.invoiceNum);
+  if (numbered && settings.zatcaAssumed === true && !o.invoiceType) return false;
+  if (st) return st.untaxed !== true && st.ownWords !== true;
+  return numbered || !chargesNoTax(settings);
+}
+
+/**
+ * A book from before the default changed never stored the ZATCA switch: it is On only when the book charges VAT
+ * (Dev Hub, Dec 25). Written out once, in place, with `zatcaAssumed` beside it, which stays for good: it is what
+ * tells an invoice a Mac gave out without the code. Nothing is written otherwise. Returns whether the switch is on.
+ */
+function sayZatca(settings) {
+  if (!settings || typeof settings !== 'object') return false;
+  if (settings.enableZatca !== undefined && settings.enableZatca !== null) return !!settings.enableZatca;
+  if (settings.settingsLostAt || chargesNoTax(settings)) return false;
+  settings.enableZatca = true;
+  settings.zatcaAssumed = true;
+  return true;
 }
 
 /**
@@ -1561,7 +1579,7 @@ function invoiceHtml(order, ctx) {
            selector: NUMERAL_SELECTOR };
 }
 const api = { invoiceTaxOf, stampInvoiceTax, taxWordsOf, ownTaxLine, ownTaxLineHtml, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, invoicePaidRows, payQrAmount, groupDigits, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
-  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper };
+  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, sayZatca };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
