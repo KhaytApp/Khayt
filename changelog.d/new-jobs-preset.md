@@ -2,3 +2,4 @@
 - The New job sheet shows which rates price the job, and you can pick another preset for that job only.
 - If another computer chooses another preset, or the chosen one is deleted, Khayt says so once.
 - Choosing a printer preset in the calculator replaces the rates you typed there. Khayt now says so, with Undo.
+- An online order line whose product has neither a weight nor a print time comes in with its price still to set, not priced from labor alone.

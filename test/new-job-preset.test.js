@@ -10,16 +10,15 @@ const PR = require('../lib/print-rates.js');
 const { pick, mark, tidy, copies } = require('./fixtures/new-job-preset-vectors.json');
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
-for (const c of pick) test(`pick: ${c.why}`, () => assert.equal((PR.newJobPreset(c.presets, c.now) || { id: null }).id, c.want));
+for (const c of pick) test(`pick: ${c.why}`, () => assert.equal((PR.newJobPreset(c.presets) || { id: null }).id, c.want));
 for (const c of mark) test(`mark: ${c.why}`, () => {
   const before = JSON.stringify(c.presets);
   assert.deepEqual(PR.markNewJobs(c.presets, c.id, c.now), c.want);
   assert.equal(JSON.stringify(c.presets), before);   // the caller's rows are not touched
 });
-for (const c of tidy) test(`after a merge: ${c.why}`, () => assert.deepEqual(PR.tidyNewJobs(c.presets, c.now), c.want));
-const THEN = Date.parse('2026-12-24T12:00:00.000Z');
+for (const c of tidy) test(`after a merge: ${c.why}`, () => assert.deepEqual(PR.tidyNewJobs(c.presets), c.want));
 for (const c of copies) test(`copy: ${c.why}`, () => {
-  const p = PR.forCopy(c.part, { settings: c.settings, preset: PR.newJobPreset(c.presets, THEN) });
+  const p = PR.forCopy(c.part, { settings: c.settings, preset: PR.newJobPreset(c.presets) });
   assert.deepEqual(Object.fromEntries(Object.keys(PR.DEFAULTS).map((k) => [k, p[k]])), c.want);
 });
 
@@ -37,7 +36,7 @@ function desk(printers, stored) {
     t: (k, v) => k + (v ? ':' + v.name + (v.old === undefined ? '' : '<' + v.old) : ''), shopRateDefaults: () => PR.defaultsFor({}), updateGrandTotal() {}, formHasPendingPart: () => +el('printWeight').value > 0,
     toast: (m) => said.push(m), confirmModal: async (m) => { said.push(m); return true; }, saveAll: () => { saves++; }, Date,
     localStorage: { getItem: (k) => (k in box ? box[k] : null), setItem: (k, v) => { box[k] = v; }, removeItem: (k) => { delete box[k]; } } });
-  vm.runInContext(['newJobPresetRow', 'newJobRates', 'followNewJobPreset', 'renderPrinterPresets', 'rememberNewJobPreset', 'newJobPresetNews', 'newJobPresetsMerged', 'toggleNewJobPreset', 'updateDeletePresetBtn', 'applyPreset', 'deleteCurrentPreset'].map(fn).join('\n')
+  vm.runInContext(['newJobPresetRow', 'newJobRates', 'followNewJobPreset', 'renderPrinterPresets', 'rememberNewJobPreset', 'newJobPresetNews', 'newJobPresetsMerged', 'toggleNewJobPreset', 'updateDeletePresetBtn', 'applyPreset', 'takeNewJobRates', 'pickPreset', 'deleteCurrentPreset'].map(fn).join('\n')
     + `\nconst NEW_JOBS_KEY = 'khayt.newJobPreset'; let calcFollows = null, shownPreset = ''; const typedRates = new Map(); const RATE_FIELDS = ${JSON.stringify(FIELDS)};`, ctx);
   return { ctx, el, box, said, saves: () => saves };
 }
@@ -171,11 +170,12 @@ test('the slicer\'s price: a named preset wins; none, or one that is gone, takes
 test('marking a preset never puts prices on a public quote form or sheet: only its own preset does', () => {
   const PQ = require('../lib/public-quote.js'), QS = require('../lib/quote-sheet.js');
   const book = (presetId) => ({ settings: { currency: 'SAR', lanApi: { intakeQuote: { enabled: true, spoolCost: 80, spoolWeight: 1000, ...(presetId ? { presetId } : {}) } } }, printers: withMark(rows(), 'A', ago(1)), inventory: [] });
-  const ask = (b) => PQ.publicQuote(b, { qty: 1, sliced: { grams: 20, hours: 1 } }, { computePartBaseCost: () => 5, quoteTotal: () => ({ total: 9 }) });
+  const ask = (store) => PQ.publicQuote({ intake: { exact: true, printTimeMins: 60, filamentGrams: 20 }, store, deps: { computePartBaseCost: () => 5, quoteTotal: () => ({ total: 9 }) } });
   for (const b of [book(), book('gone')]) {
     assert.equal(QS.build(b, {}), null);
     assert.equal(ask(b).ok, false);
   }
+  assert.equal(ask(book('B')).ok, true, 'with its own preset the same call has a price');
   assert.equal(QS.build(book('B'), {}).printer.laborRate, 60);
   assert.match(src('renderer/settings.js'), /id="lanIqNoPreset"/);
 });
@@ -204,6 +204,7 @@ function calculator(printers) {
   const run = new Function('$', 'printers', 'settings', 'KhaytPrintRates', 'toast', 't', 'said',
     `const RATE_FIELDS = ${build.match(/const RATE_FIELDS = (\[[^\]]*\]);/)[1]}; let calcFollows = null; const updateGrandTotal = () => {};
      const updateDeletePresetBtn = () => { shownPreset = $('#printerPreset').value; };
+     const newJobPresetRow = () => KhaytPrintRates.newJobPreset(printers), newJobRates = () => ({});
      ${build.slice(from, to)}
      return { pick: (id) => { $('#printerPreset').value = id; pickPreset(id); updateDeletePresetBtn(); }, type: (k, v) => { $('#' + k).value = v; noteTypedRate(k, v); }, set: (k, v) => { $('#' + k).value = v; }, get: (k) => String($('#' + k).value), RATE_FIELDS };`);
   const c = run($, printers, { currency: 'SAR' }, PR, (m, k, ms, o) => said.push(o), (k) => k, said);
@@ -237,4 +238,51 @@ test('nothing typed is lost: no message', () => {
   const wire = src('renderer/wire-events.js');
   assert.match(wire, /if \(e\.isTrusted\) noteTypedRate\(k, e\.target\.value\)/);
   assert.match(wire, /if \(e\.target\.value\) pickPreset\(e\.target\.value\)/);
+});
+
+test('saving the marked preset, or choosing it again, leaves no "the rates have changed"', () => {
+  const list = withMark(rows(), 'A', ago(5)), d = desk(list, { id: 'A', name: 'Workshop' });
+  d.ctx.renderPrinterPresets();
+  assert.equal(d.el('laborRate').value, 40);
+  // As saveCurrentAsPreset does it: typed 50, saved under A's name.
+  d.el('laborRate').value = '50';
+  list[0] = { ...list[0], laborRate: 50 };
+  d.ctx.takeNewJobRates('A');
+  d.ctx.renderPrinterPresets();
+  assert.equal(d.el('newJobsStale').hidden, true);
+  assert.match(build, /takeNewJobRates\(preset\.id\);\n\s*saveAll\(\);\n\s*renderPrinterPresets\(\);/);
+  // Changed elsewhere with work in the form: said; chosen again: gone, and stays gone.
+  d.el('printWeight').value = '20';
+  list[0] = { ...list[0], laborRate: 55 };
+  d.ctx.renderPrinterPresets();
+  assert.equal(d.el('newJobsStale').hidden, false);
+  d.ctx.pickPreset('A'); d.el('newJobsStale').hidden = true;
+  d.ctx.renderPrinterPresets();
+  assert.equal(d.el('newJobsStale').hidden, true);
+  // And it still follows once the form is empty.
+  d.el('printWeight').value = '';
+  list[0] = { ...list[0], laborRate: 60 };
+  d.ctx.renderPrinterPresets();
+  assert.equal(d.el('laborRate').value, 60);
+});
+
+test('the mark switched off here, then another computer marks one: the line says the rates have changed', () => {
+  const d = desk(withMark(rows(), 'A', ago(5)), { id: 'A', name: 'Workshop' });
+  d.ctx.renderPrinterPresets();
+  d.ctx.toggleNewJobPreset(false);
+  d.ctx.renderPrinterPresets();
+  assert.deepEqual([d.el('printerPreset').value, d.el('laborRate').value, d.el('newJobsStale').hidden], ['A', 40, true]);
+  d.ctx.printers = withMark(d.ctx.printers, 'B', ago(1));
+  d.ctx.newJobPresetsMerged();
+  assert.deepEqual([d.el('printerPreset').value, d.el('laborRate').value, d.el('newJobsStale').hidden], ['A', 40, false]);
+});
+
+test('a remembered name that can\'t be read counts as none, and the next change is said', () => {
+  const d = desk(withMark(rows(), 'A', ago(5)));
+  d.box['khayt.newJobPreset'] = 'Workshop';
+  d.ctx.renderPrinterPresets();
+  assert.deepEqual(JSON.parse(d.box['khayt.newJobPreset']), { id: 'A', name: 'Workshop' });
+  d.ctx.printers = withMark(rows(), 'B', ago(1));
+  d.ctx.renderPrinterPresets();
+  assert.match(d.said.at(-1), /calc\.new_jobs_changed:Resin<Workshop/);
 });
