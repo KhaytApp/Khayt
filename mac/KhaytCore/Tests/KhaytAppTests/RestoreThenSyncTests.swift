@@ -58,4 +58,70 @@ extension SendMergesFirstTests {
             check("this Mac after another sync", await b.book, notes: "later")
         }
     }
+
+    /// "Clear all records" on another computer: every job's delete travels. A Mac that puts back a backup from
+    /// before brings them all back, under new ids, with their own numbers and the links that name them.
+    @Test("forty jobs cleared on another computer, a backup put back here: all forty come back everywhere",
+          arguments: [Cloud.Chain.open, .full], [true, false])
+    func clearedThenRestored(chain: Cloud.Chain, seenHere: Bool) async throws {
+        let jobs: [JSONValue] = (100..<140).map { n in
+            .object(["id": .string("INV-2026-0\(n)"), "invoiceNumber": .string("INV-2026-0\(n)"), "project": .string("Job \(n)"),
+                     "status": .string("completed"), "timestamp": .string(Self.made), "updatedAt": .string(Self.made), "rev": .number(5),
+                     "price": .number(100), "paidAmount": .number(100), "paymentStatus": .string("paid"),
+                     "trackingToken": .string("tok-\(n)"), "notes": .string("")])
+        }
+        try await Self.bench({ book in
+            book["expenses"] = .array([.object(["id": .string("EXP-link"), "rev": .number(1), "updatedAt": .string(Self.made),
+                                                "amount": .number(5), "orderId": .string("INV-2026-0100")])])
+        }, adding: jobs) { b in
+            let backup = FileManager.default.temporaryDirectory.appending(path: "cleared-\(UUID().uuidString).json")
+            try JSONEncoder().encode(await b.book).write(to: backup)
+            defer { try? FileManager.default.removeItem(at: backup) }
+            let before = Self.rows(await b.book)
+
+            let a = try await b.other()
+            a.book["tombstones"] = .array(Self.rows(a.book).map { row in
+                .object(["collection": .string("printLog"), "id": row["id"] ?? .null, "rev": row["rev"] ?? .null,
+                         "deletedAt": .string("2099-01-01T00:00:00.000Z")])
+            })
+            a.book["printLog"] = .array([])
+            try await a.send()
+            if seenHere {
+                let said = await b.sync()
+                #expect(said == nil)
+                let left = Self.rows(await b.book).count
+                #expect(left == 0, "the clear reached this Mac")
+            }
+
+            _ = try await Restore.restore(backup: backup, for: .shipped, engine: b.engine)
+            await b.shop.load(b.shop.source)
+            b.cloud.state = chain
+            let said = await b.sync()
+            #expect(said == nil)
+
+            func check(_ where_: Comment, _ book: Book) {
+                let now = Self.rows(book)
+                #expect(now.count == before.count, where_)
+                for field in ["invoiceNumber", "project", "trackingToken", "paidAmount", "status"] {
+                    let had = before.map { "\($0[field] ?? .null)" }.sorted(), has = now.map { "\($0[field] ?? .null)" }.sorted()
+                    #expect(had == has, "\(where_): \(field)")
+                }
+                let old = Set(before.map { "\($0["id"] ?? .null)" })
+                #expect(now.allSatisfy { !old.contains("\($0["id"] ?? .null)") }, "\(where_): each has a new id")
+                let hundred = now.first { $0["project"] == .string("Job 100") }?["id"]
+                var linked: JSONValue?
+                if case .array(let rows)? = book["expenses"] {
+                    for case .object(let e) in rows where e["id"] == .string("EXP-link") { linked = e["orderId"] }
+                }
+                #expect(linked != nil && linked == hundred, "\(where_): the expense follows its job")
+            }
+            check("this Mac's book", await b.book)
+            b.cloud.state = .open
+            check("the cloud's book", try await b.cloud.book(b.engine))
+            try await a.pull()
+            check("the computer that cleared them", a.book)
+            _ = await b.sync()
+            check("this Mac after another sync", await b.book)
+        }
+    }
 }
