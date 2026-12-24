@@ -1216,7 +1216,7 @@
   "calc.new_jobs_option": "{name} · para trabajos nuevos",
   "calc.new_jobs_delete": "Los trabajos nuevos empiezan con las tarifas de este perfil. Sin él, vuelven a las tarifas predeterminadas de Khayt.",
   "calc.new_jobs_gone": "«{name}» ya no se usa para los trabajos nuevos. Vuelven a empezar con las tarifas predeterminadas de Khayt.",
-  "calc.new_jobs_changed": "Los trabajos nuevos empiezan ahora con las tarifas de «{name}», ya no con «{old}».",
+  "calc.new_jobs_changed": "Los trabajos nuevos empiezan ahora con las tarifas de «{name}», ya no con las de «{old}».",
   "calc.new_jobs_stale": "Las tarifas para trabajos nuevos han cambiado desde que empezaste. Vuelve a elegir el perfil para usarlas.",
   "calc.typed_rates_replaced": "Las tarifas que escribiste se han sustituido por las de «{name}».",
   "calc.machine.time": "Tiempo de impresión",
