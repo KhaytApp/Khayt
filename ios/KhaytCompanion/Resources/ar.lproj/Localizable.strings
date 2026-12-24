@@ -2524,6 +2524,11 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "نسخ المرجع";
+"job.price_tbd" = "السعر لم يُحدَّد بعد";
+"job.price_to_set" = "لم يُحدَّد سعر %1$@: لا توجد تكلفة لـ %2$@. اكتب السعر، أو اكتب 0 إذا كان مجانياً.";
+"job.price_to_set_bare" = "لم يُحدَّد سعر %@. اكتب السعر، أو اكتب 0 إذا كان مجانياً.";
+"job.price_not_set" = "لم يُحدَّد سعر هذا الطلب بعد. عدّل الطلب واكتب السعر، أو اكتب 0 إذا كان مجانياً.";
+"job.blocked.price_to_set" = "لم يُحدَّد سعر لهذا العرض بعد.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
 "waiting.section" = "بانتظار الإرسال · %d";

@@ -880,6 +880,10 @@ extension KhaytAPIClient {
         }
 
         let records = connectorRecords(place)
+        // A payment service must not be told 0 for a price nobody has set.
+        if let order = records.order, PriceToSet.isNeeded(order), PriceToSet.readsAmount(c.manifest) {
+            return .failed(L10n.tr("job.price_not_set"))
+        }
         // A job with no customer would send the customer's details empty,
         // and the service can only refuse that (ORD-00005B, Nov 10).
         if records.customer == nil, await ConnectorReply.needsCustomer(action: action, connector: c, engine: engine) {

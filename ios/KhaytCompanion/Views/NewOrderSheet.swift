@@ -120,7 +120,7 @@ struct NewOrderSheet: View {
                         // The shop's own currency when the book says it.
                         field(currency.map { L10n.format("order.new.price_in", Money.mark($0)) }
                               ?? L10n.tr("order.new.price")) {
-                            TextField(L10n.tr("order.new.price"), text: $draft.price, prompt: prompt((0.0).formatted(.number.precision(.fractionLength(2)).locale(L10n.locale))))
+                            TextField(L10n.tr("order.new.price"), text: $draft.price, prompt: prompt(L10n.tr("job.price_tbd")))
                                 .keyboardType(.decimalPad)
                         }
                         dueRow

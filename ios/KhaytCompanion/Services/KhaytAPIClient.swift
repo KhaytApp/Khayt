@@ -3589,6 +3589,9 @@ final class KhaytAPIClient: ObservableObject {
         var price: Double
         /// The decimal places this job's money is written in (KWD has three).
         var places = 2
+        /// Nobody has set its price (`PriceToSet`): the box opens empty, and
+        /// whatever is typed is sent, 0 included.
+        var priceToSet = false
     }
 
     func editState(orderId: String) async -> OrderEditState? {
@@ -3609,7 +3612,8 @@ final class KhaytAPIClient: ObservableObject {
         var clients: [JSONValue] = []
         if case .array(let c)? = store["clients"] { clients = c }
         return OrderEditState(dueDate: due, priorityLevel: level, price: price,
-                              places: BookWriter.moneyPlaces(order: o, settings: settings, clients: clients))
+                              places: BookWriter.moneyPlaces(order: o, settings: settings, clients: clients),
+                              priceToSet: PriceToSet.isNeeded(o))
     }
 
     /// An edit to a job — `lib/order-edit.js` `applyJobEdit` through
@@ -5217,7 +5221,8 @@ final class KhaytAPIClient: ObservableObject {
         if !material.isEmpty { payload["material"] = InputLimits.clamp(material, max: InputLimits.maxMaterial) }
         // The same reading of the price as the offline path — a comma or an
         // Arabic keypad's digits are a price, not nothing.
-        if let price = SpoolDraft.price(draft.price) {
+        // 0 is a price; left empty, no price is sent and it is still to be set.
+        if let price = PriceToSet.typed(draft.price) {
             payload["price"] = price
             if let priceIn, !priceIn.isEmpty { payload["currency"] = priceIn }
         }

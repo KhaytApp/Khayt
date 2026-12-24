@@ -2524,6 +2524,11 @@
 
 /* C4 C: the job's long-press menu, copying its S- reference. */
 "job.copy_reference" = "Copiar referencia";
+"job.price_tbd" = "precio por definir";
+"job.price_to_set" = "%1$@ no tiene precio: no hay coste para %2$@. Escribe un precio, o 0 si es gratis.";
+"job.price_to_set_bare" = "%@ no tiene precio. Escribe uno, o 0 si es gratis.";
+"job.price_not_set" = "Este trabajo aún no tiene precio. Edítalo y escribe uno, o 0 si es gratis.";
+"job.blocked.price_to_set" = "Este presupuesto aún no tiene precio.";
 
 /* B2: the Sync sheet's waiting edits, one by one, with Undo (frame 491:3). */
 "waiting.section" = "En espera · %d";
