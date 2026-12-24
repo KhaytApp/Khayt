@@ -53,7 +53,9 @@ extension LibraryEditPerfTests {
             let hasProfile = c["profile"] != nil && c["profile"] != .null
             var job: [String: JSONValue] = ["id": .string("a1b2c3"), "project": .string("Bracket"),
                                             "price": c["price"] ?? .null, "currency": c["currency"] ?? .null,
-                                            "status": .string("completed"), "date": .string("2026-11-28")]
+                                            "status": .string("completed"), "date": .string("2026-11-28"),
+                                            // The invoice the notes name: without tax, only one already given out has the code.
+                                            "invoiceNumber": .string("INV-2026-0001")]
             if let fx = Self.num(c["fxRate"]) { job["fxRate"] = .number(fx) }
             var root = PerfBook.synthesize(models: 1)
             root["settings"] = .object(S)

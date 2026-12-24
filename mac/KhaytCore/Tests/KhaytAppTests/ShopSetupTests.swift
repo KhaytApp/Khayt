@@ -198,10 +198,10 @@ struct ShopSetupTests {
                                    saudiProfile: SaudiVat.isOwn(s)) == nil)
     }
 
-    @Test("a Saudi shop that leaves it unticked gets no ZATCA — even on an older book read as on")
+    @Test("a Saudi shop that leaves it unticked gets no ZATCA — nor on an older book that never stored the switch")
     func saudiNotRegistered() async throws {
         let engine = try KhaytEngine()
-        // No key: an older book, which both apps read as ZATCA on.
+        // No key: an older book, read as ZATCA on only when it charges VAT (Dec 25). Here it is off as it stands.
         var root: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")])]
         var setup = ShopSetup()
         setup.currency = "SAR"
@@ -210,7 +210,7 @@ struct ShopSetupTests {
                                      currentlyZatca: true))
         try await ShopSetup.apply(setup, to: &root, engine: engine, presetName: "Shop rates")
         let s = Shop.settings(root)
-        #expect(s["enableZatca"] == .bool(false))
+        #expect(!ZatcaPaper.reading(s))
         #expect(s["enableVat"] != .bool(true), "VAT was turned on for an unregistered shop")
     }
 
