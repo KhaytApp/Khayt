@@ -864,7 +864,6 @@ extension Shop {
             return .object(o)
         })
         root["settings"] = .object(made.settings)
-        dropOnlineToDo(&root, of: recordId(made.order))
         return ReprintDone(id: plainString(asObject(made.order)?["id"]))
     }
 
