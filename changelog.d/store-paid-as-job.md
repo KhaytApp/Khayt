@@ -1,0 +1,3 @@
+- **A paid order from your online store now becomes a job, not a quote.** It goes straight to Pending with an invoice number, and it reaches your accounting system if you send paid invoices there automatically. An order whose amount isn't known yet stays a quote until you record what was paid.
+- An accepted quote that is paid gets its invoice number before it goes to your accounting system automatically, so it no longer arrives there under the quote's number.
+- The full CSV export names each order's currency in a last column, "Currency".

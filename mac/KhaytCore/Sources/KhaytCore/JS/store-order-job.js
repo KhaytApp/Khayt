@@ -326,6 +326,27 @@
     return T.computeTax(net, profile).total > paid ? +(net - 0.01).toFixed(2) : net;
   }
 
+  /**
+   * A PAID STORE ORDER IS A JOB (Dev Hub, Dec 24): the customer has bought it, so there is no quote to answer.
+   * Moves `order` from quote to pending, in place; true when it did. Called once its payment is on it: by the
+   * import (when KhaytWebstoreOrder.comesInAsJob) and when the shop records what was paid at the store. One
+   * still waiting for its amount or its price stays a quote. The host then gives it its invoice number
+   * (KhaytOrderNew.invoiceNumberOwed says yes), BEFORE anything goes to the accounts.
+   * `at`: ISO time; `today`: the local day. test/fixtures/store-paid-job-vectors.json.
+   */
+  function fileAsJob(order, at, today) {
+    const P = sibling('KhaytOrderPayment', './order-payment.js');
+    const F = sibling('KhaytPartFromPrintFile', './part-from-print-file.js');
+    if (!order || order.status !== 'quote' || order.voidedAt || order.creditedAt) return false;
+    if (order.storePaidUnknown || (P && (P.storePaidWaits(order) || P.storeAsksFirst(order)))) return false;
+    if (F && F.priceNeeded(order)) return false;
+    order.status = 'pending';
+    order.quoteAcceptedAt = today;
+    const h = (Array.isArray(order.statusHistory) ? order.statusHistory : []).concat({ status: 'pending', at });
+    order.statusHistory = h.length > 200 ? h.slice(-200) : h;
+    return true;
+  }
+
   /** A store sells in the shop's currency; its order's lines are read without prices when it says another. */
   const shopCode = (settings) => str((settings || {}).currency).toUpperCase() || 'SAR';
   function shopLines(W, reading, payload, settings) {
@@ -468,7 +489,7 @@
     return { ok: true, effects: [{ type: 'save' }, { type: 'render' }] };
   }
 
-  const api = { NOT_MATCHED, billedOver, overChecked, unmatchedNote, productLine, productParts, summary, linesOf, build, apply, assignLine, unmatched, orderPrice, askingPrice, priceOfPaid };
+  const api = { NOT_MATCHED, billedOver, overChecked, unmatchedNote, productLine, productParts, summary, linesOf, build, apply, assignLine, unmatched, orderPrice, askingPrice, priceOfPaid, fileAsJob };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytStoreOrderJob = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

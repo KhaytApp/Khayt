@@ -2412,7 +2412,7 @@ function trackShipment(trackingNumber, carrier) {
       ${intakeShelfLine(p)}
       ${((said) => (said ? `<div role="note" style="font-size:var(--fs-meta, 12.5px);margin-top:4px;">${escapeHtml(said)}</div>` : ''))(intakeStoreSaid(p))}
       <div style="display:flex;gap:8px;margin-top:10px;">
-        <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t('intake.import'))}</button>
+        <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t(intakeMakesJob(p) ? 'intake.import_job' : 'intake.import'))}</button>
         <button class="btn ghost small" data-intake-dismiss="${escapeHtml(it.id)}">${escapeHtml(t('intake.dismiss'))}</button>
       </div>
     </div>`;
@@ -2749,6 +2749,12 @@ function trackShipment(trackingNumber, carrier) {
     return key ? t(key) : '';
   }
 
+  /** A store order paid in full comes in as a job; its button says so. */
+  function intakeMakesJob(p) {
+    const W = global.KhaytWebstoreOrder;
+    return !!W && !(p && p.quote) && W.comesInAsJob(p, null, { settings, clients });
+  }
+
   /** What the shelf would answer for a request, for its row: "2 off the
    *  shelf, 1 to print", or nothing when no line comes off the shelf. */
   function intakeShelfLine(p) {
@@ -2793,7 +2799,7 @@ function trackShipment(trackingNumber, carrier) {
       const r = await takeIntakeAsQuote(it, c, false);
       if (!r.ok) { toast(intakeRefusalText(r), 'error', 8000); return false; }
       if (r.already) toast(t('intake.already_recorded'), 'info');
-      else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
+      else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t(r.asJob ? 'intake.imported_job' : 'intake.imported'), 'success');
       if (typeof switchTab === 'function') switchTab('logs-tab');
       // The question is asked once the requests list has closed (it shares
       // the one modal mount); unanswered, it waits as the job's badge.
@@ -3179,6 +3185,9 @@ function trackShipment(trackingNumber, carrier) {
     // WHAT THE STORE SAYS OF THE PAYMENT, on the job before it is saved, so one import records it once.
     const paid = fromStore && global.KhaytOrderPayment
       ? global.KhaytOrderPayment.applyStorePayment(order, p, { settings, clients, orders: printLog, today: localDateStr(now) }) : { effects: [] };
+    // Paid in full: a job, with an invoice number, not a quote (lib/store-order-job.js fileAsJob).
+    const bought = fromStore && global.KhaytWebstoreOrder.comesInAsJob(p, order, { settings, clients });
+    if (bought && global.KhaytStoreOrderJob) global.KhaytStoreOrderJob.fileAsJob(order, now.toISOString(), localDateStr(now));
     printLog.unshift(order);
     // ON DISK before the request is deleted. This used to delete first and
     // save 300 ms later: a crash or a failed write in between lost the request
@@ -3190,6 +3199,8 @@ function trackShipment(trackingNumber, carrier) {
     // and the request waits in the list, where Import finds the quote and only
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
+    // Its number first: what goes to the accounts carries it. One that fails is asked again at the next launch.
+    if (bought && global.KhaytOrderNew && global.KhaytOrderNew.invoiceNumberOwed(order, settings) && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(order.id);
     // The payment's webhooks and the customer's page, as the Mac sends them. No receipt by mail (the store
     // sent the buyer one), and nothing to the accounts for what is still a quote.
     const later = paid.effects.filter((e) => ['webhook', 'order_webhook', 'republish_portal'].includes(e.type) || (e.type === 'accounting' && order.status !== 'quote'));
@@ -3201,7 +3212,7 @@ function trackShipment(trackingNumber, carrier) {
     rememberImported(it);
     // Every file is saved with the quote, so the request (and its files on the cloud) may go: a
     // several-file request at level 4, which only this path sends (khayt-cloud #237).
-    return { ok: true, jobId: order.id, soldFromShelf, priceToSet: !priced, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
+    return { ok: true, jobId: order.id, soldFromShelf, asJob: order.status === 'pending', priceToSet: !priced, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
   }
 
   /**

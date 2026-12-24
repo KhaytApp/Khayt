@@ -801,9 +801,18 @@ function orderToInvoiceRow(o) {
  * was nothing to push, { ok: true } when pushed, { ok: false, error } when it failed (recorded on the
  * order, and told). The payment dialog does not wait, as before.
  */
-function maybePushAccounting(order) {
+function maybePushAccounting(order, asked) {
   const P = (typeof KhaytAccountingPush !== 'undefined') ? KhaytAccountingPush : null;
   if (!P || !P.wouldPush(order, settings).push) return Promise.resolve(undefined);
+  // NEVER UNDER A QUOTE'S NUMBER: a job still owed its invoice number gets it first. Not given, the invoice
+  // waits, marked as failed, for the sweep at the next launch.
+  const owed = () => typeof KhaytOrderNew !== 'undefined' && KhaytOrderNew.invoiceNumberOwed(order, settings);
+  if (typeof hasMainNumbers === 'function' && hasMainNumbers() && typeof ensureNumberOnDisk === 'function' && owed()) {
+    if (!asked) return ensureNumberOnDisk(order.id).then(() => maybePushAccounting(order, true));
+    Object.assign(order, P.outcome(false, new Date().toISOString(), 'no invoice number yet').set);
+    saveAll();
+    return Promise.resolve({ ok: false, error: 'no invoice number yet' });
+  }
   if (typeof KhaytAccountingExport === 'undefined' || !window.hubAPI?.accountingPush) return Promise.resolve(undefined);
   const cfg = settings.accountingSync;
   const payload = P.payloadFor(orderToInvoiceRow(order), order, settings);

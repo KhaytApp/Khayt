@@ -709,7 +709,7 @@
   }
 
   /** The shop's answer to "paid at the store, amount unknown": all that is owed was paid, or nothing was. */
-  function answerStorePaid(id, wasPaid) {
+  async function answerStorePaid(id, wasPaid) {
     const o = byId(id);
     const P = global.KhaytOrderPayment;
     if (!o || !P || !mayEditInvoicing()) return;
@@ -719,6 +719,12 @@
     if (wasPaid && amount === null) return;
     const r = wasPaid ? P.recordPayment(o, { amount, method: 'other', paidAt: today }, ctx) : P.storeNotPaid(o);
     if (!r || r.refused || r.ask || r.ok === false) return;
+    // Paid, so bought: the quote is a job, numbered before the accounts are told.
+    if (wasPaid && global.KhaytStoreOrderJob && global.KhaytStoreOrderJob.fileAsJob(o, new Date().toISOString(), today)) {
+      global.saveAll();
+      render();
+      if (typeof global.ensureNumberOnDisk === 'function') await global.ensureNumberOnDisk(o.id);
+    }
     global.runPaymentEffects(o, r.effects);
     render();
   }

@@ -108,6 +108,13 @@
   // could not catch it either, because its fixtures were written to match the
   // mistake.
   //
+  /** The job's own currency, last in the row: 100 USD and 100 SAR stood under one bare "Price". */
+  function currencyOf(o, settings, clients) {
+    const M = (typeof globalThis !== 'undefined' && globalThis.KhaytOrderMoney)
+      || (typeof require === 'function' ? require('./order-money.js') : null);
+    return M ? M.orderCurrency(o, { settings: settings || {}, clients: Array.isArray(clients) ? clients : [] }) : ((o && o.currency) || '');
+  }
+
   // Older spellings stay as fallbacks, behind the ones the app writes, so a
   // snapshot from an importer or an older build still exports.
   const TABLES = {
@@ -117,10 +124,10 @@
       // the "Client" heading, so every export said the customer was called
       // "Helmet build" — and the customer's name, which the order carries as
       // `client`, appeared nowhere in the file.
-      headers: ['ID', 'Date', 'Client', 'Project', 'Material', 'Print Time (hrs)', 'Price', 'Status', 'Payment', 'Paid Amount', 'Due Date', 'Tags', 'Notes'],
-      row: (o) => [o.id, o.date, firstOf(o, ['client', 'clientName']), o.project || '',
+      headers: ['ID', 'Date', 'Client', 'Project', 'Material', 'Print Time (hrs)', 'Price', 'Status', 'Payment', 'Paid Amount', 'Due Date', 'Tags', 'Notes', 'Currency'],
+      row: (o, settings, clients) => [o.id, o.date, firstOf(o, ['client', 'clientName']), o.project || '',
                    materialsOf(o), o.printTime, o.price, o.status, o.paymentStatus || '',
-                   o.paidAmount || 0, o.dueDate || '', o.tags || [], o.notes || ''],
+                   o.paidAmount || 0, o.dueDate || '', o.tags || [], o.notes || '', currencyOf(o, settings, clients)],
     },
     clients: {
       file: 'clients.csv',
@@ -202,7 +209,7 @@
       // a question about the shop's own content languages, not about the
       // record alone.
       out.push({ name: t.file,
-                 content: toCsv(t.headers, rows.map((r) => t.row(r, snapshot.settings))) });
+                 content: toCsv(t.headers, rows.map((r) => t.row(r, snapshot.settings, snapshot.clients))) });
     }
     return out;
   }

@@ -78,11 +78,12 @@ test('import: a paid store order comes in paid, once, however often it is import
   assert.equal(await s.take(item('a store discount: 80 paid for lines of 100 is a job of 80, nothing owed'), CLOUD), true);
   const o = global.printLog[0];
   assert.deepEqual([o.price, o.paidAmount, o.paymentStatus, o.paymentMethod, o.paidAt, o.priceToSet], [80, 80, 'paid', 'other', '2026-12-24', undefined]);
-  assert.deepEqual(s.ran, ['webhook', 'order_webhook', 'republish_portal']);   // no receipt by mail, no accounts for a quote
+  assert.deepEqual([...s.ran].sort(), ['accounting', 'order_webhook', 'republish_portal', 'webhook']);   // no receipt by mail; a job now, so the accounts hear of it
+  assert.equal(o.status, 'pending');
   await s.take(item('a store discount: 80 paid for lines of 100 is a job of 80, nothing owed'), CLOUD);
   assert.equal(global.printLog.length, 1);
   assert.equal(global.printLog[0].paidAmount, 80);
-  assert.equal(s.ran.length, 3);
+  assert.equal(s.ran.length, 4);
 });
 
 test('import: received nothing for a paid order is free, not a price to set', async () => {

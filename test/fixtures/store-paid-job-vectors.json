@@ -1,0 +1,765 @@
+{
+ "comes": [
+  {
+   "why": "paid, and the store says how much",
+   "payload": {
+    "source": "salla",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "paid",
+     "received": 100,
+     "currency": "SAR"
+    }
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": true
+  },
+  {
+   "why": "paid, received 0: free",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "paid",
+     "received": 0,
+     "currency": "SAR"
+    }
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": true
+  },
+  {
+   "why": "paid, no amount: the lines are added up",
+   "payload": {
+    "source": "medusa",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "paid",
+     "currency": "SAR"
+    }
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": true
+  },
+  {
+   "why": "the same in a shop that adds tax on top: asked first",
+   "payload": {
+    "source": "medusa",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "paid",
+     "currency": "SAR"
+    }
+   },
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "VAT",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "want": false
+  },
+  {
+   "why": "paid, no amount and no prices",
+   "payload": {
+    "source": "medusa",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1
+     }
+    ],
+    "storePayment": {
+     "state": "paid",
+     "currency": "SAR"
+    }
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "paid in another currency",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "paid",
+     "received": 100,
+     "currency": "USD"
+    }
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "authorized",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "authorized",
+     "received": 100,
+     "currency": "SAR"
+    },
+    "paid": true
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "partly_paid",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "partly_paid",
+     "received": 100,
+     "currency": "SAR"
+    },
+    "paid": true
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "partly_refunded",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "partly_refunded",
+     "received": 100,
+     "currency": "SAR"
+    },
+    "paid": true
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "refunded",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "refunded",
+     "received": 100,
+     "currency": "SAR"
+    },
+    "paid": true
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "cancelled",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "cancelled",
+     "received": 100,
+     "currency": "SAR"
+    },
+    "paid": true
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "unpaid",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "unpaid",
+     "received": 100,
+     "currency": "SAR"
+    },
+    "paid": true
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "on_hold",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "storePayment": {
+     "state": "on_hold",
+     "received": 100,
+     "currency": "SAR"
+    },
+    "paid": true
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  },
+  {
+   "why": "an older cloud: paid, and the lines say how much",
+   "payload": {
+    "source": "shopify",
+    "ref": "1",
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ],
+    "paid": true
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": true
+  },
+  {
+   "why": "a request typed into a form is a quote, whatever it says",
+   "payload": {
+    "title": "Vase",
+    "paid": true,
+    "lines": [
+     {
+      "name": "Vase",
+      "qty": 1,
+      "unitPrice": 100
+     }
+    ]
+   },
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": false
+  }
+ ],
+ "files": [
+  {
+   "why": "a paid quote",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": true,
+    "owed": true,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      },
+      {
+       "status": "pending",
+       "at": "2026-12-24T09:00:00.000Z"
+      }
+     ],
+     "quoteAcceptedAt": "2026-12-24"
+    }
+   }
+  },
+  {
+   "why": "no history yet",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid"
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": true,
+    "owed": true,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "statusHistory": [
+      {
+       "status": "pending",
+       "at": "2026-12-24T09:00:00.000Z"
+      }
+     ],
+     "quoteAcceptedAt": "2026-12-24"
+    }
+   }
+  },
+  {
+   "why": "free",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 0,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": true,
+    "owed": true,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "pending",
+     "price": 0,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      },
+      {
+       "status": "pending",
+       "at": "2026-12-24T09:00:00.000Z"
+      }
+     ],
+     "quoteAcceptedAt": "2026-12-24"
+    }
+   }
+  },
+  {
+   "why": "its price is still to be set",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 0,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "priceToSet": true
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": false,
+    "owed": false,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "quote",
+     "price": 0,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      }
+     ],
+     "priceToSet": true
+    }
+   }
+  },
+  {
+   "why": "its amount is not known",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": false,
+    "owed": false,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "quote",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      }
+     ],
+     "storePaidUnknown": true
+    }
+   }
+  },
+  {
+   "why": "reserved on the card",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "storePaidReserved": true
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": false,
+    "owed": false,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "quote",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      }
+     ],
+     "storePaidUnknown": true,
+     "storePaidReserved": true
+    }
+   }
+  },
+  {
+   "why": "refunded at the store",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaymentState": "refunded"
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": false,
+    "owed": false,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "quote",
+     "price": 100,
+     "paidAmount": 0,
+     "paymentStatus": "unpaid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      }
+     ],
+     "storePaymentState": "refunded"
+    }
+   }
+  },
+  {
+   "why": "all from the shelf, completed already",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "completed",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": false,
+    "owed": false,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "completed",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "why": "a job already",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "printing",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": false,
+    "owed": false,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "printing",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "why": "voided",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "voidedAt": "2026-12-24T09:00:00.000Z"
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": false,
+    "owed": false,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "quote",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      }
+     ],
+     "voidedAt": "2026-12-24T09:00:00.000Z"
+    }
+   }
+  },
+  {
+   "why": "numbered already: the number stays",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "invoiceNumber": "INV-2026-0007"
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "today": "2026-12-24",
+   "want": {
+    "filed": true,
+    "owed": false,
+    "order": {
+     "id": "QUO-2026-0001-ab12cd34",
+     "status": "pending",
+     "price": 100,
+     "paidAmount": 100,
+     "paymentStatus": "paid",
+     "statusHistory": [
+      {
+       "status": "quote",
+       "at": "2026-12-24T08:00:00.000Z"
+      },
+      {
+       "status": "pending",
+       "at": "2026-12-24T09:00:00.000Z"
+      }
+     ],
+     "invoiceNumber": "INV-2026-0007",
+     "quoteAcceptedAt": "2026-12-24"
+    }
+   }
+  }
+ ]
+}
