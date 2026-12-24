@@ -1,0 +1,197 @@
+'use strict';
+/**
+ * TWO COMPUTERS, ONE JOB, ONE PAYMENT (Dev Hub, Dec 24). The real files, once per computer: the window's
+ * sync and its notices (renderer/cloud-sync.js, renderer/settings.js), the merge, the cloud backend with its
+ * cache, and the kept copies. Only the cloud itself is a stand-in: base, chain, 409 on a moved head.
+ *
+ * On 4.17.0 the payment was gone in most of these with nothing said and nothing kept. The rule held here:
+ * where a payment is not in the job at the end, it was named on the computer that recorded it or on the one
+ * whose copy won, once, and the copy holding it is on disk.
+ */
+const { test, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), os = require('node:os');
+const ROOT = path.join(__dirname, '..');
+const cryptoBox = require('../lib/sync-crypto.js');
+const { createCloudBackend } = require('../lib/cloud-backend.js');
+const { createViewCache } = require('../lib/cloud-view-cache.js');
+const Losses = require('../lib/sync-losses.js');
+const mainSync = require('../lib/sync.js');
+const DEK = require('node:crypto').randomBytes(32);
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const START_MS = Date.parse('2026-12-24T09:00:00.000Z');
+let now = START_MS;
+class FakeDate extends Date { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }
+const dirs = [];
+const temp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-two-')); dirs.push(d); return d; };
+after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
+
+function cloud({ tieStamp = false } = {}) {
+  let base = null; const chain = [];
+  const head = () => (chain.length ? chain[chain.length - 1].rev : base ? base.rev : 0);
+  return async ({ method, path: raw, body }) => {
+    const [p, q] = String(raw).split('?');
+    if (method === 'GET') {
+      if (!base) return { status: 204 };
+      const s = new URLSearchParams(q || '').get('since');
+      const out = { rev: head(), deltas: chain.filter((x) => x.rev > Number(s || 0)), tieStamp };
+      if (s === null || Number(s) < base.rev) out.ciphertext = base.ciphertext;
+      return clone({ status: 200, body: out });
+    }
+    if ((body.baseRev || 0) !== head()) return { status: 409, body: { rev: head() } };
+    const next = { rev: head() + 1, ciphertext: body.ciphertext };
+    if (/\/deltas$/.test(p)) { chain.push(next); return { status: 200, body: { rev: next.rev, deltaCount: chain.length } }; }
+    base = next; chain.length = 0;
+    return { status: 200, body: { rev: next.rev } };
+  };
+}
+
+/** A computer with its own book, window code and folders. `diskFull`: the kept copies cannot be written. */
+function computer(server, start) {
+  const pc = { book: clone(start), said: [], dir: temp(), diskFull: false };
+  const g = { console: { log() {}, warn() {}, error() {}, info() {} }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, Date: FakeDate, URL, TextEncoder, TextDecoder };
+  vm.createContext(g); g.window = vm.runInContext('globalThis', g); g.self = g.window;
+  const loaded = new Map();
+  const load = (f) => {
+    if (loaded.has(f)) return loaded.get(f).exports;
+    const m = { exports: {} }; loaded.set(f, m);
+    vm.runInContext('(function(module,exports,require,__dirname,__filename){' + fs.readFileSync(f, 'utf8') + '\n})', g, { filename: f })(m, m.exports,
+      (r) => (r.startsWith('.') ? load(require.resolve(path.resolve(path.dirname(f), r))) : require(r)), path.dirname(f), f);
+    return m.exports;
+  };
+  for (const f of ['sync.js', 'order-money.js', 'tax.js', 'order-new.js', 'order-payment.js', 'cloud-inbox.js']) load(path.join(ROOT, 'lib', f));
+  const S = g.KhaytSync, sync = load(path.join(ROOT, 'renderer/cloud-sync.js'));
+  const views = temp();
+  const make = () => createCloudBackend({ shopId: 's1', transport: server, crypto: cryptoBox, getDek: () => DEK, sync: mainSync, getLocalSnapshot: () => clone(pc.book),
+    viewCache: createViewCache({ dir: views, shopId: 's1', crypto: cryptoBox, getDek: () => DEK }) });
+  let backend = make();
+  const en = Object.fromEntries([...fs.readFileSync(path.join(ROOT, 'renderer/locales/en.js'), 'utf8').matchAll(/^\s*("sync\.[a-z_]+"): (".*"),$/gm)].map((m) => [JSON.parse(m[1]), JSON.parse(m[2])]));
+  const save = () => S.stampChanges(pc.book);
+  Object.assign(g, { t: (k, v) => String(en[k] || k).replace(/\{(\w+)\}/g, (a, x) => (v && v[x] !== undefined ? v[x] : a)), toast: (m) => pc.said.push(m),
+    localStorage: { m: {}, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } },
+    fmtMoneyIn: (n, c) => `${Number(n).toFixed(2)} ${c}`, orderCurrency: () => 'SAR', clients: [], giftCards: [], REPLACED_MONEY_ONE_BY_ONE: 3,
+    buildStoreSnapshot: () => clone(pc.book), applyStoreFromSnapshot: (x) => { pc.book = clone(x); }, saveAll: save, flushSave: async () => true,
+    document: { getElementById: () => null, querySelectorAll: () => [] } });
+  Object.defineProperty(g, 'printLog', { get: () => pc.book.printLog });
+  Object.defineProperty(g, 'settings', { get: () => pc.book.settings });
+  const wire = async (f) => { try { return { ok: true, ...(await f()) }; } catch (e) { return { ok: false, error: String(e.message), status: e.status }; } };
+  g.hubAPI = { cloudPush: (s) => wire(() => backend.push(clone(s))), cloudPull: () => wire(() => backend.pull()), cloudCommitView: async (i) => backend.commitView(i), cloudDiscardPull: async (i) => backend.discardPull(i),
+    syncKeepLosses: async (l) => { if (pc.diskFull) throw new Error('disk full'); now += 1; return Losses.keepLosses(pc.dir, clone(l), { fs, path, now, seal: null, writePrivateSync: (F, p, b) => F.writeFileSync(p, b) }); } };
+  const src = fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8');
+  for (const f of src.match(/^(?:async )?function \w+\([\s\S]*?\n\}\n/gm)) if (!/^(async )?function (t|toast|saveAll|flushSave)\(/.test(f)) vm.runInContext(f, g);
+  const at = src.indexOf('\nconst toldReplaced = {');
+  assert.ok(at > 0, 'what was told is remembered in settings.js toldReplaced');
+  vm.runInContext(src.slice(at, src.indexOf('\n};\n', at) + 4).replace('const ', 'var '), g);
+  S.seedIndex(pc.book);
+  sync.configure(vm.runInContext('cloudSyncDeps()', g));
+  Object.assign(pc, {
+    job: () => pc.book.printLog[0],
+    send: () => sync.syncNow(), pull: () => sync.pullMerge(), status: () => sync.status(),
+    edit(f) { now += 60000; f(pc.job()); save(); },
+    kept: () => fs.readdirSync(pc.dir).flatMap((f) => Losses.parse(fs.readFileSync(path.join(pc.dir, f), 'utf8')).losses),
+    /** Closed and opened again; `forget`: its copy of what the cloud held is gone too. */
+    restart(forget) { S._resetIndex(); S.seedIndex(pc.book); if (forget) for (const f of fs.readdirSync(views)) fs.rmSync(path.join(views, f), { recursive: true }); backend = make(); },
+  });
+  return pc;
+}
+
+// Enough of a book that a change goes up as a change, not as the whole book.
+const FILL = Array.from({ length: 200 }, (_, i) => ({ id: 'P' + i, name: 'Product ' + i, rev: 1, updatedAt: '2026-12-01T08:00:00.000Z', notes: 'x'.repeat(40 + i) }));
+const BOOK = { products: FILL, tombstones: [], settings: { currency: 'SAR' },
+  printLog: [{ id: 'J1', project: 'Desk sign', rev: 5, updatedAt: '2026-12-24T08:00:00.000Z', status: 'pending', price: 100, paidAmount: 0, timestamp: '2026-12-24T07:00:00.000Z', notes: '' }] };
+const pay = (o) => Object.assign(o, { paidAmount: 40, paymentStatus: 'partial', paidAt: '2026-12-24', paymentLog: [{ at: '2026-12-24', amount: 40, method: 'cash' }] });
+const note = (s) => (o) => { o.notes = s; };
+async function two(opts) {
+  now = START_MS;
+  const server = cloud(opts), A = computer(server, BOOK), B = computer(server, BOOK);
+  assert.equal((await A.send()).ok, true); await B.pull(); assert.equal((await B.send()).ok, true);
+  A.said.length = 0; B.said.length = 0;
+  return { A, B, settle: async () => { for (let i = 0; i < 3; i++) { await A.pull(); await A.send(); await B.pull(); await B.send(); } } };
+}
+const OWN = /^A payment of 40\.00 SAR on “Desk sign” was saved on this computer, but it was replaced .* Check the job before you enter it again\.$/;
+const THEIRS = /^A payment of 40\.00 SAR on “Desk sign” was recorded on another device, but this computer's newer copy replaced it\./;
+const APART = /^“Desk sign” was changed on two devices at the same time/;
+const about = (pc, re) => pc.said.filter((m) => re.test(m)).length;
+const keptPaid = (pc) => pc.kept().filter((l) => l.record.paidAmount === 40).length;
+
+/** The payment left A's book: A says so once, with the amount and the job, and holds the copy. */
+function toldAtA(A) {
+  assert.equal(A.job().paidAmount, 0, 'never added back by itself');
+  assert.equal(about(A, OWN), 1, JSON.stringify(A.said));
+  assert.equal(A.said.filter((m) => /worth a look/.test(m)).length, 0, 'not said a second time without the amount');
+  assert.equal(keptPaid(A), 1);
+}
+
+const CASES = [
+  ['A pays and sends; B edits twice and sends', async (A, B) => { A.edit(pay); await A.send(); B.edit(note('one')); B.edit(note('two')); await B.send(); }, true],
+  ['the same, B closed before it sends', async (A, B) => { A.edit(pay); await A.send(); B.edit(note('one')); B.edit(note('two')); B.restart(); await B.pull(); await B.send(); }, true],
+  ['A pays and has not sent; B sends a newer copy', async (A, B) => { A.edit(pay); B.edit(note('one')); B.edit(note('two')); await B.send(); await A.send(); }],
+  ['the same, A closed before it syncs', async (A, B) => { A.edit(pay); B.edit(note('one')); B.edit(note('two')); await B.send(); A.restart(); await A.pull(); await A.send(); }],
+  ['the same, and A no longer knows what the cloud held', async (A, B) => { A.edit(pay); B.edit(note('one')); B.edit(note('two')); await B.send(); A.restart(true); await A.pull(); await A.send(); }],
+  ['one edit each, A\'s wins and stays here; B edits again', async (A, B) => { B.edit(note('one')); await B.send(); A.edit(pay); await A.send(); B.edit(note('two')); await B.send(); }],
+  ['one edit each, ties are stamped, B saved last', async (A, B) => { A.edit(pay); await A.send(); B.edit(note('one')); await B.send(); }, true, { tieStamp: true }],
+];
+for (const [name, act, atB, opts] of CASES) {
+  test(name, async () => {
+    const { A, B, settle } = await two(opts);
+    await act(A, B); await settle();
+    assert.deepEqual(A.job(), B.job(), 'one job on both');
+    toldAtA(A);
+    if (atB) { assert.equal(about(B, THEIRS), 1, JSON.stringify(B.said)); assert.equal(keptPaid(B), 1); }
+  });
+}
+
+test('one edit each: the books stay apart, and the computer whose copy won says so once, also after a restart', async () => {
+  const { A, B, settle } = await two();
+  B.edit(note('one')); await B.send(); A.edit(pay); await A.send(); await settle();
+  assert.equal(A.job().paidAmount, 40);
+  assert.equal(B.job().paidAmount, 0);
+  assert.equal(about(A, APART), 1, JSON.stringify(A.said));
+  A.restart(); await settle();
+  assert.equal(about(A, APART), 1);
+  assert.deepEqual(B.said, []);
+  // The next edit on A brings the two together.
+  A.edit(note('more')); await settle();
+  assert.deepEqual(A.job(), B.job());
+  assert.equal(B.job().paidAmount, 40);
+});
+
+test('a copy that won a tie here was never sent: its later replacement is said without money too, also after a restart', async () => {
+  for (const restart of [false, true]) {
+    const { A, B, settle } = await two();
+    B.edit(note('one')); await B.send(); A.edit(note('mine')); await A.send();
+    assert.equal(A.job().notes, 'mine');
+    A.said.length = 0;
+    B.edit(note('two')); await B.send();
+    if (restart) A.restart();
+    await settle();
+    assert.equal(A.job().notes, 'two');
+    assert.equal(A.said.length, 1, `restart ${restart}: ${JSON.stringify(A.said)}`);
+    assert.match(A.said[0], /Desk sign/);
+    assert.equal(A.kept().filter((l) => l.record.notes === 'mine').length, 1);
+  }
+});
+
+test('the copy cannot be written: the job stays as it is here until it can, and nothing is said before', async () => {
+  const { A, B, settle } = await two();
+  A.edit(pay); B.edit(note('one')); B.edit(note('two')); await B.send();
+  A.diskFull = true;
+  await A.send(); await A.send();
+  assert.equal(A.job().paidAmount, 40, 'still in the book');
+  assert.equal(A.status(), 'held');
+  assert.deepEqual(A.said, []);
+  await B.pull();
+  assert.equal(B.job().notes, 'two', 'and the cloud keeps the newer copy');
+  A.diskFull = false;
+  await A.send(); await settle();
+  toldAtA(A);
+  assert.deepEqual(A.job(), B.job());
+  assert.equal(A.status(), 'synced');
+});
+
+test('nothing is said when no payment is lost: an ordinary edit on top of the payment', async () => {
+  const { A, B, settle } = await two();
+  A.edit(pay); await A.send(); await B.pull(); B.edit(note('packed')); await B.send(); await settle();
+  assert.equal(A.job().paidAmount, 40);
+  assert.deepEqual([A.said, B.said, A.kept(), B.kept()], [[], [], [], []]);
+});

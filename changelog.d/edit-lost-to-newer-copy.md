@@ -1,3 +1,6 @@
 - A payment recorded on a phone could disappear without a word when a computer had saved the same job more than once before syncing: the computer's newer copy replaced the phone's. Khayt now says so, with the job and the amount, and keeps the other copy for 60 days. It doesn't add the payment by itself, because one you removed on purpose looks the same.
 - The same goes for a refund, for any other change from another device that this computer's newer copy replaces, and for a job you deleted here while another device was changing it.
 - If Khayt can't keep the other copy, for example because the disk is full, it doesn't send its own copy of that job yet. It says so and tries again.
+- The other way round too: a payment or refund saved on this computer, and then replaced by a newer copy of the job from another device, is now named with its amount and the job, and the copy that held it is kept. Before, you were told only that an edit was replaced, or nothing at all. If you have entered it again by then, Khayt says nothing.
+- An older iPhone app that sends its changes over the shop's Wi-Fi can no longer replace a payment in the book without a word.
+- When two devices change the same job at the same time and each keeps its own copy, Khayt now says so once.
