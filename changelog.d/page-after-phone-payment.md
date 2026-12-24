@@ -1,1 +1,2 @@
 - When a payment is taken on the phone and the computer that made the customer's page is off, another computer in the shop now updates the page after 5 to 8 minutes instead of 15 to 30. It first checks whether the page was updated in the meantime.
+- Another computer updates a customer's page only if its own shop details (name, address, VAT number, tax, currency, pickup hours, pay link) are the ones the page was made with. If they aren't, the job says that the page wasn't updated and how to publish it from here.

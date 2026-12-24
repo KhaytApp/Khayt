@@ -87,8 +87,9 @@ function portalPageTurn(order, now, why) {
   const phone = key === 'owed:' + order.id && KhaytPortalRefresh.owedByPhone(order);
   if (by && by !== self && !(waits.get(key) <= now)) { waits.set(key, now); savePortalWaits(); }
   const named = !!(typeof shopField === 'function' && String(shopField('biz') || '').trim());
-  const mine = KhaytPortalRefresh.republishTurn({ by, self, named, seenAt: waits.get(key), now, phone });
-  if (phone && named && !mine) lookAfterPhoneWait(waits.get(key) + KhaytPortalRefresh.REPUBLISH_PHONE_WAIT_MS + KhaytPortalRefresh.phoneExtraOf(self) - now);
+  const same = KhaytPortalRefresh.samePrint(order, KhaytPortalRefresh.shopPrint(typeof settings !== 'undefined' ? settings : null));
+  const mine = KhaytPortalRefresh.republishTurn({ by, self, named, same, seenAt: waits.get(key), now, phone });
+  if (phone && named && same && !mine) lookAfterPhoneWait(waits.get(key) + KhaytPortalRefresh.REPUBLISH_PHONE_WAIT_MS + KhaytPortalRefresh.phoneExtraOf(self) - now);
   return mine;
 }
 
@@ -127,7 +128,8 @@ function portalPageLeft(order, now) {
     o.status === 'quote' && o.portalExpiryPublished !== o.quoteExpiresAt ? waits.get('expired:' + o.quoteExpiresAt + ':' + o.id) : undefined];
   const by = (KhaytPortalRefresh.pageBy(o) || {}).id, self = typeof knownComputer === 'function' ? knownComputer() : undefined;
   const named = !!(typeof shopField === 'function' && String(shopField('biz') || '').trim());
-  return seen.some((seenAt) => KhaytPortalRefresh.republishLeft({ by, self, named, seenAt, now: now || Date.now(), phone: seenAt === owedAt && KhaytPortalRefresh.owedByPhone(o) }));
+  const same = KhaytPortalRefresh.samePrint(o, KhaytPortalRefresh.shopPrint(typeof settings !== 'undefined' ? settings : null));
+  return seen.some((seenAt) => KhaytPortalRefresh.republishLeft({ by, self, named, same, seenAt, now: now || Date.now(), phone: seenAt === owedAt && KhaytPortalRefresh.owedByPhone(o) }));
 }
 
 /** Pages no longer owed (their own computer sent them): the next time one is, its wait starts anew. */

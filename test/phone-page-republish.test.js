@@ -78,7 +78,7 @@ test('through Khayt Cloud: the job the phone marked is sent and the mark goes', 
 });
 const MIN = 60000;
 const T = Date.parse('2026-12-24T09:00:00Z');
-const by = (id, at = '2026-12-20T09:00:00.000Z') => ({ portalPageBy: { id, at } });
+const by = (id, at = '2026-12-20T09:00:00.000Z', shop = V.ctx.settings) => ({ portalPageBy: { id, at, ...R.shopPrint(shop) } });
 const owed = (x) => [job('A', { portalRepublishOwed: true, ...x })];
 
 test('a shop with one computer never waits: after the update, after a failure, for an expired quote, with or without a name', async () => {
@@ -134,6 +134,20 @@ test('two computers: the page\'s own computer sends it at once; the other waits,
   assert.equal(own.portalPageLeft(own.printLog[0], T + 600 * MIN), false);
   assert.match(read('renderer/job-page.js'), /portalPageLeft\(o\) \? html`[^`]*jp\.portal_other_computer/);
   assert.equal(bare.printLog[0].portalRepublishOwed, true, 'still owed, for the computer whose page it is');
+});
+test('another computer whose shop details differ never takes the page, and the job page says so', async () => {
+  const other = { ...V.ctx.settings, vat: '300000000000003' };
+  const old = owed({ portalPageBy: { id: A, at: '2026-12-20T09:00:00.000Z' } });   // published by a version without fingerprints
+  for (const [name, jobs] of [['another VAT number', owed(by(A, undefined, other))], ['an older version\'s page', old]]) {
+    const w = win(jobs, { self: B, name: 'Laptop' });
+    await w.retryOwedRepublishes(T); await w.retryOwedRepublishes(T + 600 * MIN);
+    assert.equal(w.sent.length, 0, name);
+    assert.equal(w.portalPageLeft(w.printLog[0], T + 600 * MIN), true, name);
+    // Published here by its own computer, it carries the details from then on.
+    const own = win(clone(jobs));
+    assert.equal(await own.retryOwedRepublishes(T), 1);
+    assert.equal(own.printLog[0].portalPageBy.shop, R.shopPrint(V.ctx.settings).shop);
+  }
 });
 test('the wait survives a restart, and starts anew once the page was sent', async () => {
   const store = {};

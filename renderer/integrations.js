@@ -1488,10 +1488,13 @@ function republishPortalIfPublished(orderId, { still = false } = {}) {
   }
   const c = settings.cloud || {};
   // This computer's page from here on, saved with the change that moved it (lib/portal-refresh.js publishedBy).
-  // `still`: nothing here changed the job, so its own mark stays as it is and nothing is written.
+  // `still`: nothing here changed the job, so its own mark stays as it is and nothing is written, unless the
+  // shop's details have changed since.
   const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
   const by = KhaytPortalRefresh.pageBy(order);
-  if (self && !(still && by && by.id === self)) settle(KhaytPortalRefresh.publishedBy(order, self, Date.now()));
+  const print = KhaytPortalRefresh.shopPrint(settings);
+  const marked = by && by.id === self && order.portalPageBy.shop === print.shop && order.portalPageBy.pay === print.pay;
+  if (self && !(still && marked)) settle(KhaytPortalRefresh.publishedBy(order, self, Date.now(), print));
   return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
@@ -1669,7 +1672,7 @@ async function publishOrderToCloudPortal(orderId) {
   // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
   for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
   const self = typeof adoptSelf === 'function' ? await adoptSelf() : null;   // this computer's page now
-  if (self) Object.assign(order, KhaytPortalRefresh.publishedBy(order, self, Date.now()));
+  if (self) Object.assign(order, KhaytPortalRefresh.publishedBy(order, self, Date.now(), KhaytPortalRefresh.shopPrint(settings)));
   saveAll(); // track so status changes auto-refresh the link
 
   const portalUrl = KhaytPortalOwner.portalUrl(c.url, pubToken);

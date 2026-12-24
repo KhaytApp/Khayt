@@ -12,6 +12,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+require('../lib/tax.js');
+require('../lib/content-languages.js');
 const R = require('../lib/portal-refresh.js');
 const S = require('../lib/sync.js');
 const L = require('../lib/lan-store-deltas.js');
@@ -66,13 +68,16 @@ const TURNS = [
   { name: 'nobody known and no shop name: at once, as it always was', by: null, self: A, named: false, seenAt: null, now: T0, for: true },
   { name: 'this computer published it last: at once', by: A, self: A, named: true, seenAt: null, now: T0, for: true },
   { name: 'its own page and no shop name: at once', by: A, self: A, named: false, seenAt: null, now: T0, for: true },
-  { name: 'another computer\'s page, just seen: not yet', by: B, self: A, named: true, seenAt: T0, now: T0, for: false },
-  { name: 'another computer\'s page, still owed after 14:59', by: B, self: A, named: true, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
-  { name: 'another computer\'s page, still owed after 15 min: sent', by: B, self: A, named: true, seenAt: T0, now: T0 + 15 * MIN, for: true },
-  { name: 'another computer\'s page and no shop name here: never', by: B, self: A, named: false, seenAt: T0, now: T0 + 600 * MIN, for: false },
-  { name: 'another computer\'s page, and this one doesn\'t know its own id: it waits', by: B, self: null, named: true, seenAt: T0, now: T0, for: false },
-  { name: 'a phone\'s change: a millisecond before 5 minutes and this computer\'s extra', by: B, self: A, named: true, seenAt: T0, now: T0 + 5 * MIN + 102190, phone: true, for: false },
-  { name: 'a phone\'s change: 5 minutes and this computer\'s extra: sent', by: B, self: A, named: true, seenAt: T0, now: T0 + 5 * MIN + 102191, phone: true, for: true },
+  { name: 'another computer\'s page, just seen: not yet', by: B, self: A, named: true, same: true, seenAt: T0, now: T0, for: false },
+  { name: 'another computer\'s page, still owed after 14:59', by: B, self: A, named: true, same: true, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
+  { name: 'another computer\'s page, still owed after 15 min: sent', by: B, self: A, named: true, same: true, seenAt: T0, now: T0 + 15 * MIN, for: true },
+  { name: 'another computer\'s page and no shop name here: never', by: B, self: A, named: false, same: true, seenAt: T0, now: T0 + 600 * MIN, for: false },
+  { name: 'another computer\'s page, and this one doesn\'t know its own id: it waits', by: B, self: null, named: true, same: true, seenAt: T0, now: T0, for: false },
+  { name: 'a phone\'s change: a millisecond before 5 minutes and this computer\'s extra', by: B, self: A, named: true, same: true, seenAt: T0, now: T0 + 5 * MIN + 102190, phone: true, for: false },
+  { name: 'a phone\'s change: 5 minutes and this computer\'s extra: sent', by: B, self: A, named: true, same: true, seenAt: T0, now: T0 + 5 * MIN + 102191, phone: true, for: true },
+  { name: 'another computer\'s page, built from other shop details: never', by: B, self: A, named: true, same: false, seenAt: T0, now: T0 + 600 * MIN, for: false },
+  { name: 'the same for a phone\'s change', by: B, self: A, named: true, same: false, seenAt: T0, now: T0 + 600 * MIN, phone: true, for: false },
+  { name: 'its own page, its details changed since: at once', by: A, self: A, named: true, same: false, seenAt: null, now: T0, for: true },
 ];
 // This computer's own part of the 3 minutes added to a phone's 5 (phoneExtraOf).
 const EXTRAS = [
@@ -84,14 +89,47 @@ const EXTRAS = [
 ];
 // The job page's line: owed, and nobody here will send it (republishLeft).
 const LEFT = [
-  { name: 'another computer\'s page and no shop name, after 15 min: the shop is told', by: B, self: A, named: false, seenAt: T0, now: T0 + 15 * MIN, for: true },
-  { name: 'the same, its wait not over: nothing said yet', by: B, self: A, named: false, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
-  { name: 'not seen owed', by: B, self: A, named: false, seenAt: null, now: T0, for: false },
-  { name: 'with a shop name it is sent, so nothing is said', by: B, self: A, named: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
-  { name: 'its own page', by: A, self: A, named: false, seenAt: T0, now: T0 + 60 * MIN, for: false },
-  { name: 'nobody known', by: null, self: A, named: false, seenAt: T0, now: T0 + 60 * MIN, for: false },
-  { name: 'a phone\'s change and no shop name: others may still send it', by: B, self: A, named: false, seenAt: T0, now: T0 + 8 * MIN - 1, phone: true, for: false },
-  { name: 'a phone\'s change and no shop name, after 8 minutes: the shop is told', by: B, self: A, named: false, seenAt: T0, now: T0 + 8 * MIN, phone: true, for: true },
+  { name: 'another computer\'s page and no shop name, after 15 min: the shop is told', by: B, self: A, named: false, same: true, seenAt: T0, now: T0 + 15 * MIN, for: true },
+  { name: 'the same, its wait not over: nothing said yet', by: B, self: A, named: false, same: true, seenAt: T0, now: T0 + 15 * MIN - 1, for: false },
+  { name: 'not seen owed', by: B, self: A, named: false, same: true, seenAt: null, now: T0, for: false },
+  { name: 'with a shop name it is sent, so nothing is said', by: B, self: A, named: true, same: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
+  { name: 'its own page', by: A, self: A, named: false, same: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
+  { name: 'nobody known', by: null, self: A, named: false, same: true, seenAt: T0, now: T0 + 60 * MIN, for: false },
+  { name: 'a phone\'s change and no shop name: others may still send it', by: B, self: A, named: false, same: true, seenAt: T0, now: T0 + 8 * MIN - 1, phone: true, for: false },
+  { name: 'a phone\'s change and no shop name, after 8 minutes: the shop is told', by: B, self: A, named: false, same: true, seenAt: T0, now: T0 + 8 * MIN, phone: true, for: true },
+  { name: 'other shop details here, after 15 min: the shop is told', by: B, self: A, named: true, same: false, seenAt: T0, now: T0 + 15 * MIN, for: true },
+  { name: 'other shop details here, a phone\'s change, after 8 minutes: the shop is told', by: B, self: A, named: true, same: false, seenAt: T0, now: T0 + 8 * MIN, phone: true, for: true },
+];
+// The shop's details as two fingerprints (shopPrint). `as`: the same as the case it names; `not`: another one.
+const SHOP = { bizEn: 'Shop', bizAr: 'ورشة', addrEn: '1 Street', vat: '300000000000003', pickupHours: '9 to 5', pickupMapUrl: 'https://m.example/1', currency: 'SAR',
+  tax: { country: 'SA', name: 'VAT', mode: 'inclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] }, cloud: { lastPayUrl: 'https://pay.example/1' } };
+const PRINTS = [
+  { name: 'a shop', settings: SHOP },
+  { name: 'spaces around a text, a letter written in two parts, an empty field: the same', settings: { ...SHOP, bizEn: ' Shop ', addr_fr: '', pickupHours: '9 to 5\n' }, as: 'a shop' },
+  { name: 'another name in one language', settings: { ...SHOP, bizAr: 'ورشتي' }, not: 'a shop' },
+  { name: 'another address', settings: { ...SHOP, addrEn: '2 Street' }, not: 'a shop' },
+  { name: 'no VAT number', settings: { ...SHOP, vat: '' }, not: 'a shop' },
+  { name: 'other pickup hours', settings: { ...SHOP, pickupHours: '10 to 5' }, not: 'a shop' },
+  { name: 'another currency', settings: { ...SHOP, currency: 'KWD' }, not: 'a shop' },
+  { name: 'tax on top', settings: { ...SHOP, tax: { ...SHOP.tax, mode: 'exclusive' } }, not: 'a shop' },
+  { name: 'no tax', settings: { ...SHOP, tax: { ...SHOP.tax, rates: [] } }, not: 'a shop' },
+  { name: 'the same tax in an older book\'s fields', settings: { ...SHOP, tax: undefined, enableVat: true, vatRate: 15 }, as: 'a shop' },
+  { name: 'what is on no page: printers, theme, the switch beside the listed rate', settings: { ...SHOP, theme: 'dark', enableVat: false }, as: 'a shop' },
+  { name: 'another pay link', settings: { ...SHOP, cloud: { lastPayUrl: 'https://pay.example/2' } }, as: 'a shop', pay: false },
+  { name: 'an accent in one part', settings: { ...SHOP, biz_fr: 'Caf\u00e9' }, not: 'a shop' },
+  { name: 'the same accent in two', settings: { ...SHOP, biz_fr: 'Cafe\u0301' }, as: 'an accent in one part' },
+  { name: 'nothing set', settings: {}, not: 'a shop' },
+];
+const P1 = R.shopPrint(SHOP), P2 = R.shopPrint({ ...SHOP, cloud: { lastPayUrl: 'https://pay.example/2' } }), P3 = R.shopPrint({ ...SHOP, vat: '' });
+const from = (p) => ({ portalPageBy: { id: 'pc-bbbbbbbbbbbbbbbb', at: '2026-12-05T10:00:00.000Z', ...p } });
+const SAME = [
+  { name: 'the same details', order: from(P1), print: P1, for: true },
+  { name: 'other details', order: from(P1), print: P3, for: false },
+  { name: 'another pay link', order: from(P1), print: P2, for: false },
+  { name: 'another pay link, and the job has its own', order: { ...from(P1), cloudPayUrl: 'https://pay.example/job' }, print: P2, for: true },
+  { name: 'a page of an older version, without fingerprints', order: from({}), print: P1, for: false },
+  { name: 'no page mark', order: {}, print: P1, for: false },
+  { name: 'a fingerprint that is none', order: from({ shop: true, pay: true }), print: { shop: true, pay: true }, for: false },
 ];
 const at = (min) => new Date(T0 + min * MIN).toISOString();
 const by = (id, min) => ({ portalPageBy: { id, at: at(min) } });
@@ -102,6 +140,7 @@ const PUBLISHES = [
   { name: 'a clock behind the last publish: still the newer one', order: by(B, 5), self: A, now: T0, for: { id: A, at: new Date(T0 + 5 * MIN + 1).toISOString() } },
   { name: 'a value nobody wrote is nobody', order: { portalPageBy: 'me' }, self: A, now: T0, for: { id: A, at: at(0) } },
   { name: 'a date past the year 9999 is nobody', order: { portalPageBy: { id: B, at: '+275760-09-13T00:00:00.000Z' } }, self: A, now: T0, for: { id: A, at: at(0) } },
+  { name: 'with the shop\'s details', order: by(B, 0), self: A, now: T0 + MIN, print: P1, for: { id: A, at: at(1), ...P1 } },
   { name: 'this computer doesn\'t know its own id: no name', order: {}, self: null, now: T0, for: null },
 ];
 // Two copies of the job meet through Khayt Cloud (lib/sync.js applyDeltas): the newer publish stays, whichever
@@ -150,7 +189,17 @@ function build() {
   const same = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${name}: ${JSON.stringify(got)}, the case is for ${JSON.stringify(want)}`); };
   const turns = TURNS.map(({ for: want, ...t }) => { same(t.name, R.republishTurn(t), want); return { ...t, expect: want }; });
   const left = LEFT.map(({ for: want, ...t }) => { same(t.name, R.republishLeft(t), want); return { ...t, expect: want }; });
-  const publishes = PUBLISHES.map(({ for: want, ...p }) => { same(p.name, R.publishedBy(p.order, p.self, p.now).portalPageBy || null, want); return { ...p, expect: want }; });
+  const publishes = PUBLISHES.map(({ for: want, ...p }) => { same(p.name, R.publishedBy(p.order, p.self, p.now, p.print).portalPageBy || null, want); return { ...p, expect: want }; });
+  const byName = new Map();
+  const prints = PRINTS.map(({ name, settings, as, not, pay }) => {
+    const got = R.shopPrint(settings);
+    byName.set(name, got);
+    if (as && got.shop !== byName.get(as).shop) throw new Error(`${name}: not the same as ${as}`);
+    if (not && got.shop === byName.get(not).shop) throw new Error(`${name}: the same as ${not}`);
+    if (pay === false && got.pay === byName.get(as).pay) throw new Error(`${name}: the same pay link`);
+    return JSON.parse(JSON.stringify({ name, settings, expect: got }));
+  });
+  const samePrints = SAME.map(({ for: want, ...c }) => { same(c.name, R.samePrint(c.order, c.print), want); return { ...c, expect: want }; });
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const merges = MERGES.map(({ for: want, rev, ...m }, i) => {
     S.setScope('page-by-' + i);
@@ -173,7 +222,8 @@ function build() {
       + 'A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after ' + R.REPUBLISH_GIVE_UP_AFTER
       + ' refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. '
       + '`after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. '
-      + '`turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone\'s change: 5 minutes, not 15. '
+      + '`turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `same` (samePrint) its shop details are those the page was built from, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone\'s change: 5 minutes, not 15. '
+      + '`prints`: shopPrint, the shop\'s details a page is built from as two fingerprints (the text they are made of is described in lib/portal-refresh.js). `samePrints`: samePrint. '
       + '`left`: republishLeft, the same input: the job page says the page wasn\'t updated and that publishing it here fixes it. '
       + '`publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone\'s copy over Wi-Fi keeps the book\'s own, and is not stamped for it.',
     giveUpAfter: R.REPUBLISH_GIVE_UP_AFTER,
@@ -184,6 +234,8 @@ function build() {
     owedByPhone: OWED_BY_PHONE.map(({ for: want, ...c }) => { same(c.name, R.owedByPhone(c.order), want); return { ...c, expect: want }; }),
     sequences,
     due,
+    prints,
+    samePrints,
     turns,
     left,
     publishes,

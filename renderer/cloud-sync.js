@@ -511,7 +511,8 @@
   /** One pull, never beside a send (renderer/portal-watch.js asks before it takes over another computer's page). */
   async function pullOnce() {
     for (let i = 0; inFlight && i < 80; i++) await new Promise((done) => setTimeout(done, 100));
-    if (!deps || inFlight || signInNeeded || shopDeleted) return { ok: false, error: 'off' };
+    // Nor while the shop waits to be deleted: the book is held as it is until the date (pausedNow).
+    if (!deps || inFlight || signInNeeded || shopDeleted || pausedNow()) return { ok: false, error: 'off' };
     inFlight = true;
     try { return await pullMerge(); }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
