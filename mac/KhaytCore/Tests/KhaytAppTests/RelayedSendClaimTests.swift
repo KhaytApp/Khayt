@@ -49,6 +49,12 @@ struct RelayedSendClaimTests {
         let shop: Shop, word: String
         var uploads = 0, uploadFails = false
         var clock = Date()
+        /// What the printer says when it is asked, and prints.
+        var state = "IDLE", prints = ""
+        /// What was sent to it, and the file each Stop met.
+        var did: [PrinterVerb] = [], stops: [String] = []
+        var onUpload: (() async throws -> Void)?
+        var onCommand: ((PrinterVerb) async -> Void)?
         init(_ shop: Shop, _ word: String) {
             self.shop = shop
             self.word = word
@@ -57,17 +63,31 @@ struct RelayedSendClaimTests {
             shop.phoneSendClock = { [weak self] in self?.clock ?? Date() }
             shop.uploadInstead = { [weak self] _, start, _ in
                 self?.uploads += 1
+                if let on = self?.onUpload { try await on() }
                 if self?.uploadFails == true { throw CocoaError(.fileReadUnknown) }
                 return PrinterSend.Sent(remoteName: "khayt.gcode", started: start)
             }
+            shop.printers.asking = { [weak self] _, _, _, _ in try Mac.says(self?.state ?? "IDLE", self?.prints ?? "") }
+            shop.commandInstead = { [weak self] verb, _ in
+                guard let self else { return }
+                did.append(verb)
+                await onCommand?(verb)
+                if verb == .cancel, state == "PRINTING" { stops.append(prints); state = "IDLE"; prints = "" }
+            }
+            let turns = shop.phoneTurns
+            turns.stopLook = .milliseconds(5)
+            turns.stopSay = .milliseconds(400)
             idle(true)
         }
+        static func says(_ state: String, _ file: String) throws -> KhaytEngine.PrinterStatus {
+            try JSONDecoder().decode(KhaytEngine.PrinterStatus.self, from: Data(
+                #"{"state":"\#(state)","progress":0,"filename":"\#(file)","type":"moonraker"}"#.utf8))
+        }
+        func printing(_ file: String) { state = "PRINTING"; prints = file }
         /// The printer as last heard: idle, or printing.
         func idle(_ yes: Bool) {
-            let row = #"{"state":"\#(yes ? "IDLE" : "PRINTING")","progress":0,"filename":"","type":"moonraker"}"#
-            guard let status = try? JSONDecoder().decode(KhaytEngine.PrinterStatus.self, from: Data(row.utf8)) else {
-                Issue.record("no status"); return
-            }
+            state = yes ? "IDLE" : "PRINTING"
+            guard let status = try? Self.says(state, "") else { Issue.record("no status"); return }
             shop.printers.setReadingForTesting("PM1", .init(status: status, problem: nil, at: Date()))
         }
         func run(_ command: CloudPrinterCommands.Command, on cloud: Cloud) async {
@@ -264,5 +284,264 @@ struct RelayedSendClaimTests {
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "CloudPrinterCommands.swift" }?.text)
         #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek)"))
         #expect(!src.contains("ShopEventPublisher.send("), "an answer without its id can hide another computer's")
+    }
+
+    // MARK: - A Stop while the start is under way (the desktop's cases, test/relayed-send-turn.test.js)
+
+    /// A door that stays shut until the test opens it.
+    @MainActor final class Gate {
+        private let latch = PhoneLatch<Bool>()
+        func open() { latch.open(true) }
+        func pass() async { await latch.wait(atMost: .seconds(20)) }
+    }
+    static func stop(_ order: Int, _ id: String = "c2", ago: TimeInterval = 0) -> CloudPrinterCommands.Command {
+        var c = CloudPrinterCommands.Command(id: id, machineId: "PM1", verb: .cancel, role: "owner", account: "acct-1")
+        c.said = Date().addingTimeInterval(-ago)
+        c.order = order
+        return c
+    }
+    static func send(_ order: Int, _ id: String, start: Bool = true, file: String, sendId: String = T.sendId) -> CloudPrinterCommands.Command {
+        var c = command(id, start: start, file: file, sendId: sendId)
+        c.order = order
+        return c
+    }
+    /// Starts a page's commands as the poll does: each without waiting for the one before.
+    @MainActor static func page(_ mac: Mac, _ cloud: Cloud, _ commands: [CloudPrinterCommands.Command]) -> Task<Void, Never> {
+        let all = commands.map { c in Task { @MainActor in await mac.run(c, on: cloud) } }
+        return Task { @MainActor in for t in all { await t.value } }
+    }
+    /// Until `yes`, for five seconds at most.
+    @MainActor static func until(_ what: Comment, _ yes: () -> Bool) async {
+        for _ in 0..<1000 { if yes() { return }; try? await Task.sleep(for: .milliseconds(5)) }
+        Issue.record(what)
+    }
+    /// What the phone was told, by command: how it ended, or why not.
+    static func told(_ cloud: Cloud, _ id: String) -> [String] {
+        cloud.kept.filter { $0.reply["id"] == .string(id) }
+            .map { V.str($0.reply["why"]) ?? V.str($0.reply["reason"]) ?? V.str($0.reply["state"]) ?? "?" }
+    }
+
+    @Test("a Stop behind the send on one page: nothing starts, and the cancelled start takes the claim")
+    func stopBehind() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0]
+            await Self.page(mac, cloud, [Self.send(1, "c1", file: file), Self.stop(2)]).value
+            await mac.settle()
+            #expect(mac.uploads == 0 && mac.did.isEmpty)
+            #expect(Self.told(cloud, "c1") == ["stopped"] && Self.told(cloud, "c2") == ["IDLE"])
+            #expect(cloud.kept.first { $0.reply["id"] == .string("c1") }?.id == "s." + T.sendId)
+            // The same send again, over both roads: told the same, and never started.
+            await mac.run(Self.send(3, "c3", file: file), on: cloud)
+            let retry = await mac.shop.phonePrinterSend("PM1", body: T.body(start: .bool(true), file: file), who: T.me)
+            #expect(T.json(retry.1)["reason"] == .string("stopped") && mac.uploads == 0)
+        }
+    }
+
+    @Test("a Stop before the send on one page leaves that send alone, and is done with the printer first")
+    func stopBefore() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0], gate = Gate()
+            mac.onCommand = { _ in await gate.pass() }
+            let page = Self.page(mac, cloud, [Self.stop(1, "c0"), Self.send(2, "c1", file: file)])
+            await Self.until("the Stop went") { mac.did == [.cancel] }
+            try? await Task.sleep(for: .milliseconds(100))
+            #expect(mac.uploads == 0, "the earlier Stop is still with the printer")
+            gate.open()
+            await page.value
+            await mac.settle()
+            #expect(mac.uploads == 1 && mac.did == [.cancel])
+        }
+    }
+
+    @Test("a Stop while the claim hangs: it says nothing yet, and nothing is uploaded")
+    func stopDuringClaim() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0], gate = Gate()
+            cloud.onClaim = { await gate.pass() }
+            let first = Self.page(mac, cloud, [Self.send(1, "c1", file: file)])
+            await Self.until("the claim is out") { !cloud.posts.isEmpty }
+            let next = Self.page(mac, cloud, [Self.stop(2)])
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(cloud.posts.count == 1, "whose the send is, is not known yet")
+            gate.open()
+            await first.value; await next.value
+            await mac.settle()
+            #expect(mac.uploads == 0 && mac.did.isEmpty)
+            #expect(Self.told(cloud, "c1") == ["sending", "stopped"] && Self.told(cloud, "c2") == ["IDLE"])
+        }
+    }
+
+    @Test("a claim not answered in time: nothing is sent, and a claim taken later changes nothing")
+    func claimGivenUp() async throws {
+        #expect(CloudPrinterCommands.claimWait == .seconds(8))
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0], gate = Gate()
+            cloud.onClaim = { await gate.pass() }
+            await CloudPrinterCommands.run(Self.send(1, "c1", file: file), shop: mac.shop, now: Date(), dek: Self.dek, word: "one",
+                                           claimWait: .milliseconds(50), post: { await cloud.post($0, $1) })
+            #expect(Self.told(cloud, "c1") == ["not-claimed"])
+            gate.open()
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(mac.uploads == 0)
+        }
+    }
+
+    /// A start that is going out: its upload is held until `gate` opens, then `ends`.
+    @MainActor static func goingOut(_ mac: Mac, _ cloud: Cloud, _ file: String, _ ends: @escaping () throws -> Void) async -> Gate {
+        let gate = Gate()
+        mac.onUpload = { await gate.pass(); try ends() }
+        await mac.run(send(1, "c1", file: file), on: cloud)
+        await until("the upload began") { mac.uploads == 1 }
+        return gate
+    }
+
+    @Test("the start is going out: the Stop waits for the upload, then stops the print")
+    func stopAfterUpload() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0]
+            mac.shop.phoneTurns.stopSay = .seconds(10)
+            let gate = await Self.goingOut(mac, cloud, file) { mac.printing("a.gcode") }
+            let stop = Self.page(mac, cloud, [Self.stop(2)])
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(mac.did.isEmpty, "an idle printer has nothing to stop yet")
+            gate.open()
+            await stop.value
+            #expect(mac.stops == ["a.gcode"] && Self.told(cloud, "c2") == ["IDLE"])
+            await mac.settle()
+        }
+    }
+
+    @Test("the printer already prints it: stopped before the upload returns")
+    func stopDuringUpload() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0]
+            mac.shop.phoneTurns.stopSay = .seconds(10)
+            let gate = await Self.goingOut(mac, cloud, file) {}
+            mac.printing("/gcodes/A.gcode")
+            await mac.run(Self.stop(2), on: cloud)
+            #expect(mac.stops == ["/gcodes/A.gcode"])
+            gate.open()
+            await mac.settle()
+        }
+    }
+
+    @Test("the upload fails and the print starts after all: not known, then stopped; another file, a minute later or a newer start: dropped",
+          arguments: ["ours", "other", "minute", "newer"])
+    func uploadFails(_ then: String) async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0]
+            let gate = await Self.goingOut(mac, cloud, file) { throw CocoaError(.fileReadUnknown) }
+            await mac.run(Self.stop(2), on: cloud)
+            #expect(Self.told(cloud, "c2") == ["stopping"])
+            gate.open()
+            await mac.settle()
+            #expect(mac.did.isEmpty)
+            switch then {
+            case "other": mac.printing("other.gcode")
+            case "minute": mac.clock += 61
+            case "newer": mac.shop.phoneTurns.lastOut["PM1"] = 1_000
+            default: break
+            }
+            try? await Task.sleep(for: .milliseconds(60))
+            mac.printing("a.gcode")
+            if then == "ours" {
+                await Self.until("the print was stopped") { mac.stops == ["a.gcode"] }
+            } else {
+                try? await Task.sleep(for: .milliseconds(100))
+                #expect(mac.did.isEmpty)
+            }
+        }
+    }
+    @Test("a Stop never touches a file sent without a start")
+    func fileAlone() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0]
+            await Self.page(mac, cloud, [Self.send(1, "c1", start: false, file: file), Self.stop(2)]).value
+            await mac.settle()
+            #expect(mac.uploads == 1 && mac.did == [.cancel])
+        }
+    }
+
+    @Test("a Stop over the Wi-Fi reaches a relayed start, and a relayed Stop one from the Wi-Fi")
+    func bothRoads() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0], gate = Gate()
+            cloud.onClaim = { await gate.pass() }
+            let first = Self.page(mac, cloud, [Self.send(1, "c1", file: file)])
+            await Self.until("the claim is out") { !cloud.posts.isEmpty }
+            async let stopped = mac.shop.phonePrinterCommand("PM1", .cancel)
+            try? await Task.sleep(for: .milliseconds(30))
+            gate.open()
+            let said = await stopped.1
+            #expect(T.json(said)["state"] == .string("IDLE"))
+            await first.value
+            // The other way round: both begin in this turn of the main actor.
+            let other = "send-dddddddddddddddd"
+            let sent = Task { @MainActor in
+                await mac.shop.phonePrinterSend("PM1", body: T.body(start: .bool(true), file: file, sendId: other), who: T.me)
+            }
+            await Self.page(mac, cloud, [Self.stop(2)]).value
+            let told = await sent.value.1
+            #expect(T.json(told)["reason"] == .string("stopped"))
+            await mac.settle()
+            #expect(mac.uploads == 0 && mac.did.isEmpty)
+        }
+    }
+
+    @Test("two Macs, the Stop reaches both while the claims are out: one says stopped, the other nothing")
+    func stopAtBoth() async throws {
+        try await Self.shops(["one", "two"]) { macs, cloud, file in
+            let gate = Gate()
+            cloud.onClaim = { await gate.pass() }
+            let first = macs.map { Self.page($0, cloud, [Self.send(1, "c1", file: file)]) }
+            await Self.until("both claims are out") { cloud.posts.count == 2 }
+            let next = macs.map { Self.page($0, cloud, [Self.stop(2)]) }
+            try? await Task.sleep(for: .milliseconds(50))
+            gate.open()
+            for t in first + next { await t.value }
+            for mac in macs { await mac.settle() }
+            #expect(macs.allSatisfy { $0.uploads == 0 && $0.did.isEmpty })
+            #expect(Self.told(cloud, "c1") == ["sending", "stopped"] && Self.told(cloud, "c2") == ["IDLE"])
+        }
+    }
+
+    @Test("two Macs: a Stop said after the other took the send is not answered from here")
+    func stopAfterTheOther() async throws {
+        try await Self.shops(["one", "two"]) { macs, cloud, file in
+            for mac in macs { await mac.run(Self.send(1, "c1", file: file), on: cloud) }
+            await macs[0].settle()
+            macs[0].printing("a.gcode")
+            await macs[1].run(Self.stop(2), on: cloud)
+            #expect(Self.told(cloud, "c2").isEmpty)
+            await macs[0].run(Self.stop(2), on: cloud)
+            #expect(Self.told(cloud, "c2") == ["IDLE"] && macs[0].stops == ["a.gcode"])
+        }
+    }
+
+    @Test("two starts for one printer on one page: the first said has it; Pause then Resume keep their order; a Stop calls a Resume off")
+    func order() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0]
+            await Self.page(mac, cloud, [Self.send(1, "c1", file: file),
+                                         Self.send(2, "c2", file: file, sendId: "send-ffffffffffffffff")]).value
+            await mac.settle()
+            #expect(mac.uploads == 1 && Self.told(cloud, "c1") == ["sending"] && Self.told(cloud, "c2") == ["not-idle"])
+            let gate = Gate()
+            mac.printing("a.gcode")
+            mac.onCommand = { if $0 == .pause { await gate.pass() } }
+            async let paused = mac.shop.phonePrinterCommand("PM1", .pause)
+            await Self.until("the Pause went") { mac.did == [.pause] }
+            async let resumed = mac.shop.phonePrinterCommand("PM1", .resume)
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(mac.did == [.pause])
+            async let stopped = mac.shop.phonePrinterCommand("PM1", .cancel)
+            await Self.until("the Stop went past both") { mac.did == [.pause, .cancel] }
+            gate.open()
+            let after = await resumed.1
+            #expect(T.json(after)["why"] == .string("stopped"))
+            #expect(await stopped.0 == 200)
+            #expect(await paused.0 == 200)
+            #expect(mac.did == [.pause, .cancel])
+        }
     }
 }

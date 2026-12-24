@@ -31,6 +31,11 @@ import KhaytCore
 /// refusal the other must hear, posted once under an id both make alike. A duplicate: the
 /// other has it, and this one says and sends nothing. No clear answer: nothing is sent.
 ///
+/// NOTHING WAITS IN LINE: a page's commands are started in the server's order, each without
+/// waiting for the one before, and the poll is over once they have started. A Stop is not
+/// held up by a claim, an upload or a slow Pause. What one printer needs in order, the shop
+/// keeps in order (`Shop+PhoneStops`). Only file lists take turns.
+///
 /// Who may command: whoever can post a shop event (the cloud asks for a write
 /// role) AND holds the shop's key (or the ciphertext does not open). This Mac
 /// also needs a write role itself, to answer.
@@ -51,6 +56,8 @@ final class CloudPrinterCommands {
     private(set) var since: Date?
     private var lastPoll: Date?
     private var inFlight = false
+    /// File lists are read one after another.
+    private var filesTurn: Task<Void, Never>?
     /// Command ids already run (or refused as stale), with when. Kept in the
     /// defaults as well, so a Mac restarted inside `maxAge` of a stop does not
     /// see that stop as new and run it on the next print.
@@ -128,8 +135,10 @@ final class CloudPrinterCommands {
         /// (`lateControl`). A Resume: the OLDEST of its stamps. A Stop: when the server
         /// received it, if it says, so a phone whose clock is slow can still stop a print.
         var said: Date?
+        /// Its row in the cloud: which of two relayed commands was said first.
+        var order: Int?
         /// For comparing what was read, apart from when.
-        var withoutSaid: Command { var c = self; c.said = nil; return c }
+        var withoutSaid: Command { var c = self; c.said = nil; c.order = nil; return c }
 
         init(id: String, machineId: String, action: Action, role: String = "owner", account: String = "") {
             self.id = id; self.machineId = machineId; self.action = action; self.role = role; self.account = account
@@ -336,6 +345,7 @@ final class CloudPrinterCommands {
             default: continue
             }
             var command = Command(id: id, machineId: machineId, action: action, role: role, account: by.account ?? "")
+            command.order = event.id.flatMap { Int($0) }
             let received = event.receivedAt.flatMap { Calendar.instant($0) }
             let phone = [Calendar.instant(event.at), Calendar.instant(said)].compactMap { $0 }
             if case .control(.cancel) = action, let received {
@@ -458,17 +468,32 @@ final class CloudPrinterCommands {
         for command in read.run {
             if case .control(let verb) = command.action,
                (answers[command.id] ?? []).contains(where: { Self.settled(verb, by: $0) }) { continue }
-            // The server's clock moved on while earlier commands ran: a start
-            // queued behind a slow one is judged at the time it actually runs.
-            let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))
-            await Self.run(command, shop: shop, now: at, dek: dek) { [self] reply, id in
-                // The other commands in this poll wait for it, a Stop too: not for a minute.
-                (try? await ShopEventPublisher.post(connection, token: token, dek: dek, kind: "cmd-result",
-                                                    at: ShopEventPublisher.stamp(Date()), payload: reply, id: id,
-                                                    timeout: 15, fetch: fetch)) ?? (status: 0, body: nil)
+            let carry: @MainActor () async -> Void = { [self] in
+                // The server's clock moved on while this waited its turn.
+                let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))
+                await Self.run(command, shop: shop, now: at, dek: dek) { [self] reply, id in
+                    (try? await ShopEventPublisher.post(connection, token: token, dek: dek, kind: "cmd-result",
+                                                        at: ShopEventPublisher.stamp(Date()), payload: reply, id: id,
+                                                        timeout: 15, fetch: fetch)) ?? (status: 0, body: nil)
+                }
+            }
+            if case .files = command.action {
+                let before = filesTurn
+                filesTurn = Task { @MainActor in
+                    await before?.value
+                    await carry()
+                }
+            } else {
+                Task { @MainActor in await carry() }
             }
         }
     }
+
+    /// A claim's answer is waited for this long; past it nothing is sent.
+    nonisolated static let claimWait: Duration = .seconds(8)
+    /// An answer later than this is not posted: the phone has given up long before.
+    nonisolated static let answerWait: Duration = .seconds(60)
+    private struct CloudSaid: Sendable { let status: Int; let body: JSONValue? }
 
     /// Posts one sealed `cmd-result` under an event id; what the cloud answered (status 0:
     /// no answer, or nothing posted).
@@ -482,7 +507,9 @@ final class CloudPrinterCommands {
 
     /// Runs one command and posts its answer. A send is claimed before its upload, with the
     /// answer itself: that one is then not posted again.
-    static func run(_ command: Command, shop: Shop, now: Date, dek: Data, word: String = word, post: @escaping Post) async {
+    static func run(_ command: Command, shop: Shop, now: Date, dek: Data, word: String = word,
+                    claimWait: Duration = claimWait, post: @escaping Post) async {
+        let began = ContinuousClock.now
         func whole(_ answer: [String: JSONValue]) -> [String: JSONValue]? {
             var o = answer
             o["id"] = .string(command.id)
@@ -495,12 +522,17 @@ final class CloudPrinterCommands {
             if case .send(.object(let body), _, _) = command.action, case .string(let s)? = body["sendId"] { sendId = s }
             guard let id = RelayedSendTurn.claimId(commandId: command.id, sendId: sendId), let reply = whole(claim) else { return .unchecked }
             // ONCE: after a lost reply a second post would be called a duplicate of our own.
-            let (status, body) = await post(reply, id)
-            let turn = RelayedSendTurn.outcome(status: status, body: body)
+            let cloud = PhoneLatch<CloudSaid>()
+            Task { @MainActor in
+                let (status, body) = await post(reply, id)
+                cloud.open(.init(status: status, body: body))
+            }
+            let got = await cloud.wait(atMost: claimWait)
+            let turn = RelayedSendTurn.outcome(status: got?.status ?? 0, body: got?.body)
             if turn == .go { claimed.answer = claim }
             return turn
         }
-        guard let said, said != claimed.answer, let reply = whole(said) else { return }
+        guard let said, said != claimed.answer, ContinuousClock.now - began < answerWait, let reply = whole(said) else { return }
         _ = await post(reply, RelayedSendTurn.answerId(commandId: command.id, word: word))
     }
 
@@ -518,8 +550,9 @@ final class CloudPrinterCommands {
         let body: String
         switch command.action {
         case .control(let verb):
-            if let refused = await Self.lateControl(command, verb, shop: shop, now: now) { return refused }
-            body = await shop.phonePrinterCommand(command.machineId, verb).1
+            body = await shop.phonePrinterCommand(command.machineId, verb, relayed: .init(
+                said: command.said, now: now, order: command.order,
+                late: { at in await Self.lateControl(command, verb, shop: shop, now: at) })).1
         case .files(let job): body = await shop.phonePrinterFiles(command.machineId, jobId: job).1
         case .send(let send, let at, let computer):
             // Meant for another Mac: its to answer, not this one's.
@@ -528,7 +561,8 @@ final class CloudPrinterCommands {
                 return ["ok": .bool(false), "reason": .string("bad-body"), "field": .string("computer")]
             }
             // The same route, with the 60 s rule on a start (`relayedAt`).
-            body = await shop.phonePrinterSend(command.machineId, body: send, who: who, relayedAt: at, now: now, askTurn: claim).1
+            body = await shop.phonePrinterSend(command.machineId, body: send, who: who, relayedAt: at, now: now, askTurn: claim,
+                                               order: command.order).1
         case .sendStatus(let sendId): body = shop.phonePrinterSendStatus(sendId, who: who, now: now).1
         }
         do {

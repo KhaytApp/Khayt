@@ -713,6 +713,8 @@ struct PhonePrinterSendReviewTests {
         // Code only: the comments there say "await" on purpose.
         let code = body[check.lowerBound..<claim.lowerBound].split(separator: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            // Leaving to wait for the first one's answer: it comes back through the check.
+            .filter { !$0.contains("return await repeatedAfter(") }
         #expect(!code.contains { $0.contains("await") }, "an await here lets a second send in")
         let task = try #require(body.range(of: "Task { @MainActor"))
         let after = body[claim.upperBound..<task.lowerBound]

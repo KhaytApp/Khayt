@@ -4899,6 +4899,8 @@
  "mac.sendlog_ask_body": "Khayt weiß dann nicht mehr, was Telefone schon gesendet haben. Wiederholt ein Telefon das Senden, könnte der Druck erneut starten. Prüfen Sie zuerst Ihre Drucker.",
  "mac.sendlog_not_cleared": "Die Liste konnte nicht geleert werden. Prüfen Sie, ob die Festplatte voll ist, und versuchen Sie es erneut.",
  "mac.relay_stop_late": "Der Drucker wurde NICHT gestoppt. Ihr Stopp kam zu spät an. Wenn er noch stoppen soll, drücken Sie erneut auf Stopp.",
+ "mac.relay_stop_waiting": "Der Druck wurde gerade gesendet, daher ist noch nicht bekannt, ob er gestoppt ist. Khayt stoppt ihn, sobald der Drucker ihn hat. Sehen Sie am Drucker nach.",
+ "mac.relay_resume_replaced": "Nicht fortgesetzt: Danach kam ein Stopp oder eine Pause, daher wurde nichts an den Drucker gesendet.",
  "mac.relay_resume_late": "Nicht fortgesetzt: Es kam zu spät an, oder am Drucker hat sich seitdem etwas geändert. Prüfen Sie den Drucker und versuchen Sie es dann erneut.",
  "mac.cloud_recover_saved_not_here": "Khayt Cloud hat deine neue Sync-Passphrase gespeichert, aber dieser Mac konnte die Anmeldung nicht abschließen. Melde dich mit der neuen Sync-Passphrase an."
 }

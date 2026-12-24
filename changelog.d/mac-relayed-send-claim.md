@@ -1,1 +1,2 @@
 - **Khayt for Mac takes a print sent from your phone the same way as the desktop**: once, even when two Macs would both send it because one was set up from the other. It asks Khayt Cloud before it uploads, and sends nothing when it cannot ask.
+- **Khayt for Mac: a Stop from your phone now also reaches a print that is still being sent.** Khayt calls the start off, or stops the print as soon as the printer has it. A Stop no longer waits for a send or a slow answer before it.

@@ -45,7 +45,11 @@ public enum RelayedSendTurn {
     /// sendId this computer already holds, which claims nothing.
     public static func claims(_ answer: [String: JSONValue], again: Bool = false) -> Bool {
         if again { return false }
-        if answer["ok"] == .bool(true) { return answer["state"] == .string("sending") }
+        if answer["ok"] == .bool(true) {
+            // "stopped": a start a Stop called off, which the other computer must not start either.
+            return answer["state"] == .string("sending")
+                || (answer["state"] == .string("failed") && answer["reason"] == .string(stopped))
+        }
         guard case .string(let reason)? = answer["reason"] else { return false }
         return ["start-refused", "stale", "blocked"].contains(reason)
     }
@@ -61,7 +65,90 @@ public enum RelayedSendTurn {
     /// no word for reads "Nothing was started", which nobody knows here.
     public static let notClaimed = "not-claimed"
     public static let elsewhere = "elsewhere"
+    /// How a start ends that a Stop called off. Kept, so a retry with its sendId never starts it.
+    public static let stopped = "stopped"
     public static func ended(_ sendId: String, _ reason: String) -> [String: JSONValue] {
         ["ok": .bool(true), "sendId": .string(sendId), "state": .string("failed"), "reason": .string(reason)]
+    }
+
+    // MARK: - A Stop against a start still under way
+
+    /// When something was asked: `order`, its row in the cloud when it came that way;
+    /// `saidAt`, in ms on this computer's clock.
+    public struct Said: Sendable, Equatable {
+        public let order: Int?, saidAt: Double?
+        public init(order: Int?, saidAt: Double?) { self.order = order; self.saidAt = saidAt }
+    }
+    /// In the Stop's favour, for a cloud stamp is cut to the second.
+    static let sameMs = 2000.0
+
+    /// Whether a Stop is for that start. Two rows of the cloud: their order. Otherwise the
+    /// times. Not known: it is.
+    public static func stopReaches(_ stop: Said, _ start: Said) -> Bool {
+        if let a = stop.order, let b = start.order { return a > b }
+        guard let a = stop.saidAt, let b = start.saidAt, a.isFinite, b.isFinite else { return true }
+        return a + sameMs >= b
+    }
+
+    /// Where a start is: nothing has told the printer to start; that may be on its way; or
+    /// another computer has the send, or may have it.
+    public enum Under: String, Sendable { case waiting, out, elsewhere }
+    public struct StopPlan: Sendable, Equatable {
+        /// `now`, `after` (as soon as it prints or the upload returns: before that an idle
+        /// printer has nothing to stop) or `none`.
+        public enum Command: String, Sendable { case now, after, none }
+        /// `done`: it will not start. `printer`: how the printer's Stop went. `success`:
+        /// that, when it worked; else quiet, for the other computer's answer counts.
+        public enum Say: String, Sendable { case done, printer, success }
+        public let cancel: Bool, command: Command, say: Say
+    }
+    /// `active`: the printer is printing or paused now; true also when it did not say.
+    public static func stopPlan(_ start: Under, active: Bool) -> StopPlan {
+        switch start {
+        case .out: return .init(cancel: false, command: .after, say: .printer)
+        case .elsewhere: return .init(cancel: false, command: active ? .now : .none, say: .success)
+        case .waiting: return .init(cancel: true, command: active ? .now : .none, say: active ? .printer : .done)
+        }
+    }
+
+    public enum Follow: String, Sendable { case stop, wait, drop }
+    /// Whose file a printer prints.
+    public enum Prints: String, Sendable { case ours, other }
+    static let followFor = 60.0
+    /// A Stop for a start that was going out, asked again every couple of seconds. It belongs
+    /// to that one send, never to the printer: left over from an upload that failed it would
+    /// end a later print. `over`: the upload returned, `overAgo` seconds since, `started`
+    /// with the start taken. `active`: the printer SAYS it prints or is paused. `file`: nil
+    /// when it does not say which. `newer`: a later start or Resume went out to it.
+    public static func followStop(over: Bool, started: Bool, overAgo: Double?, active: Bool, file: Prints?, newer: Bool) -> Follow {
+        if newer { return .drop }
+        if over && started { return .stop }
+        // Before what it prints: a Stop the printer keeps refusing is not said for ever.
+        if over && !((overAgo ?? .infinity) < followFor) { return .drop }
+        if active { return file == .other ? .drop : .stop }
+        return .wait
+    }
+
+    /// `printer-activity` WORDS for a print that ended.
+    static let finishedWords: Set<String> = ["complete", "completed", "finished", "finish", "cancelled", "canceled", "stopped"]
+    /// Whether a printer's state is one a Stop has something to do in; true also when it said nothing.
+    public static func isActive(_ state: String?) -> Bool {
+        guard let state, !state.isEmpty else { return true }
+        let word = PhonePrinterSend.word(state)
+        return !PhonePrinterSend.idleWords.contains(word) && !finishedWords.contains(word)
+    }
+
+    /// What the printer says it prints, against the name a file was sent under.
+    public static func prints(_ said: String, _ own: String) -> Prints? {
+        let a = fileStem(said), b = fileStem(own)
+        return a.isEmpty || b.isEmpty ? nil : a == b ? .ours : .other
+    }
+    /// A filename without its folder and the extensions slicers stack (lib/printer-poll-cache.js `fileStem`).
+    static func fileStem(_ name: String) -> String {
+        var s = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let cut = s.lastIndex(where: { $0 == "/" || $0 == "\\" }) { s = String(s[s.index(after: cut)...]) }
+        while !s.isEmpty, let ext = ["gcode", "gco", "g", "bgcode", "3mf", "stl", "obj", "ufp", "ctb", "goo", "pwmx"]
+            .first(where: { s.hasSuffix("." + $0) }) { s = String(s.dropLast(ext.count + 1)) }
+        return s
     }
 }
