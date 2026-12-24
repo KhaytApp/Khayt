@@ -972,6 +972,7 @@
 "invoice.refused.not_numbered" = "Esta factura recibe su número del ordenador del taller cuando este tenga el trabajo. Compártela o imprímela después.";
 "invoice.refused.failed" = "No se pudo crear la factura. Inténtalo de nuevo o ábrela en el Mac o PC.";
 "invoice.qr_not_kept" = "No se pudo guardar el código QR fiscal en este trabajo, así que una copia posterior podría llevar otro distinto.";
+"invoice.qr_customer_missing" = "El cliente de este trabajo aún no está en este iPhone, así que aquí no se puede crear el código QR fiscal. Abre la factura en el ordenador del taller.";
 
 "api.request_failed" = "Solicitud fallida (HTTP %lld)";
 "order.untitled" = "Solicitud %@";

@@ -192,12 +192,16 @@ actor BookReader {
             // An edit handed to the owner stays as this phone has it, whatever
             // the Mac's copy now says, until the owner's decision clears it.
             merged = ImportHold.keep(merged, local: local, held: held)
+            let gaveWay = Self.qrGivesWay(Self.sentKeys(of: outbox), local: local, baseline: baseline,
+                                          upstream: upstream, held: ImportHold.heldKeys(held))
+            merged = ImportHold.overlay(merged, from: upstream, keys: gaveWay)
             // An unsent edit the fold kept over a DIFFERENT incoming copy at
             // the same rev stays pending (sync audit P1a).
             merged = Self.keepConflicts(merged, upstream: upstream, local: local, edited: Self.sentKeys(of: outbox))
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
             let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
+                .filter { !gaveWay.contains($0.key) }
             // With no baseline every record looks edited: only the records
             // this phone noted as edited are counted (#2914 N1).
             let only = Self.countable(baseline: baseline, held: try book.baseRevs())
@@ -248,6 +252,31 @@ actor BookReader {
         return out
     }
 
+    /// The phone's whole change to a job is the tax QR it kept: no person
+    /// made it, so when the computer's copy stands instead nothing is said.
+    nonisolated static func onlyTaxQr(_ mine: [String: JSONValue], from was: [String: JSONValue]) -> Bool {
+        func bare(_ r: [String: JSONValue]) -> [String: JSONValue] {
+            var o = r
+            for k in ["rev", "updatedAt", "invoiceQr"] { o[k] = nil }
+            return o
+        }
+        return mine["invoiceQr"] != was["invoiceQr"] && bare(mine) == bare(was)
+    }
+
+    /// The jobs waiting here with only a kept tax QR, whose incoming copy
+    /// changed too: that copy is taken, before `keepConflicts` would hold the
+    /// phone's and have it refused. The next paper shared keeps its QR again.
+    nonisolated static func qrGivesWay(_ edited: Set<String>, local: [String: JSONValue],
+                                       baseline: [String: JSONValue], upstream: [String: JSONValue],
+                                       held: Set<String>) -> Set<String> {
+        edited.subtracting(held).filter { key in
+            guard let mine = ImportHold.row(local, key), let was = ImportHold.row(baseline, key),
+                  onlyTaxQr(mine, from: was), let theirs = ImportHold.row(upstream, key) else { return false }
+            func content(_ r: [String: JSONValue]) -> [String: JSONValue] { var o = r; o["rev"] = nil; o["updatedAt"] = nil; return o }
+            return content(theirs) != content(was)
+        }
+    }
+
     nonisolated static func split(_ key: String) -> (String, String)? {
         guard let slash = key.firstIndex(of: "/") else { return nil }
         return (String(key[..<slash]), String(key[key.index(after: slash)...]))
@@ -284,15 +313,17 @@ actor BookReader {
             for case .object(let o) in rows where o["id"] == .string(id) { return o }
             return nil
         }
-        let stamps: Set<String> = ["rev", "updatedAt"]
+        // A tax QR the phone kept is no edit a person made (`onlyTaxQr`).
+        let stamps: Set<String> = ["rev", "updatedAt", "invoiceQr"]
         var lost: Set<String> = []
         for case .object(let d) in outbox.deltas {
             guard case .string(let collection)? = d["collection"], case .object(let sent)? = d["record"],
                   case .string(let id)? = sent["id"] else { continue }
             let key = collection + "/" + id
             if let only, !only.contains(key) { continue }
-            guard let kept = row(result, collection, id) else { lost.insert(key); continue }
             let before = row(baseline, collection, id) ?? [:]
+            if onlyTaxQr(sent, from: before) { continue }
+            guard let kept = row(result, collection, id) else { lost.insert(key); continue }
             let changed = sent.keys.filter { !stamps.contains($0) && sent[$0] != before[$0] }
                 + before.keys.filter { !stamps.contains($0) && sent[$0] == nil }
             if changed.contains(where: { sent[$0] != kept[$0] }) { lost.insert(key) }
@@ -885,6 +916,7 @@ actor BookReader {
                         return !(t["collection"] == .string(collection) && t["id"] == .string(id))
                     })
                 }
+                if let mine, let was = row(baseline), Self.onlyTaxQr(mine, from: was) { continue }
                 dropped.append(Dropped(key: key, name: Self.recordName(collection, mine ?? pulled ?? row(baseline), id: id),
                                        deleted: gone))
             }

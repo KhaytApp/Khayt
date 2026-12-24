@@ -177,21 +177,22 @@ extension BookReader {
             // THE QR AS ISSUED (`KhaytZatcaQr.invoiceQr`, one rule for the
             // three apps): the one kept on the job when the paper still says
             // the same, else a new one in riyals, or why there is none.
-            let answer = try? await engine.invoiceQr(
+            // Not asked when the job's customer is one this phone lacks: the
+            // customer may be who says the job's currency.
+            let customerMissing = !holdsAll("clients") && Self.currencyIsUnknown(order, clients: clients)
+            let answer = customerMissing ? nil : try? await engine.invoiceQr(
                 order: row, settings: settings, clients: clients, sellerName: sellerName, timestamp: stamp ?? "",
                 total: subtotal + taxTotal, vatAmount: taxTotal)
-            if let answer, !answer.ok {
+            if customerMissing {
+                qrProblem = L10n.tr("invoice.qr_customer_missing", language: language)
+            } else if let answer, !answer.ok {
                 qrProblem = answer.missing.map { words[$0] ?? $0 }.joined(separator: " · ")
             } else if let answer, let image = Self.qrImage(answer.text) {
                 qrSvg = "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
             } else {
                 qrProblem = words["inv.qr_failed"] ?? "inv.qr_failed"
             }
-            // Not kept by a phone that holds only some of the customers: one it
-            // lacks may be who says the job's currency.
-            if let qr = answer?.keep, qr != .null, holdsAll("clients") {
-                keep = InvoiceQrKeep(order: order, qr: qr)
-            }
+            if let qr = answer?.keep, qr != .null { keep = InvoiceQrKeep(order: order, qr: qr) }
         }
 
         // The Subtotal row is the ITEMS, so the document reconciles its own
@@ -229,6 +230,13 @@ extension BookReader {
             filename = String(filename.dropLast(4)) + "-" + tail + ".pdf"
         }
         return .paper(doc, filename: filename)
+    }
+
+    /// A job with no currency of its own, for a customer not in `clients`.
+    nonisolated static func currencyIsUnknown(_ order: [String: JSONValue], clients: [JSONValue]) -> Bool {
+        if let own = text(order["currency"]), !own.isEmpty { return false }
+        guard let id = order["clientId"], id != .null, id != .string("") else { return false }
+        return !clients.contains { if case .object(let c) = $0 { return c["id"] == id }; return false }
     }
 
     /// The rules that hold before any engine is asked: a cancelled job and a

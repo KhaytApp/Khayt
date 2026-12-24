@@ -398,9 +398,12 @@ struct CloudSync {
             let outbox = try await BookReader.outbox(engine, local: local, server: before)
             // An unsent edit kept over a different incoming copy at the same
             // rev stays pending, from the rev it was made from (sync audit P1a).
-            let kept = BookReader.keepConflicts(ImportHold.keep(attempt.store, local: local, held: held),
-                                                upstream: seen ?? attempt.store, local: local,
-                                                edited: BookReader.sentKeys(of: outbox))
+            let edited = BookReader.sentKeys(of: outbox), incoming = seen ?? attempt.store
+            let gaveWay = BookReader.qrGivesWay(edited, local: local, baseline: before, upstream: incoming,
+                                                held: ImportHold.heldKeys(held))
+            let kept = BookReader.keepConflicts(
+                ImportHold.overlay(ImportHold.keep(attempt.store, local: local, held: held), from: incoming, keys: gaveWay),
+                upstream: incoming, local: local, edited: edited)
             // Each unsent edit's base, noted from the baseline it was made
             // from BEFORE that baseline moves up to the cloud's copy below:
             // never the incoming rev (sync audit P1a).
@@ -419,7 +422,8 @@ struct CloudSync {
             // none of them reads as pending) FIRST, then the book, kill-safe
             // (sync audit P2-4, Dev Hub review of #3089, 3).
             if try book.swapWithBaseline(from: local, to: BookScope.trimmed(kept), baseline: seen,
-                                         notes: try book.baseRevs().merging(notes) { held, _ in held }) {
+                                         notes: try book.baseRevs().merging(notes) { held, _ in held }
+                                             .filter { !gaveWay.contains($0.key) }) {
                 folded = attempt; lost = replaced; break
             }
         }

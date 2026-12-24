@@ -4375,27 +4375,56 @@ final class KhaytAPIClient: ObservableObject {
     // MARK: - Invoices
 
     /// A job's invoice, built from the book this phone keeps — or why not.
+    /// Looking at a paper is no edit: nothing is written.
+    func invoice(orderId: String, proforma: Bool = false) async -> InvoiceBuild {
+        guard let reader, holdsBookOnDisk else { return .refused(.missing) }
+        return (try? await reader.invoice(orderId: orderId, language: L10n.contentLanguage, proforma: proforma))
+            ?? .refused(.failed)
+    }
+
+    /// The invoice as it leaves the phone, its tax QR kept on the job first,
+    /// so every later paper carries the same one.
     ///
-    /// The tax QR stays with the job, so every later paper carries the same
-    /// one. A phone that may not write the book still shows the paper.
+    /// The paper given back is drawn from the job AFTER the write, so it holds
+    /// exactly the QR that is kept, another device's included. The shop's
+    /// computer, when it answers, gives its copy of the job just before the
+    /// write and gets the QR at once, as a void does. Out of reach, the QR
+    /// waits here like any edit. A phone that may not write the book gives the
+    /// paper and keeps nothing.
     /// `qrNotKept`: the QR is on this paper and could not be saved.
-    func invoice(orderId: String, proforma: Bool = false) async -> (build: InvoiceBuild, qrNotKept: Bool) {
+    func invoiceToShare(orderId: String) async -> (build: InvoiceBuild, qrNotKept: Bool) {
         guard let reader, holdsBookOnDisk else { return (.refused(.missing), false) }
-        // The job can change between the drawing and the saving, and what
-        // arrived can be another device's QR: that one wins, so draw again.
-        for attempt in 1...3 {
-            guard let drawn = try? await reader.drawnInvoice(orderId: orderId, language: L10n.contentLanguage,
-                                                             proforma: proforma) else { return (.refused(.failed), false) }
-            guard case .paper = drawn.build, let keep = drawn.keep, let book = writableBook else { return (drawn.build, false) }
-            let saved = try? await OffMain.run { try keep.write(to: book) }
-            if saved == true {
-                Task { await refreshPendingCount(); await deliverPending() }
-                return (drawn.build, false)
-            }
-            // Could not be written at all, or still moving: the paper as drawn, and said.
-            if saved == nil || attempt == 3 { return (drawn.build, keep.isQr) }
+        func draw() async -> (build: InvoiceBuild, keep: InvoiceQrKeep?) {
+            (try? await reader.drawnInvoice(orderId: orderId, language: L10n.contentLanguage)) ?? (.refused(.failed), nil)
         }
-        return (.refused(.failed), false)
+        let now = await draw()
+        guard now.keep != nil, let book = writableBook else { return (now.build, false) }
+        func keepAndDraw(sendingAs holder: UUID?) async -> (build: InvoiceBuild, qrNotKept: Bool) {
+            var drawn = await draw()
+            for _ in 1...4 {
+                guard case .paper = drawn.build, let keep = drawn.keep else { return (drawn.build, false) }
+                // Could not be written at all: the paper as drawn, and said.
+                guard let saved = try? await OffMain.run({ try keep.write(to: book) }) else { return (drawn.build, keep.isQr) }
+                if saved, let holder {
+                    await refreshPendingCount()
+                    // Refused stale, the computer's copy is here now: drawn from it below.
+                    _ = try? await sendPendingChanges(holder: holder)
+                }
+                drawn = await draw()
+            }
+            return (drawn.build, drawn.keep?.isQr ?? false)
+        }
+        defer { Task { await refreshPendingCount(); await deliverPending() } }
+        if !isSampleShop, await macAnswersSoon() {
+            let done = try? await holdingTheBook(wait: .seconds(5)) { me in
+                await refreshPendingCount()
+                if pendingCount > 0 { _ = try? await sendPendingChanges(holder: me) }
+                let pulled = (try? await pullBook(into: book, holder: me)) != nil
+                return await keepAndDraw(sendingAs: pulled ? me : nil)
+            }
+            if let done { return done }
+        }
+        return await keepAndDraw(sendingAs: nil)
     }
 
     // MARK: - The shop's library

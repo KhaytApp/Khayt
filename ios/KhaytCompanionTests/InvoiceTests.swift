@@ -232,13 +232,25 @@ final class InvoiceTests: XCTestCase {
         let changed = try await job(other)
         XCTAssertNil(changed["invoiceQr"])
 
-        // Only some of the customers here: drawn, not kept.
+        // Only some of the customers here. The job's own is one of them, or the
+        // job says its currency: as ever. Neither: no QR, and why.
         let base = SampleShop.scope()
         var held = base.collections
-        held["clients"] = .init(whole: false, sent: 1, available: 900)
-        let part = try await draw(try shop([:], scope: .init(collections: held, omitted: base.omitted, takenAt: base.takenAt)))
-        XCTAssertNil(part.keep)
-        XCTAssertNotNil(image(part.html))
+        held["clients"] = .init(whole: false, sent: 1, available: 9_000)
+        let some = BookScope.Taken(collections: held, omitted: base.omitted, takenAt: base.takenAt)
+        for known: [String: JSONValue] in [["currency": .null], ["clientId": .string("C-away")]] {
+            let drawn = try await draw(try shop(known, scope: some))
+            XCTAssertNotNil(drawn.keep)
+            XCTAssertNotNil(image(drawn.html))
+        }
+        let away: [String: JSONValue] = ["currency": .null, "clientId": .string("C-away")]
+        let unknown = try await draw(try shop(away, scope: some))
+        XCTAssertNil(unknown.keep)
+        XCTAssertNil(image(unknown.html))
+        XCTAssertTrue(unknown.html.contains("customer isn"), "the reason prints in its place")
+        // Every customer is here, so that one was deleted: the shop's currency, as the computers say.
+        let gone = try await draw(try shop(away))
+        XCTAssertNotNil(image(gone.html))
     }
 
     /// The same invoice's QR as a device that names the shop otherwise made it.
@@ -247,9 +259,10 @@ final class InvoiceTests: XCTestCase {
                                              timestamp: "2026-10-20", total: "460.00", vatAmount: "0.00")
     }
 
-    /// Opening the invoice is what keeps the QR: written on the job, stamped,
-    /// and waiting to go to the shop's computer. Opened again, nothing is written.
-    func testOpeningTheInvoiceKeepsItsTaxQrForTheComputer() async throws {
+    /// Looking at an invoice writes nothing. Sharing it keeps its QR: on the
+    /// job, stamped, waiting to go to the shop's computer. Shared again,
+    /// nothing is written.
+    func testSharingTheInvoiceKeepsItsTaxQrForTheComputer() async throws {
         _ = try reader { store in
             guard case .object(var s)? = store["settings"] else { return }
             s["enableZatca"] = .bool(true); s["vat"] = .string("300000000000003"); s["currency"] = .string("SAR")
@@ -269,9 +282,13 @@ final class InvoiceTests: XCTestCase {
             for case .object(let o) in rows where o["id"] == .string("S-4102") { return o }
             return [:]
         }
-        let made = await api.invoice(orderId: "S-4102")
-        guard case .paper = made.build else { return XCTFail("no paper") }
+        let asIs = try job()
+        guard case .paper(let seen, _) = await api.invoice(orderId: "S-4102") else { return XCTFail("no paper") }
+        XCTAssertEqual(try job(), asIs, "looking is no edit")
+        let made = await api.invoiceToShare(orderId: "S-4102")
+        guard case .paper(let shared, _) = made.build else { return XCTFail("no paper") }
         XCTAssertFalse(made.qrNotKept)
+        XCTAssertEqual(shared.html, seen.html)
         let kept = try job()
         guard case .object(let qr)? = kept["invoiceQr"], case .string(let text)? = qr["text"] else {
             return XCTFail("the QR is not on the job")
@@ -280,7 +297,7 @@ final class InvoiceTests: XCTestCase {
         XCTAssertEqual(kept["rev"], .number(2), "stamped as an edit")
         let waiting = try await BookReader(book: book).pendingChanges()
         XCTAssertEqual(waiting?.count, 1, "it goes to the shop's computer")
-        let again = await api.invoice(orderId: "S-4102")
+        let again = await api.invoiceToShare(orderId: "S-4102")
         guard case .paper = again.build else { return XCTFail("no paper") }
         XCTAssertEqual(try job(), kept)
     }

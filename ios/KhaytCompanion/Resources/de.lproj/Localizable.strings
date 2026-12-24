@@ -972,6 +972,7 @@
 "invoice.refused.not_numbered" = "Diese Rechnung bekommt ihre Nummer vom Computer des Shops, sobald er diesen Auftrag hat. Teile oder drucke sie danach.";
 "invoice.refused.failed" = "Die Rechnung konnte nicht erstellt werden. Versuche es erneut oder öffne sie auf dem Mac oder PC.";
 "invoice.qr_not_kept" = "Der Steuer-QR-Code konnte nicht beim Auftrag gespeichert werden. Eine spätere Kopie kann einen anderen tragen.";
+"invoice.qr_customer_missing" = "Der Kunde dieses Auftrags ist noch nicht auf diesem iPhone, daher kann der Steuer-QR-Code hier nicht erstellt werden. Öffne die Rechnung auf dem Computer der Werkstatt.";
 
 "api.request_failed" = "Anfrage fehlgeschlagen (HTTP %lld)";
 "order.untitled" = "Anfrage %@";
