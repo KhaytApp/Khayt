@@ -90,6 +90,7 @@ extension LibraryEditPerfTests {
             try Self.otherCopyTakesTheBook()
             let refused = await shop.phonePrinterSend("nowhere", body: body, who: "device:d1")
             #expect(refused.0 == 503 && refused.1.contains("busy"))
+            #expect(refused.1.contains(#""why":"other-copy""#), "the phone can say what it is waiting for")
             #expect(shop.phoneSends.entry(read.sendId, now: Date()) == nil)
             try Self.weTakeItBack()
             let owned = await shop.phonePrinterSend("nowhere", body: body, who: "device:d1")

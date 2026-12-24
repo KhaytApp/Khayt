@@ -117,6 +117,12 @@ extension Shop {
         return (status, jsonText(body))
     }
 
+    /// Why a send is "busy" (or its start refused) when another copy of Khayt has the book. Beside the reason,
+    /// not in its place: a phone that doesn't know this word still asks again.
+    nonisolated static let otherCopyWhy = "other-copy"
+    nonisolated static let otherCopyHasIt: [String: JSONValue] = [
+        "why": .string(otherCopyWhy), "message": .string("Another copy of Khayt on this Mac holds the book")]
+
     nonisolated static func jsonText(_ object: [String: JSONValue]) -> String {
         (try? String(decoding: JSONEncoder().encode(JSONValue.object(object)), as: UTF8.self))
             ?? #"{"ok":false,"reason":"encode"}"#
@@ -261,8 +267,14 @@ extension Shop {
         }
         // OVER THE WI-FI, only the copy that owns the book sends, read fresh from the file: two copies of
         // Khayt open on one book each know a printer the other may be sending to. "busy" is asked again by
-        // the phone itself, and nothing is remembered. (The relay asks before it hands a command over.)
-        if askTurn == nil, relayedAt == nil, let build = source.build, !StoreLock.weOwnIt(build) { return Self.refuse(503, "busy") }
+        // the phone itself, and nothing is remembered. (The relay asks before it hands a command over, and its
+        // claim keeps a second computer from starting.) Asked again before the upload and before the start.
+        let build = source.build
+        func otherCopy() -> Bool {
+            guard askTurn == nil, relayedAt == nil, let build else { return false }
+            return !StoreLock.weOwnIt(build)
+        }
+        if otherCopy() { return Self.refuse(503, "busy", Self.otherCopyHasIt) }
         // CLAIMED NOW, before the first await (Fable, #3504 review): this runs on
         // the main actor, so nothing else reads the log between the check above
         // and this line. A second request with the same sendId that arrives
@@ -412,6 +424,7 @@ extension Shop {
             if late() { return await refuse(409, "stale") }
             if body.start, let why = phoneStartGate(machine) { return await refuse(409, "start-refused", ["why": .string(why)]) }
         }
+        if otherCopy() { return await refuse(503, "busy", Self.otherCopyHasIt) }
         let jobId = job.id
         handedOver = true
         Task { @MainActor [weak self] in
@@ -421,6 +434,7 @@ extension Shop {
                 gate = { [weak self] in
                     if start.stopped { return RelayedSendTurn.stopped }
                     guard let self else { return "not-idle" }
+                    if otherCopy() { return Self.otherCopyWhy }
                     if let why = late() ? "stale" : self.phoneStartGate(machine) { return why }
                     // From here a Stop can no longer call it off.
                     start.out = true

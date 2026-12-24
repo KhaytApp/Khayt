@@ -1797,7 +1797,7 @@ Refusals: `404 not-found` (no machine in use with that id), `404 no-job` (no suc
 | 409 | `start-refused` with `why`: `not-idle`, `bed-not-clear`, `bed-unknown`. `not-connected`, `not-watched`. `changed` (the `sendId` was used for another body). `read-only` |
 | 422 | `not_sliced`, `wrong_kind` (with `kind`), `unsupported`; `blocked` with `findings`: a `block` finding, or, for a **start** only, a `not-checked` row (`info`): nothing shows that the file is for this printer, so it may be sent and not started. Nothing was sent. The desktop asks the rule again of the bytes that go |
 | 500 | `send-failed` with `message` and `why`. `not-saved`: the computer could not save its record of the send (a full disk; `NOT_SAVED`). `log-unreadable`: the record is there but cannot be read now (locked by another program). `log-damaged`: the record it has is damaged, so it cannot tell a repeat from a new send; somebody clears it on the computer (desktop: Settings, Paired phones, Clear the list), and sending again does not help until then. Both come before anything reaches the printer |
-| 503 | `busy`: the app is starting |
+| 503 | `busy`: the app is starting. With `why: "other-copy"` and a `message` (the native Mac): another copy of Khayt on that computer has the book open for changes, and only that one sends. A start already accepted is refused the same way (`start-refused`, `why: "other-copy"`) |
 
 #### `GET /api/printer/sends/{sendId}`
 
