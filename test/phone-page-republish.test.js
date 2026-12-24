@@ -111,6 +111,17 @@ test('over Wi-Fi to a computer whose page it isn\'t: marked and saved for the on
   assert.deepEqual(clone(await w.republishMovedPages(before)), []);
   assert.deepEqual([w.sent.length, w.printLog[0].portalRepublishOwed, w.saved], [0, true, 1]);
 });
+test('its own computer is off: the other sends it after its wait and has the page from then on', async () => {
+  const own = win([job('A')]), other = win([job('A', { portalRepublishOwed: true })], { mine: [], name: 'Laptop' });
+  await other.retryOwedRepublishes(T); await other.retryOwedRepublishes(T + 15 * MIN);
+  assert.equal(other.sent.length, 1);
+  // The first one comes back and takes the other's copy: the page is no longer its own.
+  own.printLog.splice(0, 1, clone(other.printLog[0]));
+  own.notePortalMerge(own.printLog);
+  assert.deepEqual([clone(own.portalPagesMine()), clone(other.portalPagesMine())], [[], ['tok-A']]);
+  for (const w of [own, other]) { w.printLog[0].portalRepublishOwed = true; await w.retryOwedRepublishes(T + 60 * MIN); }
+  assert.deepEqual([own.sent.length, other.sent.length], [0, 2]);
+});
 test('whose page it is follows the last one to publish', async () => {
   const w = win([job('A'), job('B'), job('C'), job('D')], { mine: ['tok-A', 'tok-B', 'tok-C'] });
   // A came back changed by another computer, B only marked by a phone, C failed to send on another computer.
