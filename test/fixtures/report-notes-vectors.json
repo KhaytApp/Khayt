@@ -1,5 +1,5 @@
 {
- "about": "lib/print-rates.js KhaytReportNotes. ctx: { settings, clients, inventory, preset }. parts: filled(part) with ctx, and with `preset`; null = costed as saved. orders: estimated(order), unconverted(order), unpriced(order). notes: notesOf(input.orders). reports: the four reports over `input` with noteCtx = ctx (break-even, profit by product, best use of the printer; period = pnlByPeriod's rows, some fields). Amounts to 6 places. Written by scripts/write-report-notes-vectors.js.",
+ "about": "lib/print-rates.js KhaytReportNotes. ctx: { settings, clients, inventory, preset }. parts: filled(part) with ctx, and with `preset`; null = costed as saved. orders: estimated(order), unconverted(order), unpriced(order). notes: notesOf(input.orders). reports: the four reports over `input` with noteCtx = ctx (break-even, profit by product, best use of the printer; period = pnlByPeriod's rows, some fields). Amounts to 6 places. Written by scripts/write-report-notes-vectors.js. unasked: the period report and the KPI rows without noteCtx, as they were before. asked: what else takes noteCtx.",
  "ctx": {
   "settings": {
    "currency": "SAR",
@@ -356,6 +356,68 @@
    },
    "filled": null,
    "preset": null
+  },
+  {
+   "why": "an agreed price saved as text: as saved",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": "30"
+   },
+   "filled": null,
+   "preset": null
+  },
+  {
+   "why": "an empty agreed price is none",
+   "part": {
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": ""
+   },
+   "filled": {
+    "wearRate": 0.75,
+    "powerDraw": 150,
+    "elecRate": 0.18,
+    "prepTime": 0.25,
+    "postTime": 0.5,
+    "laborRate": 90,
+    "failureRate": 10,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": ""
+   },
+   "preset": {
+    "wearRate": 1,
+    "powerDraw": 150,
+    "elecRate": 0.2,
+    "prepTime": 0.1,
+    "postTime": 0.1,
+    "laborRate": 30,
+    "failureRate": 5,
+    "name": "Shade",
+    "qty": 1,
+    "printWeight": 50,
+    "printTime": 3,
+    "spoolCost": 80,
+    "spoolWeight": 1000,
+    "baseCost": 20,
+    "agreedPrice": ""
+   }
   },
   {
    "why": "a time and no weight, no rate: as saved",
@@ -1171,6 +1233,182 @@
      "unpriced": []
     }
    }
+  ]
+ },
+ "unasked": {
+  "period": [
+   {
+    "period": "2026-Q4",
+    "orders": 5,
+    "revenue": 400,
+    "cogs": 57.98,
+    "net": 342.02,
+    "marginPct": 85.5,
+    "unpriced": 1
+   },
+   {
+    "period": "2026-Q3",
+    "orders": 1,
+    "revenue": 120,
+    "cogs": 20,
+    "net": 100,
+    "marginPct": 83.3,
+    "unpriced": 0
+   }
+  ],
+  "kpiCosts": [
+   4,
+   4,
+   4,
+   0,
+   4,
+   0
+  ],
+  "kpiRows": 6
+ },
+ "asked": {
+  "stocked": [
+   3.99112,
+   4,
+   3.99112,
+   30,
+   4,
+   3
+  ],
+  "kpiCosts": [
+   4,
+   4,
+   4,
+   0,
+   4,
+   3
+  ],
+  "kpiRows": [
+   {
+    "productName": "Lamp",
+    "revenue": 120,
+    "cost": 4
+   },
+   {
+    "productName": "Bare lamp",
+    "revenue": 120,
+    "cost": 4
+   },
+   {
+    "productName": "Desk sign",
+    "revenue": 40,
+    "cost": 4
+   },
+   {
+    "productName": "Last quarter",
+    "revenue": 120,
+    "cost": 4
+   },
+   {
+    "productName": "Shelf price",
+    "revenue": 120,
+    "cost": 3
+   }
+  ],
+  "kpiNotes": {
+   "estimated": 3,
+   "unconverted": [
+    {
+     "id": "Desk sign",
+     "name": "Desk sign",
+     "currency": "USD"
+    }
+   ],
+   "unpriced": [
+    {
+     "id": "Phone job",
+     "name": "Phone job"
+    }
+   ]
+  },
+  "location": {
+   "rows": [
+    {
+     "locationId": "L1",
+     "orders": 0,
+     "revenue": 0,
+     "cogs": 0,
+     "expenses": 0,
+     "waste": 0,
+     "depreciation": 0,
+     "labour": 0,
+     "costs": 0,
+     "net": 0,
+     "marginPct": null
+    },
+    {
+     "locationId": "",
+     "orders": 5,
+     "revenue": 520,
+     "cogs": 18.98,
+     "expenses": 0,
+     "waste": 0,
+     "depreciation": 0,
+     "labour": 0,
+     "costs": 18.98,
+     "net": 501.02,
+     "marginPct": 96.3,
+     "estimated": true
+    }
+   ],
+   "located": true,
+   "notes": {
+    "estimated": 3,
+    "unconverted": [
+     {
+      "id": "Desk sign",
+      "name": "Desk sign",
+      "currency": "USD"
+     }
+    ],
+    "unpriced": [
+     {
+      "id": "Phone job",
+      "name": "Phone job"
+     }
+    ]
+   }
+  },
+  "machines": [
+   {
+    "machineId": "__none__",
+    "jobs": 6,
+    "revenue": 520,
+    "materialCost": 63.9335,
+    "estimated": true
+   }
+  ],
+  "csv": [
+   "﻿\"P&L summary\",\"\"",
+   "\"Item\",\"Amount (SAR)\",\"Estimated\"",
+   "\"Orders\",\"1\",\"No\"",
+   "\"Revenue\",\"120\",\"No\"",
+   "\"Cost of goods sold\",\"-4\",\"Yes\"",
+   "\"Gross profit\",\"116\",\"Yes\"",
+   "\"Gross margin %\",\"96.7\",\"Yes\"",
+   "\"\",\"\"",
+   "\"Operating expenses\",\"0\",\"No\"",
+   "\"\",\"\"",
+   "\"VAT collected\",\"0\",\"No\"",
+   "\"Net profit\",\"116\",\"Yes\"",
+   "\"\",\"\"",
+   "\"a sentence\""
+  ],
+  "statement": [
+   "﻿\"Profit & Loss\",\"\"",
+   "",
+   "\"Period\",\"Orders\",\"Revenue\",\"Cost of goods sold\",\"Filament wasted (failed prints)\",\"Machine depreciation\",\"Labour (logged hours)\",\"Expenses\",\"Fixed overhead\",\"Net income\",\"Gross margin %\",\"VAT collected\",\"VAT reclaimed\",\"VAT to remit\",\"Estimated\"",
+   "\"2026-Q3\",1,120,4,0,0,0,0,0,116,96.7,0,0,0,\"Yes\"",
+   "\"2026-Q4\",4,400,14.98,0,0,0,0,0,385.02,96.3,0,0,0,\"Yes\"",
+   "\"Total\",5,520,18.98,0,0,0,0,0,501.02,96.3,0,0,0,\"Yes\"",
+   "",
+   "\"a sentence\"",
+   ""
   ]
  }
 }

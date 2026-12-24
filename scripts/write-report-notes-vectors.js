@@ -7,7 +7,10 @@ const N = require('../lib/print-rates.js').reportNotes;
 const { breakEven } = require('../lib/break-even.js');
 const { productProfit } = require('../lib/product-profit.js');
 const { productRates } = require('../lib/profit-per-hour.js');
-const { pnlByPeriod } = require('../lib/pnl-report.js');
+const { pnlByPeriod, computePnl, stockedCost, pnlToCsv, periodsToCsv } = require('../lib/pnl-report.js');
+const { kpiRows, kpiNotes, orderCost } = require('../lib/kpi-rows.js');
+const { locationPl } = require('../lib/location-pl.js');
+const { machineProfit } = require('../lib/machine-pl.js');
 const CC = globalThis.KhaytCalculatorCost;
 const M = globalThis.KhaytOrderMoney;
 
@@ -32,6 +35,8 @@ const PARTS = [
   ['a filament price of 0 it says itself: as saved', { ...rated, spoolCost: 0, filamentId: 'S1' }],
   ['neither weight nor time: as saved', { name: 'Shade', printFileId: 'F1', baseCost: 20 }],
   ['an agreed price: as saved', { ...bare, agreedPrice: 90 }],
+  ['an agreed price saved as text: as saved', { ...bare, agreedPrice: '30' }],
+  ['an empty agreed price is none', { ...bare, agreedPrice: '' }],
   ['a time and no weight, no rate: as saved', { ...bare, printWeight: 0, spoolCost: null }],
   ['not a record', null],
 ].map(([why, part]) => {
@@ -75,10 +80,30 @@ const out = {
     breakEven: breakEven({ fixedCosts: input.fixedCosts, completed: orders, since: input.since, month: input.month, noteCtx: ctx }, deps),
     productProfit: productProfit({ orders, products, settings, noteCtx: ctx }, deps),
     productRates: productRates({ orders, products, settings, inventory: SHELF, noteCtx: ctx }, deps),
-    period: pnlByPeriod(orders, [], { ...ctx, now: new Date(2026, 11, 24) })
+    period: pnlByPeriod(orders, [], { ...ctx, now: new Date(2026, 11, 24), noteCtx: ctx })
       .map(({ period, orders: n, revenue, cogs, net, marginPct, unpriced, notes }) => ({ period, orders: n, revenue, cogs, net, marginPct, unpriced, notes })),
   }),
 };
+const pick = ({ period, orders: n, revenue, cogs, net, marginPct, unpriced, notes }) => ({ period, orders: n, revenue, cogs, net, marginPct, unpriced, ...(notes ? { notes } : {}) });
+const NOW = new Date(2026, 11, 24);
+const view = { orders, settings, money: (o) => ({ revenue: M.orderNetRevenueBase(o, ctx), cost: orderCost(o, { ...ctx, noteCtx: ctx }), outstanding: 0 }), noteCtx: ctx };
+// The same reports without `noteCtx`: an app that shows neither the sign nor the lines keeps the figures it had.
+out.unasked = round({
+  period: pnlByPeriod(orders, [], { ...ctx, now: NOW }).map(pick),
+  kpiCosts: orders.map((o) => orderCost(o, ctx)),
+  kpiRows: kpiRows({ ...view, noteCtx: undefined, money: (o) => ({ cost: orderCost(o, ctx) }) }).length,
+});
+out.asked = round({
+  stocked: orders.map((o) => stockedCost(o, { ...ctx, noteCtx: ctx })),
+  kpiCosts: orders.map((o) => orderCost(o, { ...ctx, noteCtx: ctx })),
+  kpiRows: kpiRows(view).map((r) => ({ productName: r.productName, revenue: r.revenue, cost: r.cost })), kpiNotes: kpiNotes(view),
+  location: locationPl({ ...ctx, orders, expenses: [], machines: [], locations: [{ id: 'L1', name: 'Riyadh' }], now: NOW, noteCtx: ctx }),
+  machines: machineProfit({ machines: [], completed: orders, orders, noteCtx: ctx }, { ...deps, partCostOf: (p) => CC.partTotalCost(p, ctx) })
+    .rows.map(({ machineId, jobs, revenue, materialCost, estimated }) => ({ machineId, jobs, revenue, materialCost, estimated })),
+  csv: pnlToCsv(computePnl({ orders: [{ revenue: 120, cogs: 4, vat: 0 }], expenses: [] }), { currency: 'SAR', notes: out.notes, noteLines: ['a sentence'] }).split('\r\n'),
+  statement: periodsToCsv(pnlByPeriod(orders, [], { ...ctx, now: NOW, noteCtx: ctx }), null, { noteLines: ['a sentence'] }).split('\r\n'),
+});
+out.about += ' unasked: the period report and the KPI rows without noteCtx, as they were before. asked: what else takes noteCtx.';
 module.exports = out;
 if (require.main === module) {
   fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'report-notes-vectors.json'), JSON.stringify(out, null, 1) + '\n');

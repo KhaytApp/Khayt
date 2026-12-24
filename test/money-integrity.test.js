@@ -423,7 +423,7 @@ test('margin figures net credit notes in the order\'s own currency', () => {
   // The PRICE converts at the job's rate; costBasis is the shop's figure
   // already (the parts' baseCost), so converting it too counted a USD job's
   // cost 3.75 times (money review, Nov 19).
-  assert.match(read('renderer/analytics.js'), /rev \+= toBase\(net, o\); cost \+= \+o\.costBasis;/,
+  assert.match(read('renderer/analytics.js'), /rev \+= toBase\(net, o\); cost \+= N\.estimated\(o, noteCtx\) \? [^;]* : \+o\.costBasis;/,
     'and convert the price, not the cost, which is the shop\'s already');
   assert.match(read('renderer/logs.js'),
     /const gross = \(\+o\.price \|\| 0\) - \(\+o\.shippingCost \|\| 0\) - credited;/,

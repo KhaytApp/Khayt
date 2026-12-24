@@ -38,7 +38,7 @@ const ALLOWED = {
   'lib/reprint.js': 2, // a copy keeps labourCost / packagingCost
   'lib/record-duplicate.js': 3, // jobInput costs a copy's parts (a cart, not a job's sum); carries the once-costs
   'lib/store-order-job.js': 3, // a store order: no product rates
-  'renderer/analytics.js': 8, // COGS + once packaging; partCostOf handed to product profit / break-even, which add it
+  'renderer/analytics.js': 9, // the printed report's margin (+ jobFixedCost); COGS + once packaging; partCostOf handed to product profit / break-even, which add it
   'renderer/build.js': 4, // the cart: + onceFixedCost() × costedShare
   'renderer/color-planner.js': 3,
   'renderer/expenses.js': 2, // profitability card: + jobFixedCost

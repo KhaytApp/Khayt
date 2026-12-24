@@ -372,7 +372,8 @@
  *                a sale at 0 with its full cost, and named.
  *
  * Nothing stored changes. One rule for break-even, profit by product, best use of the printer and profit
- * and loss by period, in both apps. KhaytReportNotes, here because it is about parts saved without their rates: test/fixtures/report-notes-vectors.json.
+ * and loss, on the desktop. A rule in lib/ applies it only when its caller hands it `noteCtx` (this `ctx`):
+ * an app that shows neither the sign nor the lines keeps the figures it had (Dev Hub, Dec 24). KhaytReportNotes, here because it is about parts saved without their rates: test/fixtures/report-notes-vectors.json.
  *
  * `ctx`: { settings, clients, inventory, preset, currencies }. `preset` is the one new jobs start with
  * (newJobPreset, above); `currencies` the codes the app knows.
@@ -404,8 +405,9 @@ function filled(part, ctx) {
   const R = Rates();
   const F = Figures();
   if (!R || !F || !isObj(part)) return null;
+  // A price typed for the part is what it was sold at, saved as a number or as text ("30").
   const agreed = part.agreedPrice;
-  if (typeof agreed === 'number' && agreed >= 0) return null;
+  if (agreed !== null && agreed !== undefined && typeof agreed !== 'boolean' && String(agreed).trim() !== '' && Number(agreed) >= 0) return null;
   const c = ctx || {};
   if (!F.measured(part) || (!R.missing(part) && !onShelf(part, c))) return null;
   const made = R.forCopy(part, { settings: c.settings, preset: c.preset, inventory: c.inventory });
@@ -452,7 +454,20 @@ function notesOf(orders, ctx) {
   return out;
 }
 
-const api = { filled, onShelf, costed, estimated, unconverted, unpriced, notesOf };
+/** Several reports' notes as one: a job named in two of them is named once. */
+function joined(list) {
+  const out = { estimated: 0, unconverted: [], unpriced: [] };
+  for (const n of Array.isArray(list) ? list : []) {
+    if (!n) continue;
+    out.estimated += n.estimated || 0;
+    for (const k of ['unconverted', 'unpriced']) {
+      for (const j of n[k] || []) if (!out[k].some((x) => x.id === j.id && x.name === j.name)) out[k].push(j);
+    }
+  }
+  return out;
+}
+
+const api = { filled, onShelf, costed, estimated, unconverted, unpriced, notesOf, joined };
 if (typeof module !== 'undefined' && module.exports) module.exports.reportNotes = api;
 global.KhaytReportNotes = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

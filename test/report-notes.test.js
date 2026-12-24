@@ -50,7 +50,7 @@ test('a job without a price is no sale at 0: it is in no total of any report', (
   const run = (orders) => [
     bare(breakEven({ ...V.input, orders: undefined, completed: orders, noteCtx: V.ctx }, deps)),
     bare(productProfit({ ...V.input, orders, settings: V.ctx.settings, noteCtx: V.ctx }, deps)),
-    pnlByPeriod(orders, [], { ...V.ctx, now: new Date(2026, 11, 24) }).map(bare),
+    pnlByPeriod(orders, [], { ...V.ctx, now: new Date(2026, 11, 24), noteCtx: V.ctx }).map(bare),
   ];
   assert.deepEqual(run(V.input.orders), run(without));
 });
@@ -72,7 +72,8 @@ const WORDS = globalThis.KhaytLocales;
 for (const m of ['break-even', 'product-profit', 'profit-per-hour', 'pnl-report', 'currencies', 'order-status', 'print-rates']) require(`../lib/${m}.js`);
 
 /** The four screens, drawn by the desktop's own functions over a book. */
-function draw(lang, orders, over = {}) {
+const APPROX_TEXT = analytics.slice(analytics.indexOf('const approxText ='), analytics.indexOf('\n', analytics.indexOf('const approxText =')));
+function draw(lang, orders, over = {}, more = [], then = null) {
   const els = {};
   const real = globalThis.Date;
   class Now extends real { constructor(...a) { super(...(a.length ? a : [2026, 11, 24, 12])); } static now() { return new real(2026, 11, 24, 12).getTime(); } }
@@ -84,7 +85,7 @@ function draw(lang, orders, over = {}) {
     t: (k, v) => String(WORDS[lang][k] === undefined ? k : WORDS[lang][k]).replace(/\{(\w+)\}/g, (m, x) => (v && v[x] !== undefined ? String(v[x]) : m)),
     localeTag: () => lang, escapeHtml: (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     fmtMoney: (n) => `SAR ${(+n || 0).toFixed(2)}`, fmtPrice: (n) => `SAR ${(+n || 0).toFixed(2)}`, _anFs: (r, n) => n, _countsForBusiness: () => true,
-    localDateStr: (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    localDateStr: (d = new Date(2026, 11, 24)) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
     localMonthStr: (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
     localName: (p) => p.name, orderNetRevenueBase: (o) => globalThis.KhaytOrderMoney.orderNetRevenueBase(o, V.ctx), orderEarnedBase: (o) => globalThis.KhaytOrderMoney.orderEarnedBase(o, V.ctx),
     partTotalCost: (p) => globalThis.KhaytCalculatorCost.partTotalCost(p, V.ctx), ...over,
@@ -92,9 +93,10 @@ function draw(lang, orders, over = {}) {
   for (const g of ['KhaytBreakEven', 'KhaytProductProfit', 'KhaytProfitPerHour', 'KhaytPnl', 'KhaytPrintRates', 'KhaytReportNotes', 'KhaytOrderStatus', 'KhaytPartFromPrintFile']) ctx[g] = globalThis[g];
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  const names = ['renderBestUseOfPrinter', 'reportNoteCtx', 'approxHtml', 'reportNotesHtml', 'renderPnLSection', 'renderProductProfitability', 'computeBreakEven', 'renderBreakEvenCard'];
+  const names = ['renderBestUseOfPrinter', 'reportNoteCtx', 'approxHtml', 'reportNoteLines', 'reportNotesHtml', 'renderPnLSection', 'renderProductProfitability', 'computeBreakEven', 'renderBreakEvenCard'];
   const extra = ['barLabelSvg', 'pnlWaterfall', 'renderPnlWaterfall', 'pnlWaterfallHtml', 'pnlWaterfallSvg'].filter((n) => analytics.includes(`function ${n}(`));
-  vm.runInContext('const PPH_SHOWN = 8;\n' + fnSource(read('renderer/app-helpers.js'), 'countPhrase') + '\n' + names.concat(extra).map((n) => fnSource(analytics, n)).join('\n'), ctx);
+  vm.runInContext('const PPH_SHOWN = 8;\n' + fnSource(read('renderer/app-helpers.js'), 'countPhrase') + '\n' + APPROX_TEXT + '\n' + names.concat(extra).concat(more).map((n) => fnSource(analytics, n)).join('\n'), ctx);
+  if (then) return then(ctx, els);
   for (const n of ['renderBestUseOfPrinter', 'renderPnLSection', 'renderProductProfitability', 'renderBreakEvenCard']) ctx[n]();
   return { best: els['#bestUseOfPrinterSection'].innerHTML, pnl: els['#pnlSection'].innerHTML, product: els['#productProfitSection'].innerHTML, even: els['#breakEvenSection'].innerHTML };
 }
@@ -105,7 +107,9 @@ test('each of the four screens marks its estimated figures and says why, once', 
   const s = draw('en', V.input.orders);
   for (const [name, h] of Object.entries(s)) {
     assert.match(h, MARK, name);
-    assert.equal(h.split('today’s rates').length - 1, 1, name);
+    // The P&L counts a job's own material, not today's rates, and says that.
+    assert.equal(h.split(name === 'pnl' ? 'only their material is counted' : 'today’s rates').length - 1, 1, name);
+    if (name === 'pnl') assert.doesNotMatch(h, /today’s rates/);
     assert.match(text(h), /1 job is counted without being converted, because there is no exchange rate for its currency: Desk sign \(USD\)\./, name);
     assert.match(text(h), /1 job isn’t counted, because no price has been set: Phone job\./, name);
   }
@@ -147,4 +151,84 @@ test('the reports speak the shop\'s language, a loss has its minus in the chart,
   assert.match(label('Herstellungskosten des Umsatzes', 100, 10, 64), /textLength="64.0" lengthAdjust="spacingAndGlyphs">Herstellungskosten<\/text>/);
   assert.equal(label('売上原価', 100, 10, 64).split('<text').length, 2);
   assert.match(text(draw('ar', [], {}).even), /لا يوجد عمل منجز كافٍ/);
+});
+
+/* ---- only when asked ---- */
+const bareJob = (over) => ({ id: 'B', project: 'B', status: 'completed', date: '2026-12-02', price: 100, costBasis: 20, parts: [{ name: 'x', qty: 1, printWeight: 50, printTime: 3, spoolCost: 80, spoolWeight: 1000, baseCost: 20 }], ...over });
+test('an app that does not ask keeps its figures: the Mac\'s own bundled copies, loaded its way', () => {
+  const dir = path.join(ROOT, 'mac/KhaytCore/Sources/KhaytCore/JS');
+  const ctx = vm.createContext({});
+  vm.runInContext('globalThis.window = globalThis;', ctx);
+  for (const m of ['tax', 'order-money', 'order-status', 'spool-edit', 'calculator-cost', 'print-rates', 'part-from-print-file', 'expense-book', 'pnl-report', 'kpi-rows']) vm.runInContext(fs.readFileSync(path.join(dir, `${m}.js`), 'utf8'), ctx, { filename: m });
+  ctx.IN = { orders: [bareJob(), bareJob({ id: 'C', date: '2026-08-02', price: 0, priceToSet: true })], shop: { settings: { currency: 'SAR' }, clients: [], inventory: [] } };
+  const run = (asked) => plain(vm.runInContext(`KhaytPnl.pnlByPeriod(IN.orders, [], Object.assign({ now: new Date(2026, 11, 24) }, IN.shop${asked ? ', { noteCtx: IN.shop }' : ''}))`, ctx))
+    .map((r) => [r.period, r.orders, r.cogs, r.net, 'notes' in r]);
+  assert.deepEqual(run(false), [['2026-Q4', 1, 20, 80, false], ['2026-Q3', 1, 20, -20, false]]);
+  assert.deepEqual(run(true), [['2026-Q4', 1, 4, 96, true], ['2026-Q3', 0, 0, 0, true]]);
+});
+test('no Swift caller asks yet: it would show changed figures without the sign and the lines', () => {
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.swift') ? [path.join(d, e.name)] : []));
+  const asks = walk(path.join(ROOT, 'mac/KhaytCore/Sources')).filter((f) => /\bnoteCtx\b/.test(fs.readFileSync(f, 'utf8')));
+  assert.deepEqual(asks, [], 'an app that passes noteCtx must show "≈" and the lines; then change this test');
+});
+test('the P&L, the KPIs, the sites and the machines count the same material for a job', () => {
+  const shown = V.input.orders.filter((o) => !o.priceToSet).length;
+  assert.equal(V.asked.kpiRows.length, shown);
+  assert.equal(V.unasked.kpiRows, V.input.orders.length);
+  const sum = (a) => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100;
+  const period = sum(V.reports.period.map((r) => r.cogs));
+  assert.ok(Math.abs(period - sum(V.asked.kpiRows.map((r) => r.cost))) < 0.6, `${period}`);
+  assert.ok(Math.abs(sum(V.asked.location.rows.map((r) => r.cogs)) - period) < 0.02);
+  assert.deepEqual(V.asked.location.notes.unpriced, V.notes.unpriced);
+});
+test('in a CSV every amount stays a number: yes or no stands in its own column, the sentences at the end', () => {
+  const cells = (l) => l.replace(/^\ufeff/, '').match(/"(?:[^"]|"")*"|[^,]+/g) || [];
+  for (const [name, file, last] of [['P&L', V.asked.csv, V.asked.csv.at(-1)], ['statement', V.asked.statement, V.asked.statement.at(-2)]]) {
+    assert.equal(file.join('').includes('≈'), false, name);
+    assert.equal(last, '"a sentence"', name);
+  }
+  const cogs = V.asked.csv.map(cells).find((c) => c[0] === '"Cost of goods sold"');
+  assert.deepEqual(cogs, ['"Cost of goods sold"', '"-4"', '"Yes"']);
+  assert.deepEqual(V.asked.csv.map(cells).find((c) => c[0] === '"Revenue"'), ['"Revenue"', '"120"', '"No"']);
+  assert.match(V.asked.statement.find((l) => l.startsWith('"Period"')), /"Estimated"$/);
+  assert.match(V.asked.statement.find((l) => l.startsWith('"Total"')), /"Yes"$/);
+});
+
+/* ---- the other desktop places ---- */
+const OTHER = ['monthNotes', 'renderMonthlyTrendChart', 'renderProfitMarginChart', 'renderLocationPL', 'renderMachinePL', 'openExecutiveSummary', 'pnlInputsForRange', 'exportPnlCsv', 'analyticsRangeSpan'];
+for (const m of ['kpi', 'kpi-rows', 'location-pl', 'machine-pl', 'pnl-trend', 'expense-book', 'depreciation', 'date-range']) require(`../lib/${m}.js`);
+function drawOther(lang, orders) {
+  const saved = {};
+  const el = (o = {}) => ({ innerHTML: '', querySelector: () => el(), querySelectorAll: () => [], addEventListener: () => {}, ...o });
+  const parts = {};
+  const over = {
+    expenses: [], wasteLog: [], timeEntries: [], machines: [{ id: 'M1', name: 'U1' }], machMaintLog: [], locations: [{ id: 'L1', name: 'Riyadh' }], customRangeFrom: {}, customRangeTo: {},
+    fmtMoney: (n) => (+n || 0).toFixed(2), fmtCount: String, safeCssColor: String, orderLocationId: () => '', orderOwedBase: () => 0, toast: () => {}, Blob: class { constructor(x) { saved.csv = x[0]; } }, downloadBlob: () => {}, KhaytPrinterSuccess: undefined,
+    document: { getElementById: (id) => (parts[id] = parts[id] || el()), documentElement: { getAttribute: () => 'ltr' } },
+    openFormModal: ({ onMount }) => onMount({ querySelector: (q) => (parts[q] = parts[q] || el()), querySelectorAll: () => [] }),
+  };
+  for (const g of ['KhaytKpi', 'KhaytKpiRows', 'KhaytLocationPl', 'KhaytMachinePL', 'KhaytPnlTrend', 'KhaytTax', 'KhaytDepreciation', 'KhaytDateRange', 'KhaytOrderMoney', 'KhaytCalculatorCost', 'KhaytExpenseBook']) { assert.ok(globalThis[g], g); over[g] = globalThis[g]; }
+  return draw(lang, orders, over, OTHER, (ctx, els) => {
+    const at = analytics.indexOf('const stockedPartCost =');
+    vm.runInContext(analytics.slice(at, analytics.indexOf('\n};', at) + 3), ctx);
+    for (const n of ['renderMonthlyTrendChart', 'renderProfitMarginChart', 'renderLocationPL', 'renderMachinePL', 'openExecutiveSummary', 'exportPnlCsv']) ctx[n]();
+    return { trend: els['#monthlyTrendChart'].innerHTML, margin: els['#profitMarginChart'].innerHTML, sites: parts.locationPlChart.innerHTML,
+      machines: Object.entries(els).find(([k]) => /machinePL/i.test(k))[1].innerHTML, summary: parts['#execBody'].innerHTML, csv: saved.csv };
+  });
+}
+test('every other desktop report asks too: sign, sentence and named jobs, in English and Arabic', () => {
+  const s = drawOther('en', V.input.orders);
+  for (const n of ['margin', 'sites', 'machines', 'summary']) {
+    assert.match(text(s[n]), /≈ [−\d]|≈ SAR/, n);
+    assert.match(text(s[n]), /so only their material is counted\./, n);
+  }
+  for (const [n, h] of Object.entries(s)) assert.match(text(h), /isn’t counted, because no price has been set: Phone job\./, n);
+  assert.match(s.margin, /\u2066≈ \d+%\u2069/);
+  assert.ok([...s.margin.matchAll(/<text x="[\d.]+" y="([\d.-]+)"/g)].every((m) => +m[1] >= 10), 'no figure is cut off at the top');
+  assert.equal(s.trend.includes('≈'), false, 'no cost of a job is in the revenue and expense bars');
+  assert.match(s.csv, /"Cost of goods sold","-[\d.]+","Yes"/);
+  assert.match(text(drawOther('ar', V.input.orders).sites), /طلبات مكتملة قطع لم تُحفظ أسعار تكلفتها، فلا يُحسب منها إلا تكلفة المادة/);
+});
+test('with nothing to say they are as they were', () => {
+  for (const [n, h] of Object.entries(drawOther('en', [V.input.orders[0]]))) { assert.equal(h.includes('≈'), false, n); assert.equal(h.includes('report-note'), false, n); }
 });

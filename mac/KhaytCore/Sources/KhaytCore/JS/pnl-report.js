@@ -590,9 +590,12 @@
    * cost of 20 counted 20 here and 4 in the profit card above it. It counts the 4 its own figures say, in
    * both (Dev Hub, Dec 24). So does a part whose filament price only the book knows. A part that lacks only some of its rates has something to split and keeps its
    * frozen cost; one whose filament has no known price stays as saved.
+   *
+   * Only when asked (`ctx.noteCtx`); without it, the frozen cost × `stockShare`, as ever.
    */
   function stockedCost(order, ctx) {
     const c = ctx || {};
+    if (!c.noteCtx) return (+(order && order.costBasis) || 0) * stockShare(order, c);
     const basis = +(order && order.costBasis) || 0;
     const N = reportNotes();
     const CC = (typeof global !== 'undefined' && global.KhaytCalculatorCost) || null;
@@ -601,10 +604,10 @@
     if (!N || !CC || !(whole > 0) || !(basis > 0)) return basis * stockShare(order, c);
     let sum = 0;
     for (const p of parts) {
-      const full = N.filled(p, c);
+      const full = N.filled(p, c.noteCtx);
       const share = stockShare({ parts: [p] }, c);
       // 1: nothing but material in it (a part's own magnets are not stock, and keep it below 1).
-      sum += full && (share === 1 || N.onShelf(p, c))
+      sum += full && (share === 1 || N.onShelf(p, c.noteCtx))
         ? CC.partTotalCost(full, c) * stockShare({ parts: [Object.assign({}, full, { baseCost: 1 })] }, c)
         : (basis / whole) * +p.baseCost * share;
     }
@@ -907,7 +910,11 @@
     return '"' + safe.replace(/"/g, '""') + '"';
   }
 
-  /** Render a computed summary to a two-column CSV (Item, Amount). */
+  /**
+   * Render a computed summary to a two-column CSV (Item, Amount).
+   * `opts.notes` (KhaytReportNotes notesOf): a third column says which figures are estimated, yes or no,
+   * so the amounts stay numbers; `opts.noteLines`, the caller's sentences, stand at the end.
+   */
   function pnlToCsv(summary, opts) {
     opts = opts || {};
     const cur = opts.currency || '';
@@ -944,6 +951,15 @@
       if (!summary.inventoryPurchases) rows.push(['', '']);
       rows.push([lab('capital', 'Equipment bought (depreciated)'), summary.capitalBought]);
     }
+    if (opts.notes) {
+      const about = new Set(opts.notes.estimated > 0
+        ? [lab('cogs', 'Cost of goods sold'), lab('gross', 'Gross profit'), lab('gross_margin', 'Gross margin %'), lab('net', 'Net profit')] : []);
+      rows.forEach((r, i) => {
+        if (i === 1) r.push(lab('estimated', 'Estimated'));
+        else if (i > 1 && r[0] !== '') r.push(about.has(r[0]) ? lab('yes', 'Yes') : lab('no', 'No'));
+      });
+    }
+    if ((opts.noteLines || []).length) rows.push(['', ''], ...opts.noteLines.map((l) => [l]));
     return '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
   }
 
@@ -973,7 +989,8 @@
    *   it is not charged a full quarter's rent on day three.
    *
    * `ctx`: `{ settings, clients, currencies, now, granularity, wasteLog,
-   * machines, recentMonthlyHours, timeEntries, jobs, range }`. `range` is
+   * machines, recentMonthlyHours, timeEntries, jobs, range, noteCtx }`. `noteCtx`: see `stockedCost`;
+   * with it a row carries `notes`, and a job nobody has priced is named there and in no figure. `range` is
    * `{ from, to }`, book days (`YYYY-MM-DD`, either end optional) — see A
    * CHOSEN SPAN below; absent, every period in the book is reported exactly
    * as before. `timeEntries` is the
@@ -1142,9 +1159,10 @@
       }
       if (!countsRevenue) continue;
       // Nobody has set its price: not a sale at 0 with its full cost, but named under the report.
-      const N = reportNotes();
+      // Only when the caller shows the lines (`noteCtx`).
+      const N = c.noteCtx ? reportNotes() : null;
       const row = at(revKey);
-      row.told.push(o);
+      if (N) row.told.push(o);
       if (N && N.unpriced(o)) continue;
       row.orders += 1;
       row.revenue += revenue;
@@ -1331,8 +1349,8 @@
       // Only under a span: which of the period's days the row holds. Without
       // one the row is the whole period and the output is as it always was.
       const days = span ? clipped(key) : null;
-      const N = reportNotes();
-      const notes = N && row.told.length ? N.notesOf(row.told, c) : null;
+      const N = c.noteCtx ? reportNotes() : null;
+      const notes = N && row.told.length ? N.notesOf(row.told, c.noteCtx) : null;
       return {
         period: key,
         ...(days ? { from: days.from, to: days.to } : {}),
@@ -1423,7 +1441,12 @@
     vatInput: 'Input VAT on expenses', vatNet: 'Net VAT payable', vatSales: 'Sales, net of VAT',
     vatAdjustment: 'Adjustment for a filed period',
     vatMode: '', vatMissing: '', vatAdjustmentNote: '',
+    estimated: 'Estimated', yes: 'Yes', no: 'No',
   };
+
+  /** Is a cost in this row estimated (KhaytReportNotes)? `asked`: do the rows say at all? */
+  const rowEstimated = (r) => !!(r && r.notes && r.notes.estimated > 0);
+  const asked = (list) => list.some((r) => r.notes);
 
   /** Every money column of the rows added up, the margin blended once. */
   function periodTotals(rows) {
@@ -1473,7 +1496,9 @@
   /**
    * @param {Array} rows    pnlByPeriod's rows
    * @param {object|null} vat   lib/vat-summary.js `summarize`, or null
-   * @param {object} [opts] `{ labels, currency, periodLabel, from, to }`
+   * @param {object} [opts] `{ labels, currency, periodLabel, from, to, noteLines }`: `noteLines`, the
+   *   caller's sentences about the rows' `notes`, stand at the end; the rows get a column yes/no, never a sign
+   *   in a number.
    */
   function periodsToCsv(rows, vat, opts) {
     const o = opts || {};
@@ -1488,9 +1513,11 @@
     out.push([]);
     const cols = ['period', 'orders', 'revenue', 'cogs', 'waste', 'depreciation', 'labour', 'expenses',
       'fixed', 'net', 'margin', 'vatCollected', 'vatReclaimable', 'vatDue'];
+    if (asked(list)) cols.push('estimated');
     out.push(cols.map((k) => L[k]));
     const line = (name, r) => cols.map((k) => {
       if (k === 'period') return name;
+      if (k === 'estimated') return (r === t ? list.some(rowEstimated) : rowEstimated(r)) ? L.yes : L.no;
       if (k === 'margin') return r.marginPct == null ? '' : +r.marginPct;
       return +r[k] || 0;
     });
@@ -1514,6 +1541,7 @@
       if (L.vatMode) out.push([L.vatMode]);
       if (L.vatMissing) out.push([L.vatMissing]);
     }
+    if ((o.noteLines || []).length) out.push([], ...o.noteLines.map((l) => [l]));
     return '﻿' + out.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
 
@@ -1532,7 +1560,7 @@
    * lines, the periods inside it as a short table, and the VAT summary. A4
    * portrait holds six columns legibly; the CSV carries every one.
    *
-   * @param {object} [opts] `{ labels, currency, periodLabel, from, to, dir, lang, shopName }`
+   * @param {object} [opts] `{ labels, currency, periodLabel, from, to, dir, lang, shopName, noteLines }`
    */
   function periodsToHtml(rows, vat, opts) {
     const o = opts || {};
@@ -1540,16 +1568,17 @@
     const list = chronological(rows);
     const t = periodTotals(list);
     const dir = o.dir === 'rtl' ? 'rtl' : 'ltr';
-    const lineRow = (label, value, cls) =>
-      `<tr${cls ? ` class="${cls}"` : ''}><th scope="row">${escapeHtml(label)}</th><td>${paperMoney(value)}</td></tr>`;
+    const est = list.some(rowEstimated);
+    const lineRow = (label, value, cls, about) =>
+      `<tr${cls ? ` class="${cls}"` : ''}><th scope="row">${escapeHtml(label)}</th><td>${about ? '≈ ' : ''}${paperMoney(value)}</td></tr>`;
     const lines = [lineRow(L.revenue, t.revenue)];
-    lines.push(lineRow(L.cogs, -t.cogs));
+    lines.push(lineRow(L.cogs, -t.cogs, '', est));
     if (t.waste) lines.push(lineRow(L.waste, -t.waste));
     if (t.depreciation) lines.push(lineRow(L.depreciation, -t.depreciation));
     if (t.labour) lines.push(lineRow(L.labour, -t.labour));
     lines.push(lineRow(L.expenses, -t.expenses));
     if (t.fixed) lines.push(lineRow(L.fixed, -t.fixed));
-    lines.push(lineRow(L.net, t.net, t.net < 0 ? 'net neg' : 'net'));
+    lines.push(lineRow(L.net, t.net, t.net < 0 ? 'net neg' : 'net', est));
     if (t.inventory) lines.push(lineRow(L.inventory, t.inventory, 'aside'));
     if (t.capital) lines.push(lineRow(L.capital, t.capital, 'aside'));
 
@@ -1558,9 +1587,12 @@
     const costsOf = (r) => (+r.cogs || 0) + (+r.waste || 0) + (+r.depreciation || 0)
       + (+r.labour || 0) + (+r.expenses || 0) + (+r.fixed || 0);
     const pct = (m) => (m == null ? '—' : `${m}%`);
-    const periodRow = (name, r) => `<tr><th scope="row">${escapeHtml(name)}</th>`
-      + `<td>${+r.orders || 0}</td><td>${paperMoney(r.revenue)}</td><td>${paperMoney(-costsOf(r))}</td>`
-      + `<td>${paperMoney(r.net)}</td><td>${pct(r.marginPct)}</td></tr>`;
+    const periodRow = (name, r) => {
+      const sign = (r === t ? est : rowEstimated(r)) ? '≈ ' : '';
+      return `<tr><th scope="row">${escapeHtml(name)}</th>`
+        + `<td>${+r.orders || 0}</td><td>${paperMoney(r.revenue)}</td><td>${sign}${paperMoney(-costsOf(r))}</td>`
+        + `<td>${sign}${paperMoney(r.net)}</td><td>${r.marginPct == null ? '' : sign}${pct(r.marginPct)}</td></tr>`;
+    };
     const body = list.map((r) => periodRow(rowName(r), r)).join('');
 
     let vatBlock = '';
@@ -1600,6 +1632,7 @@
       + `<h2>${escapeHtml(L.period)}</h2>`
       + `<table class="periods"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>`
       + `<tfoot>${periodRow(L.total, t)}</tfoot></table>`
+      + (o.noteLines || []).map((l) => `<p class="note">${escapeHtml(l)}</p>`).join('')
       + vatBlock
       + '</div>';
   }

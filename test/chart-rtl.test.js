@@ -39,6 +39,8 @@ function draw(dir) {
     fmtMoney: (n) => (+n).toFixed(2),
     t: (k) => k,
     escapeHtml: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    // The lines under the chart have their own tests (report-notes.test.js).
+    reportNoteCtx: () => ({}), monthNotes: () => ({}), reportNotesHtml: () => '',
     localeTag: () => (dir === 'rtl' ? 'ar' : 'en'),
   };
   vm.createContext(ctx);
