@@ -65,6 +65,37 @@ struct NumberDoorTests {
         #expect(!held(Self.waiting(["pendingNumber": .null]), "PC-2", 1), "not marked")
     }
 
+    /// A quote another computer marked an hour ago.
+    static func markedQuote() -> [String: JSONValue] {
+        MacReviewFixesTests.quoteBook(extra: [
+            "pendingNumber": .bool(true), "pendingNumberBy": .string("PC-1"),
+            "pendingNumberAt": .string(StoreWriter.iso(Date().addingTimeInterval(-3600)))])
+    }
+
+    @Test("a customer's yes, or a phone's move, leaves the number to the computer that has the job")
+    func automaticMovesWait() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        for road in [Shop.NumberRoad.customerAccepted, .movedOverWifi, .accepted] {
+            var root = Self.markedQuote()
+            _ = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending, engine: engine,
+                                         words: words, numberFor: road)
+            let job = try #require(MacReviewFixesTests.job(root))
+            #expect(job["status"] == .string("pending"), "the job moves either way")
+            let numbered = job["invoiceNumber"] == .string("INV-2026-0012")
+            #expect(numbered == (road == .accepted), "\(road)")
+            #expect(MacReviewFixesTests.counter(root) == .number(road == .accepted ? 13 : 12))
+        }
+        // The shop's own page.
+        var root = Self.markedQuote()
+        let yes = try await Shop.applyQuoteApproval(into: &root, engine: engine, jobId: "QUO-2026-0007",
+                                                    nowIso: StoreWriter.iso(Date()))
+        #expect(yes != nil)
+        #expect(MacReviewFixesTests.job(root)?["invoiceNumber"] == .null)
+        #expect(MacReviewFixesTests.counter(root) == .number(12))
+    }
+
     @Test("Khayt leaves a job another computer has; a person who asks gets the number")
     func whoIsTurnedAway() async throws {
         let engine = try KhaytEngine()

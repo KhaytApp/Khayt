@@ -5267,7 +5267,8 @@ extension Shop {
         if let order = result.order {
             let numbered = try await Shop.askForInvoiceNumber(
                 .customerAccepted, order: order, settings: Shop.settings(root), orders: Shop.rows(root, "printLog"),
-                clients: Shop.rows(root, "clients"), engine: engine, now: CameraUpload.date(nowIso) ?? Date())
+                clients: Shop.rows(root, "clients"), engine: engine,
+                computer: Shop.linkedComputerId(), now: CameraUpload.date(nowIso) ?? Date())
             if numbered.number != nil {
                 root["printLog"] = .array(Shop.rows(root, "printLog").map { Shop.recordId($0) == jobId ? numbered.order : $0 })
                 root["settings"] = numbered.settings
