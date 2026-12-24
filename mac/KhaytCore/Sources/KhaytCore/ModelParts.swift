@@ -67,16 +67,45 @@ public enum ModelParts {
     /// A moment in ms; infinity for one nobody can read, so it comes after all others. Only a full date and time with a
     /// zone can be read: JavaScript and Swift don't agree about looser forms, and local time differs per computer.
     static func time(_ v: JSONValue?) -> Double {
-        guard case .string(let s)? = v,
-              let m = s.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,9}))?(?:Z|([+-])([0-9]{2}):([0-9]{2}))/)
-        else { return .infinity }
-        func n(_ t: Substring?) -> Int { t.flatMap { Int($0) } ?? 0 }
-        let y = n(m.1), mo = n(m.2), d = n(m.3), h = n(m.4), mi = n(m.5), sec = n(m.6), zh = n(m.9), zm = n(m.10)
+        guard case .string(let s)? = v else { return .infinity }
+        // By hand: a regex took most of the time of reading a large book.
+        let b = Array(s.utf8)
+        var i = 0
+        func number(_ digits: Int) -> Int? {
+            guard i + digits <= b.count else { return nil }
+            var n = 0
+            for c in b[i..<(i + digits)] {
+                guard (48...57).contains(c) else { return nil }
+                n = n * 10 + Int(c - 48)
+            }
+            i += digits
+            return n
+        }
+        func sign(_ c: Character) -> Bool {
+            guard i < b.count, b[i] == c.asciiValue else { return false }
+            i += 1
+            return true
+        }
+        guard let y = number(4), sign("-"), let mo = number(2), sign("-"), let d = number(2), sign("T"),
+              let h = number(2), sign(":"), let mi = number(2), sign(":"), let sec = number(2) else { return .infinity }
+        var ms = 0
+        if sign(".") {
+            let from = i
+            while i < b.count, (48...57).contains(b[i]) { i += 1 }
+            guard (1...9).contains(i - from) else { return .infinity }
+            for k in 0..<3 { ms = ms * 10 + (from + k < i ? Int(b[from + k] - 48) : 0) }
+        }
+        var zh = 0, zm = 0, west = false
+        if !sign("Z") {
+            west = sign("-")
+            guard west || sign("+"), let a = number(2), sign(":"), let c = number(2) else { return .infinity }
+            zh = a; zm = c
+        }
+        guard i == b.count else { return .infinity }
         guard (1...12).contains(mo), (1...31).contains(d), h <= 23, mi <= 59, sec <= 59, zh <= 23, zm <= 59 else { return .infinity }
         let days = LanCalendar.days(fromCivil: y, mo, d), back = LanCalendar.civil(fromDays: days)
         guard back.0 == y, back.1 == mo, back.2 == d else { return .infinity }
-        let ms = n(((m.7.map(String.init) ?? "") + "000").prefix(3))
-        let zone = (zh * 60 + zm) * (m.8 == "-" ? -1 : 1)
+        let zone = (zh * 60 + zm) * (west ? -1 : 1)
         return Double(((days * 24 + h) * 60 + mi - zone) * 60_000 + sec * 1000 + ms)
     }
     static func stamp(_ at: String) -> String? {
@@ -171,6 +200,14 @@ public enum ModelParts {
         return (hits.allSatisfy(equal) ? first : nil, hits.count > 1)
     }
 
+    /// The ids of the models these deletions name.
+    static func tombs(_ all: [JSONValue]) -> Set<Id> {
+        Set(all.compactMap { t in
+            guard let t = object(t), t["collection"] == .string("printFiles") else { return nil }
+            return Id(JSSemantics.text(t["id"]))
+        })
+    }
+
     // MARK: - The book, read once
 
     struct Holder { let model: String; let part: String; let file: String?; let joined: Bool; let undone: Bool; let at: Double }
@@ -194,12 +231,13 @@ public enum ModelParts {
             for id in order {
                 guard let r = byId[id] else { continue }
                 guard ([r["sourceFile"] ?? .null] + ModelParts.array(r["files"])).contains(where: { ModelParts.object(ModelParts.object($0)?["at"]) != nil }) else { continue }
+                let join = ModelParts.object(r["join"])
+                let live = ModelParts.isLive(r), undone = ModelParts.isUndone(r)
+                let since = join == nil ? .infinity : ModelParts.time(join?["at"])
                 for p in ModelParts.parts(r) {
                     guard case .record(let to, let file)? = p.at, !to.isEmpty, !ModelParts.same(to, id.text) else { continue }
-                    let join = ModelParts.object(r["join"])
                     if holders[Id(to)] == nil { holderOrder.append(Id(to)) }
-                    holders[Id(to), default: []].append(Holder(model: id.text, part: p.part, file: file, joined: ModelParts.isLive(r),
-                        undone: ModelParts.isUndone(r), at: join == nil ? .infinity : ModelParts.time(join?["at"])))
+                    holders[Id(to), default: []].append(Holder(model: id.text, part: p.part, file: file, joined: live, undone: undone, at: since))
                 }
             }
             // Joined twice, on two computers that didn't know of each other: the older model leads, everywhere the same.
@@ -219,10 +257,7 @@ public enum ModelParts {
             for key in holderOrder where byId[key] != nil { for h in holders[key] ?? [] where h.file == nil { put(h.part, key.text) } }
             for id in order { for w in ModelParts.array(ModelParts.object(byId[id]?["join"])?["was"]) { put(JSSemantics.text(w), id.text) } }
             self.order = order; self.byId = byId; self.holders = holders; self.moved = moved
-            gone = Set(ModelParts.array(book["tombstones"]).compactMap { t -> Id? in
-                guard let t = ModelParts.object(t), t["collection"] == .string("printFiles") else { return nil }
-                return Id(JSSemantics.text(t["id"]))
-            })
+            gone = ModelParts.tombs(ModelParts.array(book["tombstones"]))
         }
 
         subscript(_ id: String) -> Record? { byId[Id(id)] }
@@ -481,15 +516,21 @@ public enum ModelParts {
         public init(_ record: String, part: String? = nil) { self.record = record; self.part = part }
     }
     public struct Removable: Sendable, Equatable {
-        public struct Blocked: Sendable, Equatable { public let item: Wanted; public let models: [String] }
+        public struct Blocked: Sendable, Equatable {
+            public let item: Wanted
+            public let models: [String]
+            /// The files this model owns itself: they would go with it.
+            public let strays: [Stray]
+        }
         public var free: [Wanted] = [], blocked: [Blocked] = []
     }
 
     /// May these be deleted, purged, emptied from the archive or put in the online trash? `blocked` says which models
-    /// still need it. A model deleted together with its parts holds nothing back, and neither does an undone one.
+    /// still need it. A model deleted together with its parts holds nothing back, and neither does an undone one. A
+    /// model that owns a file itself is blocked by itself: that file would go with it.
     /// To be asked before the FIRST file goes, here or online.
     public static func removable(_ ix: Index, _ wanted: [Wanted]) -> Removable {
-        let going = Set(wanted.filter { $0.part == nil }.map { Id($0.record) })
+        let going = Set(wanted.filter { $0.part == nil }.map { Id($0.record) }), own = strays(ix)
         var out = Removable()
         for w in wanted {
             var models: [String] = []
@@ -497,7 +538,9 @@ public enum ModelParts {
                 if let part = w.part, let file = h.file, !same(part, file) { continue }
                 if !models.contains(where: { same($0, h.model) }) { models.append(h.model) }
             }
-            if models.isEmpty { out.free.append(w) } else { out.blocked.append(.init(item: w, models: models)) }
+            let left = w.part == nil ? own.filter { same($0.model, w.record) } : []
+            if !left.isEmpty, !models.contains(where: { same($0, w.record) }) { models.append(w.record) }
+            if models.isEmpty { out.free.append(w) } else { out.blocked.append(.init(item: w, models: models, strays: left)) }
         }
         return out
     }
@@ -556,7 +599,7 @@ public enum ModelParts {
     }
 
     /// Files a joined or undone model owns itself: put there by an app that doesn't know this rule. Each is given a record
-    /// of its own, in the entry's place, before the model is undone or deleted.
+    /// of its own, in the entry's place, first: `undo` and `removable` refuse the model until then.
     public struct Stray: Sendable, Equatable {
         public let model: String, part: String
         public let filename: String?, path: String?
@@ -629,11 +672,13 @@ public enum ModelParts {
                      "index": .number(Double(index)), "into": into.map(JSONValue.string) ?? .null])
         }
     }
-    /// Records to write in one save. `closed` says why nothing is.
+    /// Records to write in one save. `closed` or `badTarget` says why nothing is.
     public struct Change: Sendable, Equatable {
         public var write: [Record] = []
         public var back: [Back] = []
         public var closed: String?
+        /// `to` can't be a part: not in the book, a joined model, or several files. Don't merge then either.
+        public var badTarget = false
     }
 
     /// The model with these files, the first one leading.
@@ -647,11 +692,12 @@ public enum ModelParts {
     /// `to` takes the place of `from` in the models that hold it: the duplicates' merge, or a file found again. The part
     /// keeps its id, so its jobs and times stay its own. A model that already holds `to` needs it that much more often.
     /// While `from` is in the book this is a merge and asks for the gate; closed means do not merge at all. Once `from` is
-    /// gone it mends a model that is there already, and is always allowed.
+    /// gone it mends a model that is there already, and is always allowed. One record in its own place is nothing to do.
     public static func repointed(_ ix: Index, from: String, to: String, gate: Gate?) -> Change {
         var out = Change(), models: [String] = []
         for h in ix.holders[Id(from)] ?? [] where h.file == nil && !models.contains(where: { same($0, h.model) }) { models.append(h.model) }
         if models.isEmpty || same(from, to) { return out }
+        guard let target = ix[to], object(target["join"]) == nil, parts(target).count <= 1 else { out.badTarget = true; return out }
         if ix[from] != nil, let why = shut(gate) { out.closed = why; return out }
         for id in models {
             guard let rec = ix[id] else { continue }
@@ -806,7 +852,41 @@ public enum ModelParts {
     }
 
     /// Records to write in one save, or why not.
-    public enum Outcome: Sendable, Equatable { case write([Record]), refused(String) }
+    public enum Outcome: Sendable, Equatable {
+        case write([Record]), refused(String)
+        /// These models own files themselves: each needs a record of its own first.
+        case strays([Stray])
+    }
+
+    /// Deletions arrive that this computer didn't know when it joined the same files: such a model gets the next id
+    /// instead of vanishing. Written BEFORE the deletions are applied. Its old id is kept in `join.was`, so a job made
+    /// for it still finds it. One joined before it was deleted stays deleted, by the two computers' clocks: there is
+    /// nothing else to go by. A deletion whose time can't be read deletes no model.
+    public static func reidentified(_ ix: Index, incoming: [JSONValue]) -> [Record] {
+        var all = ix.gone.union(tombs(incoming)), out: [Record] = []
+        // Asked twice before the deletions were applied: it has its new one already.
+        let renamed = Set(ix.records.flatMap { array(object($0["join"])?["was"]).map { Id(JSSemantics.text($0)) } })
+        for case .object(let t) in incoming where t["collection"] == .string("printFiles") {
+            guard let r = ix[JSSemantics.text(t["id"])], isLive(r), var join = object(r["join"]) else { continue }
+            let own = idOf(r), deleted = time(t["deletedAt"]), joined = time(join["at"])
+            if renamed.contains(Id(own)) { continue }
+            if deleted.isFinite, !(joined.isFinite && joined > deleted) { continue }
+            let id = nextId(withoutNumber(own)) { all.contains($0) || ix.byId[$0] != nil }
+            all.insert(Id(id))
+            join["was"] = .array(array(join["was"]) + [.string(own)])
+            var model = r
+            model["id"] = .string(id)
+            model["join"] = .object(join)
+            out.append(model)
+        }
+        return out
+    }
+    /// The id without the "-2" that `nextId` gave it.
+    static func withoutNumber(_ id: String) -> String {
+        let digits = id.utf8.reversed().prefix { (48...57).contains($0) }.count
+        let head = id.dropLast(digits)
+        return digits > 0 && head.last == "-" ? String(head.dropLast()) : id
+    }
 
     /// "Add a file" to a joined model: the file gets a record of its own first, as any new one, and the model holds it.
     /// Refused: `gone`, `not-joined` (a record of several files keeps its own way), `closed`, or why it can't be a part.
@@ -820,7 +900,8 @@ public enum ModelParts {
         return .write([with(all.map(\.file) + [entry(for: r, part: nextId(idOf(r)) { used.contains($0) }, was: nil)], in: m)])
     }
 
-    /// Undo a whole run (30 days), or one model of it at any time. Refused: `nothing`, `date`, `too_late`.
+    /// Undo a whole run (30 days), or one model of it at any time. Refused: `nothing`, `date`, `too_late`,
+    /// or the files these models own themselves.
     /// Only the models change (marked, not deleted); every loose record is back as it is NOW. No job or product is written.
     public static func undo(_ ix: Index, run: String?, model: String?, at: String) -> Outcome {
         let those = ix.records.filter { r in
@@ -830,6 +911,8 @@ public enum ModelParts {
         }
         if those.isEmpty { return .refused("nothing") }
         guard let when = stamp(at) else { return .refused("date") }
+        let models = Set(those.map { Id(idOf($0)) }), own = strays(ix).filter { models.contains(Id($0.model)) }
+        if !own.isEmpty { return .strays(own) }
         if model == nil {
             guard let run, let until = undoUntil(ix, run: run), time(.string(at)) <= time(.string(until)) else { return .refused("too_late") }
         }

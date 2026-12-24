@@ -21,15 +21,21 @@ struct ModelPartsVectorTests {
     }
     static func list(_ all: [String]) -> JSONValue { .array(all.map(JSONValue.string)) }
     static func rows(_ all: [M.Record]) -> JSONValue { .array(all.map(JSONValue.object)) }
+    static func strays(_ all: [M.Stray]) -> JSONValue {
+        .array(all.map {
+            var o: M.Record = ["model": .string($0.model), "part": .string($0.part)]
+            if let f = $0.filename { o["filename"] = .string(f) }
+            if let p = $0.path { o["path"] = .string(p) }
+            return .object(o)
+        })
+    }
     static func outcome(_ o: M.Outcome) -> JSONValue {
         switch o {
         case .write(let r): return .object(["ok": .bool(true), "write": rows(r)])
         case .refused(let why): return .object(["ok": .bool(false), "code": .string(why)])
+        case .strays(let all): return .object(["ok": .bool(false), "code": .string("strays"), "strays": strays(all)])
         }
     }
-
-    /// Not ported yet: waiting for the desktop lane's last word.
-    static let later: Set<String> = ["reidentified"]
 
     /// What the Swift answers, in the shape of the JavaScript's answer; nil for an `op` it doesn't know.
     static func run(_ c: [String: JSONValue]) -> JSONValue? {
@@ -72,7 +78,11 @@ struct ModelPartsVectorTests {
             }
             func back(_ w: M.Wanted) -> JSONValue { w.part.map { .object(["record": .string(w.record), "part": .string($0)]) } ?? .string(w.record) }
             let r = M.removable(ix, M.array(arg(0)).map(wanted))
-            return .object(["free": .array(r.free.map(back)), "blocked": .array(r.blocked.map { .object(["item": back($0.item), "models": list($0.models)]) })])
+            return .object(["free": .array(r.free.map(back)), "blocked": .array(r.blocked.map {
+                var o: M.Record = ["item": back($0.item), "models": list($0.models)]
+                if !$0.strays.isEmpty { o["strays"] = strays($0.strays) }
+                return .object(o)
+            })])
         case "filesOf":
             return .array(M.filesOf(ix).map { .object(["record": .string($0.record), "part": .string($0.part),
                                                        "contentHash": .string($0.contentHash), "shownIn": .string($0.shownIn)]) })
@@ -80,15 +90,12 @@ struct ModelPartsVectorTests {
             return .array(M.foundAgain(ix).map { .object(["model": .string($0.model), "part": .string($0.part), "sure": .bool($0.sure),
                                                           "choices": list($0.choices), "proposed": $0.proposed.map(JSONValue.string) ?? .null]) })
         case "strays":
-            return .array(M.strays(ix).map {
-                var o: M.Record = ["model": .string($0.model), "part": .string($0.part)]
-                if let f = $0.filename { o["filename"] = .string(f) }
-                if let p = $0.path { o["path"] = .string(p) }
-                return .object(o)
-            })
+            return strays(M.strays(ix))
+        case "reidentified": return rows(M.reidentified(ix, incoming: M.array(arg(0))))
         case "repointed":
             let r = M.repointed(ix, from: said(0), to: said(1), gate: gate(arg(2)))
             var o: M.Record = ["write": rows(r.write), "back": .array(r.back.map(\.json))]
+            if r.badTarget { o["code"] = .string("target") }
             if let why = r.closed { o["closed"] = .string(why) }
             return .object(o)
         case "repointBack": return .object(["write": rows(M.repointBack(ix, M.array(arg(0)).compactMap { M.Back($0) }))])
@@ -128,17 +135,13 @@ struct ModelPartsVectorTests {
     @Test("every shared case")
     func shared() throws {
         let all = try Self.cases()
-        #expect(all.count >= 125)
-        var done = 0
+        #expect(all.count >= 161)
         for c in all {
             let op = M.said(c["op"]) ?? "", why = M.said(c["why"]) ?? ""
-            if Self.later.contains(op) { continue }
             let got = Self.run(c)
             #expect(got != nil, "\(op): not known here. \(why)")
             #expect(got == c["want"], "\(op): \(why)\ngot  \(String(describing: got))\nwant \(String(describing: c["want"]))")
-            done += 1
         }
-        #expect(done >= 120)
     }
 
     @Test("texts are answered as they came, also where Swift would call two of them equal")
@@ -159,6 +162,22 @@ struct ModelPartsVectorTests {
                            "join": .object(["run": .string("r"), "at": .string("2026-12-28T10:00:00.000Z")])]
         let ix = M.Index(book: ["printFiles": .array([.object(a), .object(m)])])
         #expect(M.repointed(ix, from: "A", to: "A", gate: M.Gate(open: true)) == M.Change())
+    }
+
+    @Test("a moment is read only as a full date and time with a zone")
+    func moments() {
+        func ms(_ s: String) -> Double { M.time(.string(s)) }
+        let at = 1_798_452_000_000.0
+        #expect(ms("2026-12-28T10:00:00Z") == at)
+        #expect(ms("2026-12-28T10:00:00.5Z") == at + 500)
+        #expect(ms("2026-12-28T10:00:00.123456789Z") == at + 123)
+        #expect(ms("2026-12-28T13:00:00+03:00") == at)
+        #expect(ms("2026-12-28T07:30:00.000-02:30") == at)
+        for bad in ["", "2026-12-28", "2026-12-28T10:00:00", "2026-12-28T10:00Z", "2026-12-28T10:00:00.Z", "2026-12-28T10:00:00.1234567890Z",
+                    "2026-12-28T10:00:00Z ", "2026-02-30T10:00:00Z", "2026-12-28T24:00:00Z", "2026-12-28T10:00:00+0300", "2026-12-28t10:00:00Z",
+                    "٢٠٢٦-12-28T10:00:00Z", "+026-12-28T10:00:00Z"] {
+            #expect(ms(bad) == .infinity, "\(bad)")
+        }
     }
 
     /// Measured in release, where the figure counts; here only that it's one read for all questions.
