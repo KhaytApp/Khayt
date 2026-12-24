@@ -89,7 +89,7 @@ test('--draft-only builds, uploads the draft, and dispatches nothing', { skip },
     const { code, out, calls } = r.run('--draft-only');
     assert.equal(code, 0, out);
     assert.match(calls, /make-app/, 'it did not build');
-    assert.match(calls, /gh release create v4\.0\.0-beta\.99 \S+ --repo KhaytApp\/khayt-mac --draft/);
+    assert.match(calls, /gh release create v4\.0\.0-beta\.99 \S+\.zip mac\/dist\/commit\.txt --repo KhaytApp\/khayt-mac --draft/);
     assert.match(calls, /gh release upload v4\.0\.0-beta\.99 lib\/release-gates\.json/);
     assert.doesNotMatch(calls, /workflow run/, 'a draft-only run dispatched the publish');
     assert.doesNotMatch(calls, /run watch/);

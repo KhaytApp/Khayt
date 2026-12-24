@@ -166,7 +166,8 @@ jobs:
           if ! git merge-base --is-ancestor "$SHA" "origin/$DEFAULT_BRANCH"; then
             git show "origin/$DEFAULT_BRANCH:scripts/check-release-branch.js" > "$RUNNER_TEMP/check-release-branch.js"
             SAID="$(node "$RUNNER_TEMP/check-release-branch.js" desktop "$SHA" origin 2>&1 || true)"
-            if [ "$SAID" = "may be released" ]; then
+            if [ "${SAID%%$'\n'*}" = "may be released" ]; then
+              echo "$SAID"
               echo "$SHA is the tested head of release/$VERSION."
               exit 0
             fi

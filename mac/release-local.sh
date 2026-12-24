@@ -96,7 +96,8 @@ if ! git -C "$REPO_DIR" merge-base --is-ancestor "$WHAT" origin/main; then
     || fail "$WHAT is not on main — release only what main holds"
   SAID="$(cd "$REPO_DIR" && node "$JUDGE/check-release-branch.js" mac "$WHAT" origin 2>&1 || true)"
   rm -rf "$JUDGE"
-  [ "$SAID" = "may be released" ] || fail "${SAID:-$WHAT is not on main} — release only what main holds"
+  [ "${SAID%%$'\n'*}" = "may be released" ] || fail "${SAID:-$WHAT is not on main} — release only what main holds"
+  echo "$SAID"
 fi
 if [ -d "$WT/.git" ] || [ -f "$WT/.git" ]; then
   git -C "$WT" checkout -q --detach "$WHAT"
@@ -206,11 +207,14 @@ echo "  $ARCHIVE ($(stat -f%z "$ARCHIVE") bytes)"
 say "uploading $TAG as a draft to KhaytApp/khayt-mac"
 NOTES="$(mktemp)"
 node scripts/changelog-section.js "$V" > "$NOTES"
+# commit.txt: what this was built from. mac-publish.yml publishes nothing else under it, and an urgent fix
+# must branch from exactly it (scripts/check-release-branch.js).
+git rev-parse HEAD > mac/dist/commit.txt
 if [ "$DRAFT" = "true" ]; then
   # A draft left by a run that stopped after uploading: replace its archive.
-  gh release upload "$TAG" "$ARCHIVE" -R KhaytApp/khayt-mac --clobber
+  gh release upload "$TAG" "$ARCHIVE" mac/dist/commit.txt -R KhaytApp/khayt-mac --clobber
 else
-  gh release create "$TAG" "$ARCHIVE" --repo KhaytApp/khayt-mac --draft \
+  gh release create "$TAG" "$ARCHIVE" mac/dist/commit.txt --repo KhaytApp/khayt-mac --draft \
     --title "Khayt for macOS $V" --notes-file "$NOTES"
 fi
 # The release carries its own "Before you update" items, in every language:
