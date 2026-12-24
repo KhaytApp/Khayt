@@ -198,6 +198,7 @@ test('nor a job whose price is still to be set, and nobody is told it failed', a
   const ctx = {
     printLog: [{ id: 'J', status: 'completed', project: 'Lamp', priceToSet: true, parts: [] }],
     invoiceWaitsForNumber: () => false, KhaytPartFromPrintFile: F, jobRef: (o) => o.id, t: (k) => k,
+    ZatcaSubmit: () => ({ ZATCA_SENDING: true }),
     zatcaPhase2Ready: () => assert.fail('asked past the refusal'),
   };
   vm.runInNewContext(['async function submitOrderToZatca(', 'function refuseWithoutPrice(', 'function priceNeededText('].map((n) => fnSrc(invoicing, n)).join('\n') + '\nthis.submit = submitOrderToZatca;', ctx);
