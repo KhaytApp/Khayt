@@ -62,7 +62,8 @@ final class TieStampTests: XCTestCase {
     private func inTheCloud() async throws -> [String: JSONValue] {
         let base = try SyncCrypto.store(XCTUnwrap(cloud.base), dek: cloud.dek)
         let deltas = try cloud.chain.map { try SyncCrypto.store($0.blob, dek: cloud.dek) }
-        return try XCTUnwrap(ImportHold.row(try await engine.foldDeltas(base: base, deltas: deltas).store, "clients/C-1"))
+        let folded = try await engine.foldDeltas(base: base, deltas: deltas).store
+        return try XCTUnwrap(ImportHold.row(folded, "clients/C-1"))
     }
 
     func testEveryRequestForTheBookSaysIt() async throws {
