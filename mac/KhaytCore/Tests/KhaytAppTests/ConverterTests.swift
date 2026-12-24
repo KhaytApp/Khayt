@@ -606,6 +606,106 @@ struct ConverterTests {
                 "the bytes after the layout changed")
     }
 
+    // MARK: A model too big to hand over, onto a smaller bed
+
+    /// One 60 mm part in the middle of a U1's bed: its mesh in the root, or in a part of its own.
+    static func bigOnU1(at url: URL, split: Bool, unit: String = "millimeter", scale: Double = 1,
+                        partMissing: Bool = false) throws {
+        let settings = #"{"printer_model":"Snapmaker U1","nozzle_diameter":["0.4"],"#
+            + #""printable_area":["0x0","270x0","270x270","0x270"],"enable_prime_tower":"0","#
+            + ##""filament_colour":["#FF0000"],"filament_type":["PLA"]}"##
+        let plates = #"<?xml version="1.0"?><config><plate><metadata key="plater_id" value="1"/><model_instance>"#
+            + #"<metadata key="object_id" value="2"/><metadata key="instance_id" value="0"/></model_instance></plate></config>"#
+        let r = 30 / scale, c = 135 / scale
+        let mesh = #"<mesh><vertices><vertex x="\#(-r)" y="\#(-r)" z="0"/><vertex x="\#(r)" y="\#(-r)" z="0"/>"#
+            + #"<vertex x="\#(r)" y="\#(r)" z="10"/><vertex x="\#(-r)" y="\#(r)" z="10"/></vertices><triangles>"#
+            + #"<triangle v1="0" v2="1" v3="2"/><triangle v1="0" v2="2" v3="3"/></triangles></mesh>"#
+        let padding = String(repeating: " ", count: Converter.inlineLimit + 1024)
+        let build = #"<build><item objectid="2" transform="1 0 0 0 1 0 0 0 1 \#(c) \#(c) 0"/></build></model>"#
+        let head = #"<?xml version="1.0"?><model unit="\#(unit)"><resources>"#
+        var members: [ZipWrite.Member] = [
+            .init("[Content_Types].xml", Data("<Types/>".utf8)),
+            .init("Metadata/project_settings.config", Data(settings.utf8)),
+            .init("Metadata/model_settings.config", Data(plates.utf8)),
+        ]
+        if split {
+            let part = partMissing ? "/3D/Objects/gone.model" : "/3D/Objects/a.model"
+            members.append(.init("3D/3dmodel.model", Data((head
+                + #"<object id="2"><components><component p:path="/3D/Objects/a.model" objectid="1"/>"#
+                + #"<component p:path="\#(part)" objectid="1"/></components></object></resources>"# + build).utf8)))
+            members.append(.init("3D/Objects/a.model",
+                                 Data((head + #"<object id="1">"# + mesh + "</object>" + padding + "</resources></model>").utf8)))
+        } else {
+            members.append(.init("3D/3dmodel.model",
+                                 Data((head + #"<object id="2">"# + mesh + "</object>" + padding + "</resources>" + build).utf8)))
+        }
+        try ZipWrite.archive(members).write(to: url)
+    }
+
+    @Test("a model too big to hand over is measured here and goes to the middle of a smaller bed",
+          arguments: [(false, "millimeter", 1.0), (true, "millimeter", 1.0), (false, "inch", 25.4)])
+    func bigModelIsCentred(split: Bool, unit: String, scale: Double) async throws {
+        let dir = Self.temp()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appending(path: "big.3mf"), out = dir.appending(path: "out.3mf")
+        try Self.bigOnU1(at: source, split: split, unit: unit, scale: scale)
+
+        let layout = try #require(try Mesh.buildLayout(source))
+        #expect(layout.unit == unit)
+        let box = try #require(layout.boxes.first ?? nil)
+        for (got, want) in zip(box, [105.0, 105, 165, 165]) { #expect(abs(got - want) < 1e-6) }
+
+        let result = try await Converter.convert(source, into: out, options: ["targetId": .string("bambu-a1-mini")],
+                                                 engine: try Self.engine())
+        #expect(!Converter.layoutUnread(result.report), "it was measured, and still says it wasn't")
+        let entry = try #require(try Zip.entries(of: out).first { $0.name == "3D/3dmodel.model" })
+        let text = String(decoding: try Zip.data(of: entry, in: out, limit: .max), as: UTF8.self)
+        let item = try #require(text.firstMatch(of: /<item[^>]*transform="([^"]+)"/))
+        let at = item.1.split(separator: " ").compactMap { Double($0) }
+        try #require(at.count == 12)
+        // The A1 mini's bed is 180 mm: its middle is 90.
+        #expect(abs(at[9] * scale - 90) < 0.001)
+        #expect(abs(at[10] * scale - 90) < 0.001)
+    }
+
+    @Test("a part that isn't in the file leaves its plate where it was, and says so")
+    func halfAModelIsNotMeasured() async throws {
+        let dir = Self.temp()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appending(path: "half.3mf"), out = dir.appending(path: "out.3mf")
+        try Self.bigOnU1(at: source, split: true, partMissing: true)
+        #expect(try Mesh.buildLayout(source) == Mesh.BuildLayout(boxes: [nil], unit: "millimeter"))
+        let result = try await Converter.convert(source, into: out, options: ["targetId": .string("bambu-a1-mini")],
+                                                 engine: try Self.engine())
+        #expect(Converter.layoutUnread(result.report))
+    }
+
+    @Test("only the build's own items are counted, and a part with an unreadable corner gets no box")
+    func itemsAndTornParts() throws {
+        let dir = Self.temp()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func layout(_ corner: String, build: String) throws -> Mesh.BuildLayout? {
+            let mesh = #"<mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/>"# + corner
+                + #"</vertices><triangles><triangle v1="0" v2="1" v3="2"/><triangle v1="0" v2="1" v3="3"/></triangles></mesh>"#
+            let xml = #"<?xml version="1.0"?><model unit="millimeter"><metadatagroup><itemnote objectid="1"/></metadatagroup><resources>"#
+                + #"<object id="1">"# + mesh + "</object></resources>" + build + "</model>"
+            let url = dir.appending(path: UUID().uuidString + ".3mf")
+            try ZipWrite.archive([.init("3D/3dmodel.model", Data(xml.utf8))]).write(to: url)
+            return try Mesh.buildLayout(url)
+        }
+        let fourth = #"<vertex x="0" y="0" z="5"/>"#
+        let one = #"<build><itemgroup objectid="1"/><item objectid="1"/></build>"#
+        let whole = [0.0, 0, 10, 20]
+        #expect(try layout(#"<vertex x="0" y="20" z="0"/>"# + fourth, build: one)?.boxes == [whole])
+        #expect(try layout(#"<vertex x="0" y="?" z="0"/>"# + fourth, build: one)?.boxes == [nil])
+        // Once per item, read from the shared copy as well.
+        let two = #"<build><item objectid="1"/><item objectid="1" transform="1 0 0 0 1 0 0 0 1 5 0 0"/></build>"#
+        #expect(try layout(#"<vertex x="0" y="20" z="0"/>"# + fourth, build: two)?.boxes == [whole, [5, 0, 15, 20]])
+        #expect(try layout(#"<vertex x="0" y="?" z="0"/>"# + fourth, build: two)?.boxes == [nil, nil])
+        #expect(try layout(#"<vertex x="0" y="20" z="0"/>"#, build: two)?.boxes == [nil, nil], "a triangle to a corner that isn't there")
+    }
+
     @Test("the build block is found by its own name, not by a prefix")
     func buildBlockIsNotAPrefixMatch() {
         // `<buildinfo` is not `<build`, and a range taken from it would splice
