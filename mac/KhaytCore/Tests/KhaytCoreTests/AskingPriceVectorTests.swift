@@ -19,7 +19,7 @@ struct AskingPriceVectorTests {
             return .object(p)
         }
         let cases = V.rows(file["cases"]).map { V.obj($0) }
-        #expect(cases.count >= 21)
+        #expect(cases.count >= 22)
         let settings = V.obj(file["settings"])
         let engine = try KhaytEngine()
         let unknown = Set(products.filter(AskingPrice.costUnknown).map { V.str(V.obj($0)["id"]) })
@@ -32,7 +32,7 @@ struct AskingPriceVectorTests {
             let priced = try await engine.webStoreLinePrices(lines: lines, products: products,
                                                              settings: .object(settings), computed: computed)
             let saysPaid = try await engine.webStoreDecision(payload).paid
-            let got = AskingPrice.of(priced.lines.map { ($0.unit, $0.total) },
+            let got = AskingPrice.of(priced.lines.map { .init(unit: $0.unit, total: $0.total, source: $0.source) },
                                      anyPaid: lines.contains { V.obj($0)["unitPrice"] != nil },
                                      paid: AskingPrice.paidTotal(payload, saysPaid: saysPaid))
             let want = V.obj(c["want"]), why = V.str(c["why"])

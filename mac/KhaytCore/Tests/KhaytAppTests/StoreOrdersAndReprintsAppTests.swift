@@ -29,11 +29,27 @@ struct StoreOrdersAndReprintsAppTests {
         #expect(!ReprintLinks.shows(plain))
     }
 
+    @Test("a reprint the shop pays for names the part with no known cost; a billable one was refused instead")
+    func shopPaidReprintSaysIt() throws {
+        let shop = Shop(source: .sample)
+        func ask(_ cost: String, _ part: String) throws -> [String] {
+            let json = #"{"id":"INV-9","reprintOf":"INV-1","reprintCost":"\#(cost)","parts":[\#(part)]}"#
+            let row = try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+            shop.orderRows = [row]
+            return shop.shopReprintUncosted(try JSONDecoder().decode(Order.self, from: Data(json.utf8)))
+        }
+        let bare = #"{"name":"Lid","printFileId":"PF1"}"#
+        #expect(try ask("shop", bare) == ["Lid"])
+        #expect(try ask("billable", bare).isEmpty)
+        #expect(try ask("shop", #"{"name":"Lid","printWeight":50,"printTime":3,"baseCost":7}"#).isEmpty)
+    }
+
     @Test func withQcOnAReprintIsMadeInTheSameWriteAndScrapMakesNothing() async throws {
         let engine = try KhaytEngine()
         let failed: JSONValue = .object([
             "id": .string("INV-2026-0003"), "project": .string("Hood"), "status": .string("qc"),
             "price": .number(50), "qcStatus": .string("fail"), "parts": .array([]),
+            "internalNotes": .string((Words.mine("mac.online_paid_unknown", "ar") ?? "") + "\n0.6 nozzle"),
         ])
         var root: [String: JSONValue] = [
             "printLog": .array([failed]),
@@ -50,6 +66,7 @@ struct StoreOrdersAndReprintsAppTests {
         #expect(original["status"] == .string("qc"), "not sent back to Pending")
         #expect(original["reprintedInto"] == .array([.string(made ?? "")]))
         #expect(Shop.asObject(log[0])?["reprintCost"] == .string("billable"))
+        #expect(Shop.asObject(log[0])?["internalNotes"] == .string("0.6 nozzle"), "the store's payment was for the other job")
 
         var other: [String: JSONValue] = ["printLog": .array([failed]), "settings": .object([:])]
         let none = try await Shop.applyQcNext(.scrap, failedId: "INV-2026-0003", root: &other,

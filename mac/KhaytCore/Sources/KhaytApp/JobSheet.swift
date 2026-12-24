@@ -453,7 +453,9 @@ struct JobSheet: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(shop.words.callIt(newTotal != nil ? "mac.js_new_total" : "common.total"))
                         .font(TypeScale.caption()).foregroundStyle(.secondary)
-                    Text(newTotal ?? Money.text(job?.figures?.due ?? job?.price ?? 0, currency))
+                    // No price set yet: never "0.00" beside the line that says so.
+                    Text(newTotal ?? (job?.needsPrice == true ? shop.words.callIt("job.price_tbd")
+                                      : Money.text(job?.figures?.due ?? job?.price ?? 0, currency)))
                         .font(TypeScale.title(weight: .semibold)).monospacedDigit()
                 }
                 Spacer()

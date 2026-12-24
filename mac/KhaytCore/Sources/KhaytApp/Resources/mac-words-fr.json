@@ -4091,6 +4091,7 @@
  "mac.rma_refund_hint": "Un remboursement est enregistré comme un avoir, qui s’ouvre ensuite.",
  "mac.reprint_waits": "Enregistré, mais la réimpression n’est pas encore créée. Vous pouvez aussi la créer plus tard depuis cette commande.",
  "mac.reprint_no_cost": "Aucun coût connu pour {parts} : Khayt ne peut pas calculer de prix. Saisissez-en un.",
+ "mac.reprint_shop_no_cost": "Cette réimpression est à vos frais, mais Khayt ne connaît pas le coût de {parts} : le coût affiché est donc trop bas.",
  "mac.reprint_was": "Total de l’original : {price}",
  "mac.job_no_rate": "Aucun taux de change pour {currency} dans les réglages : cette commande est en {shop}.",
  "mac.job_other_currency": "Cette commande est en {job}. La devise du client est {customer}.",

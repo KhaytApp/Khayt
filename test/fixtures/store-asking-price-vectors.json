@@ -452,6 +452,35 @@
    }
   },
   {
+   "why": "a line with only a worked-out price, the order says what was paid: that, not the sum",
+   "lines": [
+    {
+     "name": "Dragon",
+     "qty": 1,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1,
+     "unitPrice": 45
+    },
+    {
+     "name": "Lantern",
+     "qty": 1,
+     "productId": "P1",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {
+    "paidTotal": 60
+   },
+   "want": {
+    "price": 60,
+    "unpriced": []
+   }
+  },
+  {
    "why": "a total of 0 on an order that does not say it is paid is no price",
    "lines": [
     {
