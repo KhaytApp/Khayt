@@ -280,7 +280,7 @@ extension Shop {
         // tax this note is worked out in (held, not stamped, on lost settings),
         // so every later note and what is owed read one tax.
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
-                                              issued: kept, settings: ShopSetup.withZatcaSaid(live), language: language,
+                                              issued: kept, settings: ZatcaPaper.settings(live, for: target), language: language,
                                               counter: creditCounter(root), year: shopYear, book: orders,
                                               tax: tax, stampInvoice: true, liveTax: liveTax, full: full,
                                               seenRoom: seenRoom)
@@ -384,14 +384,10 @@ extension Shop {
                                              language: words.language, walkIn: words.callIt("inv.walk_in"))
         // The invoice's seller AS ISSUED (#3119): its stamp's name, VAT number
         // and address over today's, as `Invoice.ingredients` draws the invoice.
-        let live = ShopSetup.withZatcaSaid(settingsDict)
-        var issued = InvoiceTaxStamp.issuedSettings(order: row, settings: live) ?? live
-        // A note that kept no mark of its own prints the code only where its invoice does
-        // (`printsZatca`); one that kept it is drawn as it was given (`creditNoteDocument`).
-        if issued["enableZatca"] == .bool(true),
-           !ShopSetup.printsZatca(order: row, settings: issued, taxPercent: await taxPercent(settings: issued)) {
-            issued["enableZatca"] = .bool(false)
-        }
+        // A note that kept no mark of its own prints the code only where its invoice does (`ZatcaPaper`);
+        // one that kept it is drawn as it was given (`creditNoteDocument`).
+        let live = ZatcaPaper.settings(settingsDict, for: row)
+        let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: live) ?? live
         let seller = await Self.shopName(from: issued, engine: engine, language: words.language) ?? shopName
         // The address as the invoice prints it (`Invoice.ingredients`).
         let address = ShopFields.value("addr", issued)

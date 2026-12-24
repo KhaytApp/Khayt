@@ -142,39 +142,8 @@ struct ShopSetup: Equatable {
         return form.isEmpty ? nil : form
     }
 
-    /// Whether the book has ZATCA invoices on. A book that never stored the
-    /// key predates the default changing and was on (the desktop's load
-    /// migration, `renderer/app-state.js`); a new one stores `false`.
-    static func zatcaReading(_ settings: [String: JSONValue]) -> Bool {
-        if case .bool(let on)? = settings["enableZatca"] { return on }
-        return true
-    }
-
-    /// The settings a paper is drawn with, the switch written out where an older book left it out
-    /// (`zatcaReading`), as the desktop does on load. Settings said On and the paper printed no code.
-    /// Lost settings (none, the numbering counters alone, or marked `settingsLostAt`) stay as they are:
-    /// nothing is known, and no code is printed.
-    ///
-    /// Also what an invoice is ISSUED with, so a new one is stamped as the paper prints it and the book
-    /// then holds the switch, as it does after the desktop has opened it.
-    nonisolated static func withZatcaSaid(_ settings: [String: JSONValue]) -> [String: JSONValue] {
-        guard settings["enableZatca"] == nil, InvoiceTaxStamp.settingsAreTheShops(settings) else { return settings }
-        return settings.merging(["enableZatca": .bool(true)]) { old, _ in old }
-    }
-
-    /// Does this invoice print the ZATCA code (and the title that goes with it)?
-    ///
-    /// Not when the shop charges no VAT (`taxPercent`), whatever the switch says. Not when it was ISSUED
-    /// without the code either: only an invoice first issued with ZATCA off carries `ownWords` in its
-    /// stamp (`stampInvoiceTax`), and a reprint is the paper the customer has. An invoice from before
-    /// that mark says nothing, and follows the switch as on the desktop.
-    nonisolated static func printsZatca(order: JSONValue, settings: [String: JSONValue], taxPercent: Double,
-                            proforma: Bool = false) -> Bool {
-        guard settings["enableZatca"] == .bool(true), taxPercent > 0 else { return false }
-        if !proforma, case .object(let o) = order, case .object(let stamp)? = o["invoiceTax"],
-           stamp["ownWords"] == .bool(true) { return false }
-        return true
-    }
+    /// Whether the book has ZATCA invoices on (`ZatcaPaper.reading`). A new book stores `false`.
+    static func zatcaReading(_ settings: [String: JSONValue]) -> Bool { ZatcaPaper.reading(settings) }
 
     /// The machine exactly as the Machine sheet would send it for a new
     /// printer with these fields filled and everything else left alone: the
@@ -229,10 +198,15 @@ struct ShopSetup: Equatable {
                       today: String = Shop.today()) async throws {
         let held = Shop.settings(root)
         let rates = Self.settingsReading(held)
-        if let form = setup.settingsForm(currentCurrency: rates.currency,
+        if var form = setup.settingsForm(currentCurrency: rates.currency,
                                          currentlyChargesVat: rates.chargesVat,
                                          currentVatRate: rates.vatRate,
                                          currentlyZatca: Self.zatcaReading(held)) {
+            // VAT switched on in a book with no ZATCA switch: the switch is what the shop was shown, not
+            // what a later load would take the new VAT to mean (`ZatcaPaper.said`).
+            if held["enableZatca"] == nil, form["enableZatca"] == nil, form["enableVat"] != nil {
+                form["enableZatca"] = .bool(Self.zatcaReading(held))
+            }
             try await Shop.applySettings(to: &root, form: form, country: nil, engine: engine)
         }
         if let input = setup.machineInput {

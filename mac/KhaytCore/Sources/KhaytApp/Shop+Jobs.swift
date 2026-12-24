@@ -2021,7 +2021,7 @@ extension Shop {
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let now = Date()
                 let numbered = try await engine.ensureInvoiceNumber(
-                    order: orders[at], settings: ShopSetup.withZatcaSaid(Self.settings(root)),
+                    order: orders[at], settings: Self.settings(root),
                     year: Calendar.book.component(.year, from: now), orders: orders,
                     clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
                 guard numbered.number != nil, case .object(var o) = numbered.order else { return }
@@ -2894,7 +2894,7 @@ extension Shop {
            stage != .quote, stage != .cancelled {
             let now = Date()
             let numbered = try await engine.ensureInvoiceNumber(
-                order: .object(changedOrder), settings: ShopSetup.withZatcaSaid(settings),
+                order: .object(changedOrder), settings: settings,
                 year: Calendar.book.component(.year, from: now), orders: Self.rows(root, "printLog"),
                 clients: Self.rows(root, "clients"), computer: Self.linkedComputerId(), now: now)
             if numbered.number != nil, case .object(let o) = numbered.order,

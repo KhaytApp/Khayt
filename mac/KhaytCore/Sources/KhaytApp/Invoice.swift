@@ -49,14 +49,11 @@ enum Invoice {
                             milestone: Milestone? = nil) async -> Ingredients? {
         guard let engine = shop.engine else { return nil }
         let row = shop.orderRow(job.id) ?? .object([:])
-        let live = ShopSetup.withZatcaSaid(shop.settingsDict)
+        // The code and its title only where this invoice has them (`ZatcaPaper`). A proforma is not issued.
+        let live = ZatcaPaper.settings(shop.settingsDict, for: proforma ? .object([:]) : row)
         let issued = proforma ? nil : InvoiceTaxStamp.issuedSettings(order: row, settings: live)
-        var drawn = issued ?? live
+        let drawn = issued ?? live
         let percent = await shop.taxPercent(settings: drawn)
-        if drawn["enableZatca"] == .bool(true),
-           !ShopSetup.printsZatca(order: row, settings: drawn, taxPercent: percent, proforma: proforma) {
-            drawn["enableZatca"] = .bool(false)
-        }
         // The tax split, by the rule the invoice is drawn with. A shop with no
         // tax registration has nothing to split: the whole price is what it
         // keeps, and the document prints no tax line.

@@ -5265,9 +5265,7 @@ extension Shop {
     /// same approval. Nil, with the book untouched, when the rule refused.
     nonisolated static func applyQuoteApproval(into root: inout [String: JSONValue], engine: KhaytEngine,
                                                jobId: String, nowIso: String) async throws -> JSONValue? {
-        var asked = root
-        asked["settings"] = .object(ShopSetup.withZatcaSaid(Shop.settings(root)))
-        let result = try await engine.lanQuoteApply(store: .object(asked), orderId: jobId, nowIso: nowIso)
+        let result = try await engine.lanQuoteApply(store: .object(root), orderId: jobId, nowIso: nowIso)
         guard result.found, result.error == nil, let printLog = result.printLog else { return nil }
         let before = Shop.rows(root, "printLog").first(where: { Shop.recordId($0) == jobId })
         root["printLog"] = printLog

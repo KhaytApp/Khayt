@@ -1,6 +1,6 @@
 - Mac: the board says what the amount on a card is ("Owed 541.23 SAR"), and a quote's card shows its total. In the jobs table a late job says "Late" beside its date, and the toolbar counts late jobs in words.
 - Mac: in Reports, the VAT column says whether it is the VAT you charged or the VAT you have to remit. The net income card names each figure it adds up.
-- Mac: the ZATCA switch in Settings says that Khayt doesn't send invoices to ZATCA yet, and warns when VAT is off. In an older book that never stored the switch, Settings and your invoices now read it the same way. An invoice issued without the ZATCA code is printed again without it, and a shop that charges no VAT gets no code.
+- Mac: the ZATCA switch in Settings says that Khayt doesn't send invoices to ZATCA yet, and warns when VAT is off. An older book that never stored the switch now has it on only when the shop charges VAT, and Settings, new invoices, credit notes and your phone all go by the same switch. An invoice given out without the ZATCA code is printed again without it, and so is its credit note. A new invoice from a shop with VAT off has no code.
 - Mac: "Fetch live rates" says why when you can't use it.
 - Mac: dates in the customers table and in Arabic messages are no longer cut off or turned around.
 - Mac: a credit note without a number yet says so in the job's invoice list. Showing a credit note again always prints the number in the book, also when another computer changed it.

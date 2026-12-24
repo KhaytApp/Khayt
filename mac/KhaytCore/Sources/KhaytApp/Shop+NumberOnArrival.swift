@@ -50,7 +50,7 @@ extension Shop {
                                             adopt: Bool = false, now: Date? = nil,
                                             by: String? = nil) -> InvoiceNumberOwed.Numberer {
         { order, settings, year, orders, clients in
-            try await engine.ensureInvoiceNumber(order: order, settings: ShopSetup.withZatcaSaid(settings),
+            try await engine.ensureInvoiceNumber(order: order, settings: settings,
                                                  year: year, orders: orders,
                                                  clients: clients, computer: computer, adopt: adopt,
                                                  now: now, by: by)
