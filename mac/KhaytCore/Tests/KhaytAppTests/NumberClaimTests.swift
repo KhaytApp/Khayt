@@ -14,8 +14,8 @@ import KhaytCore
         let id: String
         var book: [String: JSONValue]
         var synced: Date?
-        /// The cloud as this computer last merged it.
-        var last: [String: JSONValue]?
+        /// What this computer and the cloud last agreed on.
+        var agreed = SyncBaseline(shopId: "s", revs: [:])
         var sync: NumberWait.Sync { NumberWait.Sync(on: true, syncedAt: synced.map { StoreWriter.iso($0) }) }
         var job: [String: JSONValue] { MacReviewFixesTests.job(book) ?? [:] }
 
@@ -34,12 +34,12 @@ import KhaytCore
 
         /// The cloud's copy comes in, as every round's does; nothing goes up.
         mutating func takeIn(_ cloud: [String: JSONValue], _ engine: KhaytEngine) async throws {
-            let ask = Shop.ReplacedAsk(baseline: SyncBaseline(shopId: "s", revs: [:]), before: last)
+            let ask = Shop.ReplacedAsk(baseline: agreed)
             let keepAt = FileManager.default.temporaryDirectory.appendingPathComponent("claims-" + UUID().uuidString + "/x.json")
             defer { try? FileManager.default.removeItem(at: keepAt.deletingLastPathComponent()) }
             _ = try await Shop.mergeFromCloud(into: &book, server: cloud, ask: ask, engine: engine,
                                               giftSweep: false, today: "2026-12-24", keepAt: keepAt)
-            last = cloud
+            agreed = agreed.agreeing(book: book, cloud: cloud)
         }
 
         /// What the shared rule would carry up, folded onto the cloud.
@@ -47,7 +47,7 @@ import KhaytCore
             let out = try await engine.changesToSend(local: book, server: cloud)
             guard !out.isEmpty else { return }
             cloud = try await engine.foldDeltas(base: cloud, deltas: [out.wire]).store
-            last = cloud
+            agreed = agreed.agreeing(book: book, cloud: cloud)
         }
 
         /// A sync: the cloud's copy in, what is newer here up, and the turn looked at.

@@ -36,7 +36,7 @@ extension Shop {
     nonisolated static func waitingJobs(_ rows: [JSONValue]) -> [JSONValue] { NumberWait.held(rows) }
 
     /// What numbering writes on a job, and a save's own stamp.
-    nonisolated static let numberWrites = ["pendingNumber", "pendingNumberBy", "pendingNumberAt", "pendingNumberClaim",
+    nonisolated static let numberWrites: Set<String> = ["pendingNumber", "pendingNumberBy", "pendingNumberAt", "pendingNumberClaim",
                                            "pendingNumberSeen", "numberOwed", "numberedOnArrival", "invoiceNumber",
                                            "invoiceNum", "issueDate", "issuedAt", "numberedBy", "rev", "updatedAt"]
 
@@ -44,26 +44,26 @@ extension Shop {
     struct Yielded { let mine, lowered: [String: JSONValue] }
 
     /// A NUMBER OR A CLAIM IS NOT AN EDIT. Nobody typed it, so the revision it took must not put this
-    /// computer's copy over a payment another one recorded meanwhile. A job that differs from the copy last
-    /// merged (`last`) only by what numbering writes goes into the merge at that copy's revision: a changed
-    /// copy in the cloud wins, and the number and the claim are put back on it (`keepNumbers`,
-    /// `settleWaits`). The rows that gave way, by id. Without `last` (a first sync since launch) nothing is
-    /// changed here: the revisions decide, and a copy that loses is kept and named.
+    /// computer's copy over a payment another one recorded meanwhile. A job on which only numbering wrote
+    /// since both sides last agreed (`agreed`, kept on disk) goes into the merge at the agreed revision: a
+    /// changed copy in the cloud wins, and the number and the claim are put back on it (`keepNumbers`,
+    /// `settleWaits`). The rows that gave way, by id. A job never agreed on is left as it is: the revisions
+    /// decide, and a copy that loses is kept and named.
     nonisolated static func yieldNumberWrites(_ book: inout [String: JSONValue], server: [String: JSONValue],
-                                              last: [String: JSONValue]?) -> [String: Yielded] {
-        guard let last else { return [:] }
+                                              agreed: SyncBaseline) -> [String: Yielded] {
+        guard let marks = agreed.unnumbered, !marks.isEmpty else { return [:] }
         var log = rows(book, "printLog")
-        let was = jobsById(last), there = jobsById(server)
-        func bare(_ o: [String: JSONValue]) -> [String: JSONValue] { o.filter { !numberWrites.contains($0.key) } }
+        let there = jobsById(server)
         var own: [String: Yielded] = [:]
         for i in log.indices {
-            guard case .object(var o) = log[i], let id = InvoiceNumberOwed.idKey(o), let base = was[id], let theirs = there[id],
-                  theirs != base, BookRecords.rev(o) > BookRecords.rev(base), BookRecords.rev(theirs) >= BookRecords.rev(base),
-                  !InvoiceNumberOwed.hasNumber(base),
-                  ReplacedByOurs.same(bare(o), bare(base), collection: "printLog") else { continue }
+            guard case .object(var o) = log[i], let id = InvoiceNumberOwed.idKey(o), let base = agreed.revs["printLog:" + id],
+                  let was = marks["printLog:" + id], let theirs = there[id], BookRecords.rev(o) > base else { continue }
+            let their = BookRecords.rev(theirs)
+            guard their > base || (their == base && plainString(theirs["updatedAt"]) != was.updatedAt),
+                  ReplacedByOurs.contentMark(o, "printLog", leaving: numberWrites) == was.mark else { continue }
             let mine = o
-            o["rev"] = base["rev"]
-            o["updatedAt"] = base["updatedAt"]
+            o["rev"] = .number(base)
+            o["updatedAt"] = was.updatedAt.map(JSONValue.string)
             own[id] = Yielded(mine: mine, lowered: o)
             log[i] = .object(o)
         }

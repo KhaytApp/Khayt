@@ -67,7 +67,7 @@ extension Shop {
                                            giftSweep: Bool, today: String, keepAt: URL) async throws -> CloudMergeOut {
         // A number or a claim Khayt wrote by itself never goes over what another computer wrote on the job.
         let original = root
-        let own = yieldNumberWrites(&root, server: server, last: ask.before)
+        let own = yieldNumberWrites(&root, server: server, agreed: ask.baseline)
         let before = root
         let merged = try await engine.mergeFromCloud(local: root, server: server)
         let losses = overridden + SyncLosses.both(before: before, after: merged.store, server: server,

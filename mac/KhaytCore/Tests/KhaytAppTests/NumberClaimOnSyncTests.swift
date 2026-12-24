@@ -64,9 +64,9 @@ import KhaytCore
         }
     }
 
-    @Test("a payment taken elsewhere while this Mac gave the number: one job with both, at any revision",
-          arguments: [1, 2, 3])
-    func paymentMeetsOurNumber(edits: Int) async throws {
+    @Test("a payment taken elsewhere while this Mac gave the number: one job with both, at any revision, "
+          + "right after a launch too", arguments: [1, 2, 3], [false, true])
+    func paymentMeetsOurNumber(edits: Int, relaunched: Bool) async throws {
         try await Self.bench(Self.accepted()) { b in
             try await Self.claim(b)
             #expect(await b.sync() == nil)
@@ -76,6 +76,8 @@ import KhaytCore
             a.edit(Self.id, S.early, S.pay)
             for n in 1..<edits { a.edit(Self.id, S.early, S.note("\(n)")) }
             try await a.send()
+            // What a launch starts without: the cloud as last merged, and the engine's own memory.
+            if relaunched { b.shop.forgetCloud(); b.shop.syncEngine = nil }
             #expect(await b.sync() == nil)
             try await a.pull()
             for book in [await b.book, try await b.cloud.book(b.engine), a.book] {
