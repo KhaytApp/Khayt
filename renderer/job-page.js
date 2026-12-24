@@ -527,7 +527,7 @@
   function paintJobNumberWaits() {
     const el = document.getElementById('jpNumberWaits');
     const o = el && byId(openId);
-    if (o) el.outerHTML = String(numberWaitsHtml(o));
+    if (o) el.outerHTML = `${html`${numberWaitsHtml(o)}`}`;
   }
 
   function pageHtml(o) {
