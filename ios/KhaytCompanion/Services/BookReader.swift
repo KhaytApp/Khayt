@@ -1117,9 +1117,11 @@ actor BookReader {
     /// Collections the phone READS and never sends. The catalogue reaches
     /// the phone without the Mac's file paths and documents (`BookScope.trimmed`),
     /// and sync replaces whole records: a product sent back from here would
-    /// wipe them on the Mac. So they are left out of every outbox, whatever
+    /// wipe them on the Mac. The library the same: the phone's copy is slimmed
+    /// (`LibraryCopy`), and a model joined from several would come back without
+    /// its parts. So they are left out of every outbox, whatever
     /// happened to them on the phone.
-    nonisolated static let neverSent: Set<String> = ["products"]
+    nonisolated static let neverSent: Set<String> = ["products", "printFiles"]
 
     /// What this phone sends: `changesToSend` over everything but `neverSent`.
     /// Every outbox on the phone is built here.

@@ -396,7 +396,7 @@ struct BookWriter {
         func text(_ k: String) -> String { if case .string(let v)? = p[k] { return v } else { return "" } }
         switch notice.code {
         case "due_extended":
-            return L10n.format("move.note.due_extended", int("days"), text("date"))
+            return L10n.format("move.note.due_extended", int("days"), DueDateParser.display(text("date")) ?? "")
         case "filament_deducted":
             return L10n.format("move.note.filament_deducted", L10n.grams(int("weight")), int("spools"))
         case "filament_deducted_low":

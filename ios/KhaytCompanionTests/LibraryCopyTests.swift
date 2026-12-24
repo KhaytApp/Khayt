@@ -24,6 +24,36 @@ final class LibraryCopyTests: XCTestCase {
         XCTAssertNil(LibraryCopy.slim(try record(#"{"name":"no id"}"#)))
     }
 
+    /// A model joined from several parts, as a computer writes one
+    /// (`library-parts-rule.md`). The phone's copy drops what says which part
+    /// is which, so a record sent back would cost the shop its parts: it never
+    /// goes, even with one in the book and a removal of one beside it. Read as
+    /// it is today it has several files, so no price is made up for it.
+    func testAModelJoinedFromPartsIsNeverSentBackAndHasNoPrice() async throws {
+        let joined = try record(#"""
+        {"id":"M","rev":2,"name":"Drone","parsed":{"printTimeMins":60,"filamentGrams":20},
+         "files":[{"partId":"A","at":{"record":"A"},"filename":"A.stl"},
+                  {"partId":"B","at":{"record":"B"},"filename":"B.stl","qty":2}],
+         "sourceFile":{"partId":"A","at":{"record":"A"},"filename":"A.stl"},
+         "join":{"run":"r1","at":"2026-12-28T10:00:00.000Z"}}
+        """#)
+        let engine = try KhaytEngine()
+        let row = try XCTUnwrap(LibraryCopy.slim(joined))
+        XCTAssertEqual(SeveralFiles.count(row), 2, "both parts are still counted")
+        let priced = await LibraryCopy.figures(row, plate: nil, engine: engine, settings: [:], orders: [])
+        XCTAssertNil(priced)
+
+        let server = try record(#"{"clients":[{"id":"C","rev":1,"name":"Sara"}],"printFiles":[{"id":"M","rev":2,"name":"Drone"},{"id":"N","rev":1}],"tombstones":[]}"#)
+        guard case .object(let before) = server, case .object(var slim) = row else { return XCTFail("no book") }
+        slim["name"] = .string("Drone 2"); slim["rev"] = .number(3)
+        var now = before
+        now["clients"] = .array([.object(["id": .string("C"), "rev": .number(2), "name": .string("Sarah")])])
+        now["printFiles"] = .array([.object(slim)])
+        now["tombstones"] = .array([.object(["collection": .string("printFiles"), "id": .string("N"), "rev": .number(2)])])
+        let out = try await BookReader.outbox(engine, local: now, server: before)
+        XCTAssertEqual(BookReader.sentKeys(of: out), ["clients/C"], "the customer goes, the library does not")
+    }
+
     func testANewVersionTheMacHasNotMeasuredIsNotPricedFromTheOldOne() async throws {
         let engine = try KhaytEngine()
         let fresh = #"{"id":"PF-1","name":"Lantern","parsed":{"printTimeMins":318,"filamentGrams":154,"plates":[{"index":1,"printTimeMins":100,"filamentGrams":50},{"index":2,"printTimeMins":218,"filamentGrams":104}]},"geometryKey":"1200:52000.5:80x80x120"}"#

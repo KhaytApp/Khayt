@@ -80,7 +80,7 @@ struct OwedView: View {
                     Text(line.project.isEmpty ? (line.reference.isEmpty ? line.id : line.reference) : line.project)
                         .font(.khayt(15, .semibold, relativeTo: .body))
                         .foregroundStyle(KhaytDesign.ink)
-                    Text([line.client, line.dueDate.map { L10n.format("owed.due", $0) } ?? ""]
+                    Text([line.client, DueDateParser.display(line.dueDate).map { L10n.format("owed.due", $0) } ?? ""]
                             .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.khayt(12.5, relativeTo: .footnote))
                         .foregroundStyle(KhaytDesign.note)
