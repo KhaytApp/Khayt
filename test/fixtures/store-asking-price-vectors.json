@@ -1,0 +1,416 @@
+{
+ "about": "lib/store-order-job.js askingPrice(reading, payload, { products, settings, inventory: [], consumables: [] }, priceOf): `reading` holds `lines` as lib/shelf-sale.js reads them, priceOf(cost) = cost x 1.30 here. price null: to be set, unpriced: the places of the lines nothing can price. Written by scripts/write-store-asking-price-vectors.js, the wanted numbers by hand; do not edit.",
+ "settings": {
+  "currency": "SAR",
+  "defaultMargin": 30
+ },
+ "products": [
+  {
+   "id": "P1",
+   "nameEn": "Lantern",
+   "parts": [
+    {
+     "id": "A",
+     "name": "Body",
+     "qty": 1,
+     "printWeight": 50,
+     "printTime": 3,
+     "spoolCost": 80,
+     "spoolWeight": 1000,
+     "wearRate": 1,
+     "powerDraw": 0,
+     "elecRate": 0.1,
+     "prepTime": 0,
+     "postTime": 0,
+     "laborRate": 0,
+     "failureRate": 0
+    }
+   ]
+  },
+  {
+   "id": "P2",
+   "nameEn": "Dragon",
+   "priceOverride": 40,
+   "parts": []
+  },
+  {
+   "id": "P3",
+   "nameEn": "Vase",
+   "parts": [
+    {
+     "id": "B",
+     "name": "Vase",
+     "qty": 1,
+     "printFileId": "F1"
+    }
+   ]
+  },
+  {
+   "id": "P4",
+   "nameEn": "Bowl",
+   "parts": []
+  },
+  {
+   "id": "P5",
+   "nameEn": "Gift",
+   "priceOverride": 0,
+   "parts": []
+  }
+ ],
+ "cases": [
+  {
+   "why": "every line came with its price",
+   "lines": [
+    {
+     "name": "Lantern",
+     "qty": 2,
+     "productId": "P1",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 2,
+     "unitPrice": 30
+    },
+    {
+     "name": "Dragon",
+     "qty": 1,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1,
+     "unitPrice": 45
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 105,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "a line without a price takes its product's typed one",
+   "lines": [
+    {
+     "name": "Lantern",
+     "qty": 2,
+     "productId": "P1",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 2,
+     "unitPrice": 30
+    },
+    {
+     "name": "Dragon",
+     "qty": 1,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 100,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "no line has a price: the typed price",
+   "lines": [
+    {
+     "name": "Dragon",
+     "qty": 3,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 3
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 120,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "no price anywhere: the cost of the pieces and the margin",
+   "lines": [
+    {
+     "name": "Lantern",
+     "qty": 2,
+     "productId": "P1",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 2
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 18.2,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "two of three from the shelf: all three are sold",
+   "lines": [
+    {
+     "name": "Lantern",
+     "qty": 3,
+     "productId": "P1",
+     "onShelf": 2,
+     "fromShelf": 2,
+     "toPrint": 1
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 27.3,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "all from the shelf",
+   "lines": [
+    {
+     "name": "Lantern",
+     "qty": 2,
+     "productId": "P1",
+     "onShelf": 5,
+     "fromShelf": 2,
+     "toPrint": 0
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 18.2,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "a product without figures or price beside a priced one: never the other's price alone",
+   "lines": [
+    {
+     "name": "Dragon",
+     "qty": 1,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    },
+    {
+     "name": "Vase",
+     "qty": 1,
+     "productId": "P3",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": null,
+    "unpriced": [
+     1
+    ]
+   }
+  },
+  {
+   "why": "the same when the other line came with its price",
+   "lines": [
+    {
+     "name": "Dragon",
+     "qty": 1,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1,
+     "unitPrice": 45
+    },
+    {
+     "name": "Vase",
+     "qty": 1,
+     "productId": "P3",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": null,
+    "unpriced": [
+     1
+    ]
+   }
+  },
+  {
+   "why": "a product without parts or price",
+   "lines": [
+    {
+     "name": "Bowl",
+     "qty": 1,
+     "productId": "P4",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": null,
+    "unpriced": [
+     0
+    ]
+   }
+  },
+  {
+   "why": "a line that is no product of this shop",
+   "lines": [
+    {
+     "name": "Lantern",
+     "qty": 1,
+     "productId": "P1",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    },
+    {
+     "name": "Mystery",
+     "qty": 2,
+     "productId": null,
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 2
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": null,
+    "unpriced": [
+     1
+    ]
+   }
+  },
+  {
+   "why": "a line that is no product, with its own price",
+   "lines": [
+    {
+     "name": "Lantern",
+     "qty": 1,
+     "productId": "P1",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    },
+    {
+     "name": "Mystery",
+     "qty": 2,
+     "productId": null,
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 2,
+     "unitPrice": 10
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 29.1,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "a price of 0 typed on the product is a price",
+   "lines": [
+    {
+     "name": "Gift",
+     "qty": 1,
+     "productId": "P5",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 0,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "a price of 0 on the line is a price",
+   "lines": [
+    {
+     "name": "Vase",
+     "qty": 1,
+     "productId": "P3",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1,
+     "unitPrice": 0
+    }
+   ],
+   "payload": {},
+   "want": {
+    "price": 0,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "no line has a price, the order says what was paid",
+   "lines": [
+    {
+     "name": "Vase",
+     "qty": 1,
+     "productId": "P3",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {
+    "paidTotal": 99.5
+   },
+   "want": {
+    "price": 99.5,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "some lines have none, the order says what was paid",
+   "lines": [
+    {
+     "name": "Dragon",
+     "qty": 1,
+     "productId": "P2",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1,
+     "unitPrice": 45
+    },
+    {
+     "name": "Vase",
+     "qty": 1,
+     "productId": "P3",
+     "onShelf": 0,
+     "fromShelf": 0,
+     "toPrint": 1
+    }
+   ],
+   "payload": {
+    "paidTotal": 60
+   },
+   "want": {
+    "price": 60,
+    "unpriced": []
+   }
+  },
+  {
+   "why": "an empty basket",
+   "lines": [],
+   "payload": {},
+   "want": {
+    "price": null,
+    "unpriced": []
+   }
+  }
+ ]
+}

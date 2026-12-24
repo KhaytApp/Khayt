@@ -336,13 +336,54 @@
     return Number.isFinite(said) && said >= 0 ? +said.toFixed(2) : null;
   }
 
+  /**
+   * What this order is asked for, WHOLE or not at all: `{ price, unpriced }`.
+   *
+   * A basket was priced at whatever could be priced: an unmatched line, or a product with neither a price
+   * nor figures, was sold inside the other lines' total, or at 0 (Dev Hub, Dec 24). And the cost it fell
+   * back to was only that of the pieces still to print, without the labour a product carries once.
+   *
+   * In order: every line at its price (its own, else its product's published or typed one); else the
+   * order's own `paidTotal`; else each line without a price at its product's cost for EVERY piece, labour,
+   * packaging and components in it, through `priceOf(cost)` (the host's margin). A line nothing can price
+   * (no product, or a printed part with neither weight nor print time) leaves `price` null, and `unpriced`
+   * holds the places of those lines.
+   */
+  function askingPrice(reading, payload, book, priceOf) {
+    const W = sibling('KhaytWebstoreOrder', './webstore-order.js');
+    const F = sibling('KhaytPartFromPrintFile', './part-from-print-file.js');
+    const M = sibling('KhaytOrderMoney', './order-money.js');
+    const b = book || {};
+    const lines = (reading && Array.isArray(reading.lines)) ? reading.lines : [];
+    const said = num((payload || {}).paidTotal, NaN);
+    const paid = Number.isFinite(said) && said >= 0 ? +said.toFixed(2) : null;
+    const anyPaid = lines.some((l) => l && typeof l.unitPrice === 'number');
+    if (!anyPaid && paid !== null) return { price: paid, unpriced: [] };
+    const rows = W.linePrices(lines.map((l) => ({
+      qty: l.qty, productId: l.productId || null,
+      ...(typeof l.unitPrice === 'number' ? { unitPrice: l.unitPrice } : {}),
+    })), { products: b.products || [], settings: b.settings || {} }).lines;
+    if (paid !== null && rows.some((r) => r.unit === null)) return { price: paid, unpriced: [] };
+    const unpriced = [];
+    let total = 0;
+    rows.forEach((row, i) => {
+      if (row.unit !== null) { total += row.total; return; }
+      const job = build({ lines: [lines[i]], allFromShelf: true }, b, 'ASK');
+      const bare = !job.parts.length || (F && F.bareMarked(job.parts).some((x) => x && x.uncosted));
+      const cost = bare ? 0 : M.jobCost(job);
+      const price = cost > 0 && typeof priceOf === 'function' ? num(priceOf(cost), 0) : 0;
+      if (price > 0) total += price; else unpriced.push(i);
+    });
+    return rows.length && !unpriced.length ? { price: +total.toFixed(2), unpriced } : { price: null, unpriced };
+  }
+
   /** The lines on a job that still want a product. */
   function unmatched(order) {
     const lines = order && Array.isArray(order.storeLines) ? order.storeLines : [];
     return lines.map((l, index) => ({ index, line: l })).filter((x) => x.line && !x.line.productId);
   }
 
-  const api = { NOT_MATCHED, unmatchedNote, productLine, productParts, summary, linesOf, build, apply, assignLine, unmatched, orderPrice };
+  const api = { NOT_MATCHED, unmatchedNote, productLine, productParts, summary, linesOf, build, apply, assignLine, unmatched, orderPrice, askingPrice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytStoreOrderJob = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

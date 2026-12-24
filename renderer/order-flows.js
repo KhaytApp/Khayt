@@ -3757,6 +3757,8 @@ function openEditHistoryModal(orderId) {
 async function splitOrderAcrossMachines(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order || !order.parts || order.parts.length < 2) return;
+  // Each part gets an invoice number and a share of the price: there must be one.
+  if (typeof refuseWithoutPrice === 'function' && refuseWithoutPrice(order)) return;
 
   const machineOptions = `<option value="">${escapeHtml(t('mach.unassigned'))}</option>` +
     activeMachines().map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
