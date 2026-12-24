@@ -26,9 +26,46 @@ struct DesignSmallFixesTests {
         #expect(!ShopSetup.zatcaReading(off))
         #expect(ShopSetup.withZatcaSaid(off) == off)
         #expect(ShopSetup.withZatcaSaid([:]).isEmpty, "nothing is known, so no code is printed")
+        let counters: [String: JSONValue] = ["invNumNext": .number(4)]
+        #expect(ShopSetup.withZatcaSaid(counters) == counters, "the counters alone are not the shop's settings")
+        let lost: [String: JSONValue] = ["currency": .string("SAR"), "settingsLostAt": .string("2026-12-01T00:00:00Z")]
+        #expect(ShopSetup.withZatcaSaid(lost) == lost)
         for (file, uses) in [("SettingsWindow.swift", "ShopSetup.zatcaReading("), ("Invoice.swift", "ShopSetup.withZatcaSaid("),
                              ("Shop+OrderTools.swift", "ShopSetup.withZatcaSaid(")] {
             #expect(try InvoiceBlockTests.source(file).contains(uses), Comment(rawValue: file))
+        }
+    }
+
+    @Test("an invoice issued without the ZATCA code stays without it, and a shop with no VAT gets none")
+    func codeAsIssued() {
+        let on: [String: JSONValue] = ["enableZatca": .bool(true)]
+        let bare: JSONValue = .object(["id": .string("A")])
+        let without: JSONValue = .object(["id": .string("B"), "invoiceTax": .object(["ownWords": .bool(true)])])
+        #expect(ShopSetup.printsZatca(order: bare, settings: on, taxPercent: 15))
+        #expect(!ShopSetup.printsZatca(order: bare, settings: on, taxPercent: 0), "no VAT, no code, whatever the switch says")
+        #expect(!ShopSetup.printsZatca(order: bare, settings: ["enableZatca": .bool(false)], taxPercent: 15))
+        #expect(!ShopSetup.printsZatca(order: without, settings: on, taxPercent: 15), "issued before the switch went on")
+    }
+
+    @Test("an older book's next invoice is issued with the code, and the book then holds the switch")
+    func issuedWithTheCode() async throws {
+        let engine = try KhaytEngine()
+        let settings: [String: JSONValue] = [
+            "currency": .string("SAR"), "enableVat": .bool(true), "vatRate": .number(15),
+            "bizEn": .string("A shop"), "vat": .string("300000000000003")]
+        let quote: JSONValue = .object(["id": .string("QUO-2026-0003"), "status": .string("pending"),
+                                        "quoteAcceptedAt": .string("2026-09-02"), "price": .number(115)])
+        for (given, words) in [(settings, true), (ShopSetup.withZatcaSaid(settings), false)] {
+            let out = try await engine.ensureInvoiceNumber(order: quote, settings: given, year: 2026)
+            #expect(out.number != nil)
+            guard case .object(let o) = out.order, case .object(let stamp)? = o["invoiceTax"],
+                  case .object(let after) = out.settings else { Issue.record("no stamp"); return }
+            #expect((stamp["ownWords"] == .bool(true)) == words)
+            #expect((after["enableZatca"] == .bool(true)) == !words)
+        }
+        for file in ["Shop+Jobs.swift", "Shop+NumberOnArrival.swift", "Shop+Catalogue.swift", "Shop+Money.swift",
+                     "OnlineOrders.swift", "RecurringOrders.swift", "LanServer.swift"] {
+            #expect(try InvoiceBlockTests.source(file).contains("ShopSetup.withZatcaSaid("), Comment(rawValue: file))
         }
     }
 

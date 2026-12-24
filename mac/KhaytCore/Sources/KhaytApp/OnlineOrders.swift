@@ -498,7 +498,7 @@ extension Shop {
         }
 
         let out = try await engine.newOrder(
-            input, orders: orders, settings: settings(root), now: now,
+            input, orders: orders, settings: ShopSetup.withZatcaSaid(settings(root)), now: now,
             tokens: (tracking: randomBytes(16), quoteApproval: randomBytes(16)),
             consumables: rows(root, "consumables"), clients: rows(root, "clients"))
         guard case .object(var record) = out.order,

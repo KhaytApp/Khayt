@@ -35,7 +35,7 @@ enum RecurringOrders {
         // A tracking token per job the rule could make (one per customer at
         // most), so each repeat order gets its own and not the template's.
         let out = try await engine.recurringOrders(clients: clients, orders: orders,
-                                                   settings: settings, now: now,
+                                                   settings: ShopSetup.withZatcaSaid(settings), now: now,
                                                    trackingTokens: clients.map { _ in Shop.randomBytes(16) })
 
         // Stamp what changed and only that: the jobs the rule made, and the

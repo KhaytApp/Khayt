@@ -818,7 +818,7 @@ extension Shop {
                 // The shelf the product's components are costed from — the
                 // catalogue prices them, so the job has to.
                 let out = try await engine.newOrder(
-                    input, orders: orders, settings: Self.settings(root), now: Date(),
+                    input, orders: orders, settings: ShopSetup.withZatcaSaid(Self.settings(root)), now: Date(),
                     tokens: (tracking: Self.randomBytes(16), quoteApproval: Self.randomBytes(16)),
                     consumables: Self.rows(root, "consumables"), clients: Self.rows(root, "clients"))
 

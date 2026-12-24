@@ -51,7 +51,12 @@ enum Invoice {
         let row = shop.orderRow(job.id) ?? .object([:])
         let live = ShopSetup.withZatcaSaid(shop.settingsDict)
         let issued = proforma ? nil : InvoiceTaxStamp.issuedSettings(order: row, settings: live)
-        let drawn = issued ?? live
+        var drawn = issued ?? live
+        let percent = await shop.taxPercent(settings: drawn)
+        if drawn["enableZatca"] == .bool(true),
+           !ShopSetup.printsZatca(order: row, settings: drawn, taxPercent: percent, proforma: proforma) {
+            drawn["enableZatca"] = .bool(false)
+        }
         // The tax split, by the rule the invoice is drawn with. A shop with no
         // tax registration has nothing to split: the whole price is what it
         // keeps, and the document prints no tax line.
@@ -85,7 +90,7 @@ enum Invoice {
             price: job.price,
             subtotal: money?.subtotal ?? job.price,
             taxTotal: money?.taxTotal ?? 0,
-            vatRate: await shop.taxPercent(settings: drawn),
+            vatRate: percent,
             timestamp: stamp,
             proforma: proforma,
             milestone: proforma ? milestone : nil)
