@@ -62,8 +62,9 @@ final class PriceToSetTests: XCTestCase {
         XCTAssertEqual(card.components(separatedBy: "customerLink(token:").count - 1, 1)
         XCTAssertTrue(card.contains("if canShare, let link = api.customerLink(token: token) {"))
         let page = try String(contentsOf: views.appending(path: "OrderDetailPage.swift"), encoding: .utf8)
-        XCTAssertEqual(page.components(separatedBy: "PortalCard(token: token, canShare: hasPrice,").count,
+        XCTAssertEqual(page.components(separatedBy: "PortalCard(token: token, canShare: mayShareLink,").count,
                        page.components(separatedBy: "PortalCard(").count)
+        XCTAssertTrue(page.contains("private var mayShareLink: Bool { hasPrice && "), "the price first, then the store's say")
         let load = try XCTUnwrap(page.range(of: "private func loadPayment() async {"))
         let read = try XCTUnwrap(page.range(of: "priceNeeded = api.priceNeeded(", range: load.upperBound..<page.endIndex))
         XCTAssertFalse(page[load.upperBound..<read.lowerBound].contains("await"), "read before anything waits")
