@@ -23,4 +23,29 @@ struct StorePaymentAnswerVectorTests {
             #expect(Set(want.keys) == Set(StorePaymentAnswer.Act.allCases.map(\.rawValue) + ["state"]), "\(V.str(c["why"]))")
         }
     }
+
+    @Test("it wasn't paid: only the mark goes, and only while it waits")
+    func notPaid() {
+        let job: [String: JSONValue] = ["id": .string("J1"), "status": .string("pending"), "price": .number(120),
+                                        "paidAmount": .number(0), "storePaymentState": .string("paid"), "notes": .string("n")]
+        let marks: [[String: JSONValue]] = [
+            ["storePaidUnknown": .bool(true), "storePaidAt": .string("2026-12-24T09:00:00.000Z")],
+            ["storePaidUnknown": .bool(true), "storePaidReserved": .bool(true), "storePaidAt": .string("2026-12-24T09:00:00.000Z")],
+        ]
+        for mark in marks {
+            let marked = job.merging(mark) { $1 }
+            #expect(StorePaymentAnswer.paidWaits(marked))
+            #expect(StorePaymentAnswer.notPaid(marked) == job)
+            // Answered, or closed, already: the job as it was, the mark with it.
+            let closed: [[String: JSONValue]] = [["paidAmount": .number(50)], ["voidedAt": .string("2026-12-24")],
+                                                 ["creditedAt": .string("2026-12-24")], ["status": .string("cancelled")],
+                                                 ["status": .string("split")], ["storePaidUnknown": .bool(false)]]
+            for change in closed {
+                let other = marked.merging(change) { $1 }
+                #expect(StorePaymentAnswer.notPaid(other) == other, "\(change)")
+            }
+        }
+        #expect(StorePaymentAnswer.notPaid(job) == job)
+        #expect(StorePaymentAnswer.notPaid([:]).isEmpty)
+    }
 }
