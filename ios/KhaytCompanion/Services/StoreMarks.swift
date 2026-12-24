@@ -75,9 +75,25 @@ extension KhaytAPIClient {
     }
 
     /// Before a message typed for WhatsApp goes out: only one that names the
-    /// job's price asks for anything.
+    /// job's price, written as the phone writes it, asks for anything. A text
+    /// typed by hand that names only what is left to pay, or "115" where the
+    /// price is "115.00", goes out without a question: accepted (Dev Hub, Dec 24).
     func storeGate(orderId: String, message: String) async -> StoreGate {
-        guard let price = values(orderId)?["price"], !price.isEmpty, message.contains(price) else { return .allow }
+        guard let price = values(orderId)?["price"], Self.names(message, figure: price) else { return .allow }
         return await storeGate(orderId: orderId, act: .reminder)
+    }
+
+    /// Is `figure` in the text as a figure of its own? "5.00" is not in "115.00"
+    /// or "1,005.00", nor in "5.005".
+    static func names(_ text: String, figure: String) -> Bool {
+        guard !figure.isEmpty else { return false }
+        var from = text.startIndex
+        while let hit = text.range(of: figure, range: from..<text.endIndex) {
+            let before = hit.lowerBound > text.startIndex ? text[text.index(before: hit.lowerBound)] : " "
+            let after = hit.upperBound < text.endIndex ? text[hit.upperBound] : " "
+            if !before.isNumber, !".,٫٬".contains(before), !after.isNumber { return true }
+            from = text.index(after: hit.lowerBound)
+        }
+        return false
     }
 }

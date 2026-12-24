@@ -76,6 +76,17 @@ final class StoreMarksTests: XCTestCase {
         guard case .ask = await api.storeGate(orderId: "J-1", message: "Ready. Total \(price) SAR") else { return XCTFail("asks") }
     }
 
+    /// "Your order is ready" with another figure in it is not refused.
+    func testThePriceIsFoundOnlyAsAFigureOfItsOwn() {
+        for text in ["Total 5.00 SAR", "5.00", "(5.00)", "Pay 5.00.", "115.00 before, now 5.00", "المبلغ 5.00 ريال"] {
+            XCTAssertTrue(KhaytAPIClient.names(text, figure: "5.00"), text)
+        }
+        for text in ["115.00", "1,005.00", "1.5.00", "0,5.00", "5.005", "5", "Your order is ready", ""] {
+            XCTAssertFalse(KhaytAPIClient.names(text, figure: "5.00"), text)
+        }
+        XCTAssertFalse(KhaytAPIClient.names("Ready", figure: ""))
+    }
+
     func testARecordedPaymentOrAnOrdinaryJobIsLeftAlone() async throws {
         for order in [job([:]), job(["storePaymentState": .string("partly_paid"), "paidAmount": .number(40)])] {
             let api = try api(order)
