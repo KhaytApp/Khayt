@@ -1,0 +1,1 @@
+- **iPhone and Mac: what is left after a payment and the change to give, ready for the apps to use.** A counting help: neither the cash received nor the change is saved. No screen uses it yet.

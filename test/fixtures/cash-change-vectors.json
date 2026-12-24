@@ -1,0 +1,279 @@
+{
+ "about": "Left after a payment and the change to give (Dev Hub, Dec 24 2026). A counting help: nothing here is saved, and it never decides what is recorded. In: owed (what the job still owes before this payment, from the shared money rule), payment (This payment), received (cash handed over; null = not typed), places (the job currency's decimals: 0, 2 or 3). All in the job's currency, each turned into whole minor units first by the shared rule (lib/currencies.js toMinor: round half away from zero of |amount| x 10^places on the double, so 1.005 at 2 places is 100), and worked out in those. Out: left = owed less payment, never below 0; over = payment above what is owed (what happens to it is the existing overpaid rule's); change = received less payment, null when nothing was typed or it is short; short = payment less received when the cash is not enough, else 0. A negative figure or one that is no number: all four null. REFUND: money goes out, so there is no received and no change, and what is owed after it is the refund rule's: all four null.",
+ "cases": [
+  {
+   "name": "part payment, more cash than it",
+   "owed": 60,
+   "payment": 40,
+   "received": 50,
+   "places": 2,
+   "want": {
+    "left": 20,
+    "over": 0,
+    "change": 10,
+    "short": 0
+   }
+  },
+  {
+   "name": "paid in full from a bigger note",
+   "owed": 60,
+   "payment": 60,
+   "received": 100,
+   "places": 2,
+   "want": {
+    "left": 0,
+    "over": 0,
+    "change": 40,
+    "short": 0
+   }
+  },
+  {
+   "name": "exact cash: change is zero, not empty",
+   "owed": 60,
+   "payment": 60,
+   "received": 60,
+   "places": 2,
+   "want": {
+    "left": 0,
+    "over": 0,
+    "change": 0,
+    "short": 0
+   }
+  },
+  {
+   "name": "received not typed",
+   "owed": 60,
+   "payment": 40,
+   "received": null,
+   "places": 2,
+   "want": {
+    "left": 20,
+    "over": 0,
+    "change": null,
+    "short": 0
+   }
+  },
+  {
+   "name": "received is zero: all of it short",
+   "owed": 60,
+   "payment": 40,
+   "received": 0,
+   "places": 2,
+   "want": {
+    "left": 20,
+    "over": 0,
+    "change": null,
+    "short": 40
+   }
+  },
+  {
+   "name": "not enough cash",
+   "owed": 60,
+   "payment": 40,
+   "received": 30,
+   "places": 2,
+   "want": {
+    "left": 20,
+    "over": 0,
+    "change": null,
+    "short": 10
+   }
+  },
+  {
+   "name": "overpaying: over is said, change counts from the payment",
+   "owed": 60,
+   "payment": 80,
+   "received": 100,
+   "places": 2,
+   "want": {
+    "left": 0,
+    "over": 20,
+    "change": 20,
+    "short": 0
+   }
+  },
+  {
+   "name": "nothing owed any more",
+   "owed": 0,
+   "payment": 10,
+   "received": 10,
+   "places": 2,
+   "want": {
+    "left": 0,
+    "over": 10,
+    "change": 0,
+    "short": 0
+   }
+  },
+  {
+   "name": "payment zero: all cash goes back",
+   "owed": 60,
+   "payment": 0,
+   "received": 50,
+   "places": 2,
+   "want": {
+    "left": 60,
+    "over": 0,
+    "change": 50,
+    "short": 0
+   }
+  },
+  {
+   "name": "all zero",
+   "owed": 0,
+   "payment": 0,
+   "received": 0,
+   "places": 2,
+   "want": {
+    "left": 0,
+    "over": 0,
+    "change": 0,
+    "short": 0
+   }
+  },
+  {
+   "name": "two places without float dust",
+   "owed": 0.3,
+   "payment": 0.1,
+   "received": 0.3,
+   "places": 2,
+   "want": {
+    "left": 0.2,
+    "over": 0,
+    "change": 0.2,
+    "short": 0
+   }
+  },
+  {
+   "name": "a cent short is short",
+   "owed": 19.99,
+   "payment": 19.99,
+   "received": 19.98,
+   "places": 2,
+   "want": {
+    "left": 0,
+    "over": 0,
+    "change": null,
+    "short": 0.01
+   }
+  },
+  {
+   "name": "yen, no decimals",
+   "owed": 2151,
+   "payment": 2000,
+   "received": 5000,
+   "places": 0,
+   "want": {
+    "left": 151,
+    "over": 0,
+    "change": 3000,
+    "short": 0
+   }
+  },
+  {
+   "name": "yen: a figure with decimals is rounded first",
+   "owed": 2150.6,
+   "payment": 2151,
+   "received": 3000,
+   "places": 0,
+   "want": {
+    "left": 0,
+    "over": 0,
+    "change": 849,
+    "short": 0
+   }
+  },
+  {
+   "name": "Kuwaiti dinar, three decimals",
+   "owed": 12.345,
+   "payment": 10,
+   "received": 20,
+   "places": 3,
+   "want": {
+    "left": 2.345,
+    "over": 0,
+    "change": 10,
+    "short": 0
+   }
+  },
+  {
+   "name": "Kuwaiti dinar: one fils left",
+   "owed": 1.001,
+   "payment": 1,
+   "received": 1,
+   "places": 3,
+   "want": {
+    "left": 0.001,
+    "over": 0,
+    "change": 0,
+    "short": 0
+   }
+  },
+  {
+   "name": "Kuwaiti dinar: change in fils",
+   "owed": 0.875,
+   "payment": 0.875,
+   "received": 1,
+   "places": 3,
+   "want": {
+    "left": 0,
+    "over": 0,
+    "change": 0.125,
+    "short": 0
+   }
+  },
+  {
+   "name": "a half in the last place, as toMinor has it: 1.005 is 1.00",
+   "owed": 1.005,
+   "payment": 1,
+   "received": 2,
+   "places": 2,
+   "want": {
+    "left": 0,
+    "over": 0,
+    "change": 1,
+    "short": 0
+   }
+  },
+  {
+   "name": "negative received",
+   "owed": 60,
+   "payment": 40,
+   "received": -5,
+   "places": 2,
+   "want": {
+    "left": null,
+    "over": null,
+    "change": null,
+    "short": null
+   }
+  },
+  {
+   "name": "payment that is no number",
+   "owed": 60,
+   "payment": "abc",
+   "received": 50,
+   "places": 2,
+   "want": {
+    "left": null,
+    "over": null,
+    "change": null,
+    "short": null
+   }
+  },
+  {
+   "name": "a refund has no change",
+   "owed": 60,
+   "payment": 40,
+   "received": 50,
+   "places": 2,
+   "refund": true,
+   "want": {
+    "left": null,
+    "over": null,
+    "change": null,
+    "short": null
+   }
+  }
+ ]
+}
