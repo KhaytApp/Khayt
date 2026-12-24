@@ -1,5 +1,5 @@
 {
-  "about": "When a computer answers a phone's relayed command (lib/main/cloud-printer-relay.js whenToAnswer): 'now'; 'later', a failure held so that a computer beside the printer can report its success first (waits: how long, failureWait); 'never', another computer's to give. heardAgo: ms since the printer last answered THIS computer, null when it never did. ok: the command's own answer. The command itself is always run at once.",
+  "about": "When a computer answers a phone's relayed command (lib/main/cloud-printer-relay.js whenToAnswer): 'now'; 'later', a failure held so that a computer beside the printer can report its success first (waits: how long, failureWait); 'never', another computer's to give. heardAgo: ms since the printer last answered THIS computer, null when it never did. ok: the command's own answer. The command itself is always run at once. unsure: the command was refused without a current reading of the printer.",
   "cases": [
     {
       "name": "a stop this computer could not deliver, to a printer it hears",
@@ -70,6 +70,30 @@
       "ok": true,
       "heardAgo": null,
       "answer": "now"
+    },
+    {
+      "name": "a start refused because the printer can't be seen from here: held, for a computer that can see it may send it",
+      "kind": "send",
+      "ok": false,
+      "heardAgo": null,
+      "unsure": true,
+      "answer": "later"
+    },
+    {
+      "name": "the same, last heard a little while ago",
+      "kind": "send",
+      "ok": false,
+      "heardAgo": 100000,
+      "unsure": true,
+      "answer": "later"
+    },
+    {
+      "name": "a Stop the printer did not answer, for a send this computer did not take",
+      "kind": "control",
+      "ok": false,
+      "heardAgo": 100000,
+      "unsure": true,
+      "answer": "later"
     }
   ],
   "waits": [

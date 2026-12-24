@@ -128,6 +128,34 @@
       else bands.push({ state, z0: bBot, z1: bTop });
     }
 
+    // A slice is about a layer high: put each boundary where the new colour's faces really begin.
+    // `seen` apart from the height: a face that starts exactly on the slice's edge is one seen, not none.
+    const lowest = bands.map((b) => b.z0), seen = bands.map(() => false);
+    const strays = [];
+    const zOf = (f) => { const o = f * 9; return [positions[o + 2], positions[o + 5], positions[o + 8]]; };
+    const stateOf = (f) => (faceState[f] === 0 ? baseState : faceState[f]);
+    for (let f = 0; f < faceCount; f++) {
+      const lo = Math.min(...zOf(f)), state = stateOf(f);
+      bands.forEach((b, i) => {
+        if (!i || b.state !== state || Math.abs(lo - b.z0) > binH) return;
+        lowest[i] = seen[i] ? Math.min(lowest[i], lo) : lo;
+        seen[i] = true;
+      });
+    }
+    bands.forEach((b, i) => { if (i) bands[i - 1].z1 = b.z0 = lowest[i]; });
+    // Colour outside its own bands (up to a tenth of a model may be): its spool can be off the head by then.
+    for (let f = 0; f < faceCount; f++) {
+      const z = zOf(f), lo = Math.min(...z), hi = Math.max(...z), state = stateOf(f);
+      for (const b of bands) {
+        if (b.state === state) continue;
+        const from = Math.max(lo, b.z0), to = Math.min(hi, b.z1);
+        // Half a slice over the edge is the same layer.
+        if (from > to || (to - from <= binH / 2 && (from - b.z0 <= binH / 2 || b.z1 - to <= binH / 2))) continue;
+        const near = strays.find((s) => s.state === state && from <= s.z1 + binH && to >= s.z0 - binH);
+        if (near) { near.z0 = Math.min(near.z0, from); near.z1 = Math.max(near.z1, to); } else strays.push({ state, z0: from, z1: to });
+      }
+    }
+
     const changeHeights = bands.slice(1).map((b) => b.z0);
     const colorCount = new Set(bands.map((b) => b.state)).size;
     // Count what the swap PLANNER will actually emit, by mirroring its assignment exactly
@@ -162,6 +190,7 @@
       changeHeights,
       colorCount,
       manualSwaps,
+      strays,
       purity,
       reason: bands.length <= 1
         ? 'single colour — no swaps needed'
@@ -269,7 +298,8 @@
           + `${named(plans[differing].name, differing)} at ${at(plans[differing].plan)} mm) — pick one plate in the converter's plate list and convert it on its own to use swaps`,
       };
     }
-    return first;
+    // One plan for all plates, so what strays on any of them counts.
+    return Object.assign({}, first, { strays: [].concat(...plans.map((p) => p.plan.strays || [])) });
   }
 
   const api = { detectColorBands, detectColorBandsForMesh, printGroups, flattenGroup, HEADS };

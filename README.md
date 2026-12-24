@@ -288,10 +288,10 @@ Full privacy policy: [privacy.html](./privacy.html)
 ## Saudi tax invoices (ZATCA)
 
 ### Phase 1
-Every invoice includes a TLV-encoded base64 QR code with seller name, VAT number, timestamp, total, and VAT amount. Turn it on in **Settings → Invoices & Payments → ZATCA-compliant invoices**, with your VAT number filled in.
+With **ZATCA-compliant invoices (Saudi Arabia)** on, invoices carry a TLV-encoded base64 QR code with seller name, VAT number, timestamp, total, and VAT amount. Turn it on in **Settings → Invoices & Payments → Invoice Defaults**, and add your VAT number in **Settings → Pricing & Tax → Tax & Registration**.
 
 ### Phase 2
-Not supported yet. Khayt does not send invoices to ZATCA.
+Not supported yet. Khayt's invoices don't meet ZATCA's Phase 2 rules, so don't rely on Khayt to report invoices to ZATCA.
 
 ---
 

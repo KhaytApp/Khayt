@@ -2065,6 +2065,7 @@
 "reversal.busy" = "Telefon Mac ile eşitleniyor. Birazdan yeniden deneyin. Hiçbir şey değişmedi.";
 "reversal.undo_failed" = "Mac bunu almadı ve bu telefon işi eski haline getiremedi. Henüz hiçbir şey paylaşmayın: işi yenileyin ve Mac’te kontrol edin.";
 "reversal.walk_in" = "Gelen müşteri";
+"reversal.credit.not_numbered" = "Bu alacak dekontunun henüz numarası yok ve telefon şu anda numara veremedi, bu yüzden gösterilmiyor. Bu sayfayı kapatıp yeniden açın.";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Atölyenin Vault'unu görmek için Khayt Cloud'da oturum açın.";

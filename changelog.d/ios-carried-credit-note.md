@@ -1,0 +1,1 @@
+- iPhone: a credit note carried over from a split job keeps its currency from its first print, and is not printed when it can't be given its number.

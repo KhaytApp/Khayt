@@ -247,10 +247,14 @@ extension BookWriter {
             // reprint follows the shop's switch, as a note from before the mark.
             var written = out.order
             var note = out.note
-            if snapshot != nil, BookReader.settingsLoaded(live),
+            // Its decimals (`digits`) and its currency's code (`currency`) are
+            // kept with it too, for the same reason.
+            if let context, snapshot != nil,
                case .object(var job) = out.order, case .array(var list)? = job["creditNotes"],
                case .object(var made)? = list.last, case .object(var kept)? = made["issued"] {
-                kept["zatcaQr"] = .string(zatca && tax != nil ? "1" : "0")
+                kept["digits"] = .string(String(context.places))
+                if !context.code.isEmpty { kept["currency"] = .string(context.code) }
+                if BookReader.settingsLoaded(live) { kept["zatcaQr"] = .string(zatca && tax != nil ? "1" : "0") }
                 made["issued"] = .object(kept)
                 list[list.count - 1] = .object(made)
                 job["creditNotes"] = .array(list)
@@ -394,7 +398,10 @@ extension BookReader {
         // The seller the note KEPT at issue, else the invoice's as issued.
         var kept: [String: JSONValue] = [:]
         var hasSnapshot = false
-        if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k; hasSnapshot = true }
+        if case .object(let n) = note, case .object(let k)? = n["issued"] {
+            kept = k
+            hasSnapshot = Self.keptMoreThanCurrency(k)
+        }
         let seller = Self.text(kept["shopName"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.shopName
         let vatNumber = Self.text(kept["vatNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.vatNumber
         // Whether the note was issued with its ZATCA QR (`zatcaQr`): a
@@ -409,11 +416,23 @@ extension BookReader {
         // when a tag cannot be filled.
         let ask = CreditNoteFactsAsk(sellerName: seller, vatNumber: vatNumber, qrSettings: qrSettings,
                                      noQr: kept["zatcaQr"] == .string("0"))
+        // The shared paper reads the amount's places off the JOB's currency; a
+        // job billed in its customer's says none, and 2.345 dinars would print
+        // 2.350. So a note that kept its decimals is drawn with that currency
+        // on the job. A note without them prints as it was given.
+        var billed = order
+        // The code it kept, else (a note from before the code was) today's, if
+        // that is still the currency its symbol says.
+        if kept["digits"] != nil, (Self.text(order["currency"]) ?? "").isEmpty {
+            let code = Self.text(kept["currency"]) ?? (Self.text(kept["currencySymbol"]) == c.symbol ? c.code : "")
+            if !code.isEmpty { billed["currency"] = .string(code) }
+        }
         guard var doc = try? await engine.creditNoteHtml(
-            order: row, note: note, settings: c.settings, language: language,
-            shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
+            order: .object(billed), note: note, settings: c.settings, language: language,
+            shopName: c.shopName, currencySymbol: c.legacySymbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
             clientName: hasSnapshot ? c.clientName : c.legacyClientName, clientSub: c.clientSub, today: Self.noteDay(note),
-            tax: c.tax, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
+            tax: c.tax, digits: Self.keptDigits(kept),
+            vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
             return .refused(.failed)
         }
         if doc.html.contains(CreditNotePrint.qrMarker) {
@@ -449,6 +468,21 @@ extension BookReader {
     /// reverses AS ISSUED (the Mac's `CreditNoteContext`, plus #3119's seller
     /// and tax): what it is printed with, and — on the day it is issued —
     /// what is frozen onto it (`snapshot`, `note.issued`).
+    /// A carried note keeps only its currency at its first print
+    /// (`keepCurrency`): the rest of its paper is still as for a note that
+    /// kept nothing.
+    nonisolated static func keptMoreThanCurrency(_ issued: [String: JSONValue]) -> Bool {
+        issued.keys.contains { !["currencySymbol", "currency", "digits"].contains($0) }
+    }
+
+    /// The decimals a note was issued with (`issued.digits`, "0" to "4"). None
+    /// kept: two, as every paper before Dec 24 was printed, so a reprint of
+    /// one stays the paper the customer has (Dev Hub, Dec 24).
+    nonisolated static func keptDigits(_ issued: [String: JSONValue]) -> Int {
+        guard case .string(let s)? = issued["digits"], let d = Int(s), (0...4).contains(d) else { return 2 }
+        return d
+    }
+
     struct CreditNoteContext: Sendable {
         var symbol: String, invoiceNumber: String, jobRef: String
         var clientName: String, clientSub: String, project: String, shopName: String
@@ -463,6 +497,15 @@ extension BookReader {
         /// #3137 (the job's `client` text, else the linked client's `name`,
         /// else walk-in), so such a note reprints as it was given.
         var legacyClientName: String
+        /// The symbol a note that kept none was printed with before Dec 24:
+        /// the job's own currency, else the shop's. The shared rule reads a
+        /// kept one first, so this is only for a note without it.
+        var legacySymbol: String
+        /// The decimals of `symbol`'s currency (a dinar's three, a yen's
+        /// none), kept beside it on a note issued now (`issued.digits`).
+        var places = 2
+        /// The code `symbol` stands for.
+        var code = ""
 
         /// `note.issued` as the desktop writes it, less what the shared rule
         /// adds itself (title, second language, invoice date). Plain text:
@@ -490,8 +533,18 @@ extension BookReader {
            let n = try? await engine.documentNumber(order: row, settings: live) {
             invoiceNumber = n
         }
-        let code = text(order["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? text(live["currency"]) ?? ""
-        let symbol = ((try? await engine.currencies()) ?? [:])[code]?.symbol ?? code
+        // The job's own, its customer's, else the shop's: the currency the
+        // sheet showed when the amount was typed.
+        var customers: [JSONValue] = []
+        if case .array(let c)? = store["clients"] { customers = c }
+        // Settings that are the shop's and name no currency are riyals, as the
+        // shared rule reads them; lost ones tell nothing.
+        let code = BookWriter.jobCurrency(order: order, settings: live, clients: customers)
+            ?? (settingsLoaded(live) ? "SAR" : "")
+        let table = (try? await engine.currencies()) ?? [:]
+        let symbol = table[code]?.symbol ?? code
+        let legacyCode = text(order["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? text(live["currency"]) ?? ""
+        let legacySymbol = table[legacyCode]?.symbol ?? legacyCode
         // The customer, as the invoice names them and as the desktop and the
         // Mac freeze it (`Shop.creditNoteClientName`): the linked client's
         // name in the shop's language, else the job's project, else walk-in.
@@ -522,7 +575,8 @@ extension BookReader {
             vatNumber: (text(issued["vat"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             shopAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
             settings: issued, tax: try? await engine.taxProfile(settings: issued),
-            fromStamp: stamp != nil, legacyClientName: legacy)
+            fromStamp: stamp != nil, legacyClientName: legacy, legacySymbol: legacySymbol,
+            places: CurrencyDigits.minor(code), code: code)
     }
 
     /// Settings that are the shop's (`lib/invoice-document.js invoiceTaxOf`'s
@@ -698,10 +752,21 @@ extension KhaytAPIClient {
         guard let reader, holdsBookOnDisk else { return .refused(.missing) }
         // A note carried by a split has no number of its own yet: it takes
         // one at its first print (`CreditNotes.ensure`, #3086).
-        try? await numberCarriedCreditNote(orderId: orderId, noteId: noteId)
+        // One that could not be numbered is not drawn: a paper without its
+        // number would leave the shop, and the next print would say another.
+        do { try await numberCarriedCreditNote(orderId: orderId, noteId: noteId) } catch {
+            return .refused(.creditNotNumbered)
+        }
+        // Whatever kept the number away (a role that may not number, a book
+        // that kept changing): a carried note without one is never drawn.
+        if let store = try? book?.read(), case .array(let rows)? = store["printLog"],
+           let row = rows.first(where: { if case .object(let o) = $0, o["id"] == .string(orderId) { return true }; return false }),
+           Self.carriedWithoutNumber(row, noteId: noteId) { return .refused(.creditNotNumbered) }
         return (try? await reader.creditNotePaper(orderId: orderId, noteId: noteId, language: L10n.contentLanguage))
             ?? .refused(.failed)
     }
+
+    struct CreditNoteNotNumbered: Error {}
 
     /// A carried note (a split's share, with no number) numbered at its first
     /// print, in the same write as the job, by the shared rule.
@@ -721,12 +786,46 @@ extension KhaytAPIClient {
             let out = CreditNotes.ensure(order: rows[at], noteId: noteId, counter: counter,
                                          year: BookWriter.bookYear(now), book: rows)
             guard out.ok, case .object(var job) = out.order, out.order != rows[at] else { return }
+            // Its first print: the currency it says, and its decimals, are kept with its number,
+            // so every app's reprint says the same. When it can't be told, no
+            // number is written either: a numbered note is never asked again.
+            guard let engine = try? await reader?.sharedEngine(),
+                  let c = await BookReader.creditNoteContext(store: store, row: rows[at], engine: engine,
+                                                             language: L10n.contentLanguage),
+                  !c.symbol.isEmpty else { throw CreditNoteNotNumbered() }
+            Self.keepCurrency(c.symbol, code: c.code, digits: c.places, on: noteId, in: &job)
             StoreWriter.stamp(&job)
             rows[at] = .object(job)
             var next = store
             next["printLog"] = .array(rows)
             if try book.swap(from: store, to: next, as: BookEdit(.creditNoteNumber, orderId)) { return }
         }
+    }
+
+    /// `issued.currencySymbol`, `issued.currency` and `issued.digits` on a note that has no other
+    /// currency; the rest of what it kept stays.
+    nonisolated static func keepCurrency(_ symbol: String, code: String, digits: Int, on noteId: String, in job: inout [String: JSONValue]) {
+        guard !symbol.isEmpty, case .array(var notes)? = job["creditNotes"],
+              let at = notes.firstIndex(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false }),
+              case .object(var note) = notes[at] else { return }
+        var issued: [String: JSONValue] = [:]
+        if case .object(let had)? = note["issued"] { issued = had }
+        if case .string(let s)? = issued["currencySymbol"], !s.isEmpty, s != symbol { return }
+        issued["currencySymbol"] = .string(symbol)
+        if issued["digits"] == nil { issued["digits"] = .string(String(digits)) }
+        if issued["currency"] == nil, !code.isEmpty { issued["currency"] = .string(code) }
+        note["issued"] = .object(issued)
+        notes[at] = .object(note)
+        job["creditNotes"] = .array(notes)
+    }
+
+    /// A split's share that has no number yet. A note from before notes were
+    /// numbered isn't carried: it prints CN-<job> as its paper always said.
+    nonisolated static func carriedWithoutNumber(_ order: JSONValue, noteId: String) -> Bool {
+        guard case .object(let o) = order, case .array(let notes)? = o["creditNotes"],
+              case .object(let n)? = notes.first(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false }),
+              n["carried"] == .bool(true) else { return false }
+        return creditNoteHasNoNumber(order, noteId: noteId)
     }
 
     nonisolated static func creditNoteHasNoNumber(_ order: JSONValue, noteId: String) -> Bool {
