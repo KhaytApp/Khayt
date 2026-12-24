@@ -1,0 +1,1 @@
+- iPhone: the Jobs list is in the order to work in: late first, then due today, then next, then jobs without a date. Each row names its machine, and urgent and high priority jobs say so. Jobs on hold are in the list, and a new sort button puts it by machine, customer or newest.
