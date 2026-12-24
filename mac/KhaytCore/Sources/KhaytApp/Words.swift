@@ -3830,7 +3830,6 @@ final class Words {
         "mac.due_this_week": ["en": "Due this week", "ar": "مستحقة هذا الأسبوع"],
         "mac.due_none": ["en": "Nothing due in the next seven days.", "ar": "لا شيء مستحق خلال الأيام السبعة القادمة."],
         "mac.today_chip": ["en": "Today", "ar": "اليوم"],
-        "mac.waiting_customers": ["en": "Waiting on customers", "ar": "بانتظار العملاء"],
         "mac.today_needs_two": ["en": "{n} things need you.", "ar": "أمران يحتاجانك."],
         "mac.today_needs_few": ["en": "{n} things need you.", "ar": "{n} أمور تحتاجك."],
         "mac.no_figures":    ["en": "No figures yet",  "ar": "لا أرقام بعد"],
