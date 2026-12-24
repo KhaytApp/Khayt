@@ -178,6 +178,7 @@
 
   /** Turn auto-sync off (called on lock / sign-out). */
   function stop() {
+    doneNow.clear(); saidNow.clear(); heldBack.clear();
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
     clearResume();
@@ -265,7 +266,8 @@
     // (deps.onSynced), so it can tell a deletion made since from one the cloud already has.
     const startedAt = new Date().toISOString();
     try {
-      let r = await deps.push(deps.buildSnapshot());
+      await keepHeldBack();
+      let r = await deps.push(snapshotToSend());
       if (r && r.conflict) {
         const merged = await pullMerge();
         if (!merged.ok) {
@@ -276,7 +278,7 @@
           setStatus('error', { error: merged.error, refused, code: why });
           return merged;
         }
-        r = await deps.push(deps.buildSnapshot()); // re-push the merged result
+        r = await deps.push(snapshotToSend()); // re-push the merged result
       }
       if (r && r.ok && !r.conflict) {
         // The server now has this version of every record. Noting it per record is
@@ -285,13 +287,15 @@
         // so it neither travels nor churns a fingerprint.
         try {
           if (global.KhaytSync && global.KhaytSync.markSynced) {
-            global.KhaytSync.markSynced(deps.buildSnapshot());
+            global.KhaytSync.markSynced(withoutHeldBack(deps.buildSnapshot()));
           }
         } catch (e) { /* the baseline is an aid to reporting, never a reason to fail a push */ }
-        if (typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
+        if (!heldBack.size && typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
         // A write the cloud took: no deletion stands (cancelled, maybe from the emailed link).
         try { noteAccepted(); } catch (e) { /* a note */ }
-        retryAttempt = 0; setStatus('synced', { rev: r.rev }); return { ok: true, rev: r.rev };
+        if (!heldBack.size) retryAttempt = 0;
+        // Sent, but not everything: said as long as it lasts, with the job's name (heldRecords).
+        setStatus(heldBack.size ? 'held' : 'synced', { rev: r.rev }); return { ok: true, rev: r.rev };
       }
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }
       if (r && r.conflict) { setStatus('conflict'); return { ok: false, error: 'conflict' }; }
@@ -309,8 +313,73 @@
       if (pendingAfter) { pendingAfter = false; scheduleSync(); }
       // A fresh edit (pendingAfter) already re-scheduled a push; otherwise, if
       // this attempt left us offline/errored, queue an automatic backoff retry.
-      else if (statusVal === 'offline' || (statusVal === 'error' && !refused)) scheduleRetry();
+      // So is a record held back until the copy it replaces is kept.
+      else if (statusVal === 'offline' || (statusVal === 'error' && !refused) || statusVal === 'held') scheduleRetry();
     }
+  }
+
+  // Edits from another device this book replaced or deleted (lib/sync.js replacedByOurs, refusedByDelete:
+  // the conflicts with a `key`). `doneNow`: said AND the other copy kept, in memory and across launches where
+  // the host keeps them (deps.told: { has(key), add(keys) }). `saidNow`: said, the copy not kept yet.
+  const doneNow = new Set();
+  const saidNow = new Set();
+  const isEdit = (c) => !!(c && typeof c.key === 'string' && c.key);
+  function alreadyDone(key) {
+    if (doneNow.has(key)) return true;
+    try { return !!(deps.told && deps.told.has(key)); } catch (e) { return false; }
+  }
+  function noteDone(keys) {
+    for (const k of keys) doneNow.add(k);
+    if (keys.length && deps.told) { try { deps.told.add(keys); } catch (e) { /* said again after a relaunch */ } }
+  }
+
+  /* A COPY THAT COULD NOT BE KEPT IS NOT REPLACED YET. Sending this book's record would take the other
+   * device's edit out of the cloud, the last place that holds it. So the record is left out of the send:
+   * the cloud's own copy goes in its place, which sends nothing for it, and the write is tried again before
+   * every send until it lands. "collection:id" → { key, loss, theirs, away }. */
+  const heldBack = new Map();
+  /** What is held back now, as the cloud has it: [{ collection, id, record }]. */
+  function heldRecords() { return [...heldBack.values()].map((h) => ({ collection: h.loss.collection, id: h.loss.recordId, record: h.theirs })); }
+  function snapshotToSend() {
+    const snap = deps.buildSnapshot();
+    if (!heldBack.size) return snap;
+    const out = Object.assign({}, snap);
+    for (const [k, h] of heldBack) {
+      const coll = h.loss.collection;
+      const id = h.loss.recordId;
+      const rows = Array.isArray(out[coll]) ? out[coll] : [];
+      const at = rows.findIndex((x) => x && x.id === id);
+      out[coll] = at === -1 ? rows.concat([h.theirs]) : rows.map((x, i) => (i === at ? h.theirs : x));
+      // A delete made on another device is in the cloud beside that copy: it stays.
+      if (!h.away && Array.isArray(out.tombstones)) out.tombstones = out.tombstones.filter((t) => !(t && t.collection + ':' + t.id === k));
+    }
+    return out;
+  }
+  /** The book without the records held back: the cloud does not have them, so they are not "synced". */
+  function withoutHeldBack(snap) {
+    if (!heldBack.size) return snap;
+    const out = Object.assign({}, snap);
+    for (const h of heldBack.values()) {
+      const coll = h.loss.collection;
+      if (Array.isArray(out[coll])) out[coll] = out[coll].filter((x) => !(x && x.id === h.loss.recordId));
+    }
+    return out;
+  }
+  /** Which of `losses` are on disk: a Set of "collection:id". `out`: the host's own answer, for its counts. */
+  async function writeLosses(losses) {
+    const on = new Set();
+    let answer = null;
+    try { answer = await deps.keepLosses(losses); } catch (e) { answer = null; }
+    if (answer && answer.ok) {
+      if (Array.isArray(answer.rows)) for (const k of answer.rows) on.add(k);
+      else if (!(answer.more > 0)) for (const l of losses) on.add(l.collection + ':' + l.recordId);
+    }
+    return { on, answer };
+  }
+  async function keepHeldBack() {
+    if (!heldBack.size) return;
+    const { on } = await writeLosses([...heldBack.values()].map((h) => h.loss));
+    for (const [k, h] of [...heldBack]) if (on.has(k)) { heldBack.delete(k); noteDone([h.key]); }
   }
 
   /**
@@ -355,24 +424,42 @@
         if (typeof deps.noteReplaced === 'function') { try { deps.noteReplaced(kept.replaced); } catch (e) { /* the envelope is a courtesy */ } }
       }
     }
+    // ONCE PER EDIT: the cloud goes on holding an edit this book's newer copy replaced until this book is
+    // sent, and every round pulls the whole book (a refused send, tried again, would say it each time).
+    if ((merged.conflicts || []).some(isEdit)) merged.conflicts = merged.conflicts.filter((c) => !(isEdit(c) && alreadyDone(c.key)));
+    // Asked anew of what the cloud holds now; one whose copy still cannot be kept is held back again below.
+    heldBack.clear();
     // What the merge took from this book, kept on disk as named losses (sync-conflicts/, the
     // Mac's shape) before anything else is said about it.
     if (merged.conflicts && merged.conflicts.length && typeof deps.keepLosses === 'function' && global.KhaytSync.lossesFromConflicts) {
       const losses = global.KhaytSync.lossesFromConflicts(merged.conflicts, local);
       if (losses.length) {
-        try {
-          const kept = await deps.keepLosses(losses);
-          // More than one merge's file holds: counted, and said (#3071 review d).
-          if (kept && kept.more > 0 && typeof deps.onLossesOverflow === 'function') deps.onLossesOverflow(kept.more);
-        } catch (e) { /* kept best effort; the toast still says it */ }
+        const { on, answer } = await writeLosses(losses);
+        for (const c of merged.conflicts) {
+          if (!isEdit(c)) continue;
+          const k = c.collection + ':' + c.id;
+          c.kept = on.has(k);
+          const loss = losses.find((l) => l.record === c.discarded);
+          // Not written, or past what one file holds: next round. A row the host will never take is sent.
+          if (!c.kept && loss && (!answer || !answer.ok || answer.more > 0)) heldBack.set(k, { key: c.key, loss, theirs: c.discarded, away: c.deletedAway === true });
+        }
+        // More than one merge's file holds: counted, and said (#3071 review d).
+        if (answer && answer.more > 0 && typeof deps.onLossesOverflow === 'function') { try { deps.onLossesOverflow(answer.more); } catch (e) { /* a notice, never a failure */ } }
       }
     }
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it
     // can tell the user; kept as an injected hook so this module stays UI-free.
+    const edits = (merged.conflicts || []).filter(isEdit);
+    if (edits.length) {
+      for (const c of edits) if (heldBack.has(c.collection + ':' + c.id)) c.heldBack = true;
+      merged.conflicts = merged.conflicts.filter((c) => !(isEdit(c) && saidNow.has(c.key)));
+    }
     if (merged.conflicts && merged.conflicts.length && typeof deps.onConflicts === 'function') {
       try { deps.onConflicts(merged.conflicts); } catch (e) { /* surfacing must never break the sync */ }
     }
+    for (const c of edits) saidNow.add(c.key);
+    noteDone(edits.filter((c) => c.kept === true).map((c) => c.key));
     // NOTHING CHANGED, NOTHING WRITTEN (desktop hang plan C, Nov 30). A pull
     // that applied, removed and recorded nothing leaves `local` exactly as it
     // was built, and applying it, reseeding and saving it cost a full save
@@ -423,7 +510,7 @@
   const api = {
     configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, pullMerge, flush,
+    scheduleSync, syncNow, pullMerge, flush, heldRecords,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 

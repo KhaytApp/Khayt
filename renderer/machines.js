@@ -3090,6 +3090,7 @@ function machineWearRate(m) {
     updateMachinesLiveStatus,
     machineRecentHours,
     machineWearRate,
+    _spoolLabel,   // a spool's name in the sync notices (settings.js)
   };
   Object.assign(global, api);
   global.KhaytMachines = api;
