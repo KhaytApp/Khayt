@@ -1,0 +1,1 @@
+- Recalculate no longer prices a job on filament alone when its parts were saved without labour, machine wear, power or failure rates. It uses today's shop rates for the missing ones, and names those parts before you accept. Nothing on the job changes until you do.

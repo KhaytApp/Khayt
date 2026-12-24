@@ -6539,6 +6539,7 @@
   "js.reprice_ms": "An issued proforma asks for more ({issued}) than the new price. Recalculate anyway? The issued proforma stays as it was sent.",
   "js.reprice_ok": "Recalculate",
   "js.reprice_same": "The parts give the same price.",
+  "js.reprice_rates": "Some rates weren’t saved for {parts}, so today’s rates were used.",
   "js.reprice_nothing": "This job has no parts, so there is nothing to recalculate from. The price stays {price}.",
   "js.reprice_uncosted": "Can’t recalculate: there is no cost for {parts}. Edit each of them, check the weight and print time, and save the job. Then recalculate. The price stays {price}.",
   "js.labour_only": "No weight and no print time for {parts}, so this price may be labour only.",

@@ -225,7 +225,10 @@
     return said(p.printWeight) || said(p.printTime) ? withRates(p, opts) : Object.assign({}, p);
   }
 
-  const api = { DEFAULTS, MAX_ELEC_RATE, ratesFor, defaultsFor, shopTariff, withRates, forCopy };
+  /** Is one of the seven rates not said on the part? */
+  const missing = (part) => Object.keys(DEFAULTS).some((key) => numeric((part || {})[key]) === null);
+
+  const api = { DEFAULTS, MAX_ELEC_RATE, ratesFor, defaultsFor, shopTariff, withRates, forCopy, missing };
   Object.assign(global, { KhaytPrintRates: api });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

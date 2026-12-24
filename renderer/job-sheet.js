@@ -616,7 +616,8 @@
      * question is the seen-price question, so the save passes priceSeenOk.
      */
     async function reprice() {
-      const ctx = ctxOf({ priceSeenOk: true, overheadPerHour: typeof shopOverheadPerHour === 'function' ? shopOverheadPerHour() : undefined });
+      // The shelf: a part saved without the shop's rates is costed again with today's.
+      const ctx = ctxOf({ priceSeenOk: true, shelf: { inventory: list('inventory'), consumables: list('consumables') }, overheadPerHour: typeof shopOverheadPerHour === 'function' ? shopOverheadPerHour() : undefined });
       const mk = q('margin').value.trim();
       const req = mk !== '' && Number.isFinite(Number(mk)) ? { marginPct: Number(mk) } : {};
       const trial = JSON.parse(JSON.stringify(order));
@@ -635,7 +636,10 @@
       const was = +order.price || 0;
       const now = +trial.price || 0;
       if (Math.abs(now - was) < 0.005 && order.priceSource !== 'override') { toast(t('js.reprice_same'), 'info'); return; }
-      if (!(await confirmModal(t('js.reprice_q', { was: priceText(was), now: priceText(now), pct: String(dry.marginPct) }), { okText: t('js.reprice_ok') }))) return;
+      // At most three names, then "and 4 more" (Figma 416:231).
+      const names = dry.ratesFilled || [], some = names.slice(0, 3).join(', ');
+      const rates = names.length ? '\n\n' + t('js.reprice_rates', { parts: names.length > 3 ? some + ' ' + t('plib.lh_more', { n: String(names.length - 3) }) : some }) : '';
+      if (!(await confirmModal(t('js.reprice_q', { was: priceText(was), now: priceText(now), pct: String(dry.marginPct) }) + rates, { okText: t('js.reprice_ok') }))) return;
       const r = ED().applyJobEdit(order, { reprice: req }, ctx);
       if (!r.ok) { if (line) { line.textContent = reasonText(r); line.hidden = false; } return; }
       if (r.changed) saveAll();

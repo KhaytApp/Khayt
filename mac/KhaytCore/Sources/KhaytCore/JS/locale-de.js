@@ -6538,6 +6538,7 @@
   "js.reprice_ms": "Eine ausgestellte Proforma fordert mehr ({issued}) als der neue Preis. Trotzdem neu berechnen? Die Proforma bleibt, wie sie verschickt wurde.",
   "js.reprice_ok": "Neu berechnen",
   "js.reprice_same": "Die Teile ergeben denselben Preis.",
+  "js.reprice_rates": "Für {parts} waren nicht alle Sätze gespeichert, daher wurden die heutigen Sätze verwendet.",
   "js.reprice_nothing": "Dieser Auftrag hat keine Teile, es gibt also nichts, woraus neu berechnet werden kann. Der Preis bleibt {price}.",
   "js.reprice_uncosted": "Neu berechnen nicht möglich: Für {parts} gibt es keine Kosten. Bearbeite jedes davon, prüfe Gewicht und Druckzeit und speichere den Auftrag. Berechne danach neu. Der Preis bleibt {price}.",
   "js.labour_only": "Für {parts} fehlen Gewicht und Druckzeit, dieser Preis enthält also vielleicht nur Arbeit.",
