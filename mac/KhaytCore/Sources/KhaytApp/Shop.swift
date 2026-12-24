@@ -293,7 +293,7 @@ final class Shop {
                                        name: Self.plainString(o["project"]))
         }
         // A phone's change that no computer put on the customer's page.
-        + pagesLeft.sorted().compactMap { id -> DashboardFacts.Item? in
+        + (canWrite && cloudRoleCanWrite ? pagesLeft : []).sorted().compactMap { id -> DashboardFacts.Item? in
             guard let job = orders.first(where: { $0.id == id }), PagePublisher.owedByPhone(portalRecord(id) ?? [:]) else { return nil }
             var item = DashboardFacts.Item(severity: "warn", kind: "portal", id: id, name: job.project)
             item.variant = words.callIt("mac.attn_page_old", ["name": .string(job.project.isEmpty ? job.reference : job.project)])
@@ -2871,7 +2871,7 @@ final class Shop {
     @ObservationIgnored var pageWaitsFor: URL?
     /// The look at a page a phone's change moved, 5 minutes on (`lookAfterPhoneWait`).
     @ObservationIgnored var phonePageLook: Task<Void, Never>?
-    /// Pages still showing the old amount that this Mac can't send (`pagesLeftBehind`).
+    /// Pages behind a phone's change that this Mac can't send (`pagesLeftBehind`).
     var pagesLeft: Set<Order.ID> = []
     /// Owed customer messages being sent right now (`drainOwedMessages`), so
     /// two drains never send one twice.

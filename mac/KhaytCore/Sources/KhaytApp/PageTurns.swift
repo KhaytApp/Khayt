@@ -26,7 +26,11 @@ extension Shop {
         if let by, by != me {
             // A start in the future is a clock that was put back.
             if let seen = pageWaits[key], seen <= nowMs {} else { pageWaits[key] = nowMs }
-            if phone, let seen = pageWaits[key] { lookAfterPhoneWait(ms: seen + PagePublisher.phoneWaitMs - nowMs) }
+            if phone, let seen = pageWaits[key] {
+                // Without a shop name this Mac only says it, once every other one has had its turn.
+                let extra = pagesCanBeNamed ? PagePublisher.phoneExtraMs(of: me) : PagePublisher.phoneExtraMs
+                lookAfterPhoneWait(ms: seen + PagePublisher.phoneWaitMs + extra - nowMs)
+            }
         }
         return PagePublisher.mayPublish(by: by, me: me, named: pagesCanBeNamed, seenAt: pageWaits[key], nowMs: nowMs, phone: phone)
     }
@@ -34,18 +38,39 @@ extension Shop {
     /// The look that sends a phone's change once its shorter wait is over: the ordinary one comes every 15
     /// minutes. A page seen later than the first starts another when this one has looked.
     private func lookAfterPhoneWait(ms: Double) {
-        guard phonePageLook == nil, ms > 0, ms <= PagePublisher.phoneWaitMs else { return }
+        guard phonePageLook == nil, ms > 0, ms <= PagePublisher.phoneWaitMs + PagePublisher.phoneExtraMs else { return }
         phonePageLook = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(Int(saturating: ms) + 2000))
             guard !Task.isCancelled else { return }
-            // The ordinary look is at work: after it, never beside it.
-            while self?.portalWatchBusy == true, !Task.isCancelled { try? await Task.sleep(for: .seconds(2)) }
+            // Not while the cloud has asked Khayt to wait (429), and after an ordinary look, never beside it.
+            while !Task.isCancelled, let shop = self,
+                  shop.portalWatchBusy || shop.portalWatchNotBefore.map({ $0 > Date() }) == true {
+                try? await Task.sleep(for: .seconds(shop.portalWatchBusy ? 2 : 30))
+            }
             guard let self, !Task.isCancelled else { return }
             self.phonePageLook = nil
             self.portalWatchBusy = true
             defer { self.portalWatchBusy = false }
             await self.drainPortalRepublish()
         }
+    }
+
+    /// What the other computers did, before this Mac takes over a page that is another's: that one, or a third,
+    /// may have sent it a moment ago. Eight seconds at most; a cloud that can't be read changes nothing.
+    func pullBeforeTakingOver(wait: TimeInterval = 8) async {
+        guard cloudDek != nil, !cloudNeedsSignIn, Self.cloudConnected(settingsDict) else { return }
+        let start = Date()
+        let run = Task { await self.autoSyncNow() }
+        while Date().timeIntervalSince(start) < wait {
+            if !syncInFlight, !cloudBusy, Date().timeIntervalSince(start) > 0.3 { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        _ = run   // left to finish: it is an ordinary send
+    }
+
+    /// Is this owed page another computer's to send?
+    func isOthersPage(_ job: [String: JSONValue]) -> Bool {
+        PagePublisher.mark(job).map { $0.id != Self.linkedComputerId() } ?? false
     }
 
     /// The jobs whose customer's page still shows what it did before a phone's change, and that this Mac

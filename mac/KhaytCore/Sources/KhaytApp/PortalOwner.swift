@@ -688,16 +688,27 @@ extension Shop {
     /// 3): a read-only Mac cannot keep the outcome, so it would PUT every owed
     /// job and expired quote again on every look, for ever.
     func drainPortalRepublish(now: Date = Date()) async {
-        guard let build = source.build, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
+        guard let build = source.build, StoreLock.weOwnIt(build), cloudRoleCanWrite else {
+            if !pagesLeft.isEmpty { pagesLeft = [] }
+            return
+        }
         let nowMs = Self.nowMs(now)
         readPageWaits(build)
         let hadWaits = pageWaits
-        let owed = orderRows.compactMap { r -> String? in
-            guard case .object(let o) = r, PortalRepublish.due(o, nowMs: nowMs), let id = Self.recordId(r),
-                  pageTurn(o, key: Self.owedPageKey(id), nowMs: nowMs) else { return nil }
-            return id
+        func due() -> [(id: String, others: Bool)] {
+            orderRows.compactMap { r in
+                guard case .object(let o) = r, PortalRepublish.due(o, nowMs: nowMs), let id = Self.recordId(r),
+                      pageTurn(o, key: Self.owedPageKey(id), nowMs: nowMs) else { return nil }
+                return (id, isOthersPage(o))
+            }
         }
-        for id in owed { await republishPortalIfPublished(id, quiet: true, still: true) }
+        var owed = due()
+        if owed.contains(where: \.others) {
+            await pullBeforeTakingOver()
+            guard source.build?.storeURL == build.storeURL, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
+            owed = due()   // as the book is now: a page sent elsewhere meanwhile is owed no more
+        }
+        for (id, _) in owed { await republishPortalIfPublished(id, quiet: true, still: true) }
         let expired = PortalRepublish.expiredQuotes(orderRows, today: Self.localDay(now)).compactMap { r -> (String, String)? in
             guard case .object(let o) = r, let id = Self.recordId(r), let day = Self.plainString(o["quoteExpiresAt"]) else { return nil }
             // A quote already owed a retry waits for it, through the same backoff;

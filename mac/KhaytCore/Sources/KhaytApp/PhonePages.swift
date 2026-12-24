@@ -68,6 +68,10 @@ extension Shop {
                         await self.republishPortalIfPublished(id, quiet: true)
                     } else {
                         await self.owePage(id)
+                        // Owed from here: the 5 minutes run from the phone's write, not from the next look.
+                        if let owed = self.portalRecord(id) {
+                            _ = self.pageTurn(owed, key: Self.owedPageKey(id), nowMs: Self.nowMs(Date()))
+                        }
                     }
                 }
             }

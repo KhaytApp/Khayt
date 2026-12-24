@@ -22,10 +22,14 @@ import Testing
     func turns() throws {
         #expect(try PortalRepublishVectorTests.file()["othersWaitMs"] == .number(PagePublisher.othersWaitMs))
         #expect(try PortalRepublishVectorTests.file()["phoneWaitMs"] == .number(PagePublisher.phoneWaitMs))
+        #expect(try PortalRepublishVectorTests.file()["phoneExtraMs"] == .number(PagePublisher.phoneExtraMs))
+        for c in try Self.cases("phoneExtraOf", atLeast: 5) {
+            #expect(JSONValue.number(PagePublisher.phoneExtraMs(of: Self.text(c["self"]))) == c["ms"], "\(Self.text(c["name"]) ?? "?")")
+        }
         for c in try Self.cases("owedByPhone", atLeast: 3) {
             #expect(JSONValue.bool(PagePublisher.owedByPhone(Self.object(c["order"]))) == c["expect"], "\(Self.text(c["name"]) ?? "?")")
         }
-        for (block, atLeast) in [("turns", 11), ("left", 7)] {
+        for (block, atLeast) in [("turns", 11), ("left", 8)] {
             for c in try Self.cases(block, atLeast: atLeast) {
                 let by = Self.text(c["by"]), me = Self.text(c["self"]), named = c["named"] == .bool(true)
                 let phone = c["phone"] == .bool(true)

@@ -2482,7 +2482,7 @@
  "mac.portal_published": "客户的链接已生效。",
  "mac.portal_published_copied": "已发布，链接已拷贝。",
  "mac.portal_published_unlinked": "链接已生效，但今天没有关联客户的电子邮件——店铺已达到每日新增客户邮件的上限。链接仍可使用。",
- "mac.attn_page_old": "{name}：客户页面仍显示旧金额",
+ "mac.attn_page_old": "{name}：客户页面不是最新的。请在设置中添加店铺名称，或重新发布该页面。",
  "mac.portal_rate": "Khayt Cloud 繁忙。请一分钟后重试。",
  "mac.send_reminder": "发送提醒",
  "mac.reminder_sent": "已为 {id} 发送付款提醒。",

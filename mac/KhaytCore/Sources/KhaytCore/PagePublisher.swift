@@ -15,6 +15,9 @@ public enum PagePublisher {
     /// The same for a phone's change: a payment taken there while that computer is off left the page asking
     /// for money already paid.
     public static let phoneWaitMs: Double = 5 * 60 * 1000
+    /// Beyond it, up to this much more, always the same for one computer (`phoneExtraMs(of:)`): two computers
+    /// that see the change together don't both take the page over.
+    public static let phoneExtraMs: Double = 3 * 60 * 1000
     /// The end of the year 9999: a date past it is nobody's.
     static let lastMs: Double = 253_402_300_799_999
 
@@ -39,6 +42,13 @@ public enum PagePublisher {
         return .object(["id": .string(me), "at": .string(OwedAdopt.isoString(at))])
     }
 
+    /// This computer's own part of `phoneExtraMs`, 0 to 180000: FNV-1a (32 bits) over its id's UTF-16 units.
+    public static func phoneExtraMs(of me: String?) -> Double {
+        var h: UInt32 = 0x811c_9dc5
+        for unit in (me ?? "").utf16 { h = (h ^ UInt32(unit)) &* 0x0100_0193 }
+        return Double(h % UInt32(phoneExtraMs + 1))
+    }
+
     /// Owed with no failed try behind it: marked for a phone's change (a phone publishes nothing; a publish
     /// that failed counts its tries).
     public static func owedByPhone(_ order: [String: JSONValue]) -> Bool {
@@ -52,19 +62,19 @@ public enum PagePublisher {
     /// `phone`: `owedByPhone`.
     public static func mayPublish(by: String?, me: String?, named: Bool, seenAt: Double?, nowMs: Double, phone: Bool = false) -> Bool {
         guard let by, !by.isEmpty, by != me else { return true }
-        return named && waitOver(seenAt, nowMs, phone)
+        return named && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs(of: me) : othersWaitMs)
     }
 
     /// An owed page nobody here will send: another computer's, its wait over, and no shop name to
-    /// send it with. The job page says so.
+    /// send it with. The job page says so. For a phone's change only once every other computer's wait is over.
     public static func left(by: String?, me: String?, named: Bool, seenAt: Double?, nowMs: Double, phone: Bool = false) -> Bool {
         guard let by, !by.isEmpty, by != me else { return false }
-        return !named && waitOver(seenAt, nowMs, phone)
+        return !named && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs : othersWaitMs)
     }
 
-    private static func waitOver(_ seenAt: Double?, _ nowMs: Double, _ phone: Bool) -> Bool {
+    private static func waitOver(_ seenAt: Double?, _ nowMs: Double, _ wait: Double) -> Bool {
         guard let seenAt, seenAt.isFinite else { return false }
-        return nowMs - seenAt >= (phone ? phoneWaitMs : othersWaitMs)
+        return nowMs - seenAt >= wait
     }
 
     /// Two copies of a job met: the newer publish stays, whichever copy won, and a copy without one
