@@ -3384,6 +3384,10 @@ final class Shop {
 
     // Stored for "What the cloud held, last time this app looked" (Shop+Cloud.swift).
     var cloudSeen: CloudSeen?
+    /// The cloud's store as this book last MERGED it (Shop+CloudTakeIn.swift).
+    @ObservationIgnored var cloudMerged: CloudMerged?
+    /// When a merge nobody pressed for last took a backup of this book (`mergeBackup`).
+    @ObservationIgnored var lastMergeBackup: (book: URL, at: Date)?
 
     @ObservationIgnored let ephemeralCloudRevisions = CloudReader.RevisionMemory(defaults: nil)
 
@@ -3548,9 +3552,13 @@ final class Shop {
     /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
     /// refused sign-in can be driven without a network. Not in a release build.
     @ObservationIgnored var sendToCloudForTests: ((Shop) async -> Void)?
+    /// TESTS ONLY: what answers `sendToCloud` and `pullFromCloud` in place of Khayt Cloud.
+    @ObservationIgnored var cloudFetchForTests: ((URLRequest) async throws -> (Data, URLResponse))?
     #endif
 
     var syncTask: Task<Void, Never>?
+    /// The next look at the cloud when nothing here changes (`autoSyncNow`).
+    @ObservationIgnored var syncIdleTask: Task<Void, Never>?
     /// How many attempts have failed in a row, for the backoff.
     var syncFailures = 0
     /// A change arrived while a push was in flight — run once more after.
