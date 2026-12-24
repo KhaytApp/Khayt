@@ -119,12 +119,16 @@ extension Shop {
     /// number after that — this viewer could not give it one — is refused
     /// with the reason rather than drawn.
     func invoiceDocument(for id: Order.ID, proforma: Bool = false,
-                         milestone milestoneId: String? = nil) async -> InvoiceBuild {
+                         milestone milestoneId: String? = nil, quiet: Bool = false) async -> InvoiceBuild {
         guard orders.contains(where: { $0.id == id }) else {
             return .refused(words.callIt("mac.move_gone"))
         }
         // No price set yet: nothing to ask for, and no number is spent on it.
         if let why = priceNotSet(id) { return .refused(why) }
+        // Paid at the store, amount unknown: nor is a number spent on that.
+        if quiet, !storeAllows(id, .invoice) { return .refused(storeSays(id)) }
+        let part = milestoneId.flatMap { wanted in milestones(of: id).first { $0.id == wanted } }
+        if !quiet, let why = await storeRefuses(id, .invoice, amount: storeAmount(of: part, on: id)) { return .refused(why.isEmpty ? storeSays(id) : why) }
         // A PROFORMA ISSUES NOTHING. It is not a tax invoice: drawing one must
         // not number the job (VAT is due on an issued invoice), so it takes
         // none of the numbering below and states the job's own id.
@@ -133,11 +137,7 @@ extension Shop {
                 return .refused(words.callIt("mac.move_gone"))
             }
             // One part of the job, asked for on its own (`Milestones`).
-            var part: Milestone?
-            if let milestoneId {
-                part = milestones(of: id).first { $0.id == milestoneId }
-                if part == nil { return .refused(words.callIt("mac.move_gone")) }
-            }
+            if milestoneId != nil, part == nil { return .refused(words.callIt("mac.move_gone")) }
             guard let doc = await Invoice.html(for: job, shop: self, proforma: true, milestone: part) else {
                 return .refused(words.callIt("mac.no_document"))
             }

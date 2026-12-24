@@ -101,6 +101,7 @@ extension Shop {
             moveProblem = words.callIt("mac.move_gone"); return
         }
         if let why = priceNotSet(id) { moveProblem = why; return }
+        if let why = await storeRefuses(id, .followUp) { moveProblem = why.isEmpty ? nil : why; return }
         guard let phone = clientRecord(for: job)?.client.phone,
               !phone.filter(\.isNumber).isEmpty else {
             moveProblem = words.callIt("quote.followup_no_phone"); return

@@ -39,6 +39,9 @@ extension Shop {
         guard plan.amount > 0.005 else { moveProblem = words.callIt("inst.nothing_owed"); return }
         guard plan.channel != "none" else { moveProblem = words.callIt("mac.reminder_no_way"); return }
 
+        if let why = await storeRefuses(id, .reminder, amount: Money.text(plan.amount, job.currency)) {
+            moveProblem = why.isEmpty ? nil : why; return
+        }
         let text = await reminderText(for: job, plan: plan)
         switch plan.channel {
         case "email":

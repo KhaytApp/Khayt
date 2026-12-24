@@ -1,0 +1,1 @@
+- Mac: an online order its store calls paid, without saying how much, is no longer asked for money: no invoice, payment link or reminder goes out, even after you type a price, until you record the payment or say it wasn’t paid.

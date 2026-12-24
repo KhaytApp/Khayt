@@ -613,6 +613,7 @@ extension Shop {
         let billed = (try? await engine.grossRaw(order: job, settings: settingsNow))
             ?? plainNumber(record["price"]) ?? 0
         let amount = platformPaid ?? billed
+        var recorded = false
         if paid, amount > 0 {
             let day = localDay(now)
             // A NEW web order: nothing can have been carried onto it yet, so
@@ -622,7 +623,7 @@ extension Shop {
                                                       orders: [], clients: clients)
             // A new web order has no plan to refuse against; if the rule ever
             // refuses, the order is filed unpaid rather than marked paid.
-            if done.refused == nil { job = done.order }
+            if done.refused == nil { job = done.order; recorded = true }
             if let asked = done.webhookEffects, !asked.isEmpty, case .object(let o) = job {
                 webhooks = (try? await engine.webhookDeliveries(
                     order: job, effects: asked, settings: DevConnectors.withDev(settingsNow),
@@ -634,6 +635,9 @@ extension Shop {
                     nowMs: now.timeIntervalSince1970 * 1000)) ?? []
             }
         }
+        // The store has the customer's money and nothing says how much: kept as a mark, not only as a note,
+        // so nothing here asks for it once somebody types a price.
+        if paid, !recorded { markStorePaid(&job) }
         root["printLog"] = .array([job] + orders)
         if newCustomer { root["clients"] = .array(clients) }
 
