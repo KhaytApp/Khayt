@@ -1489,7 +1489,8 @@ function openPaymentModal(orderId) {
     paymentStatus: order.paymentStatus || 'paid',
     paidAmount:    order.paidAmount || fullAmount,
     paymentMethod: order.paymentMethod || 'cash',
-    paidAt:        order.paidAt || localDateStr()
+    paidAt:        order.paidAt || (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.storePaidDay
+      ? KhaytOrderPayment.storePaidDay(order, { today: localDateStr() }) : localDateStr())
   };
   // In the job's own currency, at its own digits (a dinar's fils, a yen's none).
   const payCode = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
@@ -1943,8 +1944,16 @@ function PaymentRules() {
 
 /** Perform what a payment asked for, in the order it asked. */
 function runPaymentEffects(order, effects) {
-  for (const e of effects || []) {
+  const list = effects || [];
+  // In the save that files a store order as a job: a quit before its number still sends the invoice later.
+  if (order.pendingNumber && !order.pendingNumberBy && typeof knownComputer === 'function' && knownComputer()) order.pendingNumberBy = knownComputer();   // this computer asks for it
+  if (list.some((e) => e.type === 'number') && list.some((e) => e.type === 'accounting') && typeof holdAccounting === 'function') holdAccounting(order);
+  for (const [i, e] of list.entries()) {
     switch (e.type) {
+      // A paid store order became a job: its invoice number first, then what goes out.
+      case 'number':
+        return Promise.resolve(typeof ensureNumberOnDisk === 'function' ? ensureNumberOnDisk(order.id) : null)
+          .then(() => runPaymentEffects(order, list.slice(i + 1)));
       case 'save': saveAll(); break;
       case 'render': renderLogs(); renderKanban(); renderAnalytics(); break;
       case 'toast_saved': toast(t('pay.saved'), 'success'); break;

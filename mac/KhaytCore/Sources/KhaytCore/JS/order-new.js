@@ -951,6 +951,34 @@
   const ISSUE_STAMP_FIELDS = ['invoiceBuyer', 'invoiceTax', 'invoiceType', 'invoiceTaxHeld', 'invoiceQr'];
 
   /** Either spelling of the job's invoice number (`invoiceNumber`, `invoiceNum`). */
+  /**
+   * WAITING FOR ITS INVOICE NUMBER (`pendingNumber`, asked for again until it is given), since when, and which
+   * computer asks (`computer`, its id; none when not known). Marked once: a later mark changes nothing.
+   */
+  function markNumberPending(order, atIso, computer) {
+    if (!order || order.pendingNumber === true) return false;
+    order.pendingNumber = true;
+    order.pendingNumberAt = atIso;
+    if (typeof computer === 'string' && COMPUTER_ID_RE.test(computer)) order.pendingNumberBy = computer;
+    else delete order.pendingNumberBy;
+    return true;
+  }
+  function clearNumberPending(order) {
+    if (!order) return;
+    delete order.pendingNumber; delete order.pendingNumberAt; delete order.pendingNumberBy;
+  }
+  /**
+   * May THIS computer ask for the number a job waits for? The mark syncs, and two computers asking at once give
+   * one job two numbers. So the one that marked it asks, and another only when it is still without after a day
+   * (or the mark names none, as older versions left it).
+   */
+  function mayAskNumber(order, computer, nowMs) {
+    if (!order || order.pendingNumber !== true || hasInvoiceNumber(order)) return false;
+    if (!order.pendingNumberBy || order.pendingNumberBy === computer) return true;
+    const at = Date.parse(order.pendingNumberAt);
+    return !Number.isFinite(at) || nowMs - at >= 86400000;
+  }
+
   function hasInvoiceNumber(order) {
     return !!(order && typeof order === 'object' && (order.invoiceNumber || order.invoiceNum));
   }
@@ -1819,7 +1847,7 @@
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, jobRate, typedPrice, inShopCurrency, overheadHours, isAgreed,
     invoiceNumberOwed, stampIssued, stampNewlyIssued, takeIssueStamp, ISSUE_STAMP_FIELDS,
     hasInvoiceNumber, issuedWithoutNumber, wasIssued, keepIssuedFromDisk, ensureInvoiceNumber, beganAsQuote,
-    awaitingApproval, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
+    awaitingApproval, hasInvoiceNumber, markNumberPending, clearNumberPending, mayAskNumber, RENUMBER_FIELDS, numberOnArrival, keepNumbers, dropAddedMarkers, owedTo,
     ISSUE_DATE_FIELDS, issueOrder, voidedToCheck, okVoided, numberUsed, twoNumbers, toSettle, spentNumbers, voidedNumbersIn,
     adoptable, adopt, markSeen, madeAt, isoMs, dateMs, ADOPT_AFTER_MS,
   };

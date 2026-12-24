@@ -369,6 +369,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": true,
     "owed": true,
@@ -388,7 +389,10 @@
        "at": "2026-12-24T09:00:00.000Z"
       }
      ],
-     "quoteAcceptedAt": "2026-12-24"
+     "quoteAcceptedAt": "2026-12-24",
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+     "pendingNumberBy": "PC-1"
     }
    }
   },
@@ -403,6 +407,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": true,
     "owed": true,
@@ -418,7 +423,10 @@
        "at": "2026-12-24T09:00:00.000Z"
       }
      ],
-     "quoteAcceptedAt": "2026-12-24"
+     "quoteAcceptedAt": "2026-12-24",
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+     "pendingNumberBy": "PC-1"
     }
    }
   },
@@ -439,6 +447,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": true,
     "owed": true,
@@ -458,7 +467,10 @@
        "at": "2026-12-24T09:00:00.000Z"
       }
      ],
-     "quoteAcceptedAt": "2026-12-24"
+     "quoteAcceptedAt": "2026-12-24",
+     "pendingNumber": true,
+     "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+     "pendingNumberBy": "PC-1"
     }
    }
   },
@@ -480,6 +492,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": false,
     "owed": false,
@@ -517,6 +530,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": false,
     "owed": false,
@@ -555,6 +569,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": false,
     "owed": false,
@@ -593,6 +608,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": false,
     "owed": false,
@@ -629,6 +645,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": false,
     "owed": false,
@@ -664,6 +681,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": false,
     "owed": false,
@@ -700,6 +718,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": false,
     "owed": false,
@@ -737,6 +756,7 @@
    },
    "at": "2026-12-24T09:00:00.000Z",
    "today": "2026-12-24",
+   "computer": "PC-1",
    "want": {
     "filed": true,
     "owed": false,
@@ -759,6 +779,1045 @@
      "invoiceNumber": "INV-2026-0007",
      "quoteAcceptedAt": "2026-12-24"
     }
+   }
+  }
+ ],
+ "days": [
+  {
+   "why": "the store says when",
+   "paidAt": "2026-12-20T10:00:00Z",
+   "filedAt": "2026-12-23T08:00:00.000Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-20"
+  },
+  {
+   "why": "it does not: the day the order reached the cloud",
+   "filedAt": "2026-12-23T08:00:00.000Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-23"
+  },
+  {
+   "why": "21:30 UTC is the next day in Riyadh",
+   "paidAt": "2026-12-20T21:30:00Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-21"
+  },
+  {
+   "why": "and still the same day in New York",
+   "paidAt": "2026-12-20T21:30:00Z",
+   "today": "2026-12-24",
+   "timeZone": "America/New_York",
+   "want": "2026-12-20"
+  },
+  {
+   "why": "another year: the tax falls in it",
+   "paidAt": "2025-12-31T20:59:59Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2025-12-31"
+  },
+  {
+   "why": "one second later in Riyadh",
+   "paidAt": "2025-12-31T21:00:00Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-01-01"
+  },
+  {
+   "why": "an offset",
+   "paidAt": "2026-12-20T23:30:00+03:00",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-20"
+  },
+  {
+   "why": "a future time: not used",
+   "paidAt": "2026-12-29T10:00:00Z",
+   "filedAt": "2026-12-23T08:00:00.000Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-23"
+  },
+  {
+   "why": "text without a zone: not used",
+   "paidAt": "2026-12-20T10:00:00",
+   "filedAt": "2026-12-23T08:00:00.000Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-23"
+  },
+  {
+   "why": "a day alone: not used",
+   "paidAt": "2026-12-20",
+   "filedAt": "2026-12-23T08:00:00.000Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-23"
+  },
+  {
+   "why": "before 2000: not used",
+   "paidAt": "1999-12-31T10:00:00Z",
+   "filedAt": "2026-12-23T08:00:00.000Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-23"
+  },
+  {
+   "why": "a number: not used",
+   "paidAt": 1766224800,
+   "filedAt": "2026-12-23T08:00:00.000Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-23"
+  },
+  {
+   "why": "a cloud clock ahead of this computer: today",
+   "filedAt": "2026-12-25T08:00:00.000Z",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-24"
+  },
+  {
+   "why": "nothing to go by: today",
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-24"
+  }
+ ],
+ "button": [
+  {
+   "why": "paid at the store, and when",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaidAt": "2026-12-20T10:00:00Z"
+   },
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-20"
+  },
+  {
+   "why": "paid at the store: the day the order came in",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-23"
+  },
+  {
+   "why": "reserved: collected now, not then",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaidReserved": true
+   },
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-24"
+  },
+  {
+   "why": "partly paid: the rest comes in now",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaymentState": "partly_paid"
+   },
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-24"
+  },
+  {
+   "why": "an ordinary job",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "today": "2026-12-24",
+   "timeZone": "Asia/Riyadh",
+   "want": "2026-12-24"
+  }
+ ],
+ "pays": [
+  {
+   "why": "paid at the store, now recorded in full",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": true,
+    "status": "pending",
+    "numberBefore": [
+     "webhook",
+     "order_webhook",
+     "email",
+     "accounting",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "reserved, now collected",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaidReserved": true
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": true,
+    "status": "pending",
+    "numberBefore": [
+     "webhook",
+     "order_webhook",
+     "email",
+     "accounting",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "partly paid at the store, now all of it",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaymentState": "partly_paid"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": true,
+    "status": "pending",
+    "numberBefore": [
+     "webhook",
+     "order_webhook",
+     "email",
+     "accounting",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "only a part: still a quote",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "amount": 40,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": false,
+    "status": "quote"
+   }
+  },
+  {
+   "why": "with tax on top, the price alone is a part",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "VAT",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "want": {
+    "filed": false,
+    "status": "quote"
+   }
+  },
+  {
+   "why": "with tax on top, all of it",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "amount": 115,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR",
+    "tax": {
+     "name": "VAT",
+     "mode": "exclusive",
+     "rates": [
+      {
+       "id": "v",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    }
+   },
+   "want": {
+    "filed": true,
+    "status": "pending",
+    "numberBefore": [
+     "webhook",
+     "order_webhook",
+     "email",
+     "accounting",
+     "republish_portal"
+    ]
+   }
+  },
+  {
+   "why": "refunded at the store: money typed says nothing about the order",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaymentState": "refunded"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": false,
+    "status": "quote"
+   }
+  },
+  {
+   "why": "partly_refunded at the store: money typed says nothing about the order",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaymentState": "partly_refunded"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": false,
+    "status": "quote"
+   }
+  },
+  {
+   "why": "cancelled at the store: money typed says nothing about the order",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaymentState": "cancelled"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": false,
+    "status": "quote"
+   }
+  },
+  {
+   "why": "unknown at the store: money typed says nothing about the order",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "storePaymentState": "unknown"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": false,
+    "status": "quote"
+   }
+  },
+  {
+   "why": "an ordinary quote paid in full: a payment is not a yes",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": false,
+    "status": "quote"
+   }
+  },
+  {
+   "why": "a job already",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "printing",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": false,
+    "status": "printing"
+   }
+  },
+  {
+   "why": "numbered already",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 0,
+    "paymentStatus": "unpaid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "storePaidUnknown": true,
+    "intakeAt": "2026-12-23T08:00:00.000Z",
+    "invoiceNumber": "INV-2026-0007"
+   },
+   "amount": 100,
+   "today": "2026-12-24",
+   "now": 1798102800000,
+   "computer": "PC-1",
+   "settings": {
+    "currency": "SAR"
+   },
+   "want": {
+    "filed": true,
+    "status": "pending",
+    "numberBefore": [
+     "webhook",
+     "order_webhook",
+     "email",
+     "accounting",
+     "republish_portal"
+    ]
+   }
+  }
+ ],
+ "asks": [
+  {
+   "why": "the computer that marked it",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-1",
+   "now": 1798102800000,
+   "want": true
+  },
+  {
+   "why": "another one: not yet",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "now": 1798106400000,
+   "want": false
+  },
+  {
+   "why": "another one, just under a day",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "now": 1798189164000,
+   "want": false
+  },
+  {
+   "why": "another one, a day later",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-2",
+   "now": 1798189200000,
+   "want": true
+  },
+  {
+   "why": "a computer that does not know its id: not yet",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": null,
+   "now": 1798106400000,
+   "want": false
+  },
+  {
+   "why": "marked by nobody, as before this rule",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true
+   },
+   "computer": "PC-2",
+   "now": 1798102800000,
+   "want": true
+  },
+  {
+   "why": "numbered meanwhile",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumber": true,
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1",
+    "invoiceNumber": "INV-2026-0007"
+   },
+   "computer": "PC-1",
+   "now": 1798102800000,
+   "want": false
+  },
+  {
+   "why": "not marked",
+   "order": {
+    "id": "QUO-2026-0001",
+    "status": "pending",
+    "pendingNumberAt": "2026-12-24T09:00:00.000Z",
+    "pendingNumberBy": "PC-1"
+   },
+   "computer": "PC-1",
+   "now": 1798102800000,
+   "want": false
+  }
+ ],
+ "holds": [
+  {
+   "why": "paid, the quote not accepted",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ]
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "quote",
+    "mark": {
+     "accountingPushFailedAt": "2026-12-24T09:00:00.000Z",
+     "accountingPushError": "no invoice number yet"
+    },
+    "released": false
+   }
+  },
+  {
+   "why": "the same, marked already: not marked again",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "quote",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "accountingPushFailedAt": "2026-12-23T09:00:00.000Z",
+    "accountingPushError": "no invoice number yet"
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "quote",
+    "mark": null,
+    "released": false
+   }
+  },
+  {
+   "why": "on hold before it was accepted",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "on_hold",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [],
+    "hasQuote": true
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "quote",
+    "mark": {
+     "accountingPushFailedAt": "2026-12-24T09:00:00.000Z",
+     "accountingPushError": "no invoice number yet"
+    },
+    "released": false
+   }
+  },
+  {
+   "why": "accepted, no number yet",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "quoteAcceptedAt": "2026-12-24"
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "number",
+    "mark": {
+     "accountingPushFailedAt": "2026-12-24T09:00:00.000Z",
+     "accountingPushError": "no invoice number yet"
+    },
+    "released": false
+   }
+  },
+  {
+   "why": "accepted and numbered: it goes",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "quoteAcceptedAt": "2026-12-24",
+    "invoiceNumber": "INV-2026-0007",
+    "accountingPushFailedAt": "2026-12-23T09:00:00.000Z",
+    "accountingPushError": "no invoice number yet"
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "",
+    "mark": null,
+    "released": true
+   }
+  },
+  {
+   "why": "a phone job another computer numbers",
+   "order": {
+    "id": "MOB-1",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [],
+    "numberOwed": "PC-2"
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "number",
+    "mark": {
+     "accountingPushFailedAt": "2026-12-24T09:00:00.000Z",
+     "accountingPushError": "no invoice number yet"
+    },
+    "released": false
+   }
+  },
+  {
+   "why": "a job that never was a quote",
+   "order": {
+    "id": "INV-2026-0003",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": []
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "",
+    "mark": {
+     "accountingPushFailedAt": "2026-12-24T09:00:00.000Z",
+     "accountingPushError": "no invoice number yet"
+    },
+    "released": false
+   }
+  },
+  {
+   "why": "failed for another reason: the launch retries it, not this",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "quoteAcceptedAt": "2026-12-24",
+    "invoiceNumber": "INV-2026-0007",
+    "accountingPushFailedAt": "2026-12-24T09:00:00.000Z",
+    "accountingPushError": "HTTP 500"
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "",
+    "mark": {
+     "accountingPushFailedAt": "2026-12-24T09:00:00.000Z",
+     "accountingPushError": "no invoice number yet"
+    },
+    "released": false
+   }
+  },
+  {
+   "why": "sent under the quote's number by an older version: left as it is",
+   "order": {
+    "id": "QUO-2026-0001-ab12cd34",
+    "status": "pending",
+    "price": 100,
+    "paidAmount": 100,
+    "paymentStatus": "paid",
+    "statusHistory": [
+     {
+      "status": "quote",
+      "at": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "accountingPushedAt": "2026-12-24T09:00:00.000Z",
+    "quoteAcceptedAt": "2026-12-24",
+    "invoiceNumber": "INV-2026-0007"
+   },
+   "settings": {
+    "currency": "SAR",
+    "accountingSync": {
+     "enabled": true,
+     "webhookUrl": "https://books.test/x"
+    }
+   },
+   "at": "2026-12-24T09:00:00.000Z",
+   "want": {
+    "waits": "",
+    "mark": {
+     "accountingPushFailedAt": "2026-12-24T09:00:00.000Z",
+     "accountingPushError": "no invoice number yet"
+    },
+    "released": false
    }
   }
  ]

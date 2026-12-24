@@ -769,7 +769,36 @@
     return !!platformOf(payload) && paidState(payload) === 'paid' && storePayment(payload, order, ctx).action !== 'flag';
   }
 
+  const MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/;
+  /** A moment with its time zone, since 2000, in ms; else null. */
+  function momentOf(v) {
+    const ms = typeof v === 'string' && MOMENT.test(v) ? Date.parse(v) : NaN;
+    return Number.isFinite(ms) && ms >= Date.UTC(2000, 0, 1) ? ms : null;
+  }
+  /** `storePayment.paidAt`, when it says a moment, else ''. */
+  const paidAtOf = (payload) => { const v = sp(payload || {}).paidAt; return momentOf(v) === null ? '' : v; };
+
+  /**
+   * THE DAY A STORE ORDER WAS PAID (Dev Hub Dec 24: tax goes by the day the money came in, not the day
+   * Khayt imported it): the day of `paidAt` when the store gave one, else of `filedAt`, when the order reached
+   * Khayt Cloud; in the shop's time zone and never after `today`, which is the answer when neither can be read.
+   * `timeZone`: this computer's when not given.
+   */
+  function dayPaid(paidAt, filedAt, ctx) {
+    const { today, timeZone } = ctx || {};
+    for (const v of [paidAt, filedAt]) {
+      const ms = momentOf(v);
+      if (ms === null) continue;
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(ms).map((x) => [x.type, x.value]));
+      const day = `${p.year}-${p.month}-${p.day}`;
+      if (!today || day <= today) return day;
+    }
+    return today || null;
+  }
+
   const api = {
+    paidAtOf, dayPaid,
     PLATFORMS, PAID_WHEN_PLACED,
     platformOf, paidState, storeState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf, madeCustomerUntouched, madeClientRemovable, madeForPending,
     storeStatusOf, scopedRef, statusFor, fingerprint, pending,

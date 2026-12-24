@@ -526,6 +526,8 @@
   "cl.invoices_exported_partial": "Exportadas {n} de {total} — fallaron: {ids}",
   "dash.printer_stale": "Sin actualizar desde hace {mins} min",
   "acct.push_failed": "No se pudo enviar esta factura a tu sistema contable",
+  "acct.waits_quote": "Esta factura se enviará a tu sistema de contabilidad cuando se acepte el presupuesto y tenga número de factura.",
+  "acct.waits_number": "Esta factura se enviará a tu sistema de contabilidad cuando tenga número de factura.",
   "ord.email_send_failed": "No se pudo enviar desde tu cuenta de correo",
   "ord.vault_add_failed": "No se pudo adjuntar ese archivo",
   "ord.vault_delete_failed": "No se pudo eliminar el archivo: puede estar abierto en otro programa",

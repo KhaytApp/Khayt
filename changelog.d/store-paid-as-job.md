@@ -1,3 +1,6 @@
 - **A paid order from your online store now becomes a job, not a quote.** It goes straight to Pending with an invoice number, and it reaches your accounting system if you send paid invoices there automatically. An order whose amount isn't known yet stays a quote until you record what was paid.
 - An accepted quote that is paid gets its invoice number before it goes to your accounting system automatically, so it no longer arrives there under the quote's number.
 - The full CSV export names each order's currency in a last column, "Currency".
+- The payment of a store order carries the day the store took it, or the day the order came in when the store doesn't say, instead of the day you imported it.
+- Recording what was paid at the store, in full, turns that quote into a job too: from the payment window, the button on the job, or a phone.
+- A paid quote that isn't accepted yet no longer goes to your accounting system under its quote number. It is sent by itself once the quote is accepted and has an invoice number, and Khayt says so when you record the payment.

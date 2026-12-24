@@ -526,6 +526,8 @@
   "cl.invoices_exported_partial": "{total} öğeden {n} tanesi dışa aktarıldı — başarısız: {ids}",
   "dash.printer_stale": "{mins} dakikadır güncelleme yok",
   "acct.push_failed": "Bu fatura muhasebe sistemine gönderilemedi",
+  "acct.waits_quote": "Teklif kabul edilip fatura numarası aldığında bu fatura muhasebe sisteminize gönderilir.",
+  "acct.waits_number": "Bu fatura, fatura numarası aldığında muhasebe sisteminize gönderilir.",
   "ord.email_send_failed": "E-posta hesabınızdan gönderilemedi",
   "ord.vault_add_failed": "Bu dosya eklenemedi",
   "ord.vault_delete_failed": "Dosya silinemedi — başka bir programda açık olabilir",

@@ -2994,6 +2994,8 @@ function trackShipment(trackingNumber, carrier) {
       // cannot say, keeps the request.
       const saved = await intakeSavedToDisk();
       if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: had.id };
+      // Made as a job by a first import whose save failed: its number was never asked for.
+      if (had.pendingNumber && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(had.id);
       // Several files: level 4 here too (#2948 read). A retried import (the quote made, its delete
       // refused or unconfirmed) sent 3, the cloud answered 409 needs 4, and the request stayed for ever.
       return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
@@ -3187,7 +3189,8 @@ function trackShipment(trackingNumber, carrier) {
       ? global.KhaytOrderPayment.applyStorePayment(order, p, { settings, clients, orders: printLog, today: localDateStr(now) }) : { effects: [] };
     // Paid in full: a job, with an invoice number, not a quote (lib/store-order-job.js fileAsJob).
     const bought = fromStore && global.KhaytWebstoreOrder.comesInAsJob(p, order, { settings, clients });
-    if (bought && global.KhaytStoreOrderJob) global.KhaytStoreOrderJob.fileAsJob(order, now.toISOString(), localDateStr(now));
+    if (bought && global.KhaytStoreOrderJob) global.KhaytStoreOrderJob.fileAsJob(order, now.toISOString(), localDateStr(now), typeof knownComputer === 'function' ? knownComputer() : undefined);
+    if (order.pendingNumber && typeof holdAccounting === 'function') holdAccounting(order);
     printLog.unshift(order);
     // ON DISK before the request is deleted. This used to delete first and
     // save 300 ms later: a crash or a failed write in between lost the request
@@ -3199,8 +3202,8 @@ function trackShipment(trackingNumber, carrier) {
     // and the request waits in the list, where Import finds the quote and only
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
-    // Its number first: what goes to the accounts carries it. One that fails is asked again at the next launch.
-    if (bought && global.KhaytOrderNew && global.KhaytOrderNew.invoiceNumberOwed(order, settings) && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(order.id);
+    // Its number first: what goes to the accounts carries it. One that fails is asked for again by itself.
+    if (order.pendingNumber && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(order.id);
     // The payment's webhooks and the customer's page, as the Mac sends them. No receipt by mail (the store
     // sent the buyer one), and nothing to the accounts for what is still a quote.
     const later = paid.effects.filter((e) => ['webhook', 'order_webhook', 'republish_portal'].includes(e.type) || (e.type === 'accounting' && order.status !== 'quote'));

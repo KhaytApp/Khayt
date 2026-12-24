@@ -526,6 +526,8 @@
   "cl.invoices_exported_partial": "已导出 {total} 份中的 {n} 份 — 失败：{ids}",
   "dash.printer_stale": "已 {mins} 分钟无更新",
   "acct.push_failed": "无法将此发票发送到您的记账系统",
+  "acct.waits_quote": "报价被接受并有了发票编号后，这张发票会发送到您的会计系统。",
+  "acct.waits_number": "这张发票有了发票编号后，会发送到您的会计系统。",
   "ord.email_send_failed": "无法通过您的邮箱账户发送",
   "ord.vault_add_failed": "无法附加该文件",
   "ord.vault_delete_failed": "无法删除该文件 — 它可能已在其他程序中打开",

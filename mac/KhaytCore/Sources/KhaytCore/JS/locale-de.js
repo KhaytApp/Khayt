@@ -526,6 +526,8 @@
   "cl.invoices_exported_partial": "{n} von {total} exportiert – fehlgeschlagen: {ids}",
   "dash.printer_stale": "Seit {mins} Min. kein Update",
   "acct.push_failed": "Rechnung konnte nicht an die Buchhaltung gesendet werden",
+  "acct.waits_quote": "Diese Rechnung geht an Ihr Buchhaltungssystem, sobald das Angebot angenommen ist und eine Rechnungsnummer hat.",
+  "acct.waits_number": "Diese Rechnung geht an Ihr Buchhaltungssystem, sobald sie eine Rechnungsnummer hat.",
   "ord.email_send_failed": "Senden über Ihr E-Mail-Konto fehlgeschlagen",
   "ord.vault_add_failed": "Datei konnte nicht angehängt werden",
   "ord.vault_delete_failed": "Datei konnte nicht gelöscht werden – evtl. in einem anderen Programm geöffnet",
