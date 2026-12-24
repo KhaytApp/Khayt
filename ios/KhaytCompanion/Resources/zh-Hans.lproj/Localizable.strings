@@ -1433,6 +1433,9 @@
 "store.ask_go" = "仍要收取";
 "store.message_price" = "商店显示此订单已付款，但未说明金额。请从消息中删去价格后再发送，或先记录付款。";
 "store.message_price_reserved" = "商店显示款项已在客户的卡上预授权，但尚未收取。请从消息中删去价格后再发送，或先记录付款。";
+"store.paid_not" = "未付款";
+"store.paid_not_q" = "确认此订单未付款？";
+"store.paid_not_body" = "Khayt 会将此订单视为未付款，并重新提供提醒、付款链接和发票。";
 "order.new.hint.client" = "选择或输入名称";
 "order.new.hint.project" = "做什么？例如零件名称";
 "order.new.hint.material" = "例如 PLA，黑色";

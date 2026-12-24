@@ -409,9 +409,12 @@ struct CloudSync {
             let edited = BookReader.sentKeys(of: outbox), incoming = seen ?? attempt.store
             let gaveWay = BookReader.qrGivesWay(edited, local: local, baseline: before, upstream: incoming,
                                                 held: ImportHold.heldKeys(held))
-            let kept = BookReader.keepConflicts(
+            // The computer only published the page meanwhile: no conflict.
+            let page = BookReader.pageOnly(edited.subtracting(gaveWay), local: local, baseline: before, upstream: incoming,
+                                           held: ImportHold.heldKeys(held), noted: try book.baseRevs())
+            let kept = page.onto(BookReader.keepConflicts(
                 ImportHold.overlay(ImportHold.keep(attempt.store, local: local, held: held), from: incoming, keys: gaveWay),
-                upstream: incoming, local: local, edited: edited)
+                upstream: incoming, local: local, edited: edited))
             // Each unsent edit's base, noted from the baseline it was made
             // from BEFORE that baseline moves up to the cloud's copy below:
             // never the incoming rev (sync audit P1a).
@@ -422,6 +425,7 @@ struct CloudSync {
             let only = BookReader.countable(baseline: before, held: try book.baseRevs())
             if only?.isEmpty != true, !outbox.isEmpty {
                 replaced = BookReader.notKeptKeys(outbox, baseline: before, result: kept, only: only)
+                    .subtracting(page.bases.keys)
             }
             // A change carries the whole record, file paths and all: off again.
             // A handover meanwhile: folded again from the start (Fable review #4).
@@ -433,6 +437,7 @@ struct CloudSync {
             let waited = MoneyWaiting.read(book, baseline: before)
             if try book.swapWithBaseline(from: local, to: BookScope.trimmed(kept), baseline: seen,
                                          notes: try book.baseRevs().merging(notes) { held, _ in held }
+                                             .merging(page.bases) { $1 }
                                              .filter { !gaveWay.contains($0.key) }) {
                 folded = attempt; lost = replaced; money = waited; break
             }

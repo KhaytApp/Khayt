@@ -1433,6 +1433,9 @@
 "store.ask_go" = "それでも請求する";
 "store.message_price" = "ストアではこの注文は支払い済みですが、金額が示されていません。送信するには、メッセージから価格を消すか、先に支払いを記録してください。";
 "store.message_price_reserved" = "ストアでは、代金はお客様のカードで仮押さえされていますが、まだ入金されていません。送信するには、メッセージから価格を消すか、先に支払いを記録してください。";
+"store.paid_not" = "支払われていません";
+"store.paid_not_q" = "この注文を未払いにしますか？";
+"store.paid_not_body" = "Khaytはこのジョブを未払いとして扱い、リマインダー、支払いリンク、請求書を再び使えるようにします。";
 "order.new.hint.client" = "選ぶか名前を入力";
 "order.new.hint.project" = "何を作る？例：部品名";
 "order.new.hint.material" = "例：PLA、黒";

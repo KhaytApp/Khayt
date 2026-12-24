@@ -33,12 +33,16 @@ struct StoreSaid: Equatable, Sendable {
     let words: String
     let hint: String?
     let mayRemind: Bool
+    /// The store said paid or reserved and the shop has not answered: "It
+    /// wasn't paid" is offered.
+    let waits: Bool
 
     init?(_ order: [String: JSONValue]) {
         // `.statement` names the state in words, whatever is about to happen.
         let a = StorePaymentAnswer.of(.object(order), act: .statement)
         guard !a.state.isEmpty else { return nil }
         words = L10n.tr(a.key)
+        waits = StorePaymentAnswer.paidWaits(order)
         let remind = StorePaymentAnswer.of(.object(order), act: .reminder)
         mayRemind = remind.answer != .refuse
         hint = remind.answer == .refuse ? L10n.tr(remind.key) : nil
@@ -52,6 +56,21 @@ extension KhaytAPIClient {
     }
 
     func storeSaid(orderId: String) -> StoreSaid? { storeOrder(orderId).flatMap(StoreSaid.init) }
+
+    /// "It wasn't paid" (Figma 613:3): the store's mark goes, by the shared rule
+    /// the desktop and the Mac use. The rule reads the job as it is when it is
+    /// written: a payment recorded since, or an answer given on a computer,
+    /// leaves nothing to answer, and then nothing is written.
+    func storeNotPaid(orderId: String) async throws {
+        try requireBookWrite()
+        guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
+        guard storeOrder(orderId).map(StorePaymentAnswer.paidWaits) == true else { return }
+        try book.updateRecord(BookEdit(.editJob, orderId), collection: "printLog", id: orderId) {
+            $0 = StorePaymentAnswer.notPaid($0)
+        }
+        await refreshPendingCount()
+        await deliverPending()
+    }
 
     /// Before `act` on this job. Without a book the phone knows no mark.
     /// `amount`: what is about to be asked for; nil is what the job owes.

@@ -32,7 +32,7 @@ final class PhoneScreenWordsTests: XCTestCase {
         // The customer's order at the online store: what the STORE says of it (the desktop's words).
         "store.ask_cancelled", "store.ask_partly_paid", "store.ask_partly_refunded", "store.ask_refunded",
         "store.ask_reserved", "store.ask_unknown", "store.follow_up_gone", "store.follow_up_paid",
-        "store.message_price", "store.paid_hint",
+        "store.message_price", "store.paid_hint", "store.paid_not_q",
     ]
 
     func testEnglishScreensSayJobAndCustomer() throws {
