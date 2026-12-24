@@ -154,16 +154,19 @@ extension BookReader {
         return (counted, said)
     }
 
-    /// Those jobs at the head of the statement: day, number, name, state.
+    /// Those jobs at the head of the statement: day, number, name, state,
+    /// under one sentence that says why they have no amount.
     nonisolated static func storeOrdersNote(_ orders: [[String: JSONValue]], language: String) -> String {
         let rows = orders.map { o -> String in
             let words = L10n.tr(StorePaymentAnswer.of(.object(o), act: .statement).key, language: language)
             let cells = [String((text(o["date"]) ?? "").prefix(10)), reference(o), text(o["project"]) ?? "", words]
             return "<tr>" + cells.map { "<td style=\"padding:4px 8px;\"><bdi>\(PaperHTML.escape($0))</bdi></td>" }.joined() + "</tr>"
         }
+        let head = "<caption style=\"caption-side:top; text-align:start; padding:4px 8px; font-weight:600;\">"
+            + PaperHTML.escape(L10n.tr("paper.statement.store", language: language)) + "</caption>"
         return "<table class=\"statement-store\" dir=\"\(language == "ar" ? "rtl" : "ltr")\" style=\"width:100%; "
             + "border:1px solid #ddd; border-collapse:collapse; margin:0 0 12px; font-size:12.5px;\">"
-            + rows.joined() + "</table>"
+            + head + rows.joined() + "</table>"
     }
 
     /// The line printed at the head of a statement made from part of the

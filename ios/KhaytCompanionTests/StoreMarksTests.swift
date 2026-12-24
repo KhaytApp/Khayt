@@ -228,10 +228,19 @@ final class StoreMarksTests: XCTestCase {
             }
             XCTAssertTrue(doc.html.contains(words), words)
             XCTAssertTrue(doc.html.contains("Lantern"))
+            XCTAssertTrue(doc.html.contains("The store has the payment details for these orders."))
             XCTAssertFalse(doc.html.contains("777"), "no amount for the store's order")
             XCTAssertFalse(doc.html.contains("812"), "and it is in no sum")
             XCTAssertTrue(doc.html.contains("35"))
         }
+    }
+
+    /// In the statement's language, not the phone's.
+    func testTheStatementsNoteIsInItsLanguage() {
+        let note = BookReader.storeOrdersNote([job(["storePaidUnknown": .bool(true)])], language: "ar")
+        XCTAssertTrue(note.contains("تفاصيل الدفع لهذه الطلبات لدى المتجر."))
+        XCTAssertTrue(note.contains("dir=\"rtl\""))
+        XCTAssertFalse(note.contains("The store"))
     }
 
     func testAnOrdinaryStatementHasNoNoteAndAQuoteIsNotNamed() {
@@ -275,6 +284,43 @@ final class StoreMarksTests: XCTestCase {
         }
     }
 
+    /// No book, and the computer sends no such job (older than its newest 200)
+    /// or does not answer: not known is not allowed, and nobody is asked.
+    func testAJobThisPhoneCannotFindIsNotAllowed() async throws {
+        let s = ConnectionSettings()
+        let saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        defer { (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved }
+        s.host = StoreMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.pairedByCode = false; s.deviceRole = nil
+        let api = KhaytAPIClient(settings: s, protocols: [StoreMac.self], book: CompanionBook(directory: dir))
+        api.setCloudForTesting(nil)
+        for (answer, allowed) in [(#"[{"id":"J-1","status":"pending"}]"#, true), (#"[{"id":"J-9","status":"pending"}]"#, false),
+                                  ("[]", false), (nil, false)] as [(String?, Bool)] {
+            StoreMac.orders = answer
+            for act in [StorePaymentAnswer.Act.reminder, .invoice, .webhook, .followUp] {
+                let gate = await api.storeGate(orderId: "J-1", act: act)
+                XCTAssertEqual(gate, allowed ? .allow : .refuse(L10n.tr("reversal.needs_book")), "\(answer ?? "no answer") \(act)")
+            }
+        }
+        // Found, and paid at the store: the shared rule's own answer.
+        StoreMac.orders = #"[{"id":"J-1","status":"pending","storePaidUnknown":true}]"#
+        let marked = await api.storeGate(orderId: "J-1", act: .invoice)
+        XCTAssertEqual(marked, .refuse(L10n.tr("store.invoice_first")))
+    }
+
+    /// "It wasn't paid" is written in the book: without one the card says so.
+    func testWithoutABookTheAnswerIsGivenElsewhere() throws {
+        let said = StoreSaid(job(["storePaidUnknown": .bool(true)]))
+        let bare = KhaytAPIClient(settings: ConnectionSettings(), book: CompanionBook(directory: dir))
+        XCTAssertEqual(bare.storeAnswerElsewhere(said), L10n.tr("reversal.needs_book"))
+        XCTAssertNil(bare.storeAnswerElsewhere(StoreSaid(job(["storePaymentState": .string("refunded")]))), "nothing waits")
+        let owner = try api(job(["storePaidUnknown": .bool(true)]))
+        XCTAssertNil(owner.storeAnswerElsewhere(said), "asked here")
+        KhaytAPIClient.debugGrants = ["invoicing:write"]
+        defer { KhaytAPIClient.debugGrants = nil }
+        XCTAssertEqual(owner.storeAnswerElsewhere(said), L10n.tr("store.ask_owner"))
+    }
+
     /// A manager can't say it wasn't paid: the refusal says who can.
     func testAManagerIsSentToTheOwner() async throws {
         let owner = try api(job(["storePaidUnknown": .bool(true)]))
@@ -285,5 +331,22 @@ final class StoreMarksTests: XCTestCase {
         let manager = await owner.storeGate(orderId: "J-1", act: .invoice)
         XCTAssertEqual(manager, .refuse(L10n.tr("store.invoice_first") + "\n\n" + "Ask the owner to answer this."))
         XCTAssertEqual(owner.storeSaid(orderId: "J-1")?.waits, true)
+    }
+}
+
+/// The shop's computer, answering only for its job list.
+final class StoreMac: URLProtocol, @unchecked Sendable {
+    static let host = "store-marks.test"
+    nonisolated(unsafe) static var orders: String?
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let mine = request.url?.path == "/api/orders" ? Self.orders : nil
+        guard let url = request.url, let reply = HTTPURLResponse(url: url, statusCode: mine == nil ? 503 : 200, httpVersion: nil,
+                                                                headerFields: ["Content-Type": "application/json"]) else { return }
+        client?.urlProtocol(self, didReceive: reply, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data((mine ?? "{}").utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

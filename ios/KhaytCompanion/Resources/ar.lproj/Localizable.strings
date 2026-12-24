@@ -1251,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "لا يحمل هذا الجوال إلا الأعمال الحديثة، لذلك قد تنقص هذا الكشف أعمال ودفعات أقدم. والكشف نفسه يذكر ذلك. لكشف كامل، أنشئه على الماك أو الكمبيوتر.";
 "paper.statement.partial.printed" = "قد تنقص هذا الكشف بعض الأعمال والدفعات الأقدم، لأنه أُنشئ على جوال لا يحمل إلا الأعمال الحديثة.";
+"paper.statement.store" = "تفاصيل الدفع لهذه الطلبات لدى المتجر.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "الخصم (%)";

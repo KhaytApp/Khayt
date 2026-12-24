@@ -1251,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "Este teléfono solo guarda el trabajo reciente, así que pueden faltar trabajos y pagos más antiguos en este estado de cuenta. El propio estado de cuenta lo indica. Para uno completo, hazlo en el Mac o el PC.";
 "paper.statement.partial.printed" = "Pueden faltar trabajos y pagos más antiguos en este estado de cuenta: se hizo en un teléfono que solo guarda el trabajo reciente.";
+"paper.statement.store" = "La tienda tiene los datos de pago de estos pedidos.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "Descuento (%)";

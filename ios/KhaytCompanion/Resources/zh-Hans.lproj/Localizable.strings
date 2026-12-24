@@ -1251,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "这部手机只保存近期的工作，因此此对账单可能缺少较早的订单和付款。对账单上也会注明这一点。如需完整的对账单，请在 Mac 或电脑上生成。";
 "paper.statement.partial.printed" = "此对账单可能缺少部分较早的订单和付款：它是在只保存近期工作的手机上生成的。";
+"paper.statement.store" = "这些订单的付款信息在商店中。";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "折扣（%）";

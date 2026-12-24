@@ -1251,6 +1251,7 @@
 /* A statement made from part of the book (ShopPapers.swift) */
 "paper.statement.partial.warning" = "This phone holds only recent work, so older jobs and payments may be missing from this statement. The statement says so too. For a complete one, make it on the Mac or PC.";
 "paper.statement.partial.printed" = "Some older jobs and payments may be missing from this statement: it was made on a phone that holds only recent work.";
+"paper.statement.store" = "The store has the payment details for these orders.";
 
 /* Revise covers every field the order editor writes (EditOrderSheet revising) */
 "quote.revise.discount" = "Discount (%)";

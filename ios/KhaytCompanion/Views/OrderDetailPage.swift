@@ -52,6 +52,8 @@ struct OrderDetailPage: View {
     @State private var priceNeeded: [String]?
     /// What only the online store knows of its payment (`StoreMarks`).
     @State private var storeSaid: StoreSaid?
+    /// No book here, and the computer did not send this job.
+    @State private var storeUnknown = false
     @State private var storeQuestion: StoreQuestion?
     @State private var askingNotPaid = false
     /// `priceNeeded` was read: until then nothing with a price is offered.
@@ -192,7 +194,7 @@ struct OrderDetailPage: View {
     /// None while the price is still to be set: the customer would read 0
     /// there, and could accept it. None while only the store knows what was
     /// paid: the page asks for the balance.
-    private var mayShareLink: Bool { hasPrice && storeSaid?.mayShowPage != false }
+    private var mayShareLink: Bool { hasPrice && !storeUnknown && storeSaid?.mayShowPage != false }
 
     private var customerLink: URL? {
         guard mayShareLink else { return nil }
@@ -660,10 +662,10 @@ struct OrderDetailPage: View {
         if payment != nil || priceNeeded != nil || storeSaid != nil || (isQuote && quote != nil) || reversal?.voided == true || reversal?.credits.isEmpty == false {
             JobMoneyCard(order: order, payment: payment, quote: isQuote ? quote : nil, currency: currency,
                          margin: margin, priceNeeded: priceNeeded, storeSaid: storeSaid,
-                         askOwner: storeSaid?.waits == true && !api.mayWriteBook,
-                         onNotPaid: api.mayWriteBook && api.canWrite && storeSaid?.waits == true ? { askingNotPaid = true } : nil,
+                         answerElsewhere: api.storeAnswerElsewhere(storeSaid),
+                         onNotPaid: api.canWrite && storeSaid?.waits == true && api.storeAnswerElsewhere(storeSaid) == nil ? { askingNotPaid = true } : nil,
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
-                         onRemind: api.canWrite && !(order.client ?? "").isEmpty && storeSaid?.mayRemind != false ? { Task { await remind() } } : nil,
+                         onRemind: api.canWrite && !(order.client ?? "").isEmpty && !storeUnknown && storeSaid?.mayRemind != false ? { Task { await remind() } } : nil,
                          owedBack: owedBack,
                          onRefund: api.mayWriteBook && api.canWrite && owedBack > 0 ? { recordingRefund = true } : nil,
                          onAnswer: api.mayWriteBook && api.canWrite ? { answerAbove($0) } : nil,
@@ -1050,6 +1052,9 @@ struct OrderDetailPage: View {
         if let job = await api.wiFiJob(orderId: order.id) {
             priceNeeded = job.priceToSet?.on == true ? [] : nil
             storeSaid = StoreSaid(job.storeFields)
+            storeUnknown = false
+        } else {
+            storeUnknown = api.book?.exists != true
         }
         priceRead = true
         currency = await api.orderCurrency(orderId: order.id)
@@ -1888,8 +1893,8 @@ struct JobMoneyCard: View {
     var priceNeeded: [String]? = nil
     /// Paid, reserved, refunded… at the online store (`StoreMarks`).
     var storeSaid: StoreSaid? = nil
-    /// Paid or reserved at the store, on a phone that may not answer it.
-    var askOwner = false
+    /// Paid or reserved at the store, on a phone that can't answer it: who can.
+    var answerElsewhere: String? = nil
     /// "It wasn't paid", where this phone may write it (Figma 613:3).
     var onNotPaid: (() -> Void)? = nil
     /// Record payment, when the job owes and the phone may write.
@@ -1942,8 +1947,8 @@ struct JobMoneyCard: View {
                             .font(.khayt(12.5, relativeTo: .caption))
                             .foregroundStyle(KhaytDesign.note)
                     }
-                    if askOwner {
-                        Text(L10n.tr("store.ask_owner"))
+                    if let answerElsewhere {
+                        Text(answerElsewhere)
                             .font(.khayt(12.5, .semibold, relativeTo: .caption))
                             .foregroundStyle(KhaytDesign.ink)
                     }
