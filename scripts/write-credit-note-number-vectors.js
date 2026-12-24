@@ -68,6 +68,45 @@ function twoDevices() {
   };
 }
 
+/**
+ * NO NUMBER TO GIVE (Dev Hub, Dec 24 2026): a counter, or a number in the book, past 2^53 - 1 can't be counted on
+ * from. allocateCreditNoteNumber answers null and changes nothing; a "New number" is refused (`counter`).
+ */
+const stuck = [
+  { name: 'a counter of 1e300', settings: { cnNumYear: 2026, cnNumNext: 1e300 }, book: [job('J1')], for: null },
+  { name: 'a counter as text, 1e300', settings: { cnNumYear: 2026, cnNumNext: '1e300' }, book: [job('J1')], for: null },
+  { name: 'a counter of 2^53 - 1', settings: { cnNumYear: 2026, cnNumNext: 9007199254740991 }, book: [job('J1')], for: null },
+  { name: 'one below it still counts', settings: { cnNumYear: 2026, cnNumNext: 9007199254740990 }, book: [job('J1')], for: 'CN-2026-9007199254740990' },
+  { name: "last year's broken counter doesn't matter: this year starts at 1", settings: { cnNumYear: 2025, cnNumNext: 1e300 }, book: [job('J1')], for: 'CN-2026-0001' },
+  { name: 'a number in the book that is too large', settings: { cnNumYear: 2026, cnNumNext: 3 }, book: [job('J1', { creditNotes: [{ id: 'x', amount: 10, number: 'CN-2026-9007199254740991' }] })], for: null },
+  { name: 'a broken counter from last year stays as it is when the book refuses', settings: { cnNumYear: 2025, cnNumNext: 7 }, book: [job('J1', { creditNotes: [{ id: 'x', amount: 10, number: 'CN-2026-99999999999999999999' }] })], for: null },
+  { name: 'a counter that is no number starts at 1', settings: { cnNumYear: 2026, cnNumNext: 'abc' }, book: [job('J1')], for: 'CN-2026-0001' },
+  { name: 'a negative counter starts at 1', settings: { cnNumYear: 2026, cnNumNext: -5 }, book: [job('J1')], for: 'CN-2026-0001' },
+].map((c) => {
+  const settings = JSON.parse(JSON.stringify(c.settings));
+  const number = R.allocateCreditNoteNumber(settings, 2026, c.book);
+  if (number !== c.for) throw new Error(`${c.name}: ${number}, the case is for ${c.for}`);
+  if (number === null && JSON.stringify(settings) !== JSON.stringify(c.settings)) throw new Error(`${c.name}: the settings changed`);
+  return { name: c.name, settings: c.settings, book: c.book, year: 2026, number, settingsAfter: settings };
+});
+
+/**
+ * WHAT A NOTE'S PAPER MAY SAY. The host asks for a number, then reads the note again from the book (`found`) and
+ * prints paperNumber(order, found); null prints nothing. A carried note never prints as CN-<job id>.
+ */
+const paper = [
+  { name: 'a carried note that was numbered', job: 'J1', found: { id: 'a', amount: 5, carried: true, number: 'CN-2026-0004' }, for: 'CN-2026-0004' },
+  { name: 'a carried note whose numbering failed', job: 'J1', found: { id: 'a', amount: 5, carried: true }, for: null },
+  { name: 'a carried note with an empty number', job: 'J1', found: { id: 'a', amount: 5, carried: true, number: '' }, for: null },
+  { name: 'the numbering failed here, but another computer had numbered it: its number', job: 'J1', found: { id: 'a', amount: 5, carried: true, number: 'CN-2026-0009', printedAt: '2026-12-24T10:00:00.000Z' }, for: 'CN-2026-0009' },
+  { name: 'a note from before notes were numbered', job: 'J1', found: { id: 'a', amount: 5 }, for: 'CN-J1' },
+  { name: 'the note is no longer on the job', job: 'J1', found: null, for: null },
+].map((c) => {
+  const number = R.paperNumber({ id: c.job }, c.found);
+  if (number !== c.for) throw new Error(`${c.name}: ${number}, the case is for ${c.for}`);
+  return { name: c.name, job: c.job, found: c.found, number };
+});
+
 function build() {
   const vectors = CASES.map((c) => {
     const settings = JSON.parse(JSON.stringify(c.settings));
@@ -98,9 +137,13 @@ function build() {
       + 'creditNote(order, { number }) keeps it on the note; creditNoteNumber(order, note) prints note.number, or CN-<job id> for a note without one. '
       + 'twoDevices: lib/invoice-document.js duplicateNumbers finds a shared credit-note number (kind credit_note, per note: id, noteId, sent = printed or sent); '
       + 'renumberCreditNote(order, noteId, settings, book) refuses a printed or sent note (refused: out) and gives an unprinted one the next number of its own year. '
+      + 'stuck: a counter or a number in the book of 2^53 - 1 or more gives no number (null) and changes nothing; renumberCreditNote then refuses with counter. '
+      + 'paper: what a note read again from the book may print (paperNumber); null = print nothing and say why. '
       + 'Written by scripts/write-credit-note-number-vectors.js; do not edit by hand.',
     vectors,
     twoDevices: twoDevices(),
+    stuck,
+    paper,
   };
 }
 

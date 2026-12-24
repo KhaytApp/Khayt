@@ -1,0 +1,513 @@
+{
+ "about": "The title of an invoice and whether it is a ZATCA paper with a QR (lib/invoice-document.js invoiceTitleKeyOf, zatcaPaper), and its credit note. With ZATCA on, the VAT switch (enableVat) off and no rate listed the paper is a plain Invoice without the QR; a rate of 0% is still taxed. An issued invoice keeps what its paper said: only invoiceTax.untaxed === true, written when it is issued (issue), is a plain one. Written by scripts/write-invoice-title-vectors.js; do not edit by hand.",
+ "cases": [
+  {
+   "name": "ZATCA on, VAT 15%, not issued",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "ZATCA on, VAT off, not issued",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.invoice",
+   "qr": false,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "ZATCA on, a rate of 0%: still taxed, at zero",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 0
+      }
+     ]
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "ZATCA off, VAT 15%",
+   "order": {},
+   "settings": {
+    "enableZatca": false,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.invoice",
+   "qr": false,
+   "creditNote": {
+    "title": "doc.credit_note",
+    "qr": false
+   }
+  },
+  {
+   "name": "the older settings, VAT switched off",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "enableVat": false,
+    "vatRate": 15
+   },
+   "title": "doc.invoice",
+   "qr": false,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "the older settings, VAT switched on",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "enableVat": true,
+    "vatRate": 15
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "the older settings, VAT on at 0%",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "enableVat": true,
+    "vatRate": 0
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "the switch on at 0%, as Settings writes it: no rate listed",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop",
+    "enableVat": true,
+    "vatRate": 0
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "the switch off, as Settings writes it",
+   "order": {},
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop",
+    "enableVat": false,
+    "vatRate": 15
+   },
+   "title": "doc.invoice",
+   "qr": false,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "issued before this rule with VAT off: keeps its title",
+   "order": {
+    "invoiceNumber": "INV-1",
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [],
+     "vatNumber": "",
+     "seller": {}
+    }
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "issued before stamps with VAT off: keeps its title",
+   "order": {
+    "invoiceNumber": "INV-1"
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "issued with VAT off, VAT switched on since: stays plain",
+   "order": {
+    "invoiceNumber": "INV-1",
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [],
+     "vatNumber": "",
+     "seller": {},
+     "untaxed": true
+    }
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.invoice",
+   "qr": false,
+   "creditNote": {
+    "title": "doc.credit_note",
+    "qr": false
+   }
+  },
+  {
+   "name": "issued with VAT, VAT switched off since: stays a tax invoice",
+   "order": {
+    "invoiceNumber": "INV-1",
+    "invoiceType": "simplified",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15,
+       "compound": false
+      }
+     ],
+     "vatNumber": "",
+     "seller": {}
+    }
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "a standard invoice",
+   "order": {
+    "invoiceNumber": "INV-1",
+    "invoiceType": "standard",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [],
+     "vatNumber": "",
+     "seller": {}
+    }
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.tax_credit_note",
+    "qr": true
+   }
+  },
+  {
+   "name": "the mark must be true itself, not a text",
+   "order": {
+    "invoiceNumber": "INV-1",
+    "invoiceTax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [],
+     "vatNumber": "",
+     "seller": {},
+     "untaxed": "true"
+    }
+   },
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "title": "doc.simplified_tax_invoice",
+   "qr": true,
+   "creditNote": {
+    "title": "doc.simplified_tax_credit_note",
+    "qr": true
+   }
+  }
+ ],
+ "issue": [
+  {
+   "name": "issued now, VAT off",
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "newlyIssued": true,
+   "untaxed": true
+  },
+  {
+   "name": "issued now, a rate of 0%",
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 0
+      }
+     ]
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "newlyIssued": true,
+   "untaxed": false
+  },
+  {
+   "name": "issued now, the switch on at 0%",
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop",
+    "enableVat": true,
+    "vatRate": 0
+   },
+   "newlyIssued": true,
+   "untaxed": false
+  },
+  {
+   "name": "issued now, 15%",
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": [
+      {
+       "id": "vat",
+       "label": "VAT",
+       "percent": 15
+      }
+     ]
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "newlyIssued": true,
+   "untaxed": false
+  },
+  {
+   "name": "issued now, ZATCA off",
+   "settings": {
+    "enableZatca": false,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "newlyIssued": true,
+   "untaxed": false
+  },
+  {
+   "name": "stamped later, VAT off",
+   "settings": {
+    "enableZatca": true,
+    "tax": {
+     "name": "VAT",
+     "mode": "inclusive",
+     "registration": "VAT No.",
+     "rates": []
+    },
+    "vat": "300000000000003",
+    "bizEn": "Shop"
+   },
+   "newlyIssued": false,
+   "untaxed": false
+  }
+ ]
+}
