@@ -157,7 +157,7 @@ final class CloudPushGrantTests: XCTestCase {
         return (api, cloud)
     }
 
-    func testTheSameTooLargeBatchGoesUpAgainOnlyAfterFifteenMinutes() async throws {
+    func testTheSameTooLargeBatchGoesUpAgainAfterLongerAndLongerWaits() async throws {
         let (api, cloud) = try await refusedForSize()
         defer { api.setCloudForTesting(nil) }
         api.tooLargeHold.now = { ContinuousClock.now + .seconds(14 * 60) }
@@ -167,7 +167,20 @@ final class CloudPushGrantTests: XCTestCase {
         _ = await api.syncThroughCloud()
         XCTAssertEqual(pushes(cloud), 2)
         _ = await api.syncThroughCloud()
-        XCTAssertEqual(pushes(cloud), 2, "and 15 minutes from that one")
+        XCTAssertEqual(pushes(cloud), 2, "and from that one")
+        // From the second refusal (16 min) an hour, from the third (77 min) four, and four again.
+        for (minutes, sent) in [(75, 2), (77, 3), (77 + 239, 3), (77 + 241, 4), (77 + 241 + 239, 4), (77 + 241 + 241, 5)] {
+            api.tooLargeHold.now = { ContinuousClock.now + .seconds(minutes * 60) }
+            _ = await api.syncThroughCloud()
+            XCTAssertEqual(pushes(cloud), sent, "after \(minutes) minutes")
+        }
+        // An edit starts over: at once, then 15 minutes.
+        try book.updateRecord(.test, collection: "clients", id: "C-1") { $0["notes"] = .string("shorter") }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 6)
+        api.tooLargeHold.now = { ContinuousClock.now + .seconds((77 + 241 + 241 + 16) * 60) }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 7)
     }
 
     func testAnEditSendsATooLargeBatchAtOnce() async throws {
@@ -186,6 +199,9 @@ final class CloudPushGrantTests: XCTestCase {
         XCTAssertEqual(pushes(cloud), 2, "one press, one upload")
         _ = await api.syncThroughCloud()
         XCTAssertEqual(pushes(cloud), 2)
+        api.tooLargeHold.now = { ContinuousClock.now + .seconds(16 * 60) }
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushes(cloud), 3, "pressed by hand: 15 minutes again, not an hour")
     }
 
     /// Another device's change makes the batch no smaller: it comes down, and
