@@ -465,8 +465,8 @@ struct LanPhonePrinterSendTests {
         // In the route: the refusal comes before the machine, the job and the checks.
         let src = try #require(try SendPathsAreCheckedTests.sources()
             .first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
-        let refusal = try #require(src.range(of: "return refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason"))
-        let machine = try #require(src.range(of: "switch phoneSendMachine(machineId) {\n        case .failure(let r): return refuse("))
+        let refusal = try #require(src.range(of: "return await refuse(PhonePrinterSend.notSavedStatus, PhonePrinterSend.notSavedReason"))
+        let machine = try #require(src.range(of: "switch phoneSendMachine(machineId) {\n        case .failure(let r): return await refuse("))
         let send = try #require(src.range(of: "await self.sendToPrinter("))
         #expect(refusal.lowerBound < machine.lowerBound && machine.lowerBound < send.lowerBound)
     }
@@ -540,8 +540,8 @@ struct LanPhonePrinterSendTests {
         #expect(check.lowerBound < gate.lowerBound && gate.lowerBound < send.lowerBound)
         // The phone's send goes through it with the gate, and the real server wires the routes to the shop.
         let mine = try #require(all.first { $0.name == "Shop+PhonePrinterSend.swift" }?.text)
-        #expect(mine.contains("await self.sendToPrinter(url, machineId: machine.id, startPrint: start, jobId: jobId,"))
-        #expect(mine.contains("startGate: gate, byPhone: true)"))
+        #expect(mine.contains("await self.sendToPrinter(url, machineId: machine.id, startPrint: start != nil, jobId: jobId,"))
+        #expect(mine.contains("startGate: gate, byPhone: true, phoneStart: start)"))
         // byPhone skips only this Mac's staff lock; nothing else in sendToPrinter reads it (beta.48, M4).
         #expect(body.contains("guard byPhone || permittedPrinter(\"send\")"))
         #expect(!mine.contains("printerAllows("), "a phone's send is not asked this Mac's lock")
@@ -697,7 +697,7 @@ struct PhonePrinterSendReviewTests {
         let role = try #require(body.range(of: "guard Self.roles.contains(command.role), shop.relayedRoleAllows(command.role, verb: command.printerVerb)"))
         let firstRun = try #require(body.range(of: "await shop.phonePrinterCommand("))
         #expect(role.lowerBound < firstRun.lowerBound)
-        #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek)"))
+        #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek, held: held)"))
     }
 
     // MARK: 2. Once per sendId, under a race; and one Mac per send
@@ -919,7 +919,7 @@ struct PhonePrinterSendReviewTests {
         let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appending(path: "../../Sources/KhaytApp/CloudPrinterCommands.swift").standardizedFileURL, encoding: .utf8)
         #expect(src.contains("let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))"))
-        #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek)"))
+        #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek, held: held)"))
     }
 
     // MARK: 4. No clock alone makes a start fresh

@@ -336,15 +336,15 @@ struct RelayedSendClaimTests {
         }
     }
 
-    /// The desktop's case (test/cloud-printer-relay.test.js): tapped 40 s ago, tried on the
+    /// The desktop's case (test/cloud-printer-relay.test.js): tapped long ago, tried on the
     /// shop's Wi-Fi, in the cloud for 2 s. From the tap it was said after 5 s, before the
-    /// computer beside the printer had asked.
+    /// computer beside the printer had asked. 35 s: at 40 the start is too old and says so.
     @Test("a held refusal counts from when the cloud got the send, not from the tap")
     func heldFromTheCloud() async throws {
         try await Self.shops(["one"]) { macs, cloud, file in
             let mac = macs[0]
             mac.unseen(ever: false)
-            for (tap, got, from) in [(40.0, 2.0 as Double?, 2.0), (10, nil, 10)] {
+            for (tap, got, from) in [(35.0, 2.0 as Double?, 2.0), (10, nil, 10)] {
                 var late = CloudPrinterCommands.Command(id: "h\(Int(tap))", machineId: "PM1", action: .send(
                     body: T.body(start: .bool(true), file: file),
                     at: Date().addingTimeInterval(-tap), computer: Shop.linkedComputerId()), role: "owner", account: "acct-1")
@@ -370,6 +370,8 @@ struct RelayedSendClaimTests {
             let mac = macs[0]
             mac.unseen()
             mac.shop.commandInstead = { _, _ in throw CocoaError(.fileReadUnknown) }
+            // An old reading is asked for again before a Stop: this printer answers nothing here.
+            mac.shop.printers.asking = { _, _, _, _ in throw CocoaError(.fileReadUnknown) }
             await mac.run(Self.stop(1), on: cloud)
             #expect(cloud.posts.isEmpty && mac.held.count == 1)
             mac.unseen()
