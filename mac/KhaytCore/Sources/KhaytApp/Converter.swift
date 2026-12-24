@@ -176,9 +176,13 @@ enum Converter {
         case stopLost(String, vars: [String: JSONValue])
         case stopsUnread(String)
 
-        /// Colour by height can't be done in this file: the rule's code
-        /// (`band_own_filament`, `band_heights_unread`) and its English.
+        /// Colour by height can't be done in this file: the rule's code (`bandReasons`) and
+        /// its English.
         case bandRefused(String, String)
+
+        /// Every code `swapHeightsMoved` and the band plan refuse with (lib/mf-convert.js); each
+        /// has its sentence, `conv.<code>`. One missing here is said in general words only.
+        static let bandReasons: Set<String> = ["band_own_filament", "band_heights_unread", "band_raft", "band_by_object"]
 
         /// Answered with a yes, the conversion goes on.
         var isQuestion: Bool {
@@ -197,7 +201,7 @@ enum Converter {
             case "unclear_heights": .unclearHeights(why)
             case "stop_lost_ask": .stopLost(why, vars: vars ?? [:])
             case "stops_unread_ask": .stopsUnread(why)
-            case "band_own_filament", "band_heights_unread": .bandRefused(code ?? "", why)
+            case let band? where Self.bandReasons.contains(band): .bandRefused(band, why)
             default: .refused(why)
             }
         }

@@ -169,12 +169,20 @@ struct BandSwapQuestionTests {
         for language in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh"] {
             let words = Words()
             await words.load(language, engine: engine)
-            for code in ["stop_lost_ask", "stops_unread_ask", "unclear_heights", "band_own_filament", "band_heights_unread"] {
+            for code in ["stop_lost_ask", "stops_unread_ask", "unclear_heights"] + Converter.Failure.bandReasons.sorted() {
                 let said = Converter.Failure(code: code, error: "ENGLISH", vars: ["z": .string("40.2")]).said(words)
                 #expect(said != "ENGLISH" && !said.hasPrefix("conv.") && !said.contains("{"), "\(language) \(code)")
             }
             for key in ["conv.swaps_uneven", "conv.swap_colour_off", "conv.stop_lost_title", "conv.stop_lost_go", "mac.cv_batch_alone"] { #expect(words.callIt(key) != key, "\(language) \(key)") }
         }
+    }
+
+    @Test("every reason the shared rule gives is one the Mac has words for")
+    func noReasonMissed() throws {
+        let repo = (0..<5).reduce(URL(filePath: #filePath)) { u, _ in u.deletingLastPathComponent() }
+        let rule = try String(contentsOf: repo.appending(path: "lib/mf-convert.js"), encoding: .utf8)
+        let found = Set(rule.matches(of: /'(band_[a-z_]+)'/).map { String($0.1) })
+        #expect(found == Converter.Failure.bandReasons)
     }
 
     @Test("a batch names each file it left, up to five, then how many more")

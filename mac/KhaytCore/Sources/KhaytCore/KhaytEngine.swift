@@ -2520,7 +2520,7 @@ public actor KhaytEngine {
         public let fullSpectrumCapable: Bool?
         public let bandSwapEligible: Bool?
         /// Colour by height fits this printer, but not this file: the code of the
-        /// sentence that says why (`band_own_filament`, `band_heights_unread`).
+        /// sentence that says why (`band_own_filament`, `band_raft`, …).
         public var bandSwapBlocked: String? = nil
         public let fitWarnings: [String]?
         public let fullSpectrum: FullSpectrum?
