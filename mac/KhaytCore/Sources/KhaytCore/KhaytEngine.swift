@@ -8486,10 +8486,12 @@ public actor KhaytEngine {
     }
     /// One of the small pages around the quote: `quote_not_found`,
     /// `invalid_link`, `order_not_found`, `invalid_link_approve`, `expired`,
-    /// `cannot_approve`, `approved` — the Node route's inline HTML, verbatim.
-    public func lanQuoteNotice(_ kind: String, project: String = "", shopName: String = "") throws -> String {
-        try runtime.call2("globalThis.KhaytLanQuotePage.notice(ARG0, { project: globalThis.KhaytLanQuotePage.lanEscapeHtml(ARG1), shopName: ARG2 })",
-                          [.string(kind), .string(project), .string(shopName)], as: String.self)
+    /// `cannot_approve`, `approved`, `price_changed` (in `lang`) — the Node
+    /// route's inline HTML, verbatim.
+    public func lanQuoteNotice(_ kind: String, project: String = "", shopName: String = "",
+                               lang: String = "en") throws -> String {
+        try runtime.call2("globalThis.KhaytLanQuotePage.notice(ARG0, { project: globalThis.KhaytLanQuotePage.lanEscapeHtml(ARG1), shopName: ARG2, lang: ARG3 })",
+                          [.string(kind), .string(project), .string(shopName), .string(lang)], as: String.self)
     }
 
     /// The approval applied to a book. `printLog` is the list to write back
@@ -8755,11 +8757,16 @@ public actor KhaytEngine {
         Int(try runtime.call2("globalThis.KhaytLanOrderPage.SURVEY_SUBMIT_LIMIT", [], as: Double.self))
     }
 
-    public func lanQuoteApply(store: JSONValue, orderId: String, nowIso: String) throws -> LanQuoteApproval {
+    ///
+    /// `seen`: the `price` and `currency` the customer's page showed. A job
+    /// that asks for more by now, or in another currency, is refused with
+    /// `price_changed`. Nil for the shop's own approval.
+    public func lanQuoteApply(store: JSONValue, orderId: String, nowIso: String,
+                              seen: JSONValue? = nil) throws -> LanQuoteApproval {
         try runtime.call2("""
-            (function (s, id, now) {
+            (function (s, id, now, seen) {
               var data = Object.assign({}, s, { printLog: (s.printLog || []).slice() });
-              var r = globalThis.KhaytLanQuotePage.applyQuoteApprovalToStore(data, id, now);
+              var r = globalThis.KhaytLanQuotePage.applyQuoteApprovalToStore(data, id, now, seen || undefined);
               if (!r) return { found: false, error: null, order: null, printLog: null };
               if (r.error) return { found: true, error: r.error, order: r.order || null, printLog: null };
               // The move into Pending goes on the job's trail, as Electron's
@@ -8770,8 +8777,8 @@ public actor KhaytEngine {
               trail.push({ status: r.order.status, at: r.order.clientApprovedAt || now });
               r.order.statusHistory = trail.length > 200 ? trail.slice(-200) : trail;
               return { found: true, error: null, order: r.order, printLog: data.printLog };
-            })(ARG0, ARG1, ARG2)
-            """, [store, .string(orderId), .string(nowIso)], as: LanQuoteApproval.self)
+            })(ARG0, ARG1, ARG2, ARG3)
+            """, [store, .string(orderId), .string(nowIso), seen ?? .null], as: LanQuoteApproval.self)
     }
 
     /// What `ensureInvoiceNumber` did: the job and settings as they now are,
@@ -11870,17 +11877,36 @@ public actor KhaytEngine {
         /// and the customer has not answered the new one (the cloud's
         /// `actionStale`). Optional so a rule from before it decodes.
         public let stale: Bool?
+        /// An approval that waits on the shop, and why the job stays a quote:
+        /// `unpriced`, `gave_up` or `behind` (the job asks for more than the
+        /// customer saw, or its page has not caught up). Empty or nil: nothing.
+        public let held: String?
+        /// Approved an earlier version, then declined the newer one.
+        public let declinedNew: Bool?
 
-        public init(found: Bool, response: String, paid: Bool, advance: Bool, note: String?, stale: Bool?) {
+        public init(found: Bool, response: String, paid: Bool, advance: Bool, note: String?, stale: Bool?,
+                    held: String? = nil, declinedNew: Bool? = nil) {
             self.found = found; self.response = response; self.paid = paid
             self.advance = advance; self.note = note; self.stale = stale
+            self.held = held; self.declinedNew = declinedNew
         }
     }
 
     /// What the customer did with this link, from `GET /published`'s items.
-    public func portalResponse(items: JSONValue, pubToken: String, order: JSONValue) throws -> PortalResponse {
-        try runtime.call2("KhaytPortalOwner.responseFor(ARG0, ARG1, ARG2)",
-                          [items, .string(pubToken), order], as: PortalResponse.self)
+    ///
+    /// With the shop's `settings`, an approval counts only for the price the
+    /// customer saw (the cloud's `priceSeen`): a job that asks for more now, or
+    /// in another currency, stays a quote and is said to wait (`held`).
+    /// `clients`: the job's customer is enough, for the job's currency.
+    public func portalResponse(items: JSONValue, pubToken: String, order: JSONValue,
+                               settings: [String: JSONValue]? = nil, clients: [JSONValue] = [],
+                               today: String = "") throws -> PortalResponse {
+        let ctx: JSONValue = settings.map {
+            .object(["settings": .object(ruleSettings($0)), "clients": .array(clients), "orders": .array([]),
+                     "today": .string(today)])
+        } ?? .null
+        return try runtime.call2("KhaytPortalOwner.responseFor(ARG0, ARG1, ARG2, ARG3)",
+                                 [items, .string(pubToken), order, ctx], as: PortalResponse.self)
     }
 
     /// The "Check response" line as the shared rule words it
@@ -11905,7 +11931,8 @@ public actor KhaytEngine {
         try runtime.call2("KhaytPortalOwner.responseLine(Object.assign({}, ARG0, { advanced: ARG1 }))",
                           [.object([
                               "response": .string(said.response), "paid": .bool(said.paid),
-                              "stale": .bool(said.stale == true),
+                              "stale": .bool(said.stale == true), "held": .string(said.held ?? ""),
+                              "declinedNew": .bool(said.declinedNew == true),
                           ]), .bool(advanced)], as: PortalLine.self)
     }
 

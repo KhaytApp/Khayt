@@ -57,6 +57,46 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("approved at a lower price than the job asks now: it stays a quote, and Today and the job say why")
+    @MainActor func look_approvedAtAnEarlierPrice() async throws {
+        func seen(_ amount: String, _ code: String = "SAR") -> JSONValue {
+            .array([Self.page("tokQ1", more: ["actionStale": .bool(false), "action": .object([
+                "type": .string("approve"), "at": .string("2026-12-24T10:00:00Z"),
+                "priceSeen": .object(["amount": .string(amount), "currency": .string(code), "code": .string(code)])])])])
+        }
+        try await withPerfBook(Self.lookBook([Self.publishedQuote("Q1", ["price": .number(900)])])) { shop, url in
+            let engine = try #require(shop.engine)
+            func look(_ items: JSONValue) async throws -> KhaytEngine.PortalResponse {
+                try #require(await shop.takeInAnswer("Q1", token: "tokQ1", items: items, engine: engine, quiet: true)).said
+            }
+            for items in [seen("1.00"), seen("1000000.00", "USD")] {
+                let said = try await look(items)
+                #expect(said.held == "behind" && !said.advance)
+                #expect(try DepositsAndRemindersTests.onDisk(url, "Q1")["status"] == .string("quote"))
+                #expect(shop.heldApprovalLine("Q1") == shop.words.callIt("cloud.portal_approved_behind"))
+            }
+            // The last answer asked in dollars; one at a price they saw moves it, and the line is gone.
+            let said = try await look(seen("1000000.00"))
+            #expect(said.advance)
+            #expect(try DepositsAndRemindersTests.onDisk(url, "Q1")["status"] == .string("pending"))
+            #expect(shop.heldApprovals.isEmpty && shop.heldApprovalLine("Q1") == nil)
+        }
+    }
+
+    @Test("a quote whose approval waits is a line on Today, and goes with the quote")
+    @MainActor func look_waitingApprovalOnToday() async throws {
+        try await withPerfBook(Self.lookBook([Self.publishedQuote()])) { shop, _ in
+            _ = try #require(shop.attention, "Today's list was not worked out")
+            #expect(shop.attention?.items.contains { $0.kind == "approval_held" } == false)
+            shop.heldApprovals = ["Q1": "cloud.portal_approved_unpriced", "GONE": "cloud.portal_approved_behind"]
+            let lines = shop.attention?.items.filter { $0.kind == "approval_held" } ?? []
+            #expect(lines.map(\.id) == ["Q1"])
+            #expect(lines.first?.variant == shop.words.callIt("cloud.portal_approved_unpriced"))
+            await shop.moveJob("Q1", to: .pending)
+            #expect(shop.attention?.items.contains { $0.kind == "approval_held" } == false)
+        }
+    }
+
     @Test("the customer has just paid: the payment is recorded and the job stays")
     @MainActor func look_paid() async throws {
         try await withPerfBook(Self.lookBook([Self.publishedQuote("Q1", ["cloudDeposit": .number(300)])])) { shop, url in

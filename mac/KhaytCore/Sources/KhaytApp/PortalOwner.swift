@@ -319,7 +319,8 @@ extension Shop {
             let creds = try await portalCredentials()
             let items = try await PortalClient.listPublished(baseUrl: creds.url, shopId: creds.shopId,
                                                              token: creds.token, engine: engine)
-            let said = try await engine.portalResponse(items: items, pubToken: tok, order: .object(raw))
+            let said = try await portalAnswer(items, token: tok, order: raw, engine: engine)
+            await noteHeldApproval(id, said, engine: engine)
             // The money first: a deposit paid with the approval is on the job
             // before the move, so the move's own messages see it paid.
             let deposit = said.paid ? await recordPortalDeposit(id, items: items, token: tok, quiet: false) : nil

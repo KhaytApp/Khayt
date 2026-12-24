@@ -388,7 +388,13 @@ struct JobDetail: View {
             // The customer's page the cloud refused five times running: the
             // desktop's line, word for word (jp.portal_not_updated, Figma p31
             // G 319:243). Cleared by a publish that goes through.
-            if shop.portalPageNotUpdated(job.id) {
+            if let waits = shop.heldApprovalLine(job.id) {
+                // The customer said yes, and it waits on the shop.
+                Label(waits, systemImage: "hourglass")
+                    .font(TypeScale.body(weight: .semibold))
+                    .foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if shop.portalPageNotUpdated(job.id) {
                 Label(shop.words.callIt("jp.portal_not_updated"), systemImage: "exclamationmark.triangle.fill")
                     .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)

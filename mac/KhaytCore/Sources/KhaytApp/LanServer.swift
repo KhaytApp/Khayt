@@ -152,8 +152,9 @@ final class LanServer {
         /// Apply a customer's approval to the book, inside the write. Returns
         /// the approved record, or nil when the rule refused on the book as it
         /// is NOW (it moved underneath the phone). Throws when the book cannot
-        /// be written.
-        var approve: (String, String) async throws -> JSONValue? = { _, _ in throw CocoaError(.fileWriteUnknown) }
+        /// be written, and `QuotePriceMoved` when the job asks for more than
+        /// the last argument, the price and currency the page showed.
+        var approve: (String, String, JSONValue?) async throws -> JSONValue? = { _, _, _ in throw CocoaError(.fileWriteUnknown) }
         /// Fold a paired phone's changes into the shop's book, inside the write.
         ///
         /// `nil` — the DEFAULT — means this Mac does not take changes from a
@@ -2457,20 +2458,32 @@ final class LanServer {
             expired = (try? await engine.lanQuoteExpired(order: .object(order), today: today)) ?? false
         }
         let shopName = (try? await engine.lanQuoteShopName(store: store)) ?? "Khayt"
-        var currency = ""
-        if case .object(let settings)? = host.store()["settings"], case .string(let c)? = settings["currency"] { currency = c }
-        // The customer's language, else the shop's: only the "price will follow" sentence is translated.
-        let book = host.store()
-        let customer = order["clientId"].flatMap { id in
-            Shop.rows(book, "clients").compactMap(Shop.asObject).first { $0["id"] == id }
-        }
-        var lang = Shop.plainString(customer?["messageLang"]) ?? ""
-        if lang.isEmpty, case .object(let settings)? = book["settings"] { lang = Shop.plainString(settings["lang"]) ?? "" }
+        // The JOB's currency: a quote in dollars said its figure in the shop's riyals.
+        let book = quoteBook
+        let currency = PortalPaymentQuestion.quoteCurrency(.object(order), settings: Shop.settings(book),
+                                                           clients: Shop.rows(book, "clients"))
         let page = (try? await engine.lanQuotePage(order: .object(order), shopName: shopName,
                                                     approvePath: "/order/\(id)/approve", approvalToken: expected,
                                                     alreadyApproved: alreadyApproved, expired: expired,
-                                                    currencyLabel: currency, lang: lang.isEmpty ? "en" : lang)) ?? ""
+                                                    currencyLabel: currency, lang: quoteLang(order))) ?? ""
         return html(200, page)
+    }
+
+    /// The book WITH the shop's customers. `host.store()` has none (it is what
+    /// a phone may be handed), so a customer's own currency and language were
+    /// never found here.
+    private var quoteBook: [String: JSONValue] { host.restBook?() ?? host.store() }
+
+    /// The customer's language, else the shop's (`lib/lan-quote-page.js
+    /// pageLang`): only the sentences about the price are translated.
+    private func quoteLang(_ order: [String: JSONValue]) -> String {
+        let book = quoteBook
+        let customer = order["clientId"].flatMap { id in
+            Shop.rows(book, "clients").compactMap(Shop.asObject).first { $0["id"] == id }
+        }
+        if let own = Shop.plainString(customer?["messageLang"]), !own.isEmpty { return own }
+        if let shops = Shop.plainString(Shop.settings(book)["lang"]), !shops.isEmpty { return shops }
+        return "en"
     }
 
     /// `POST /order/:id/approve`: the customer's yes. Decided on the book as
@@ -2499,21 +2512,37 @@ final class LanServer {
             return .html(403, (try? await engine.lanQuoteNotice("invalid_link_approve")) ?? "")
         }
         let nowIso = Self.isoNow(host.now())
-        guard let probe = try? await engine.lanQuoteApply(store: store, orderId: id, nowIso: nowIso), probe.found else {
+        // What the page showed: an approval counts only for that price.
+        var shown: [String: JSONValue] = [:]
+        shown["price"] = parsed["seenPrice"]
+        shown["currency"] = parsed["seenCurrency"]
+        let seen: JSONValue = .object(shown)
+        guard let probe = try? await engine.lanQuoteApply(store: .object(quoteBook), orderId: id, nowIso: nowIso,
+                                                             seen: seen), probe.found else {
             return .html(404, (try? await engine.lanQuoteNotice("order_not_found")) ?? "")
         }
         if probe.error == "expired" { return .html(410, (try? await engine.lanQuoteNotice("expired")) ?? "") }
+        if probe.error == "price_changed" { return await quotePriceChanged(order) }
         if probe.error != nil { return .html(409, (try? await engine.lanQuoteNotice("cannot_approve")) ?? "") }
         // Inside the write, on the newest book. A refusal there means the job
         // moved underneath the phone; the page the customer sees is still the
         // one the probe decided, as on the Node server.
-        do { _ = try await host.approve(id, nowIso) } catch {
+        // One is said: a price that rose in between is never agreed to.
+        do { _ = try await host.approve(id, nowIso, seen) } catch is QuotePriceMoved {
+            return await quotePriceChanged(order)
+        } catch {
             return .json(500, #"{"error":"The shop could not record your approval right now. Please try again shortly."}"#)
         }
         var project = id
         if case .object(let approved)? = probe.order, let p = Shop.plainString(approved["project"]), !p.isEmpty { project = p }
         let page = (try? await engine.lanQuoteNotice("approved", project: project)) ?? ""
         return .html(200, page)
+    }
+
+    /// 412: the quote changed since the customer opened it. Their page says so
+    /// and loads again with the new price.
+    private func quotePriceChanged(_ order: [String: JSONValue]) async -> Response {
+        .html(412, (try? await host.engine.lanQuoteNotice("price_changed", lang: quoteLang(order))) ?? "")
     }
 
     // MARK: - The customer's order page
@@ -4539,9 +4568,9 @@ extension Shop {
             guard let self else { throw CocoaError(.fileWriteUnknown) }
             try await self.recordIntake(entry)
         }
-        host.approve = { [weak self] id, nowIso in
+        host.approve = { [weak self] id, nowIso, seen in
             guard let self else { throw CocoaError(.fileWriteUnknown) }
-            return try await self.approveQuote(id, nowIso: nowIso)
+            return try await self.approveQuote(id, nowIso: nowIso, seen: seen)
         }
         host.sliceUpload = { [weak self] data, ext in
             guard let self else { return nil }
@@ -5245,8 +5274,8 @@ extension Shop {
     /// Approve a quote from the customer's page: the shared rule applied
     /// inside the write, on the newest book, so a job that moved underneath
     /// the phone is left alone. Returns the approved record, or nil when the
-    /// rule refused on the book as it is now.
-    func approveQuote(_ jobId: String, nowIso: String) async throws -> JSONValue? {
+    /// rule refused on the book as it is now. `seen`: what their page showed.
+    func approveQuote(_ jobId: String, nowIso: String, seen: JSONValue? = nil) async throws -> JSONValue? {
         guard let build = source.build, let engine else { throw CocoaError(.fileWriteNoPermission) }
         var approved: JSONValue?
         // lock: system — a customer approving their own quote through the tokened LAN page.
@@ -5255,7 +5284,8 @@ extension Shop {
             owns: { StoreLock.weOwnIt(build) },
             whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
         ) { root in
-            approved = try await Self.applyQuoteApproval(into: &root, engine: engine, jobId: jobId, nowIso: nowIso)
+            approved = try await Self.applyQuoteApproval(into: &root, engine: engine, jobId: jobId, nowIso: nowIso,
+                                                         seen: seen)
         }
         await load(source)
         // Said, and the `quote_approved` webhook — what Electron does with the
@@ -5272,8 +5302,11 @@ extension Shop {
     /// (`POST /api/orders/:id/approve`, `applyLanRestWrite`), so both make the
     /// same approval. Nil, with the book untouched, when the rule refused.
     nonisolated static func applyQuoteApproval(into root: inout [String: JSONValue], engine: KhaytEngine,
-                                               jobId: String, nowIso: String) async throws -> JSONValue? {
-        let result = try await engine.lanQuoteApply(store: .object(root), orderId: jobId, nowIso: nowIso)
+                                               jobId: String, nowIso: String,
+                                               seen: JSONValue? = nil) async throws -> JSONValue? {
+        let result = try await engine.lanQuoteApply(store: .object(root), orderId: jobId, nowIso: nowIso, seen: seen)
+        // Thrown, so the write is dropped and the customer is told.
+        if result.error == "price_changed" { throw QuotePriceMoved() }
         guard result.found, result.error == nil, let printLog = result.printLog else { return nil }
         let before = Shop.rows(root, "printLog").first(where: { Shop.recordId($0) == jobId })
         root["printLog"] = printLog
@@ -5608,3 +5641,7 @@ extension Shop {
         }
     }
 }
+
+/// The job asks for more, or in another currency, than the page the customer
+/// approved from.
+struct QuotePriceMoved: Error {}

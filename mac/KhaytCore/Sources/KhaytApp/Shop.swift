@@ -318,11 +318,19 @@ final class Shop {
                 return item
             }
         }
-        guard !portal.isEmpty || !held.isEmpty else { return attn }
+        // Quotes a customer approved that wait on the shop: the rule's `approval_held`, before `portal`.
+        let approved = heldApprovals.keys.sorted().compactMap { id -> DashboardFacts.Item? in
+            guard let line = heldApprovalLine(id), let job = orders.first(where: { $0.id == id }) else { return nil }
+            var item = DashboardFacts.Item(severity: "warn", kind: "approval_held", id: id, name: job.project)
+            item.variant = line
+            return item
+        }
+        guard !portal.isEmpty || !held.isEmpty || !approved.isEmpty else { return attn }
         var items = attn.items
         let at = items.firstIndex { $0.kind == "order" } ?? items.count
-        items.insert(contentsOf: held + portal, at: at)
-        return DashboardFacts.Attention(count: attn.count + held.count + portal.count, items: items)
+        let added = held + approved + portal
+        items.insert(contentsOf: added, at: at)
+        return DashboardFacts.Attention(count: attn.count + added.count, items: items)
     }
 
     /// Has the cloud refused this job's customer page for good?
@@ -2926,6 +2934,9 @@ final class Shop {
     @ObservationIgnored var cloudTakenInAt: Date?
     /// Pages behind a phone's change that this Mac can't send (`pagesLeftBehind`).
     var pagesLeft: Set<Order.ID> = []
+    /// Quotes a customer approved that wait on the shop, with the key of the
+    /// sentence that says why (`noteHeldApproval`).
+    var heldApprovals: [Order.ID: String] = [:]
     /// Owed customer messages being sent right now (`drainOwedMessages`), so
     /// two drains never send one twice.
     @ObservationIgnored var owedInFlight: Set<String> = []

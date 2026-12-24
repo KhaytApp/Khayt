@@ -597,6 +597,7 @@ enum NeedsAttentionAction {
         case "nozzle": "wrench.adjustable"
         case "stock": "circle.dashed"
         case "portal": "exclamationmark.icloud"
+        case "approval_held": "hourglass"
         case "bnpl_unapplied": "creditcard.trianglebadge.exclamationmark"
         default: "clock.badge.exclamationmark"
         }
@@ -660,7 +661,7 @@ private struct NeedsAttention: View {
         /// attention, a machine is the shop's own business.
         private var tint: Color {
             switch item.kind {
-            case "stock": Khayt.attention
+            case "stock", "approval_held": Khayt.attention
             case "machine", "nozzle": Khayt.brand
             default: Khayt.late
             }
@@ -689,7 +690,8 @@ private struct NeedsAttention: View {
                                 .monospacedDigit().foregroundStyle(ink)
                         }
                     }
-                    .font(TypeScale.body()).lineLimit(1)
+                    // A sentence that says what to do is never cut to one line.
+                    .font(TypeScale.body()).lineLimit(item.kind == "approval_held" ? 3 : 1)
                 }
                 Spacer(minLength: 8)
                 // And the thing that fixes it: every row knows which screen.
@@ -714,7 +716,7 @@ private struct NeedsAttention: View {
         /// machine, the figure it went past for a nozzle.
         private var subtitle: String {
             switch item.kind {
-            case "stock": return item.variant ?? ""
+            case "stock", "approval_held": return item.variant ?? ""
             case "machine":
                 return item.state.map { shop.words.callIt("mac.attn_state_\($0)") } ?? ""
             case "nozzle":

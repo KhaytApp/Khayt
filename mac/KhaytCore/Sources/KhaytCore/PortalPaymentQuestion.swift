@@ -195,6 +195,19 @@ public enum PortalPaymentQuestion {
         return orderCurrency(o, settings: settings, clients: clients)
     }
 
+    /// `lib/lan-quote-page.js quoteCurrency`: the same code, for the page a
+    /// customer approves a quote on. Empty when no currency is set anywhere:
+    /// "SAR" would be a guess there.
+    public static func quoteCurrency(_ order: JSONValue, settings: [String: JSONValue], clients: [JSONValue]) -> String {
+        guard case .object(let o) = order else { return "" }
+        var customer = ""
+        if case .string(let clientId)? = o["clientId"], !clientId.isEmpty {
+            for case .object(let c) in clients where c["id"] == .string(clientId) { customer = jsString(c["currency"]); break }
+        }
+        if jsString(o["currency"]).isEmpty, customer.isEmpty, jsString(settings["currency"]).isEmpty { return "" }
+        return orderCurrency(o, settings: settings, clients: clients)
+    }
+
     /// A figure as whole minor units of `code` (half away from zero), for
     /// comparing two figures exactly: 600 and 600.0004 SAR are the same, 10.125
     /// and 10.126 KWD are not.
