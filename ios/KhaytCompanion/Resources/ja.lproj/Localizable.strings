@@ -971,6 +971,8 @@
 "invoice.refused.cancelled" = "キャンセルされたジョブには請求書がありません。";
 "invoice.refused.not_numbered" = "この請求書の番号は、お店のコンピュータがこのジョブを受け取ったときに付きます。その後で共有または印刷してください。";
 "invoice.refused.failed" = "請求書を作成できませんでした。もう一度お試しいただくか、MacまたはPCで開いてください。";
+"invoice.qr_not_kept" = "この仕事に税務QRコードを保存できませんでした。後から出す控えでは別のコードになることがあります。";
+"invoice.qr_customer_missing" = "この仕事の顧客がまだこのiPhoneにないため、税務QRコードをここでは作成できません。ショップのコンピュータで請求書を開いてください。";
 
 "api.request_failed" = "リクエストに失敗しました(HTTP %lld)";
 "order.untitled" = "リクエスト %@";

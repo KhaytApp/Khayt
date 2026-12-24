@@ -82,6 +82,7 @@ final class BookEditDoorTests: XCTestCase {
             XCTAssertFalse(kind.isMoney, kind.rawValue)
         }
         XCTAssertFalse(BookEdit.Kind.settle.isPersons)
+        XCTAssertFalse(BookEdit.Kind.invoiceQr.isPersons)
         XCTAssertFalse(BookEdit.Kind.sampleShop.isPersons)
         XCTAssertTrue(BookEdit.Kind.moveJob.isPersons)
     }

@@ -175,7 +175,7 @@ test('the local release makes the checks the CI lane makes', () => {
   ]) assert.match(local, must);
   // The Sparkle key lives only in a repo secret, so the local half uploads a
   // DRAFT and GitHub signs it; a public release would be unsigned in the feed.
-  assert.match(local, /gh release create "\$TAG" "\$ARCHIVE" --repo KhaytApp\/khayt-mac --draft/);
+  assert.match(local, /gh release create "\$TAG" "\$ARCHIVE" mac\/dist\/commit\.txt --repo KhaytApp\/khayt-mac --draft/);
   assert.match(local, /gh workflow run mac-publish\.yml/);
 });
 

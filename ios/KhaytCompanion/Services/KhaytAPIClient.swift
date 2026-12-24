@@ -4375,11 +4375,62 @@ final class KhaytAPIClient: ObservableObject {
     // MARK: - Invoices
 
     /// A job's invoice, built from the book this phone keeps — or why not.
-    func invoice(orderId: String, proforma: Bool = false) async -> InvoiceBuild {
-        guard let reader, holdsBookOnDisk else { return .refused(.missing) }
-        return (try? await reader.invoice(orderId: orderId, language: L10n.contentLanguage,
-                                          proforma: proforma))
-            ?? .refused(.failed)
+    /// Looking at a paper is no edit: nothing is written.
+    func invoice(orderId: String, proforma: Bool = false) async -> InvoiceShown {
+        guard let reader, holdsBookOnDisk else { return InvoiceShown(build: .refused(.missing)) }
+        guard let drawn = try? await reader.drawnInvoice(orderId: orderId, language: L10n.contentLanguage, proforma: proforma)
+        else { return InvoiceShown(build: .refused(.failed)) }
+        return InvoiceShown(build: drawn.build, customerMissing: drawn.customerMissing)
+    }
+
+    /// The invoice as it leaves the phone, its tax QR kept on the job first,
+    /// so every later paper carries the same one.
+    ///
+    /// The paper given back is drawn from the job AFTER the write, so it holds
+    /// exactly the QR that is kept, another device's included. The shop's
+    /// computer, when it answers, gives its copy of the job just before the
+    /// write and gets the QR at once, as a void does. Out of reach, the QR
+    /// waits here like any edit. A phone that may not write the book gives the
+    /// paper and keeps nothing.
+    func invoiceToShare(orderId: String) async -> InvoiceShown {
+        guard let reader, holdsBookOnDisk else { return InvoiceShown(build: .refused(.missing)) }
+        func draw() async -> (build: InvoiceBuild, keep: InvoiceQrKeep?, customerMissing: Bool) {
+            (try? await reader.drawnInvoice(orderId: orderId, language: L10n.contentLanguage)) ?? (.refused(.failed), nil, false)
+        }
+        let now = await draw()
+        guard now.keep != nil, let book = writableBook else {
+            return InvoiceShown(build: now.build, customerMissing: now.customerMissing)
+        }
+        func keepAndDraw(sendingAs holder: UUID?) async -> InvoiceShown {
+            var drawn = await draw()
+            for _ in 1...4 {
+                guard case .paper = drawn.build, let keep = drawn.keep else {
+                    return InvoiceShown(build: drawn.build, customerMissing: drawn.customerMissing)
+                }
+                // Could not be written at all: the paper as drawn, and said.
+                guard let saved = try? await OffMain.run({ try keep.write(to: book) }) else {
+                    return InvoiceShown(build: drawn.build, qrNotKept: keep.isQr)
+                }
+                if saved, let holder {
+                    await refreshPendingCount()
+                    // Refused stale, the computer's copy is here now: drawn from it below.
+                    _ = try? await sendPendingChanges(holder: holder)
+                }
+                drawn = await draw()
+            }
+            return InvoiceShown(build: drawn.build, qrNotKept: drawn.keep?.isQr ?? false, customerMissing: drawn.customerMissing)
+        }
+        defer { Task { await refreshPendingCount(); await deliverPending() } }
+        if !isSampleShop, await macAnswersSoon() {
+            let done = try? await holdingTheBook(wait: .seconds(5)) { me in
+                await refreshPendingCount()
+                if pendingCount > 0 { _ = try? await sendPendingChanges(holder: me) }
+                let pulled = (try? await pullBook(into: book, holder: me)) != nil
+                return await keepAndDraw(sendingAs: pulled ? me : nil)
+            }
+            if let done { return done }
+        }
+        return await keepAndDraw(sendingAs: nil)
     }
 
     // MARK: - The shop's library
