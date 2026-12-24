@@ -124,7 +124,7 @@
     if (preset && typeof preset === 'object') {
       for (const key of Object.keys(DEFAULTS)) {
         const v = numeric(preset[key]);
-        if (v !== null) out[key] = Math.min(v, PRESET_MAX[key] || 1e6);
+        if (v !== null && v >= 0) out[key] = Math.min(v, PRESET_MAX[key] || 1e6);
       }
     }
 
@@ -288,11 +288,11 @@
   }
 
   const DAY = 86400000;
-  /** When a preset was marked, in ms. Only the exact form `toISOString` writes, and no later than a day from now. */
-  const markedAt = (p, now) => {
+  /** When a preset was marked, in ms. Only the exact form `toISOString` writes. */
+  const markedAt = (p) => {
     const v = p && typeof p === 'object' && p.id && typeof p.newJobsAt === 'string' ? p.newJobsAt : '';
     const at = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) ? Date.parse(v) : NaN;
-    return Number.isFinite(at) && new Date(at).toISOString() === v && at <= now + DAY ? at : null;
+    return Number.isFinite(at) && new Date(at).toISOString() === v ? at : null;
   };
 
   /**
@@ -302,14 +302,14 @@
    * The mark is `newJobsAt` (ISO time) on the preset itself, because settings don't sync and records do. Two
    * computers can each mark one before they meet, so the NEWEST mark counts; at the same moment, the smaller
    * id, so every computer picks the same one. Each computer then takes the other marks off (tidyNewJobs), so an
-   * older one never comes back when the marked preset is deleted (Dev Hub, Dec 24). `now`: ms.
+   * older one never comes back when the marked preset is deleted (Dev Hub, Dec 24). A mark dated in the future
+   * counts like one made now, the newest there is: no clock is asked, so computers whose clocks differ agree.
    * test/fixtures/new-job-preset-vectors.json.
    */
-  function newJobPreset(presets, now) {
-    const t = now == null ? Date.now() : now;
+  function newJobPreset(presets) {
     let best = null;
     for (const p of Array.isArray(presets) ? presets : []) {
-      const at = markedAt(p, t);
+      const at = markedAt(p);
       if (at === null) continue;
       if (!best || at > best.at || (at === best.at && String(p.id) < String(best.p.id))) best = { p, at };
     }
@@ -321,24 +321,24 @@
 
   /**
    * Mark preset `id` for new jobs, or none (`id` null): the rows to save, changed copies only. Every other mark
-   * goes. It is dated now, or just after the newest one there is, so a slow clock can't lose to it. [] when
+   * goes. It is dated now, or just after the newest one there is (a day ahead at most), so a slow clock can't lose to it. [] when
    * nothing changes, or the preset isn't in the list. DELETING the marked preset: this with null, on the rest.
    */
   function markNewJobs(presets, id, now) {
     const rows = rowsOf(presets);
     if (id != null && !rows.some((p) => p.id === id)) return [];
     const marked = rows.filter((p) => 'newJobsAt' in p);
-    const now0 = newJobPreset(rows, now);
+    const now0 = newJobPreset(rows);
     if (id != null && marked.length === 1 && now0 && now0.id === id) return [];
-    const newest = Math.max(...marked.map((p) => markedAt(p, now)).filter((x) => x !== null), -Infinity);
+    const newest = Math.max(...marked.map(markedAt).filter((x) => x !== null), -Infinity);
     const at = new Date(Math.min(Math.max(now, newest + 1), now + DAY)).toISOString();
     return rows.filter((p) => (id != null && p.id === id) || 'newJobsAt' in p)
       .map((p) => (id != null && p.id === id ? Object.assign({}, p, { newJobsAt: at }) : unmarked(p)));
   }
 
   /** After a merge: the rows whose mark lost, without it. [] when there is at most one mark. */
-  function tidyNewJobs(presets, now) {
-    const best = newJobPreset(presets, now);
+  function tidyNewJobs(presets) {
+    const best = newJobPreset(presets);
     return best ? rowsOf(presets).filter((p) => p !== best && 'newJobsAt' in p).map(unmarked) : [];
   }
 

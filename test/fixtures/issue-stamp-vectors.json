@@ -1038,7 +1038,8 @@
       "bizEn": "New Name",
       "addrEn": "Riyadh"
      }
-    }
+    },
+    "issuedAt": "2026-12-24T09:00:00.000Z"
    },
    "expect": {
     "invoiceNumber": "INV-2026-0001",
@@ -1132,7 +1133,8 @@
       "bizEn": "New Name",
       "addrEn": "Riyadh"
      }
-    }
+    },
+    "issuedAt": "2026-12-24T09:00:00.000Z"
    },
    "expect": {
     "invoiceNumber": "INV-2026-0009",

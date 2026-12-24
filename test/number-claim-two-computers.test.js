@@ -54,7 +54,7 @@ function world(mark) {
     // renderer/invoicing.js sweepUnnumbered
     c.look = () => {
       const o = c.job(), turn = N.numberTurn(o, id, time(), { on: sync, syncedAt: c.syncedAt });
-      if (turn === 'claim') c.edit((j) => N.claimNumber(j, id, new Date(time()).toISOString()));
+      if (turn === 'claim') c.edit((j) => N.claimNumber(j, id, new Date(time()).toISOString(), c.syncedAt));
       if (turn === 'date') c.edit((j) => { j.pendingNumberAt = new Date(time()).toISOString(); });
       if (turn === 'ask') { const n = `INV-${id}-${w.given.length + 1}`; w.given.push(n); c.edit((j) => { j.invoiceNumber = n; j.invoiceNum = n; N.clearNumberPending(j); }); }
       w.now += 1000;

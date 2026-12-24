@@ -140,7 +140,8 @@ const RATE_FIELDS = ['wearRate', 'powerDraw', 'elecRate', 'prepTime', 'postTime'
  * THE CALCULATOR FOLLOWS THE PRESET FOR NEW JOBS: it opens on it, and takes one marked or changed since (here
  * or on another computer) while nothing is being worked on. With parts in the cart, figures typed or a rate
  * changed by hand it stays as it is, and a line says the rates have changed. Someone who picked another preset
- * is left alone. `calcFollows`: what it took last, { id, rates }.
+ * is left alone. `calcFollows`: what it took last, { id, rates }, and `shown`, the preset the list still showed
+ * when its mark was switched off here.
  */
 let calcFollows = null;
 function followNewJobPreset() {
@@ -149,11 +150,11 @@ function followNewJobPreset() {
   const row = newJobPresetRow(), next = { id: row ? row.id : '', rates: newJobRates() };
   const was = calcFollows;
   if (!was || (!was.id && !next.id)) {
-    calcFollows = next;
+    calcFollows = was && was.shown ? { ...next, shown: was.shown } : next;
     if (!row || select.value) return;
   } else {
-    if (JSON.stringify(was) === JSON.stringify(next)) { if (line) line.hidden = true; return; }
-    if (select.value !== was.id) { calcFollows = { id: null }; if (line) line.hidden = true; return; }   // their own choice
+    if (JSON.stringify([was.id, was.rates]) === JSON.stringify([next.id, next.rates])) { if (line) line.hidden = true; return; }
+    if (select.value !== (was.shown || was.id)) { calcFollows = { id: null }; if (line) line.hidden = true; return; }   // their own choice
     const clean = !currentBuild.length && !formHasPendingPart() && !String($('#partName')?.value || '').trim()
       && !$('#btnAddPart')?.dataset?.editing && RATE_FIELDS.every((k) => String($('#' + k)?.value ?? '') === String(was.rates[k]));
     if (!clean) { if (line) line.hidden = false; return; }
@@ -1612,7 +1613,10 @@ function rememberNewJobPreset(row) {
 }
 function newJobPresetNews(now) {
   let was = null;
-  try { was = JSON.parse(localStorage.getItem(NEW_JOBS_KEY)); } catch (_) { return; }
+  let kept;
+  try { kept = localStorage.getItem(NEW_JOBS_KEY); } catch (_) { return; }
+  try { was = JSON.parse(kept); } catch (_) { /* unreadable: nothing remembered */ }
+  if (!was || typeof was !== 'object') was = null;
   if (!was && !now) return;
   rememberNewJobPreset(now);
   if (was && now && was.id === now.id) return;
@@ -1621,7 +1625,7 @@ function newJobPresetNews(now) {
 }
 /** After a sync: one mark only (lib/print-rates.js tidyNewJobs), then the list, the news and the calculator. */
 function newJobPresetsMerged() {
-  const rows = KhaytPrintRates.tidyNewJobs(printers, Date.now());
+  const rows = KhaytPrintRates.tidyNewJobs(printers);
   if (rows.length) printers = printers.map(p => rows.find(r => r.id === p.id) || p);
   renderPrinterPresets();
 }
@@ -1633,7 +1637,8 @@ function toggleNewJobPreset(on) {
   if (!rows.length) return;
   printers = printers.map(p => rows.find(r => r.id === p.id) || p);
   rememberNewJobPreset(newJobPresetRow());   // done here, so nothing to announce
-  calcFollows = { id: on ? id : '', rates: newJobRates() };   // the form holds what the shop chose
+  // The form holds what the shop chose; switched off, it still shows that preset (`shown`).
+  calcFollows = { id: on ? id : '', rates: newJobRates(), ...(on ? {} : { shown: id }) };
   saveAll();
   renderPrinterPresets();
 }
@@ -1660,6 +1665,11 @@ function applyPreset(presetId) {
   updateGrandTotal();
 }
 
+/** The form holds preset `id`'s rates, saved or chosen here: when it is the one for new jobs, nothing has changed. */
+function takeNewJobRates(id) {
+  if ((newJobPresetRow() || {}).id === id) calcFollows = { id, rates: newJobRates() };
+}
+
 /** The rates typed since the last preset or opening, and the preset the list showed before a pick. */
 const typedRates = new Map();
 let shownPreset = '';
@@ -1674,6 +1684,7 @@ function pickPreset(presetId) {
   const el = (k) => $('#' + k);
   const was = { rates: RATE_FIELDS.map((k) => [k, el(k).value]), name: $('#printerModel').value, preset: shownPreset, follows: calcFollows, typed: [...typedRates] };
   applyPreset(presetId);
+  takeNewJobRates(presetId);
   const lost = was.typed.some(([k, v]) => { const before = was.rates.find((r) => r[0] === k)[1]; return v.trim() !== '' && v === before && Number(v) !== Number(el(k).value); });
   if (!lost) return;
   toast(t('calc.typed_rates_replaced', { name: p.name }), 'info', 9000, { undo: () => {
@@ -1736,6 +1747,8 @@ function saveCurrentAsPreset() {
       };
       if (existingIdx >= 0) printers[existingIdx] = preset;
       else printers.push(preset);
+      typedRates.clear();   // saved with it
+      takeNewJobRates(preset.id);
       saveAll();
       renderPrinterPresets();
       $('#printerPreset').value = preset.id;

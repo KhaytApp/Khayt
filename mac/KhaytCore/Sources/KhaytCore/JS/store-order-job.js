@@ -409,7 +409,7 @@
    * Then, in order: every line at its price (its own, else its product's published or typed one); else the
    * order's own `paidTotal`, without the tax a shop adds on top (priceOfPaid); else each line without a price at its product's cost for EVERY piece, labour,
    * packaging and components in it, through `priceOf(cost)` (the host's margin). A line nothing can price
-   * (no product, or a part bareMarked marks: neither weight nor print time, or no price for its filament) leaves `price` null, and `unpriced`
+   * (no product, or a part with neither weight nor print time, printed or not, or with no price for its filament) leaves `price` null, and `unpriced`
    * holds the places of those lines.
    */
   function askingPrice(reading, payload, book, priceOf) {
@@ -435,7 +435,7 @@
     rows.forEach((row, i) => {
       if (row.unit !== null) { total += row.total; return; }
       const job = build({ lines: [lines[i]], allFromShelf: true }, b, 'ASK');
-      const bare = !job.parts.length || (F && F.bareMarked(job.parts).some((x) => x && x.uncosted));
+      const bare = !job.parts.length || (F && F.bareMarked(job.parts).some((x) => x && (x.uncosted || F.figures(x) === 'service')));
       const cost = bare ? 0 : M.jobCost(job);
       const price = cost > 0 && typeof priceOf === 'function' ? num(priceOf(cost), 0) : 0;
       if (price > 0) total += price; else unpriced.push(i);

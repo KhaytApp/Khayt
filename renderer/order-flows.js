@@ -634,7 +634,7 @@ function moveOrdersTo(ids, newStatus) {
   return { moved, skipped };
 }
 
-function updateStatus(id, newStatus) {
+function updateStatus(id, newStatus, { auto = false } = {}) {
   const order = printLog.find(o => o.id === id);
   if (!order) return;
 
@@ -646,7 +646,7 @@ function updateStatus(id, newStatus) {
   // is also the moment worth asking for the actual time and grams.
   if (decision.needsActuals) {
     promptActuals(order, () => {
-      ensureOrderInvoiceNumber(order, newStatus);
+      ensureOrderInvoiceNumber(order, newStatus, { auto });
       // The OLD tier has to be read before the job is finished — afterwards
       // there is nothing to compare the new one against.
       const prevTier = order.clientId ? getClientTier(order.clientId) : null;
@@ -659,7 +659,7 @@ function updateStatus(id, newStatus) {
 
   // Before the Undo snapshot: an Undo keeps the number on the quote, so moving
   // it out again reuses it instead of leaving a gap in the sequence.
-  ensureOrderInvoiceNumber(order, newStatus);
+  ensureOrderInvoiceNumber(order, newStatus, { auto });
   const _undoIdx = printLog.indexOf(order);
   const _undoSnap = structuredClone(order);
   // The move may write the shelf (reopening a finished job gives its filament
@@ -1943,18 +1943,20 @@ function PaymentRules() {
   return PaymentRules.cached;
 }
 
-/** Perform what a payment asked for, in the order it asked. */
-function runPaymentEffects(order, effects) {
+/** Perform what a payment asked for, in the order it asked. `auto`: Khayt recorded it itself, as every open computer does. */
+function runPaymentEffects(order, effects, { auto = false } = {}) {
   const list = effects || [];
+  const files = list.some((e) => e.type === 'number');
+  // Filed as a job by this payment: this computer asks for its number. Any other mark is claimed, never just named.
+  if (files && !auto && order.pendingNumber && !order.pendingNumberBy && typeof knownComputer === 'function' && knownComputer()) order.pendingNumberBy = knownComputer();
   // In the save that files a store order as a job: a quit before its number still sends the invoice later.
-  if (order.pendingNumber && !order.pendingNumberBy && typeof knownComputer === 'function' && knownComputer()) order.pendingNumberBy = knownComputer();   // this computer asks for it
   if (list.some((e) => e.type === 'number') && list.some((e) => e.type === 'accounting') && typeof holdAccounting === 'function') holdAccounting(order);
   for (const [i, e] of list.entries()) {
     switch (e.type) {
       // A paid store order became a job: its invoice number first, then what goes out.
       case 'number':
-        return Promise.resolve(typeof ensureNumberOnDisk === 'function' ? ensureNumberOnDisk(order.id) : null)
-          .then(() => runPaymentEffects(order, list.slice(i + 1)));
+        return Promise.resolve(typeof ensureNumberOnDisk === 'function' ? ensureNumberOnDisk(order.id, { mine: !auto }) : null)
+          .then(() => runPaymentEffects(order, list.slice(i + 1), { auto }));
       case 'save': saveAll(); break;
       case 'render': renderLogs(); renderKanban(); renderAnalytics(); break;
       case 'toast_saved':

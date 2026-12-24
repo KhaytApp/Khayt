@@ -3135,8 +3135,8 @@ function appendProductParts(p) {
   const marked = (parts) => KhaytPartFromPrintFile.bareMarked(parts);
   // A product with its own rates (labour once): its parts as a job takes them,
   // without labour and packaging, which go to the order level
-  // (lib/product-pricing.js productJobParts), so the job costs what the
-  // catalogue says.
+  // (lib/product-pricing.js productJobParts): the job carries them once. A rate the product doesn't say is the one for new jobs, so with a preset
+  // marked the job can cost another figure than the catalogue shows.
   const PPr = (typeof window !== 'undefined' && window.KhaytProductPricing) || null;
   if (PPr && PPr.usesProductRates && PPr.usesProductRates(p) && p.labourPerPart !== true && PPr.productJobParts) {
     const book = { inventory, settings: typeof settings !== 'undefined' ? settings : {},
