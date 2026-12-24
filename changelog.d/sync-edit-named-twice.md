@@ -1,0 +1,1 @@
+- **When a sync fails halfway, the next one still tells you which of your changes another device replaced.** Before, the second try could take the other device's copy without saying so.

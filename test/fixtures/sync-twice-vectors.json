@@ -1,0 +1,460 @@
+{
+ "cases": [
+  {
+   "why": "a newer copy from the cloud replaces an edit made here",
+   "synced": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "book": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 4,
+      "updatedAt": "2026-12-24T10:00:00.000Z",
+      "notes": "blue"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "server": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 120,
+      "status": "pending",
+      "rev": 5,
+      "updatedAt": "2026-12-24T11:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "want": [
+    {
+     "collection": "printLog",
+     "id": "O1",
+     "kind": "remote_over_local_edit"
+    }
+   ],
+   "forgets": true
+  },
+  {
+   "why": "the edit was a payment",
+   "synced": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "book": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 4,
+      "updatedAt": "2026-12-24T10:00:00.000Z",
+      "paymentLog": [
+       {
+        "id": "p1",
+        "amount": 40,
+        "date": "2026-12-24T10:00:00.000Z"
+       }
+      ],
+      "paidAmount": 40
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "server": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 5,
+      "updatedAt": "2026-12-24T11:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "want": [
+    {
+     "collection": "printLog",
+     "id": "O1",
+     "kind": "remote_over_local_edit"
+    }
+   ],
+   "forgets": false
+  },
+  {
+   "why": "two edits at one version, the other one saved later",
+   "synced": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "book": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali B",
+      "rev": 3,
+      "updatedAt": "2026-12-24T10:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "server": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali C",
+      "rev": 3,
+      "updatedAt": "2026-12-24T11:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "want": [
+    {
+     "collection": "clients",
+     "id": "C1",
+     "kind": "tie_over_local_edit"
+    }
+   ],
+   "forgets": false
+  },
+  {
+   "why": "an edit here to a job deleted elsewhere",
+   "synced": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "book": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 4,
+      "updatedAt": "2026-12-24T10:00:00.000Z",
+      "notes": "blue"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "server": {
+    "printLog": [],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": [
+     {
+      "collection": "printLog",
+      "id": "O1",
+      "rev": 3,
+      "deletedAt": "2026-12-24T11:00:00.000Z",
+      "updatedAt": "2026-12-24T11:00:00.000Z"
+     }
+    ]
+   },
+   "want": [
+    {
+     "collection": "printLog",
+     "id": "O1",
+     "kind": "delete_over_edit"
+    }
+   ],
+   "forgets": false
+  },
+  {
+   "why": "this computer's newer copy replaces an edit from another one",
+   "synced": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "book": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 6,
+      "updatedAt": "2026-12-24T12:00:00.000Z",
+      "notes": "blue"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "server": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 4,
+      "updatedAt": "2026-12-24T11:00:00.000Z",
+      "paymentLog": [
+       {
+        "id": "p2",
+        "amount": 25,
+        "date": "2026-12-24T10:00:00.000Z"
+       }
+      ],
+      "paidAmount": 25
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "want": [
+    {
+     "collection": "printLog",
+     "id": "O1",
+     "kind": "ours_over_incoming"
+    }
+   ],
+   "forgets": false
+  },
+  {
+   "why": "nothing of this computer's is replaced: nothing to name",
+   "synced": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "book": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 100,
+      "status": "pending",
+      "rev": 3,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "server": {
+    "printLog": [
+     {
+      "id": "O1",
+      "project": "Vase",
+      "price": 120,
+      "status": "pending",
+      "rev": 4,
+      "updatedAt": "2026-12-24T11:00:00.000Z"
+     }
+    ],
+    "clients": [
+     {
+      "id": "C1",
+      "name": "Ali",
+      "rev": 2,
+      "updatedAt": "2026-12-24T08:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "want": [],
+   "forgets": false
+  }
+ ]
+}

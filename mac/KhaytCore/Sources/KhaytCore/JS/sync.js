@@ -80,6 +80,29 @@
   function getScope() { return currentScope; }
 
   /**
+   * WHAT IS REMEMBERED COUNTS ONLY ONCE THE BOOK IS WRITTEN (Dec 24 2026). A merge notes in the index which
+   * version is now agreed with the cloud, and by that note the next merge judges whether an edit was replaced. When
+   * the merge fails after it, or its book is never written, the note says "agreed" about a copy the book doesn't
+   * hold, and the second try replaces a person's edit without a word. So the merge marks the index first
+   * (lib/cloud-inbox.js), and a host whose write failed puts it back. An entry's lists are replaced, never changed
+   * in place, so a flat copy of each is enough.
+   */
+  function markIndex(scope) {
+    const map = indexFor(scope);
+    const was = new Map();
+    for (const [k, e] of map) was.set(k, Object.assign({}, e));
+    return { scope: scope || currentScope, map, was, gone: map.gone ? new Map(map.gone) : null };
+  }
+  /** The index as it was at `mark`. False when another index stands there since (a reseed, another shop). */
+  function putIndexBack(mark) {
+    if (!mark || indexes.get(mark.scope) !== mark.map) return false;
+    mark.map.clear();
+    for (const [k, e] of mark.was) mark.map.set(k, Object.assign({}, e));
+    if (mark.gone) mark.map.gone = new Map(mark.gone); else delete mark.map.gone;
+    return true;
+  }
+
+  /**
    * Point the index at a shop. Pass a falsy id for "no shop" (cloud off).
    *
    * @returns {{ scope: string, seeded: boolean }} — `seeded:false` means the new
@@ -1908,6 +1931,7 @@
     arrayCollections,
     fingerprint,
     seedIndex,
+    markIndex, putIndexBack,
     markChanged,
     markKnown,
     backfill,

@@ -184,7 +184,7 @@
 
   /** Turn auto-sync off (called on lock / sign-out). */
   function stop() {
-    doneNow.clear(); saidNow.clear(); heldBack.clear();
+    doneNow.clear(); saidNow.clear(); heldBack.clear(); owed = null;
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
     clearResume();
@@ -427,6 +427,26 @@
       return { ok: false, error: String(e && e.message || e), status: null, code: 'MERGE_FAILED' };
     }
   }
+  /* A MERGE WHOSE NOTICES OR SAVE DID NOT HAPPEN: something failed after the shared rule had run. The rule has
+   * learned the new versions and finds nothing the second time, so what it found is kept here, and said and
+   * saved with the next round (Dec 24). */
+  let owed = null;
+  function withOwed(merged) {
+    const was = owed;
+    owed = merged;
+    if (!was) return merged;
+    const name = (c) => JSON.stringify([c.collection, c.id, c.kind, c.key, c.localRev, c.incomingRev, c.tombRev, (c.discarded || {}).updatedAt]);
+    const same = (a, b) => !!a && !!b && name(a) === name(b);
+    // Said in the round that failed; one whose copy could not be kept yet is tried again (saidNow: not said again).
+    const told = (was.told || []).filter((c) => c && c.kept !== false);
+    const again = (merged.conflicts || []).filter((c) => !told.some((x) => same(x, c)));
+    merged.conflicts = (was.conflicts || []).filter((c) => c && !again.some((x) => same(x, c)))
+      .map((c) => { const n = Object.assign({}, c); for (const k of ['kept', 'stands', 'heldBack']) delete n[k]; return n; }).concat(again);
+    for (const k of ['applied', 'removed', 'recorded']) merged[k] = (merged[k] || 0) + (was[k] || 0);
+    for (const k of ['keptNumbers', 'droppedMarkers', 'settledNumbers']) if (was[k] || merged[k]) merged[k] = [...new Set((was[k] || []).concat(merged[k] || []))];
+    for (const k of ['resend', 'touched']) if (was[k] || merged[k]) merged[k] = (was[k] || []).concat(merged[k] || []);
+    return merged;
+  }
   async function pullAndMerge(at) {
     if (!deps) return { ok: false, error: 'off' };
     const r = await deps.pull();
@@ -446,8 +466,8 @@
     // no longer consulted: the list is the module's, which is the only way two
     // hosts cannot disagree about which collections are ledgers.
     // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
-    const merged = global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true, winnerSends: true },
-      r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {}));
+    const merged = withOwed(global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true, winnerSends: true },
+      r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {})));
     // Stock records from another device the ledger door left out (Mac audit M3, #3220 review): the rest
     // merged; the host says so (each record once per session, as every round pulls the whole book).
     if (merged && Array.isArray(merged.ledgerRefused) && merged.ledgerRefused.length && typeof deps.onLedgerRefused === 'function') {
@@ -504,6 +524,7 @@
       try { deps.onConflicts(merged.conflicts); } catch (e) { /* surfacing must never break the sync */ }
     }
     for (const c of edits) saidNow.add(c.key);
+    if (owed) owed = Object.assign({}, merged, { conflicts: [], told: merged.conflicts || [] });   // said; the save is still to come
     noteDone(edits.filter((c) => c.kept === true).map((c) => c.key));
     // NOTHING CHANGED, NOTHING WRITTEN (desktop hang plan C, Nov 30). A pull
     // that applied, removed and recorded nothing leaves `local` exactly as it
@@ -516,7 +537,7 @@
     // Nothing changed: nothing to save, and nothing to commit (#3091 review). The pull stays
     // pending until a later pull's commit or a push keeps the view.
     // A copy that won a tie goes up (`resend`): the pull is committed below, or the push would not send it.
-    if (!merged.applied && !merged.removed && !merged.recorded && !(merged.resend || []).length) return { ok: true, rev: r.rev, merged, unchanged: true };
+    if (!merged.applied && !merged.removed && !merged.recorded && !(merged.resend || []).length) { owed = null; return { ok: true, rev: r.rev, merged, unchanged: true }; }
     deps.applySnapshot(local);
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
@@ -539,6 +560,7 @@
     // seeded, so the settle is this device's own change, saved and pushed (deps.afterMerge).
     if (typeof deps.afterMerge === 'function') { try { deps.afterMerge(merged); } catch (e) { /* never blocks the merge */ } }
     deps.save();
+    owed = null;
     await commitView(r.pullId);
     return { ok: true, rev: r.rev, merged };
   }

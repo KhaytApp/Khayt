@@ -50,10 +50,44 @@
    * tombstones with it. `applyDeltas` then decides record by record, by the
    * same higher-rev rule every device uses.
    *
+   * ALL OR NOTHING: when it throws, the book and what the engine remembers of it are as they were, so the next
+   * try finds, and names, the same replaced edits. A host that could not write the merged book calls takeBack().
+   *
    * @returns {{store: object, applied: number, skipped: number,
    *            removed: number, conflicts: Array}}
    */
+  let lastMark = null;
   function merge(local, server, opts) {
+    const sync = global.KhaytSync;
+    lastMark = sync && typeof sync.markIndex === 'function' ? sync.markIndex() : null;
+    const putBack = holdBook(local);
+    try { return mergeInto(local, server, opts); } catch (e) { putBack(); takeBack(); throw e; }
+  }
+  /** Forget what the last merge taught the engine: its book was not written. False when there is nothing to put back. */
+  function takeBack() {
+    const mark = lastMark;
+    lastMark = null;
+    return !!(mark && global.KhaytSync.putIndexBack(mark));
+  }
+  /**
+   * The book as it is, to be put back in place: the arrays are the window's own, live ones. The merge replaces
+   * records; only jobs and delete marks are also changed in place, so those keep a flat copy of their fields.
+   */
+  function holdBook(book) {
+    if (!book || typeof book !== 'object') return () => {};
+    const was = Object.keys(book).map((k) => ({ k, v: book[k], rows: Array.isArray(book[k]) ? book[k].slice() : null }));
+    const fields = [].concat(...['printLog', 'tombstones'].map((k) => (Array.isArray(book[k]) ? book[k] : [])))
+      .filter((r) => r && typeof r === 'object').map((r) => [r, Object.assign({}, r)]);
+    return () => {
+      for (const [r, f] of fields) { for (const k of Object.keys(r)) if (!(k in f)) delete r[k]; Object.assign(r, f); }
+      for (const k of Object.keys(book)) if (!was.some((w) => w.k === k)) delete book[k];
+      for (const w of was) {
+        book[w.k] = w.v;
+        if (w.rows) { w.v.length = 0; for (const r of w.rows) w.v.push(r); }
+      }
+    };
+  }
+  function mergeInto(local, server, opts) {
     const sync = global.KhaytSync;
     if (!sync || typeof sync.applyDeltas !== 'function') {
       throw new Error('cloud-inbox: the merge engine is not loaded');
@@ -180,7 +214,7 @@
     };
   }
 
-  const api = { APPEND_ONLY, merge };
+  const api = { APPEND_ONLY, merge, takeBack };
   Object.assign(global, { KhaytCloudInbox: api });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

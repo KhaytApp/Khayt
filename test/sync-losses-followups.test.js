@@ -169,8 +169,8 @@ test('the window: commit after the save landed, discard when it did not; Restore
   assert.match(restore, /catch \(e\) \{\s*console\.error\('cloud restore:', e\);\s*if \(!committed\) await forget\(\);/);
   assert.doesNotMatch(restore.slice(0, restore.indexOf('catch (e)')), /\bsaveAll\(\)|commitOrDiscardPull/, 'the window never saves its own copy of a restore');
   const cs = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'cloud-sync.js'), 'utf8');
-  assert.match(cs, /if \(!merged\.applied && !merged\.removed && !merged\.recorded && !\(merged\.resend \|\| \[\]\)\.length\) return \{ ok: true, rev: r\.rev, merged, unchanged: true \};/, 'an unchanged pull neither saves nor commits');
-  assert.match(cs, /deps\.save\(\);\s*await commitView\(r\.pullId\);/);
+  assert.match(cs, /if \(!merged\.applied && !merged\.removed && !merged\.recorded && !\(merged\.resend \|\| \[\]\)\.length\) \{ owed = null; return \{ ok: true, rev: r\.rev, merged, unchanged: true \}; \}/, 'an unchanged pull neither saves nor commits');
+  assert.match(cs, /deps\.save\(\);\s*owed = null;\s*await commitView\(r\.pullId\);/);
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert.match(main, /if \(_flushedForQuit\) return \{ ok: false, skipped: 'quit-flush-already-completed' \};/, 'nothing written is not ok');
   assert.match(main, /ipcMain\.handle\('hub:cloud-discard-pull'/);
