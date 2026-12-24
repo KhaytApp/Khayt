@@ -2186,19 +2186,20 @@ function reportReplacedByOurs(conflicts) {
   const sep = lang === 'ar' ? '، ' : (lang === 'zh' || lang === 'ja') ? '、' : ', ';
   // A spool by its brand, material and colour, as everywhere else.
   for (const x of list) if (x.collection === 'inventory' && typeof _spoolLabel === 'function') x.name = _spoolLabel(x.record);
-  // A job deleted here can't be checked, so its payments are never counted with the others.
-  for (const deleted of [false, true]) {
-    const money = list.filter((x) => x.deleted === deleted).flatMap((x) => x.money.map((m) => ({ x, m })));
+  // A deleted job can't be checked, so its payments are never counted with the others. `removed`: deleted on
+  // another device, with the payment, in the same sync.
+  for (const how of ['replaced', 'deleted', 'removed']) {
+    const money = list.filter((x) => (x.away ? 'removed' : x.deleted ? 'deleted' : 'replaced') === how).flatMap((x) => x.money.map((m) => ({ x, m })));
     if (money.length > REPLACED_MONEY_ONE_BY_ONE) {
       const jobs = [...new Map(money.map(({ x }) => [x.collection + ':' + x.id, x.name])).values()];
       const named = jobs.slice(0, 3).map((n) => t('sync.quoted', { name: n })).join(sep);
-      toast(t(deleted ? 'sync.deleted_many_money' : 'sync.replaced_many_money', { n: money.length, jobs: jobs.length > 3 ? t('sync.and_more', { list: named, n: jobs.length - 3 }) : named }),
+      toast(t('sync.' + how + '_many_money', { n: money.length, jobs: jobs.length > 3 ? t('sync.and_more', { list: named, n: jobs.length - 3 }) : named }),
         'warning', 20000, { sticky: true });
       continue;
     }
     for (const { x, m } of money) {
       const code = typeof orderCurrency === 'function' ? orderCurrency(x.record) : settings.currency;
-      const key = (x.deleted ? 'sync.deleted_' : 'sync.replaced_') + (m.type === 'refund' ? 'refund' : 'payment');
+      const key = 'sync.' + how + '_' + (m.type === 'refund' ? 'refund' : 'payment');
       toast(t(key, { amount: fmtMoneyIn(m.amount, code), job: x.name }), 'warning', 20000, { sticky: true });
     }
   }

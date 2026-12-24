@@ -222,8 +222,12 @@ test('the lift changed nothing, over two thousand books', () => {
     assert.equal(mine.applied, theirs.applied, `seed ${seed}: applied differs`);
     assert.equal(mine.skipped, theirs.skipped, `seed ${seed}: skipped differs`);
     assert.equal(mine.removed, theirs.removed, `seed ${seed}: removed differs`);
-    // What a notice reads (key, money, deletedHere) is new since the lift; which conflicts there are is not.
-    const bare = mine.conflicts.map(({ key, money, deletedHere, ...c }) => c);
+    // What a notice reads (key, money, deletedHere, deletedAway) is new since the lift; which conflicts there
+    // are is not. `discardedSide` came with deletedAway on that one kind.
+    const bare = mine.conflicts.map(({ key, money, deletedHere, deletedAway, ...c }) => {
+      if (deletedAway) delete c.discardedSide;
+      return c;
+    });
     assert.deepEqual(bare, theirs.conflicts, `seed ${seed}: conflicts differ`);
   }
 });
