@@ -29,8 +29,8 @@ why the tax and language work are load-bearing rather than decorative.
   QC → completed → delivered, on a table or a kanban board.
 - **Money** — quotes, invoices, part payments and deposits, expenses, failed
   prints costed as waste. Revenue is held net of tax throughout.
-- **Tax** — VAT by country, and full ZATCA e-invoicing for Saudi Arabia:
-  bilingual invoice, QR code, the lot.
+- **Tax** — VAT by country, and Saudi tax invoices: bilingual, with the ZATCA
+  Phase 1 QR code.
 - **Inventory** — spools with what is left on them, run-out forecasting, drying
   flags, QR labels. Filament is deducted from the spool when a job records what
   it actually used.
@@ -54,7 +54,7 @@ Three things, in order of how hard they are to copy:
    mirrors right-to-left. Nine languages ship (ar, de, en, es, fr, ja, pt-BR,
    tr, zh) and switch instantly. Products and customers carry one field per
    language rather than one field.
-2. **ZATCA compliance.** No other 3D-print shop tool has it.
+2. **Saudi tax invoices**, bilingual, with the ZATCA Phase 1 QR code.
 3. **Offline-first and free.** The competition is cloud-only and subscription.
 
 ## What it is not
