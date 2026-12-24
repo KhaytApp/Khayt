@@ -971,6 +971,8 @@
 "invoice.refused.cancelled" = "Ein stornierter Auftrag hat keine Rechnung.";
 "invoice.refused.not_numbered" = "Diese Rechnung bekommt ihre Nummer vom Computer des Shops, sobald er diesen Auftrag hat. Teile oder drucke sie danach.";
 "invoice.refused.failed" = "Die Rechnung konnte nicht erstellt werden. Versuche es erneut oder öffne sie auf dem Mac oder PC.";
+"invoice.qr_not_kept" = "Der Steuer-QR-Code konnte nicht beim Auftrag gespeichert werden. Eine spätere Kopie kann einen anderen tragen.";
+"invoice.qr_customer_missing" = "Der Kunde dieses Auftrags ist noch nicht auf diesem iPhone, daher kann der Steuer-QR-Code hier nicht erstellt werden. Öffne die Rechnung auf dem Computer der Werkstatt.";
 
 "api.request_failed" = "Anfrage fehlgeschlagen (HTTP %lld)";
 "order.untitled" = "Anfrage %@";
@@ -2460,6 +2462,14 @@
 "pay.total_paid_so_far" = "Bisher insgesamt bezahlt";
 "pay.back_to_this_payment" = "Stattdessen neue Zahlung erfassen";
 "pay.over_owed_now" = "Das ist mehr als offen ist (%@).";
+"pay.checking" = "Der Auftrag wird auf dem Computer der Werkstatt geprüft …";
+"pay.checking_slow" = "Der Computer der Werkstatt sendet seine Kopie dieses Auftrags noch. Es wurde nichts verbucht. Versuche es gleich noch einmal.";
+"pay.payment_not_kept" = "Nicht gespeichert: Zahlung von %1$@ zu %2$@. Der Auftrag wurde auf einem anderen Gerät geändert. Prüfe den Auftrag und gib die Zahlung erneut ein, falls sie fehlt.";
+"pay.refund_not_kept" = "Nicht gespeichert: Erstattung von %1$@ zu %2$@. Der Auftrag wurde auf einem anderen Gerät geändert. Prüfe den Auftrag und gib die Erstattung erneut ein, falls sie fehlt.";
+"pay.payment_maybe_twice" = "Bitte prüfen: Zahlung von %1$@ zu %2$@. Der Auftrag zeigt bereits denselben Betrag, Tag und dieselbe Zahlungsart von einem anderen Gerät. Falls es zwei Zahlungen waren, gib deine erneut ein.";
+"pay.refund_maybe_twice" = "Bitte prüfen: Erstattung von %1$@ zu %2$@. Der Auftrag zeigt bereits denselben Betrag, Tag und dieselbe Zahlungsart von einem anderen Gerät. Falls es zwei Erstattungen waren, gib deine erneut ein.";
+"pay.not_kept_listed" = "Zahlungen und Erstattungen, die noch als nicht gespeichert aufgeführt sind: %d. Wenn du fortfährst, verschwinden sie aus dieser Liste. Prüfe zuerst ihre Aufträge.";
+"pay.not_kept_count" = "Zahlungen und Erstattungen, die noch als nicht gespeichert aufgeführt sind: %d. Prüfe zuerst ihre Aufträge.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Anderen Mac wählen";

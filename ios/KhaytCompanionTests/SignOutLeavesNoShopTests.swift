@@ -837,8 +837,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         XCTAssertTrue(src.contains("unsentAtSignOut = await api.unsentBeforeSignOut()"))
         XCTAssertTrue(src.contains("Button(Self.signOutLabel(unsent: unsentAtSignOut), role: .destructive) { api.unpair() }"))
         // With the edits held for the owner on their own line (item 12, frame 339:60).
-        XCTAssertTrue(src.contains("Text(Self.signOutMessage(unsent: unsentAtSignOut, held: api.heldAtSignOut))"))
-        XCTAssertTrue(src.contains("Text(Self.leaveMessage(unsent: unsentAtLeave, held: api.heldAtSignOut))"))
+        XCTAssertTrue(src.contains("Text(Self.signOutMessage(unsent: unsentAtSignOut, held: api.heldAtSignOut) + api.moneyListedLine)"))
+        XCTAssertTrue(src.contains("Text(Self.leaveMessage(unsent: unsentAtLeave, held: api.heldAtSignOut) + api.moneyListedLine)"))
         // Khayt Cloud on a phone with no Mac: asked, counted, the whole unpair.
         XCTAssertTrue(src.contains("if api.cloudSignOutLeavesShop {"))
         XCTAssertTrue(src.contains("unsentAtLeave = await api.unsentBeforeSignOut()"))

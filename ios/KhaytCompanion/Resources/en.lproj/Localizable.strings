@@ -971,6 +971,8 @@
 "invoice.refused.cancelled" = "A cancelled job has no invoice.";
 "invoice.refused.not_numbered" = "This invoice gets its number from the shop’s computer once the computer has this job. Share or print it after that.";
 "invoice.refused.failed" = "The invoice couldn't be made. Try again, or open it on the Mac or PC.";
+"invoice.qr_not_kept" = "This job's tax QR couldn't be saved, so a later copy may carry a different one.";
+"invoice.qr_customer_missing" = "This job's customer isn't on this iPhone yet, so the tax QR can't be worked out here. Open the invoice on the shop's computer.";
 
 "api.request_failed" = "Request failed (HTTP %lld)";
 "order.untitled" = "Request %@";
@@ -2460,6 +2462,14 @@
 "pay.total_paid_so_far" = "Total paid so far";
 "pay.back_to_this_payment" = "Record a new payment instead";
 "pay.over_owed_now" = "That's more than is owed (%@).";
+"pay.checking" = "Checking the job on the shop's computer…";
+"pay.checking_slow" = "The shop's computer is still sending its copy of this job. Nothing was recorded. Try again in a moment.";
+"pay.payment_not_kept" = "Not saved: payment of %1$@ on %2$@. The job had changed on another device. Check the job and enter the payment again if it's missing.";
+"pay.refund_not_kept" = "Not saved: refund of %1$@ on %2$@. The job had changed on another device. Check the job and enter the refund again if it's missing.";
+"pay.payment_maybe_twice" = "Check: payment of %1$@ on %2$@. The job already shows the same amount, day and method from another device. If these were two payments, enter yours again.";
+"pay.refund_maybe_twice" = "Check: refund of %1$@ on %2$@. The job already shows the same amount, day and method from another device. If these were two refunds, enter yours again.";
+"pay.not_kept_listed" = "Payments and refunds still listed as not saved: %d. Going on removes them from this list. Check their jobs first.";
+"pay.not_kept_count" = "Payments and refunds still listed as not saved: %d. Check their jobs first.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Choose another Mac";

@@ -137,6 +137,7 @@ struct ConnectionBanner: View {
                           title: L10n.count("cloud.waiting_for_mac", api.waitingForTheMac),
                           line: L10n.tr("cloud.waiting_for_mac.line"), action: false)
                 }
+                if let money = api.moneyNotKept { notKeptStrip(money) { api.dismissMoneyNotKept() } }
                 if let refused = api.notSavedOnMac { notSavedStrip(refused) }
                 if api.waitingForMacCheck > 0 {
                     strip(tint: KhaytDesign.note, loud: false,

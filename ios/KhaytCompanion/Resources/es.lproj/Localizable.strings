@@ -971,6 +971,8 @@
 "invoice.refused.cancelled" = "Un trabajo cancelado no tiene factura.";
 "invoice.refused.not_numbered" = "Esta factura recibe su número del ordenador del taller cuando este tenga el trabajo. Compártela o imprímela después.";
 "invoice.refused.failed" = "No se pudo crear la factura. Inténtalo de nuevo o ábrela en el Mac o PC.";
+"invoice.qr_not_kept" = "No se pudo guardar el código QR fiscal en este trabajo, así que una copia posterior podría llevar otro distinto.";
+"invoice.qr_customer_missing" = "El cliente de este trabajo aún no está en este iPhone, así que aquí no se puede crear el código QR fiscal. Abre la factura en el ordenador del taller.";
 
 "api.request_failed" = "Solicitud fallida (HTTP %lld)";
 "order.untitled" = "Solicitud %@";
@@ -2460,6 +2462,14 @@
 "pay.total_paid_so_far" = "Total pagado hasta ahora";
 "pay.back_to_this_payment" = "Registrar un pago nuevo en su lugar";
 "pay.over_owed_now" = "Es más de lo que se debe (%@).";
+"pay.checking" = "Comprobando el trabajo en el ordenador del taller…";
+"pay.checking_slow" = "El ordenador del taller todavía está enviando su copia de este trabajo. No se registró nada. Inténtalo de nuevo en un momento.";
+"pay.payment_not_kept" = "No guardado: pago de %1$@ en %2$@. El trabajo había cambiado en otro dispositivo. Revisa el trabajo y vuelve a introducir el pago si falta.";
+"pay.refund_not_kept" = "No guardado: reembolso de %1$@ en %2$@. El trabajo había cambiado en otro dispositivo. Revisa el trabajo y vuelve a introducir el reembolso si falta.";
+"pay.payment_maybe_twice" = "Revisar: pago de %1$@ en %2$@. El trabajo ya muestra el mismo importe, día y forma de pago desde otro dispositivo. Si fueron dos pagos, vuelve a introducir el tuyo.";
+"pay.refund_maybe_twice" = "Revisar: reembolso de %1$@ en %2$@. El trabajo ya muestra el mismo importe, día y forma de pago desde otro dispositivo. Si fueron dos reembolsos, vuelve a introducir el tuyo.";
+"pay.not_kept_listed" = "Pagos y reembolsos que siguen en la lista como no guardados: %d. Si continúas, se quitan de esta lista. Revisa antes sus trabajos.";
+"pay.not_kept_count" = "Pagos y reembolsos que siguen en la lista como no guardados: %d. Revisa antes sus trabajos.";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Elegir otro Mac";

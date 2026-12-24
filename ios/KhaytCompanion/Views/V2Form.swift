@@ -95,6 +95,15 @@ struct V2PrimaryButton: View {
     }
 }
 
+/// Under Save while it waits for the shop's computer to finish sending its
+/// copy of the job (`KhaytAPIClient.recordingMoney`).
+struct CheckingTheJobNote: View {
+    @EnvironmentObject private var api: KhaytAPIClient
+    var body: some View {
+        if api.checkingTheJob { V2Note(text: L10n.tr("pay.checking")) }
+    }
+}
+
 /// The outlined companion of `V2PrimaryButton` (the payment sheet's Paid in
 /// full, Figma 431:3): the brand on the card, a 1.5 pt brand edge.
 struct V2SecondaryButton: View {
