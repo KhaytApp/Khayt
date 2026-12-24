@@ -61,7 +61,10 @@ struct RuleSettingsGuardTests {
         // creditRoom (#3513): lib/invoice-reversal.js amountPlaces/creditRoom read only the
         // currency (KhaytOrderMoney.orderCurrency) and the tax keys (orderGrossRaw), and return a number.
         "contentLanguages", "creditNote", "creditRoom", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
-        "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
+        "estimateMesh", "estimateMeshes", "inventoryUnits",
+        // invoiceQr: lib/zatca-qr.js reads bizName, shopName, vat and currency (lib/order-money.js
+        // orderCurrency, the last again), and returns no settings.
+        "invoiceQr", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderNextSteps", "overhead",
         "owedBackInBase", "owedByOrder", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
         "tradeRevenue",
@@ -120,7 +123,7 @@ struct RuleSettingsGuardTests {
         "storefrontCatalog", "storefrontCount", "storefrontHeroPaths", "storefrontReview",
         "swapMinutes", "taxed", "topLists", "vatReturn", "webStoreLinePrices", "webStorePaidTotal",
         "webhookDeliveries", "webhookRedelivery", "whatsAppCloudMessage", "whatsAppUpdate",
-        "zatcaAmounts", "zatcaReadiness",
+        "zatcaAmounts",
     ]
 
     /// name -> does every function of that name use `ruleSettings`?
