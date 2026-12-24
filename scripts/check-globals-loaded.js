@@ -143,6 +143,9 @@ const KNOWN_ABSENT = {
     // "Use this computer for cameras" (renderer/cloud-cameras.js, Figma 403:151) is Khayt's: Bed Ready
     // never shows it (frame G). Both reads in renderCloudSettings are guarded, so the row is simply absent.
     ['KhaytCloudCameras', 'renderer/settings.js'],
+    // ZATCA (lib/zatca-submit.js) is Khayt's: Bed Ready invoices nobody. Both reads are guarded, so its
+    // hidden section stays empty and the "no longer sends" notice never opens.
+    ['KhaytZatcaSubmit', 'renderer/settings.js'],
   ],
 };
 
