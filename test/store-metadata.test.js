@@ -184,3 +184,13 @@ test('the shipped listing.json is valid and its screenshots exist', () => {
   const problems = mod.validateListing(real, whatsNew, { screenshotDir: path.join(dir, 'screenshots') });
   assert.deepEqual(problems, [], problems.join('\n  '));
 });
+
+// The listing promised "full Phase 2 support" and "submission to FATOORA" until December 2026,
+// and nothing Khayt sent could have been accepted. The one sentence allowed here is the one that
+// says it is not supported. Change this test in the PR that makes Phase 2 work, not before.
+test('the shipped listing.json does not claim ZATCA Phase 2', () => {
+  const file = path.join(__dirname, '..', 'store', 'microsoft', 'listing.json');
+  const text = fs.readFileSync(file, 'utf8')
+    .replace('Phase 2, sending invoices to ZATCA, is not supported.', '');
+  assert.doesNotMatch(text, /Phase\s*2|FATOORA|CSID|\bCSR\b|ECDSA/i);
+});

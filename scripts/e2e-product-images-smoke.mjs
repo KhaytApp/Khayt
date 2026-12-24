@@ -125,6 +125,14 @@ try {
     m.querySelector('[data-act="add-part"]').click();
   });
   await page.waitForTimeout(400);
+  // With a weight and a print time: a part with neither has no price, and the editor doesn't save one.
+  await page.evaluate(() => {
+    for (const [f, v] of [['printWeight', '20'], ['printTime', '1']]) {
+      const el = document.querySelector(`.modal .part-row [data-f="${f}"]`);
+      el.value = v;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
   await page.evaluate(() => document.querySelector('.modal [data-act="save"]').click());
   await page.waitForTimeout(2200);
 

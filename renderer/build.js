@@ -759,10 +759,18 @@ function updateGrandTotal() {
   }
   const pendingNote = $('#calcPendingNote');
   if (pendingNote) pendingNote.style.display = pendingBase > 0 ? 'inline' : 'none';
+  // A part with no cost: the rest of the cart, or labour alone, is no price,
+  // and nothing worked out from it is shown either.
+  const noCost = priceOverride === null ? uncostedInCart() : [];
+  const noCostLine = $('#calcNoCostLine');
+  if (noCostLine) {
+    noCostLine.style.display = noCost.length ? 'inline' : 'none';
+    noCostLine.textContent = noCost.length ? t('calc.no_part_cost', { parts: noCost.join(', ') }) : '';
+  }
   const finalEl = $('#finalPrice');
   if (finalEl) {
     if (!finalEl.getAttribute('aria-live')) finalEl.setAttribute('aria-live', 'polite');
-    finalEl.textContent = fmtMoney(finalPrice);
+    finalEl.textContent = noCost.length ? '—' : fmtMoney(finalPrice);
   }
   // What the arithmetic said, beside what the customer is asked for — so a
   // rounded or typed total never passes for a calculated one.
@@ -795,7 +803,9 @@ function updateGrandTotal() {
     const jc = (biz && N && N.jobCurrency && wanted && wanted !== base)
       ? N.jobCurrency({ currency: picked, clientId }, settings, book)
       : null;
-    if (jc && jc.fx !== 1) {
+    if (noCost.length) {
+      curLine.style.display = 'none';
+    } else if (jc && jc.fx !== 1) {
       const fx = jc.fx;
       const conv = KhaytPricing.quoteTotal({
         baseCost: totalBase / fx,
@@ -902,7 +912,9 @@ function updateGrandTotal() {
       ? ` — <span style="color:var(--danger);">${escapeHtml(t('calc.fee_pct_too_high', { pct: +(_q.feePct || 0).toFixed(2) }))}</span>` : '';
     const marginDisplay = `<span style="font-weight:600;">${actualMarginPct.toFixed(0)}% margin</span>${feeTooHigh}`;
     marginWarn.className = 'margin-warning' + (marginTone === 'ok' ? '' : ' is-' + marginTone);
-    if (minPct > 0 && actualMarginPct < minPct) {
+    if (noCost.length) {
+      marginWarn.style.display = 'none';
+    } else if (minPct > 0 && actualMarginPct < minPct) {
       marginWarn.innerHTML = `${marginDisplay} — ${escapeHtml(t('calc.margin_warn', { min: minPct.toFixed(0), actual: actualMarginPct.toFixed(0) }))}`;
       marginWarn.style.display = 'block';
     } else if (totalBase > 0 || feeTooHigh) {
@@ -917,7 +929,7 @@ function updateGrandTotal() {
   const minOrderWarn = $('#minOrderWarning');
   if (minOrderWarn) {
     const minAmt = num(settings.minOrderAmount, 0);
-    if (minAmt > 0 && finalPrice < minAmt) {
+    if (minAmt > 0 && finalPrice < minAmt && !noCost.length) {
       minOrderWarn.textContent = t('calc.min_order_warn', { min: fmtMoney(minAmt) });
       minOrderWarn.style.display = 'block';
     } else {
@@ -999,14 +1011,39 @@ function formHasPendingPart() {
   return clampPositive($('#printWeight')?.value) > 0 || clampPositive($('#printTime')?.value) > 0;
 }
 
+/**
+ * The part being edited came from a copied job with no cost (order-flows.js
+ * duplicateOrder) and still costs nothing: neither figure, or no rates to work
+ * them out by.
+ */
+function uncostedInForm() {
+  const btn = $('#btnAddPart');
+  return !!(btn && btn.dataset && btn.dataset.editing && btn.dataset.editingUncosted === '1')
+    && !(formHasPendingPart() && (calculateLivePartCost() > 0 || !!KhaytPricing.activePriceTier(currentPriceTiers, Math.max(1, num($('#partQty')?.value, 1)))));
+}
+
+/**
+ * The cart's parts with no cost, by name, the one in the form included: while
+ * there is one, the cart has no price of its own. A price agreed with the
+ * client (their price list) is one.
+ */
+function uncostedInCart() {
+  const names = currentBuild.map((p, i) => (p && p.uncosted === true && KhaytPartFromPrintFile.uncosted([p]).length ? KhaytPartFromPrintFile.nameOf(p, i) : null)).filter(Boolean);
+  if (uncostedInForm()) names.push(($('#partName')?.value || '').trim() || t('calc.part.name_ph'));
+  return names;
+}
+
 function addPart() {
   const printWeight = clampPositive($('#printWeight').value);
   const printTime = clampPositive($('#printTime').value);
-  if (printWeight <= 0 && printTime <= 0) {
+  // One with no cost goes back as it was: still named, still without a price.
+  const stillUncosted = uncostedInForm();
+  if (printWeight <= 0 && printTime <= 0 && !stillUncosted) {
     toast(t('calc.quote.empty'), 'error');
     return;
   }
   const part = snapshotPartFromForm();
+  if (stillUncosted) { part.uncosted = true; delete part.unitCost; delete part.baseCost; }
   // Its once-costs mark and group, as it had them (editingOnce).
   // Marked as it was costed (formPartMarked); an edited part keeps its group.
   const once = editingOnce();
@@ -1067,6 +1104,7 @@ function addPart() {
     delete addBtn.dataset.editingOnce;
     delete addBtn.dataset.editingOnceGroup;
     delete addBtn.dataset.editingPerLine;
+    delete addBtn.dataset.editingUncosted;
   }
   renderBuild();
   saveBuildDraft();
@@ -1152,7 +1190,8 @@ function editPart(index) {
     if (b) { b.dataset.editing = '1';
       if (part.orderLevelCosts === true) b.dataset.editingOnce = '1'; else delete b.dataset.editingOnce;
       if (part.onceGroup) b.dataset.editingOnceGroup = String(part.onceGroup); else delete b.dataset.editingOnceGroup;
-      if (part.labourPerLine === true) b.dataset.editingPerLine = '1'; else delete b.dataset.editingPerLine; } }
+      if (part.labourPerLine === true) b.dataset.editingPerLine = '1'; else delete b.dataset.editingPerLine;
+      if (part.uncosted === true) b.dataset.editingUncosted = '1'; else delete b.dataset.editingUncosted; } }
   currentBuild.splice(index, 1);
   renderBuild();
   calculateLivePartCost();
@@ -1765,6 +1804,7 @@ async function loadQuoteTemplate() {
     if (!ok) return;
   }
   currentBuild = tpl.build.map(p => ({ ...p }));
+  if ($('#btnAddPart')) delete $('#btnAddPart').dataset.editingUncosted;
   if (tpl.margin != null) $('#margin').value = tpl.margin;
   renderBuild();
   toast(t('calc.tpl.loaded'), 'success');
@@ -1772,7 +1812,7 @@ async function loadQuoteTemplate() {
 
 function saveQuoteTemplate() {
   // The part in the form is part of what the shop sees totalled; keep it.
-  if (formHasPendingPart()) addPart();
+  if (formHasPendingPart() || uncostedInForm()) addPart();
   if (currentBuild.length === 0) { toast(t('calc.tpl.empty'), 'error'); return; }
   openFormModal({
     title:     t('calc.tpl.save_title'),
@@ -2087,6 +2127,8 @@ function updateResinFieldsVisibility() {
 
   const api = {
     formHasPendingPart,
+    uncostedInForm,     // order-flows.js Log: a copied part with no cost (duplicateOrder)
+    uncostedInCart,
     syncFixedCosts,     // order-flows.js Log: drop once-cost groups with no part left (#2581)
     renderColourLines,
     renderConsumableLines,

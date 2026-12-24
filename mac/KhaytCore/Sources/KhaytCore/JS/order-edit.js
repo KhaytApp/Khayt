@@ -817,7 +817,12 @@
     const g = typeof globalThis !== 'undefined' ? globalThis : {};
     const N = g.KhaytOrderNew || (typeof require === 'function' ? require('./order-new.js') : null);
     const P = g.KhaytPricing;
-    if (!N || !N.previewTotal || !P) return { ok: false, reason: 'missing', changes: {} };
+    const F = g.KhaytPartFromPrintFile || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
+    if (!N || !N.previewTotal || !P || !F) return { ok: false, reason: 'missing', changes: {} };
+    // Nothing to price it from, or not every part: refused, never a price of 0
+    // or of the parts that happen to be costed (Dev Hub, Dec 23).
+    const refused = F.repriceRefusal(order);
+    if (refused) return Object.assign({ ok: false, changes: {} }, refused);
     const settings = c.settings || {};
     const fx = +order.fxRate > 0 && +order.fxRate !== 1 ? +order.fxRate : 1;
     // newOrder converts the shop's figures at the job's rate: give it THAT
@@ -1186,6 +1191,11 @@
    *              typed one, and is marked so.
    *   marginPct  the margin to use when the job's own cannot be read (no
    *              costed part before): without it such a job is priced at cost.
+   *   costUncosted  true = the shop edited a part that never had a cost, to give
+   *              it one: its worked-out cost is taken though nothing else of
+   *              it changed, when it has a weight or a print time (a new name
+   *              alone added 74.25, the labour). Without it such a part stays as it was, so a
+   *              host that re-costs every part it sends moves no price.
    *   ids        ids for parts that arrive without one, in order.
    *   id, now    for the history entry.
    *
@@ -1211,6 +1221,7 @@
       return refuse('bad_price');
     }
 
+    const F = global.KhaytPartFromPrintFile || (typeof require === 'function' ? require('./part-from-print-file.js') : null);
     const byId = new Map(before.filter((p) => present(p.id)).map((p) => [String(p.id), p]));
     const ids = Array.isArray(c.ids) ? c.ids.slice() : [];
     // WHICH STORED PART EACH INCOMING ONE IS. By id where the book has one.
@@ -1257,7 +1268,9 @@
       // caller re-costed it at today.
       // A part stored without an id keeps none: an id an app made up for
       // the screen is not written into the book by an edit of something else.
-      const merged = sameCost(old, p)
+      const givesCost = c.costUncosted === true && !agreedPart(old) && (optional(old.baseCost) === null)
+        && !!F && F.measured(p);
+      const merged = sameCost(old, p) && !givesCost
         ? Object.assign({}, old, p, { unitCost: old.unitCost, baseCost: old.baseCost })
         : Object.assign({}, old, p);
       if (!present(old.id)) delete merged.id;
@@ -1499,7 +1512,7 @@
       const paidBefore = (optional(work.paidAmount) || 0) + (optional(work.giftCardDiscount) || 0);
       const wasPrice = +work.price || 0;
       const r = repriceFromParts(work, n.reprice || {}, c);
-      if (!r.ok) return stop(r.reason, 'reprice');
+      if (!r.ok) return Object.assign(stop(r.reason, 'reprice'), r.parts ? { parts: r.parts } : {});
       if (r.changes.price && mustAskPrice(order, partsLock(order, c)) && c.priceSeenOk !== true) return stop('ask_price', 'reprice');
       // An issued milestone proforma asks for more than the new price: the
       // shop is asked, never refused silently (milestonesOk once it said yes).

@@ -1,0 +1,1 @@
+- Mac: when "Add each to the catalogue" stops on an error, it names the models it did not add. What it left out is no longer shown on the next product you open.
