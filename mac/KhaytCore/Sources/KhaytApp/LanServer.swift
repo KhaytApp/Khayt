@@ -2459,10 +2459,17 @@ final class LanServer {
         let shopName = (try? await engine.lanQuoteShopName(store: store)) ?? "Khayt"
         var currency = ""
         if case .object(let settings)? = host.store()["settings"], case .string(let c)? = settings["currency"] { currency = c }
+        // The customer's language, else the shop's: only the "price will follow" sentence is translated.
+        let book = host.store()
+        let customer = order["clientId"].flatMap { id in
+            Shop.rows(book, "clients").compactMap(Shop.asObject).first { $0["id"] == id }
+        }
+        var lang = Shop.plainString(customer?["messageLang"]) ?? ""
+        if lang.isEmpty, case .object(let settings)? = book["settings"] { lang = Shop.plainString(settings["lang"]) ?? "" }
         let page = (try? await engine.lanQuotePage(order: .object(order), shopName: shopName,
                                                     approvePath: "/order/\(id)/approve", approvalToken: expected,
                                                     alreadyApproved: alreadyApproved, expired: expired,
-                                                    currencyLabel: currency)) ?? ""
+                                                    currencyLabel: currency, lang: lang.isEmpty ? "en" : lang)) ?? ""
         return html(200, page)
     }
 

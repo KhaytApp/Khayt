@@ -8462,13 +8462,15 @@ public actor KhaytEngine {
                           [order, .string(today)], as: Bool.self)
     }
     public func lanQuotePage(order: JSONValue, shopName: String, approvePath: String, approvalToken: String,
-                             alreadyApproved: Bool, expired: Bool, currencyLabel: String) throws -> String {
+                             alreadyApproved: Bool, expired: Bool, currencyLabel: String,
+                             lang: String = "en") throws -> String {
         try runtime.call2("""
             globalThis.KhaytLanQuotePage.renderLanQuoteApprovalPage({
               order: ARG0, shopName: ARG1, approvePath: ARG2, approvalToken: ARG3,
-              alreadyApproved: ARG4, expired: ARG5, currencyLabel: ARG6 })
+              alreadyApproved: ARG4, expired: ARG5, currencyLabel: ARG6, lang: ARG7 })
             """, [order, .string(shopName), .string(approvePath), .string(approvalToken),
-                  .bool(alreadyApproved), .bool(expired), .string(currencyLabel)], as: String.self)
+                  .bool(alreadyApproved), .bool(expired), .string(currencyLabel), .string(lang)],
+             as: String.self)
     }
     /// One of the small pages around the quote: `quote_not_found`,
     /// `invalid_link`, `order_not_found`, `invalid_link_approve`, `expired`,

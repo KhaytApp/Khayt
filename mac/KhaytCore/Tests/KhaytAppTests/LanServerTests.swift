@@ -1384,6 +1384,27 @@ struct LanServerTests {
         #expect(!shopName.isEmpty && shopName != "Khayt", Comment(rawValue: "the sample shop's name did not come through: \(shopName)"))
     }
 
+    @Test("a quote nobody has priced: the price will follow, in the customer's language, else the shop's")
+    func quoteWithoutAPrice() async throws {
+        let bench = try await Bench()
+        defer { bench.stop() }
+        var job = Self.quoteJob
+        job["price"] = .number(0)
+        job["priceToSet"] = .bool(true)
+        job["clientId"] = .string("C-follows")
+        bench.book.put(job)
+        var settings = Shop.asObject(bench.book.value["settings"] ?? .object([:])) ?? [:]
+        settings["lang"] = .string("de")
+        bench.book.value["settings"] = .object(settings)
+        let link = "/order/Q-77/quote?token=abcdef0123456789abcdef0123456789"
+        let shops = try await bench.get(link)
+        #expect(shops.status == 200 && shops.text.contains("Der Preis folgt noch."))
+        bench.book.value["clients"] = .array([.object(["id": .string("C-follows"), "messageLang": .string("ar")])])
+        let theirs = try await bench.get(link)
+        #expect(theirs.text.contains("سيصلك السعر لاحقًا") && theirs.text.contains(#"dir="rtl""#))
+        #expect(!theirs.text.contains("approveBtn") && !theirs.text.contains(">Total<"))
+    }
+
     @Test("approving from the page moves the job to pending, once")
     func approve() async throws {
         let bench = try await Bench()
