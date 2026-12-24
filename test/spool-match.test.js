@@ -307,7 +307,7 @@ test('strict: a slot past the file\'s filaments refuses the match', () => {
 
 test('strict: k×n per-variant arrays refuse the match', () => {
   const s = settings(['#FF0000', '#00FF00']);
-  s.filament_flow_ratio = ['0.98', '0.98', '0.95', '0.95']; // two values per filament
+  s.filament_flow_ratio = ['0.98', '0.97', '0.95', '0.94']; // two different values per filament
   // Named, but not whose: without the three lists a Bambu target is refused before the match is tried.
   Object.assign(s, { filament_self_index: ['1', '1', '2', '2'], filament_extruder_variant: Array(4).fill('Direct Drive Standard'),
     extruder_variant_list: ['Direct Drive Standard,Direct Drive High Flow'] });

@@ -5479,6 +5479,7 @@
   "dash.attn_portal": "{name}: Die Seite des Kunden wurde nicht aktualisiert",
   "dash.attn_print_started": "{name} hat einen Druck gestartet. Khayt weiß nicht, zu welchem von {n} wartenden Aufträgen er gehört. Verschieben Sie den richtigen nach „{stage}“.",
   "dash.attn_print_started_one": "{name} druckt „{file}“. Das ist nicht die Datei von „{job}“. Falls es doch dieser Auftrag ist, verschieben Sie ihn nach „{stage}“.",
+  "dash.attn_print_started_held": "{name} druckt „{file}“ noch einmal, die Datei von „{job}“. Dieser Auftrag ist pausiert. Falls Sie ihn neu drucken, verschieben Sie ihn nach „{stage}“.",
   "dash.attn_print_done": "{name} hat einen Druck beendet. Khayt weiß nicht, zu welchem von {n} Aufträgen er gehört. Verschieben Sie den richtigen in die nächste Stufe.",
   "dash.attn_print_done_one": "{name} hat „{file}“ fertig gedruckt. Das ist nicht die Datei von „{job}“. Falls es doch dieser Auftrag war, verschieben Sie ihn in die nächste Stufe.",
   "dash.attn_print_stopped": "{name} hat einen Druck abgebrochen. Khayt weiß nicht, zu welchem von {n} Aufträgen er gehört. Verschieben Sie den richtigen nach „{stage}“.",

@@ -3,7 +3,8 @@
  * test/fixtures/printer-event-vectors.json, for both apps: which job a printer's message is about
  * (lib/lan-rest.js printerEventJob, Dev Hub, Dec 24 2026).
  *   log, machines, body   the book and what the printer sent; the message is always to machine "m1"
- *   want                  { moves: id or null, unsure: the ids it could be }
+ *   want                  { moves: id or null, unsure: the ids it could be, held: the job on hold whose file it is }
+ *   names                 one waiting job's file, the printer's: does that job move? If not, Khayt asks
  *   today                 what the machine keeps then, whether Today shows it (`shown`), and why not
  * Run: node scripts/write-printer-event-vectors.js
  */
@@ -33,12 +34,17 @@ const cases = [
   ['the one that waits has no file: nothing to compare', [job('A', 'pending')], { event: 'PrintStarted', file: 'cube.gcode' }, 'A'],
   ['the message names no file', [job('A', 'pending', file('lid.gcode'))], START, 'A'],
   ['the slicer added to the model\'s name', [job('A', 'pending', file('body.stl'))], { event: 'PrintStarted', file: 'Body_0.2mm_PLA.gcode' }, 'A'],
-  ['and the other way round', [job('A', 'pending', file('body_v2.stl'))], { event: 'PrintStarted', file: 'body.gcode' }, 'A'],
-  ['fewer than 4 letters alike say nothing', [job('A', 'pending', file('lid.stl'))], { event: 'PrintStarted', file: 'lid_0.2mm.gcode' }, null, ['A']],
   ['one of the job\'s files fits', [job('A', 'pending', { parts: [{ fileRef: 'lid.stl' }, { fileRef: 'body.stl' }] })], { event: 'PrintStarted', file: 'body_PLA.gcode' }, 'A'],
   ['two wait, one name fits only by its beginning: asked', [job('A', 'pending', file('lid.stl')), job('B', 'pending', file('body.stl'))], { event: 'PrintStarted', file: 'body_PLA.gcode' }, null, ['A', 'B']],
   ['a dot in the name is no ending', [job('A', 'pending', file('bracket.v2')), job('B', 'pending', file('bracket.stl'))], { event: 'PrintStarted', file: 'bracket.gcode' }, 'B'],
-  ['stopped, its job is on hold, started again: the other job isn\'t it', [job('A', 'on_hold', file('vase.gcode')), job('B', 'pending', file('lid.gcode'))], { event: 'PrintStarted', file: 'vase.gcode' }, null, ['B']],
+  ['stopped, its job is on hold, started again: the other job isn\'t it', [job('A', 'on_hold', file('vase.gcode')), job('B', 'pending', file('lid.gcode'))], { event: 'PrintStarted', file: 'vase.gcode' }, null, [], undefined, 'A'],
+  ['the same, and nothing else waits', [job('A', 'on_hold', file('vase.stl'))], { event: 'PrintStarted', file: 'vase_PLA_1h.gcode' }, null, [], undefined, 'A'],
+  ['the one on hold names it, the one that waits says no file: the one on hold', [job('A', 'on_hold', file('vase.gcode')), job('B', 'pending')], { event: 'PrintStarted', file: 'vase.gcode' }, null, [], undefined, 'A'],
+  ['on hold and waiting with one file: the one that waits', [job('A', 'on_hold', file('vase.gcode')), job('B', 'pending', file('vase.gcode'))], { event: 'PrintStarted', file: 'vase.gcode' }, 'B'],
+  ['on hold, and another one prints: nothing', [job('A', 'on_hold', file('vase.gcode')), job('B', 'printing')], { event: 'PrintStarted', file: 'vase.gcode' }, null],
+  ['on hold for another printer', [job('A', 'on_hold', Object.assign({ machineId: 'm2' }, file('vase.gcode'))), job('B', 'pending')], { event: 'PrintStarted', file: 'vase.gcode' }, 'B'],
+  ['on hold, and the file names no model: the one that waits', [job('A', 'on_hold', file('plate_1.gcode.3mf')), job('B', 'pending', file('lid.stl'))], { event: 'PrintStarted', file: 'plate_1.gcode' }, 'B'],
+  ['on hold, and the print of its file finished: nothing', [job('A', 'on_hold', file('vase.gcode'))], { event: 'PrintDone', file: 'vase.gcode' }, null],
   ['two jobs with one file, one of them prints: a repeat, not the other one', [job('A', 'printing', file('vase.3mf')), job('B', 'pending', file('vase.3mf'))], { event: 'PrintStarted', file: 'vase.gcode' }, null],
   ['the one that prints names it exactly, the waiting one with another ending', [job('A', 'printing', file('vase.gcode')), job('B', 'pending', file('vase.3mf'))], { event: 'PrintStarted', file: 'vase.gcode' }, null],
   ['the waiting one names it exactly: that one', [job('A', 'printing', file('vase.3mf')), job('B', 'pending', file('vase.gcode'))], { event: 'PrintStarted', file: 'vase.gcode' }, 'B'],
@@ -61,7 +67,23 @@ const cases = [
   ['stopped, two printing, no name: none', [job('A', 'printing'), job('B', 'printing')], STOP, null, ['A', 'B']],
   ['a printer that idles has finished nothing', [job('A', 'printing')], { state: 'standby' }, null],
   ['a file name that is no text', [job('A', 'pending'), job('B', 'pending', { parts: [{ fileRef: 5 }], printRuns: 'x' })], { event: 'PrintStarted', filename: 5, job: 'x' }, null, ['A', 'B']],
-].map(([why, log, body, moves, unsure, machines]) => ({ why, log, machines: machines || M, body, want: { moves, unsure: unsure || [] } }));
+].map(([why, log, body, moves, unsure, machines, held]) => ({ why, log, machines: machines || M, body, want: Object.assign({ moves, unsure: unsure || [] }, held ? { held } : {}) }));
+
+const names = [
+  ['vase.stl', 'vase.gcode', true], ['vase.stl', 'vase.gcode.3mf', true], ['vase.stl', 'vase.bgcode', true], ['vase.stl', 'VASE.GCO', true], ['vase.stl', 'vase.g', true],
+  ['cup.stl', 'cup_PLA_32m.gcode', true, 'Orca\'s own name, and a short one'], ['vase.stl', 'vase_PLA_1h23m.gcode', true], ['vase.stl', 'vase_0.2mm_PLA_MK4_1h2m.gcode', true, 'PrusaSlicer'],
+  ['cup.step', 'cup.gcode', true], ['cup.stp', 'cup_PLA.gcode', true], ['bracket.obj', 'bracket_PETG_2h.gcode', true], ['bracket.amf', 'bracket.gcode', true],
+  ['vase.3mf', 'vase_plate_1.gcode', true], ['vase.stl', 'CE3PRO_vase.gcode', true, 'Cura puts the printer first'], ['vase.stl', 'vase.stl.gcode', true],
+  ['my vase.stl', 'my_vase.gcode', true, 'OctoPrint\'s underscores'], ['my vase.stl', 'my%20vase.gcode', true], ['my  vase-2.stl', 'my_vase_2_PLA.gcode', true], ['100%zz.stl', '100%zz_PLA.gcode', true, 'a code that is none stays as it is'],
+  ['vase (2).stl', 'vase.gcode', true], ['vase.stl', 'vase (2).gcode', true], ['vase (2).stl', 'vase_PLA_1h.gcode', true], ['vase.stl', 'vase_(3).gcode', true],
+  ['pi\u00e8ce.stl', 'pie\u0300ce_PLA.gcode', true, 'one letter, written in two ways'],
+  ['جسم.stl', 'جسم_PLA_1h.gcode', true], ['حامل.stl', 'حامل_PLA.gcode', true], ['جسم.stl', 'جسمان.gcode', false],
+  ['a-very-long-bracket-name-v2.stl', 'a_very_long_brack.gcode', true, 'the printer cut it off'], ['abcdefghijkl-lid.stl', 'abcdefghijkl.gcode', true, '12 characters'], ['abcdefghijk-lid.stl', 'abcdefghijk.gcode', false, '11'],
+  ['testimonial-stand.stl', 'test.gcode', false], ['partition-clip.stl', 'part.gcode', false], ['cube-organizer.stl', 'cube.gcode', false], ['benchy-holder-for-customer.stl', 'benchy.gcode', false],
+  ['test.stl', 'testimonial-stand.gcode', false], ['cup.stl', 'cupcake_PLA.gcode', false], ['cup.stl', 'teacup.gcode', false], ['cup.stl', 'cup2_PLA.gcode', false], ['cup.stl', 'cupcake_cup.gcode', true], ['body_v2.stl', 'body.gcode', false],
+  ['vase.stl', 'plate_1.gcode', true, 'a name that says nothing is no name'], ['vase.stl', 'Plate 1.gcode', true], ['vase.stl', 'CUSTOM~1.GCO', true], ['vase.stl', '20261224.gcode', true], ['plate_1.gcode.3mf', 'cube.gcode', true],
+  ['vase.stl', 'plate_lid.gcode', false],
+].map(([job, printer, fits, why]) => Object.assign({ job, printer, fits }, why ? { why } : {}));
 
 const AT = '2026-12-24T10:00:00.000Z', keeps = (event, ...jobs) => ({ event, at: AT, jobs });
 const two = [job('A', 'pending'), job('B', 'pending')];
@@ -72,17 +94,21 @@ const today = [
   ['one of them was deleted', keeps('print_started', 'A', 'B'), [two[0]], '2026-12-24T12:00:00.000Z', false],
   ['a day later', keeps('print_started', 'A', 'B'), two, '2026-12-25T10:00:00.000Z', false],
   ['finished, and both still say printing', keeps('print_done', 'A', 'B'), [job('A', 'printing'), job('B', 'printing')], '2026-12-24T12:00:00.000Z', true],
+  ['the one on hold whose file it is', Object.assign(keeps('print_started', 'A'), { held: true }), [job('A', 'on_hold'), two[1]], '2026-12-24T12:00:00.000Z', true],
+  ['somebody moved it back', Object.assign(keeps('print_started', 'A'), { held: true }), [job('A', 'printing'), two[1]], '2026-12-24T12:00:00.000Z', false],
   ['no date that can be read', { event: 'print_started', at: 'x', jobs: ['A', 'B'] }, two, '2026-12-24T12:00:00.000Z', false],
 ].map(([why, printUnsure, log, now, shown]) => ({ why, printUnsure, log, now, shown }));
 
 const run = {
   cases: (c) => { const e = R.normalizePrinterEvent(c.body); if (!/^print_(started|done|cancelled)$/.test(e || '')) return { moves: null, unsure: [] };
-    const r = R.printerEventJob(c.log, c.machines, 'm1', e, c.body); return { moves: r.job ? r.job.id : null, unsure: r.unsure }; },
+    const r = R.printerEventJob(c.log, c.machines, 'm1', e, c.body); return Object.assign({ moves: r.job ? r.job.id : null, unsure: r.unsure }, r.held ? { held: r.held } : {}); },
+  names: (c) => { const r = R.printerEventJob([job('A', 'pending', file(c.job))], M, 'm1', 'print_started', { file: c.printer }); return !!r.job; },
   today: (c) => A.selectAttention({ machines: [{ id: 'm1', name: 'U1', printUnsure: c.printUnsure }], orders: c.log, now: Date.parse(c.now) }).items.some((i) => i.kind === 'print_unsure'),
 };
 module.exports = { run };
 if (require.main === module) {
   for (const c of cases) if (JSON.stringify(run.cases(c)) !== JSON.stringify(c.want)) throw new Error(`${c.why}: ${JSON.stringify(run.cases(c))}`);
+  for (const c of names) if (run.names(c) !== c.fits) throw new Error(`names: ${c.job} / ${c.printer}`);
   for (const c of today) if (run.today(c) !== c.shown) throw new Error(`today: ${c.why}`);
-  fs.writeFileSync(path.join(__dirname, '..', 'test/fixtures/printer-event-vectors.json'), JSON.stringify({ cases, today }, null, 1) + '\n');
+  fs.writeFileSync(path.join(__dirname, '..', 'test/fixtures/printer-event-vectors.json'), JSON.stringify({ cases, names, today }, null, 1) + '\n');
 }

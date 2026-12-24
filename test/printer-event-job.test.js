@@ -13,6 +13,7 @@ const book = () => ({ settings: {}, machines: [{ id: 'm1', name: 'U1', rev: 3 }]
 
 test('the shared cases', () => {
   for (const c of V.cases) assert.deepEqual(run.cases(c), c.want, c.why);
+  for (const c of V.names) assert.equal(run.names(c), c.fits, `${c.job} / ${c.printer}`);
   for (const c of V.today) assert.equal(run.today(c), c.shown, c.why);
 });
 
@@ -42,6 +43,17 @@ test('a printer that says "printing" every few seconds starts one job, not one m
   assert.deepEqual(b.printLog.map((o) => o.status), ['printing', 'pending']);
 });
 
+test('its job is on hold: said on the machine and on Today, and never moved', () => {
+  const b = book(); Object.assign(b.printLog[0], { status: 'on_hold', parts: [{ fileRef: 'lid.stl' }] });
+  const out = R.printerEvent(b, 'm1', { state: 'printing', filename: 'Lid_PLA.gcode' }, ctx);
+  assert.deepEqual(out.body, { ok: true, event: 'print_started', advanced: null, unsure: true });
+  assert.equal(out.store.printLog, b.printLog);
+  assert.deepEqual(out.store.machines[0].printUnsure, { event: 'print_started', at: '2026-12-24T10:00:00.000Z', jobs: ['A'], file: 'lid_pla.gcode', held: true });
+  const [item] = require('../lib/attention.js').selectAttention({ machines: out.store.machines, orders: b.printLog, now: ctx.nowMs }).items.filter((i) => i.kind === 'print_unsure');
+  assert.deepEqual([item.job, item.held], ['Lid', true]);
+  assert.match(fs.readFileSync(path.join(__dirname, '../renderer/dashboard.js'), 'utf8'), /a\.held \? '_held' : a\.jobs === 1 \? '_one'/);
+});
+
 test('the printer\'s own text stays text wherever it is shown', () => {
   const bad = '<img src=x onerror=alert(1)>.gcode', b = book(); b.printLog = [Object.assign(b.printLog[0], { project: '<b>Lid</b>', parts: [{ fileRef: 'lid.gcode' }] })];
   const kept = R.printerEvent(b, 'm1', { state: 'printing', filename: bad }, ctx).store;
@@ -66,7 +78,7 @@ test('Today says it in every language, with the board\'s own word for the stage'
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const s = fs.readFileSync(path.join(__dirname, `../renderer/locales/${lang}.js`), 'utf8');
     for (const [k, words] of [['started', ['{name}', '{n}', '{stage}']], ['done', ['{name}', '{n}']], ['stopped', ['{name}', '{n}', '{stage}']],
-      ['started_one', ['{name}', '{file}', '{job}', '{stage}']], ['done_one', ['{name}', '{file}', '{job}']], ['stopped_one', ['{name}', '{file}', '{job}', '{stage}']]]) {
+      ['started_one', ['{name}', '{file}', '{job}', '{stage}']], ['done_one', ['{name}', '{file}', '{job}']], ['stopped_one', ['{name}', '{file}', '{job}', '{stage}']], ['started_held', ['{name}', '{file}', '{job}', '{stage}']]]) {
       const line = new RegExp(`"dash\\.attn_print_${k}": "([^"]*)"`).exec(s);
       for (const w of words) assert.ok(line && line[1].includes(w), `${lang} ${k} ${w}`);
     }

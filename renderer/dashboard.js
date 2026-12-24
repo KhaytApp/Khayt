@@ -256,7 +256,7 @@ function buildAttentionBar(attn, machineCount) {
     if (a.kind === 'store_over') return storeOverText(a);
     if (a.kind === 'approval_held') return `${a.name || a.id}: ${a.line}`;
     // `file` is the printer's own text: words here, escaped where they are shown (html`` below).
-    if (a.kind === 'print_unsure') return t(`dash.attn_print_${{ print_started: 'started', print_done: 'done' }[a.event] || 'stopped'}${a.jobs === 1 ? '_one' : ''}`, { name: a.name || a.id, n: a.jobs, job: a.job, file: a.file, stage: t(a.event === 'print_started' ? 'queue.printing' : 'queue.on_hold') });
+    if (a.kind === 'print_unsure') return t(`dash.attn_print_${{ print_started: 'started', print_done: 'done' }[a.event] || 'stopped'}${a.held ? '_held' : a.jobs === 1 ? '_one' : ''}`, { name: a.name || a.id, n: a.jobs, job: a.job, file: a.file, stage: t(a.event === 'print_started' ? 'queue.printing' : 'queue.on_hold') });
     if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };

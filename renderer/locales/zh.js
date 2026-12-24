@@ -5478,6 +5478,7 @@
   "dash.attn_portal": "{name}：客户页面未更新",
   "dash.attn_print_started": "{name} 开始了一次打印，但 Khayt 不知道它属于 {n} 个等待中订单里的哪一个。请把正确的订单移到“{stage}”。",
   "dash.attn_print_started_one": "{name} 正在打印“{file}”，它不是订单“{job}”的文件。如果确实是这个订单，请把它移到“{stage}”。",
+  "dash.attn_print_started_held": "{name} 正在再次打印“{file}”，这是订单“{job}”的文件，该订单已暂停。如果是在重新打印，请把它移到“{stage}”。",
   "dash.attn_print_done": "{name} 完成了一次打印，但 Khayt 不知道它属于 {n} 个订单里的哪一个。请把正确的订单移到下一阶段。",
   "dash.attn_print_done_one": "{name} 已打印完“{file}”，它不是订单“{job}”的文件。如果确实是这个订单，请把它移到下一阶段。",
   "dash.attn_print_stopped": "{name} 停止了一次打印，但 Khayt 不知道它属于 {n} 个订单里的哪一个。请把正确的订单移到“{stage}”。",

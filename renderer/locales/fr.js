@@ -5478,6 +5478,7 @@
   "dash.attn_portal": "{name} : la page du client n'a pas été mise à jour",
   "dash.attn_print_started": "{name} a lancé une impression et Khayt ne sait pas à laquelle des {n} commandes en attente elle correspond. Déplacez la bonne vers « {stage} ».",
   "dash.attn_print_started_one": "{name} imprime « {file} », qui n’est pas le fichier de « {job} ». Si c’est bien cette commande, déplacez-la vers « {stage} ».",
+  "dash.attn_print_started_held": "{name} imprime de nouveau « {file} », le fichier de « {job} ». Cette commande est en pause. Si vous la réimprimez, déplacez-la vers « {stage} ».",
   "dash.attn_print_done": "{name} a terminé une impression et Khayt ne sait pas à laquelle des {n} commandes elle correspond. Passez la bonne à l’étape suivante.",
   "dash.attn_print_done_one": "{name} a terminé « {file} », qui n’est pas le fichier de « {job} ». Si c’était bien cette commande, passez-la à l’étape suivante.",
   "dash.attn_print_stopped": "{name} a arrêté une impression et Khayt ne sait pas à laquelle des {n} commandes elle correspond. Déplacez la bonne vers « {stage} ».",

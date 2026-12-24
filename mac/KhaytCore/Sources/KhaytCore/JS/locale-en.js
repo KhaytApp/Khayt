@@ -5484,6 +5484,7 @@
   "dash.attn_portal": "{name}: the customer's page wasn't updated",
   "dash.attn_print_started": "{name} started a print, and Khayt can't tell for which of {n} waiting jobs. Move the right one to {stage}.",
   "dash.attn_print_started_one": "{name} is printing “{file}”, which isn't the file of “{job}”. If it is that job, move it to {stage}.",
+  "dash.attn_print_started_held": "{name} is printing “{file}” again, the file of “{job}”. That job is on hold. If you are reprinting it, move it to {stage}.",
   "dash.attn_print_done": "{name} finished a print, and Khayt can't tell which of {n} jobs it was. Move the right one on.",
   "dash.attn_print_done_one": "{name} finished “{file}”, which isn't the file of “{job}”. If it was that job, move it on.",
   "dash.attn_print_stopped": "{name} stopped a print, and Khayt can't tell which of {n} jobs it was. Move the right one to {stage}.",

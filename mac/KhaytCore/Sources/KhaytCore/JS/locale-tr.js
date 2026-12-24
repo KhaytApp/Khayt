@@ -5478,6 +5478,7 @@
   "dash.attn_portal": "{name}: müşterinin sayfası güncellenmedi",
   "dash.attn_print_started": "{name} bir baskı başlattı, ama Khayt bunun bekleyen {n} işten hangisi olduğunu bilmiyor. Doğru işi “{stage}” aşamasına taşıyın.",
   "dash.attn_print_started_one": "{name} “{file}” dosyasını basıyor. Bu, “{job}” işinin dosyası değil. Baskı yine de bu iş içinse onu “{stage}” aşamasına taşıyın.",
+  "dash.attn_print_started_held": "{name} “{file}” dosyasını yeniden basıyor. Bu, “{job}” işinin dosyası ve bu iş askıda. İşi yeniden basıyorsanız onu “{stage}” aşamasına taşıyın.",
   "dash.attn_print_done": "{name} bir baskıyı bitirdi, ama Khayt bunun {n} işten hangisi olduğunu bilmiyor. Doğru işi sonraki aşamaya taşıyın.",
   "dash.attn_print_done_one": "{name} “{file}” dosyasının baskısını bitirdi. Bu, “{job}” işinin dosyası değil. Baskı yine de bu iş içinse onu sonraki aşamaya taşıyın.",
   "dash.attn_print_stopped": "{name} bir baskıyı durdurdu, ama Khayt bunun {n} işten hangisi olduğunu bilmiyor. Doğru işi “{stage}” aşamasına taşıyın.",

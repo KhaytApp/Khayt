@@ -5478,6 +5478,7 @@
   "dash.attn_portal": "{name}：お客様のページが更新されていません",
   "dash.attn_print_started": "{name} が印刷を開始しましたが、待機中のジョブ {n} 件のうちどれのものか分かりません。該当するジョブを「{stage}」に移動してください。",
   "dash.attn_print_started_one": "{name} が「{file}」を印刷しています。これはジョブ「{job}」のファイルではありません。このジョブの印刷であれば「{stage}」に移動してください。",
+  "dash.attn_print_started_held": "{name} が「{file}」をもう一度印刷しています。これは一時停止中のジョブ「{job}」のファイルです。再印刷している場合は「{stage}」に移動してください。",
   "dash.attn_print_done": "{name} の印刷が終わりましたが、ジョブ {n} 件のうちどれのものか分かりません。該当するジョブを次の段階に進めてください。",
   "dash.attn_print_done_one": "{name} が「{file}」の印刷を終えました。これはジョブ「{job}」のファイルではありません。このジョブの印刷であれば次の段階に進めてください。",
   "dash.attn_print_stopped": "{name} の印刷が止まりましたが、ジョブ {n} 件のうちどれのものか分かりません。該当するジョブを「{stage}」に移動してください。",

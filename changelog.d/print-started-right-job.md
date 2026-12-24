@@ -1,3 +1,4 @@
 - When a printer tells Khayt over the network that a print started, finished or stopped, Khayt now moves the job that names that file. Before, it moved the first job on that printer, which could be the wrong one, with the wrong stock and times.
 - When two or more jobs could be the one, or the printer prints a file the waiting job doesn't have, Khayt moves none of them and says so on Today.
+- When a printer prints the file of a job that is on hold, Today says so and names that job. It stays on hold until you move it.
 - A printer that repeats "printing" no longer moves one more waiting job each time, and one that only idles no longer counts as finished.

@@ -590,74 +590,6 @@
    }
   },
   {
-   "why": "and the other way round",
-   "log": [
-    {
-     "id": "A",
-     "status": "pending",
-     "machineId": "m1",
-     "parts": [
-      {
-       "fileRef": "body_v2.stl"
-      }
-     ]
-    }
-   ],
-   "machines": [
-    {
-     "id": "m1",
-     "name": "U1"
-    },
-    {
-     "id": "m2",
-     "name": "X1C"
-    }
-   ],
-   "body": {
-    "event": "PrintStarted",
-    "file": "body.gcode"
-   },
-   "want": {
-    "moves": "A",
-    "unsure": []
-   }
-  },
-  {
-   "why": "fewer than 4 letters alike say nothing",
-   "log": [
-    {
-     "id": "A",
-     "status": "pending",
-     "machineId": "m1",
-     "parts": [
-      {
-       "fileRef": "lid.stl"
-      }
-     ]
-    }
-   ],
-   "machines": [
-    {
-     "id": "m1",
-     "name": "U1"
-    },
-    {
-     "id": "m2",
-     "name": "X1C"
-    }
-   ],
-   "body": {
-    "event": "PrintStarted",
-    "file": "lid_0.2mm.gcode"
-   },
-   "want": {
-    "moves": null,
-    "unsure": [
-     "A"
-    ]
-   }
-  },
-  {
    "why": "one of the job's files fits",
    "log": [
     {
@@ -822,9 +754,276 @@
    },
    "want": {
     "moves": null,
-    "unsure": [
-     "B"
-    ]
+    "unsure": [],
+    "held": "A"
+   }
+  },
+  {
+   "why": "the same, and nothing else waits",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.stl"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "vase_PLA_1h.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [],
+    "held": "A"
+   }
+  },
+  {
+   "why": "the one on hold names it, the one that waits says no file: the one on hold",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "vase.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": [],
+    "held": "A"
+   }
+  },
+  {
+   "why": "on hold and waiting with one file: the one that waits",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "vase.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "on hold, and another one prints: nothing",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "printing",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "vase.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": []
+   }
+  },
+  {
+   "why": "on hold for another printer",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m2",
+     "parts": [
+      {
+       "fileRef": "vase.gcode"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "vase.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "on hold, and the file names no model: the one that waits",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "plate_1.gcode.3mf"
+      }
+     ]
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "lid.stl"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintStarted",
+    "file": "plate_1.gcode"
+   },
+   "want": {
+    "moves": "B",
+    "unsure": []
+   }
+  },
+  {
+   "why": "on hold, and the print of its file finished: nothing",
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1",
+     "parts": [
+      {
+       "fileRef": "vase.gcode"
+      }
+     ]
+    }
+   ],
+   "machines": [
+    {
+     "id": "m1",
+     "name": "U1"
+    },
+    {
+     "id": "m2",
+     "name": "X1C"
+    }
+   ],
+   "body": {
+    "event": "PrintDone",
+    "file": "vase.gcode"
+   },
+   "want": {
+    "moves": null,
+    "unsure": []
    }
   },
   {
@@ -1600,6 +1799,248 @@
    }
   }
  ],
+ "names": [
+  {
+   "job": "vase.stl",
+   "printer": "vase.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase.gcode.3mf",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase.bgcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "VASE.GCO",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase.g",
+   "fits": true
+  },
+  {
+   "job": "cup.stl",
+   "printer": "cup_PLA_32m.gcode",
+   "fits": true,
+   "why": "Orca's own name, and a short one"
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase_PLA_1h23m.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase_0.2mm_PLA_MK4_1h2m.gcode",
+   "fits": true,
+   "why": "PrusaSlicer"
+  },
+  {
+   "job": "cup.step",
+   "printer": "cup.gcode",
+   "fits": true
+  },
+  {
+   "job": "cup.stp",
+   "printer": "cup_PLA.gcode",
+   "fits": true
+  },
+  {
+   "job": "bracket.obj",
+   "printer": "bracket_PETG_2h.gcode",
+   "fits": true
+  },
+  {
+   "job": "bracket.amf",
+   "printer": "bracket.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.3mf",
+   "printer": "vase_plate_1.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "CE3PRO_vase.gcode",
+   "fits": true,
+   "why": "Cura puts the printer first"
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase.stl.gcode",
+   "fits": true
+  },
+  {
+   "job": "my vase.stl",
+   "printer": "my_vase.gcode",
+   "fits": true,
+   "why": "OctoPrint's underscores"
+  },
+  {
+   "job": "my vase.stl",
+   "printer": "my%20vase.gcode",
+   "fits": true
+  },
+  {
+   "job": "my  vase-2.stl",
+   "printer": "my_vase_2_PLA.gcode",
+   "fits": true
+  },
+  {
+   "job": "100%zz.stl",
+   "printer": "100%zz_PLA.gcode",
+   "fits": true,
+   "why": "a code that is none stays as it is"
+  },
+  {
+   "job": "vase (2).stl",
+   "printer": "vase.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase (2).gcode",
+   "fits": true
+  },
+  {
+   "job": "vase (2).stl",
+   "printer": "vase_PLA_1h.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "vase_(3).gcode",
+   "fits": true
+  },
+  {
+   "job": "pièce.stl",
+   "printer": "pièce_PLA.gcode",
+   "fits": true,
+   "why": "one letter, written in two ways"
+  },
+  {
+   "job": "جسم.stl",
+   "printer": "جسم_PLA_1h.gcode",
+   "fits": true
+  },
+  {
+   "job": "حامل.stl",
+   "printer": "حامل_PLA.gcode",
+   "fits": true
+  },
+  {
+   "job": "جسم.stl",
+   "printer": "جسمان.gcode",
+   "fits": false
+  },
+  {
+   "job": "a-very-long-bracket-name-v2.stl",
+   "printer": "a_very_long_brack.gcode",
+   "fits": true,
+   "why": "the printer cut it off"
+  },
+  {
+   "job": "abcdefghijkl-lid.stl",
+   "printer": "abcdefghijkl.gcode",
+   "fits": true,
+   "why": "12 characters"
+  },
+  {
+   "job": "abcdefghijk-lid.stl",
+   "printer": "abcdefghijk.gcode",
+   "fits": false,
+   "why": "11"
+  },
+  {
+   "job": "testimonial-stand.stl",
+   "printer": "test.gcode",
+   "fits": false
+  },
+  {
+   "job": "partition-clip.stl",
+   "printer": "part.gcode",
+   "fits": false
+  },
+  {
+   "job": "cube-organizer.stl",
+   "printer": "cube.gcode",
+   "fits": false
+  },
+  {
+   "job": "benchy-holder-for-customer.stl",
+   "printer": "benchy.gcode",
+   "fits": false
+  },
+  {
+   "job": "test.stl",
+   "printer": "testimonial-stand.gcode",
+   "fits": false
+  },
+  {
+   "job": "cup.stl",
+   "printer": "cupcake_PLA.gcode",
+   "fits": false
+  },
+  {
+   "job": "cup.stl",
+   "printer": "teacup.gcode",
+   "fits": false
+  },
+  {
+   "job": "cup.stl",
+   "printer": "cup2_PLA.gcode",
+   "fits": false
+  },
+  {
+   "job": "cup.stl",
+   "printer": "cupcake_cup.gcode",
+   "fits": true
+  },
+  {
+   "job": "body_v2.stl",
+   "printer": "body.gcode",
+   "fits": false
+  },
+  {
+   "job": "vase.stl",
+   "printer": "plate_1.gcode",
+   "fits": true,
+   "why": "a name that says nothing is no name"
+  },
+  {
+   "job": "vase.stl",
+   "printer": "Plate 1.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "CUSTOM~1.GCO",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "20261224.gcode",
+   "fits": true
+  },
+  {
+   "job": "plate_1.gcode.3mf",
+   "printer": "cube.gcode",
+   "fits": true
+  },
+  {
+   "job": "vase.stl",
+   "printer": "plate_lid.gcode",
+   "fits": false
+  }
+ ],
  "today": [
   {
    "why": "both still wait",
@@ -1745,6 +2186,56 @@
    ],
    "now": "2026-12-24T12:00:00.000Z",
    "shown": true
+  },
+  {
+   "why": "the one on hold whose file it is",
+   "printUnsure": {
+    "event": "print_started",
+    "at": "2026-12-24T10:00:00.000Z",
+    "jobs": [
+     "A"
+    ],
+    "held": true
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "on_hold",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "now": "2026-12-24T12:00:00.000Z",
+   "shown": true
+  },
+  {
+   "why": "somebody moved it back",
+   "printUnsure": {
+    "event": "print_started",
+    "at": "2026-12-24T10:00:00.000Z",
+    "jobs": [
+     "A"
+    ],
+    "held": true
+   },
+   "log": [
+    {
+     "id": "A",
+     "status": "printing",
+     "machineId": "m1"
+    },
+    {
+     "id": "B",
+     "status": "pending",
+     "machineId": "m1"
+    }
+   ],
+   "now": "2026-12-24T12:00:00.000Z",
+   "shown": false
   },
   {
    "why": "no date that can be read",

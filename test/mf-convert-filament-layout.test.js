@@ -90,6 +90,17 @@ test('a file that does not say whose the values are: nothing is converted, whate
   assert.ok(kept.report.warnings.some((w) => /several values per filament/.test(w)));
 });
 
+test('a row that is there twice counts once; an empty list of variants is none', () => {
+  const twice = { ...SIX, filament_extruder_variant: Array(12).fill('Direct Drive High Flow'), nozzle_temperature: SIX.filament_self_index.map((f) => String(200 + +f)) };
+  const { cfg } = to(twice, { targetId: 'bambu-p1s' });
+  assert.deepEqual(cfg.nozzle_temperature, ['201', '202', '203', '204', '205', '206']);
+  assert.deepEqual(cfg.filament_self_index, ['1', '2', '3', '4', '5', '6']);
+  // One value differs: which one is meant can't be told.
+  assert.equal(to({ ...twice, nozzle_temperature: twice.nozzle_temperature.map((t, i) => (i === 1 ? '260' : t)) }, { targetId: 'bambu-p1s' }).code, 'unclear_filaments');
+  assert.equal(to({ ...SIX, extruder_variant_list: [] }, { targetId: 'bambu-p1s' }).cfg.nozzle_temperature.length, 6);
+  assert.equal(to({ ...SIX, extruder_variant_list: ['Direct Drive Standard'] }, { targetId: 'bambu-p1s' }).cfg.nozzle_temperature.length, 12);
+});
+
 test('Snapmaker Orca\'s own layout is reduced for a Bambu printer too, with nothing moved', () => {
   const flow = V.find((c) => /^Snapmaker Orca 2\.4/.test(c.name));
   const { cfg } = to(flow.config, { targetId: 'bambu-p1s' });

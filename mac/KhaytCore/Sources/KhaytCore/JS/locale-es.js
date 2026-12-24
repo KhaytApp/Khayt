@@ -5478,6 +5478,7 @@
   "dash.attn_portal": "{name}: la página del cliente no se actualizó",
   "dash.attn_print_started": "{name} empezó una impresión y Khayt no sabe a cuál de {n} trabajos en espera corresponde. Mueve el correcto a «{stage}».",
   "dash.attn_print_started_one": "{name} está imprimiendo «{file}», que no es el archivo de «{job}». Si es ese trabajo, muévelo a «{stage}».",
+  "dash.attn_print_started_held": "{name} está imprimiendo otra vez «{file}», el archivo de «{job}». Ese trabajo está en pausa. Si lo estás reimprimiendo, muévelo a «{stage}».",
   "dash.attn_print_done": "{name} terminó una impresión y Khayt no sabe a cuál de {n} trabajos corresponde. Pasa el correcto a la etapa siguiente.",
   "dash.attn_print_done_one": "{name} terminó «{file}», que no es el archivo de «{job}». Si era ese trabajo, pásalo a la etapa siguiente.",
   "dash.attn_print_stopped": "{name} detuvo una impresión y Khayt no sabe a cuál de {n} trabajos corresponde. Mueve el correcto a «{stage}».",

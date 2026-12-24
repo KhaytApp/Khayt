@@ -1113,19 +1113,43 @@
   }
   // Only endings a print file has: "bracket.v2" is a whole name.
   const stem = (name) => name.replace(/\.(gcode\.3mf|gcode|bgcode|3mf|stl)$/, '');
-  /** A slicer adds to the model's name ("body_0.2mm_PLA.gcode" for "body.stl"): one begins with the other, 4 letters at least. */
-  const nameFits = (a, b) => { const [s, l] = [stem(a), stem(b)].sort((x, y) => x.length - y.length); return s.length >= 4 && l.startsWith(s); };
+  /** A file's name for comparing: `%20` read, small letters, no ending, no copy mark " (2)", and one space for any run of space, _ and -. */
+  const plainName = (name) => String(name).replace(/(%[0-9a-f]{2})+/gi, (x) => { try { return decodeURIComponent(x); } catch (_) { return x; } })
+    .normalize('NFC').toLowerCase().trim().replace(/\.(gcode\.3mf|gcode|bgcode|gco|g|3mf|stl|step|stp|obj|amf)$/, '')
+    .replace(/[\s_-]+/g, ' ').trim().replace(/ \(\d+\)$/, '');
+  /** "plate_1", "CUSTOM~1" or "20261224" names no model. */
+  const saysNothing = (plain) => !plain || /^(plate ?\d+|[^ ]{1,8}~\d+|[\d ]+)$/.test(plain);
+  const letterOrDigit = (c) => !!c && /[\p{L}\p{M}\p{N}]/u.test(c);
+  /**
+   * Could the printer's file be this job's? Both as plainName gives them. A slicer adds to the model's name, before or
+   * after it ("body 0.2mm pla", "ce3pro body"), and never shortens it: so the job's whole name inside the printer's,
+   * no letter or digit beside it. Or the printer cut a long name off: 12 characters at least, and the job's begins with them.
+   */
+  function nameFits(job, printer) {
+    if (job === printer || ([...printer].length >= 12 && job.startsWith(printer))) return true;
+    for (let i = printer.indexOf(job); i >= 0; i = printer.indexOf(job, i + 1)) {
+      if (!letterOrDigit([...printer.slice(0, i)].pop()) && !letterOrDigit([...printer.slice(i + job.length)][0])) return true;
+    }
+    return false;
+  }
+  /** true or false, or null when one of the two names no model at all. */
+  function filesFit(jobs, printers) {
+    const [j, p] = [jobs, printers].map((l) => l.map(plainName).filter((x) => !saysNothing(x)));
+    return j.length && p.length ? j.some((x) => p.some((y) => nameFits(x, y))) : null;
+  }
 
   /**
    * WHICH job a printer's message is about (Dev Hub, Dec 24 2026). It was the first in the book's order, and a
    * repeated "printing" moved one more job each time: the wrong job got the stock and the time.
    *   1. the one job that names the file; the same name with another ending counts when none has it exactly. A start
    *      of a file that a job already printing there names is a repeat, or a print that goes on: nothing;
-   *   2. else the only job it can be, unless both the message and that job name a file and they don't fit (nameFits):
+   *   2. else, for a start with nothing printing, a job on hold here whose file it is: `held`. It is never moved, a hold can be
+   *      for a payment: Today says so (lib/attention.js), and doesn't ask about a job that only waits;
+   *   3. else the only job it can be, unless both the message and that job name a file and they don't fit (nameFits):
    *      a test print is no customer's job;
-   *   3. else none, and `unsure` says which it could be (Today asks, lib/attention.js).
+   *   4. else none, and `unsure` says which it could be (Today asks, lib/attention.js).
    * A start with a job already printing there changes nothing, unless a waiting job names the file.
-   * @returns {{ job: object|null, unsure: string[] }}  the ids it could be, when nobody can tell
+   * @returns {{ job: object|null, unsure: string[], held?: string }}  the ids it could be, when nobody can tell
    */
   function printerEventJob(log, machines, machineId, event, body) {
     const id = String(machineId || ''), all = (Array.isArray(machines) ? machines : []).filter((m) => m && typeof m === 'object');
@@ -1142,18 +1166,17 @@
     if (alike.some((o) => printing.includes(o))) return { job: null, unsure: [] };
     if (alike.length === 1) return { job: alike[0], unsure: [] };
     if (printing.length) return { job: null, unsure: [] };
-    if (could.length === 1) {
-      const named = jobFiles(could[0], id);
-      if (!files.length || !named.length || named.some((f) => files.some((x) => nameFits(f, x)))) return { job: could[0], unsure: [] };
-    }
+    const held = starts && !alike.length ? here.find((o) => o.status === 'on_hold' && filesFit(jobFiles(o, id), files)) : null;
+    if (held) return { job: null, unsure: [], held: String(held.id) };
+    if (could.length === 1 && filesFit(jobFiles(could[0], id), files) !== false) return { job: could[0], unsure: [] };
     return { job: null, unsure: (alike.length ? alike : could).map((o) => String(o.id)) };
   }
 
   /**
    * `POST /api/webhook/printer/:machineId` — moves the job it is about (printerEventJob) through the status
    * rule, as a move on the board does (timer, history). Always 200 `{ ok, event, advanced }`. When nobody can
-   * tell which job it is, none moves: `unsure: true`, and the machine keeps `printUnsure { event, at, jobs, file? }`,
-   * which Today shows while all of `jobs` still stand where they stood.
+   * tell which job it is, none moves: `unsure: true`, and the machine keeps `printUnsure { event, at, jobs, file?, held? }`,
+   * which Today shows while all of `jobs` still stand where they stood. `held: true`: `jobs` is the one on hold whose file it is.
    */
   function printerEvent(cur, machineId, raw, ctx) {
     const parsed = cleanBody(raw) || {};
@@ -1166,13 +1189,14 @@
       const log = [...list(cur, 'printLog')];
       const found = printerEventJob(log, list(cur, 'machines'), machineId, event, parsed);
       const i = found.job ? log.indexOf(found.job) : -1;
-      unsure = found.unsure.length > 0;
+      const jobs = found.held ? [found.held] : found.unsure;
+      unsure = jobs.length > 0;
       if (unsure && machine) {
         const was = machine.printUnsure, file = printerEventFiles(parsed)[0];
         // A printer that repeats itself every few seconds writes nothing new; the same question ten minutes later is a new one.
         const age = was ? nowOf(ctx) - Date.parse(was.at) : NaN;
-        if (!(age >= 0 && age < 600000) || was.event !== event || JSON.stringify(was.jobs) !== JSON.stringify(found.unsure)) {
-          const printUnsure = Object.assign({ event, at: new Date(nowOf(ctx)).toISOString(), jobs: found.unsure }, file ? { file: file.slice(0, 120) } : {});
+        if (!(age >= 0 && age < 600000) || was.event !== event || !!was.held !== !!found.held || JSON.stringify(was.jobs) !== JSON.stringify(jobs)) {
+          const printUnsure = Object.assign({ event, at: new Date(nowOf(ctx)).toISOString(), jobs }, file ? { file: file.slice(0, 120) } : {}, found.held ? { held: true } : {});
           store = { ...cur, machines: list(cur, 'machines').map((m) => (m === machine ? { ...m, printUnsure } : m)) };
           emit = { channel: 'lan-book-updated', payload: { collections: ['machines'] } };
         }
