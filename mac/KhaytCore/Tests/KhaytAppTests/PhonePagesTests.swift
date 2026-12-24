@@ -107,9 +107,16 @@ extension LibraryEditPerfTests {
     @Test("a page another computer published is left to it for 5 to 8 minutes, then sent from here; its own goes at once")
     @MainActor func anotherComputersPage() async throws {
         let me = Shop.linkedComputerId()
-        let jobs = [PhonePagesTests.job("THEIRS", PhonePagesTests.by("mac-another-one")), PhonePagesTests.job("MINE", PhonePagesTests.by(me))]
-        var root = PhonePagesTests.book(jobs)
+        var root = PhonePagesTests.book([])
         if case .object(var s)? = root["settings"] { s["bizEn"] = .string("Bracket Works"); root["settings"] = .object(s) }
+        // Built from the same shop details as this Mac's; OTHER's from others, and it is never taken over.
+        let same = PagePublisher.print(of: Shop.settings(root)), at = "2026-12-20T10:00:00.000Z"
+        func theirMark(_ shop: String) -> [String: JSONValue] {
+            ["portalPageBy": .object(["id": .string("mac-another-one"), "at": .string(at), "shop": .string(shop), "pay": .string(same.pay)])]
+        }
+        let jobs = [PhonePagesTests.job("THEIRS", theirMark(same.shop)), PhonePagesTests.job("MINE", PhonePagesTests.by(me)),
+                    PhonePagesTests.job("OTHER", theirMark("0123456789abcdef"))]
+        root["printLog"] = .array(jobs)
         try await withPerfBook(root) { shop, url in
             func delta(_ job: JSONValue) -> JSONValue {
                 guard case .object(var o) = job else { return .null }
@@ -131,7 +138,7 @@ extension LibraryEditPerfTests {
             let mine = try row("MINE"), theirs = try row("THEIRS")
             #expect(mine["portalRepublishTries"] == .number(1))
             #expect(theirs["portalRepublishOwed"] == .bool(true) && theirs["portalRepublishTries"] == nil)
-            #expect(theirs["portalPageBy"] == PhonePagesTests.by("mac-another-one")["portalPageBy"], "the phone took nothing out")
+            #expect(theirs["portalPageBy"] == theirMark(same.shop)["portalPageBy"], "the phone took nothing out")
 
             #expect(shop.phonePageLook != nil, "the look is set by the phone's own write, nobody had to look first")
             let start = Date(timeIntervalSince1970: try #require(shop.pageWaits[Shop.owedPageKey("THEIRS")]) / 1000)
@@ -146,7 +153,10 @@ extension LibraryEditPerfTests {
             let late = try row("THEIRS")
             #expect(late["portalRepublishTries"] == .number(1))
             #expect(PagePublisher.mark(late)?.id == me)
-            #expect(shop.pagesLeft.isEmpty)
+            #expect(try row("OTHER")["portalRepublishTries"] == nil, "other shop details: not from here")
+            await shop.drainPortalRepublish(now: start.addingTimeInterval(20 * 60), pull: { true })
+            #expect(try row("OTHER")["portalRepublishTries"] == nil)
+            #expect(shop.pagesLeft == ["OTHER"], "and Today says so")
             shop.stopWatchingPortal()
             #expect(shop.phonePageLook == nil)
         }

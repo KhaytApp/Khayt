@@ -324,4 +324,55 @@ struct FieldUndoTests {
         #expect(MoveJobTests.string(f?["group"]) == "C", "the phone's move stands")
         #expect(redo.notUndone == ["group (f1)"])
     }
+
+    // MARK: - A credit note taken back
+
+    @Test("undoing a credit note writes it down; the redo is a new note with the next number")
+    func creditNoteTakenBack() {
+        let year = Calendar.book.component(.year, from: Date())
+        let was: [String: JSONValue] = ["id": .string("J1"), "status": .string("delivered"), "currency": .string("SAR"),
+                                        "price": .number(100), "paidAmount": .number(0), "rev": .number(1)]
+        var now = was
+        now["creditNotes"] = .array([.object(["id": .string("CN-a"), "number": .string("CN-\(year)-0001"), "amount": .number(30),
+                                              "issuedAt": .string("\(year)-01-02T08:00:00.000Z"), "printedAt": .string("x")])])
+        now["rev"] = .number(2)
+        var root: [String: JSONValue] = ["printLog": .array([.object(now)]),
+                                         "settings": .object(["cnNumYear": .number(Double(year)), "cnNumNext": .number(2)])]
+        let credit = Shop.ChangedRecord(collection: "printLog", id: "J1", was: was, now: now)
+        func job() -> [String: JSONValue] { MoveJobTests.row(root, "printLog", "J1") ?? [:] }
+        func list(_ key: String) -> [[String: JSONValue]] { CreditNotesUndone.rows(job()[key]) }
+
+        let undone = Shop.undoing([credit], in: &root)
+        #expect(undone.notUndone.isEmpty)
+        #expect(list("creditNotes").isEmpty)
+        #expect(list("creditNotesUndone").map { $0["number"] } == [.string("CN-\(year)-0001")])
+
+        _ = Shop.undoing(undone.redo, in: &root)
+        let again = list("creditNotes")
+        #expect(again.count == 1 && again.first?["amount"] == .number(30))
+        #expect(again.first?["number"] == .string("CN-\(year)-0002") && again.first?["id"] != .string("CN-a"))
+        #expect(again.first?["printedAt"] == nil)
+        #expect(list("creditNotesUndone").count == 1, "the first stays cancelled")
+        #expect(Shop.settings(root)["cnNumNext"] == .number(3))
+    }
+
+    @Test("a refund recorded since the credit stays: the invoice owes it again")
+    func refundedSinceTheCredit() {
+        let was: [String: JSONValue] = ["id": .string("J1"), "status": .string("delivered"), "currency": .string("SAR"),
+                                        "price": .number(100), "paidAmount": .number(100), "paymentStatus": .string("paid"),
+                                        "paidAt": .string("2026-12-01"), "paymentMethod": .string("card")]
+        let note: JSONValue = .object(["id": .string("CN-a"), "number": .string("CN-2026-0001"), "amount": .number(100)])
+        var now = was
+        now["creditNotes"] = .array([note]); now["creditedAt"] = .string("2026-12-21T08:00:00.000Z")
+        now["paidAtVoid"] = .number(100); now["paidAtVoidAt"] = .string("2026-12-01")
+        var refunded = now
+        refunded["paidAfterVoid"] = .object(["amount": .number(0), "refunded": .number(40), "refunds": .array([
+            .object(["amount": .number(40), "at": .string("2026-12-22"), "method": .string("card")])])])
+        var root: [String: JSONValue] = ["printLog": .array([.object(refunded)])]
+        _ = Shop.undoing([Shop.ChangedRecord(collection: "printLog", id: "J1", was: was, now: now)], in: &root)
+        let job = MoveJobTests.row(root, "printLog", "J1") ?? [:]
+        #expect(job["creditedAt"] == nil && job["paidAfterVoid"] == nil)
+        #expect(job["paidAmount"] == .number(60) && job["paymentStatus"] == .string("partial"))
+        #expect(CreditNotesUndone.rows(Shop.asObject(job["overpaid"])?["refunds"]).count == 1)
+    }
 }

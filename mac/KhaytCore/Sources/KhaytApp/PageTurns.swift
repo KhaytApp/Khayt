@@ -23,16 +23,17 @@ extension Shop {
     func pageTurn(_ job: [String: JSONValue], key: String, nowMs: Double) -> Bool {
         let by = PagePublisher.mark(job)?.id, me = Self.linkedComputerId()
         let phone = key == Self.owedPageKey(Self.plainString(job["id"]) ?? "") && PagePublisher.owedByPhone(job)
+        let named = pagesCanBeNamed, same = PagePublisher.same(job, as: PagePublisher.print(of: settingsDict))
         if let by, by != me {
             // A start in the future is a clock that was put back.
             if let seen = pageWaits[key], seen <= nowMs {} else { pageWaits[key] = nowMs }
             if phone, let seen = pageWaits[key] {
-                // Without a shop name this Mac only says it, once every other one has had its turn.
-                let extra = pagesCanBeNamed ? PagePublisher.phoneExtraMs(of: me) : PagePublisher.phoneExtraMs
+                // Without a shop name, or with other shop details, this Mac only says it, once every other one has had its turn.
+                let extra = named && same ? PagePublisher.phoneExtraMs(of: me) : PagePublisher.phoneExtraMs
                 lookAfterPhoneWait(ms: seen + PagePublisher.phoneWaitMs + extra - nowMs)
             }
         }
-        return PagePublisher.mayPublish(by: by, me: me, named: pagesCanBeNamed, seenAt: pageWaits[key], nowMs: nowMs, phone: phone)
+        return PagePublisher.mayPublish(by: by, me: me, named: named, same: same, seenAt: pageWaits[key], nowMs: nowMs, phone: phone)
     }
 
     /// The look that sends a phone's change once its shorter wait is over: the ordinary one comes every 15
@@ -141,7 +142,7 @@ extension Shop {
     }
 
     /// The job page's line: the customer's page wasn't updated, another computer published it last,
-    /// and this Mac has no shop name to send it with.
+    /// and this Mac has no shop name, or other shop details, to send it with.
     func portalPageLeftToOther(_ id: Order.ID, now: Date = Date()) -> Bool {
         guard !pageWaits.isEmpty, let job = portalRecord(id), job["cloudPublished"] == .bool(true),
               job["portalRepublishGaveUp"] != .bool(true) else { return false }
@@ -151,23 +152,27 @@ extension Shop {
            job["portalExpiryPublished"] != .string(day) { keys.append(Self.expiredPageKey(id, day: day)) }
         let by = PagePublisher.mark(job)?.id, me = Self.linkedComputerId(), named = pagesCanBeNamed
         let phone = PagePublisher.owedByPhone(job)
+        let same = PagePublisher.same(job, as: PagePublisher.print(of: settingsDict))
         return keys.contains {
-            PagePublisher.left(by: by, me: me, named: named, seenAt: pageWaits[$0], nowMs: Self.nowMs(now),
+            PagePublisher.left(by: by, me: me, named: named, same: same, seenAt: pageWaits[$0], nowMs: Self.nowMs(now),
                                phone: phone && $0 == Self.owedPageKey(id))
         }
     }
 
     /// This Mac's page from here on, written before the page goes up. No edit of the job: it is
     /// saved without a new version (`StoreWriter.changeRecord`).
-    /// `still`: nothing here changed the job, so this Mac's own mark stays as it is.
+    /// `still`: nothing here changed the job, so this Mac's own mark stays as it is, unless the shop's
+    /// details have changed since.
     func markPagePublisher(_ id: Order.ID, still: Bool) async {
         guard let build = source.build, StoreLock.weOwnIt(build), let job = portalRecord(id) else { return }
         let me = Self.linkedComputerId()
-        if still, PagePublisher.mark(job)?.id == me { return }
+        let print = PagePublisher.print(of: settingsDict)
+        if still, PagePublisher.mark(job)?.id == me, case .object(let by)? = job[PagePublisher.key],
+           by["shop"] == .string(print.shop), by["pay"] == .string(print.pay) { return }
         let nowMs = Self.nowMs(Date())
         // lock: system — which computer published the page, beside a publish the caller already asked for.
         let wrote = try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
-            r[PagePublisher.key] = PagePublisher.published(r, by: me, nowMs: nowMs)
+            r[PagePublisher.key] = PagePublisher.published(r, by: me, nowMs: nowMs, print: print)
         }
         if wrote != nil { await load(source) }
     }

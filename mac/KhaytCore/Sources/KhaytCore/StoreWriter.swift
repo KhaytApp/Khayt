@@ -636,10 +636,28 @@ public enum StoreWriter {
     /// one would erase it everywhere. The twin of `lib/sync.js NEVER_DELETED` (Phase 0.2).
     public static let neverDeleted: Set<String> = ["stockMoves", "stockSuperseded"]
 
+    /// Every list this version knows (`lib/store-validate.js ARRAY_COLLECTIONS`).
+    static let knownLists: Set<String> = [
+        "printLog", "inventory", "templates", "products", "clients", "printers", "expenses",
+        "machines", "waTemplates", "wasteLog", "machMaintLog", "consumables", "suppliers", "purchaseOrders",
+        "testPrints", "locations", "operators", "waitingList", "waitingListHistory", "timeEntries", "shiftLogs",
+        "giftCards", "slicerProfiles", "envLogs", "tombstones", "machMaintTasks", "loyaltyLedger", "printFiles",
+        "subscriptions", "auditLog", "filamentDryLog", "stockMoves", "stockSuperseded",
+    ]
+
+    /// A LIST THIS VERSION DOESN'T KNOW, a newer Khayt's (`isUnknownList`, `unknown-lists-vectors.json`): kept
+    /// whole and carried along, and no row of it is ever recorded as deleted here. A deletion wins on every
+    /// device, so one older computer would wipe the list for the whole shop.
+    public static func isUnknownList(_ name: String) -> Bool {
+        name.wholeMatch(of: /_?[A-Za-z][A-Za-z0-9_]{0,63}/) != nil && !knownLists.contains(name)
+            && !["settings", "printerCompletions", "constructor", "prototype", "hasOwnProperty", "toString", "valueOf"].contains(name)
+    }
+
     public static func recordDeletions(before: [String: JSONValue], after: inout [String: JSONValue],
                                        now: Date = Date()) {
         var gone: [(collection: String, id: String, rev: Double)] = []
-        for (collection, value) in before where collection != "tombstones" && !neverDeleted.contains(collection) {
+        for (collection, value) in before
+        where collection != "tombstones" && !neverDeleted.contains(collection) && !isUnknownList(collection) {
             guard case .array(let was) = value else { continue }
             var kept = Set<String>()
             if case .array(let now)? = after[collection] {

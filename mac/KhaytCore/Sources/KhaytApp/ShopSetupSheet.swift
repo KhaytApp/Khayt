@@ -92,7 +92,8 @@ struct ShopSetupSheet: View {
     private var writesAnything: Bool {
         setup.writesAnything(currentCurrency: held.currency, currentlyChargesVat: held.chargesVat,
                              currentVatRate: held.vatRate,
-                             currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict), vatDisagrees: held.vatDisagrees)
+                             currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict), vatDisagrees: held.vatDisagrees,
+                             saudiProfile: SaudiVat.isOwn(shop.settingsDict))
     }
 
     var body: some View {
@@ -437,7 +438,8 @@ struct ShopSetupSheet: View {
         var lines: [String] = []
         if let form = s.settingsForm(currentCurrency: held.currency, currentlyChargesVat: held.chargesVat,
                                      currentVatRate: held.vatRate,
-                                     currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict), vatDisagrees: held.vatDisagrees) {
+                                     currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict), vatDisagrees: held.vatDisagrees,
+                             saudiProfile: SaudiVat.isOwn(shop.settingsDict)) {
             if case .string(let code)? = form["currency"] {
                 lines.append(words.callIt("mac.setup_sum_currency", ["code": .string(Self.isolated(code))]))
             }
@@ -445,7 +447,7 @@ struct ShopSetupSheet: View {
             if form["enableZatca"] == .bool(true) { lines.append(words.callIt("wiz.vat_registered")) }
             if case .bool(let on)? = form["enableVat"] {
                 lines.append(on
-                    ? words.callIt("mac.setup_sum_vat_on", ["rate": .string(Self.isolated(Words.plain(.number(s.vatRate))))])
+                    ? words.callIt("mac.setup_sum_vat_on", ["rate": .string(Self.isolated(Words.plain(form["vatRate"] ?? .number(s.vatRate))))])
                     : words.callIt("mac.setup_sum_vat_off"))
             }
         }

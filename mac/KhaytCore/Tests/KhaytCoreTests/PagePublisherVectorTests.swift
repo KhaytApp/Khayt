@@ -29,23 +29,43 @@ import Testing
         for c in try Self.cases("owedByPhone", atLeast: 3) {
             #expect(JSONValue.bool(PagePublisher.owedByPhone(Self.object(c["order"]))) == c["expect"], "\(Self.text(c["name"]) ?? "?")")
         }
-        for (block, atLeast) in [("turns", 11), ("left", 8)] {
+        for (block, atLeast) in [("turns", 14), ("left", 10)] {
             for c in try Self.cases(block, atLeast: atLeast) {
                 let by = Self.text(c["by"]), me = Self.text(c["self"]), named = c["named"] == .bool(true)
-                let phone = c["phone"] == .bool(true)
+                let phone = c["phone"] == .bool(true), same = c["same"] == .bool(true)
                 let seen = Self.number(c["seenAt"]), now = Self.number(c["now"]) ?? 0
                 let got = block == "turns"
-                    ? PagePublisher.mayPublish(by: by, me: me, named: named, seenAt: seen, nowMs: now, phone: phone)
-                    : PagePublisher.left(by: by, me: me, named: named, seenAt: seen, nowMs: now, phone: phone)
+                    ? PagePublisher.mayPublish(by: by, me: me, named: named, same: same, seenAt: seen, nowMs: now, phone: phone)
+                    : PagePublisher.left(by: by, me: me, named: named, same: same, seenAt: seen, nowMs: now, phone: phone)
                 #expect(JSONValue.bool(got) == c["expect"], "\(block): \(Self.text(c["name"]) ?? "?")")
             }
         }
     }
 
+    static func print(_ v: JSONValue?) -> PagePublisher.Print? {
+        guard let shop = text(object(v)["shop"]), let pay = text(object(v)["pay"]) else { return nil }
+        return .init(shop: shop, pay: pay)
+    }
+
+    @Test("the shop details a page was built from, and whether this computer's are the same")
+    func prints() throws {
+        for c in try Self.cases("prints", atLeast: 15) {
+            #expect(PagePublisher.print(of: Self.object(c["settings"])) == Self.print(c["expect"]), "\(Self.text(c["name"]) ?? "?")")
+        }
+        for c in try Self.cases("samePrints", atLeast: 7) {
+            let mine = try #require(Self.print(c["print"]))
+            #expect(JSONValue.bool(PagePublisher.same(Self.object(c["order"]), as: mine)) == c["expect"], "\(Self.text(c["name"]) ?? "?")")
+        }
+        // Every language the shared rule knows.
+        let js = try String(contentsOf: InvoiceNumberOwedVectorTests.repo.appending(path: "lib/content-languages.js"), encoding: .utf8)
+        #expect(js.contains("SUPPORTED = ['en', 'ar', 'de', 'es', 'fr', 'tr', 'ja', 'zh', 'pt-BR']"))
+    }
+
     @Test("the mark a publish leaves")
     func publishes() throws {
-        for c in try Self.cases("publishes", atLeast: 6) {
-            let got = PagePublisher.published(Self.object(c["order"]), by: Self.text(c["self"]), nowMs: Self.number(c["now"]) ?? 0)
+        for c in try Self.cases("publishes", atLeast: 7) {
+            let got = PagePublisher.published(Self.object(c["order"]), by: Self.text(c["self"]), nowMs: Self.number(c["now"]) ?? 0,
+                                              print: Self.print(c["print"]))
             #expect((got ?? .null) == c["expect"], "\(Self.text(c["name"]) ?? "?")")
         }
     }

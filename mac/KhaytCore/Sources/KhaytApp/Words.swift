@@ -6998,12 +6998,8 @@ final class Words {
                                    "ar": "تعذّر على خيط قراءة قائمة صفحات العملاء التي لم تُوقَف بعد. احتفظ بالملف باسم {file}. قد تكون صفحات طلبات محذوفة ما زالت منشورة."],
         "mac.delete_page_later": ["en": "The customer's page is still up. Khayt takes it down when Khayt Cloud can be reached.",
                                    "ar": "ما زالت صفحة العميل منشورة. سيوقفها خيط عند الاتصال بسحابة خيط."],
-        "mac.deleted_was_paid": ["en": "{name} was deleted, but the customer had paid on its page. Check the payment with your payment provider.",
-                                   "ar": "حُذف {name}، لكن العميل كان قد دفع من صفحته. راجع الدفعة لدى مزوّد الدفع."],
         "mac.page_payment_not_added": ["en": "A payment on the customer's page of job {job} couldn't be added to the job. Check it with your payment provider.",
                                    "ar": "تعذّرت إضافة دفعة من صفحة العميل إلى الطلب {job}. راجعها لدى مزوّد الدفع."],
-        "mac.deleted_was_approved": ["en": "{name} was deleted, but the customer had approved it on its page.",
-                                   "ar": "حُذف {name}، لكن العميل كان قد وافق عليه من صفحته."],
         "mac.customer_has_jobs": ["en": "Has {n} jobs", "ar": "له {n} عملًا"],
         "mac.customer_has_jobs_one": ["en": "Has {n} job", "ar": "له طلب واحد"],
         "mac.customer_has_jobs_two": ["en": "Has {n} jobs", "ar": "له طلبان"],
@@ -7754,6 +7750,10 @@ final class Words {
     static let borrowed = PrintFactLines.borrowedKeys + [
         // What the store says of an order's payment (Dec 25), in the desktop's words.
         "store.partly_paid", "store.refunded", "store.cancelled", "store.unpaid", "store.unknown",
+        // A credit note taken back stays listed (Dec 25), in the desktop's word.
+        "jp.cn_cancelled",
+        // What the customer had done on a deleted job's page (Dec 25), in the desktop's words.
+        "oe.deleted_was_paid", "oe.deleted_was_approved",
         // What the bills charge when the VAT switch says otherwise (Dec 25), in the desktop's words.
         "set.vat_bills_carry", "set.vat_bills_none",
         // Linked models hidden on one computer (Dec 25), in the desktop's words.

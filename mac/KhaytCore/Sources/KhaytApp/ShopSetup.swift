@@ -113,7 +113,7 @@ struct ShopSetup: Equatable {
     /// answered nothing on that step, so no settings save runs at all.
     func settingsForm(currentCurrency: String, currentlyChargesVat: Bool,
                       currentVatRate: Double, currentlyZatca: Bool = false,
-                      vatDisagrees: Bool = false) -> [String: JSONValue]? {
+                      vatDisagrees: Bool = false, saudiProfile: Bool = true) -> [String: JSONValue]? {
         var form: [String: JSONValue] = [:]
         if let currency, currency != currentCurrency { form["currency"] = .string(currency) }
         // The shop's tariff, through the same rule the Business pane saves it by.
@@ -126,10 +126,10 @@ struct ShopSetup: Equatable {
             // No VAT either: the switch and the rates (`settings-edit` writes both), or the bills keep it.
             if !registered, currentlyChargesVat || vatDisagrees { form["enableVat"] = .bool(false) }
             if registered {
-                let rate = vatRate > 0 ? vatRate : 15
-                if !currentlyChargesVat || vatDisagrees || rate != currentVatRate {
+                // Saudi Arabia's 15%, never a rate the shop had for another country (`SaudiVat`, written by `apply`).
+                if !currentlyChargesVat || vatDisagrees || !saudiProfile || currentVatRate != 15 {
                     form["enableVat"] = .bool(true)
-                    form["vatRate"] = .number(rate)
+                    form["vatRate"] = .number(15)
                 }
             }
         } else {
@@ -182,11 +182,12 @@ struct ShopSetup: Equatable {
 
     /// Would Finish write anything at all?
     func writesAnything(currentCurrency: String, currentlyChargesVat: Bool,
-                        currentVatRate: Double, currentlyZatca: Bool = false, vatDisagrees: Bool = false) -> Bool {
+                        currentVatRate: Double, currentlyZatca: Bool = false, vatDisagrees: Bool = false,
+                        saudiProfile: Bool = true) -> Bool {
         writesPrinter || writesFilament || writesElectricity
             || settingsForm(currentCurrency: currentCurrency, currentlyChargesVat: currentlyChargesVat,
                             currentVatRate: currentVatRate, currentlyZatca: currentlyZatca,
-                            vatDisagrees: vatDisagrees) != nil
+                            vatDisagrees: vatDisagrees, saudiProfile: saudiProfile) != nil
     }
 
     // MARK: - The write
@@ -206,13 +207,22 @@ struct ShopSetup: Equatable {
                                          currentlyChargesVat: rates.chargesVat,
                                          currentVatRate: rates.vatRate,
                                          currentlyZatca: Self.zatcaReading(held),
-                                         vatDisagrees: rates.vatDisagrees) {
+                                         vatDisagrees: rates.vatDisagrees,
+                                         saudiProfile: SaudiVat.isOwn(held)) {
             // VAT switched on in a book with no ZATCA switch: the switch is what the shop was shown, not
             // what a later load would take the new VAT to mean (`ZatcaPaper.said`).
             if held["enableZatca"] == nil, form["enableZatca"] == nil, form["enableVat"] != nil {
                 form["enableZatca"] = .bool(Self.zatcaReading(held))
             }
             try await Shop.applySettings(to: &root, form: form, country: nil, engine: engine)
+            if setup.vatRegisteredSA == true, form["enableVat"] == .bool(true), form["vatRate"] == .number(15),
+               (setup.currency ?? rates.currency) == "SAR" {
+                // From the book as it was: the form alone keeps another country's way of charging.
+                let saudi = SaudiVat.on(held)
+                var now = Shop.settings(root)
+                for key in SaudiVat.keys { now[key] = saudi[key] }
+                root["settings"] = .object(now)
+            }
         }
         if let input = setup.machineInput {
             // A NEW machine: nothing was opened, so `opened` is nil — the

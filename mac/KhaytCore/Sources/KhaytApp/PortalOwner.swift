@@ -148,7 +148,7 @@ extension Shop {
             let creds = try await portalCredentials()
             let note = try await PortalClient.publish(request, baseUrl: creds.url, shopId: creds.shopId,
                                                       token: creds.token, engine: engine)
-            let me = Self.linkedComputerId(), publishedMs = Self.nowMs(Date())
+            let me = Self.linkedComputerId(), publishedMs = Self.nowMs(Date()), print = PagePublisher.print(of: settingsDict)
             // Forced: the page IS up now, so this must win the next merge
             // even when the book already said true (see changeRecord).
             try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id, forceStamp: true) { r in
@@ -156,7 +156,7 @@ extension Shop {
                 // The page went up: whatever was owed or given up is settled,
                 // as the desktop's publish settles it (#3067 review 2).
                 PortalRepublish.settled.apply(to: &r)
-                r[PagePublisher.key] = PagePublisher.published(r, by: me, nowMs: publishedMs)
+                r[PagePublisher.key] = PagePublisher.published(r, by: me, nowMs: publishedMs, print: print)
             }
             await load(source)
             moveNotices = [words.callIt(note == nil ? "mac.portal_published" : "mac.portal_published_unlinked")]

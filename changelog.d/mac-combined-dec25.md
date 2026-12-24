@@ -1,0 +1,2 @@
+- Mac: a credit note you undo stays undone on every computer. It stays listed as cancelled and its number isn't used again; bringing it back makes a new note with the next number. Money already refunded shows as owed on the invoice.
+- Mac: a customer's page is only taken over by a computer with the same shop name, details and payment settings.

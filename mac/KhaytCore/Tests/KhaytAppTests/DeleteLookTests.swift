@@ -196,8 +196,8 @@ extension LibraryEditPerfTests {
             })
             #expect(names.all == ["tokA", "tokB", "tokD"])
             #expect(try PagesToTakeDown.load(beside: url).map(\.token) == ["tokC", "tokA"])
-            let said = [shop.words.callIt("mac.deleted_was_approved", ["name": .string(Figure.isolated("Job A"))]),
-                        shop.words.callIt("mac.deleted_was_paid", ["name": .string(Figure.isolated("Job B"))])]
+            let said = [shop.words.callIt("oe.deleted_was_approved", ["name": .string(Figure.isolated("Job A"))]),
+                        shop.words.callIt("oe.deleted_was_paid", ["name": .string(Figure.isolated("Job B"))])]
             #expect(shop.moveNotices == said)
             let (_, root) = try StoreWriter.readBook(url)
             let log = Shop.rows(root, "auditLog").compactMap { row -> String? in
@@ -223,7 +223,7 @@ extension LibraryEditPerfTests {
             #expect(names.all == ["tokA", "tokB"])
             #expect(try PagesToTakeDown.load(beside: url).isEmpty)
             #expect(shop.moveNotices == ["Job A", "B"].map {
-                shop.words.callIt("mac.deleted_was_paid", ["name": .string(Figure.isolated($0))])
+                shop.words.callIt("oe.deleted_was_paid", ["name": .string(Figure.isolated($0))])
             })
         }
     }

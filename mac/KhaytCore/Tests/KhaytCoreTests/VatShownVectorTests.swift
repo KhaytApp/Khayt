@@ -21,4 +21,21 @@ struct VatShownVectorTests {
             #expect(got.percent.map(JSONValue.number) == c["percent"], "\(name)")
         }
     }
+
+    @Test("a Saudi shop registered for VAT gets 15% in the price and ZATCA, whatever it had")
+    func saudi() throws {
+        let data = try Data(contentsOf: CrossAppFixtureTests.fixture("vat-shown-vectors.json"))
+        guard case .object(let v) = try JSONDecoder().decode(JSONValue.self, from: data) else { Issue.record("no cases"); return }
+        let cases = V.cases(v, "saudi")
+        #expect(cases.count >= 7)
+        for c in cases {
+            guard case .object(let settings)? = c["settings"] else { Issue.record("no settings"); continue }
+            let got = SaudiVat.on(settings), name = V.str(c["name"]) ?? "", bills = OrderFiguresRule.profileFromSettings(got)
+            for key in ["enableVat", "vatRate", "enableZatca"] { #expect(got[key] == c[key], "\(name): \(key)") }
+            guard case .object(let tax)? = got["tax"] else { Issue.record("no tax: \(name)"); continue }
+            #expect(tax["country"] == c["country"], "\(name)")
+            #expect(bills.mode == V.str(c["mode"]), "\(name)")
+            #expect(JSONValue.array(bills.rates.map { .number($0.percent) }) == c["rates"], "\(name)")
+        }
+    }
 }

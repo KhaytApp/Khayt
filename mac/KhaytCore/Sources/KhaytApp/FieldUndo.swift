@@ -324,6 +324,11 @@ extension Shop {
                                                            deltasStand: deltasStand)
                     outcome.notUndone += kept.map { label(change.id, $0) }
                     guard changed else { continue }
+                    if collection == undoJobsCollection,
+                       !settleCreditNotes(&next, was: current, wrote: now, in: &root) {
+                        outcome.notUndone.append(label(change.id, "creditNotes"))
+                        continue
+                    }
                     // `rev` carries on from where the record is NOW: a revision
                     // that went backwards would read to the next sync as the
                     // change never having happened.
@@ -338,6 +343,25 @@ extension Shop {
             if touched { root[collection] = .array(records) }
         }
         return outcome
+    }
+
+    /// A CREDIT NOTE TAKEN BACK by an undo is written down on the job with its number, so no other device's copy
+    /// brings it back, and what was refunded since stays (`CreditNotesUndone`). A redo gives a NEW note: a new id
+    /// and the next number. False when the counter can't give one: the job is then left as it is.
+    nonisolated static func settleCreditNotes(_ next: inout [String: JSONValue], was current: [String: JSONValue],
+                                              wrote: [String: JSONValue], in root: inout [String: JSONValue]) -> Bool {
+        guard current["creditNotes"] != next["creditNotes"] || current[CreditNotesUndone.key] != next[CreditNotesUndone.key]
+        else { return true }
+        var settings = Shop.settings(root), given = 0.0
+        let stamp = StoreWriter.iso(Date())
+        let undone = CreditNotesUndone.keep(&next, was: current, now: stamp, currency: plainString(settings["currency"]))
+        CreditNotesUndone.settleMoney(&next, was: current, wrote: wrote, undone: undone)
+        let had = settings
+        guard CreditNotesUndone.reissue(&next, counter: &settings, book: rows(root, undoJobsCollection),
+                                        year: Calendar.book.component(.year, from: Date()), now: stamp,
+                                        newId: { given += 1; return creditNoteId(Date().addingTimeInterval(given / 1000)) }) else { return false }
+        if settings != had { root["settings"] = .object(settings) }
+        return true
     }
 
     /// The sentence a partial undo is reported with, or nil when it was whole.

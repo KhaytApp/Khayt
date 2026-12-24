@@ -131,7 +131,7 @@ struct ZatcaSubmitParityTests {
 
     @Test("a job still on the bench is not late to be reported")
     func eligibleMatches() throws {
-        let js = try js()
+        let js = try JSModule(["invoice-document", "zatca-submit"])
         var orders: [JSONValue] = []
         for status in ["completed", "delivered", "printing", "quote", "cancelled",
                        "on_hold", "", "COMPLETED"] {
@@ -142,10 +142,18 @@ struct ZatcaSubmitParityTests {
         }
         orders += [.object([:]), .null, .bool(false), .number(0), .string("x"),
                    .object(["status": .number(1)])]
-        for order in orders {
-            let theirs = try js.value("KhaytZatcaSubmit.orderEligibleForZatcaSubmit(ARG0)", [order])
-            #expect(.bool(ZatcaSubmit.eligible(order)) == theirs, Comment(rawValue: "\(order)"))
+        // Its paper is no ZATCA one: a plain "Invoice" is never reported.
+        orders += [.object(["status": .string("completed"), "invoiceTax": .object(["untaxed": .bool(true)])]),
+                   .object(["status": .string("completed"), "invoiceNumber": .string("INV-1")])]
+        let vat: [String: JSONValue] = ["enableZatca": .bool(true), "enableVat": .bool(true)]
+        for settings in [vat, ["enableZatca": .bool(true)], ["enableZatca": .bool(false), "enableVat": .bool(true)],
+                         vat.merging(["zatcaAssumed": .bool(true)]) { $1 }] {
+            for order in orders {
+                let theirs = try js.value("KhaytZatcaSubmit.orderEligibleForZatcaSubmit(ARG0, ARG1)", [order, .object(settings)])
+                #expect(.bool(ZatcaSubmit.eligible(order, settings: settings)) == theirs, Comment(rawValue: "\(settings) \(order)"))
+            }
         }
+        #expect(ZatcaSubmit.eligible(.object(["status": .string("completed")]), settings: vat))
     }
 
     // MARK: - Accepted

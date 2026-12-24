@@ -3509,7 +3509,7 @@ public actor KhaytEngine {
         var owed = 0
         for order in orders {
             guard JSSemantics.truthy(order), case .object(let o) = order else { continue }
-            let eligible = ZatcaSubmit.eligible(order)
+            let eligible = ZatcaSubmit.eligible(order, settings: settings)
             var sub: [String: JSONValue] = [:]
             if case .object(let fields)? = o["zatcaSubmission"] { sub = fields }
             let status: String

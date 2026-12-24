@@ -451,7 +451,7 @@ public enum InvoiceNumberOwed {
                 list(o["creditNotes"]).contains { n in
                     if case .object(let x) = n { return JSSemantics.truthy(x["issuedAt"]) && mine(x["forInvoice"]) }
                     return false
-                })
+                } || CreditNotesUndone.rows(o[CreditNotesUndone.key]).contains { JSSemantics.truthy($0["number"]) })
     }
 
     /// On a voided number's own row: was it on paper, and where it was sent (`markUsed`).
@@ -467,7 +467,8 @@ public enum InvoiceNumberOwed {
     /// copy says of the accounts and ZATCA goes on `next`, whichever copy the merge kept, so a job
     /// already sent is never sent again and the used number still stands when a third computer's copy
     /// arrives. Of two proofs: the one of the number that stands, then the earlier. Both copies' credit
-    /// notes are joined: a note is only ever added, so one missing is a copy made before it.
+    /// notes are joined: one missing from a copy is a copy made before it. A note TAKEN BACK is in the
+    /// job's second list (`CreditNotesUndone`), joined first, and no note in it comes back.
     /// True when `next` changed.
     @discardableResult
     static func carryProof(_ next: inout [String: JSONValue], _ a: [String: JSONValue], _ b: [String: JSONValue]) -> Bool {
@@ -507,11 +508,14 @@ public enum InvoiceNumberOwed {
             if JSSemantics.truthy(reported.copy["zatcaUuid"]) { next["zatcaUuid"] = reported.copy["zatcaUuid"] }
             next["zatcaSubmittedFor"] = reported.of == stands ? nil : .string(reported.of)
         }
+        let undone = CreditNotesUndone.join(a[CreditNotesUndone.key], b[CreditNotesUndone.key])
+        if !undone.isEmpty { next[CreditNotesUndone.key] = .array(undone.map(JSONValue.object)) }
         func notes(_ o: [String: JSONValue]) -> [[String: JSONValue]] {
-            list(o["creditNotes"]).compactMap { if case .object(let n) = $0 { return n }; return nil }
+            CreditNotesUndone.rows(o["creditNotes"]).filter { n in !undone.contains { CreditNotesUndone.same($0, n) } }
         }
+        func id(_ n: [String: JSONValue]) -> JSONValue? { n["id"].flatMap { $0 == .null ? nil : $0 } }
         func key(_ n: [String: JSONValue]) -> String {
-            if let id = n["id"], id != .null { return JSSemantics.text(id) }
+            if let id = id(n) { return JSSemantics.text(id) }
             if JSSemantics.truthy(n["number"]) { return JSSemantics.text(n["number"]) }
             // `JSON.stringify([n.issuedAt, n.amount])`: only ever compared with another of its kind.
             func json(_ v: JSONValue?) -> String {
@@ -520,13 +524,17 @@ public enum InvoiceNumberOwed {
             }
             return "[" + json(n["issuedAt"]) + "," + json(n["amount"]) + "]"
         }
-        var all: [(key: String, note: [String: JSONValue], of: String)] = []
+        var all: [(note: [String: JSONValue], of: String, met: Bool)] = []
         for o in [a, b] {
+            let before = all.count   // only the other copy's: two notes of one copy are two, unless one id says otherwise
             for n in notes(o) {
-                let k = key(n), of = ofCopy(o, n["forInvoice"])
-                if let at = all.firstIndex(where: { $0.key == k }) {
-                    if jsLess(of, all[at].of) { all[at].of = of }
-                } else { all.append((k, n, of)) }
+                let of = ofCopy(o, n["forInvoice"])
+                let at = all.indices.first { $0 < before && !all[$0].met && CreditNotesUndone.same(all[$0].note, n) }
+                    ?? all.indices.first { id(n) != nil && id(all[$0].note) == id(n) }
+                guard let at else { all.append((n, of, false)); continue }
+                all[at].met = true
+                if jsLess(of, all[at].of) { all[at].of = of }
+                if id(all[at].note) == nil, id(n) != nil { all[at].note = n }   // the copy that knows its id
             }
         }
         // In the order they were issued, the same on every computer: a note's figures count the ones before it.
@@ -537,8 +545,8 @@ public enum InvoiceNumberOwed {
             all = all.enumerated().sorted { x, y in
                 let (p, q) = (day(x.element.note), day(y.element.note))
                 if p != q { return jsLess(p, q) }
-                if x.element.key != y.element.key { return jsLess(x.element.key, y.element.key) }
-                return x.offset < y.offset
+                let (r, s) = (key(x.element.note), key(y.element.note))
+                return r == s ? x.offset < y.offset : jsLess(r, s)
             }.map(\.element)
             // Credited in full on the other copy: the day of it comes with the note.
             let full = [a, b].compactMap { o -> String? in
@@ -547,12 +555,18 @@ public enum InvoiceNumberOwed {
             }.sorted(by: jsLess).first
             if let full { next["creditedAt"] = .string(full) }
         }
-        if !all.isEmpty {
+        var hadList = false
+        if case .array? = next["creditNotes"] { hadList = true }
+        if !all.isEmpty || (!undone.isEmpty && hadList) {
             next["creditNotes"] = .array(all.map { row in
                 var n = row.note
                 n["forInvoice"] = row.of == stands ? nil : .string(row.of)
                 return .object(n)
             })
+        }
+        if !undone.isEmpty {
+            CreditNotesUndone.takeBack(&next, undone)
+            CreditNotesUndone.creditedMoney(&next, a, b, undone)
         }
         return next != was
     }

@@ -58,6 +58,9 @@ struct InvoiceBlock: View {
                             .font(TypeScale.caption())
                     }
                 }
+                ForEach(Array(undoneNotes.enumerated()), id: \.offset) { _, line in
+                    Text(line).font(TypeScale.caption()).monospacedDigit().foregroundStyle(.secondary)
+                }
                 // On a line of their own, and only for a role that may take an
                 // invoice back. A voided job is offered nothing again.
                 if actions, !job.voided, shop.canReverseInvoices {
@@ -95,6 +98,20 @@ struct InvoiceBlock: View {
     private var notes: [JSONValue] {
         guard case .object(let row)? = shop.orderRow(job.id), case .array(let list)? = row["creditNotes"] else { return [] }
         return list
+    }
+
+    /// The notes taken back by an undo: their numbers stay used, so they stay listed.
+    private var undoneNotes: [String] {
+        guard case .object(let row)? = shop.orderRow(job.id) else { return [] }
+        let cur = shop.creditCurrency(of: job.id)
+        return CreditNotesUndone.rows(row[CreditNotesUndone.key]).compactMap { n in
+            guard let number = Shop.plainString(n["number"]), !number.isEmpty else { return nil }
+            let code = Shop.plainString(n["currency"]).flatMap { $0.wholeMatch(of: /[A-Z]{3}/) == nil ? nil : $0 }
+            let amount = "\u{2212}" + Money.text(Shop.plainNumber(n["amount"]) ?? 0, code ?? cur.code,
+                                                 digits: code.map(CurrencyDigits.minor) ?? cur.places)
+            return [number, JobPage.dayText(Shop.plainString(n["at"]), words: w) ?? "", amount, w.callIt("jp.cn_cancelled")]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+        }
     }
 
     /// One issued note: its number · its day · −amount. A note issued since

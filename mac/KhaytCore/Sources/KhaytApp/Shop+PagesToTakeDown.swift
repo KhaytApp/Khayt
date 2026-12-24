@@ -100,7 +100,7 @@ extension Shop {
         guard !deleteAnswersSaid.contains(key),
               // The approval the look before the delete already told about.
               news == "paid" || !deleteAnswersSaid.contains(entry.token + "|" + Self.answeredAt(page)) else { return true }
-        let line = words.callIt(news == "paid" ? "mac.deleted_was_paid" : "mac.deleted_was_approved",
+        let line = words.callIt(news == "paid" ? "oe.deleted_was_paid" : "oe.deleted_was_approved",
                                 ["name": .string(Figure.isolated(pageName(entry)))])
         // lock: system — what the customer did on the page, noted; no person acts here.
         do {

@@ -1,7 +1,7 @@
 import Foundation
 
-/// WHO PUBLISHED A CUSTOMER'S PAGE LAST: `portalPageBy: { id, at }` on the job, native
-/// (`lib/portal-refresh.js` publishedBy, pageBy, republishTurn, republishLeft; `lib/sync.js`
+/// WHO PUBLISHED A CUSTOMER'S PAGE LAST: `portalPageBy: { id, at, shop, pay }` on the job, native
+/// (`lib/portal-refresh.js` publishedBy, pageBy, shopPrint, samePrint, republishTurn, republishLeft; `lib/sync.js`
 /// keepPublisher), held to `test/fixtures/portal-republish-vectors.json`.
 ///
 /// A page is built from the publishing computer's settings (shop name, address, tax, language),
@@ -35,11 +35,74 @@ public enum PagePublisher {
     }
 
     /// The mark a publish leaves, always past the one before whatever the clock says. Nil when this
-    /// computer doesn't know its own id: the job then names nobody.
-    public static func published(_ order: [String: JSONValue], by me: String?, nowMs: Double) -> JSONValue? {
+    /// computer doesn't know its own id: the job then names nobody. `print`: the shop's details it was built from.
+    public static func published(_ order: [String: JSONValue], by me: String?, nowMs: Double, print: Print?) -> JSONValue? {
         guard let me, !me.isEmpty else { return nil }
         let at = max(nowMs, mark(order).map { $0.at + 1 } ?? 0)
-        return .object(["id": .string(me), "at": .string(OwedAdopt.isoString(at))])
+        var out: [String: JSONValue] = ["id": .string(me), "at": .string(OwedAdopt.isoString(at))]
+        if let print, isPrint(print.shop), isPrint(print.pay) { out["shop"] = .string(print.shop); out["pay"] = .string(print.pay) }
+        return .object(out)
+    }
+
+    /// THE SHOP'S DETAILS A PAGE IS BUILT FROM, as two short fingerprints: settings don't sync, so a computer
+    /// takes another's page over only when its own are the same (Dev Hub, Dec 25). `shop`: names and addresses in
+    /// every language, VAT number, pickup hours, map link, currency and the tax the bills go by. `pay`: the pay
+    /// link this computer remembers.
+    public struct Print: Equatable, Sendable {
+        public let shop: String
+        public let pay: String
+        public init(shop: String, pay: String) { self.shop = shop; self.pay = pay }
+    }
+
+    /// `SUPPORTED` in lib/content-languages.js: every language a name or an address may be stored in.
+    static let contentKeys = ["En", "Ar", "_de", "_es", "_fr", "_tr", "_ja", "_zh", "_pt-BR"]
+
+    public static func print(of settings: [String: JSONValue]) -> Print {
+        func clean(_ v: JSONValue?) -> String {
+            let text: String
+            switch v {
+            case .string(let s)?: text = s
+            case .number(let n)?: text = JSSemantics.string(n)
+            default: return ""
+            }
+            return text.precomposedStringWithCanonicalMapping.replacingOccurrences(of: "\u{1f}", with: " ")
+                .trimmingCharacters(in: JSSemantics.jsWhitespace)
+        }
+        var fields = ["currency": clean(settings["currency"]), "hours": clean(settings["pickupHours"]),
+                      "map": clean(settings["pickupMapUrl"]), "vat": clean(settings["vat"])]
+        for base in ["addr", "biz"] {
+            for key in [base] + contentKeys.map({ base + $0 }) { fields[key] = clean(settings[key]) }
+        }
+        let tax = OrderFiguresRule.profileFromSettings(settings)
+        fields["tax"] = tax.rates.isEmpty ? "none"
+            : tax.mode + ":" + tax.rates.map { JSSemantics.string($0.percent) + ($0.compound ? "c" : "") }.joined(separator: "+")
+        let text = fields.filter { !$0.value.isEmpty }.sorted { jsLess($0.key, $1.key) }
+            .map { $0.key + "=" + $0.value }.joined(separator: "\u{1f}")
+        var cloud: [String: JSONValue] = [:]
+        if case .object(let c)? = settings["cloud"] { cloud = c }
+        return Print(shop: print16(text), pay: print16(clean(cloud["lastPayUrl"])))
+    }
+
+    /// FNV-1a (32 bits) over the UTF-16 units, from two starts, eight hex digits each.
+    private static func print16(_ text: String) -> String {
+        [0x811c_9dc5 as UInt32, 0x0123_4567].map { from in
+            var h = from
+            for unit in text.utf16 { h = (h ^ UInt32(unit)) &* 0x0100_0193 }
+            let hex = String(h, radix: 16)
+            return String(repeating: "0", count: 8 - hex.count) + hex
+        }.joined()
+    }
+
+    private static func isPrint(_ v: String) -> Bool { v.wholeMatch(of: /[0-9a-f]{16}/) != nil }
+
+    /// Was the job's page built from the details `mine` stands for? A page without fingerprints (an older
+    /// version's): no. The remembered pay link counts only for a job without a link of its own.
+    public static func same(_ order: [String: JSONValue], as mine: Print) -> Bool {
+        guard case .object(let by)? = order[key], case .string(let shop)? = by["shop"], isPrint(shop), shop == mine.shop
+        else { return false }
+        if case .string(let own)? = order["cloudPayUrl"], own.lowercased().hasPrefix("http://") || own.lowercased().hasPrefix("https://") { return true }
+        guard case .string(let pay)? = by["pay"], isPrint(pay) else { return false }
+        return pay == mine.pay
     }
 
     /// This computer's own part of `phoneExtraMs`, 0 to 180000: FNV-1a (32 bits) over its id's UTF-16 units.
@@ -59,17 +122,18 @@ public enum PagePublisher {
 
     /// May this computer send an owed page now? Asked once the page is due (`PortalRepublish.due`).
     /// `seenAt`: when it first saw the page owed. `named`: it has a shop name to put on it.
+    /// `same`: that page was built from the shop details this computer has (`same(_:as:)`).
     /// `phone`: `owedByPhone`.
-    public static func mayPublish(by: String?, me: String?, named: Bool, seenAt: Double?, nowMs: Double, phone: Bool = false) -> Bool {
+    public static func mayPublish(by: String?, me: String?, named: Bool, same: Bool, seenAt: Double?, nowMs: Double, phone: Bool = false) -> Bool {
         guard let by, !by.isEmpty, by != me else { return true }
-        return named && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs(of: me) : othersWaitMs)
+        return named && same && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs(of: me) : othersWaitMs)
     }
 
-    /// An owed page nobody here will send: another computer's, its wait over, and no shop name to
-    /// send it with. The job page says so. For a phone's change only once every other computer's wait is over.
-    public static func left(by: String?, me: String?, named: Bool, seenAt: Double?, nowMs: Double, phone: Bool = false) -> Bool {
+    /// An owed page nobody here will send: another computer's, its wait over, and no shop name, or other
+    /// shop details, to send it with. The job page says so. For a phone's change only once every other computer's wait is over.
+    public static func left(by: String?, me: String?, named: Bool, same: Bool, seenAt: Double?, nowMs: Double, phone: Bool = false) -> Bool {
         guard let by, !by.isEmpty, by != me else { return false }
-        return !named && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs : othersWaitMs)
+        return !(named && same) && waitOver(seenAt, nowMs, phone ? phoneWaitMs + phoneExtraMs : othersWaitMs)
     }
 
     private static func waitOver(_ seenAt: Double?, _ nowMs: Double, _ wait: Double) -> Bool {

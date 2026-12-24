@@ -72,9 +72,10 @@ public enum ZatcaSubmit {
     }
 
     /// True when an order is eligible for ZATCA reporting. A job still on the
-    /// bench is not late to be reported.
-    public static func eligible(_ order: JSONValue?) -> Bool {
-        guard case .object(let o)? = order, !JSSemantics.truthy(o["voidedAt"]) else { return false }
+    /// bench is not late to be reported, and neither is one whose paper is a plain "Invoice" (`ZatcaPaper.prints`).
+    public static func eligible(_ order: JSONValue?, settings: [String: JSONValue]) -> Bool {
+        guard case .object(let o)? = order, !JSSemantics.truthy(o["voidedAt"]),
+              ZatcaPaper.prints(order: .object(o), settings: settings) else { return false }
         guard case .string(let status)? = o["status"] else { return false }
         return status == "completed" || status == "delivered"
     }

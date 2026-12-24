@@ -177,6 +177,27 @@ struct ShopSetupTests {
         #expect(Shop.plainNumber(s["vatRate"]) == 15)
     }
 
+    @Test("a shop that moved to SAR and says it is registered gets Saudi Arabia's 15%, not the rate it had")
+    func saudiNeverAnotherCountrysRate() async throws {
+        let engine = try KhaytEngine()
+        let uk: JSONValue = .object(["country": .string("GB"), "name": .string("VAT"), "mode": .string("exclusive"),
+                                     "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(20)])])])
+        var root: [String: JSONValue] = ["settings": .object(["currency": .string("GBP"), "enableVat": .bool(true),
+                                                              "enableZatca": .bool(false), "vatRate": .number(20), "tax": uk])]
+        var setup = ShopSetup()
+        setup.currency = "SAR"
+        setup.vatRate = 20
+        setup.vatRegisteredSA = true
+        try await ShopSetup.apply(setup, to: &root, engine: engine, presetName: "Shop rates")
+        let s = Shop.settings(root), shown = SettingsReader(settings: s).vat
+        #expect(SaudiVat.isOwn(s) && s["enableZatca"] == .bool(true) && s["currency"] == .string("SAR"))
+        #expect(shown.on && shown.rate == 15 && shown.line == nil)
+        #expect(Shop.asObject(s["tax"])?["mode"] == .string("inclusive"))
+        // Said again: nothing left to write.
+        #expect(setup.settingsForm(currentCurrency: "SAR", currentlyChargesVat: true, currentVatRate: 15, currentlyZatca: true,
+                                   saudiProfile: SaudiVat.isOwn(s)) == nil)
+    }
+
     @Test("a Saudi shop that leaves it unticked gets no ZATCA — even on an older book read as on")
     func saudiNotRegistered() async throws {
         let engine = try KhaytEngine()
