@@ -1419,6 +1419,18 @@
 "intake.waiting" = "待ち";
 "spool.low" = "残りわずか";
 "stage.a11y.done" = "完了";
+"store.paid_hint" = "ストアではこの注文は支払い済みですが、金額が示されていません。支払いを記録するか、未払いだと指定するまで、Khaytは支払いリンクも催促も送りません。";
+"store.reserved_hint" = "ストアでは、代金はお客様のカードで仮押さえされていますが、まだ入金されていません。支払いを記録するか、未払いだと指定するまで、Khaytは支払いリンクも催促も送りません。";
+"store.invoice_first" = "先にストアで支払われた金額を記録してから、請求書を共有してください。";
+"store.follow_up_paid" = "この注文は支払い済みのため、見積もりの確認連絡は不要です。";
+"store.follow_up_gone" = "この注文は、ストアで全部または一部が返金またはキャンセルされているため、見積もりの確認連絡は不要です。ストアで確認してください。";
+"store.ask_partly_paid" = "この注文はストアで一部支払い済みです。残りの金額をストアで確認してください。それでもお客様に %@ を請求しますか？";
+"store.ask_partly_refunded" = "この注文はストアで一部が返金されています。残りの金額をストアで確認してください。それでもお客様に %@ を請求しますか？";
+"store.ask_refunded" = "この注文はストアで返金されています。残りの金額をストアで確認してください。それでもお客様に %@ を請求しますか？";
+"store.ask_cancelled" = "この注文はストアでキャンセルされています。残りの金額をストアで確認してください。それでもお客様に %@ を請求しますか？";
+"store.ask_unknown" = "この注文について、Khayt の知らない支払い状況がストアから届きました。残りの金額をストアで確認してください。それでもお客様に %@ を請求しますか？";
+"store.ask_reserved" = "この注文の代金はストアで確保されていますが、まだ回収されていません。残りの金額をストアで確認してください。それでもお客様に %@ を請求しますか？";
+"store.ask_go" = "それでも請求する";
 "order.new.hint.client" = "選ぶか名前を入力";
 "order.new.hint.project" = "何を作る？例：部品名";
 "order.new.hint.material" = "例：PLA、黒";
@@ -2468,6 +2480,13 @@
 "pay.refund_maybe_twice" = "要確認：%2$@ の返金 %1$@。別の端末から、同じ金額・日付・支払い方法がすでに仕事に入っています。返金が2回あった場合は、もう一度入力してください。";
 "pay.not_kept_listed" = "保存されなかった支払いと返金がまだ一覧にあります：%d件。続けると一覧から消えます。先に仕事を確認してください。";
 "pay.not_kept_count" = "保存されなかった支払いと返金がまだ一覧にあります：%d件。先に仕事を確認してください。";
+"pay.store_unknown" = "ストアで支払い済み、金額不明";
+"pay.store_reserved" = "ストアで仮押さえ中、入金前";
+"pay.store_state_partly_paid" = "ストアで一部支払い済み";
+"pay.store_state_partly_refunded" = "ストアで一部返金済み";
+"pay.store_state_refunded" = "ストアで返金済み";
+"pay.store_state_cancelled" = "ストアでキャンセル済み";
+"pay.store_state_unknown" = "ストアでの支払い状況は不明";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "別のMacを選ぶ";

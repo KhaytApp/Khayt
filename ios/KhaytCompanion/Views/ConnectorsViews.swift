@@ -17,6 +17,7 @@ struct ConnectorsCard: View {
     @State private var running: String?
     @State private var message: (text: String, ok: Bool)?
     @State private var confirming: Pending?
+    @State private var storeQuestion: StoreQuestion?
     @State private var editing: FieldEdit?
 
     struct FieldEdit: Identifiable {
@@ -63,6 +64,7 @@ struct ConnectorsCard: View {
         }
         // Again whenever a sync lands: a connector the Mac added or turned off.
         .task(id: api.syncLanded) { await load() }
+        .asksAboutStore($storeQuestion)
         .sheet(item: $confirming) { p in
             ConnectorConfirmSheet(connector: p.connector) {
                 ConnectorRules.confirm(p.connector)
@@ -172,10 +174,10 @@ struct ConnectorsCard: View {
         }
     }
 
-    private func run(_ c: Connector, _ a: Connector.Action) async {
+    private func run(_ c: Connector, _ a: Connector.Action, asked: Bool = false) async {
         running = c.id + "/" + a.id
         defer { running = nil }
-        switch await api.runConnector(c, action: a, at: place) {
+        switch await api.runConnector(c, action: a, at: place, asked: asked) {
         case .open(let url):
             // Safari, never inside the app.
             openURL(url)
@@ -192,6 +194,8 @@ struct ConnectorsCard: View {
             if !reply.isEmpty { await load() }
         case .failed(let why):
             message = (why, false)
+        case .ask(let text):
+            storeQuestion = .init(text: text) { Task { await run(c, a, asked: true) } }
         }
     }
 }

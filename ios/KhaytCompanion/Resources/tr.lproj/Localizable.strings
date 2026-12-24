@@ -1419,6 +1419,18 @@
 "intake.waiting" = "Bekliyor";
 "spool.low" = "Az";
 "stage.a11y.done" = "Tamamlandı";
+"store.paid_hint" = "Mağaza bu siparişin ödendiğini bildiriyor ama tutarı belirtmiyor. Ödemeyi kaydedene ya da ödenmediğini belirtene kadar Khayt ödeme bağlantısı veya hatırlatma göndermez.";
+"store.reserved_hint" = "Mağaza, tutarın müşterinin kartında bloke edildiğini ama henüz tahsil edilmediğini bildiriyor. Ödemeyi kaydedene ya da ödenmediğini belirtene kadar Khayt ödeme bağlantısı veya hatırlatma göndermez.";
+"store.invoice_first" = "Önce mağazada ödenen tutarı kaydedin, sonra faturayı paylaşın.";
+"store.follow_up_paid" = "Bu sipariş zaten ödendi, takip edilecek bir teklif yok.";
+"store.follow_up_gone" = "Bu sipariş mağazada tamamen veya kısmen iade ya da iptal edildi, takip edilecek bir teklif yok. Siparişi orada kontrol edin.";
+"store.ask_partly_paid" = "Bu siparişin bir kısmı mağazada ödendi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_partly_refunded" = "Bu siparişin tutarının bir kısmı mağazada iade edildi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_refunded" = "Bu siparişin tutarı mağazada iade edildi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_cancelled" = "Bu sipariş mağazada iptal edildi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_unknown" = "Mağaza bu sipariş için Khayt’ın bilmediği bir ödeme durumu bildirdi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_reserved" = "Bu siparişin tutarı mağazada bloke edildi, ancak henüz tahsil edilmedi. Ne kadar borç kaldığını orada kontrol edin. Yine de müşteriden %@ istensin mi?";
+"store.ask_go" = "Yine de iste";
 "order.new.hint.client" = "Seçin ya da bir ad yazın";
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";
@@ -2468,6 +2480,13 @@
 "pay.refund_maybe_twice" = "Kontrol edin: %2$@ için %1$@ tutarındaki iade. İş, başka bir cihazdan aynı tutarı, günü ve yöntemi zaten gösteriyor. Bunlar iki ayrı iadeyse sizinkini yeniden girin.";
 "pay.not_kept_listed" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Devam etmek bunları listeden kaldırır. Önce işlerini kontrol edin.";
 "pay.not_kept_count" = "Hâlâ kaydedilmedi olarak listelenen ödeme ve iadeler: %d. Önce işlerini kontrol edin.";
+"pay.store_unknown" = "Mağazada ödendi, tutar bilinmiyor";
+"pay.store_reserved" = "Mağazada bloke edildi, henüz tahsil edilmedi";
+"pay.store_state_partly_paid" = "Mağazada kısmen ödendi";
+"pay.store_state_partly_refunded" = "Mağazada kısmen iade edildi";
+"pay.store_state_refunded" = "Mağazada iade edildi";
+"pay.store_state_cancelled" = "Mağazada iptal edildi";
+"pay.store_state_unknown" = "Mağazadaki ödeme durumu bilinmiyor";
 
 /* UI review Dec 13 (P1, P2): a way back from Not paired; a failed first copy said. */
 "pair.not.choose_mac" = "Başka bir Mac seç";

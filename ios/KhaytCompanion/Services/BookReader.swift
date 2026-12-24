@@ -387,7 +387,8 @@ actor BookReader {
             return OwedLine(id: id, reference: JobReference.of(o), project: text(o["project"]),
                             client: text(o["client"]), owed: owed, dueDate: due.isEmpty ? nil : due,
                             overdue: Self.owedLineOverdue(o, owedInShopCurrency: owed, settings: settings,
-                                                          clients: clients, today: today))
+                                                          clients: clients, today: today),
+                            store: StoreSaid(o))
         }.sorted { $0.owed > $1.owed }
     }
 
@@ -1266,4 +1267,6 @@ struct OwedLine: Identifiable, Equatable, Sendable {
     let dueDate: String?
     /// Past its payment date (`PastPaymentDate`, C1 · D): the figure is amber.
     var overdue = false
+    /// What only the online store knows of its payment (`StoreMarks`).
+    var store: StoreSaid? = nil
 }
