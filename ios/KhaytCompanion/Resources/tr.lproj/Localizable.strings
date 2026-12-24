@@ -1453,6 +1453,16 @@
 "order.new.hint.project" = "Nedir? ör. parça adı";
 "order.new.hint.material" = "ör. PLA, siyah";
 "order.new.needs_project" = "Önce proje adını girin.";
+"order.new.who" = "Kime ve ne";
+"order.new.part" = "Parça";
+"order.new.part.choose" = "Parça seçin";
+"order.new.part.another" = "Başka bir parça seçin";
+"order.new.part.library" = "Kitaplıktan";
+"order.new.part.file" = "Dosyadan";
+"order.new.part.type" = "Elle yazın";
+"order.new.part.typed" = "Elle yazıldı";
+"order.new.part.name" = "Parça adı";
+"order.new.when" = "Termin ve fiyat";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Yüklenemedi";

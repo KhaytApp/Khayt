@@ -1453,6 +1453,16 @@
 "order.new.hint.project" = "做什么？例如零件名称";
 "order.new.hint.material" = "例如 PLA，黑色";
 "order.new.needs_project" = "请先输入项目名称。";
+"order.new.who" = "客户与内容";
+"order.new.part" = "零件";
+"order.new.part.choose" = "选择零件";
+"order.new.part.another" = "选择其他零件";
+"order.new.part.library" = "来自库";
+"order.new.part.file" = "来自文件";
+"order.new.part.type" = "手动输入";
+"order.new.part.typed" = "手动输入";
+"order.new.part.name" = "零件名称";
+"order.new.when" = "时间与价格";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "无法加载";

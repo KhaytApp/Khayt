@@ -1453,6 +1453,16 @@
 "order.new.hint.project" = "¿Qué es? p. ej., el nombre de la pieza";
 "order.new.hint.material" = "p. ej., PLA, negro";
 "order.new.needs_project" = "Escribe primero el nombre del proyecto.";
+"order.new.who" = "Para quién y qué";
+"order.new.part" = "Pieza";
+"order.new.part.choose" = "Elegir una pieza";
+"order.new.part.another" = "Elegir otra pieza";
+"order.new.part.library" = "De la biblioteca";
+"order.new.part.file" = "De un archivo";
+"order.new.part.type" = "Escribirla";
+"order.new.part.typed" = "Escrita a mano";
+"order.new.part.name" = "Nombre de la pieza";
+"order.new.when" = "Fecha y precio";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "No se pudo cargar";

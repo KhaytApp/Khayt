@@ -1453,6 +1453,16 @@
 "order.new.hint.project" = "What is it? e.g. a part name";
 "order.new.hint.material" = "e.g. PLA, black";
 "order.new.needs_project" = "Enter a project name first.";
+"order.new.who" = "Who and what";
+"order.new.part" = "Part";
+"order.new.part.choose" = "Choose a part";
+"order.new.part.another" = "Choose another part";
+"order.new.part.library" = "From the library";
+"order.new.part.file" = "From a file";
+"order.new.part.type" = "Type it in";
+"order.new.part.typed" = "Typed in";
+"order.new.part.name" = "Part name";
+"order.new.when" = "When and how much";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Couldn't load";

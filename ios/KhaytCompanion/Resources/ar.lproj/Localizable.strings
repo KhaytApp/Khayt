@@ -254,7 +254,7 @@
 "order.new.schedule" = "الموعد والطابعة";
 "order.new.set_due" = "تحديد تاريخ التسليم";
 "order.new.due" = "التسليم";
-"order.new.machine" = "الطابعة";
+"order.new.machine" = "الآلة";
 "order.new.unassigned" = "غير مُسنَد";
 "order.new.create_quote" = "إنشاء عرض السعر";
 "order.new.add" = "إضافة إلى الطابور";
@@ -1453,6 +1453,16 @@
 "order.new.hint.project" = "ما هو؟ مثلًا اسم القطعة";
 "order.new.hint.material" = "مثلًا PLA، أسود";
 "order.new.needs_project" = "أدخل اسم المشروع أولًا.";
+"order.new.who" = "لمن وما هو";
+"order.new.part" = "القطعة";
+"order.new.part.choose" = "اختر قطعة";
+"order.new.part.another" = "اختر قطعة أخرى";
+"order.new.part.library" = "من المكتبة";
+"order.new.part.file" = "من ملف";
+"order.new.part.type" = "اكتبها بنفسك";
+"order.new.part.typed" = "أُدخلت يدويًا";
+"order.new.part.name" = "اسم القطعة";
+"order.new.when" = "الموعد والسعر";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "تعذّر التحميل";

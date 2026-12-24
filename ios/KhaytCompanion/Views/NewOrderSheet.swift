@@ -1,4 +1,5 @@
 import SwiftUI
+import KhaytCore
 
 /// Create a quick order or quote and send it to the desktop queue.
 struct NewOrderSheet: View {
@@ -29,6 +30,8 @@ struct NewOrderSheet: View {
         return f
     }()
     @State private var isSaving = false
+    @State private var choosingModel = false
+    @State private var choosingFile = false
     @State private var errorMessage: String?
     @State private var currency: String?
     /// The shop's saved customers, to pick from as the name is typed.
@@ -77,61 +80,12 @@ struct NewOrderSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     typePicker
-                    VStack(spacing: 0) {
-                        field(L10n.tr("order.new.client")) {
-                            HStack(spacing: 8) {
-                                TextField(L10n.tr("order.new.client"), text: $draft.client, prompt: prompt(L10n.tr("order.new.hint.client")))
-                                    .onChange(of: draft.client) { _, typed in
-                                        // Typing over a picked customer unpicks it.
-                                        if let id = draft.clientId,
-                                           clients.first(where: { $0.id == id })?.displayName != typed {
-                                            draft.clientId = nil
-                                        }
-                                    }
-                                if draft.clientId != nil {
-                                    Image(systemName: "person.crop.circle.badge.checkmark")
-                                        .foregroundStyle(KhaytDesign.done)
-                                        .accessibilityLabel(L10n.tr("order.new.client.saved"))
-                                }
-                            }
-                        }
-                        ForEach(clientMatches) { c in
-                            Button {
-                                draft.client = c.displayName
-                                draft.clientId = c.id
-                            } label: {
-                                HStack {
-                                    Image(systemName: "person.crop.circle").foregroundStyle(KhaytDesign.note)
-                                    Text(c.displayName).foregroundStyle(KhaytDesign.ink)
-                                    if let other = c.secondaryName {
-                                        Text(other).foregroundStyle(KhaytDesign.note)
-                                    }
-                                    Spacer()
-                                }
-                                .font(.khayt(15, relativeTo: .body))
-                                .padding(.horizontal, 16).padding(.vertical, 10)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(L10n.tr("order.new.client.pick"))
-                            .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
-                        }
-                        field(L10n.tr("order.new.project")) {
-                            TextField(L10n.tr("order.new.project"), text: $draft.project, prompt: prompt(L10n.tr("order.new.hint.project")))
-                        }
-                        field(L10n.tr("order.new.material")) {
-                            TextField(L10n.tr("order.new.material"), text: $draft.material, prompt: prompt(L10n.tr("order.new.hint.material")))
-                        }
-                        // The shop's own currency when the book says it.
-                        field(currency.map { L10n.format("order.new.price_in", Money.mark($0)) }
-                              ?? L10n.tr("order.new.price")) {
-                            TextField(L10n.tr("order.new.price"), text: $draft.price, prompt: prompt(L10n.tr("job.price_tbd")))
-                                .keyboardType(.decimalPad)
-                        }
-                        dueRow
-                        if !machines.isEmpty { machineRow }
-                    }
-                    .card()
+                    CardHeading(title: L10n.tr("order.new.who"))
+                    whoAndWhat.padding(.top, 8)
+                    CardHeading(title: L10n.tr("order.new.part")).padding(.top, 16)
+                    partCard.padding(.top, 8)
+                    CardHeading(title: L10n.tr("order.new.when")).padding(.top, 16)
+                    whenAndHowMuch.padding(.top, 8)
 
                     Text(errorMessage ?? writeNote)
                         .font(.khayt(12.5, relativeTo: .footnote))
@@ -171,7 +125,18 @@ struct NewOrderSheet: View {
             .editsShop()
             .scrollDismissesKeyboard(.interactively)
             .background(KhaytDesign.ground.ignoresSafeArea())
-            .onAppear { if let initial, draft.project.isEmpty { draft = initial } }
+            .onAppear {
+                guard let initial, draft.project.isEmpty else { return }
+                draft = initial
+            }
+            .sheet(isPresented: $choosingModel) {
+                LibraryPicker { choose(.init(library: $0, qty: draft.part?.qty ?? 1)) }
+            }
+            .fileImporter(isPresented: $choosingFile, allowedContentTypes: QuoteFileSheet.types) { result in
+                guard case .success(let url) = result else { return }
+                choose(.init(name: url.deletingPathExtension().lastPathComponent, qty: draft.part?.qty ?? 1,
+                             source: .file(url.lastPathComponent)))
+            }
             .navigationTitle(L10n.tr(draft.isQuote ? "order.new.title_quote" : "order.new.title"))
             .navigationBarTitleDisplayMode(.inline)
             .guardsUnsavedChanges([draft, hasDueDate, dueDate] as [AnyHashable], ready: loaded, cancel: "common.close")
@@ -211,21 +176,220 @@ struct NewOrderSheet: View {
         .padding(.bottom, 14)
     }
 
-    /// The design's field: a small label above a large value, one per row.
-    private func field<V: View>(_ label: String, @ViewBuilder input: () -> V) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(label.uppercased())
-                .font(.khayt(10, .bold, relativeTo: .caption2))
-                .khaytTracking(1)
+    // MARK: - Who and what
+
+    private var whoAndWhat: some View {
+        VStack(spacing: 0) {
+            field(L10n.tr("order.new.client")) {
+                HStack(spacing: 8) {
+                    TextField(L10n.tr("order.new.client"), text: $draft.client, prompt: prompt(L10n.tr("order.new.hint.client")))
+                        .onChange(of: draft.client) { _, typed in
+                            // Typing over a picked customer unpicks it.
+                            if let id = draft.clientId,
+                               clients.first(where: { $0.id == id })?.displayName != typed {
+                                draft.clientId = nil
+                            }
+                        }
+                    if draft.clientId != nil {
+                        Image(systemName: "person.crop.circle.badge.checkmark")
+                            .foregroundStyle(KhaytDesign.done)
+                            .accessibilityLabel(L10n.tr("order.new.client.saved"))
+                    }
+                }
+            }
+            ForEach(clientMatches) { c in
+                Button {
+                    draft.client = c.displayName
+                    draft.clientId = c.id
+                } label: {
+                    HStack {
+                        Image(systemName: "person.crop.circle").foregroundStyle(KhaytDesign.note)
+                        Text(c.displayName).foregroundStyle(KhaytDesign.ink)
+                        if let other = c.secondaryName {
+                            Text(other).foregroundStyle(KhaytDesign.note)
+                        }
+                        Spacer()
+                    }
+                    .font(.khayt(15, relativeTo: .body))
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(L10n.tr("order.new.client.pick"))
+                .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+            }
+            field(L10n.tr("order.new.project"), last: true) {
+                TextField(L10n.tr("order.new.project"), text: $draft.project, prompt: prompt(L10n.tr("order.new.hint.project")))
+            }
+        }
+        .card()
+    }
+
+    // MARK: - Part
+
+    private var partCard: some View {
+        VStack(spacing: 0) {
+            if let part = draft.part {
+                SideOrStacked(alignment: .center) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "cube")
+                            .font(.system(size: 16, weight: .regular)).foregroundStyle(KhaytDesign.ink)
+                            .frame(width: 38, height: 38)
+                            .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: KhaytDesign.radiusControl))
+                            .accessibilityHidden(true)
+                        CardLines(title: Self.partTitle(part, project: draft.project), line: Self.partLine(part))
+                    }
+                } value: {
+                    quantity(part)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 11)
+                hairline
+                if part.source == .typed {
+                    field(L10n.tr("order.new.part.name")) {
+                        TextField(L10n.tr("order.new.part.name"), text: partBinding(\.name), prompt: prompt(L10n.tr("order.new.hint.project")))
+                    }
+                    field(L10n.tr("order.new.material")) {
+                        TextField(L10n.tr("order.new.material"), text: partBinding(\.material), prompt: prompt(L10n.tr("order.new.hint.material")))
+                    }
+                }
+            }
+            Menu {
+                Button { choosingModel = true } label: { Label(L10n.tr("order.new.part.library"), systemImage: "books.vertical") }
+                Button { choosingFile = true } label: { Label(L10n.tr("order.new.part.file"), systemImage: "doc") }
+                if draft.part?.source != .typed {
+                    Button { choose(.init(qty: draft.part?.qty ?? 1)) } label: { Label(L10n.tr("order.new.part.type"), systemImage: "character.cursor.ibeam") }
+                }
+                if draft.part != nil {
+                    Button(role: .destructive) { draft.setPart(nil) } label: { Label(L10n.tr("common.remove"), systemImage: "trash") }
+                }
+            } label: {
+                Text(L10n.tr(draft.part == nil ? "order.new.part.choose" : "order.new.part.another"))
+                    .font(.khayt(15, .semibold, relativeTo: .body))
+                    .foregroundStyle(KhaytDesign.brand)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .contentShape(Rectangle())
+            }
+        }
+        .card()
+    }
+
+    private var hairline: some View { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+
+    /// "− 4 +", as drawn. One adjustable control to VoiceOver.
+    private func quantity(_ part: NewOrderDraft.Part) -> some View {
+        let count = part.qty.formatted(.number.locale(L10n.locale))
+        return HStack(spacing: 0) {
+            step("minus", by: -1, part)
+            Text(count)
+                .font(.khayt(15, .semibold, relativeTo: .body).monospacedDigit())
+                .foregroundStyle(KhaytDesign.ink)
+                .frame(minWidth: 20)
+            step("plus", by: 1, part)
+        }
+        .background(KhaytDesign.sunk, in: Capsule())
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.tr("order.field.quantity"))
+        .accessibilityValue(count)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: add(1)
+            case .decrement: add(-1)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func step(_ symbol: String, by n: Int, _ part: NewOrderDraft.Part) -> some View {
+        let off = !(1...NewOrderDraft.Part.most).contains(part.qty + n)
+        return Button { add(n) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(off ? KhaytDesign.note : KhaytDesign.brand)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+        .disabled(off)
+    }
+
+    private func add(_ n: Int) {
+        guard var part = draft.part else { return }
+        let qty = min(max(part.qty + n, 1), NewOrderDraft.Part.most)
+        guard qty != part.qty else { return }
+        part.qty = qty
+        choose(part)
+    }
+
+    private func choose(_ part: NewOrderDraft.Part) {
+        draft.setPart(part)
+        draft.price = Self.price(draft.price, for: draft.part, cameFor: initial)
+    }
+
+    /// A price that came with the draft was worked out for that part and that many: for another part
+    /// or another count it is no price, so the box is emptied. One the owner typed is left alone.
+    static func price(_ now: String, for part: NewOrderDraft.Part?, cameFor initial: NewOrderDraft?) -> String {
+        guard let initial, !initial.price.isEmpty, now == initial.price, let was = initial.part else { return now }
+        // The calculator's part is still to be named: choosing it does not change what was priced.
+        return part?.qty == was.qty && (was.source == .typed || part?.source == was.source) ? now : ""
+    }
+
+    private func partBinding(_ key: WritableKeyPath<NewOrderDraft.Part, String>) -> Binding<String> {
+        Binding(get: { draft.part?[keyPath: key] ?? "" }, set: { typed in
+            guard var part = draft.part else { return }
+            part[keyPath: key] = typed
+            draft.setPart(part)
+        })
+    }
+
+    static func partTitle(_ part: NewOrderDraft.Part, project: String) -> String {
+        [part.name, project].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+            ?? L10n.tr("order.new.part")
+    }
+
+    /// "From the library · PETG Black"
+    static func partLine(_ part: NewOrderDraft.Part) -> String {
+        let from: String
+        switch part.source {
+        case .library: from = L10n.tr("order.new.part.library")
+        case .file: from = L10n.tr("order.new.part.file")
+        case .typed: from = L10n.tr("order.new.part.typed")
+        }
+        return [from, part.material.trimmingCharacters(in: .whitespacesAndNewlines)].filter { !$0.isEmpty }.joinedLine()
+    }
+
+    // MARK: - When and how much
+
+    private var whenAndHowMuch: some View {
+        VStack(spacing: 0) {
+            dueRow
+            if !machines.isEmpty { machineRow }
+            // The shop's own currency when the book says it.
+            field(currency.map { L10n.format("order.new.price_in", Money.mark($0)) }
+                  ?? L10n.tr("order.new.price"), last: true) {
+                TextField(L10n.tr("order.new.price"), text: $draft.price, prompt: prompt(L10n.tr("job.price_tbd")))
+                    .keyboardType(.decimalPad)
+            }
+        }
+        .card()
+    }
+
+    /// The design's field: a small label above its value, one per row.
+    private func field<V: View>(_ label: String, last: Bool = false, @ViewBuilder input: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.khayt(12.5, .medium, relativeTo: .footnote))
                 .foregroundStyle(KhaytDesign.note)
             input()
                 .font(.khayt(16, .medium, relativeTo: .body))
                 .foregroundStyle(KhaytDesign.ink)
                 .frame(minHeight: 32)
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, 14).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+        .overlay(alignment: .bottom) { if !last { hairline } }
     }
 
     /// A placeholder, in the design's dimmer ink: a hint that says what to
@@ -277,7 +441,7 @@ struct NewOrderSheet: View {
                 HStack {
                     Text(selectedMachineName).foregroundStyle(KhaytDesign.ink)
                     Spacer()
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(systemName: "chevron.forward")
                         .font(.caption).foregroundStyle(KhaytDesign.note)
                 }
             }

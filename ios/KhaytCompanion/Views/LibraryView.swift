@@ -66,6 +66,8 @@ struct LibraryFolderPage: View {
     @Binding var openMenu: LibraryFilterMenu?
     @EnvironmentObject private var api: KhaytAPIClient
 
+    /// Set where a model is being chosen for something else: a tap picks it.
+    @Environment(\.pickLibraryItem) private var pick
     @State private var query = ""
     @State private var page: LibraryPage?
     @State private var more: [LibraryItem] = []
@@ -112,8 +114,14 @@ struct LibraryFolderPage: View {
             if !items.isEmpty {
                 Section(query.isEmpty && !filtering ? L10n.tr("library.models") : L10n.format("library.found", page?.total ?? items.count)) {
                     ForEach(items) { item in
-                        NavigationLink { LibraryItemPage(item: item) } label: { LibraryRow(item: item) }
-                            .listRowBackground(KhaytDesign.surface)
+                        Group {
+                            if let pick {
+                                Button { pick(item) } label: { LibraryRow(item: item).contentShape(Rectangle()) }.buttonStyle(.plain)
+                            } else {
+                                NavigationLink { LibraryItemPage(item: item) } label: { LibraryRow(item: item) }
+                            }
+                        }
+                        .listRowBackground(KhaytDesign.surface)
                     }
                     if let page, items.count < page.total {
                         Button(L10n.tr("library.more")) { Task { await loadMore() } }
@@ -193,6 +201,32 @@ struct LibraryFolderPage: View {
               asked == loadKey else { return }
         let seen = Set(items.map(\.id))
         more += next.items.filter { !seen.contains($0.id) }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var pickLibraryItem: ((LibraryItem) -> Void)?
+}
+
+extension NewOrderDraft.Part {
+    init(library item: LibraryItem, qty: Int = 1) {
+        self.init(name: item.name, qty: qty, material: item.material ?? "", source: .library(item.id))
+    }
+}
+
+/// The library, to choose one model from (New job's part).
+struct LibraryPicker: View {
+    let choose: (LibraryItem) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var filter = LibraryFilter()
+    @State private var openMenu: LibraryFilterMenu?
+
+    var body: some View {
+        NavigationStack {
+            LibraryFolderPage(folder: "", filter: $filter, openMenu: $openMenu)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } } }
+        }
+        .environment(\.pickLibraryItem) { item in choose(item); dismiss() }
     }
 }
 
@@ -416,6 +450,7 @@ struct LibraryItemPage: View {
     static func draft(_ item: LibraryItem, qty: Int, answer: KhaytAPIClient.ModelEstimate?) -> NewOrderDraft {
         var d = NewOrderDraft()
         d.project = NewOrderDraft.project(item.name, pieces: answer?.qty ?? qty)
+        d.part = .init(library: item, qty: answer?.qty ?? qty)
         d.isQuote = true
         if let p = answer?.price { d.price = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), p) }
         return d

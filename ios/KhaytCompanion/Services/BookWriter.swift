@@ -2055,6 +2055,27 @@ struct BookWriter {
         return (text(named[0]["id"]), text(named[0]["currency"]))
     }
 
+    /// The part as the book keeps it: what it is and how many. No cost, weight or time: this phone
+    /// typed none, and a computer reads them from the library's model by its id.
+    static func partRecord(_ part: NewOrderDraft.Part, project: String) -> JSONValue {
+        let name = String(part.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        let material = String(part.material.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+        let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(11)
+        var p: [String: JSONValue] = [
+            "id": .string("PRT-" + id),
+            "name": .string(name.isEmpty ? project : name),
+            "qty": .number(Double(min(max(part.qty, 1), NewOrderDraft.Part.most))),
+            "partStatus": .string("pending"),
+        ]
+        if !material.isEmpty { p["material"] = .string(material) }
+        switch part.source {
+        case .library(let id): p["printFileId"] = .string(id)
+        case .file(let file): p["fileRef"] = .string(String(file.prefix(200)))
+        case .typed: break
+        }
+        return .object(p)
+    }
+
     static func orderRecord(from draft: NewOrderDraft, settings: [String: JSONValue],
                             machines: [MachineInfo], existing: [JSONValue], clients: [JSONValue] = [],
                             now: Date = Date(), zone: TimeZone = .current) throws -> [String: JSONValue] {
@@ -2088,7 +2109,7 @@ struct BookWriter {
         let client = String(draft.client.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         let (linked, linkedCurrency) = Self.savedClient(for: draft, named: client, in: clients)
         let shopCurrency = setting("currency") ?? "SAR"
-        let material = String(draft.material.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+        let material = String(draft.materialText.prefix(120))
         let typedPrice = PriceToSet.typed(draft.price)
         let price = ((typedPrice ?? 0) * 100).rounded() / 100
         let pending = existing.filter {
@@ -2115,7 +2136,7 @@ struct BookWriter {
             "notes": .string(""),
             "dueDate": draft.dueDate.isEmpty ? .null : .string(draft.dueDate),
             "paymentStatus": .string("unpaid"),
-            "parts": .array([]),
+            "parts": .array(draft.part.map { [Self.partRecord($0, project: project)] } ?? []),
         ]
         // Left empty is not 0: the price is still to be set (`PriceToSet`).
         if typedPrice == nil { order["priceToSet"] = .bool(true) }
@@ -2145,6 +2166,13 @@ struct BookWriter {
             } else {
                 order["currency"] = .string(shopCurrency)
             }
+        }
+        // With a part in it, the job says its price was typed, as the endpoint does (`lib/order-new.js`):
+        // the part has no cost, and nobody may work out a price from it. Last, in the job's currency.
+        if draft.part != nil, typedPrice != nil {
+            order["priceSource"] = .string("override")
+            order["priceOverride"] = order["price"]
+            order["computedPrice"] = .number(0)
         }
         if asQuote {
             var days = 7.0

@@ -459,6 +459,8 @@ struct CalculatorView: View {
             line.spoolId.flatMap { id in model.shelf.spools.first { $0.id == id }?.costing.material }
         }.filter { !$0.isEmpty }
         draft.material = Array(NSOrderedSet(array: materials)).compactMap { $0 as? String }.joined(separator: " + ")
+        // How many the total is for, so that the job says it too.
+        draft.part = .init(qty: model.answer?.qty ?? model.qty, material: draft.material)
         draft.machineId = model.machineId
         draft.isQuote = true
         return draft

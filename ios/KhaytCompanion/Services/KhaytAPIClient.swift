@@ -5232,8 +5232,10 @@ final class KhaytAPIClient: ObservableObject {
         ]
         let client = draft.client.trimmingCharacters(in: .whitespacesAndNewlines)
         if !client.isEmpty { payload["client"] = InputLimits.clamp(client) }
-        let material = draft.material.trimmingCharacters(in: .whitespacesAndNewlines)
+        let material = draft.materialText
         if !material.isEmpty { payload["material"] = InputLimits.clamp(material, max: InputLimits.maxMaterial) }
+        // This route takes no parts: what is made and how many goes along as the job's note.
+        if let note = draft.partNote { payload["notes"] = note }
         // The same reading of the price as the offline path — a comma or an
         // Arabic keypad's digits are a price, not nothing.
         // 0 is a price; left empty, no price is sent and it is still to be set.

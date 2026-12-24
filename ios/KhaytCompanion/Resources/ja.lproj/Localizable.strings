@@ -1453,6 +1453,16 @@
 "order.new.hint.project" = "何を作る？例：部品名";
 "order.new.hint.material" = "例：PLA、黒";
 "order.new.needs_project" = "先にプロジェクト名を入力してください。";
+"order.new.who" = "顧客と内容";
+"order.new.part" = "パーツ";
+"order.new.part.choose" = "パーツを選ぶ";
+"order.new.part.another" = "別のパーツを選ぶ";
+"order.new.part.library" = "ライブラリから";
+"order.new.part.file" = "ファイルから";
+"order.new.part.type" = "入力する";
+"order.new.part.typed" = "手入力";
+"order.new.part.name" = "パーツ名";
+"order.new.when" = "納期と価格";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "読み込めませんでした";

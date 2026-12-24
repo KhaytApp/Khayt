@@ -1453,6 +1453,16 @@
 "order.new.hint.project" = "Was ist es? z. B. ein Teilename";
 "order.new.hint.material" = "z. B. PLA, schwarz";
 "order.new.needs_project" = "Geben Sie zuerst einen Projektnamen ein.";
+"order.new.who" = "Für wen und was";
+"order.new.part" = "Teil";
+"order.new.part.choose" = "Teil auswählen";
+"order.new.part.another" = "Anderes Teil auswählen";
+"order.new.part.library" = "Aus der Bibliothek";
+"order.new.part.file" = "Aus einer Datei";
+"order.new.part.type" = "Selbst eingeben";
+"order.new.part.typed" = "Selbst eingegeben";
+"order.new.part.name" = "Name des Teils";
+"order.new.when" = "Termin und Preis";
 
 /* A read that failed (UI review F3) */
 "load.failed.title" = "Laden fehlgeschlagen";
