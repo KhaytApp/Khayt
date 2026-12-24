@@ -170,6 +170,24 @@ const PHONES = [
   { name: 'the book has none and the phone sends one', book: job(3), phone: job(4, by(B, 1)), for: null },
 ];
 
+// The shop's details changed: this computer's own pages, once (pagesToRenew).
+const was = (id, by, settings, more) => ({ id, status: 'pending', cloudPublished: true, trackingToken: 'tok-' + id, portalPageBy: { id: by, at: '2026-12-24T10:00:00.000Z', ...(settings && R.shopPrint(settings)) }, ...more });
+const MOVED = { ...SHOP, addrEn: '2 Street' };
+const RENEWS = [
+  { name: 'a new address: its own pages, open jobs first', self: A, named: true, settings: MOVED, orders: [was('done', A, SHOP, { status: 'delivered' }), was('open', A, SHOP), was('quote', A, SHOP, { status: 'quote' }), was('void', A, SHOP, { voidedAt: '2026-12-01' })], for: ['open', 'quote', 'done', 'void'] },
+  { name: 'nothing changed', self: A, named: true, settings: SHOP, orders: [was('a', A, SHOP)], for: [] },
+  { name: 'one page has the new details already: owed once', self: A, named: true, settings: MOVED, orders: [was('a', A, MOVED), was('b', A, SHOP)], for: ['b'] },
+  { name: 'another computer\'s page', self: A, named: true, settings: MOVED, orders: [was('a', B, SHOP)], for: [] },
+  { name: 'a page from before the fingerprints, and one nobody is known for', self: A, named: true, settings: MOVED, orders: [was('a', A), was('b', A, SHOP, { portalPageBy: undefined })], for: [] },
+  { name: 'only the app\'s language is another', self: A, named: true, settings: { ...SHOP, lang: 'ar' }, orders: [was('a', A, SHOP)], for: [] },
+  { name: 'the language and the address', self: A, named: true, settings: { ...MOVED, lang: 'pt-BR' }, orders: [was('a', A, SHOP)], for: ['a'] },
+  { name: 'back to English with nothing else changed', self: A, named: true, settings: SHOP, orders: [was('a', A, { ...SHOP, lang: 'pt-BR' })], for: [] },
+  { name: 'only the remembered pay link is another', self: A, named: true, settings: { ...SHOP, cloud: { lastPayUrl: 'https://pay.example/2' } }, orders: [was('a', A, SHOP)], for: [] },
+  { name: 'no shop name', self: A, named: false, settings: MOVED, orders: [was('a', A, SHOP)], for: [] },
+  { name: 'this computer not known yet', self: null, named: true, settings: MOVED, orders: [was('a', A, SHOP)], for: [] },
+  { name: 'waiting for a retry, given up, coming down, not published', self: A, named: true, settings: MOVED, orders: [was('a', A, SHOP, { portalRepublishOwed: true }), was('b', A, SHOP, { portalRepublishGaveUp: true }), was('c', A, SHOP, { portalTakedownPending: true }), was('d', A, SHOP, { cloudPublished: false })], for: [] },
+];
+
 function apply(order, fields) {
   for (const [k, v] of Object.entries(fields)) { if (v === undefined) delete order[k]; else order[k] = v; }
 }
@@ -208,6 +226,7 @@ function build() {
   });
   const samePrints = SAME.map(({ for: want, ...c }) => { same(c.name, R.samePrint(c.order, c.print), want); return { ...c, expect: want }; });
   const clone = (x) => JSON.parse(JSON.stringify(x));
+  const renews = RENEWS.map(({ for: want, ...c }) => { same(c.name, R.pagesToRenew(c.orders, c.self, c.settings, c.named).map((o) => o.id), want); return clone({ ...c, expect: want }); });
   const merges = MERGES.map(({ for: want, rev, ...m }, i) => {
     S.setScope('page-by-' + i);
     const book = { printLog: [clone(m.local)], tombstones: [] };
@@ -231,6 +250,7 @@ function build() {
       + '`after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. '
       + '`turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `same` (samePrint) its shop details are those the page was built from, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone\'s change: 5 minutes, not 15. '
       + '`prints`: shopPrint, the shop\'s details a page is built from as two fingerprints (the text they are made of is described in lib/portal-refresh.js). `samePrints`: samePrint. '
+      + '`renews`: pagesToRenew, the ids: the shop\'s details changed, and this computer publishes its own pages once more, a few per minute. '
       + '`left`: republishLeft, the same input: the job page says the page wasn\'t updated and that publishing it here fixes it. '
       + '`publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone\'s copy over Wi-Fi keeps the book\'s own, and is not stamped for it.',
     giveUpAfter: R.REPUBLISH_GIVE_UP_AFTER,
@@ -243,6 +263,7 @@ function build() {
     due,
     prints,
     samePrints,
+    renews,
     turns,
     left,
     publishes,

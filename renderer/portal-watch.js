@@ -213,6 +213,43 @@ async function retryOwedRepublishes(now) {
   return done;
 }
 
+/* ---- the shop's details changed: this computer's own pages, once (lib/portal-refresh.js pagesToRenew) ----
+   Begun by a look, once the details have stood still for five minutes, so nobody's half-typed address goes out.
+   One page every fifteen seconds: 240 an hour, of the 1,200 updates Khayt Cloud takes from a shop. The first failure
+   ends the round; that page is owed a retry like any other, and the next look begins again with the rest. */
+const RENEW_QUIET_MS = 5 * 60 * 1000;
+const RENEW_EVERY_MS = 15 * 1000;
+let _renew = null;   // { shop, tried: Set, timer }
+function pagesToRenewNow() {
+  if (typeof KhaytPortalRefresh === 'undefined' || !KhaytPortalRefresh.pagesToRenew || !portalWatchConfigured()) return [];
+  return KhaytPortalRefresh.pagesToRenew(typeof printLog !== 'undefined' ? printLog : [], typeof knownComputer === 'function' ? knownComputer() : undefined, settings, shopNamed());
+}
+function endRenew() { if (_renew) clearTimeout(_renew.timer); _renew = null; }
+async function renewOwnPages() {
+  if (typeof adoptSelf === 'function') await adoptSelf();
+  if (!pagesToRenewNow().length) { endRenew(); return; }
+  const shop = KhaytPortalRefresh.shopPrint(settings).shop;
+  if (_renew && _renew.shop === shop) return;   // already waiting, or under way
+  endRenew();
+  _renew = { shop, tried: new Set(), timer: setTimeout(renewNext, RENEW_QUIET_MS) };
+}
+async function renewNext() {
+  const round = _renew;
+  if (!round) return;
+  // A look is under way (it may publish too), or the cloud asked Khayt to wait: later.
+  const hold = _portalWatchBusy ? 2000 : _portalWatchNotBefore - Date.now();
+  if (hold > 0) { round.timer = setTimeout(renewNext, hold); return; }
+  if (KhaytPortalRefresh.shopPrint(settings).shop !== round.shop) { endRenew(); await renewOwnPages(); return; }   // changed again: another five minutes
+  const next = pagesToRenewNow().find((o) => !round.tried.has(o.id));
+  if (!next || typeof republishPortalIfPublished !== 'function') { endRenew(); return; }
+  round.tried.add(next.id);
+  let said = 'failed';
+  try { said = await republishPortalIfPublished(next.id); } catch (e) { /* as a failure */ }
+  if (_renew !== round) return;
+  if (said === 'failed') { endRenew(); return; }
+  round.timer = setTimeout(renewNext, RENEW_EVERY_MS);
+}
+
 /** One look at the portal for every job waiting on it. `opts.force` skips the minute gap. */
 async function checkPortalNow(opts) {
   const o = opts || {};
@@ -228,6 +265,7 @@ async function checkPortalNow(opts) {
     // asked again on every window focus. Failed republishes first, then quotes that just expired.
     await retryOwedRepublishes(now);
     await republishExpiredQuotes();
+    await renewOwnPages();
     const waiting = portalJobsToWatch(typeof printLog !== 'undefined' ? printLog : []);
     if (!waiting.length) return;
     const c = settings.cloud || {};
@@ -264,5 +302,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => startPortalWatch());
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, endPortalWaits, portalPageTurn, portalPageLeft, PORTAL_WATCH_EVERY_MS };
+  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, renewOwnPages, endPortalWaits, portalPageTurn, portalPageLeft, PORTAL_WATCH_EVERY_MS };
 }
