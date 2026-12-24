@@ -53,12 +53,21 @@ const issue = [
 ];
 // A credit note's QR (lib/invoice-reversal.js creditNoteQr), from the currency code kept at its issue
 // (`issued.currency`). figures: the note's total and VAT.
-const note = (currency) => ({ id: 'CN1', issuedAt: '2026-12-24T10:00:00Z', issued: Object.assign({ currencySymbol: 'KD' }, currency ? { currency } : {}) });
+const note = (currency) => ({ id: 'CN1', issuedAt: '2026-12-24T10:00:00Z', issued: Object.assign({ currencySymbol: 'KWD' }, currency ? { currency } : {}) });
+const bare = (currencySymbol, digits) => ({ id: 'CN1', issuedAt: '2026-12-24T10:00:00Z', issued: { currencySymbol, digits } });
 const creditNotes = [
   { name: 'in dinars by its customer, no saved rate: refused', job: job({ clientId: 'KW' }), note: note('KWD'), total: 10, vat: 1.3, want: { refused: FX } },
   { name: 'in dinars with a saved rate', job: job({ clientId: 'KW', currency: 'KWD', fxRate: 12.2 }), note: note('KWD'), total: 10, vat: 1.3, want: { total: '122.00', vatAmount: '15.86' } },
   { name: 'in riyals, over a thousand: plain digits', job: job({ clientId: 'SA' }), note: note('SAR'), total: 1150, vat: 150, want: { total: '1150.00', vatAmount: '150.00' } },
   { name: 'issued before the code was kept: as it was drawn then', job: job({ clientId: 'KW' }), note: note(''), total: 10, vat: 1.3, want: { total: '10.00', vatAmount: '1.30' } },
+  // `digits` kept, no code (a phone's or a Mac's note from the versions between).
+  { name: 'decimals kept, no code, the symbol is the job\'s own currency\'s', job: job({ clientId: 'KW', currency: 'KWD', fxRate: 12.2 }), note: bare('KWD', '3'), total: 10, vat: 1.3, want: { total: '122.00', vatAmount: '15.86' } },
+  { name: 'decimals kept, no code, the riyal\'s own symbol: riyals', job: job({ clientId: 'SA' }), note: bare('SAR', '2'), total: 115, vat: 15, want: { total: '115.00', vatAmount: '15.00' } },
+  { name: 'decimals kept, no code, another symbol: refused, never read as riyals', job: job({ clientId: 'KW' }), note: bare('KWD', '3'), total: 10, vat: 1.3, want: { refused: ['inv.qr_currency_unknown'] } },
+  { name: 'decimals kept, no code, the symbol contradicts the job: refused', job: job({ clientId: 'KW', currency: 'USD', fxRate: 3.75 }), note: bare('KWD', '3'), total: 10, vat: 1.3, want: { refused: ['inv.qr_currency_unknown'] } },
+  { name: 'decimals kept, no code, the riyal\'s symbol on a job now in dollars: the note\'s symbol wins', job: job({ clientId: 'KW', currency: 'USD', fxRate: 3.75 }), note: bare('SAR', '2'), total: 115, vat: 15, want: { total: '115.00', vatAmount: '15.00' } },
+  { name: 'decimals kept, no code, a sign Khayt does not write for SAR: refused', job: job({ clientId: 'SA' }), note: bare('\uFDFC', '2'), total: 115, vat: 15, want: { refused: ['inv.qr_currency_unknown'] } },
+  { name: 'neither decimals nor code: as it was drawn then, whatever its symbol', job: job({ clientId: 'KW' }), note: { id: 'CN1', issuedAt: '2026-12-01T10:00:00Z', issued: { currencySymbol: 'KWD' } }, total: 10, vat: 1.3, want: { total: '10.00', vatAmount: '1.30' } },
 ];
 const out = path.join(__dirname, '..', 'test', 'fixtures', 'invoice-qr-vectors.json');
 fs.writeFileSync(out, JSON.stringify({ note: 'Written by scripts/write-invoice-qr-vectors.js. Do not edit by hand.', settings: S, clients, sellerName: 'Shop', timestamp: '2026-12-24T10:00:00Z', cases, phase2, issue, creditNotes }, null, 2) + '\n');

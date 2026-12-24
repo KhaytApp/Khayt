@@ -520,6 +520,12 @@
    * (missing seller or VAT number, no rate for a foreign currency), else `{ show, ok: true, fields }`
    * for lib/zatca-qr.js buildTLV. Phase 2 credit notes are not signed here (#3121).
    */
+  /** The symbol Khayt writes for a currency (lib/currencies.js); a sign it doesn't write proves nothing. */
+  function symbolFor(code) {
+    const C = global.KhaytCurrencies || (typeof require === 'function' ? (() => { try { return require('./currencies.js'); } catch (_) { return null; } })() : null);
+    const c = String(code || '').toUpperCase();
+    return (C && C.CURRENCIES && C.CURRENCIES[c] && C.CURRENCIES[c].symbol) || c;
+  }
   function creditNoteQr(order, note, ctx) {
     const c = ctx || {};
     // As issued (#3197 review 1): a note issued without its QR reprints without; one issued with it,
@@ -536,8 +542,21 @@
     const f = c.figures || { total: 0, vat: 0 };
     // In the currency it was ISSUED in: a job with none of its own, for a customer in dollars, wrote its
     // dollars as riyals. A note without the code was issued before Dec 2026: drawn as it was then.
-    const code = note && note.issued && typeof note.issued.currency === 'string' ? note.issued.currency : '';
-    const money = Q.qrAmounts(/^[A-Z]{3}$/.test(code) ? Object.assign({}, order, { currency: code }) : order, s, { total: f.total, vatAmount: f.vat });
+    // One that kept its decimals (`digits`) but no code is of that day or later: its kept SYMBOL
+    // says the currency, riyals only when it is the one Khayt writes for SAR, the job's own only when it
+    // is that one's. Otherwise the currency can't be told, and it is never read as riyals (Dev Hub, Dec 24).
+    const said = (note && note.issued) || {};
+    let code = typeof said.currency === 'string' && /^[A-Z]{3}$/.test(said.currency) ? said.currency : '';
+    let unknown = false;
+    if (!code && said.digits != null && said.digits !== '') {
+      const sym = String(said.currencySymbol || '').trim();
+      const own = String((order && order.currency) || '').trim().toUpperCase();
+      if (sym && sym === symbolFor('SAR')) code = 'SAR';
+      else if (sym && own && sym === symbolFor(own)) code = own;
+      else unknown = true;
+    }
+    const money = unknown ? { ok: false, missing: ['inv.qr_currency_unknown'] }
+      : Q.qrAmounts(code ? Object.assign({}, order, { currency: code }) : order, s, { total: f.total, vatAmount: f.vat });
     const missing = ready.missing.concat(money.ok ? [] : money.missing);
     if (missing.length) return { show: true, ok: false, missing };
     return { show: true, ok: true, fields: {

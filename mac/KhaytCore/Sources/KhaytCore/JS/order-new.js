@@ -943,12 +943,12 @@
   }
 
   /**
-   * What a job carries about its invoice's issue: the buyer, the kind, the tax and seller, and the
-   * hold for lost settings (lib/invoice-document.js). Every stamper numbers first, so on a job with
+   * What a job carries about its invoice's issue: the buyer, the kind, the tax and seller, the QR it
+   * was printed with (lib/zatca-qr.js invoiceQr), and the hold for lost settings (lib/invoice-document.js). Every stamper numbers first, so on a job with
    * NO number none of these is ever what was issued: one there is early (#2930's Subscriptions window
    * stamped the newest job, quotes included), and stamp-once would freeze it at the issue.
    */
-  const ISSUE_STAMP_FIELDS = ['invoiceBuyer', 'invoiceTax', 'invoiceType', 'invoiceTaxHeld'];
+  const ISSUE_STAMP_FIELDS = ['invoiceBuyer', 'invoiceTax', 'invoiceType', 'invoiceTaxHeld', 'invoiceQr'];
 
   /** Either spelling of the job's invoice number (`invoiceNumber`, `invoiceNum`). */
   function hasInvoiceNumber(order) {
@@ -1729,7 +1729,7 @@
   // The buyer and the kind too (#3251 review): a first number drops and restamps them, and the undo
   // puts them back as they were.
   const RENUMBER_FIELDS = ['jobNumber', 'invoiceNumber', 'invoiceNum', 'renumberedFrom', 'invoiceTax', 'invoiceTaxHeld',
-    'invoiceBuyer', 'invoiceType', 'numberOwed', 'numberedOnArrival'];
+    'invoiceBuyer', 'invoiceType', 'invoiceQr', 'numberOwed', 'numberedOnArrival'];
   const COUNTER_FIELDS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear'];
   function renumberSnapshot(order, settings) {
     const pick = (src, keys) => {
