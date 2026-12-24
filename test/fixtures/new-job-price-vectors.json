@@ -1,0 +1,327 @@
+{
+ "about": "jobs: leftUnpriced(given, order) of lib/part-from-print-file.js, null when the job has a price, else the parts without a cost. connectors: payloadFor of lib/plugin-payload.js for each trigger, null when it goes out, else the reason. Written by scripts/write-new-job-price-vectors.js; do not edit by hand.",
+ "jobs": [
+  {
+   "why": "nothing given, no parts",
+   "given": null,
+   "order": {
+    "price": 0,
+    "parts": []
+   },
+   "unpriced": []
+  },
+  {
+   "why": "the same without a parts list",
+   "given": null,
+   "order": {
+    "price": 0
+   },
+   "unpriced": []
+  },
+  {
+   "why": "a typed 0 is a price",
+   "given": 0,
+   "order": {
+    "price": 0,
+    "parts": []
+   },
+   "unpriced": null
+  },
+  {
+   "why": "a price",
+   "given": 80,
+   "order": {
+    "price": 80,
+    "parts": []
+   },
+   "unpriced": null
+  },
+  {
+   "why": "nothing given, a part without a cost: named",
+   "given": null,
+   "order": {
+    "price": 26,
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     },
+     {
+      "name": "Lid",
+      "material": "PLA",
+      "qty": 1
+     }
+    ]
+   },
+   "unpriced": [
+    "Lid"
+   ]
+  },
+  {
+   "why": "nothing given, every part costed",
+   "given": null,
+   "order": {
+    "price": 26,
+    "parts": [
+     {
+      "name": "Lamp",
+      "material": "PLA",
+      "printWeight": 50,
+      "printTime": 3,
+      "baseCost": 20
+     }
+    ]
+   },
+   "unpriced": null
+  },
+  {
+   "why": "nothing given, only shipping in it",
+   "given": null,
+   "order": {
+    "price": 20,
+    "shippingCost": 20,
+    "parts": []
+   },
+   "unpriced": []
+  },
+  {
+   "why": "nothing given, a part agreed at 0: free on purpose",
+   "given": null,
+   "order": {
+    "price": 0,
+    "parts": [
+     {
+      "name": "Lid",
+      "material": "PLA",
+      "qty": 1,
+      "agreedPrice": 0
+     }
+    ]
+   },
+   "unpriced": null
+  },
+  {
+   "why": "nothing given, a service at no cost",
+   "given": null,
+   "order": {
+    "price": 0,
+    "parts": [
+     {
+      "name": "Gift",
+      "baseCost": 0
+     }
+    ]
+   },
+   "unpriced": []
+  }
+ ],
+ "connectors": {
+  "manifest": {
+   "id": "com.example.pay",
+   "version": "1.0.0",
+   "domains": [
+    "api.example.com"
+   ],
+   "actions": [
+    {
+     "id": "link",
+     "placement": "order",
+     "url": "https://api.example.com/pay",
+     "send": [
+      "order.total"
+     ]
+    },
+    {
+     "id": "due",
+     "placement": "order",
+     "url": "https://api.example.com/pay",
+     "body": {
+      "format": "json-template",
+      "template": {
+       "cents": "{order.amountDueMinor}"
+      }
+     }
+    },
+    {
+     "id": "open",
+     "placement": "order",
+     "kind": "open",
+     "url": "https://api.example.com/p?a={order.amountDue}"
+    },
+    {
+     "id": "ship",
+     "placement": "order",
+     "url": "https://api.example.com/ship",
+     "send": [
+      "order.id"
+     ]
+    }
+   ],
+   "events": [
+    {
+     "event": "order.created",
+     "url": "https://api.example.com/e",
+     "send": [
+      "order.id",
+      "order.total"
+     ]
+    },
+    {
+     "event": "order.completed",
+     "url": "https://api.example.com/e",
+     "send": [
+      "order.id"
+     ]
+    }
+   ]
+  },
+  "settings": {
+   "currency": "SAR"
+  },
+  "cases": [
+   {
+    "why": "still to be set",
+    "order": {
+     "id": "J",
+     "price": 0,
+     "priceToSet": true,
+     "parts": []
+    },
+    "triggers": [
+     {
+      "trigger": {
+       "action": "link"
+      },
+      "refused": "price_to_set"
+     },
+     {
+      "trigger": {
+       "action": "due"
+      },
+      "refused": "price_to_set"
+     },
+     {
+      "trigger": {
+       "action": "open"
+      },
+      "refused": "price_to_set"
+     },
+     {
+      "trigger": {
+       "action": "ship"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "event": "order.created"
+      },
+      "refused": "price_to_set"
+     },
+     {
+      "trigger": {
+       "event": "order.completed"
+      },
+      "refused": null
+     }
+    ]
+   },
+   {
+    "why": "free on purpose",
+    "order": {
+     "id": "J",
+     "price": 0,
+     "parts": []
+    },
+    "triggers": [
+     {
+      "trigger": {
+       "action": "link"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "action": "due"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "action": "open"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "action": "ship"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "event": "order.created"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "event": "order.completed"
+      },
+      "refused": null
+     }
+    ]
+   },
+   {
+    "why": "priced",
+    "order": {
+     "id": "J",
+     "price": 80,
+     "priceSource": "override",
+     "parts": []
+    },
+    "triggers": [
+     {
+      "trigger": {
+       "action": "link"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "action": "due"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "action": "open"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "action": "ship"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "event": "order.created"
+      },
+      "refused": null
+     },
+     {
+      "trigger": {
+       "event": "order.completed"
+      },
+      "refused": null
+     }
+    ]
+   }
+  ]
+ }
+}

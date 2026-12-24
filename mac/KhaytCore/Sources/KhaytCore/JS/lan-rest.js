@@ -333,6 +333,9 @@
     const material = str(parsed.material, 120);
     if (material) order.material = material;
     if (dueDate && !asQuote) order.dueDate = dueDate;
+    // Sent without a price (an empty box on a phone with no book of its own): still to be set, not free.
+    const unpriced = PartFigures().leftUnpriced(price, order);
+    if (unpriced) Object.assign(order, { price: 0, priceToSet: true });
     return {
       status: 201,
       body: {
@@ -341,6 +344,7 @@
           id: order.id, project: order.project, client: order.client,
           status: order.status, price: order.price, material: order.material || null,
           dueDate: order.dueDate, quoteExpiresAt: order.quoteExpiresAt,
+          ...(unpriced ? { priceToSet: true, uncosted: unpriced } : {}),
         },
       },
       store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
@@ -554,10 +558,10 @@
         now: nowOf(ctx), id: `${id}-import`, priceId: `${id}-import`, ids: [] });
       if (!r.ok) return { status: 400, body: { error: 'The parts of this job were refused.', code: r.reason || 'bad_part' } };
     }
-    // No price given, and a part no cost can be made of: the price is still to be set, never a 0 that
-    // reads as free, nor the price of the other parts (lib/part-from-print-file.js priceNeeded).
-    const noCost = num(p.price) === null ? PartFigures().uncosted(order.parts) : [];
-    if (noCost.length) Object.assign(order, { price: 0, priceToSet: true });
+    // No price given, and nothing one can be made of: the price is still to be set, never a 0 that
+    // reads as free, nor the price of the other parts (lib/part-from-print-file.js leftUnpriced).
+    const noCost = PartFigures().leftUnpriced(num(p.price), order);
+    if (noCost) Object.assign(order, { price: 0, priceToSet: true });
     order.id = id;
     order.client = client ? (ContentLanguages().read(client, 'name', settings.lang || 'en', settings) || null) : null;
     order.machine = machine ? machine.name : null;
@@ -582,7 +586,7 @@
     return {
       status: 201,
       body: { ok: true, order: Object.assign({ id: order.id, status: order.status, jobNumber: order.jobNumber },
-        noCost.length ? { priceToSet: true, uncosted: noCost } : {}) },
+        noCost ? { priceToSet: true, uncosted: noCost } : {}) },
       store: { ...cur, settings, printLog: [order, ...list(cur, 'printLog')] },
       emit: { channel: 'lan-order-created', payload: { order, settingsChanged: changedKeys((cur && cur.settings) || {}, settings) } },
     };

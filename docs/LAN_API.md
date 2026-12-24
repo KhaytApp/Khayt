@@ -1348,6 +1348,12 @@ calculator makes: numbered from the shop's counter (`INV-2026-0042-…`, `QUO-20
 with its invoice number, an estimated due date when none is sent, and every field a job
 has. `price` is taken as the job's total.
 
+**Without a `price`** (absent or `null`) the job's price is **still to be set**: it is saved at 0 with
+`priceToSet: true`, the answer's `order` says `priceToSet: true` and `uncosted: []`, and nothing goes out
+for it (invoice, quote link, a connector's amount) until somebody types a price. A `0` you send is a
+price: the job is free. (`lib/part-from-print-file.js leftUnpriced`, cases in
+`test/fixtures/new-job-price-vectors.json`.)
+
 `currency` (optional, a code such as `"SAR"`; the iPhone sends it from Dec 2026) is the
 currency `price` was **typed in**, not the job's. For a customer kept in another one, the
 computer converts at save, as the owner's phone does in its own book: 100 with `"SAR"` for

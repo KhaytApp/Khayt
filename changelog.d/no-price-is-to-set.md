@@ -1,0 +1,2 @@
+- **A job sent from a phone with an empty price now waits for a price.** It used to arrive at 0, which reads as free. A 0 the phone did send stays 0, and jobs already in Khayt don't change.
+- **A connector no longer sends an amount for a job without a price.** Only the button that uses the amount says that no price is set; the connector's other buttons still work. An automatic message that needs the amount waits in the connector's list, and Retry sends it once you've set the price.
