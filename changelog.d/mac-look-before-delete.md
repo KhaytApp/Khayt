@@ -1,0 +1,1 @@
+- Mac: before a job with a customer page is deleted, Khayt looks once for an approval or a payment you haven't seen. If there is one, it is taken in and the job stays.

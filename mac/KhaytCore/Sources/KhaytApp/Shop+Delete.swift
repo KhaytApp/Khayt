@@ -287,20 +287,28 @@ extension Shop {
 
     /// Delete the jobs the shop confirmed. Each is asked about again inside
     /// the write, and any the rule now refuses is left and counted.
-    func deleteJobs(_ ids: [Order.ID]) async {
+    ///
+    /// A published job is looked up first: an approval or a payment nobody
+    /// here has seen keeps it (`answersBeforeDelete`). `look` is a test's list.
+    func deleteJobs(_ asked: [Order.ID],
+                    look: (@MainActor @Sendable () async throws -> JSONValue)? = nil) async {
         moveProblem = nil
         moveNotices = []
         guard permitted("orders", "delete") else { return }
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return }
         guard let engine else { moveProblem = words.callIt("mac.move_no_engine"); return }
-        // The links that are up, read BEFORE the records go.
-        let published = ids.filter { isPortalPublished($0) }.compactMap { id in portalToken(id).map { (id, $0) } }
-        // On the stack at the click, against the write below (`PendingUndo`).
+        // On the stack at the click, against the look and the write below (`PendingUndo`).
         let pending: PendingUndo<[JSONValue]> =
             pendingUndo(named: words.callIt("mac.delete_jobs_action")) { shop, gone in
                 shop.putBackJobs(gone, in: build)
             }
         defer { pending.drop() }
+        let kept = await answersBeforeDelete(asked, look: look)
+        let ids = asked.filter { kept[$0] == nil }
+        let stayed = saidKept(kept, ofOne: asked.count == 1)
+        guard !ids.isEmpty else { moveNotices = stayed.map { [$0] } ?? []; return }
+        // The links that are up, read BEFORE the records go.
+        let published = ids.filter { isPortalPublished($0) }.compactMap { id in portalToken(id).map { (id, $0) } }
         var outcome: KhaytEngine.Deleted?
         do {
             try await StoreWriter.updateAsync(build) { root in
@@ -320,6 +328,7 @@ extension Shop {
             if !outcome.skipped.isEmpty {
                 said.append(words.callIt("mac.delete_jobs_skipped", ["n": .number(Double(outcome.skipped.count))]))
             }
+            if let stayed { said.append(stayed) }
             moveNotices = said
             await takeDownLinks(published.filter { downed.contains($0.0) }.map(\.1), engine: engine)
         } catch let refusal as MoveRefused {

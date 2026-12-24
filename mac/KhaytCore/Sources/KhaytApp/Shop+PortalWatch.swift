@@ -122,18 +122,29 @@ extension Shop {
     private func answerWaiting(_ waiting: [(id: String, token: String)], items: JSONValue,
                                engine: KhaytEngine) async {
         for job in waiting {
-            guard let raw = portalRecord(job.id),
-                  let said = try? await engine.portalResponse(items: items, pubToken: job.token, order: .object(raw))
-            else { continue }
-            if said.paid { await recordPortalDeposit(job.id, items: items, token: job.token, quiet: true) }
-            if said.advance, cloudRoleCanWrite, lockAllows("orders", "edit") {
-                let kept = moveNotices
-                // The customer's answer moved it, not whoever is at this Mac.
-                await moveJob(job.id, to: .pending, byPersonHere: false, numberFor: .customerAccepted)
-                if orders.first(where: { $0.id == job.id })?.status == "pending" {
-                    moveNotices = kept + [words.callIt("cloud.portal_approved_advanced")]
-                }
+            _ = await takeInAnswer(job.id, token: job.token, items: items, engine: engine, quiet: true)
+        }
+    }
+
+    /// One job's answer, taken in: a payment recorded once, an approved quote
+    /// moved on. Nil when the job or the rule is not there to ask.
+    func takeInAnswer(_ id: Order.ID, token: String, items: JSONValue, engine: KhaytEngine,
+                      quiet: Bool) async -> (said: KhaytEngine.PortalResponse, money: PortalDepositDone?)? {
+        // lock: system — the customer's own answer and their provider's payment, read back; no person acts here.
+        let job = (id: id, token: token)
+        guard let raw = portalRecord(job.id),
+              let said = try? await engine.portalResponse(items: items, pubToken: job.token, order: .object(raw))
+        else { return nil }
+        var money: PortalDepositDone?
+        if said.paid { money = await recordPortalDepositDetailed(job.id, items: items, token: job.token, quiet: quiet) }
+        if said.advance, cloudRoleCanWrite, lockAllows("orders", "edit") {
+            let kept = moveNotices
+            // The customer's answer moved it, not whoever is at this Mac.
+            await moveJob(job.id, to: .pending, byPersonHere: false, numberFor: .customerAccepted)
+            if orders.first(where: { $0.id == job.id })?.status == "pending" {
+                moveNotices = kept + [words.callIt("cloud.portal_approved_advanced")]
             }
         }
+        return (said, money)
     }
 }
