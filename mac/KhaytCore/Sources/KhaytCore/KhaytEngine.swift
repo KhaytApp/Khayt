@@ -18019,16 +18019,21 @@ public actor KhaytEngine {
 
     /// The job with a checkout's link remembered on it (`linkRecord` +
     /// `addLink`), or nil when the provider gave no id to follow.
+    ///
+    /// `asked` is `bnplCheckoutArgs`' own answer, whole: what was asked in the provider's currency
+    /// AND the same in the job's with the rate. An older app adds the link's `amount` to the job as
+    /// it is, so a link without those would book 375 USD on a 100 USD job.
     public func bnplAddLink(order: JSONValue, provider: String, created: BnplResult,
-                            amount: Double, currency: String, at: String) throws -> JSONValue? {
+                            asked: JSONValue, at: String) throws -> JSONValue? {
         try runtime.call2("""
-            (function (order, provider, created, amount, currency, at) {
-              var link = KhaytBnplConfirm.linkRecord(provider, created, { amount: amount, currency: currency, at: at });
+            (function (order, provider, created, a, at) {
+              var link = KhaytBnplConfirm.linkRecord(provider, created, { amount: a.amount, currency: a.currency,
+                jobAmount: a.jobAmount, jobCurrency: a.jobCurrency, rate: a.rate, at: at });
               if (!link) return null;
               KhaytBnplConfirm.addLink(order, link);
               return order;
-            })(ARG0, ARG1, ARG2, ARG3, ARG4, ARG5)
-            """, [order, .string(provider), created.json, .number(amount), .string(currency), .string(at)],
+            })(ARG0, ARG1, ARG2, ARG3, ARG4)
+            """, [order, .string(provider), created.json, asked, .string(at)],
             as: JSONValue?.self)
     }
 
@@ -18070,19 +18075,22 @@ public actor KhaytEngine {
         /// `same` (nothing to write).
         public let outcome: String
         public let order: JSONValue
-        /// For `paid`: the payment to record (`paymentFor`) — what was already
-        /// paid plus the link's amount, by the provider's name.
-        public let payment: Payment?
         /// For `failed`: a STEP failed (authorise / capture) — money waiting on
         /// the shop, worth saying, unlike a network blip.
         public let stepFailed: Bool?
         /// For `paid` and an applied held link: the payment as recorded, the
         /// same answer a typed payment gives (webhooks, refusal, owed back).
         public var recorded: PaymentRecorded? = nil
-        public struct Payment: Decodable, Sendable, Equatable {
+        /// What came in on the link, in the currency it came in (`paidIn`): for the sentence.
+        public var got: Got? = nil
+        /// Why nothing was recorded: `amount` (the provider did not say how much), `currency` or
+        /// `no_rate` (its value in the job's currency is not known).
+        public var heldFor: String? = nil
+        /// A link from an older Khayt asked too little: what the job still owes, in its currency.
+        public var askedShort: Double? = nil
+        public struct Got: Decodable, Sendable, Equatable {
             public let amount: Double
-            public let method: String
-            public let paidAt: String?
+            public let currency: String
         }
     }
 
@@ -18778,11 +18786,14 @@ private let BNPL_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
   var settings = ARG6 || {}, book = ARG7 || [], clients = ARG8 || [];
   var ctx = { settings: settings, orders: book, clients: clients, overpaidWrites: ARG9 === true };
   var B = KhaytBnplConfirm;
+  var gotOf = function (link) { var g = link ? B.paidIn(link) : {}; return { amount: Number(g.amount) || 0, currency: String(g.currency || '') }; };
   if (ARG10 === 'apply') {
+    var held = (order.bnplLinks || []).find(function (l) { return l && String(l.id) === String(id); });
     var a = B.applyUnapplied(order, id, today, ctx);
     if (a.repeat) return { outcome: 'repeat', order: order };
     a.effects = a.effects || [];
-    return { outcome: a.refused ? 'refused' : 'applied', order: order, recorded: khaytPaymentShape(order, a, settings, book, clients) };
+    return { outcome: a.refused ? 'refused' : 'applied', order: order, got: gotOf(held),
+             recorded: khaytPaymentShape(order, a, settings, book, clients) };
   }
   var live = (order.bnplLinks || []).find(function (l) { return l && l.provider === provider && l.id === id; });
   if (!live || live.state !== 'open') return { outcome: 'gone', order: order };
@@ -18790,10 +18801,12 @@ private let BNPL_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
   if (r.state === 'paid') {
     B.settle(live, 'paid', r.remoteStatus, at);
     if (r.step === 'authorised') live.authorisedAt = live.checkedAt;   // Tamara's 21 days run from here
-    var pay = B.paymentFor(order, live, today);
+    ctx.received = r.received;   // null: the provider did not say how much, and nothing is booked
     var out = B.recordPaid(order, live, today, ctx);
     out.effects = out.effects || [];
-    return { outcome: 'paid', order: order, payment: pay, recorded: khaytPaymentShape(order, out, settings, book, clients) };
+    var short = (out.notices || []).find(function (n) { return n && n.type === 'bnpl_asked_short'; });
+    return { outcome: 'paid', order: order, got: gotOf(live), heldFor: out.heldFor || null,
+             askedShort: short ? short.owed : null, recorded: khaytPaymentShape(order, out, settings, book, clients) };
   }
   if (r.state === 'closed') { B.settle(live, 'closed', r.remoteStatus, at); return { outcome: 'closed', order: order }; }
   if (live.remoteStatus !== r.remoteStatus) { B.settle(live, 'open', r.remoteStatus, at); return { outcome: 'status', order: order }; }

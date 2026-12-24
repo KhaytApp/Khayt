@@ -114,6 +114,8 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         let amount: Double
         /// What `amount` is in: the provider's, which need not be the job's. "" is not said.
         var currency = ""
+        /// Why it was held, when not for a job already paid: `amount`, `currency`, `no_rate`.
+        var heldFor: String? = nil
         var service: String { provider == "tamara" ? "Tamara" : "Tabby" }
     }
     var carryProblem: String? = nil
@@ -444,10 +446,9 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         // over just the fields it reads.
         if let links = try? c.decodeIfPresent(JSONValue.self, forKey: .bnplLinks) {
             heldBnpl = BnplHeld.links(.object(["bnplLinks": links])).map { l in
-                var amount = 0.0
-                if case .number(let n)? = l["amount"] { amount = n }
-                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: amount,
-                                 currency: Shop.plainString(l["currency"]) ?? "")
+                let got = BnplHeld.paidIn(l)
+                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: got.amount,
+                                currency: got.currency, heldFor: Shop.plainString(l["heldFor"]).flatMap { $0.isEmpty ? nil : $0 })
             }
         }
         if let seen = try? c.decodeIfPresent(JSONValue.self, forKey: .portalPayments) {

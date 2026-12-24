@@ -425,9 +425,9 @@ struct JobDetail: View {
             // and buttons (renderer/job-page.js bnplHeld).
             ForEach(job.heldBnpl, id: \.self) { l in
                 VStack(alignment: .leading, spacing: 6) {
-                    Label(shop.words.callIt("bnpl.unapplied_line", [
-                        "service": .string(l.service),
-                        "amount": .string(Money.text(l.amount, l.currency.isEmpty ? job.currency : l.currency, digits: CurrencyDigits.minor(l.currency.isEmpty ? job.currency : l.currency))),
+                    Label(shop.words.callIt(Shop.bnplHeldKey(l.heldFor) ?? "bnpl.unapplied_line", [
+                        "service": .string(l.service), "amount": .string(Shop.bnplPaidText(l.amount, l.currency)),
+                        "project": .string(job.project.isEmpty ? job.reference : job.project),
                     ]), systemImage: "exclamationmark.triangle.fill")
                     .font(TypeScale.body(weight: .semibold))
                     .foregroundStyle(Khayt.late)
