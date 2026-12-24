@@ -292,7 +292,7 @@ struct RelayedSendClaimTests {
         #expect(body["id"] == .string("s.abc") && seen?.timeoutInterval == 15)
         #expect(CloudPrinterCommands.word.count == 8)
         let src = try #require(try SendPathsAreCheckedTests.sources().first { $0.name == "CloudPrinterCommands.swift" }?.text)
-        #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek)"))
+        #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek, held: held)"))
         #expect(!src.contains("ShopEventPublisher.send("), "an answer without its id can hide another computer's")
     }
 
@@ -334,6 +334,34 @@ struct RelayedSendClaimTests {
             await mac.run(Self.stop(3, "c3"), on: cloud)
             #expect(Self.told(cloud, "c3") == ["IDLE"] && mac.stops == ["other.gcode"])
         }
+    }
+
+    /// The desktop's case (test/cloud-printer-relay.test.js): tapped 40 s ago, tried on the
+    /// shop's Wi-Fi, in the cloud for 2 s. From the tap it was said after 5 s, before the
+    /// computer beside the printer had asked.
+    @Test("a held refusal counts from when the cloud got the send, not from the tap")
+    func heldFromTheCloud() async throws {
+        try await Self.shops(["one"]) { macs, cloud, file in
+            let mac = macs[0]
+            mac.unseen(ever: false)
+            for (tap, got, from) in [(40.0, 2.0 as Double?, 2.0), (10, nil, 10)] {
+                var late = CloudPrinterCommands.Command(id: "h\(Int(tap))", machineId: "PM1", action: .send(
+                    body: T.body(start: .bool(true), file: file),
+                    at: Date().addingTimeInterval(-tap), computer: Shop.linkedComputerId()), role: "owner", account: "acct-1")
+                late.said = Date().addingTimeInterval(-tap)
+                late.received = got.map { Date().addingTimeInterval(-$0) }
+                mac.held = []
+                await mac.run(late, on: cloud)
+                let wait = try #require(mac.held.first) / .seconds(1)
+                #expect(wait <= 20 - from && wait > 16 - from, "\(tap): \(wait)")
+            }
+            #expect(cloud.posts.isEmpty)
+        }
+        // The server's stamp is read off the row; without one there is none.
+        typealias C = CloudPrinterCommandsTests
+        let read = CloudPrinterCommands.commands([try C.event("c1", ago: 40, receivedAgo: 2), try C.event("c2", ago: 10)],
+                                                 dek: C.dek, now: C.now, handled: [])
+        #expect(read.map { $0.heldFrom.map { C.now.timeIntervalSince($0).rounded() } } == [2, 10])
     }
 
     @Test("a Stop that failed at a Mac that has not heard the printer lately is held; a file list is left to the other")

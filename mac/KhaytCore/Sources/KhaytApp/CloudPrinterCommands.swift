@@ -139,10 +139,12 @@ final class CloudPrinterCommands {
         /// (`lateControl`). A Resume: the OLDEST of its stamps. A Stop: when the server
         /// received it, if it says, so a phone whose clock is slow can still stop a print.
         var said: Date?
+        /// When the cloud got it, by the server's stamp.
+        var received: Date?
         /// Its row in the cloud: which of two relayed commands was said first.
         var order: Int?
         /// For comparing what was read, apart from when.
-        var withoutSaid: Command { var c = self; c.said = nil; c.order = nil; return c }
+        var withoutSaid: Command { var c = self; c.said = nil; c.order = nil; c.received = nil; return c }
 
         init(id: String, machineId: String, action: Action, role: String = "owner", account: String = "") {
             self.id = id; self.machineId = machineId; self.action = action; self.role = role; self.account = account
@@ -151,8 +153,11 @@ final class CloudPrinterCommands {
             self.init(id: id, machineId: machineId, action: .control(verb), role: role, account: account)
         }
 
-        /// When it was said, for how long its answer may be held.
-        var saidFirst: Date? {
+        /// From when a held answer is counted: when it reached the cloud, not the tap. A phone
+        /// tries the shop's Wi-Fi first and can hand a send over long after it, and the computer
+        /// beside the printer sees it only from then on. No readable stamp: from the tap.
+        var heldFrom: Date? {
+            if let received { return received }
             if case .send(_, let at, _) = action { return said ?? at }
             return said
         }
@@ -365,6 +370,7 @@ final class CloudPrinterCommands {
             var command = Command(id: id, machineId: machineId, action: action, role: role, account: by.account ?? "")
             command.order = event.id.flatMap { Int($0) }
             let received = event.receivedAt.flatMap { Calendar.instant($0) }
+            command.received = received
             let phone = [Calendar.instant(event.at), Calendar.instant(said)].compactMap { $0 }
             if case .control(.cancel) = action, let received {
                 command.said = received
@@ -575,7 +581,7 @@ final class CloudPrinterCommands {
             case .now: break
             case .never: return
             case .later:
-                let ago = command.saidFirst.map { now.timeIntervalSince($0) + (ContinuousClock.now - began) / .seconds(1) }
+                let ago = command.heldFrom.map { now.timeIntervalSince($0) + (ContinuousClock.now - began) / .seconds(1) }
                 guard await held(.seconds(RelayQuiet.failureWait(saidAgo: ago))) else { return }
             }
         }
