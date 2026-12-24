@@ -2354,11 +2354,12 @@ function openDuplicateNumbers() {
         note.number = m.number;
       } catch (e) {
         if (/^out$/.test(String(e && e.message))) { toast(t('dupnum.cn_out'), 'warning'); return; }
+        if (e && e.message === 'counter') { toast(t('cn.counter_stuck'), 'error', 9000); return; }
         toast(t('num.alloc_failed'), 'error', 9000); return;
       }
     } else {
       r = Rev.renumberCreditNote(order, btn.dataset.note, settings, printLog);
-      if (!r.ok) { toast(t('dupnum.cn_out'), 'warning'); return; }
+      if (!r.ok) { toast(t(r.refused === 'counter' ? 'cn.counter_stuck' : 'dupnum.cn_out'), 'warning'); return; }
     }
     saveAll();
     overlay.remove();
@@ -6054,7 +6055,7 @@ function renderTelemetrySettings() {
       });
       if (tmNow.usageOptIn) sample.usage = Scrub.buildUsageEvent({
         feature: 'quote_created', count: 1, mode: settings.mode, businessType: settings.businessType,
-        vatEnabled: !!settings.enableVat, zatcaEnabled: !!settings.zatcaEnabled,
+        vatEnabled: KhaytSettingsEdit.vatShown(settings).on, zatcaEnabled: !!settings.zatcaEnabled,
         onlineEnabled: !!settings.onlineEnabled, lanEnabled: !!(settings.lanApi || {}).enabled,
         sessions: 1, appVersion: (window.KHAYT_VERSION || ''),
         locale: (typeof i18n !== 'undefined' ? i18n.current : 'en'), channel: settings.betaUpdates ? 'beta' : 'stable',
@@ -6374,6 +6375,12 @@ const TAX_COUNTRY_NAMES = {
  */
 function syncTaxControls() {
   const profile = KhaytTax.profileFromSettings(settings);
+  const bills = $('#vatBillsLine');
+  if (bills) {
+    const v = KhaytSettingsEdit.vatShown(settings);
+    bills.textContent = v.line ? t(v.line === 'carry' ? 'set.vat_bills_carry' : 'set.vat_bills_none', { n: v.percent }) : '';
+    bills.hidden = !v.line;
+  }
   const sel = $('#set_taxCountry');
   if (sel && !sel.options.length) {
     const codes = Object.keys(KhaytTax.PRESETS).sort((a, b) =>
@@ -6429,8 +6436,10 @@ function loadSettingsIntoForm() {
   $('#set_autoBackup').checked  = settings.autoBackup !== false;
   renderPrintLibLocation();
   if ($('#set_coachTips')) $('#set_coachTips').checked = settings.coachTips !== false;
-  $('#set_enableVat').checked   = !!settings.enableVat;
-  $('#set_vatRate').value       = settings.vatRate ?? 15;
+  // What the bills do, not the switch alone (lib/settings-edit.js vatShown).
+  const vatNow = KhaytSettingsEdit.vatShown(settings);
+  $('#set_enableVat').checked   = vatNow.on;
+  $('#set_vatRate').value       = vatNow.rate;
   $('#set_quotePrefix').value   = settings.quotePrefix || 'QUO';
   $('#set_useIcloud').checked   = !!settings.useIcloud;
   $('#set_invAccent').value     = safeCssColor(settings.invAccentColor, '#5E2E14');
@@ -7026,23 +7035,22 @@ function saveSettingsFromForm() {
   refreshCurrencyLabels();
   if (typeof renderBuild === 'function') renderBuild();
   if (typeof applyCoachTips === 'function') applyCoachTips(document);
+  syncTaxControls();
   toast(t('set.saved'), 'success');
   askVatRegisteredIfNowSaudi(currencyBefore);
 }
 
 /**
  * A shop that switches its currency to SAR later is asked what setup asks a Saudi shop (#2958
- * read, D4c): is it VAT-registered? Yes turns on VAT (15% unless a rate is set) and ZATCA
- * invoices together; No changes nothing. Asked only on the switch, and only while ZATCA is off.
+ * read, D4c): is it VAT-registered? Yes writes Saudi Arabia's 15% VAT and turns
+ * on ZATCA invoices together (lib/settings-edit.js saudiVat); No changes nothing. Asked only on the switch, and only while ZATCA is off.
  */
 async function askVatRegisteredIfNowSaudi(currencyBefore) {
   if (currencyBefore === 'SAR' || settings.currency !== 'SAR' || settings.enableZatca) return;
   if (typeof confirmModal !== 'function') return;
   const yes = await confirmModal(t('set.vat_registered_q'), { okText: t('set.vat_registered_yes'), cancelText: t('set.vat_registered_no') });
   if (!yes) return;
-  settings.enableVat = true;
-  if (!(+settings.vatRate > 0)) settings.vatRate = 15;
-  settings.enableZatca = true;
+  settings = KhaytSettingsEdit.saudiVat(settings);
   saveAll();
   if (typeof loadSettingsIntoForm === 'function') loadSettingsIntoForm();
   toast(t('set.saved'), 'success');
@@ -7715,7 +7723,7 @@ async function clearAppDataForReset() {
   machMaintLog = []; consumables = []; suppliers = []; purchaseOrders = []; testPrints = [];
   locations = []; operators = []; waitingList = []; waitingListHistory = [];
   timeEntries = []; shiftLogs = []; giftCards = []; slicerProfiles = []; envLogs = [];
-  inventory = [];
+  inventory = []; otherLists = {};
   settings = defaultSettings();
   settings.firstRun = true;
   settings.firstRunDone = false;

@@ -84,9 +84,38 @@ function portalPageTurn(order, now, why) {
   const waits = portalWaits();
   const key = (why || 'owed:') + order.id;
   // A start in the future is a clock that was put back.
+  const phone = key === 'owed:' + order.id && KhaytPortalRefresh.owedByPhone(order);
   if (by && by !== self && !(waits.get(key) <= now)) { waits.set(key, now); savePortalWaits(); }
-  return KhaytPortalRefresh.republishTurn({ by, self, named: !!(typeof shopField === 'function' && String(shopField('biz') || '').trim()),
-    seenAt: waits.get(key), now });
+  const named = !!(typeof shopField === 'function' && String(shopField('biz') || '').trim());
+  const same = KhaytPortalRefresh.samePrint(order, KhaytPortalRefresh.shopPrint(typeof settings !== 'undefined' ? settings : null));
+  const mine = KhaytPortalRefresh.republishTurn({ by, self, named, same, seenAt: waits.get(key), now, phone });
+  if (phone && named && same && !mine) lookAfterPhoneWait(waits.get(key) + KhaytPortalRefresh.REPUBLISH_PHONE_WAIT_MS + KhaytPortalRefresh.phoneExtraOf(self) - now);
+  return mine;
+}
+
+/** The look that sends a phone's change once its shorter wait is over: the ordinary one comes every 15 minutes.
+ *  A page seen later starts another when this one has looked. */
+let _phoneLook = null;
+function lookAfterPhoneWait(ms) {
+  if (_phoneLook || typeof setTimeout !== 'function') return;
+  _phoneLook = setTimeout(async () => {
+    // After an ordinary look, never beside it; and not while the cloud has asked Khayt to wait (429).
+    const hold = _portalWatchBusy ? 2000 : _portalWatchNotBefore - Date.now();
+    _phoneLook = null;
+    if (hold > 0) lookAfterPhoneWait(hold); else await checkPortalNow({ force: true });
+  }, Math.max(0, ms) + 2000);
+}
+
+/** Before this computer takes over pages that are another's: what the others did meanwhile. Eight seconds at most;
+ *  a cloud that can't be read changes nothing. */
+const TAKEOVER_PULL_MS = 8000;
+let _takingOver = false;
+async function pullBeforeTakingOver() {
+  const Sync = typeof KhaytCloudSync !== 'undefined' ? KhaytCloudSync : null;
+  if (!Sync || typeof Sync.pullOnce !== 'function' || !Sync.isOn()) return;
+  let over;
+  await Promise.race([Promise.resolve().then(() => Sync.pullOnce()).catch(() => null), new Promise((done) => { over = setTimeout(done, TAKEOVER_PULL_MS); })]);
+  clearTimeout(over);
 }
 
 /** The job page's line: this page wasn't updated, and only publishing it here will (lib/portal-refresh.js republishLeft). */
@@ -94,11 +123,13 @@ function portalPageLeft(order, now) {
   const o = order || {};
   if (o.cloudPublished !== true || o.portalRepublishGaveUp === true) return false;
   const waits = portalWaits();
-  const seen = [o.portalRepublishOwed === true ? waits.get('owed:' + o.id) : undefined,
+  const owedAt = o.portalRepublishOwed === true ? waits.get('owed:' + o.id) : undefined;
+  const seen = [owedAt,
     o.status === 'quote' && o.portalExpiryPublished !== o.quoteExpiresAt ? waits.get('expired:' + o.quoteExpiresAt + ':' + o.id) : undefined];
   const by = (KhaytPortalRefresh.pageBy(o) || {}).id, self = typeof knownComputer === 'function' ? knownComputer() : undefined;
   const named = !!(typeof shopField === 'function' && String(shopField('biz') || '').trim());
-  return seen.some((seenAt) => KhaytPortalRefresh.republishLeft({ by, self, named, seenAt, now: now || Date.now() }));
+  const same = KhaytPortalRefresh.samePrint(o, KhaytPortalRefresh.shopPrint(typeof settings !== 'undefined' ? settings : null));
+  return seen.some((seenAt) => KhaytPortalRefresh.republishLeft({ by, self, named, same, seenAt, now: now || Date.now(), phone: seenAt === owedAt && KhaytPortalRefresh.owedByPhone(o) }));
 }
 
 /** Pages no longer owed (their own computer sent them): the next time one is, its wait starts anew. */
@@ -148,17 +179,27 @@ async function republishExpiredQuotes(today) {
  */
 async function retryOwedRepublishes(now) {
   if (typeof republishPortalIfPublished !== 'function') return 0;
+  if (_takingOver) return 0;   // the merge of the pull below asks again; the pages are read anew after it
   const at = typeof now === 'number' ? now : Date.now();
   const due = (o) => (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.republishDue)
     ? KhaytPortalRefresh.republishDue(o, at) : o.portalRepublishOwed === true;
   // Only those whose wait is over (lib/portal-refresh.js republishDue): a refusing cloud is not asked
   // on every look.
-  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && due(o));
+  const theirs = () => (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && due(o));
+  let owed = theirs();
   endPortalWaits();
   if (owed.length && typeof adoptSelf === 'function') await adoptSelf();   // this computer's id
+  // Another computer's page: its own turn first.
+  owed = owed.filter((o) => portalPageTurn(o, at));
+  const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
+  if (owed.some((o) => { const by = KhaytPortalRefresh.pageBy(o); return !!by && by.id !== self; })) {
+    _takingOver = true;
+    try { await pullBeforeTakingOver(); } finally { _takingOver = false; }
+    endPortalWaits();
+    owed = theirs().filter((o) => portalPageTurn(o, at));   // as the book is now: one sent elsewhere is owed no more
+  }
   let done = 0;
   for (const o of owed) {
-    if (!portalPageTurn(o, at)) continue;   // another computer's page: its own turn first
     if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
     done++;
     // A quote past its last day that went through here is its expiry republish too.

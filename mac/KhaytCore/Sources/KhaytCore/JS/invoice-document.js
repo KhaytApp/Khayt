@@ -398,6 +398,8 @@ function stampInvoiceTax(order, settings, opts) {
     // written later for an invoice already issued (its first credit note, a release after lost
     // settings, a renumber) is that invoice's, and it printed today's words (#3396 review).
     if (opts && opts.newlyIssued === true && !(settings && settings.enableZatca)) st.ownWords = true;
+    // Issued now, under ZATCA, with no VAT charged: a plain "Invoice" for good (zatcaPaper).
+    if (opts && opts.newlyIssued === true && settings && settings.enableZatca && chargesNoTax(settings)) st.untaxed = true;
     order.invoiceTax = st;
     if (order.invoiceTaxHeld) delete order.invoiceTaxHeld;
   } else if (settings && typeof settings === 'object' && settings.settingsLostAt) {
@@ -523,13 +525,55 @@ function issuedSettings(order, settings) {
 }
 
 /**
+ * VAT is off: the switch is off and the shop lists no rate. A rate of 0% is not "off", that sale is still taxed, at
+ * zero: lib/tax.js profileFromSettings leaves such a rate out, and Settings keeps it as the switch on with no rate
+ * listed (lib/settings-edit.js), so both are read here. A rate stored as text ("15") counts, as in lib/tax.js.
+ */
+function chargesNoTax(settings) {
+  const s = settings || {}, rates = s.tax && typeof s.tax === 'object' && Array.isArray(s.tax.rates) ? s.tax.rates : [];
+  const listed = (v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+  return !s.enableVat && !rates.some((r) => r && typeof r === 'object' && listed(r.percent));
+}
+
+/**
+ * Is this paper a ZATCA one: "Simplified tax invoice" or "Tax invoice", with its QR (Dev Hub, Dec 24 2026)? The switch
+ * is on AND VAT is charged. With no VAT it is a plain "Invoice" without the QR. An ISSUED invoice keeps what its paper
+ * said: only one stamped `untaxed` (stampInvoiceTax, invoices issued from this version on) is a plain one; a numbered
+ * one without that mark was printed as a tax invoice and still is. Not issued yet: today's settings.
+ * Two were given out WITHOUT the code and stay so: one first issued with ZATCA off (`ownWords`), and in a book whose
+ * missing switch Khayt filled in (`zatcaAssumed`, sayZatca) a numbered one without a kind.
+ */
+function zatcaPaper(order, settings) {
+  if (!(settings && settings.enableZatca)) return false;
+  const o = order || {}, st = o.invoiceTax && typeof o.invoiceTax === 'object' ? o.invoiceTax : null;
+  const numbered = !!(o.invoiceNumber || o.invoiceNum);
+  if (numbered && settings.zatcaAssumed === true && !o.invoiceType) return false;
+  if (st) return st.untaxed !== true && st.ownWords !== true;
+  return numbered || !chargesNoTax(settings);
+}
+
+/**
+ * A book from before the default changed never stored the ZATCA switch: it is On only when the book charges VAT
+ * (Dev Hub, Dec 25). Written out once, in place, with `zatcaAssumed` beside it, which stays for good: it is what
+ * tells an invoice a Mac gave out without the code. Nothing is written otherwise. Returns whether the switch is on.
+ */
+function sayZatca(settings) {
+  if (!settings || typeof settings !== 'object') return false;
+  if (settings.enableZatca !== undefined && settings.enableZatca !== null) return !!settings.enableZatca;
+  if (settings.settingsLostAt || chargesNoTax(settings)) return false;
+  settings.enableZatca = true;
+  settings.zatcaAssumed = true;
+  return true;
+}
+
+/**
  * What the invoice is called, by the type the ZATCA XML reports for it (#2930 read: the title must
  * never say "Tax invoice" on an invoice reported as simplified). Under ZATCA: 'standard' →
  * doc.tax_invoice, anything else (the stamp, or today's default) → doc.simplified_tax_invoice.
- * Without ZATCA: doc.invoice.
+ * Without ZATCA, or when no VAT is charged (zatcaPaper): doc.invoice.
  */
 function invoiceTitleKeyOf(order, settings) {
-  if (!(settings && settings.enableZatca)) return 'doc.invoice';
+  if (!zatcaPaper(order, settings)) return 'doc.invoice';
   return order && order.invoiceType === 'standard' ? 'doc.tax_invoice' : 'doc.simplified_tax_invoice';
 }
 
@@ -1022,7 +1066,7 @@ function invoiceHtml(order, ctx) {
     qrLabel:    L2("doc.qr_label"),
     // A sentence, not a label — it is set once in the working language and has
     // no second-language twin on the page.
-    legal:      settings.enableZatca
+    legal:      zatcaPaper(order, settings)
                   ? (isAr ? "فاتورة متوافقة مع المرحلة الأولى من هيئة الزكاة والضريبة والجمارك"
                            : "ZATCA Phase 1 compliant invoice with TLV-encoded QR code.")
                   : (isAr ? `صادرة بواسطة Khayt · ${t("inv.generated_by") || "Professional Invoice"}`
@@ -1411,7 +1455,7 @@ function invoiceHtml(order, ctx) {
       </table>
 
       <div class="totals">
-        ${settings.enableZatca && !proforma ? `
+        ${zatcaPaper(order, settings) && !proforma ? `
         <div class="qr-box">
           <div class="qr-svg">${qrSvg || `<div style="font-size:11px;color:#b91c1c;padding:18px 8px;line-height:1.5;">
             <strong>${escapeHtml(t('inv.qr_not_compliant'))}</strong><br>${escapeHtml(qrProblem || t('inv.qr_failed'))}</div>`}</div>
@@ -1539,7 +1583,7 @@ function invoiceHtml(order, ctx) {
            selector: NUMERAL_SELECTOR };
 }
 const api = { invoiceTaxOf, stampInvoiceTax, taxWordsOf, ownTaxLine, ownTaxLineHtml, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, invoicePaidRows, payQrAmount, groupDigits, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
-  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf };
+  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf, zatcaPaper, sayZatca, chargesNoTax };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

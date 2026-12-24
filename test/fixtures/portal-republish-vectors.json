@@ -1,7 +1,59 @@
 {
-  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. `turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `seenAt` when it first saw the page owed. `left`: republishLeft, the same input: the job page says the page wasn't updated and that publishing it here fixes it. `publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone's copy over Wi-Fi keeps the book's own, and is not stamped for it.",
+  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue / republishTurn. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp. `turns`: republishTurn, asked once a page is due: `by` the computer that published it last (null: nobody known), `self` this one, `named` it has a shop name, `same` (samePrint) its shop details are those the page was built from, `seenAt` when it first saw the page owed, `phone` (owedByPhone) the page is owed for a phone's change: 5 minutes, not 15. `prints`: shopPrint, the shop's details a page is built from as two fingerprints (the text they are made of is described in lib/portal-refresh.js). `samePrints`: samePrint. `left`: republishLeft, the same input: the job page says the page wasn't updated and that publishing it here fixes it. `publishes`: what publishedBy writes as portalPageBy. `merges`: two copies through Khayt Cloud; carrying it over changes no version and is no conflict. `phones`: a phone's copy over Wi-Fi keeps the book's own, and is not stamped for it.",
   "giveUpAfter": 5,
   "othersWaitMs": 900000,
+  "phoneWaitMs": 300000,
+  "phoneExtraMs": 180000,
+  "phoneExtraOf": [
+    {
+      "name": "one computer",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "ms": 102191
+    },
+    {
+      "name": "another",
+      "self": "pc-bbbbbbbbbbbbbbbb",
+      "ms": 165887
+    },
+    {
+      "name": "the Mac's kind of id",
+      "self": "mac-0123456789abcdef",
+      "ms": 8610
+    },
+    {
+      "name": "not known",
+      "self": null,
+      "ms": 4227
+    },
+    {
+      "name": "beyond ASCII",
+      "self": "pc-ورشة😀",
+      "ms": 16752
+    }
+  ],
+  "owedByPhone": [
+    {
+      "name": "marked, nothing tried: a phone's",
+      "order": {
+        "portalRepublishOwed": true
+      },
+      "expect": true
+    },
+    {
+      "name": "a publish that failed",
+      "order": {
+        "portalRepublishOwed": true,
+        "portalRepublishTries": 1,
+        "portalRepublishNextAt": 1796464800000
+      },
+      "expect": false
+    },
+    {
+      "name": "nothing owed",
+      "order": {},
+      "expect": false
+    }
+  ],
   "sequences": [
     {
       "name": "no answer: retried after 1 min",
@@ -821,6 +873,558 @@
       "expect": false
     }
   ],
+  "prints": [
+    {
+      "name": "a shop",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "expect": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "spaces around a text, a letter written in two parts, an empty field: the same",
+      "settings": {
+        "bizEn": " Shop ",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5\n",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "addr_fr": ""
+      },
+      "expect": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "another name in one language",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشتي",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "expect": {
+        "shop": "dc363e7a4a2b2af8",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "another address",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "2 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "expect": {
+        "shop": "c72842fe1e58d174",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "no VAT number",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "expect": {
+        "shop": "b9eab826baa90620",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "other pickup hours",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "10 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "expect": {
+        "shop": "e670b69933de422f",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "another currency",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "KWD",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "expect": {
+        "shop": "a25c5a5f88afad51",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "tax on top",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "expect": {
+        "shop": "4a4d8b7d2a214843",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "no tax",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": []
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        }
+      },
+      "expect": {
+        "shop": "7b0e0c971e9b79a9",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "the same tax in an older book's fields",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "expect": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "what is on no page: printers, theme, the switch beside the listed rate",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "theme": "dark",
+        "enableVat": false
+      },
+      "expect": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "another pay link",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/2"
+        }
+      },
+      "expect": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "59da4601bad6d8ab"
+      }
+    },
+    {
+      "name": "an accent in one part",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "biz_fr": "Café"
+      },
+      "expect": {
+        "shop": "77c64c2a51d7957c",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "the same accent in two",
+      "settings": {
+        "bizEn": "Shop",
+        "bizAr": "ورشة",
+        "addrEn": "1 Street",
+        "vat": "300000000000003",
+        "pickupHours": "9 to 5",
+        "pickupMapUrl": "https://m.example/1",
+        "currency": "SAR",
+        "tax": {
+          "country": "SA",
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        },
+        "cloud": {
+          "lastPayUrl": "https://pay.example/1"
+        },
+        "biz_fr": "Café"
+      },
+      "expect": {
+        "shop": "77c64c2a51d7957c",
+        "pay": "56da4148bbd6da3e"
+      }
+    },
+    {
+      "name": "nothing set",
+      "settings": {},
+      "expect": {
+        "shop": "2130d71b16e75a59",
+        "pay": "811c9dc501234567"
+      }
+    }
+  ],
+  "samePrints": [
+    {
+      "name": "the same details",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "2026-12-05T10:00:00.000Z",
+          "shop": "e1a82a773008e8f9",
+          "pay": "56da4148bbd6da3e"
+        }
+      },
+      "print": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
+      },
+      "expect": true
+    },
+    {
+      "name": "other details",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "2026-12-05T10:00:00.000Z",
+          "shop": "e1a82a773008e8f9",
+          "pay": "56da4148bbd6da3e"
+        }
+      },
+      "print": {
+        "shop": "b9eab826baa90620",
+        "pay": "56da4148bbd6da3e"
+      },
+      "expect": false
+    },
+    {
+      "name": "another pay link",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "2026-12-05T10:00:00.000Z",
+          "shop": "e1a82a773008e8f9",
+          "pay": "56da4148bbd6da3e"
+        }
+      },
+      "print": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "59da4601bad6d8ab"
+      },
+      "expect": false
+    },
+    {
+      "name": "another pay link, and the job has its own",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "2026-12-05T10:00:00.000Z",
+          "shop": "e1a82a773008e8f9",
+          "pay": "56da4148bbd6da3e"
+        },
+        "cloudPayUrl": "https://pay.example/job"
+      },
+      "print": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "59da4601bad6d8ab"
+      },
+      "expect": true
+    },
+    {
+      "name": "a page of an older version, without fingerprints",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "2026-12-05T10:00:00.000Z"
+        }
+      },
+      "print": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
+      },
+      "expect": false
+    },
+    {
+      "name": "no page mark",
+      "order": {},
+      "print": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
+      },
+      "expect": false
+    },
+    {
+      "name": "a fingerprint that is none",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "2026-12-05T10:00:00.000Z",
+          "shop": true,
+          "pay": true
+        }
+      },
+      "print": {
+        "shop": true,
+        "pay": true
+      },
+      "expect": false
+    }
+  ],
   "turns": [
     {
       "name": "nobody known, as on every page before this: at once",
@@ -863,6 +1467,7 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": true,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796464800000,
       "expect": false
@@ -872,6 +1477,7 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": true,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796465699999,
       "expect": false
@@ -881,6 +1487,7 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": true,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796465700000,
       "expect": true
@@ -890,6 +1497,7 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": false,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796500800000,
       "expect": false
@@ -899,9 +1507,63 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": null,
       "named": true,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796464800000,
       "expect": false
+    },
+    {
+      "name": "a phone's change: a millisecond before 5 minutes and this computer's extra",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "same": true,
+      "seenAt": 1796464800000,
+      "now": 1796465202190,
+      "phone": true,
+      "expect": false
+    },
+    {
+      "name": "a phone's change: 5 minutes and this computer's extra: sent",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "same": true,
+      "seenAt": 1796464800000,
+      "now": 1796465202191,
+      "phone": true,
+      "expect": true
+    },
+    {
+      "name": "another computer's page, built from other shop details: never",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "same": false,
+      "seenAt": 1796464800000,
+      "now": 1796500800000,
+      "expect": false
+    },
+    {
+      "name": "the same for a phone's change",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "same": false,
+      "seenAt": 1796464800000,
+      "now": 1796500800000,
+      "phone": true,
+      "expect": false
+    },
+    {
+      "name": "its own page, its details changed since: at once",
+      "by": "pc-aaaaaaaaaaaaaaaa",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "same": false,
+      "seenAt": null,
+      "now": 1796464800000,
+      "expect": true
     }
   ],
   "left": [
@@ -910,6 +1572,7 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": false,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796465700000,
       "expect": true
@@ -919,6 +1582,7 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": false,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796465699999,
       "expect": false
@@ -928,6 +1592,7 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": false,
+      "same": true,
       "seenAt": null,
       "now": 1796464800000,
       "expect": false
@@ -937,6 +1602,7 @@
       "by": "pc-bbbbbbbbbbbbbbbb",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": true,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796468400000,
       "expect": false
@@ -946,6 +1612,7 @@
       "by": "pc-aaaaaaaaaaaaaaaa",
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": false,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796468400000,
       "expect": false
@@ -955,9 +1622,53 @@
       "by": null,
       "self": "pc-aaaaaaaaaaaaaaaa",
       "named": false,
+      "same": true,
       "seenAt": 1796464800000,
       "now": 1796468400000,
       "expect": false
+    },
+    {
+      "name": "a phone's change and no shop name: others may still send it",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "same": true,
+      "seenAt": 1796464800000,
+      "now": 1796465279999,
+      "phone": true,
+      "expect": false
+    },
+    {
+      "name": "a phone's change and no shop name, after 8 minutes: the shop is told",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": false,
+      "same": true,
+      "seenAt": 1796464800000,
+      "now": 1796465280000,
+      "phone": true,
+      "expect": true
+    },
+    {
+      "name": "other shop details here, after 15 min: the shop is told",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "same": false,
+      "seenAt": 1796464800000,
+      "now": 1796465700000,
+      "expect": true
+    },
+    {
+      "name": "other shop details here, a phone's change, after 8 minutes: the shop is told",
+      "by": "pc-bbbbbbbbbbbbbbbb",
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "named": true,
+      "same": false,
+      "seenAt": 1796464800000,
+      "now": 1796465280000,
+      "phone": true,
+      "expect": true
     }
   ],
   "publishes": [
@@ -1026,6 +1737,27 @@
       "expect": {
         "id": "pc-aaaaaaaaaaaaaaaa",
         "at": "2026-12-05T10:00:00.000Z"
+      }
+    },
+    {
+      "name": "with the shop's details",
+      "order": {
+        "portalPageBy": {
+          "id": "pc-bbbbbbbbbbbbbbbb",
+          "at": "2026-12-05T10:00:00.000Z"
+        }
+      },
+      "self": "pc-aaaaaaaaaaaaaaaa",
+      "now": 1796464860000,
+      "print": {
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
+      },
+      "expect": {
+        "id": "pc-aaaaaaaaaaaaaaaa",
+        "at": "2026-12-05T10:01:00.000Z",
+        "shop": "e1a82a773008e8f9",
+        "pay": "56da4148bbd6da3e"
       }
     },
     {

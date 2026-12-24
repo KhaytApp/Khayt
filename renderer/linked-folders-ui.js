@@ -10,8 +10,9 @@
  * restored or synced from another computer can never point the app at a folder of its choosing.
  * The renderer asks (`linkedState`) and never tells.
  *
- * Unlinking takes the folder's models out of the library and forgets the folder here; the files
- * themselves are never touched. Figma frames 316:151 (card), 316:190 (link answers), 316:215
+ * Unlinking takes the folder's models out of the library and forgets the folder here; in a shop
+ * that syncs they are only hidden on this computer, for another may use them (lib `unlinked`).
+ * The files themselves are never touched. Figma frames 316:151 (card), 316:190 (link answers), 316:215
  * (scan), 316:239 (tile); Arabic 317:164/202/226/249.
  */
 (function (global) {
@@ -100,9 +101,64 @@
 
   // ── The card ──────────────────────────────────────────────────────────────
 
-  const recordsUnder = (folder) => (typeof printFiles !== 'undefined' && Array.isArray(printFiles) ? printFiles : [])
+  // Linked models this computer doesn't show, in a shop that syncs (lib/linked-folders.js `hide`): in the book, not
+  // in this library. Main says which computer this is a moment after the start; until then nothing is hidden.
+  const meId = () => (state.computer && state.computer.id) || '';
+  const hiddenRows = () => ((typeof settings !== 'undefined' && settings && settings.printLibrary) || {}).forgottenHere;
+  const hiddenList = () => (LF() && meId() ? LF().hiddenHere(hiddenRows(), meId()) : []);
+  let asking = false;
+  function askWho(all) {
+    if (asking || meId() || !((Array.isArray(hiddenRows()) && hiddenRows().length) || all.some((r) => r && r.externalPath))) return;
+    asking = true;
+    refresh().then(() => { if (hiddenList().length && typeof renderPrintFiles === 'function') renderPrintFiles(); }).catch(() => {});
+  }
+  /** The records this computer's library shows. The same list when nothing is hidden. */
+  function shown(list) {
+    const all = Array.isArray(list) ? list : [];
+    askWho(all);
+    const h = hiddenList();
+    if (!h.length) return all;
+    const gone = new Set(h);
+    return all.filter((r) => !(r && gone.has(r.id)));
+  }
+  /** Delete only hides this one: the shop syncs. "Show again" at the end of the library, or linking its folder, undoes it. */
+  const canHide = (rec) => !!(rec && (rec.externalPath || rec.archiveMember) && LF() && meId()
+    && LF().syncs(typeof settings !== 'undefined' && settings ? settings.cloud : null));
+  const writeHidden = (rows) => { settings.printLibrary = Object.assign({}, settings.printLibrary, { forgottenHere: rows }); };
+  function hide(list) {
+    writeHidden(LF().hide(hiddenRows(), list, meId()));
+    if (typeof saveAll === 'function') saveAll();
+  }
+  /** Everything hidden here shows again, or only `some`. */
+  function showHidden(some) {
+    if (!hiddenList().length) return;
+    writeHidden(LF().showAll(hiddenRows(), meId(), some));
+    if (typeof saveAll === 'function') saveAll();
+    if (typeof renderPrintFiles === 'function') renderPrintFiles();
+  }
+  /** The line at the end of the library: how many models of the book this computer doesn't show. */
+  function hiddenLineHtml() {
+    const h = new Set(hiddenList());
+    const n = h.size && typeof printFiles !== 'undefined' && Array.isArray(printFiles) ? printFiles.filter((r) => r && h.has(r.id)).length : 0;
+    if (!n) return '';
+    return String(html`<div class="lf-hidden-line"><span>${tr('plib.hidden_here', { n: count(n) })}</span>
+      <button type="button" class="btn ghost small" data-act="pf-show-hidden">${tr('plib.hidden_show')}</button></div>`);
+  }
+  /** A folder linked here again shows its models again: under its own path, or another computer's found in it. */
+  function showAgain(folder) {
+    if (!hiddenList().length || !LF()) return;
+    const recs = (typeof printFiles !== 'undefined' && Array.isArray(printFiles) ? printFiles : []).filter(Boolean)
+      .flatMap((r) => [{ id: r.id, path: r.externalPath }, { id: r.id, path: state.located && state.located[r.id] }]);
+    const next = LF().showAgain(hiddenRows(), recs, folder, platform(), meId());
+    if (LF().hiddenHere(next, meId()).length === hiddenList().length) return;
+    writeHidden(next);
+    if (typeof saveAll === 'function') saveAll();
+    if (typeof renderPrintFiles === 'function') renderPrintFiles();
+  }
+
+  const recordsUnder = (folder) => shown(typeof printFiles !== 'undefined' ? printFiles : [])
     .filter((r) => r && typeof r.externalPath === 'string' && LF() && LF().under(r.externalPath, folder, platform()));
-  const locatedUnder = (folder) => Object.values(state.located || {})
+  const locatedUnder = (folder) => Object.entries(state.located || {}).filter(([id]) => !hiddenList().includes(id)).map(([, p]) => p)
     .filter((p) => typeof p === 'string' && LF() && LF().under(p, folder, platform())).length;
   const firstOtherLabel = () => {
     const mineId = state.computer && state.computer.id;
@@ -213,7 +269,10 @@
     if (!own.some((p) => same(p, pick.path))) writeOwn(own.concat([pick.path]));
     note = { kind: 'ok', text: tr('plib.linked_ok') };
     await renderCard();
+    showAgain(pick.path);
     await scan([pick.path]);
+    await refresh();         // another computer's records found in it are known now
+    showAgain(pick.path);
   }
 
   /** An entry this computer wrote before but never confirmed here: picked again, it is read. */
@@ -237,24 +296,33 @@
   }
 
   function unlink(folder) {
-    const recs = recordsUnder(folder);
+    // Read when it's done: the shop may have signed in while the question stood there.
+    const now = () => {
+      const all = (typeof printFiles !== 'undefined' && Array.isArray(printFiles) ? printFiles : []).filter(Boolean);
+      const found = all.filter((r) => state.located && state.located[r.id]).map((r) => ({ id: r.id, path: state.located[r.id], found: true }));
+      return LF().unlinked(all.map((r) => ({ id: r.id, path: r.externalPath })).concat(found), folder, platform(),
+        typeof settings !== 'undefined' && settings ? settings.cloud : null, hiddenList(), ownPaths().filter((p) => !same(p, folder) && confirmedHere(p)));
+    };
     const go = async () => {
-      const ids = new Set(recs.map((r) => r.id));
+      const { leave, hide: away } = now();
+      if (away.length) writeHidden(LF().hide(hiddenRows(), away, meId()));
+      const ids = new Set(leave);
       if (ids.size && typeof printFiles !== 'undefined' && Array.isArray(printFiles)) {
         // Out of the library only: the records go, the files stay where they are.
         printFiles = printFiles.filter((r) => !(r && ids.has(r.id)));
       }
       writeOwn(ownPaths().filter((p) => !same(p, folder)));
       try { await hub().linkedForget(folder); } catch (_) { /* forgotten at the next start */ }
-      note = { kind: 'ok', text: tr('plib.linked_unlinked', { n: String(ids.size) }) };
+      note = { kind: 'ok', text: away.length ? tr('plib.linked_unlinked_stay', { n: String(away.length) }) : tr('plib.linked_unlinked', { n: String(ids.size) }) };
       if (typeof renderPrintFiles === 'function') renderPrintFiles();
       await renderCard();
     };
     if (scanning) { note = { kind: 'bad', text: tr('plib.linked_unlink_busy') }; draw(); return; }
     if (typeof openFormModal !== 'function') { go(); return; }
+    const ask = now();
     openFormModal({
       title: tr('plib.linked_unlink'), sizeLg: false, saveLabel: tr('plib.linked_unlink'),
-      bodyHtml: String(html`<p>${tr('plib.linked_unlink_ask', { path: folder, n: String(recs.length) })}</p>`),
+      bodyHtml: String(html`<p>${tr(ask.hide.length ? 'plib.linked_unlink_ask_stay' : 'plib.linked_unlink_ask', { path: folder, n: String(ask.hide.length || ask.leave.length) })}</p>`),
       async onSave() { await go(); },
     });
   }
@@ -663,7 +731,7 @@
   }
   if (typeof document !== 'undefined') document.addEventListener('click', onClick);
 
-  const pub = { renderCard, refresh, isHere, pathHere, whereLines, badgeHtml, recordFor, cardHtml, link, confirmEntry, unlink, scan,
+  const pub = { renderCard, refresh, shown, canHide, hide, showHidden, hiddenLineHtml, isHere, pathHere, whereLines, badgeHtml, recordFor, cardHtml, link, confirmEntry, unlink, scan,
     openSort, sortPreview, sortSheetHtml, applySort, applyRefusal, sortPictures, sortDoneLine, counted, _setState: (s) => { state = s; }, _setNote: (n) => { note = n; }, _setScanning: (s) => { scanning = s; } };
   global.KhaytLinkedUI = pub;
   if (typeof module !== 'undefined' && module.exports) module.exports = pub;

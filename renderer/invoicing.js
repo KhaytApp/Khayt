@@ -1203,7 +1203,7 @@ async function submitOrderToZatca(orderId, { manual = false, silent = false } = 
   // `orderEligibleForZatcaSubmit` is the same two conditions, named — and the
   // named one is what the tests exercise. The messages stay separate so a shop
   // is told which of the two stopped it.
-  if (!ZatcaSubmit().orderEligibleForZatcaSubmit(order)) {
+  if (!ZatcaSubmit().orderEligibleForZatcaSubmit(order, settings)) {
     return { ok: false, error: 'Order must be completed before ZATCA submission' };
   }
   if (order.zatcaSubmission?.status === 'accepted' && !manual) {
@@ -1373,7 +1373,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // to say what is missing, and the shop needs telling before it hands the
   // document over — not by noticing grey text on a PDF.
   let qrProblem = null;
-  if (S.enableZatca && !proforma && window.hubAPI?.generateQR) {
+  if (InvoiceDocument().zatcaPaper(order, S) && !proforma && window.hubAPI?.generateQR) {
     // A QR missing a required tag SCANS and is invalid, which is worse than an
     // empty box: a code that reads invites no question. Refuse to draw one.
     // The shared rule (lib/zatca-qr.js invoiceQr): riyals at the rate stored on the job, refused without
@@ -1939,9 +1939,10 @@ function creditNoteStale(order, seenRoom) {
 function creditNoteRefusal(out, order) {
   if (out.error === 'changed') return t('cn.room_changed', { amount: fmtOrderPrice(out.room, order) });
   if (out.error === 'voided') return t('inv.already_voided');
+  if (out.error === 'counter') return t('cn.counter_stuck');
   return t(out.error === 'no_amount' ? 'cn.no_amount' : 'cn.nothing_left');
 }
-const CN_MAIN_REFUSALS = ['changed', 'voided', 'not_found', 'nothing_to_credit'];
+const CN_MAIN_REFUSALS = ['changed', 'voided', 'not_found', 'nothing_to_credit', 'counter'];
 
 /**
  * A credit-note number taken for a note then refused, given back (#3317 follow-up: the sequence stays
@@ -2020,6 +2021,7 @@ async function generateCreditNote(order, creditAmount, reason, { full = false, s
   } else if (canIssue) {
     const before = { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext };
     cnNumber = R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []);
+    if (cnNumber === null) { toast(creditNoteRefusal({ error: 'counter' }, order), 'warning', 9000); return; }
     taken = { number: cnNumber, before, after: { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext } };
   }
   // AFTER THE NUMBER (#3317 review MED): the allocation awaits main, and a change can reach this window
@@ -2098,9 +2100,15 @@ async function renderCreditNotePaper(order, note, { R, S, taxProfile, digits, is
  * with the Mac and the phone. → the note, or null (said) when it could not be numbered.
  */
 async function prepareCreditNotePaper(orderId, noteId) {
-  const order = printLog.find((o) => o && String(o.id) === String(orderId));
-  const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === String(noteId));
-  if (!note) return null;
+  // THE NOTE AS THE BOOK HOLDS IT, read again after every wait: a sync puts another object in its place.
+  const live = () => {
+    const o = printLog.find((x) => x && String(x.id) === String(orderId));
+    const n = o && (o.creditNotes || []).find((x) => x && String(x.id) === String(noteId));
+    return n ? { order: o, note: n } : null;
+  };
+  const got = live();
+  if (!got) return null;
+  let { order, note } = got;
   const R = Reversal();
   const S = InvoiceDocument().issuedSettings(order, settings);
   const linkedClient = order.clientId ? clients.find((c) => c.id === order.clientId) : null;
@@ -2110,6 +2118,7 @@ async function prepareCreditNotePaper(orderId, noteId) {
   // the paper says and its VAT, in main's write with the number, as a new note is stamped at issue.
   const unnumbered = !(typeof note.number === 'string' && note.number);
   if (note.carried === true && (unnumbered || !note.issuedAt)) {
+    let why = '';
     const now = new Date().toISOString();
     if (typeof hasMainNumbers === 'function' && hasMainNumbers()) {
       try {
@@ -2117,11 +2126,20 @@ async function prepareCreditNotePaper(orderId, noteId) {
         const r = await numbersFromMain({ op: 'ensureCreditNote', orderId: order.id, noteId: note.id, issued, tax: taxProfile });
         if (!r || !r.number || r.number === R.creditNoteNumber(order, {})) throw new Error('no_number');
         // The note as main saved it: the window keeps what is on disk.
-        if (r.note && typeof r.note === 'object') Object.assign(note, r.note);
-        else note.number = r.number;
-      } catch (_) { toast(t('num.alloc_failed'), 'error', 9000); return null; }
+        const now = live();
+        if (now) Object.assign(now.note, r.note && typeof r.note === 'object' ? r.note : { number: r.number });
+      } catch (e) { why = e && e.result && e.result.error === 'counter' ? 'cn.counter_stuck' : 'cn.not_numbered'; }
+      // Whatever came of it, the note is read once more: another computer may have numbered it meanwhile. It
+      // prints with its own number or not at all, never as CN-<job id> (lib/invoice-reversal.js paperNumber).
+      const now = live();
+      if (!now) { toast(t('cn.gone'), 'warning', 9000); return null; }
+      ({ order, note } = now);
+      if (!R.paperNumber(order, note)) { toast(t(why || 'cn.not_numbered'), 'error', 9000); return null; }
     } else {
-      R.ensureCreditNoteNumber(order, note, settings, printLog, new Date().getFullYear());
+      if (!R.ensureCreditNoteNumber(order, note, settings, printLog, new Date().getFullYear())) {
+        toast(t('cn.counter_stuck'), 'error', 9000);
+        return null;
+      }
       R.freezeCarriedNote(order, note, { issued, tax: taxProfile, settings, now });
       saveAll();
     }
@@ -2129,7 +2147,7 @@ async function prepareCreditNotePaper(orderId, noteId) {
   await renderCreditNotePaper(order, note, {
     R, S, taxProfile, digits: creditNoteDigits(order), issued, reprint: true,
   });
-  return { order, note };
+  return live() || { order, note };
 }
 
 /** "Print again": the note as issued, on paper. */

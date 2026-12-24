@@ -26,7 +26,7 @@ const own = (o) => (!o ? {} : o.assign.length > o.slots.length
   ? { mergeToSlots: true, spoolStrict: true, spoolMerge: { map: o.assign, reps: o.slots.map((_, t) => o.assign.indexOf(t)) } } : { slotMap: o.assign });
 
 test('the shared file is the one agreed with bedready.io, byte for byte', () => {
-  assert.equal(createHash('sha256').update(fs.readFileSync(FILE)).digest('hex'), '2e875e3c64591fb6d7fb4435689dea92ea0c8edcf9f840a432e2e8af2ae8fc2a');
+  assert.equal(createHash('sha256').update(fs.readFileSync(FILE)).digest('hex'), 'a92601cc767ccc9d86a3c8017df29289e11e2622a356c96ee1857883504fa644');
 });
 
 // Khayt merges filaments only when a file has more than the printer takes. For a printer with one slot it does,

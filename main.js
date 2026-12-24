@@ -199,6 +199,7 @@ const moonrakerHistory = require('./lib/moonraker-history');
 // same machines. Two readings of the same JSON would be two opinions about
 // whether a shop's print is nearly done.
 const moonraker = require('./lib/moonraker');
+const filamentSensors = require('./lib/filament-sensors');
 /**
  * Which filament sensors each Klipper machine publishes, by machine id.
  *
@@ -2905,8 +2906,8 @@ ipcMain.handle('hub:load-store', async (event) => {
     // Remember which schema wrote this file, so a save cannot truncate a newer store.
     _diskStoreVersion = (rec.data && typeof rec.data.version === 'number') ? rec.data.version : null;
     // Insurance against THIS build's own migrations being wrong. Taken from
-    // rec.data — the raw bytes just read — because the normalize step below is an
-    // allowlist, and losing an unrecognised collection is one of the things being
+    // rec.data — the raw bytes just read — because the normalize step below drops
+    // what it cannot read, and losing that is one of the things being
     // insured against. Best-effort: a shop must still be able to open its app if
     // the backups directory is unwritable, so a failure here is logged, not fatal.
     try { writePreUpgradeBackup(rec.data, _diskStoreVersion); }
@@ -3554,9 +3555,9 @@ ipcMain.handle('hub:mint-api-token', async (_e, { label, scopes } = {}) => {
 });
 
 // Set at load time from the store actually on disk. A store written by a NEWER Khayt
-// contains collections this build does not know about, and normalizeStoreSnapshot is an
-// allowlist — it drops them. Loading such a store and saving once would therefore delete
-// that version's data permanently, with only a console warning. Refuse instead.
+// may hold what this build does not know about. A list it added is carried along
+// (lib/store-validate.js isUnknownList); anything else it added at the top of the book is dropped on
+// load, so saving once would delete that version's data permanently. Refuse instead.
 let _diskStoreVersion = null;
 
 /**
@@ -7924,6 +7925,12 @@ async function fetchPrinterStatus(machine, want) {
     if (!found || (!found.watched && Date.now() >= found.retryAt)) {
       try {
         found = { watched: moonraker.discover(await get('/printer/objects/list')) };
+        // Which head each sensor watches, in the printer's own words, once.
+        // Without it the sensors' names decide, as before.
+        if (filamentSensors.needsHeads(found.watched.sensors, found.watched.heads)) {
+          try { found.watched.sensorHeads = filamentSensors.sensorHeads(await get(filamentSensors.HEADS_PATH), found.watched.sensors); }
+          catch (e) { /* the names decide */ }
+        }
       } catch (e) { found = { watched: null, retryAt: Date.now() + MOONRAKER_DISCOVER_RETRY_MS }; }
       moonrakerSensors.set(machine.id, found);
     }

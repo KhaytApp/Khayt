@@ -1234,7 +1234,12 @@ function editPart(index) {
   setVal('#printProfile',  part.profile || '');
   setVal('#partFileRef',   part.fileRef || '');
   if ($('#partPrintFile')) {
-    $('#partPrintFile').value = part.printFileId || '';
+    const pick = $('#partPrintFile');
+    pick.value = part.printFileId || '';
+    // A model this computer hides is not in the list; the part that names it keeps it.
+    const kept = part.printFileId && pick.value !== part.printFileId && typeof printFiles !== 'undefined'
+      ? (printFiles || []).find((f) => f && f.id === part.printFileId) : null;
+    if (kept) { pick.add(new Option(kept.name || kept.originalName || kept.id, kept.id)); pick.value = kept.id; }
     $('#partPrintFile').dispatchEvent(new Event('change', { bubbles: true }));
     if ($('#partSetup')) $('#partSetup').value = part.setupId || '';
   }

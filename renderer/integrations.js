@@ -1437,9 +1437,11 @@ async function republishMovedPages(before) {
   let marked = false;
   for (const id of moved) {
     const o = printLog.find((x) => x && x.id === id);
-    if (typeof portalPageTurn === 'function' && !portalPageTurn(o, Date.now())) {
+    const by = typeof portalPageTurn === 'function' ? KhaytPortalRefresh.pageBy(o) : null;
+    if (by && by.id !== knownComputer()) {
+      // Marked first: the shorter wait of a phone's change runs from here, and its look is set by the mark.
       if (o.portalRepublishOwed !== true) { o.portalRepublishOwed = true; marked = true; }
-      continue;
+      if (!portalPageTurn(o, Date.now())) continue;
     }
     sent.push(id);
     await republishPortalIfPublished(id, { still: true });
@@ -1486,10 +1488,13 @@ function republishPortalIfPublished(orderId, { still = false } = {}) {
   }
   const c = settings.cloud || {};
   // This computer's page from here on, saved with the change that moved it (lib/portal-refresh.js publishedBy).
-  // `still`: nothing here changed the job, so its own mark stays as it is and nothing is written.
+  // `still`: nothing here changed the job, so its own mark stays as it is and nothing is written, unless the
+  // shop's details have changed since.
   const self = typeof knownComputer === 'function' ? knownComputer() : undefined;
   const by = KhaytPortalRefresh.pageBy(order);
-  if (self && !(still && by && by.id === self)) settle(KhaytPortalRefresh.publishedBy(order, self, Date.now()));
+  const print = KhaytPortalRefresh.shopPrint(settings);
+  const marked = by && by.id === self && order.portalPageBy.shop === print.shop && order.portalPageBy.pay === print.pay;
+  if (self && !(still && marked)) settle(KhaytPortalRefresh.publishedBy(order, self, Date.now(), print));
   return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
@@ -1667,7 +1672,7 @@ async function publishOrderToCloudPortal(orderId) {
   // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
   for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
   const self = typeof adoptSelf === 'function' ? await adoptSelf() : null;   // this computer's page now
-  if (self) Object.assign(order, KhaytPortalRefresh.publishedBy(order, self, Date.now()));
+  if (self) Object.assign(order, KhaytPortalRefresh.publishedBy(order, self, Date.now(), KhaytPortalRefresh.shopPrint(settings)));
   saveAll(); // track so status changes auto-refresh the link
 
   const portalUrl = KhaytPortalOwner.portalUrl(c.url, pubToken);
@@ -1721,7 +1726,7 @@ async function publishOrderToCloudPortal(orderId) {
       });
       modal.querySelector('#cpUnpub')?.addEventListener('click', async () => {
         const u = await window.hubAPI.cloudUnpublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken });
-        if (u.ok) { order.cloudPublished = false; saveAll(); toast(t('cloud.portal_unpublished') || 'Link unpublished', 'success'); }
+        if (u.ok) { order.cloudPublished = false; saveAll(); heldAsItWentDown(pubToken, u.held); toast(t('cloud.portal_unpublished') || 'Link unpublished', 'success'); }
         else toast(t('cloud.unpublish_failed', { error: u.error || '—' }), 'error', 8000);
       });
     },
@@ -1763,8 +1768,10 @@ function applyPortalResponse(order, items, pubToken, opts) {
  * has not seen. Taking a page down also deletes what the customer did on it, so an approval or a payment
  * given since the last look went with it. What is found is taken in as any answer is, and the job stays.
  *
- * → Map of job id to 'approved' | 'paid', the jobs to keep. Empty when there is nothing new, and when the
- * cloud can't be asked or doesn't answer in time: then the delete goes on as it does without internet.
+ * → Map of job id to 'approved' | 'paid' | 'unchecked', the jobs to keep. 'unchecked' (Dev Hub, Dec 25): the
+ * look was tried and failed (too slow, refused, no connection), so every published job stays, page and all:
+ * taking the page down a moment later could delete an answer nobody has seen. Empty when there is nothing new,
+ * and when there is no cloud to ask (signed out, or no page).
  * Seen counts per answer, so a second delete goes through; an approval that moved the job on, and a payment
  * on it, are the delete rule's own matter from then on.
  */
@@ -1785,7 +1792,7 @@ async function answersBeforeDelete(orders) {
     new Promise((done) => { over = setTimeout(() => done(null), ANSWER_WAIT_MS); }),
   ]);
   clearTimeout(slow); clearTimeout(over);
-  if (!lst || !lst.ok) return kept;
+  if (!lst || !lst.ok || !Array.isArray(lst.items)) { for (const a of asked) kept.set(a.id, 'unchecked'); return kept; }
   const ctx = { settings, clients, orders: printLog, today: localDateStr() };
   const mayMove = typeof operatorCan !== 'function' || operatorCan('orders', 'edit');
   for (const a of asked) {
@@ -1807,10 +1814,17 @@ async function answersBeforeDelete(orders) {
   }
   return kept;
 }
-/** What the shop is told about jobs that stayed: the answer itself for one, a count for several. */
+/** What the shop is told about jobs that stayed: the answer itself for one, a count for several, and names where
+ *  the cloud couldn't be asked. */
 function saidKept(kept, one) {
   if (!kept.size) return;
-  const text = one ? t([...kept.values()][0] === 'paid' ? 'oe.just_paid' : 'oe.just_approved') : countPhrase('oe.kept_answered', kept.size);
+  const unchecked = [...kept].filter(([, why]) => why === 'unchecked').map(([id]) => id);
+  let text;
+  if (unchecked.length && one) text = t('oe.not_checked');
+  else if (unchecked.length) {
+    const names = unchecked.slice(0, 3).map((id) => { const o = printLog.find((x) => x && x.id === id); return (o && o.project) || jobRef(id); }).join(' · ');
+    text = t('oe.kept_unchecked', { list: unchecked.length > 3 ? t('sync.and_more', { list: names, n: unchecked.length - 3 }) : names });
+  } else text = one ? t([...kept.values()][0] === 'paid' ? 'oe.just_paid' : 'oe.just_approved') : countPhrase('oe.kept_answered', kept.size);
   toast(text, 'warning', 12000);
   renderLogs(); renderKanban();
 }
@@ -2003,7 +2017,7 @@ async function clearAllLogs() {
   takeDownDeletedPages(gone);
   renderLogs(); renderKanban(); renderAnalytics();
   if (kept.size) saidKept(kept);
-  toast(t('log.cleared', { file }), 'success', 0, { sticky: true });
+  toast(printLog.length ? t('log.cleared_some', { gone: fmtCount(gone.length), left: fmtCount(printLog.length), file }) : t('log.cleared', { file }), 'success', 0, { sticky: true });
 }
 
 const CARRIER_TRACKING_URLS = {

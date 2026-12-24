@@ -14,7 +14,8 @@
   { "why": "a stored 0.4 beside another size in the name is only the default", "in": { "name": "Bambu Lab A1 0.6 nozzle", "stored": 0.4 }, "size": 0.6 },
   { "why": "in brackets", "in": { "name": "Snapmaker U1 (0.4 nozzle)", "stored": 0.4 }, "size": 0.4 },
   { "why": "with its unit, in capitals", "in": { "name": "PRUSA CORE ONE 0.25 MM NOZZLE" }, "size": 0.25 },
-  { "why": "a whole number", "in": { "name": "Big printer 1 nozzle" }, "size": 1 },
+  { "why": "a whole number with its unit", "in": { "name": "Big printer 1 mm nozzle" }, "size": 1 },
+  { "why": "a whole number without one counts heads", "in": { "name": "Big printer 2 nozzle" }, "stop": "unknown" },
   { "why": "a number that is no nozzle size", "in": { "name": "Ender 3 V2", "stored": 0.4 }, "stop": "unknown" },
   { "why": "the number before the word, not another one in the name", "in": { "name": "Voron 2.4 350 0.5 nozzle", "stored": 0.4 }, "size": 0.5 },
   { "why": "somebody typed 0.6", "in": { "reported": [], "name": "Bambu Lab P1S", "stored": 0.6 }, "size": 0.6 },
@@ -26,6 +27,11 @@
   { "why": "a report against a 0.4 a person said", "in": { "reported": [0.6], "name": "Bambu Lab P1S", "stored": 0.4, "stated": true }, "stop": "disagree", "sizes": [0.4, 0.6] },
   { "why": "a report and a person say the same", "in": { "reported": [0.6], "name": "Prusa MK4S", "stored": 0.6, "stated": true }, "size": 0.6 },
   { "why": "a person said 0.4 against another size in the name", "in": { "name": "Bambu Lab A1 0.6 nozzle", "stored": 0.4, "stated": true }, "stop": "disagree", "sizes": [0.4, 0.6] },
-  { "why": "said, but no size is stored", "in": { "name": "Snapmaker U1", "stated": true }, "stop": "unknown" }
+  { "why": "said, but no size is stored", "in": { "name": "Snapmaker U1", "stated": true }, "stop": "unknown" },
+  { "why": "a decimal comma in the name", "in": { "reported": [], "name": "Ender 3, 0,6 nozzle" }, "size": 0.6 },
+  { "why": "a decimal comma against a report", "in": { "reported": [0.4], "name": "Ender 3 0,6 mm nozzle" }, "stop": "disagree", "sizes": [0.4, 0.6] },
+  { "why": "no nozzle is that wide: a model's number", "in": { "reported": [], "name": "Voron 2.4 nozzle kit" }, "stop": "unknown" },
+  { "why": "outside 0.1 to 2 mm nothing is a size", "in": { "reported": [0.05], "name": "Maker M", "stored": 6 }, "stop": "unknown" },
+  { "why": "the widest one that counts", "in": { "reported": [2], "name": "Maker M" }, "size": 2 }
  ]
 }

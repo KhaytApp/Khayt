@@ -508,6 +508,17 @@
       return { ok: false, error: String(e && e.message || e), status: null, code: 'MERGE_FAILED' };
     }
   }
+  /** One pull, never beside a send (renderer/portal-watch.js asks before it takes over another computer's page). */
+  async function pullOnce() {
+    for (let i = 0; inFlight && i < 80; i++) await new Promise((done) => setTimeout(done, 100));
+    // Nor while the shop waits to be deleted: the book is held as it is until the date (pausedNow).
+    if (!deps || inFlight || signInNeeded || shopDeleted || pausedNow()) return { ok: false, error: 'off' };
+    inFlight = true;
+    try { return await pullMerge(); }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+    finally { inFlight = false; if (pendingAfter) { pendingAfter = false; scheduleSync(); } }
+  }
+
   /* A MERGE WHOSE NOTICES OR SAVE DID NOT HAPPEN: something failed after the shared rule had run. The rule has
    * learned the new versions and finds nothing the second time, so what it found is kept here, and said and
    * saved with the next round (Dec 24). */
@@ -675,7 +686,7 @@
   const api = {
     configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain, shopDeletion, shopDeletionStatus,
     SHOP_DELETING, SHOP_DELETED,
-    scheduleSync, syncNow, pullMerge, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
+    scheduleSync, syncNow, pullMerge, pullOnce, flush, heldRecords, writeOwed, sendOwed, shownAgain, refusedOne: () => someRefused,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
 

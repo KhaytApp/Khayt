@@ -19,6 +19,7 @@ test('the shared cases: which nozzle size a profile may be chosen by', () => {
 
 const M = (model, size, more) => Object.assign({ type: 'machine', printer_model: model, nozzle_diameter: [String(size)] }, more);
 const FILES = {
+  'app/Mmm/machine/Two Heads 0.4 + 0.6.json': Object.assign(M('Two Heads', 0.4), { nozzle_diameter: ['0.4', '0.6'] }),
   'app/Mmm/machine/Maker M 0.4 nozzle.json': M('Maker M', 0.4),
   'app/Mmm/machine/Maker M 0.6 nozzle.json': M('Maker M', 0.6),
   'app/Mmm/machine/Maker M Plus 0.8 nozzle.json': M('Maker M Plus', 0.8),
@@ -33,6 +34,12 @@ const io = {
 };
 const roots = { user: 'cfg/user', bundled: 'app' };
 const pick = (from) => { const r = P.printerFor(io, roots, from); return r.ok === false ? [r.key, r.params] : [r.machine, r.source]; };
+
+test('a profile for heads of different sizes: refused only for a size it has not', () => {
+  const two = 'Two Heads 0.4 + 0.6';
+  for (const nozzle of [undefined, 0.4, 0.6]) assert.deepEqual(pick({ jobPrinter: two, nozzle }), [two, 'job']);
+  assert.deepEqual(pick({ jobPrinter: two, nozzle: 0.8 }), ['slicer.nozzle_differs', { printer: two, a: '0.4', b: '0.8' }]);
+});
 
 test('the job\'s printer: by its full name, or by its model and a size Khayt knows', () => {
   assert.deepEqual(pick({ jobPrinter: 'Maker M 0.6 nozzle', nozzle: 0.6 }), ['Maker M 0.6 nozzle', 'job']);

@@ -583,11 +583,55 @@
    * random one the computer made for itself, no name; it is on neither the page nor the API. It is no edit
    * of its own (lib/sync.js leaves it out of a job's content), a phone never sets it (PHONE_NEVER in
    * lib/lan-store-deltas.js), and `at` is always past the one before, whatever the clock says.
+   * `print` (shopPrint): the shop's details the page was built from, so another computer can tell whether its
+   * own are the same: `{ id, at, shop, pay }`.
    */
-  function publishedBy(order, self, now) {
+  function publishedBy(order, self, now, print) {
     if (typeof self !== 'string' || !self) return { portalPageBy: undefined };
-    const was = pageBy(order);
-    return { portalPageBy: { id: self, at: new Date(Math.max(Number(now) || 0, was ? was.at + 1 : 0)).toISOString() } };
+    const was = pageBy(order), p = print || {};
+    const by = { id: self, at: new Date(Math.max(Number(now) || 0, was ? was.at + 1 : 0)).toISOString() };
+    if (isPrint(p.shop) && isPrint(p.pay)) { by.shop = p.shop; by.pay = p.pay; }
+    return { portalPageBy: by };
+  }
+
+  /**
+   * THE SHOP'S DETAILS A PAGE IS BUILT FROM, as two short fingerprints (Dev Hub, Dec 25). Settings don't sync, so
+   * a computer may take another's page over only when its own are the same (samePrint).
+   *   `shop`  names and addresses in every language, VAT number, pickup hours, map link, currency, and the tax
+   *           the bills go by: its mode and rates, 'none' without a rate
+   *   `pay`   the pay link this computer remembers; it counts only for a job without a link of its own
+   * Text trimmed and in Unicode's composed form (NFC); an empty field is left out, so "" and missing are one.
+   * `key=value`, sorted by key, joined by U+001F; then FNV-1a (32 bits) over the UTF-16 units twice, from
+   * 0x811c9dc5 and from 0x01234567, eight hex digits each.
+   */
+  const isPrint = (v) => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+  function shopPrint(settings) {
+    const s = settings && typeof settings === 'object' ? settings : {};
+    const clean = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).normalize('NFC').split('\u001f').join(' ').trim() : '');
+    const fields = { currency: clean(s.currency), hours: clean(s.pickupHours), map: clean(s.pickupMapUrl), vat: clean(s.vat) };
+    const Lang = sibling('KhaytContentLanguages');
+    for (const base of ['addr', 'biz']) {
+      const keys = Lang && typeof Lang.allKeys === 'function' ? Lang.allKeys(base) : [base + 'En', base + 'Ar'];
+      for (const k of [base, ...keys]) fields[k] = clean(s[k]);
+    }
+    const Tax = sibling('KhaytTax');
+    const prof = Tax && typeof Tax.profileFromSettings === 'function' ? Tax.profileFromSettings(s) : { rates: [] };
+    fields.tax = prof.rates.length ? prof.mode + ':' + prof.rates.map((r) => String(r.percent) + (r.compound ? 'c' : '')).join('+') : 'none';
+    const text = Object.keys(fields).filter((k) => fields[k]).sort().map((k) => k + '=' + fields[k]).join('\u001f');
+    return { shop: print16(text), pay: print16(clean((s.cloud || {}).lastPayUrl)) };
+  }
+  function print16(text) {
+    return [0x811c9dc5, 0x01234567].map((from) => {
+      let h = from;
+      for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+      return h.toString(16).padStart(8, '0');
+    }).join('');
+  }
+  /** Was the job's page built from the details `print` stands for? A page without fingerprints (an older version's): no. */
+  function samePrint(order, print) {
+    const o = order || {}, by = o.portalPageBy && typeof o.portalPageBy === 'object' ? o.portalPageBy : {}, p = print || {};
+    if (!isPrint(by.shop) || by.shop !== p.shop) return false;
+    return /^https?:\/\//i.test(String(o.cloudPayUrl || '')) || (isPrint(by.pay) && by.pay === p.pay);
   }
   /** → { id, at } (ms), or null: nobody known, or not a value publishedBy wrote. */
   function pageBy(order) {
@@ -600,20 +644,40 @@
    * WHOSE TURN is an owed page? It is built from the publishing computer's settings (shop name, address,
    * tax, language), and settings don't sync, so another computer would put its own on it. Nobody known
    * (`by`), or this computer (`self`): at once. Another one waits REPUBLISH_OTHERS_WAIT_MS from when it
-   * first saw the page owed (`seenAt`), and never sends one without a shop name (`named`). Asked after
-   * republishDue. Pure.
+   * first saw the page owed (`seenAt`), and never sends one without a shop name (`named`), or one built from
+   * other shop details than its own (`same`: samePrint). Asked after republishDue. Pure.
+   *
+   * A PHONE'S CHANGE (`phone`, owedByPhone) waits REPUBLISH_PHONE_WAIT_MS (Dev Hub, Dec 25): a payment taken on
+   * the phone while the publishing computer is off left the customer's page asking for money already paid. Each
+   * computer adds its own fixed part of REPUBLISH_PHONE_EXTRA_MS (phoneExtraOf), so two that see the change together
+   * don't both take the page over.
    */
   const REPUBLISH_OTHERS_WAIT_MS = 15 * 60 * 1000;
+  const REPUBLISH_PHONE_WAIT_MS = 5 * 60 * 1000;
+  const REPUBLISH_PHONE_EXTRA_MS = 3 * 60 * 1000;
+  /** This computer's own part of the extra, 0 to 180000 ms: FNV-1a (32 bits) over its id's UTF-16 units. */
+  function phoneExtraOf(self) {
+    let h = 0x811c9dc5;
+    for (const c of typeof self === 'string' ? self.split('') : []) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+    return h % (REPUBLISH_PHONE_EXTRA_MS + 1);
+  }
+  const waited = (c, ms) => Number.isFinite(c.seenAt) && Number(c.now) - c.seenAt >= ms;
+  /** Owed with no failed try behind it: marked for a phone's change (a phone publishes nothing). A failed publish counts its tries. */
+  function owedByPhone(order) {
+    const o = order || {};
+    return o.portalRepublishOwed === true && !(Number(o.portalRepublishTries) > 0);
+  }
   function republishTurn(o) {
     const c = o || {};
     if (!c.by || c.by === c.self) return true;
-    return c.named === true && Number.isFinite(c.seenAt) && Number(c.now) - c.seenAt >= REPUBLISH_OTHERS_WAIT_MS;
+    return c.named === true && c.same === true && waited(c, c.phone === true ? REPUBLISH_PHONE_WAIT_MS + phoneExtraOf(c.self) : REPUBLISH_OTHERS_WAIT_MS);
   }
 
-  /** An owed page nobody here will send: another computer's, its wait over, and no shop name to send it with. Same input. */
+  /** An owed page nobody here will send: another computer's, its wait over, and no shop name, or other shop details, to send it with. Same input.
+   *  A phone's change: only once every other computer has had its turn. */
   function republishLeft(o) {
     const c = o || {};
-    return !!c.by && c.by !== c.self && c.named !== true && republishTurn(Object.assign({}, c, { named: true }));
+    return !!c.by && c.by !== c.self && !(c.named === true && c.same === true) && waited(c, c.phone === true ? REPUBLISH_PHONE_WAIT_MS + REPUBLISH_PHONE_EXTRA_MS : REPUBLISH_OTHERS_WAIT_MS);
   }
 
   /**
@@ -670,7 +734,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, republishTurn, republishLeft, publishedBy, pageBy, REPUBLISH_OTHERS_WAIT_MS, REPUBLISH_GIVE_UP_AFTER, requestFor, pageOf, pathFor, shippingFor,
+    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, republishTurn, republishLeft, shopPrint, samePrint, publishedBy, pageBy, REPUBLISH_OTHERS_WAIT_MS, REPUBLISH_PHONE_WAIT_MS, REPUBLISH_PHONE_EXTRA_MS, phoneExtraOf, owedByPhone, REPUBLISH_GIVE_UP_AFTER, requestFor, pageOf, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

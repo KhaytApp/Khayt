@@ -135,6 +135,7 @@ const KNOWN_ABSENT = {
     // the duplicate-numbers screen groups by the stored number when the module is absent, and its
     // "New number" button does nothing, so the money code is deliberately not loaded there.
     ['KhaytInvoiceReversal', 'lib/invoice-document.js'],
+    ['KhaytInvoiceReversal', 'lib/order-new.js'],
     ['KhaytInvoiceReversal', 'renderer/settings.js'],
     // Gift cards are Khayt's business feature: Bed Ready holds none, so the cloud merge's gift-card
     // restore (#3211, restoreGiftCardsAfterMerge) is a guarded read that does nothing there.

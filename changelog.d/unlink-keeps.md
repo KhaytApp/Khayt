@@ -1,0 +1,3 @@
+- Unlinking a library folder in a shop that syncs no longer takes its models out of the shop's library. Two computers can link the same folder, and unlinking it on one took the models away from both. Now they are only hidden on this computer. Update all your computers: an older version still removes them for everyone.
+- Deleting a linked model in a shop that syncs now hides it on this computer only, and says so. It stays in the shop's library for the other computers.
+- When models are hidden, the end of the library says "Hidden on this computer" with their number and a "Show again" button. Linking their folder again shows them too.

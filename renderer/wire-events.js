@@ -572,7 +572,7 @@ function wireEvents() {
     const sel = $('#partPrintFile');
     if (!sel || sel.value) return;
     const mi = MID();
-    const lib = (typeof printFiles !== 'undefined' ? printFiles : []) || [];
+    const lib = shownModels();
     if (!mi || !lib.length) return;
     const key = await shapeKeyFor(file, res, ext);
     if (!key) return;
@@ -678,11 +678,20 @@ function wireEvents() {
    * A finished job can only teach the file it printed if it knows which file
    * that was. See lib/order-file-link.js.
    * ------------------------------------------------------------------- */
+  /** The models this computer's library shows, and the one named, hidden here or not. */
+  function shownModels(keepId) {
+    const all = (typeof printFiles !== 'undefined' ? printFiles : []) || [];
+    const LU = window.KhaytLinkedUI;
+    const list = LU ? LU.shown(all) : all;
+    const kept = keepId && !list.some((f) => f && f.id === keepId) ? all.find((f) => f && f.id === keepId) : null;
+    return kept ? list.concat([kept]) : list;
+  }
   function fillPrintFilePicker() {
     const sel = $('#partPrintFile');
     if (!sel) return;
     const keep = sel.value;
-    const files = (typeof printFiles !== 'undefined' ? printFiles : []) || [];
+    // One already chosen stays in the list, also when this computer hides it.
+    const files = shownModels(sel.value);
     sel.innerHTML = `<option value="">${escapeHtml(t('link.none'))}</option>`
       + files.map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name || f.originalName || f.id)}</option>`).join('');
     sel.value = keep;

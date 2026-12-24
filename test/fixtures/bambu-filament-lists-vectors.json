@@ -1,5 +1,5 @@
 {
- "about": "What a project converted for a one-nozzle Bambu Lab printer must hold so that Bambu Studio 2.9.2 opens it with its settings (check_project_config, PresetBundle.cpp at v02.09.02.65): filament_self_index and filament_extruder_variant equally long and at least one entry per filament_colour; a missing list counts as one entry. `config` is the source's project_settings.config, `application` its Application value, `orcaTag` its OrcaSlicer value, `object` the settings of its one object (model_settings.config), `opts` the slots the person chose (assign: source filament -> slot, 0-based). `expect` holds the result's values, null for a key that isn't there, or the error code when the conversion stops. wall/sparse/solid infill filament: a project's value counts only in a Bambu Lab project saved by Bambu Studio 2.4.0 or later, else it becomes 0 before any slot moves; an object's own always stays. Studio's window finds a filament's entries through filament_self_index only when the project names extruder_variant_list, otherwise it reads entry N for filament N: so a result without that list has exactly one entry per filament, its own `Direct Drive Standard` one; if that can't be told, the conversion stops. The rule is bedready.io's (src/lib/convert.ts).",
+ "about": "What a project converted for a one-nozzle Bambu Lab printer must hold so that Bambu Studio 2.9.2 opens it with its settings (check_project_config, PresetBundle.cpp at v02.09.02.65): filament_self_index and filament_extruder_variant equally long and at least one entry per filament_colour; a missing list counts as one entry. `config` is the source's project_settings.config, `application` its Application value, `orcaTag` its OrcaSlicer value, `object` the settings of its one object (model_settings.config), `opts` the slots the person chose (assign: source filament -> slot, 0-based). `expect` holds the result's values, null for a key that isn't there, or the error code when the conversion stops. wall/sparse/solid infill filament: a project's value counts only in a Bambu Lab project saved by Bambu Studio 2.4.0 or later, else it becomes 0 before any slot moves; an object's own always stays. Studio's window finds a filament's entries through filament_self_index only when the project names extruder_variant_list, otherwise it reads entry N for filament N: so a result without that list has exactly one entry per filament, its own `Direct Drive Standard` one; if that can't be told, the conversion stops. The rule is bedready.io's (src/lib/convert.ts). Khayt answers two cases differently on purpose, \"everything merged into one slot\" and \"a printer with one slot, from four nozzles\": it merges into one slot only when the person asks for it, and keeps the most used filament there. A row that is there twice, the same in every list, counts as one; an empty extruder_variant_list counts as none.",
  "cases": [
   {
    "name": "Snapmaker U1, 4 filaments, neither list",
@@ -689,7 +689,7 @@
    }
   },
   {
-   "name": "two-nozzle source, an own-named filament in slot 3, different numbers of hot ends",
+   "name": "two-nozzle source, own-named filaments, different numbers of hot ends",
    "config": {
     "printer_model": "Bambu Lab H2D",
     "filament_colour": [
@@ -703,8 +703,8 @@
      "PETG"
     ],
     "filament_settings_id": [
-     "Bambu PLA Basic @BBL H2D",
-     "Bambu PLA Basic @BBL H2D",
+     "My red PLA",
+     "My white PLA",
      "SomeBrand PETG"
     ],
     "nozzle_temperature": [
@@ -760,8 +760,8 @@
      "#FF0000"
     ],
     "filament_settings_id": [
-     "Bambu PLA Basic @BBL H2D",
-     "Bambu PLA Basic @BBL H2D",
+     "My red PLA",
+     "My white PLA",
      "SomeBrand PETG"
     ],
     "filament_self_index": [
@@ -2501,6 +2501,142 @@
     "sparse_infill_filament": "0",
     "solid_infill_filament": "2",
     "ooze_prevention": null
+   }
+  },
+  {
+   "name": "a filament's row is there twice, the same both times: one",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PETG"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "SomeBrand PETG"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "220",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "21",
+     "12"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ]
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "SomeBrand PETG"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "12"
+    ]
+   }
+  },
+  {
+   "name": "an empty extruder_variant_list counts as none",
+   "config": {
+    "printer_model": "Bambu Lab X1 Carbon",
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_type": [
+     "PLA",
+     "PETG"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "SomeBrand PETG"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "225",
+     "245",
+     "250"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "29",
+     "12",
+     "18"
+    ],
+    "filament_self_index": [
+     "1",
+     "1",
+     "2",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive High Flow",
+     "Direct Drive Standard",
+     "Direct Drive High Flow"
+    ],
+    "extruder_variant_list": []
+   },
+   "target": "bambu-p1s",
+   "expect": {
+    "filament_colour": [
+     "#000000",
+     "#FFFFFF"
+    ],
+    "filament_settings_id": [
+     "Bambu PLA Basic @BBL X1C",
+     "SomeBrand PETG"
+    ],
+    "filament_self_index": [
+     "1",
+     "2"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard",
+     "Direct Drive Standard"
+    ],
+    "nozzle_temperature": [
+     "220",
+     "245"
+    ],
+    "filament_max_volumetric_speed": [
+     "21",
+     "12"
+    ],
+    "extruder_variant_list": null
    }
   }
  ]
