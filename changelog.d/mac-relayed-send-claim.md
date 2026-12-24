@@ -1,0 +1,1 @@
+- **Khayt for Mac takes a print sent from your phone the same way as the desktop**: once, even when two Macs would both send it because one was set up from the other. It asks Khayt Cloud before it uploads, and sends nothing when it cannot ask.

@@ -2410,6 +2410,8 @@ final class Shop {
     var owedSeen: [String: Double] = [:]
     /// The sends phones asked for, by `sendId` (`Shop+PhonePrinterSend`).
     @ObservationIgnored var phoneSends = PhoneSendLog()
+    /// The time a phone's start is aged by; the tests put their own.
+    @ObservationIgnored var phoneSendClock: @MainActor () -> Date = { Date() }
     /// That list is damaged, so every phone send is refused until it is cleared (the banner).
     var phoneSendsDamaged = false
     /// The system and private folders no link may touch. A test hands in its

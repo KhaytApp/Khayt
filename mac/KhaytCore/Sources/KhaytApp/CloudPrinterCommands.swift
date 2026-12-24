@@ -26,6 +26,11 @@ import KhaytCore
 /// clock; the first poll asks with no cursor, so a Mac whose clock runs ahead
 /// skips nothing.
 ///
+/// ONE COMPUTER PER SEND: two Macs can carry the same computer id (a copied home folder),
+/// so a send is claimed in the cloud before its upload (`RelayedSendTurn`): "sending", or a
+/// refusal the other must hear, posted once under an id both make alike. A duplicate: the
+/// other has it, and this one says and sends nothing. No clear answer: nothing is sent.
+///
 /// Who may command: whoever can post a shop event (the cloud asks for a write
 /// role) AND holds the shop's key (or the ciphertext does not open). This Mac
 /// also needs a write role itself, to answer.
@@ -456,23 +461,56 @@ final class CloudPrinterCommands {
             // The server's clock moved on while earlier commands ran: a start
             // queued behind a slow one is judged at the time it actually runs.
             let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))
-            if let answer = await Self.answer(command, shop: shop, now: at) {
-                var whole = answer
-                whole["id"] = .string(command.id)
-                // Over the cloud's 3 KB even trimmed: not sent (the cloud would 413 it).
-                guard let reply = Self.fitting(whole, dek: dek) else { continue }
-                _ = try? await ShopEventPublisher.send(connection, token: token, dek: dek, kind: "cmd-result",
-                                                       at: ShopEventPublisher.stamp(Date()), payload: reply,
-                                                       fetch: fetch)
+            await Self.run(command, shop: shop, now: at, dek: dek) { [self] reply, id in
+                // The other commands in this poll wait for it, a Stop too: not for a minute.
+                (try? await ShopEventPublisher.post(connection, token: token, dek: dek, kind: "cmd-result",
+                                                    at: ShopEventPublisher.stamp(Date()), payload: reply, id: id,
+                                                    timeout: 15, fetch: fetch)) ?? (status: 0, body: nil)
             }
         }
+    }
+
+    /// Posts one sealed `cmd-result` under an event id; what the cloud answered (status 0:
+    /// no answer, or nothing posted).
+    typealias Post = @MainActor (_ reply: [String: JSONValue], _ id: String?) async -> (status: Int, body: JSONValue?)
+
+    /// This start's own word in the event ids of its answers (`RelayedSendTurn.answerId`).
+    nonisolated static let word = String(UUID().uuidString.lowercased().prefix(8))
+
+    /// What this Mac already answered as its claim on a send.
+    private final class Claimed { var answer: [String: JSONValue]? }
+
+    /// Runs one command and posts its answer. A send is claimed before its upload, with the
+    /// answer itself: that one is then not posted again.
+    static func run(_ command: Command, shop: Shop, now: Date, dek: Data, word: String = word, post: @escaping Post) async {
+        func whole(_ answer: [String: JSONValue]) -> [String: JSONValue]? {
+            var o = answer
+            o["id"] = .string(command.id)
+            // Over the cloud's 3 KB even trimmed: not sent (the cloud would 413 it).
+            return fitting(o, dek: dek)
+        }
+        let claimed = Claimed()
+        let said = await Self.answer(command, shop: shop, now: now) { claim in
+            var sendId: String?
+            if case .send(.object(let body), _, _) = command.action, case .string(let s)? = body["sendId"] { sendId = s }
+            guard let id = RelayedSendTurn.claimId(commandId: command.id, sendId: sendId), let reply = whole(claim) else { return .unchecked }
+            // ONCE: after a lost reply a second post would be called a duplicate of our own.
+            let (status, body) = await post(reply, id)
+            let turn = RelayedSendTurn.outcome(status: status, body: body)
+            if turn == .go { claimed.answer = claim }
+            return turn
+        }
+        guard let said, said != claimed.answer, let reply = whole(said) else { return }
+        _ = await post(reply, RelayedSendTurn.answerId(commandId: command.id, word: word))
     }
 
     /// What this Mac answers `command`, or nil to stay quiet. The poster's
     /// stamped role is asked first, against the shop's own per-printer limits
     /// (`rbac canPrinter`, the rule the LAN gate asks of a phone's role): pause,
     /// resume and stop need "control", the Send-to-printer verbs "send".
-    static func answer(_ command: Command, shop: Shop, now: Date = Date()) async -> [String: JSONValue]? {
+    /// `claim`: asked before a send's upload. Without one nothing is uploaded.
+    static func answer(_ command: Command, shop: Shop, now: Date = Date(),
+                       claim: @escaping Shop.SendClaim = { _ in .unchecked }) async -> [String: JSONValue]? {
         guard Self.roles.contains(command.role), shop.relayedRoleAllows(command.role, verb: command.printerVerb) else {
             return ["ok": .bool(false), "reason": .string("role-scope"), "required": .string("machines:control")]
         }
@@ -490,7 +528,7 @@ final class CloudPrinterCommands {
                 return ["ok": .bool(false), "reason": .string("bad-body"), "field": .string("computer")]
             }
             // The same route, with the 60 s rule on a start (`relayedAt`).
-            body = await shop.phonePrinterSend(command.machineId, body: send, who: who, relayedAt: at, now: now).1
+            body = await shop.phonePrinterSend(command.machineId, body: send, who: who, relayedAt: at, now: now, askTurn: claim).1
         case .sendStatus(let sendId): body = shop.phonePrinterSendStatus(sendId, who: who, now: now).1
         }
         do {

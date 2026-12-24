@@ -1,0 +1,67 @@
+import Foundation
+
+/// ONE COMPUTER PER RELAYED SEND. Two computers can carry the same computer id (a home
+/// folder copied or restored, Migration Assistant), and both would run a phone's relayed
+/// send. So the computer CLAIMS it in the cloud before its upload, by posting its answer
+/// under an event id every computer makes alike: the cloud takes an event id once in 24
+/// hours and calls the second a `duplicate`. A claim is posted ONCE, and never given back.
+///
+/// The desktop's `claimId`, `answerId`, `claims`, `claimOutcome`, `unchecked` and
+/// `elsewhere` (lib/cloud-printer-commands.js), held to the same file:
+/// test/fixtures/relayed-send-turn-vectors.json.
+public enum RelayedSendTurn {
+    public enum Outcome: String, Sendable, Equatable {
+        /// This computer has the send.
+        case go
+        /// Another was first: say nothing, send nothing, and remember it.
+        case elsewhere
+        /// Not known: nothing is sent, not the file alone either.
+        case unchecked
+    }
+
+    /// What the cloud takes as a device's own event id: `[A-Za-z0-9._:-]{1,64}`.
+    static func eventId(_ s: String) -> String? {
+        PhonePrinterSend.matches(s, { PhonePrinterSend.alnum($0) || $0 == "." || $0 == "_" || $0 == ":" || $0 == "-" }, 1...64) ? s : nil
+    }
+
+    /// The event id a relayed send is claimed under, the same on every computer:
+    /// `s.<sendId>` (a retry is a new command with the same sendId), or `c.<command id>`
+    /// when the phone sent none. Nil: it cannot be claimed and must not go.
+    public static func claimId(commandId: String, sendId: String?) -> String? {
+        if let sendId { return sendId.isEmpty ? nil : eventId("s." + sendId) }
+        return commandId.isEmpty ? nil : eventId("c." + commandId)
+    }
+
+    /// The event id of every other answer: this computer's own, so the cloud never drops
+    /// one computer's answer as another's. `word`: random, made once each time the app
+    /// starts. Nil: too long, so the answer is posted without an id.
+    public static func answerId(commandId: String, word: String) -> String? {
+        commandId.isEmpty || word.isEmpty ? nil : eventId("r." + commandId + "." + word)
+    }
+
+    /// Whether a relayed send's answer is posted as the claim: "sending", and the refusals
+    /// that must stop the other computer too (it may hold an older picture of the bed).
+    /// Busy, no such file and the rest leave the send free. `again`: the answer to a
+    /// sendId this computer already holds, which claims nothing.
+    public static func claims(_ answer: [String: JSONValue], again: Bool = false) -> Bool {
+        if again { return false }
+        if answer["ok"] == .bool(true) { return answer["state"] == .string("sending") }
+        guard case .string(let reason)? = answer["reason"] else { return false }
+        return ["start-refused", "stale", "blocked"].contains(reason)
+    }
+
+    /// What the cloud's answer to the claim says. `status` 0: no answer.
+    public static func outcome(status: Int, body: JSONValue?) -> Outcome {
+        guard status == 200, case .object(let o)? = body, o["ok"] == .bool(true) else { return .unchecked }
+        return o["duplicate"] == .bool(true) ? .elsewhere : .go
+    }
+
+    /// The `reason` of a send whose claim could not be checked, and of one another
+    /// computer took. Said as a send that ENDED, not as a refusal: a refusal the phone has
+    /// no word for reads "Nothing was started", which nobody knows here.
+    public static let notClaimed = "not-claimed"
+    public static let elsewhere = "elsewhere"
+    public static func ended(_ sendId: String, _ reason: String) -> [String: JSONValue] {
+        ["ok": .bool(true), "sendId": .string(sendId), "state": .string("failed"), "reason": .string(reason)]
+    }
+}

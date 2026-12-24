@@ -697,7 +697,7 @@ struct PhonePrinterSendReviewTests {
         let role = try #require(body.range(of: "guard Self.roles.contains(command.role), shop.relayedRoleAllows(command.role, verb: command.printerVerb)"))
         let firstRun = try #require(body.range(of: "await shop.phonePrinterCommand("))
         #expect(role.lowerBound < firstRun.lowerBound)
-        #expect(src.contains("if let answer = await Self.answer(command, shop: shop, now: at)"))
+        #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek)"))
     }
 
     // MARK: 2. Once per sendId, under a race; and one Mac per send
@@ -917,7 +917,7 @@ struct PhonePrinterSendReviewTests {
         let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appending(path: "../../Sources/KhaytApp/CloudPrinterCommands.swift").standardizedFileURL, encoding: .utf8)
         #expect(src.contains("let at = serverClock.addingTimeInterval(Date().timeIntervalSince(fetchedAt))"))
-        #expect(src.contains("if let answer = await Self.answer(command, shop: shop, now: at)"))
+        #expect(src.contains("await Self.run(command, shop: shop, now: at, dek: dek)"))
     }
 
     // MARK: 4. No clock alone makes a start fresh
