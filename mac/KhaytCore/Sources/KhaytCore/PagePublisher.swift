@@ -77,6 +77,29 @@ public enum PagePublisher {
         return nowMs - seenAt >= wait
     }
 
+    /// The book for a whole-book send (`lib/cloud-backend.js` asServerHas): the mark has no version of its own,
+    /// but an older Khayt reads it as an edit, and a copy at the version it holds that differs only there told
+    /// it an edit was replaced. So a job at the server's version goes up with the server's mark, and ours
+    /// with the job's next change.
+    public static func asServerHas(_ book: [String: JSONValue], server: [String: JSONValue]) -> [String: JSONValue] {
+        guard case .array(let log)? = book["printLog"], case .array(let there)? = server["printLog"] else { return book }
+        var theirs: [String: [String: JSONValue]] = [:]
+        for case .object(let o) in there { if let id = InvoiceNumberOwed.idKey(o) { theirs[id] = o } }
+        var out = book
+        out["printLog"] = .array(log.map { row in
+            guard case .object(var o) = row, let id = InvoiceNumberOwed.idKey(o), let s = theirs[id],
+                  rev(s) == rev(o), s[key] != o[key] else { return row }
+            o[key] = s[key]
+            return .object(o)
+        })
+        return out
+    }
+
+    private static func rev(_ o: [String: JSONValue]) -> Double {
+        if case .number(let n)? = o["rev"] { return n }
+        return 0
+    }
+
     /// Two copies of a job met: the newer publish stays, whichever copy won, and a copy without one
     /// never removes it (a phone's, an older app's).
     public static func keep(_ won: [String: JSONValue], other: [String: JSONValue]) -> [String: JSONValue] {

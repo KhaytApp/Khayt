@@ -56,16 +56,47 @@ extension Shop {
     }
 
     /// What the other computers did, before this Mac takes over a page that is another's: that one, or a third,
-    /// may have sent it a moment ago. Eight seconds at most; a cloud that can't be read changes nothing.
-    func pullBeforeTakingOver(wait: TimeInterval = 8) async {
-        guard cloudDek != nil, !cloudNeedsSignIn, Self.cloudConnected(settingsDict) else { return }
+    /// may have sent it a moment ago. Eight seconds at most. True only when the cloud answered and its book is
+    /// in this one; also when it did in the last ten seconds.
+    func pullBeforeTakingOver(wait: TimeInterval = 8) async -> Bool {
+        guard cloudDek != nil, !cloudNeedsSignIn, Self.cloudConnected(settingsDict) else { return false }
         let start = Date()
+        if let last = cloudTakenInAt, last <= start, start.timeIntervalSince(last) < 10 { return true }
         let run = Task { await self.autoSyncNow() }
         while Date().timeIntervalSince(start) < wait {
             if !syncInFlight, !cloudBusy, Date().timeIntervalSince(start) > 0.3 { break }
             try? await Task.sleep(for: .milliseconds(100))
         }
         _ = run   // left to finish: it is an ordinary send
+        return cloudTakenInAt.map { $0 >= start } ?? false
+    }
+
+    /// Another computer's page may be taken over only on a book that holds what the others did (Dev Hub,
+    /// Dec 25): without the cloud's answer it waits for the next look, and goes anyway once it has been
+    /// owed for 15 minutes.
+    nonisolated static func mayTakeOver(answered: Bool, seenAt: Double?, nowMs: Double) -> Bool {
+        answered || seenAt.map { nowMs - $0 >= PagePublisher.othersWaitMs } ?? false
+    }
+
+    /// A phone away from the shop's Wi-Fi marks the page its change moved: sent as soon as the cloud has
+    /// brought it here, not at the next look (the desktop's `afterMerge`). Another computer's page starts
+    /// its wait here. One that failed waits out its own delay (`PortalRepublish.due`).
+    func sendOwedPagesAfterMerge() {
+        let nowMs = Self.nowMs(Date())
+        guard cloudRoleCanWrite, mergedPages == nil, orderRows.contains(where: {
+            guard case .object(let o) = $0 else { return false }
+            return PortalRepublish.due(o, nowMs: nowMs)
+        }) else { return }
+        mergedPages = Task { [weak self] in
+            while !Task.isCancelled, let shop = self, shop.portalWatchBusy { try? await Task.sleep(for: .seconds(1)) }
+            guard let self, !Task.isCancelled else { return }
+            self.mergedPages = nil
+            // The cloud asked Khayt to wait: the ordinary look takes it.
+            if let until = self.portalWatchNotBefore, until > Date() { return }
+            self.portalWatchBusy = true
+            defer { self.portalWatchBusy = false }
+            await self.drainPortalRepublish()
+        }
     }
 
     /// Is this owed page another computer's to send?

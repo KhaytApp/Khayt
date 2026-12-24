@@ -100,7 +100,7 @@ extension Shop {
     /// `restored`: a restore not yet carried up was just held over the cloud (`holdRestore`).
     func takeInCloud(build: StoreReader.Build, connection: CloudReader.Connection, engine: KhaytEngine,
                      server: [String: JSONValue], rev: Int, restored: Bool) async throws {
-        if !restored, let last = cloudMerged, last.shopId == connection.shopId, last.rev == rev { return }
+        if !restored, let last = cloudMerged, last.shopId == connection.shopId, last.rev == rev { cloudTakenInAt = Date(); return }
         // THE DOOR (Mac audit M3), as on the pull: quarantine, never a refusal.
         let door = await LedgerDoor.quarantined(server)
         await installSyncBaseline(build: build, shopId: connection.shopId, engine: engine)
@@ -139,12 +139,14 @@ extension Shop {
         await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
                                 book: book, cloud: door.book)
         cloudMerged = CloudMerged(shopId: connection.shopId, rev: rev, store: server)
+        cloudTakenInAt = Date()
         announceSyncLosses(out.losses, file: keepAt)
         noteLedgerSkipped(door.refused, idRefused: out.merged.idRefused, shop: connection.shopId)
         if changed {
             await load(source)
             sayGiftHostRestores(out.giftSaid, book: book)
             announceVoidedNumbers(out.merged.settledNumberIds)
+            sendOwedPagesAfterMerge()
         }
     }
 

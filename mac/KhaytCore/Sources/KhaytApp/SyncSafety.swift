@@ -81,11 +81,13 @@ enum BookRecords {
         return 0
     }
 
-    /// Everything but the change metadata — the shared `fingerprint`'s rule.
+    /// Everything but the change metadata and who published the customer's page last, which is no edit —
+    /// the shared `fingerprint`'s rule.
     static func content(_ o: [String: JSONValue]) -> [String: JSONValue] {
         var c = o
         c.removeValue(forKey: "rev")
         c.removeValue(forKey: "updatedAt")
+        c.removeValue(forKey: PagePublisher.key)
         return c
     }
 
@@ -277,6 +279,11 @@ enum RestoreGuard {
                 guard case .object(var o) = rows[i], case .string(let id)? = o["id"] else { continue }
                 let key = collection + ":" + id
                 guard restored.contains(key), let them = theirs[key] else { continue }
+                // The page is still as its last publisher made it, whichever copy of the job wins.
+                if collection == "printLog" {
+                    let kept = PagePublisher.keep(o, other: them)
+                    if kept != o { o = kept; rows[i] = .object(o); changed = true }
+                }
                 let mine = BookRecords.rev(o), their = BookRecords.rev(them)
                 guard their >= mine, BookRecords.content(them) != BookRecords.content(o) else { continue }
                 // Edited over there AFTER the restore was first held: theirs
@@ -637,7 +644,8 @@ enum SyncLosses {
             if case .object(let o) = $0, o["id"] == .string(loss.recordId) { return true }
             return false
         }), case .object(let current) = rows[i] {
-            rows[i] = .object(StoreWriter.restoring(wanted, over: current))
+            let back = StoreWriter.restoring(wanted, over: current)
+            rows[i] = .object(loss.collection == "printLog" ? PagePublisher.keep(back, other: current) : back)
         } else {
             rows.append(.object(wanted))
         }

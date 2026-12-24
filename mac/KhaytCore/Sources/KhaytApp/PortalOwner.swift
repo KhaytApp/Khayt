@@ -703,7 +703,8 @@ extension Shop {
     /// Only on a book this Mac owns, by a role that may publish (#3067 review
     /// 3): a read-only Mac cannot keep the outcome, so it would PUT every owed
     /// job and expired quote again on every look, for ever.
-    func drainPortalRepublish(now: Date = Date()) async {
+    /// `pull`: for tests, in place of asking the cloud.
+    func drainPortalRepublish(now: Date = Date(), pull: (@MainActor () async -> Bool)? = nil) async {
         guard let build = source.build, StoreLock.weOwnIt(build), cloudRoleCanWrite else {
             if !pagesLeft.isEmpty { pagesLeft = [] }
             return
@@ -720,9 +721,12 @@ extension Shop {
         }
         var owed = due()
         if owed.contains(where: \.others) {
-            await pullBeforeTakingOver()
+            let answered = await pull?() ?? pullBeforeTakingOver()
             guard source.build?.storeURL == build.storeURL, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
-            owed = due()   // as the book is now: a page sent elsewhere meanwhile is owed no more
+            // As the book is now: a page sent elsewhere meanwhile is owed no more.
+            owed = due().filter {
+                !$0.others || Self.mayTakeOver(answered: answered, seenAt: pageWaits[Self.owedPageKey($0.id)], nowMs: nowMs)
+            }
         }
         for (id, _) in owed { await republishPortalIfPublished(id, quiet: true, still: true) }
         let expired = PortalRepublish.expiredQuotes(orderRows, today: Self.localDay(now)).compactMap { r -> (String, String)? in

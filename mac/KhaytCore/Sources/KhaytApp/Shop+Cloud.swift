@@ -1002,6 +1002,7 @@ extension Shop {
             if look, !restorePending, let last = cloudMerged, last.shopId == connection.shopId, last.rev == reply.rev,
                cloudTooLarge?.mayTryAgain(rev: reply.rev) != true {
                 noteCloudReadAccepted()
+                cloudTakenInAt = Date()
                 await numbersSynced(startedAt: startedAt, cloud: last.store)
                 return
             }
@@ -1109,7 +1110,7 @@ extension Shop {
             // Say what is true NOW, not what was true before the send: fold the
             // payload onto the store that was just pulled, which is exactly
             // what every other device will do when it next pulls the chain.
-            let after = try await engine.foldDeltas(base: folded.store, deltas: [outbox.wire])
+            let after = try await engine.foldDeltas(base: folded.store, deltas: [outbox.wire], asSent: true)
             // And that IS what the cloud holds now, at the revision it just
             // gave back — so the next pull can ask for nothing but what
             // arrives after it. A whole-book push is not worth reasoning
@@ -1286,12 +1287,14 @@ extension Shop {
             await noteSyncAgreement(build: build, shopId: connection.shopId, engine: engine,
                                     book: giftBook, cloud: pulledDoor.book)
             cloudMerged = CloudMerged(shopId: connection.shopId, rev: reply.rev, store: folded.store)
+            cloudTakenInAt = Date()
             noteCloudReadAccepted()
             announceSyncLosses(losses, file: keepAt)
             noteLedgerSkipped(pulledDoor.refused, idRefused: report?.idRefused, shop: connection.shopId)
             await load(source)
             sayGiftHostRestores(giftSaid, book: giftBook)
             announceVoidedNumbers(report?.settledNumberIds ?? [])
+            sendOwedPagesAfterMerge()
 
             // Say what is true now rather than what was true before: compare
             // the book as it stands against the store that was just folded in.
@@ -1385,7 +1388,7 @@ extension Shop {
         // reads the book from disk and holds the real ones, so it has to take
         // them out itself or the shop's API key, sync token and S3 secret go up
         // with everything else.
-        let forCloud = try await engine.storeForCloud(book)
+        let forCloud = PagePublisher.asServerHas(try await engine.storeForCloud(book), server: server)
         let sent = try await CloudWriter.sendWholeStore(
             connection, token: token, store: forCloud, dek: dek, baseRev: baseRev,
             mergedFrom: report, memory: cloudRevisions) { request in

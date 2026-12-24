@@ -136,10 +136,13 @@ extension LibraryEditPerfTests {
             #expect(shop.phonePageLook != nil, "the look is set by the phone's own write, nobody had to look first")
             let start = Date(timeIntervalSince1970: try #require(shop.pageWaits[Shop.owedPageKey("THEIRS")]) / 1000)
             let mineIn = 300 + PagePublisher.phoneExtraMs(of: me) / 1000
-            await shop.drainPortalRepublish(now: start.addingTimeInterval(mineIn - 1))
+            await shop.drainPortalRepublish(now: start.addingTimeInterval(mineIn - 1), pull: { true })
             let early = try row("THEIRS")
             #expect(early["portalRepublishTries"] == nil)
-            await shop.drainPortalRepublish(now: start.addingTimeInterval(mineIn + 1))
+            // The cloud didn't answer: another computer may have sent it a moment ago, so not yet.
+            await shop.drainPortalRepublish(now: start.addingTimeInterval(mineIn + 1), pull: { false })
+            #expect(try row("THEIRS")["portalRepublishTries"] == nil)
+            await shop.drainPortalRepublish(now: start.addingTimeInterval(mineIn + 1), pull: { true })
             let late = try row("THEIRS")
             #expect(late["portalRepublishTries"] == .number(1))
             #expect(PagePublisher.mark(late)?.id == me)

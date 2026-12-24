@@ -2920,6 +2920,10 @@ final class Shop {
     @ObservationIgnored var pageWaitsFor: URL?
     /// The look at a page a phone's change moved, 5 minutes on (`lookAfterPhoneWait`).
     @ObservationIgnored var phonePageLook: Task<Void, Never>?
+    /// The look at the owed pages a cloud merge brought (`sendOwedPagesAfterMerge`).
+    @ObservationIgnored var mergedPages: Task<Void, Never>?
+    /// When the cloud last answered with its book and the book here had taken it in.
+    @ObservationIgnored var cloudTakenInAt: Date?
     /// Pages behind a phone's change that this Mac can't send (`pagesLeftBehind`).
     var pagesLeft: Set<Order.ID> = []
     /// Owed customer messages being sent right now (`drainOwedMessages`), so

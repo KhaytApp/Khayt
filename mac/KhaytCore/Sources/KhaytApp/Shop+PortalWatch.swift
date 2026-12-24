@@ -61,6 +61,8 @@ extension Shop {
         portalWatchTask = nil
         phonePageLook?.cancel()
         phonePageLook = nil
+        mergedPages?.cancel()
+        mergedPages = nil
         if let token = portalWatchObserver { NotificationCenter.default.removeObserver(token) }
         portalWatchObserver = nil
     }

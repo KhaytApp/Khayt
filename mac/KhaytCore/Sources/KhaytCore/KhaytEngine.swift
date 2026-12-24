@@ -14232,26 +14232,28 @@ public actor KhaytEngine {
         public var changed: Int { applied + removed }
     }
 
-    public func foldDeltas(base: [String: JSONValue],
-                           deltas: [[String: JSONValue]]) throws -> Folded {
+    /// `asSent`: the copy being built is what the server holds, so it stays exactly what was sent (who
+    /// published a job's page last is not carried onto a newer copy that lacks it).
+    public func foldDeltas(base: [String: JSONValue], deltas: [[String: JSONValue]],
+                           asSent: Bool = false) throws -> Folded {
         try runtime.call2("""
-            (function (base, payloads) {
+            (function (base, payloads, asSent) {
               var applied = 0, skipped = 0, removed = 0, conflicts = [];
               for (var i = 0; i < payloads.length; i++) {
                 // The stock ledger is append-only (Phase 0.2): a record already here is never replaced
                 // by one with the same id, whatever its rev. The phone route's stale check skips the
                 // ledger, so this is its only guard.
                 var r = KhaytSync.applyDeltas(base, payloads[i],
-                  { appendOnly: (KhaytSync.NEVER_DELETED || ['stockMoves', 'stockSuperseded']).slice() }) || {};
+                  { appendOnly: (KhaytSync.NEVER_DELETED || ['stockMoves', 'stockSuperseded']).slice(), asSent: asSent }) || {};
                 applied += r.applied || 0;
                 skipped += r.skipped || 0;
                 removed += r.removed || 0;
                 if (Array.isArray(r.conflicts)) conflicts = conflicts.concat(r.conflicts);
               }
               return { store: base, applied: applied, skipped: skipped, removed: removed, conflicts: conflicts };
-            })(ARG0, ARG1)
+            })(ARG0, ARG1, ARG2)
             """,
-                          [.object(base), .array(deltas.map(JSONValue.object))],
+                          [.object(base), .array(deltas.map(JSONValue.object)), .bool(asSent)],
                           as: Folded.self)
     }
 
