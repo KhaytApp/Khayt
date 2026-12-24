@@ -5491,7 +5491,7 @@
   "sync.deleted_many_money": "Başka bir cihazda kaydedilen {n} ödeme veya iade, burada sildiğiniz işlere aitti: {jobs}. Bu müşterilere hâlâ borcunuz olup olmadığını kontrol edin.",
   "sync.removed_payment": "“{job}” başka bir cihazda silindi ve başka bir cihazda kaydedilen {amount} tutarındaki ödeme kaydı da onunla birlikte silindi. Bu parayı aldıysanız işi yeniden ekleyin ve ödemeyi girin.",
   "sync.removed_refund": "“{job}” başka bir cihazda silindi ve başka bir cihazda kaydedilen {amount} tutarındaki iade kaydı da onunla birlikte silindi. Bu parayı geri ödediyseniz işi yeniden ekleyin ve iadeyi girin.",
-  "sync.removed_many_money": "Başka bir cihazda kaydedilen {n} ödeme veya iade, sonradan başka bir cihazda silinen işlere aitti: {jobs}. Bu müşterilere hâlâ borcunuz olup olmadığını kontrol edin.",
+  "sync.removed_many_money": "Başka bir cihazda kaydedilen {n} ödeme veya iade, sonradan başka bir cihazda silinen işlere aitti: {jobs}. Bu müşterilere hâlâ borcunuz veya teslim etmeniz gereken bir şey olup olmadığını kontrol edin.",
   "sync.deleted_change": "“{job}” bu bilgisayarda silindiği için başka bir cihazda yapılan değişiklik yok sayıldı.",
   "sync.deleted_changes": "Kayıtlar bu bilgisayarda silindiği için başka cihazlardaki {n} değişiklik yok sayıldı.",
   "sync.replaced_held": "Khayt, diğer cihazın “{job}” üzerindeki değişikliğinin kopyasını saklayamadı; bu yüzden bu bilgisayardaki kopyayı henüz göndermedi. Yeniden deneyecek.",
