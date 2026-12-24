@@ -177,7 +177,7 @@ test('a reprint at labour alone, as its original was sold, is priced and says so
 test('wiring: the calculator says where the price came from, with a button to clear it', () => {
   const html = fs.readFileSync(path.join(ROOT, 'renderer/index.html'), 'utf8');
   assert.match(html, /id="calcFromProductLine"[^>]*role="status"[\s\S]{0,200}id="calcClearProductPrice"/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/build.js'), 'utf8'), /catalogPriceActive\(\)[\s\S]{0,500}clearCatalogPrice\(\); updateGrandTotal\(\);/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'renderer/build.js'), 'utf8'), /catalogPriceActive\(\)[\s\S]{0,1000}clearCatalogPrice\(\); updateGrandTotal\(\);/);
   assert.match(inv, /clearCatalogPrice\(\); \/\/ a level picked here/);
 });
 

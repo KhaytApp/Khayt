@@ -125,9 +125,14 @@ async function logPrintOnce(asQuote = false) {
   // edited (taken out of the cart while it is in the form) was dropped.
   if (currentBuild.length === 0 || formHasPendingPart() || uncostedInForm()) {
     const before = currentBuild.length;
+    const fromProduct = typeof catalogPriceActive === 'function' && catalogPriceActive();
     addPart();
     if (currentBuild.length === before) return;
+    // The part still in the form ended the product's price: the total on screen
+    // was the old one, so the shop sees the new one before the job is made.
+    if (fromProduct && !catalogPriceActive()) { toast(t('calc.price_product_ended'), 'warning', 9000); return; }
   }
+  if (+String($('#priceOverride')?.value ?? '').trim() < 0) { toast(t('oe.price_negative'), 'error', 7000); return; }
   // A copied part with no cost: no job at the price of the rest, or of labour
   // alone. A typed price is the shop's own, 0 included.
   // A reprint the shop pays for has no price to get wrong: its part is saved
@@ -502,6 +507,8 @@ function reportStatusGate(decision, order) {
   } else if (b.code === 'assembly_not_assembled') {
     toast(t('asm.gate_not_assembled')
       || 'All parts passed QC — mark the assembly as assembled to complete this order.', 'warning', 5000);
+  } else if (b.code === 'price_to_set') {
+    toast(priceNeededText(order, { parts: b.params.count ? [b.params.parts] : [] }), 'warning', 9000);
   } else if (b.code === 'qc_fail_not_cancel') {
     toast(t('oe.qc_no_cancel', { id: (order && order.id) || '' }), 'warning', 8000);
   } else if (b.code === 'assembly_parts') {
@@ -2769,7 +2776,7 @@ function openOrderEditor(orderId) {
       {
         const typed = String(document.querySelector('[data-f="priceOverride"]')?.value ?? '').trim();
         const next = { discountPct: draft.discountPct, shippingCost: draft.shippingCost, extraLines: draft.extraLines };
-        if (typed !== '') next.price = Math.max(0, +typed || 0);
+        if (typed !== '') next.price = +typed || 0;
         const trial = JSON.parse(JSON.stringify(order));
         const verdict = EditRules().applyJobEdit(trial, next, { now: Date.now(), id: 'dry-run', settings, clients: typeof clients !== 'undefined' ? clients : [] });
         if (!verdict.ok && verdict.reason === 'paid_exceeds_price') {
@@ -2777,6 +2784,7 @@ function openOrderEditor(orderId) {
           oeShowRefusal(t('oe.paid_exceeds_price', { paid: fmtMoneyIn(+order.paidAmount || 0, code) }));
           return false;
         }
+        if (!verdict.ok && verdict.reason === 'bad_price') { oeShowRefusal(t('oe.price_negative')); return false; }
         oeShowRefusal('');
       }
 

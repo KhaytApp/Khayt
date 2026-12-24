@@ -263,7 +263,7 @@
       if (Math.abs(ship - (+order.shippingCost || 0)) > 0.005) n.shippingCost = ship;
       if (st.linesTouched) n.extraLines = linesOut();
       const typed = q('price').value.trim();
-      if (typed !== '') n.price = Math.max(0, num(typed));
+      if (typed !== '') n.price = num(typed); // below 0 is refused by the rule
       else if (st.keepTotal !== undefined) n.price = st.keepTotal;
       return n;
     }
@@ -358,6 +358,7 @@
         // The shared rules: whether it can be taken, and the total newOrder
         // would record — with no number allocated (lib/order-new.js).
         const input = inputOf(false);
+        if (num(q('price').value) < 0) return { verdict: { ok: false, reason: 'bad_price', step: 'price' }, trial: order };
         const ready = NEW().canTake(input);
         if (!ready.ok) return { verdict: { ok: false, reason: ready.reason, step: 'parts' }, trial: order };
         const shown = NEW().previewTotal(input, { settings, clients: list('clients') });
@@ -374,6 +375,7 @@
       if (v.step === 'markup' && ['price_fixed', 'bad_markup', 'ask_price'].includes(v.reason)) {
         return t({ price_fixed: 'js.markup_fixed', bad_markup: 'js.markup_bad', ask_price: 'js.markup_q' }[v.reason]);
       }
+      if (v.reason === 'bad_price' && v.step === 'price') return t('oe.price_negative');
       if (v.reason === 'nothing_to_price') return t('js.reprice_nothing', { price: priceText(+order.price || 0) });
       if (v.reason === 'parts_uncosted') return t('js.reprice_uncosted', { parts: (v.parts || []).join(', '), price: priceText(+order.price || 0) });
       if (v.step === 'business') return t(v.reason === 'invoice_issued' ? 'js.nb_invoice' : 'js.nb_locked');

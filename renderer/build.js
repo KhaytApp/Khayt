@@ -585,8 +585,12 @@ function updateGrandTotal() {
   const productPrice = typeof catalogPriceActive === 'function' && catalogPriceActive();
   const fromProductLine = $('#calcFromProductLine');
   if (fromProductLine) {
-    fromProductLine.style.display = productPrice ? 'block' : 'none';
+    const ended = !productPrice && typeof catalogPriceHasEnded === 'function' && catalogPriceHasEnded();
+    fromProductLine.style.display = productPrice || ended ? 'block' : 'none';
+    const said = $('#calcProductPriceText');
+    if (said) said.textContent = t(ended ? 'calc.price_product_ended' : 'calc.price_from_product');
     const clear = $('#calcClearProductPrice');
+    if (clear) clear.style.display = ended ? 'none' : '';
     if (clear) clear.onclick = () => { clearCatalogPrice(); updateGrandTotal(); };
   }
   const snap = {

@@ -364,7 +364,7 @@ function approveQuote(orderId) {
   const order = printLog.find(o => o.id === orderId);
   // Only a quote is approved: a repeat (a double click, a stale button) on
   // a job that already moved on changes nothing.
-  if (!order || order.status !== 'quote') return;
+  if (!order || order.status !== 'quote' || refuseWithoutPrice(order)) return;
   order.status = 'pending';
   order.quoteAcceptedAt = localDateStr();
   // Numbered by main once this approval is saved (ensureNumberOnDisk, #3166 review); without main, here.
